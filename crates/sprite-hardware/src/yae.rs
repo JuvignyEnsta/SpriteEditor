@@ -64,15 +64,30 @@ pub fn palette_index(c: Rgba8, palette: &[Rgba8]) -> Option<u8> {
 /// n'avait cette couleur. Sert à suivre une entrée de palette modifiée :
 /// les pixels de palette sont stockés par leur couleur.
 pub fn recolor(sprite: &Sprite, old: Rgba8, new: Rgba8) -> Option<Sprite> {
+    recolor_map(sprite, &[(old, new)])
+}
+
+/// Comme [`recolor`] pour plusieurs entrées modifiées **en même temps**
+/// (dégradé, copie) : chaque pixel est comparé aux anciennes couleurs une
+/// seule fois (première paire `(ancienne, nouvelle)` égale), si bien qu'une
+/// couleur déplacée vers l'ancienne couleur d'une autre entrée n'est pas
+/// recolorée une seconde fois. L'alpha du pixel est conservé.
+pub fn recolor_map(sprite: &Sprite, changes: &[(Rgba8, Rgba8)]) -> Option<Sprite> {
     let mut out = sprite.clone();
     let mut changed = false;
     for anim in &mut out.animations {
         for frame in &mut anim.frames {
             for v in frame.pixels.data_mut() {
                 let c = Rgba8::from_u32(*v);
-                if c.to_rgb24() == old.to_rgb24() {
-                    *v = Rgba8::new(new.r, new.g, new.b, c.a).to_u32();
-                    changed = true;
+                if let Some((_, new)) = changes
+                    .iter()
+                    .find(|(old, _)| old.to_rgb24() == c.to_rgb24())
+                {
+                    let n = Rgba8::new(new.r, new.g, new.b, c.a).to_u32();
+                    if n != *v {
+                        *v = n;
+                        changed = true;
+                    }
                 }
             }
         }

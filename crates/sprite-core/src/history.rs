@@ -13,10 +13,10 @@
 //! La capacité est d'au moins [`History::MIN_CAPACITY`] = 32 étapes (exigence
 //! du cahier), 256 par défaut.
 
-use crate::color::HwColor;
+use crate::color::{HwColor, Rgba8};
 use crate::error::CoreError;
 use crate::frame::{Frame, Px};
-use crate::palette::Palette;
+use crate::palette::{Palette, SCRATCH_MAX};
 use crate::project::{AnimRef, FrameRef, Project, Sheet, SpriteRef};
 use crate::sprite::Sprite;
 use sprite_i18n::{t, tr, ts};
@@ -205,6 +205,16 @@ pub enum Edit {
         /// Après.
         after: Palette,
     },
+    /// Remplacement de la palette temporaire d'une palette (voir
+    /// [`Palette::scratch`]) : ne touche ni aux entrées ni aux pixels.
+    ScratchPalette {
+        /// Index de palette.
+        palette: usize,
+        /// Couleurs avant.
+        before: Vec<Rgba8>,
+        /// Couleurs après (au plus [`crate::palette::SCRATCH_MAX`]).
+        after: Vec<Rgba8>,
+    },
     /// Remplacement d'un sprite (renommage, redimensionnement, animations,
     /// couleurs propres…).
     Sprite {
@@ -273,6 +283,7 @@ impl Edit {
             Edit::MoveFrame { .. } => t("déplacement de frame").into(),
             Edit::PaletteEntry { .. } => t("couleur de palette").into(),
             Edit::Palette { .. } => t("palette").into(),
+            Edit::ScratchPalette { .. } => t("palette temporaire").into(),
             Edit::Sprite { .. } => t("modification du sprite").into(),
             Edit::InsertSprite { .. } => t("ajout de sprite").into(),
             Edit::RemoveSprite { .. } => t("suppression de sprite").into(),
@@ -325,6 +336,25 @@ impl Edit {
                     .get_mut(*palette)
                     .ok_or_else(|| CoreError::BadReference(tr!("palette {palette}")))?;
                 *slot = if forward { after } else { before }.clone();
+                Ok(())
+            }
+            Edit::ScratchPalette {
+                palette,
+                before,
+                after,
+            } => {
+                let colors = if forward { after } else { before };
+                if colors.len() > SCRATCH_MAX {
+                    return Err(CoreError::Invariant(tr!(
+                        "palette temporaire de {} couleurs (au plus {SCRATCH_MAX})",
+                        colors.len()
+                    )));
+                }
+                let slot = project
+                    .palettes
+                    .get_mut(*palette)
+                    .ok_or_else(|| CoreError::BadReference(tr!("palette {palette}")))?;
+                slot.scratch.clone_from(colors);
                 Ok(())
             }
             Edit::Sprite { at, before, after } => {
@@ -663,6 +693,53 @@ mod tests {
             h.redo(&mut p).unwrap().unwrap();
             assert_eq!(&p, expected);
         }
+    }
+
+    #[test]
+    fn scratch_palette_edit_is_one_undo_step_and_leaves_entries_alone() {
+        let mut p = project();
+        let mut h = History::default();
+        let entries = p.palettes[0].entries.clone();
+        let colors = vec![Rgba8::rgb(1, 2, 3), Rgba8::rgb(4, 5, 6)];
+        h.execute(
+            &mut p,
+            Edit::ScratchPalette {
+                palette: 0,
+                before: Vec::new(),
+                after: colors.clone(),
+            },
+        )
+        .unwrap();
+        assert_eq!(p.palettes[0].scratch, colors);
+        assert_eq!(p.palettes[0].entries, entries);
+        assert!(h.is_dirty(), "la palette temporaire est enregistrée");
+        assert_eq!(
+            Edit::ScratchPalette {
+                palette: 0,
+                before: Vec::new(),
+                after: Vec::new()
+            }
+            .label(),
+            t("palette temporaire")
+        );
+        h.undo(&mut p).unwrap();
+        assert!(p.palettes[0].scratch.is_empty());
+        h.redo(&mut p).unwrap();
+        assert_eq!(p.palettes[0].scratch, colors);
+        // Au-delà de 256 cases ou palette absente : refus, projet intact.
+        let too_many = Edit::ScratchPalette {
+            palette: 0,
+            before: colors.clone(),
+            after: vec![Rgba8::BLACK; SCRATCH_MAX + 1],
+        };
+        assert!(h.execute(&mut p, too_many).is_err());
+        let missing = Edit::ScratchPalette {
+            palette: 3,
+            before: Vec::new(),
+            after: Vec::new(),
+        };
+        assert!(h.execute(&mut p, missing).is_err());
+        assert_eq!(p.palettes[0].scratch, colors);
     }
 
     #[test]

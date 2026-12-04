@@ -35,8 +35,9 @@ sérialisable en principe et facile à tester.
     \code{InsertFrame} & insertion de frame & timeline (copie ou frame vide) \\
     \code{RemoveFrame} & suppression de frame & timeline (refusée si dernière frame) \\
     \code{MoveFrame} & déplacement de frame & timeline (vers la gauche/droite) \\
-    \code{PaletteEntry} & couleur de palette & choix d'une couleur (dialogue de palette) \\
-    \code{Palette} & palette & ajout/retrait d'entrée \\
+    \code{PaletteEntry} & couleur de palette & choix d'une couleur (dialogue de palette), copie ou retouche TSV d'une seule entrée \\
+    \code{Palette} & palette & ajout/retrait d'entrée, dégradé et copie sur plusieurs entrées (Extra Half-Brite : registre et demi-teinte) \\
+    \code{ScratchPalette} & palette temporaire & ajout, retrait, retouche, vidage et dégradé de la palette temporaire (section~\ref{sec:outils-palette-dev}) \\
     \code{Sprite} & modification du sprite & propriétés, redimensionnement, couleurs propres, transformations de toutes les frames \\
     \code{InsertSprite} / \code{RemoveSprite} & ajout/suppression de sprite & arbre du projet \\
     \code{InsertSheet} / \code{RemoveSheet} & ajout/suppression de planche & arbre du projet \\
@@ -114,11 +115,107 @@ précaution, modifier l'entrée transformerait ses pixels en couleurs YJK,
 souvent non conformes. Le dialogue exécute donc \textbf{une seule}
 \code{Edit::Batch} (libellé \enquote{\texttt{entrée de palette n}}) : le
 \code{PaletteEntry}, puis, pour chaque sprite qui partage la palette et
-dont \code{yae::recolor(sprite, ancienne, nouvelle)} renvoie une copie, un
-\code{Edit::Sprite} qui remplace les pixels de l'ancienne couleur (y compris
-sous les pixels transparents). L'annulation rend d'un bloc l'entrée et les
+dont \code{yae::recolor\_map(sprite, \&[(ancienne, nouvelle)])} renvoie
+une copie, un \code{Edit::Sprite} qui remplace les pixels de l'ancienne
+couleur (y compris sous les pixels transparents). Depuis l'ajout des outils
+de palette (ADR-053), le dialogue ne construit plus lui-même ces éditions :
+il appelle \code{PaletteScope::edit} (section~\ref{sec:outils-palette-dev}),
+qui applique aussi les règles du registre propre au sprite et de la
+demi-teinte Extra Half-Brite ; un seul sprite touché ou aucun donne une
+édition simple plutôt qu'un lot. L'annulation rend d'un bloc l'entrée et les
 pixels ; l'atomicité des lots garantit qu'un échec ne laisse rien à moitié
 appliqué.
+
+\subsection{Outils de construction de palette}
+\label{sec:outils-palette-dev}
+
+Les outils \emph{Copier}, \emph{TSV} et \emph{Dégradé} et la palette
+temporaire (ADR-053) suivent le découplage du reste de l'éditeur : toute la
+logique est dans \fichier{crates/sprite-hardware/src/palette\_tools.rs}
+(fonctions pures, testées sans interface), l'application
+(\fichier{crates/sprite-app/src/palette\_ui.rs}) ne fait que choisir les
+index et les couleurs, afficher l'aperçu arrondi et exécuter l'édition
+retournée.
+
+\begin{description}[style=nextline]
+  \item[\code{PaletteScope::new(mode, project, palette, sprite)}]
+    palette visée : palette logique d'un mode indexé (codes effectifs, avec
+    les couleurs propres du sprite courant), ou palette d'un mode direct
+    (\code{ModeProfile::base\_palette} : registres de base HAM, palette de
+    SCREEN~10/11) ; \code{NoPalette} pour un mode direct sans palette.
+  \item[\code{access(index) -> EntryAccess}]
+    \code{Shared}, \code{PerSprite}, \code{Transparent},
+    \code{FixBiasBlock}, \code{HalfBriteDerived \{ source \}}, \code{Fixed}
+    ou \code{Missing} ; \code{is\_tool\_target()} n'admet que les deux
+    premiers, \code{is\_editable()} (dialogue) y ajoute l'entrée
+    transparente et le bloc FIXBIAS, qu'on règle à la main.
+  \item[\code{copy}, \code{hsv}, \code{gradient}]
+    calculent les changements \code{(index, HwColor)}, arrondis par
+    \code{PhysicalPalette::nearest} ; \code{gradient} interpole en RGB
+    (\code{Rgba8::lerp}) ou en TSV (\code{Hsv::lerp}, plus court arc de
+    teinte) les entrées \emph{strictement} entre les deux extrémités, saute
+    les entrées non modifiables (\code{GradientPlan::skipped}) et signale
+    les couleurs voisines identiques après arrondi
+    (\code{GradientPlan::repeated}).
+  \item[\code{edit(project, changes, label) -> Option<Edit>}]
+    \textbf{une seule} édition : registre propre $\to$ \code{Edit::Sprite}
+    (\code{own\_colors}) ; Extra Half-Brite $\to$ l'entrée $n + 32$ reçoit
+    \code{profiles::amiga::half\_brite} ; SCREEN~10/11 $\to$ un
+    \code{Edit::Sprite} par sprite recoloré par \code{yae::recolor\_map},
+    qui compare chaque pixel une seule fois aux anciennes couleurs (un
+    échange de deux entrées ne recolore pas deux fois) ; une entrée changée
+    $\to$ \code{PaletteEntry}, plusieurs $\to$ \code{Palette} ; plusieurs
+    éditions $\to$ \code{Batch \{ label \}}.
+  \item[Palette temporaire]
+    \code{has\_scratch(mode)} (couleur directe), \code{snap\_scratch}
+    (\code{ColorContext::quantize}), \code{scratch\_extend} (borne
+    \code{SCRATCH\_MAX}), \code{scratch\_gradient\_bounds},
+    \code{scratch\_gradient}, \code{ham\_base\_index},
+    \code{describe\_scratch} ; l'application les enregistre par
+    \code{Edit::ScratchPalette \{ palette, before, after \}}.
+\end{description}
+
+\paragraph{Dégradé HAM en escalier.} En Hold-And-Modify, deux pixels voisins
+ne peuvent différer que par une composante (sauf registre de base).
+\code{ham::staircase(mode, from, to, n)} construit donc un dégradé de
+$n$~couleurs dont chaque pas change \emph{une seule} composante. Les
+composantes sont comptées en \emph{crans} de modification : la donnée d'un
+pixel « modifier » (4~bits en HAM6 ; 6~bits forts en HAM8, les 2~bits
+faibles du départ étant conservés, \code{Staircase::exact\_end} signalant
+une arrivée dont les bits faibles diffèrent). Au pas $k$, le point idéal est
+$\mathit{from} + (\mathit{to} - \mathit{from}) \cdot k/(n-1)$ ; parmi les
+composantes non terminées, celle qui a le plus grand \emph{retard} sur ce
+point (égalité à $10^{-9}$ près : vert, puis rouge, puis bleu) avance de son
+retard arrondi, au moins d'un cran, sans consommer les crans nécessaires aux
+pas restants ; quand il reste autant de pas que de composantes à finir,
+chaque pas amène une composante à sa valeur d'arrivée. Ces deux bornes
+garantissent un tracé monotone qui arrive exactement en $n$~couleurs sans
+répétition. \code{staircase\_bounds} borne $n$ : au moins le nombre de
+composantes qui changent plus un, au plus la somme des écarts en crans plus
+un (un cran par pas : le tracé discret le plus proche de la droite).
+Le doctest de \code{ham::staircase} :
+
+\begin{lstlisting}[language=Rust,caption={[Dégradé HAM6 en escalier]Doctest de
+  \code{ham::staircase} (\fichier{crates/sprite-hardware/src/ham.rs}).},label={lst:staircase}]
+use sprite_hardware::ham::{HamMode, op_for, staircase};
+let s = staircase(HamMode::Ham6, 0x000, 0x321, 7);
+assert_eq!(s.codes, vec![0x000, 0x100, 0x110, 0x210, 0x211, 0x221, 0x321]);
+for w in s.codes.windows(2) {
+    assert!(op_for(HamMode::Ham6, Some(w[0]), w[1], &[]).is_some());
+}
+\end{lstlisting}
+
+Le test \code{staircase\_steps\_are\_single\_modify\_pixels} le vérifie sur
+quarante paires pseudo-aléatoires en HAM6 et en HAM8 et pour plusieurs
+nombres de couleurs : une seule composante change par pas, \code{op\_for}
+trouve un pixel « modifier » sans registre de base, et la ligne peinte
+derrière un registre de base égal au départ passe \code{encode\_row}.
+\code{scratch\_gradient\_in\_ham\_is\_a\_staircase\_of\_modify\_pixels} va
+jusqu'au validateur : la ligne peinte avec le dégradé, une fois la couleur
+de départ ajoutée aux registres de base, ne produit aucun diagnostic
+\code{ham.*}. Le premier pixel d'une ligne HAM devant être un registre de
+base, l'interface teste \code{ham\_base\_index} et propose d'ajouter la
+couleur de départ (\code{Edit::Palette}).
 
 \subsection{La pile \code{History}}
 

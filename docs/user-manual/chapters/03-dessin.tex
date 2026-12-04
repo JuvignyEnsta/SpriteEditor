@@ -265,6 +265,202 @@ impaires ; une autre teinte s'obtient par tramage
 (section~\ref{sec:shr640-column}). La grille a un pas de 4×8 (un octet) ;
 une frame neuve, noire, est conforme.
 
+\section{Construire une palette}
+\label{sec:outils-palette}
+
+Sous les pastilles d'une palette modifiable (palette logique d'un mode
+indexé, registres de base HAM6 et HAM8, palette de SCREEN~10/11), la
+rubrique repliable \ui{Outils de palette} réunit trois outils, choisis par
+les onglets \ui{Copier}, \ui{TSV} et \ui{Dégradé}. Chacun produit des
+couleurs \textbf{réellement disponibles} sur la machine : la couleur
+calculée est remplacée par la couleur la plus proche de la palette physique
+(27~couleurs du CPC, 4096 de l'Amiga OCS, 512 de la palette de
+SCREEN~10/11\ldots), et l'aperçu montre cette couleur \emph{arrondie} avant
+que vous n'appliquiez. Chaque opération, même un dégradé de quinze entrées,
+forme \textbf{une seule étape} d'annulation (\kbd{Ctrl+Z}). La rubrique
+rappelle la règle de la palette courante et le nombre de couleurs physiques.
+
+\subsection{Copier une entrée vers une autre}
+
+Onglet \ui{Copier} : choisissez \ui{Copier l'index} (source) et \ui{vers
+l'index} (destination) ; les deux pastilles montrent la couleur source et la
+couleur actuelle de la destination. Le bouton \ui{Copier} donne à la
+destination le code matériel de la source : aucune perte, les deux entrées
+appartenant à la même palette physique. Une copie sert par exemple à
+préparer une variante d'une couleur avant de la retoucher en TSV, ou à
+dupliquer une teinte dans une autre moitié de la palette (SAM Coupé,
+section~\ref{sec:sam-demi-clut}).
+
+\subsection{Retoucher une couleur en teinte, saturation, valeur}
+
+Onglet \ui{TSV} (HSV en anglais) : choisissez l'\ui{Index} ; trois curseurs
+repartent de sa couleur :
+\begin{itemize}
+  \item \ui{Teinte} de 0 à 360\,° (0 = rouge, 120 = vert, 240 = bleu) ;
+  \item \ui{Saturation} de 0 à 100\,\% (0 = gris) ;
+  \item \ui{Valeur} de 0 à 100\,\% (0 = noir ; 100 = canal le plus fort
+    au maximum).
+\end{itemize}
+La ligne d'aperçu montre trois pastilles : la \ui{Couleur actuelle}, la
+\ui{Couleur demandée} par les curseurs et la \ui{Couleur disponible la plus
+proche}, suivie de sa description (\enquote{n° 15 orange} sur le CPC,
+\enquote{\$F80} sur l'Amiga). \ui{Appliquer} reste grisé tant que la
+couleur arrondie est celle de l'entrée : sur une palette pauvre, il faut
+souvent déplacer un curseur franchement pour changer de couleur physique.
+
+\subsection{Dégradé entre deux entrées}
+
+Onglet \ui{Dégradé} : choisissez \ui{De l'index} et \ui{à l'index} (dans
+un sens ou dans l'autre) et l'espace d'interpolation, \ui{RGB} (mélange des
+composantes rouge, verte, bleue) ou \ui{TSV} (la teinte tourne par le plus
+court des deux arcs du cercle chromatique ; un gris prend la teinte de
+l'autre extrémité). Les deux extrémités ne changent pas ; chaque entrée
+\textbf{strictement entre les deux} reçoit la couleur interpolée à sa
+position, puis arrondie. L'aperçu montre toutes les entrées de l'intervalle
+avec leur future couleur ; le bouton indique le nombre d'entrées modifiées
+(\ui{Appliquer le dégradé (14 entrées)}).
+
+Sur une palette physique pauvre, plusieurs entrées voisines reçoivent la
+même couleur : un dégradé du noir au blanc vif sur 16 entrées du CPC ne
+dispose que de trois gris (0, 13 et 26). C'est normal ; l'aperçu le
+signale : \enquote{Après arrondi à la palette physique (27 couleurs), des
+couleurs voisines se répètent.}
+
+\subsection{Règles selon les machines}
+
+Les outils respectent les mêmes règles que la fenêtre \ui{Couleur de
+palette} (section~\ref{sec:edition-palette}) ; le tableau~\ref{tab:outils-palette}
+les résume. Une entrée non modifiable est refusée avec un message (barre
+d'état ou ligne orange sous l'outil) ; un dégradé la \textbf{saute} et la
+nomme : \enquote{Entrées laissées telles quelles (transparente, bloc FIXBIAS
+ou demi-teinte) : 8, 9, \ldots}
+
+\begin{table}[htbp]
+\centering
+\small
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.3\linewidth}>{\raggedright\arraybackslash}p{0.64\linewidth}@{}}
+  \toprule
+  Palette & Comportement des outils \\
+  \midrule
+  imposée (Spectrum, MO5, TO7, DAI en 16 couleurs, QL, Apple~//e) &
+    outils indisponibles (\enquote{Palette imposée par le matériel : copie,
+    TSV et dégradé indisponibles.}) \\
+  libre (CPC, Amiga, Atari, MSX2, PC indexé\ldots) & toutes les entrées,
+    sauf l'index transparent du mode (index~0 des sprites MSX2) \\
+  Extra Half-Brite (\id{amiga-ocs/sw-ehb}) & entrées 0 à 31 ; l'entrée
+    $n + 32$ reçoit la demi-teinte de l'entrée $n$ dans la même opération ;
+    les entrées 32 à 63 sont refusées \\
+  Enterprise 16 couleurs (FIXBIAS) & entrées 0 à 7 seulement ; le bloc
+    FIXBIAS (8 à 15) se règle entrée par entrée (\kbd{Maj}+clic,
+    section~\ref{sec:fixbias}), car un outil casserait l'alignement des
+    8 couleurs du bloc \\
+  registres matériels (C64, MSX1, Amiga en sprites matériels\ldots) &
+    entrée partagée : toute la palette ; registre propre au sprite : le
+    sprite courant seulement ; entrée transparente refusée \\
+  registres de base HAM6/HAM8 & toutes les entrées ; changer un registre
+    peut rendre des pixels inaccessibles (diagnostic \id{ham.unreachable}) \\
+  palette de SCREEN~10/11 & toutes les entrées ; les pixels de l'ancienne
+    couleur suivent leur entrée, dans la même opération (même après un
+    échange de deux entrées) \\
+  \bottomrule
+\end{tabular}
+\caption{Outils de palette selon la règle de la palette}
+\label{tab:outils-palette}
+\end{table}
+
+\paragraph{Index transparent.} L'index transparent n'est jamais modifié par
+un outil : sa couleur n'est pas affichée, et un dégradé qui le traverse le
+saute (plutôt que de demander une confirmation). Pour lui donner malgré tout
+une valeur (fichier destiné à un autre programme), utilisez
+\kbd{Maj}+clic.
+
+\subsection{Palette temporaire des modes en couleur directe}
+\label{sec:palette-temporaire}
+
+En couleur directe (PC RGBA, RGB 24 et 16 bits, HAM6, HAM8, SCREEN~8 et
+SCREEN~12 du MSX, Enterprise en 256 couleurs, Falcon en couleur vraie,
+Picocomputer en mode~4\ldots), les pixels portent leur couleur : il n'y a
+pas de palette où ranger les teintes d'un dessin. La rubrique \ui{Palette
+temporaire} de la section \ui{Couleurs} en tient lieu : un nuancier de 1 à
+256~cases (\enquote{12/256 couleurs (palette 1) --- enregistrées avec le
+projet, jamais exportées}).
+\begin{itemize}
+  \item Elle \textbf{n'influe jamais} sur les pixels, la validation ni les
+    exports : peindre avec une de ses couleurs revient à choisir cette
+    couleur au sélecteur.
+  \item Elle est enregistrée dans le fichier de projet (une par palette du
+    projet) ; ses couleurs sont déjà arrondies à la profondeur du mode.
+  \item Clic sur une case : encre gauche ; clic droit : encre droite ;
+    \kbd{Maj}+clic : sélectionner la case (cadre bleu) pour la modifier ou
+    la retirer ; l'infobulle donne sa valeur (\enquote{case 3 --- \#FF8000},
+    ou le code HAM \enquote{case 3 --- \$F80 --- pas un registre de base}).
+  \item \ui{+ encre gauche} et \ui{+ encre droite} ajoutent l'encre
+    courante, \ui{− case} retire la case sélectionnée, \ui{Vider} vide la
+    palette temporaire. Chaque geste s'annule par \kbd{Ctrl+Z}.
+  \item La case sélectionnée se retouche au \ui{Sélecteur} ou par les
+    curseurs TSV ; \ui{Appliquer à la case $n$} enregistre la couleur
+    arrondie au mode (pastille \ui{Couleur arrondie au mode}).
+\end{itemize}
+
+Le \ui{Dégradé} de la palette temporaire va d'une couleur \ui{De} à une
+couleur \ui{À}, choisies parmi l'encre gauche, l'encre droite ou une case ;
+\ui{Couleurs} fixe le nombre de couleurs, départ et arrivée compris. En mode
+direct ordinaire, les couleurs sont interpolées en RGB ou en TSV, puis
+arrondies à la profondeur du mode (5-6-5, 3-3-2\ldots) ; l'alpha est
+interpolé en RGBA. \ui{Ajouter le dégradé (n cases)} les range à la suite
+des cases existantes, dans la limite de 256.
+
+\subsection{Dégradé en Hold-And-Modify (HAM6, HAM8)}
+\label{sec:degrade-ham}
+
+En HAM, un pixel n'est libre que s'il est un registre de base ; sinon, il
+reprend la couleur de son voisin de gauche en changeant \textbf{une seule
+composante} (section~\ref{sec:ham-ehb}). Un dégradé ordinaire, qui change
+souvent les trois composantes à la fois, serait donc inaccessible. Le
+dégradé de la palette temporaire est construit \textbf{en escalier}
+(figure~\ref{fig:ham-escalier}) : deux couleurs consécutives ne diffèrent
+que par une composante, de sorte que le dégradé peint de gauche à droite
+n'emploie que des pixels \enquote{modifier} après le premier.
+
+\begin{figure}[htbp]
+  \centering
+  \resizebox{\linewidth}{!}{\input{figures/ham-escalier}}
+  \caption{Dégradé HAM6 en escalier de \$F60 à \$C93 : avec le nombre
+    maximal de couleurs (10), chaque pas avance une seule composante d'un
+    cran, en suivant au plus près la droite (tirets) ; avec le minimum (4),
+    chaque pas amène une composante à sa valeur d'arrivée.}
+  \label{fig:ham-escalier}
+\end{figure}
+
+\begin{itemize}
+  \item Le nombre de couleurs est borné et indiqué à côté du champ
+    (\enquote{(4 à 10 en escalier)}) : au moins le nombre de composantes
+    qui changent plus un ; au plus la somme des écarts plus un, en
+    \emph{crans} de modification (1/15 en HAM6, 4/255 en HAM8). Au
+    maximum, chaque pas avance d'un seul cran : c'est le dégradé le plus
+    doux. L'espace RGB/TSV ne s'applique pas : le tracé suit la droite RGB.
+  \item Le \textbf{premier pixel} d'une ligne, et le premier après un pixel
+    transparent, doit être un registre de base. Si la couleur de départ
+    n'en est pas un, l'éditeur le signale et propose \ui{Ajouter la couleur
+    de départ aux registres de base} (grisé si les 16 ou 64 registres sont
+    pris : en remplacer un par \kbd{Maj}+clic).
+  \item En HAM8, une modification remplace les 6~bits forts d'une
+    composante et garde ses 2~bits faibles : la couleur d'arrivée conserve
+    les 2~bits faibles de chaque composante du départ. Si ceux de
+    l'arrivée demandée diffèrent, l'éditeur l'indique (seul un registre de
+    base donnerait la couleur exacte).
+\end{itemize}
+
+Peignez ensuite le dégradé de gauche à droite, case après case, à partir du
+registre de base : chaque pixel est accessible et le validateur ne signale
+rien. Peint dans un autre ordre (de droite à gauche, ou en sautant des
+cases), il ne l'est plus forcément.
+
+\paragraph{Limites.} La palette temporaire n'est proposée qu'en couleur
+directe ; celle d'un projet converti vers un mode indexé est conservée dans
+le fichier mais n'est pas affichée. Une conversion vers un mode direct
+l'arrondit à la profondeur du nouveau mode.
+
 \section{Les outils de dessin}
 \label{sec:outils}
 

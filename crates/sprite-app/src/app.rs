@@ -156,6 +156,8 @@ pub struct EditorApp {
     pub allow_close: bool,
     /// Fenêtre des scènes.
     pub scenes: crate::scene_view::SceneState,
+    /// Outils de palette et palette temporaire (choix en cours).
+    pub palette_tools: crate::palette_ui::PaletteToolsState,
 }
 
 /// Action différée nécessitant de confirmer l'abandon des modifications.
@@ -198,6 +200,7 @@ impl EditorApp {
             selected_diag: None,
             allow_close: false,
             scenes: Default::default(),
+            palette_tools: Default::default(),
         };
         app.reset_inks();
         if let Some(p) = path {

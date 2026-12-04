@@ -170,6 +170,16 @@ impl Project {
         if self.sheets.is_empty() {
             return Err(CoreError::Invariant(t("aucune planche").into()));
         }
+        for palette in &self.palettes {
+            if palette.scratch.len() > crate::palette::SCRATCH_MAX {
+                return Err(CoreError::Invariant(tr!(
+                    "palette « {} » : palette temporaire de {} couleurs (au plus {})",
+                    palette.name,
+                    palette.scratch.len(),
+                    crate::palette::SCRATCH_MAX
+                )));
+            }
+        }
         for sheet in &self.sheets {
             for s in &sheet.sprites {
                 s.check()?;

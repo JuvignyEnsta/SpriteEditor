@@ -4380,3 +4380,6 @@ msgstr "display"
 
 msgid "blocs"
 msgstr "blocks"
+
+msgid "projet v2 : objet attendu"
+msgstr "v2 project: object expected"

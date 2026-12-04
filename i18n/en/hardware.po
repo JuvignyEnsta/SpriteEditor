@@ -1494,3 +1494,30 @@ msgstr "choose a base color or change only one component at a time; assisted rep
 
 msgid "aigue-marine"
 msgstr "aquamarine"
+
+msgid "l'entrée {i} n'existe pas"
+msgstr "entry {i} does not exist"
+
+msgid "l'entrée {i} est transparente : les outils ne la modifient pas"
+msgstr "entry {i} is transparent: the tools do not change it"
+
+msgid "l'entrée {i} appartient au bloc FIXBIAS (entrées 8 à 15) : la modifier une par une dans le dialogue de l'entrée"
+msgstr "entry {i} belongs to the FIXBIAS block (entries 8 to 15): change it one by one in the entry dialog"
+
+msgid "l'entrée {index} est la demi-teinte de l'entrée {source}, calculée par Denise : modifier l'entrée {source}"
+msgstr "entry {index} is the half-tone of entry {source}, computed by Denise: change entry {source}"
+
+msgid "l'entrée {i} est un registre propre au sprite : aucun sprite courant"
+msgstr "entry {i} is a sprite-specific register: no current sprite"
+
+msgid "palette temporaire pleine : {wanted} couleur(s) demandée(s), {free} case(s) libre(s) sur {SCRATCH_MAX}"
+msgstr "scratch palette full: {wanted} color(s) requested, {free} free slot(s) out of {SCRATCH_MAX}"
+
+msgid "ce mode n'a pas de palette modifiable"
+msgstr "this mode has no editable palette"
+
+msgid "palette imposée par le matériel : aucune entrée n'est modifiable"
+msgstr "palette imposed by the hardware: no entry can be changed"
+
+msgid "aucune entrée modifiable strictement entre les deux extrémités"
+msgstr "no editable entry strictly between the two ends"

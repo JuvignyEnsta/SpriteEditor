@@ -192,6 +192,19 @@ Une palette logique est \emph{partagée} : plusieurs sprites peuvent référence
 le même index de \code{Project::palettes}. Modifier une entrée
 (\code{Edit::PaletteEntry}) affecte donc tous ces sprites.
 
+Chaque \code{Palette} porte en outre une \textbf{palette temporaire}
+(\code{Palette::scratch : Vec<Rgba8>}, au plus
+\code{sprite\_core::palette::SCRATCH\_MAX} = 256 couleurs d'\emph{affichage},
+ADR-053). C'est un nuancier de travail pour les modes en couleur directe, où
+les pixels portent leur couleur : il ne participe à aucune résolution de
+couleur (\code{ColorContext} l'ignore), ni au rendu, ni à la validation, ni
+aux exports ; l'application y range des couleurs déjà quantifiées au mode.
+Il est enregistré dans le fichier de projet (format~3,
+section~\ref{sec:migration-v3}) et modifié par l'édition dédiée
+\code{Edit::ScratchPalette} (section~\ref{sec:outils-palette-dev}). Il ne
+faut pas le confondre avec la palette logique : ses couleurs ne sont pas des
+\code{HwColor} et leurs positions ne sont pas des index de pixels.
+
 \subsection{Attributs locaux : couleurs propres au sprite}
 
 Certains modes associent une couleur à \emph{chaque} sprite matériel (registre
@@ -423,6 +436,7 @@ regroupement de sprites.
     toutes les frames ont la taille du sprite & \code{Sprite::check} & \code{Invariant} \\
     $\ge 1$ palette, $\ge 1$ planche & \code{Project::check} & \code{Invariant} \\
     \code{Sprite::palette} < nombre de palettes & \code{Project::check} & \code{Invariant} \\
+    palette temporaire $\le 256$ couleurs & \code{Project::check}, \code{Edit::ScratchPalette} & \code{Invariant} \\
     une animation garde $\ge 1$ frame & \code{Edit::RemoveFrame} & \code{WouldBeEmpty} \\
     un projet garde $\ge 1$ planche & \code{Edit::RemoveSheet} & \code{WouldBeEmpty} \\
     identifiants de sprite non nuls et uniques & \code{assign\_ids} (\code{Project::new}, \code{from\_json}) & aucune : réattribution silencieuse \\

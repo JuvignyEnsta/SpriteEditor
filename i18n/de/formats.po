@@ -4380,3 +4380,6 @@ msgstr "anzeigen"
 
 msgid "blocs"
 msgstr "bloecke"
+
+msgid "projet v2 : objet attendu"
+msgstr "Projekt v2: Objekt erwartet"

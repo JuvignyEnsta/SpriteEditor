@@ -769,6 +769,53 @@ Ne sont \emph{pas} couverts par un test dédié : le
 décodeur), l'Archimedes et le MSX2+ en aller-retour (pas de décodeur de
 frame ; en SCREEN~10/11, seul \code{yjk::decode\_yae} décode un groupe).
 
+\section{Tests des outils de palette (ADR-053)}
+\label{sec:tests-palette}
+
+Ajoutés avec les outils de construction de palette et la palette temporaire
+(4~décembre 2026), exécutés par \code{cargo test -{}-workspace} :
+
+\begin{description}[style=nextline]
+  \item[\fichier{sprite-core/src/color.rs}]
+    \code{hsv\_roundtrip\_on\_every\_level\_of\_a\_cube} (aller-retour TSV
+    exact sur $18^3$ couleurs), \code{hsv\_reference\_values},
+    \code{hsv\_lerp\_takes\_the\_short\_arc\_and\_keeps\_grey\_hue},
+    \code{rgb\_lerp\_includes\_alpha} ; doctests de \code{Hsv} et de
+    \code{Rgba8::lerp}.
+  \item[\fichier{sprite-core/src/history.rs}]
+    \code{scratch\_palette\_edit\_is\_one\_undo\_step\_and\_leaves\_entries\_alone}
+    (une étape, projet marqué modifié, refus au-delà de 256 cases ou d'une
+    palette absente).
+  \item[\fichier{sprite-hardware/src/ham.rs}]
+    \code{staircase\_steps\_are\_single\_modify\_pixels},
+    \code{staircase\_is\_monotonic\_and\_unit\_steps\_at\_maximum},
+    \code{staircase\_reference\_vectors\_of\_the\_manual} (valeurs de la
+    figure du manuel utilisateur), \code{staircase\_ham8\_keeps\_low\_bits\_of\_the\_start}.
+  \item[\fichier{sprite-hardware/src/palette\_tools.rs}]
+    un test positif et un test négatif par règle : copie annulable, TSV
+    arrondi à la palette du CPC, dégradé CPC avec répétitions et refus entre
+    entrées voisines, palette imposée du Spectrum, Extra Half-Brite
+    (demi-teinte qui suit, entrées 32--63 refusées et sautées), bloc FIXBIAS
+    de l'Enterprise, registres propres et transparents du C64, index
+    transparent des sprites MSX2, échange de deux entrées en SCREEN~10/11,
+    palette temporaire en RGB~565, en RGBA (alpha interpolé), en HAM6 et HAM8
+    (escalier validé par le validateur), capacité de 256 cases, messages
+    traduits (\code{t\_in}).
+  \item[\fichier{sprite-hardware/src/convert.rs}]
+    \code{scratch\_palette\_survives\_conversion\_rounded\_to\_the\_target}.
+  \item[\fichier{sprite-formats/src/project\_file.rs}]
+    aller-retour, migration v2 $\to$ v3 (fichier dérivé et fichier figé),
+    refus d'une palette temporaire de 257 couleurs
+    (section~\ref{sec:migration-v3}).
+  \item[\fichier{sprite-app/src/palette\_ui.rs}]
+    \code{panels\_render\_for\_every\_palette\_rule} (affichage sans fenêtre
+    du panneau des couleurs et des outils pour dix modes, sans modifier le
+    projet), \code{ham\_base\_register\_added\_in\_one\_undo\_step}.
+\end{description}
+
+L'interface elle-même n'a pas été vue à l'écran : ces tests vérifient
+qu'elle s'affiche sans erreur, pas sa mise en page.
+
 \section{Vecteurs de référence}
 
 Un vecteur de référence est une entrée minimale et la sortie binaire attendue,

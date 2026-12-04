@@ -18,7 +18,7 @@ use sprite_hardware::{Severity, find_mode};
 use sprite_i18n::{t, tr};
 use sprite_render::{Background, Image, render_frame};
 
-fn checker_swatch(ui: &mut egui::Ui, rect: egui::Rect) {
+pub(crate) fn checker_swatch(ui: &mut egui::Ui, rect: egui::Rect) {
     let p = ui.painter();
     let h = rect.width() / 2.0;
     p.rect_filled(rect, 0.0, Color32::from_gray(200));
@@ -555,6 +555,8 @@ impl EditorApp {
                 } else if mode.base_palette().is_some() {
                     self.direct_palette_ui(ui, DirectPalette::Yae, &ctx.base);
                 }
+                ui.separator();
+                self.scratch_palette_ui(ui, &ctx);
             }
             ColorModel::Indexed {
                 physical,
@@ -736,6 +738,8 @@ impl EditorApp {
                         RichText::new(t("Palette imposée par le matériel : non modifiable."))
                             .weak(),
                     );
+                } else {
+                    self.palette_tools_ui(ui);
                 }
             }
         }
@@ -829,6 +833,7 @@ impl EditorApp {
                 }
             }
         });
+        self.palette_tools_ui(ui);
     }
 
     fn tool_settings_ui(&mut self, ui: &mut egui::Ui) {

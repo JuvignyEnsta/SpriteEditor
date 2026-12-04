@@ -156,3 +156,12 @@ msgstr "fotograma {frame}"
 
 msgid "scène {scene}"
 msgstr "escena {scene}"
+
+msgid "palette temporaire de {} couleurs (au plus {SCRATCH_MAX})"
+msgstr "paleta temporal de {} colores (como máximo {SCRATCH_MAX})"
+
+msgid "palette temporaire"
+msgstr "paleta temporal"
+
+msgid "palette « {} » : palette temporaire de {} couleurs (au plus {})"
+msgstr "paleta «{}»: paleta temporal de {} colores (como máximo {})"

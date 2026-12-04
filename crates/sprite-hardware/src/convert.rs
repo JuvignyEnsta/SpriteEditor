@@ -249,6 +249,24 @@ pub fn convert_project(
             _ => build_palette(dst_mode, &src.palettes[i].name, samples, &mut losses),
         })
         .collect();
+    // Palettes temporaires : outil d'édition jamais exporté, conservées ;
+    // arrondies à la profondeur d'un mode direct cible (ailleurs, elles ne
+    // sont pas affichées et restent telles quelles pour un retour éventuel).
+    for (dst, from) in out.palettes.iter_mut().zip(&src.palettes) {
+        dst.scratch = match dst_mode.color {
+            ColorModel::Direct {
+                r_bits,
+                g_bits,
+                b_bits,
+                alpha,
+            } => from
+                .scratch
+                .iter()
+                .map(|&c| crate::context::snap_direct(c, r_bits, g_bits, b_bits, alpha))
+                .collect(),
+            ColorModel::Indexed { .. } => from.scratch.clone(),
+        };
+    }
 
     // 3–4. Sprites.
     let aspect_changed = src_mode.pixel_aspect != dst_mode.pixel_aspect;
@@ -903,6 +921,17 @@ mod tests {
         assert_eq!(f.pixels.get(Point::new(0, 0)), Some(0));
         assert!(c.losses.iter().any(|l| l.contains("taille")));
         assert!(c.losses.iter().any(|l| l.contains("réduites")));
+    }
+
+    #[test]
+    fn scratch_palette_survives_conversion_rounded_to_the_target() {
+        let mut src = rgba_project();
+        src.palettes[0].scratch = vec![Rgba8::new(13, 130, 250, 7)];
+        let c = convert_project(&src, "pc-modern", "rgb565", ConversionOptions::default()).unwrap();
+        let expected = crate::context::snap_direct(Rgba8::new(13, 130, 250, 7), 5, 6, 5, false);
+        assert_eq!(c.project.palettes[0].scratch, vec![expected]);
+        let c = convert_project(&src, "cpc", "sw-mode0", ConversionOptions::default()).unwrap();
+        assert_eq!(c.project.palettes[0].scratch, src.palettes[0].scratch);
     }
 
     #[test]

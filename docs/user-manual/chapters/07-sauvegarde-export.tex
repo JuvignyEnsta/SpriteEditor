@@ -52,23 +52,27 @@ Le fichier \fichier{.rsprite} est un texte JSON UTF-8 indenté et déterministe 
   "format": "retro-sprite-editor/projet",
   "generator": "sprite-formats 0.1.0",
   "project": { "machine": …, "mode": …, "name": …, "palettes": […], "scenes": […], "sheets": […] },
-  "version": 2
+  "version": 3
 }
 \end{lstlisting}
-Il contient tout le projet : machine et mode, palettes, planches, sprites
+Il contient tout le projet : machine et mode, palettes (avec leur palette
+temporaire, section~\ref{sec:palette-temporaire}), planches, sprites
 (identifiant stable \id{id}, nom, taille, origine, palette, couleurs propres),
 animations (nom, FPS, mode de répétition, sens), frames (pixels encodés en
 base64, masque éventuel) et scènes (nom, taille, placements :
 identifiant du sprite, animation, frame, position). Les réglages d'affichage
 n'y figurent pas.
 
-Le champ \id{version} vaut \textbf{2} depuis le jalon 2. Un fichier de
-\textbf{version 1} (créé par la version précédente) est \textbf{migré
-automatiquement} à l'ouverture : chaque sprite reçoit un identifiant (1, 2,
-3\ldots{} dans l'ordre planche → sprite) et le projet une liste de scènes vide.
-Le fichier d'origine n'est pas modifié tant que vous n'enregistrez pas ; il
-est alors réécrit en version 2, que l'ancienne version du logiciel refusera
-d'ouvrir. Des identifiants manquants ou en double (fichier modifié à la main)
+Le champ \id{version} vaut \textbf{3} depuis l'ajout de la palette
+temporaire (champ \id{scratch} de chaque palette, omis quand elle est vide).
+Les fichiers plus anciens sont \textbf{migrés automatiquement} à
+l'ouverture : en \textbf{version 1}, chaque sprite reçoit un identifiant (1,
+2, 3\ldots{} dans l'ordre planche → sprite) et le projet une liste de scènes
+vide ; en \textbf{version 2}, chaque palette reçoit une palette temporaire
+vide. Le fichier d'origine n'est pas modifié tant que vous n'enregistrez
+pas ; il est alors réécrit en version 3, que les versions précédentes du
+logiciel refuseront d'ouvrir (\enquote{projet enregistré au format 3, plus récent
+que le format 2 géré par cette version : mettez le logiciel à jour}). Des identifiants manquants ou en double (fichier modifié à la main)
 sont réattribués au chargement. Le format \fichier{.rsprite}
 est le seul qui conserve \emph{tout} : gardez-le comme source et considérez les
 exports comme des produits dérivés.

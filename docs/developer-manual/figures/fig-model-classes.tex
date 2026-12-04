@@ -32,7 +32,8 @@
   \node[umlclass, text width=4.6cm, below=0.9cm of sheet.south west, anchor=north west] (palette) {%
     \textbf{Palette}\nodepart{second}%
     + name : String\\
-    + entries : Vec<HwColor>\nodepart{third}%
+    + entries : Vec<HwColor>\\
+    + scratch : Vec<Rgba8>\quad{\tiny// $\le 256$, jamais exportée}\nodepart{third}%
     + new(name, entries)\\
     + len() / is\_empty()\\
     + get(index) -> Option<HwColor>};

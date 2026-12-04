@@ -1197,3 +1197,189 @@ msgstr "Cuentagotas (I)"
 
 msgid "Sélection / déplacement (S)"
 msgstr "Selección / mover (S)"
+
+msgid "copie de l'entrée {from} vers {to}"
+msgstr "copia de la entrada {from} a {to}"
+
+msgid "entrée {index} en TSV"
+msgstr "entrada {index} en HSV"
+
+msgid "index {i} — {}"
+msgstr "índice {i} — {}"
+
+msgid "Après arrondi à la palette physique ({} couleurs), des couleurs voisines se répètent."
+msgstr "Tras el redondeo a la paleta física ({} colores), se repiten colores vecinos."
+
+msgid "Entrées laissées telles quelles (transparente, bloc FIXBIAS ou demi-teinte) : {}"
+msgstr "Entradas sin cambios (transparente, bloque FIXBIAS o medio tono): {}"
+
+msgid "Appliquer le dégradé ({} entrées)"
+msgstr "Aplicar el degradado ({} entradas)"
+
+msgid "dégradé des entrées {lo} à {hi}"
+msgstr "degradado de las entradas {lo} a {hi}"
+
+msgid "{}/{} couleurs (palette {}) — enregistrées avec le projet, jamais exportées"
+msgstr "{}/{} colores (paleta {}) — guardados con el proyecto, nunca exportados"
+
+msgid "case {i} — {}"
+msgstr "casilla {i} — {}"
+
+msgid " — registre de base COLOR{k:02}"
+msgstr " — registro de base COLOR{k:02}"
+
+msgid "Case {i} : {}"
+msgstr "Casilla {i}: {}"
+
+msgid "Appliquer à la case {i}"
+msgstr "Aplicar a la casilla {i}"
+
+msgid "case {i}"
+msgstr "casilla {i}"
+
+msgid "({min} à {max} en escalier)"
+msgstr "({min} a {max} en escalera)"
+
+msgid "{} : une seule composante change d'une couleur à la suivante ; peint de gauche à droite, chaque pixel après le premier est un pixel « modifier »."
+msgstr "{}: de un color al siguiente solo cambia un componente; pintado de izquierda a derecha, cada píxel tras el primero es un píxel «modificar»."
+
+msgid "La couleur de départ ({}) n'est pas un registre de base : le premier pixel d'une ligne (ou après un pixel transparent) doit en être un."
+msgstr "El color de inicio ({}) no es un registro de base: el primer píxel de una línea (o tras un píxel transparente) debe serlo."
+
+msgid "Ajouter le dégradé ({n} cases)"
+msgstr "Añadir el degradado ({n} casillas)"
+
+msgid "{free} case(s) libre(s) sur {SCRATCH_MAX}"
+msgstr "{free} casilla(s) libre(s) de {SCRATCH_MAX}"
+
+msgid "L'entrée {i} est transparente : les outils ne la modifient pas (un dégradé la saute)."
+msgstr "La entrada {i} es transparente: las herramientas no la modifican (un degradado la salta)."
+
+msgid "Les couleurs produites sont arrondies à la palette physique ({} couleurs)."
+msgstr "Los colores producidos se redondean a la paleta física ({} colores)."
+
+msgid "Teinte"
+msgstr "Tono"
+
+msgid "Saturation"
+msgstr "Saturación"
+
+msgid "Valeur"
+msgstr "Valor"
+
+msgid "Outils de palette"
+msgstr "Herramientas de paleta"
+
+msgid "Palette imposée par le matériel : copie, TSV et dégradé indisponibles."
+msgstr "Paleta impuesta por el hardware: copia, HSV y degradado no disponibles."
+
+msgid "Copier"
+msgstr "Copiar"
+
+msgid "TSV"
+msgstr "HSV"
+
+msgid "Dégradé"
+msgstr "Degradado"
+
+msgid "Copier l'index"
+msgstr "Copiar el índice"
+
+msgid "vers l'index"
+msgstr "al índice"
+
+msgid "Index"
+msgstr "Índice"
+
+msgid "Couleur actuelle"
+msgstr "Color actual"
+
+msgid "Couleur demandée"
+msgstr "Color pedido"
+
+msgid "Couleur disponible la plus proche"
+msgstr "Color disponible más cercano"
+
+msgid "De l'index"
+msgstr "Del índice"
+
+msgid "à l'index"
+msgstr "al índice"
+
+msgid "Palette inchangée."
+msgstr "Paleta sin cambios."
+
+msgid "Palette temporaire"
+msgstr "Paleta temporal"
+
+msgid "Clic : encre gauche ; clic droit : encre droite ; Maj+clic : sélectionner la case."
+msgstr "Clic: tinta izquierda; clic derecho: tinta derecha; Mayús+clic: seleccionar la casilla."
+
+msgid " — pas un registre de base"
+msgstr " — no es un registro de base"
+
+msgid "+ encre gauche"
+msgstr "+ tinta izquierda"
+
+msgid "+ encre droite"
+msgstr "+ tinta derecha"
+
+msgid "Encre transparente"
+msgstr "Tinta transparente"
+
+msgid "− case"
+msgstr "− casilla"
+
+msgid "Vider"
+msgstr "Vaciar"
+
+msgid "Sélecteur :"
+msgstr "Selector:"
+
+msgid "Couleur arrondie au mode"
+msgstr "Color redondeado al modo"
+
+msgid "De"
+msgstr "De"
+
+msgid "À"
+msgstr "A"
+
+msgid "encre gauche"
+msgstr "tinta izquierda"
+
+msgid "encre droite"
+msgstr "tinta derecha"
+
+msgid "case de la palette temporaire"
+msgstr "casilla de la paleta temporal"
+
+msgid "Choisir deux couleurs : encre transparente ou case absente."
+msgstr "Elija dos colores: tinta transparente o casilla ausente."
+
+msgid "Couleurs :"
+msgstr "Colores:"
+
+msgid "HAM8 : la couleur d'arrivée garde les 2 bits faibles de chaque composante du départ (seul un registre de base donnerait la couleur exacte)."
+msgstr "HAM8: el color final conserva los 2 bits bajos de cada componente del inicio (solo un registro de base daría el color exacto)."
+
+msgid "Ajouter la couleur de départ aux registres de base"
+msgstr "Añadir el color de inicio a los registros de base"
+
+msgid "Registres de base pleins : en remplacer un (Maj+clic)."
+msgstr "Registros de base llenos: sustituya uno (Mayús+clic)."
+
+msgid "Après arrondi à la profondeur du mode, des couleurs voisines se répètent."
+msgstr "Tras el redondeo a la profundidad del modo, se repiten colores vecinos."
+
+msgid "Extra Half-Brite : seules les entrées 0 à 31 sont modifiables ; l'entrée n + 32 (demi-teinte) suit l'entrée n."
+msgstr "Extra Half-Brite: solo las entradas 0 a 31 son modificables; la entrada n + 32 (medio tono) sigue a la entrada n."
+
+msgid "Enterprise : les outils ne modifient que les entrées 0 à 7 ; le bloc FIXBIAS (8 à 15) se règle entrée par entrée (Maj+clic)."
+msgstr "Enterprise: las herramientas solo modifican las entradas 0 a 7; el bloque FIXBIAS (8 a 15) se ajusta entrada por entrada (Mayús+clic)."
+
+msgid "Registres matériels : un registre propre au sprite ne change que le sprite courant."
+msgstr "Registros de hardware: un registro propio del sprite solo cambia el sprite actual."
+
+msgid "SCREEN 10/11 : les pixels de palette suivent leur entrée."
+msgstr "SCREEN 10/11: los píxeles de paleta siguen a su entrada."

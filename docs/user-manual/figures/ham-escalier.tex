@@ -1,0 +1,65 @@
+% Dégradé HAM6 « en escalier » de la palette temporaire
+% (crates/sprite-hardware/src/ham.rs, fonction staircase ;
+% palette_tools::scratch_gradient).
+% Valeurs RÉELLES : test ham::tests::staircase_reference_vectors_of_the_manual :
+%   $F60 -> $C93, 10 couleurs (maximum : 3 + 3 + 3 crans + 1) :
+%   $F60 $F70 $E70 $E71 $E81 $D81 $D82 $D92 $C92 $C93
+%   4 couleurs (minimum : 3 composantes changent + 1) :
+%   $F60 $F90 $C90 $C93
+% Couleurs d'affichage : quartet v -> 17 v sur 8 bits (ham::rgba_of).
+\begin{tikzpicture}[font=\footnotesize\sffamily,x=1cm,y=1cm]
+  \def\w{1.25}
+  % Case : #1 colonne, #2 y, #3 R, #4 V, #5 B (quartets), #6 code.
+  \newcommand{\hamcase}[6]{%
+    \pgfmathtruncatemacro{\rr}{17*#3}%
+    \pgfmathtruncatemacro{\vv}{17*#4}%
+    \pgfmathtruncatemacro{\bb}{17*#5}%
+    \definecolor{cc}{RGB}{\rr,\vv,\bb}%
+    \fill[cc] (\w*#1,#2) rectangle ++(\w,0.8);
+    \draw (\w*#1,#2) rectangle ++(\w,0.8);
+    \node[font=\footnotesize\ttfamily] at (\w*#1+0.5*\w,#2+0.4) {\$#6};
+  }
+  % Composante modifiée entre la colonne #1 - 1 et la colonne #1 (#2 = y).
+  \newcommand{\hammodif}[3]{%
+    \draw[-{Latex},gray!60!black] (\w*#1-0.35*\w,#2+1.0) to[bend left=45] (\w*#1+0.35*\w,#2+1.0);
+    \node[font=\scriptsize\sffamily\bfseries] at (\w*#1,#2+1.45) {#3};
+  }
+
+  % --- 10 couleurs : un cran par pas ------------------------------------------
+  \node[anchor=west,font=\small\sffamily\bfseries] at (0,7.35)
+    {10 couleurs (maximum) : un seul cran d'une seule composante par pas};
+  \foreach \r/\v/\b/\code [count=\i from 0] in
+    {15/6/0/F60,15/7/0/F70,14/7/0/E70,14/7/1/E71,14/8/1/E81,
+     13/8/1/D81,13/8/2/D82,13/9/2/D92,12/9/2/C92,12/9/3/C93}
+    {\hamcase{\i}{5}{\r}{\v}{\b}{\code}}
+  \foreach \c/\lab in {1/V,2/R,3/B,4/V,5/R,6/B,7/V,8/R,9/B} {\hammodif{\c}{5}{\lab}}
+  \node[anchor=north west,font=\scriptsize\sffamily,text=gray!30!black] at (0,4.95)
+    {registre de base (départ)};
+
+  % --- 4 couleurs : marches plus hautes -----------------------------------------
+  \node[anchor=west,font=\small\sffamily\bfseries] at (0,3.35)
+    {4 couleurs (minimum) : chaque pas amène une composante à sa valeur d'arrivée};
+  \foreach \r/\v/\b/\code [count=\i from 0] in {15/6/0/F60,15/9/0/F90,12/9/0/C90,12/9/3/C93}
+    {\hamcase{\i}{1}{\r}{\v}{\b}{\code}}
+  \foreach \c/\lab in {1/V,2/R,3/B} {\hammodif{\c}{1}{\lab}}
+
+  % --- Composantes du dégradé de 10 couleurs ------------------------------------
+  \begin{scope}[shift={(7.0,0.1)},x=0.42cm,y=0.12cm]
+    \draw[->] (0,0) -- (9.8,0) node[below left,font=\scriptsize] {pas};
+    \draw[->] (0,0) -- (0,17) node[above,font=\scriptsize] {niveau (0 à 15)};
+    \foreach \y in {0,3,6,9,12,15} {
+      \draw (-0.15,\y) -- (0,\y);
+      \node[left,font=\tiny] at (-0.1,\y) {\y};
+    }
+    % Droite idéale (tirets) et escalier réel, pour R, V et B.
+    \draw[red!70!black,dashed] (0,15) -- (9,12);
+    \draw[green!50!black,dashed] (0,6) -- (9,9);
+    \draw[blue!70!black,dashed] (0,0) -- (9,3);
+    \draw[red!70!black,thick] (0,15) -| (2,14) -| (5,13) -| (8,12) -- (9,12);
+    \draw[green!50!black,thick] (0,6) -| (1,7) -| (4,8) -| (7,9) -- (9,9);
+    \draw[blue!70!black,thick] (0,0) -| (3,1) -| (6,2) -| (9,3);
+    \node[right,font=\scriptsize,red!70!black] at (9.1,12) {R};
+    \node[right,font=\scriptsize,green!50!black] at (9.1,9) {V};
+    \node[right,font=\scriptsize,blue!70!black] at (9.1,3) {B};
+  \end{scope}
+\end{tikzpicture}

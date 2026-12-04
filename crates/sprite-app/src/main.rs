@@ -18,6 +18,7 @@ mod canvas;
 mod dialogs;
 mod document;
 mod icons;
+mod palette_ui;
 mod panels;
 mod scene_view;
 mod tools;

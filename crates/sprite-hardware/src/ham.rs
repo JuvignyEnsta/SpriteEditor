@@ -409,6 +409,145 @@ pub fn approximate_frame_row(
     changed
 }
 
+/// Dégradé « en escalier » entre deux codes, calculé par [`staircase`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Staircase {
+    /// Codes successifs, départ compris : le premier est `from`, le dernier
+    /// la couleur d'arrivée atteignable (voir [`Self::exact_end`]).
+    pub codes: Vec<u32>,
+    /// Vrai si le dernier code est exactement la couleur d'arrivée demandée.
+    /// Faux seulement en HAM8 quand les 2 bits faibles d'une composante
+    /// d'arrivée diffèrent de ceux du départ : une modification les
+    /// conserve, la dernière couleur garde donc ceux du départ (seul un
+    /// registre de base donnerait la couleur exacte).
+    pub exact_end: bool,
+}
+
+/// Écart, en crans de modification, de chaque composante (0 = bleu,
+/// 1 = vert, 2 = rouge) entre `from` et `to`.
+fn staircase_gaps(mode: HamMode, from: u32, to: u32) -> [u32; 3] {
+    let high = |code: u32, c: u32| mode.component(code, c) >> mode.kept_bits();
+    [0, 1, 2].map(|c| high(from, c).abs_diff(high(to, c)))
+}
+
+/// Nombres de couleurs possibles `(minimum, maximum)`, départ et arrivée
+/// compris, d'un dégradé en escalier de `from` à `to` (voir [`staircase`]).
+///
+/// - minimum : une couleur de plus que le nombre de composantes qui
+///   changent (chaque pas ne peut en changer qu'une) ;
+/// - maximum : une couleur de plus que la somme des écarts, en crans de
+///   modification (pas d'un cran : 1/15 en HAM6, 4/255 en HAM8) ; au-delà,
+///   des couleurs se répéteraient.
+///
+/// `(1, 1)` si les deux couleurs sont atteignables sans aucun pas.
+pub fn staircase_bounds(mode: HamMode, from: u32, to: u32) -> (usize, usize) {
+    let gaps = staircase_gaps(mode, from, to);
+    let total: u32 = gaps.iter().sum();
+    let changing = gaps.iter().filter(|&&g| g > 0).count();
+    if total == 0 {
+        (1, 1)
+    } else {
+        (changing + 1, total as usize + 1)
+    }
+}
+
+/// Dégradé de `from` à `to` dont **deux couleurs consécutives ne diffèrent
+/// que par une composante** : peint de gauche à droite, chaque pixel après
+/// le premier est un pixel « modifier » ([`op_for`] le trouve sans registre
+/// de base). `colors` (départ et arrivée compris) est ramené dans
+/// [`staircase_bounds`].
+///
+/// ## Algorithme
+///
+/// Les composantes sont comptées en **crans de modification** : la donnée
+/// d'un pixel « modifier » (4 bits en HAM6, 6 bits forts en HAM8 ; les
+/// 2 bits faibles d'une composante HAM8 sont ceux du départ et ne changent
+/// jamais). Pour `n` couleurs, il y a `n − 1` pas ; au pas `k`, le point
+/// idéal est `from + (to − from) × k / (n − 1)` sur la droite. On choisit,
+/// parmi les composantes qui n'ont pas atteint l'arrivée, celle qui est la
+/// plus **en retard** sur ce point idéal (à égalité : vert, puis rouge,
+/// puis bleu, l'œil étant plus sensible au vert), et on l'avance de son
+/// retard arrondi, au moins d'un cran. Deux bornes garantissent d'arriver
+/// exactement en `n` couleurs :
+///
+/// - une avance ne consomme jamais tant de crans qu'il en manquerait pour
+///   les pas restants (chaque pas avance d'au moins un cran : aucune
+///   couleur ne se répète) ;
+/// - quand il reste autant de pas que de composantes à finir, chaque pas
+///   amène une composante directement à sa valeur d'arrivée.
+///
+/// Chaque composante évolue donc de façon monotone de sa valeur de départ
+/// à sa valeur d'arrivée. Avec le nombre maximal de couleurs, chaque pas
+/// avance d'un seul cran : c'est le tracé discret (« en escalier ») le plus
+/// proche de la droite. Avec moins de couleurs, les marches sont plus
+/// hautes ; le retard sur la droite reste borné par la plus haute marche.
+///
+/// Le premier pixel d'une ligne (ou après un pixel transparent) doit être
+/// un registre de base : c'est à l'appelant de vérifier que `from` en est
+/// un (l'interface le signale et propose de l'ajouter).
+///
+/// ```
+/// use sprite_hardware::ham::{HamMode, op_for, staircase};
+/// let s = staircase(HamMode::Ham6, 0x000, 0x321, 7);
+/// assert_eq!(s.codes, vec![0x000, 0x100, 0x110, 0x210, 0x211, 0x221, 0x321]);
+/// for w in s.codes.windows(2) {
+///     assert!(op_for(HamMode::Ham6, Some(w[0]), w[1], &[]).is_some());
+/// }
+/// ```
+pub fn staircase(mode: HamMode, from: u32, to: u32, colors: usize) -> Staircase {
+    let (min, max) = staircase_bounds(mode, from, to);
+    let steps = colors.clamp(min, max) - 1;
+    let high = |code: u32, c: usize| i64::from(mode.component(code, c as u32) >> mode.kept_bits());
+    let start = [0, 1, 2].map(|c| high(from, c));
+    let end = [0, 1, 2].map(|c| high(to, c));
+    let reach = (0..3).fold(from, |code, c| {
+        mode.modify(code, c as u32, end[c as usize] as u32)
+    });
+    let mut cur = start;
+    let mut code = from;
+    let mut codes = Vec::with_capacity(steps + 1);
+    codes.push(from);
+    for k in 1..=steps {
+        let remaining = (steps - k + 1) as i64;
+        let gap = |cur: &[i64; 3], c: usize| (end[c] - cur[c]).abs();
+        let units: i64 = (0..3).map(|c| gap(&cur, c)).sum();
+        // Ordre de préférence à égalité : vert, rouge, bleu.
+        let changing: Vec<usize> = [1, 2, 0]
+            .into_iter()
+            .filter(|&c| gap(&cur, c) > 0)
+            .collect();
+        let t = k as f64 / steps as f64;
+        let lag = |c: usize| {
+            let ideal = start[c] as f64 + (end[c] - start[c]) as f64 * t;
+            (ideal - cur[c] as f64) * (end[c] - cur[c]).signum() as f64
+        };
+        // Égalité à 1e-9 près : les retards égaux en théorie diffèrent
+        // parfois au dernier bit (arrondi des flottants).
+        let mut best: Option<usize> = None;
+        for &c in &changing {
+            if best.is_none_or(|b| lag(c) > lag(b) + 1e-9) {
+                best = Some(c);
+            }
+        }
+        // Invariant : il reste au moins autant de crans que de pas, donc
+        // une composante à faire avancer.
+        let Some(c) = best else { break };
+        let amount = if changing.len() as i64 >= remaining {
+            gap(&cur, c)
+        } else {
+            let limit = (units - (remaining - 1)).min(gap(&cur, c)).max(1);
+            (lag(c).round() as i64).clamp(1, limit)
+        };
+        cur[c] += amount * (end[c] - cur[c]).signum();
+        code = mode.modify(code, c as u32, cur[c] as u32);
+        codes.push(code);
+    }
+    Staircase {
+        codes,
+        exact_end: reach == to,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -532,5 +671,124 @@ mod tests {
         assert!(encode_row(Ham6, &a, &BASE).is_ok());
         assert_eq!(a[3], None);
         assert_eq!(code_of(Ham6, rgba_of(Ham6, 0xA5C)), 0xA5C);
+    }
+
+    /// Codes pseudo-aléatoires reproductibles (générateur congruentiel).
+    fn sample_codes(mode: HamMode, n: usize) -> Vec<u32> {
+        let mask = (1u64 << (3 * mode.component_bits())) - 1;
+        let mut x: u64 = 0x2545_F491_4F6C_DD1D;
+        (0..n)
+            .map(|_| {
+                x = x.wrapping_mul(6_364_136_223_846_793_005).wrapping_add(1);
+                ((x >> 20) & mask) as u32
+            })
+            .collect()
+    }
+
+    #[test]
+    fn staircase_steps_are_single_modify_pixels() {
+        for mode in [Ham6, Ham8] {
+            let codes = sample_codes(mode, 40);
+            for pair in codes.chunks(2) {
+                let (from, to) = (pair[0], pair[1]);
+                let (min, max) = staircase_bounds(mode, from, to);
+                assert!(min <= max && max <= 3 * 63 + 1);
+                for n in [min, (min + max) / 2, max, max + 10] {
+                    let s = staircase(mode, from, to, n);
+                    assert_eq!(s.codes.len(), n.clamp(min, max));
+                    assert_eq!(s.codes[0], from);
+                    let last = *s.codes.last().unwrap();
+                    if s.exact_end {
+                        assert_eq!(last, to);
+                    }
+                    // La dernière couleur a les bits forts de l'arrivée.
+                    for c in 0..3 {
+                        let hi = |v: u32| mode.component(v, c) >> mode.kept_bits();
+                        assert_eq!(hi(last), hi(to), "{mode:?} {from:X}→{to:X}");
+                    }
+                    for w in s.codes.windows(2) {
+                        // Une seule composante change, et un pixel
+                        // « modifier » suffit (aucun registre de base).
+                        let changed = (0..3)
+                            .filter(|&c| mode.component(w[0], c) != mode.component(w[1], c))
+                            .count();
+                        assert_eq!(changed, 1, "{mode:?} {:X}→{:X}", w[0], w[1]);
+                        let op = op_for(mode, Some(w[0]), w[1], &[]);
+                        assert!(
+                            matches!(op, Some(o) if !matches!(o, HamOp::Base(_))),
+                            "{mode:?} {:X}→{:X}",
+                            w[0],
+                            w[1]
+                        );
+                    }
+                    // Peinte de gauche à droite derrière un registre de
+                    // base égal au départ, la ligne est encodable.
+                    let row: Vec<Option<u32>> = s.codes.iter().copied().map(Some).collect();
+                    assert!(encode_row(mode, &row, &[from]).is_ok());
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn staircase_is_monotonic_and_unit_steps_at_maximum() {
+        let (from, to) = (0x0F2, 0xA05);
+        let (min, max) = staircase_bounds(Ham6, from, to);
+        assert_eq!((min, max), (4, 10 + 15 + 3 + 1));
+        let s = staircase(Ham6, from, to, max);
+        for c in 0..3 {
+            let v: Vec<u32> = s.codes.iter().map(|&x| Ham6.component(x, c)).collect();
+            assert!(
+                v.windows(2).all(|w| w[0] <= w[1]) || v.windows(2).all(|w| w[0] >= w[1]),
+                "composante {c} non monotone : {v:?}"
+            );
+        }
+        // Nombre maximal : un seul cran par pas.
+        for w in s.codes.windows(2) {
+            let d: u32 = (0..3)
+                .map(|c| Ham6.component(w[0], c).abs_diff(Ham6.component(w[1], c)))
+                .sum();
+            assert_eq!(d, 1);
+        }
+        // Nombre minimal : une composante par pas, directement à l'arrivée.
+        let s = staircase(Ham6, from, to, min);
+        assert_eq!(s.codes.len(), 4);
+        assert_eq!(*s.codes.last().unwrap(), to);
+    }
+
+    /// Vecteurs de la figure « dégradé HAM6 en escalier » du manuel
+    /// utilisateur (`docs/user-manual/figures/ham-escalier.tex`).
+    #[test]
+    fn staircase_reference_vectors_of_the_manual() {
+        let hex = |s: &Staircase| -> Vec<u32> { s.codes.clone() };
+        assert_eq!(staircase_bounds(Ham6, 0xF60, 0xC93), (4, 10));
+        assert_eq!(
+            hex(&staircase(Ham6, 0xF60, 0xC93, 10)),
+            vec![
+                0xF60, 0xF70, 0xE70, 0xE71, 0xE81, 0xD81, 0xD82, 0xD92, 0xC92, 0xC93
+            ]
+        );
+        assert_eq!(
+            hex(&staircase(Ham6, 0xF60, 0xC93, 6)),
+            vec![0xF60, 0xF70, 0xE70, 0xE73, 0xE93, 0xC93]
+        );
+        assert_eq!(
+            hex(&staircase(Ham6, 0xF60, 0xC93, 4)),
+            vec![0xF60, 0xF90, 0xC90, 0xC93]
+        );
+    }
+
+    #[test]
+    fn staircase_ham8_keeps_low_bits_of_the_start() {
+        let s = staircase(Ham8, 0x81_42_C3, 0x00_00_00, 1000);
+        assert!(!s.exact_end);
+        // Bits faibles du départ : 01, 10, 11.
+        assert_eq!(*s.codes.last().unwrap(), 0x01_02_03);
+        let s = staircase(Ham8, 0x01_02_03, 0xFD_02_03, 1000);
+        assert!(s.exact_end);
+        assert_eq!(s.codes.len(), 64);
+        // Même couleur : une seule case.
+        assert_eq!(staircase(Ham6, 0x123, 0x123, 5).codes, vec![0x123]);
+        assert_eq!(staircase_bounds(Ham6, 0x123, 0x123), (1, 1));
     }
 }

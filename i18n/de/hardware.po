@@ -1494,3 +1494,30 @@ msgstr "eine Basisfarbe wählen oder jeweils nur eine Komponente ändern; unters
 
 msgid "aigue-marine"
 msgstr "Aquamarin"
+
+msgid "l'entrée {i} n'existe pas"
+msgstr "Eintrag {i} existiert nicht"
+
+msgid "l'entrée {i} est transparente : les outils ne la modifient pas"
+msgstr "Eintrag {i} ist transparent: Die Werkzeuge ändern ihn nicht"
+
+msgid "l'entrée {i} appartient au bloc FIXBIAS (entrées 8 à 15) : la modifier une par une dans le dialogue de l'entrée"
+msgstr "Eintrag {i} gehört zum FIXBIAS-Block (Einträge 8 bis 15): einzeln im Dialog des Eintrags ändern"
+
+msgid "l'entrée {index} est la demi-teinte de l'entrée {source}, calculée par Denise : modifier l'entrée {source}"
+msgstr "Eintrag {index} ist der von Denise berechnete Halbton von Eintrag {source}: Eintrag {source} ändern"
+
+msgid "l'entrée {i} est un registre propre au sprite : aucun sprite courant"
+msgstr "Eintrag {i} ist ein spriteeigenes Register: kein aktuelles Sprite"
+
+msgid "palette temporaire pleine : {wanted} couleur(s) demandée(s), {free} case(s) libre(s) sur {SCRATCH_MAX}"
+msgstr "temporäre Palette voll: {wanted} Farbe(n) angefordert, {free} freie(s) Feld(er) von {SCRATCH_MAX}"
+
+msgid "ce mode n'a pas de palette modifiable"
+msgstr "dieser Modus hat keine änderbare Palette"
+
+msgid "palette imposée par le matériel : aucune entrée n'est modifiable"
+msgstr "von der Hardware vorgegebene Palette: kein Eintrag ist änderbar"
+
+msgid "aucune entrée modifiable strictement entre les deux extrémités"
+msgstr "kein änderbarer Eintrag echt zwischen den beiden Enden"

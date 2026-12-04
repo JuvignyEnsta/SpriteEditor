@@ -14,7 +14,9 @@
 //! - [`repair`] : réparations explicites proposées en mode assisté ;
 //! - [`clash`] : gestion du color clash comme sur la machine (mode attributs) ;
 //! - [`quantize`] : réduction de couleurs (median cut) ;
-//! - [`convert`] : conversion entre machines/modes avec rapport de pertes.
+//! - [`convert`] : conversion entre machines/modes avec rapport de pertes ;
+//! - [`palette_tools`] : outils de construction de palette (copie, TSV,
+//!   dégradé, dégradé HAM en escalier) et palette temporaire.
 //!
 //! Toute règle encodée ici doit être justifiée par une référence listée dans
 //! `docs/hardware/verification.md`. Les familles non vérifiées sont
@@ -29,6 +31,7 @@ pub mod fill;
 pub mod ham;
 pub mod line_palette;
 pub mod model;
+pub mod palette_tools;
 pub mod profiles;
 pub mod quantize;
 pub mod repair;

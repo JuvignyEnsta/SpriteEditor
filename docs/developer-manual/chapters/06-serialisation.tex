@@ -6,7 +6,7 @@ dans \fichier{crates/sprite-formats/src/project\_file.rs}. Il conserve
 \emph{toutes} les données éditables --- valeurs sous un masque, couleurs propres,
 événements, notes --- même lorsqu'un export les dégrade.
 
-\section{Enveloppe (version 2)}
+\section{Enveloppe (version 3)}
 \label{sec:envelope}
 
 Fichier JSON UTF-8, extension conseillée \code{.rsprite}
@@ -21,7 +21,7 @@ Fichier JSON UTF-8, extension conseillée \code{.rsprite}
     Champ & Type & Règle \\
     \midrule
     \code{format} & chaîne & doit valoir \code{FORMAT\_ID} = \code{"retro-sprite-editor/projet"} ; sinon \code{FormatError::NotAProject} \\
-    \code{version} & entier non signé & version du format ; \code{CURRENT\_VERSION} = 2 depuis le jalon~2 (1 auparavant) ; absente ou non entière : \code{NotAProject} \\
+    \code{version} & entier non signé & version du format ; \code{CURRENT\_VERSION} = 3 depuis l'ajout de la palette temporaire (ADR-053, 4~décembre 2026), 2 depuis le jalon~2, 1 auparavant ; absente ou non entière : \code{NotAProject} \\
     \code{generator} & chaîne & informatif (\code{"sprite-formats 0.1.0"}, issu de \code{CARGO\_PKG\_VERSION}) ; ignoré au chargement \\
     \code{project} & objet & sérialisation serde de \code{sprite\_core::Project} ; absent : \code{Corrupt} \\
     \bottomrule
@@ -65,6 +65,7 @@ champs JSON sont donc les noms des champs Rust.
    & \code{notes} & omis si vide, défaut \code{""} \\
    & \code{scenes} & tableau de \code{Scene} ; omis si vide, défaut \code{[]} (v2) \\
   \code{Palette} & \code{name}, \code{entries} & \code{entries} : tableau d'entiers (\code{HwColor} est \code{\#[serde(transparent)]}) \\
+   & \code{scratch} & palette temporaire : tableau de 0 à 256 objets \code{\{"r", "g", "b", "a"\}} (\code{Rgba8}) ; omis si vide, défaut \code{[]} ; jamais lu par un export (v3) \\
   \code{Sheet} & \code{name}, \code{sprites} & \\
   \code{Sprite} & \code{id} & entier, défaut 0 (= non attribué, réattribué au chargement) (v2) \\
    & \code{name}, \code{size} \{\code{width}, \code{height}\} & \\
@@ -206,7 +207,7 @@ base64, est abrégée ; les tableaux courts sont remis sur une ligne) :
       } ]
     } ]
   },
-  "version": 2
+  "version": 3
 }
 \end{lstlisting}
 
@@ -247,10 +248,10 @@ Politique de versionnement :
 \begin{itemize}
   \item \textbf{version future} ($> \code{CURRENT\_VERSION}$) : refus explicite
     \code{FormatError::FutureVersion \{found, supported\}}, avec le message
-    \enquote{projet enregistré au format 7, plus récent que le format 2 géré par
+    \enquote{projet enregistré au format 7, plus récent que le format 3 géré par
     cette version : mettez le logiciel à jour} ; jamais d'interprétation
     hasardeuse (test \code{future\_version\_is\_refused\_explicitly}, qui
-    attend \code{FutureVersion \{ found: 7, supported: 2 \}}) ;
+    attend \code{FutureVersion \{ found: 7, supported: 3 \}}) ;
   \item \textbf{version antérieure} : chaîne de migrations \code{migrate}
     appliquée sur le JSON brut (\code{serde\_json::Value}) \emph{avant}
     désérialisation, pour que les types Rust ne décrivent que le format
@@ -276,16 +277,17 @@ version sans étape connue produit \code{Corrupt}. Code réel :
   label={lst:migrate}]
 pub fn migrate(mut project: Value, from: u64) -> Result<Value, FormatError> {
     if from == 0 {
-        return Err(FormatError::Corrupt(
-            "version de format 0 inconnue (première version : 1)".into(),
-        ));
+        return Err(FormatError::Corrupt(tr!(
+            "version de format 0 inconnue (première version : 1)"
+        )));
     }
     let mut version = from;
     while version < CURRENT_VERSION {
         project = match version {
             1 => migrate_v1_to_v2(project)?,
+            2 => migrate_v2_to_v3(project)?,
             v => {
-                return Err(FormatError::Corrupt(format!(
+                return Err(FormatError::Corrupt(tr!(
                     "aucune migration depuis la version {v}"
                 )));
             }
@@ -301,7 +303,7 @@ pub fn migrate(mut project: Value, from: u64) -> Result<Value, FormatError> {
 fn migrate_v1_to_v2(mut project: Value) -> Result<Value, FormatError> {
     let obj = project
         .as_object_mut()
-        .ok_or_else(|| FormatError::Corrupt("projet v1 : objet attendu".into()))?;
+        .ok_or_else(|| FormatError::Corrupt(tr!("projet v1 : objet attendu")))?;
     let mut next = 1u64;
     if let Some(sheets) = obj.get_mut("sheets").and_then(Value::as_array_mut) {
         for sheet in sheets {
@@ -330,7 +332,7 @@ Points à noter :
     la numérotation ; la numérotation de la migration (1, 2, 3\dots{} dans
     l'ordre planche → sprite) coïncide avec celle que produirait
     \code{assign\_ids} sur des identifiants nuls ;
-  \item le fichier n'est pas réécrit au chargement : il passe au format~2 à la
+  \item le fichier n'est pas réécrit au chargement : il passe au format courant (3) à la
     prochaine sauvegarde (\code{to\_json} écrit toujours
     \code{CURRENT\_VERSION}).
 \end{itemize}
@@ -355,7 +357,7 @@ let ids: Vec<u64> = p.sprites().map(|(_, s)| s.id).collect();
 assert_eq!(ids, vec![1, 2]);
 assert!(p.scenes.is_empty());
 // Réenregistré au format courant.
-assert!(to_json(&p).unwrap().contains("\"version\": 2"));
+assert!(to_json(&p).unwrap().contains("\"version\": 3"));
 \end{lstlisting}
 
 \begin{remarque}
@@ -364,6 +366,53 @@ lieu d'un \emph{fixture} figé, contrairement à la règle énoncée ci-dessous 
 ne protège donc pas contre une évolution future de la sérialisation des autres
 champs.
 \end{remarque}
+
+\subsection{Migration v2 → v3 (palette temporaire)}
+\label{sec:migration-v3}
+
+La version~3 ajoute à chaque palette sa \emph{palette temporaire}
+(\code{Palette::scratch : Vec<Rgba8>}, au plus \code{SCRATCH\_MAX} = 256
+couleurs ; section~\ref{sec:outils-palette-dev}), décidée par l'utilisateur :
+elle est enregistrée avec le projet, une par palette, mais n'est lue par aucun
+export, ni par le rendu, ni par le validateur. Le champ est muni de
+\code{\#[serde(default, skip\_serializing\_if = "Vec::is\_empty")]} : un
+projet sans palette temporaire produit le même JSON qu'en version~2, au
+numéro de version près. Le passage en version~3 empêche qu'un exécutable plus
+ancien ne perde silencieusement les palettes temporaires d'un fichier récent
+(il le refuse par \code{FutureVersion}). L'étape de migration rend
+explicite la valeur par défaut :
+
+\begin{lstlisting}[language=Rust,caption={[Migration v2 → v3]\code{migrate\_v2\_to\_v3}
+  (\fichier{crates/sprite-formats/src/project\_file.rs}).},label={lst:migrate-v3}]
+fn migrate_v2_to_v3(mut project: Value) -> Result<Value, FormatError> {
+    let obj = project
+        .as_object_mut()
+        .ok_or_else(|| FormatError::Corrupt(tr!("projet v2 : objet attendu")))?;
+    if let Some(palettes) = obj.get_mut("palettes").and_then(Value::as_array_mut) {
+        for palette in palettes {
+            if let Some(p) = palette.as_object_mut() {
+                p.entry("scratch")
+                    .or_insert_with(|| Value::Array(Vec::new()));
+            }
+        }
+    }
+    Ok(project)
+}
+\end{lstlisting}
+
+Une palette temporaire déjà présente dans un fichier v2 (édité à la main) est
+conservée ; plus de 256 couleurs violent l'invariant vérifié par
+\code{Project::check} (fichier refusé, \code{Corrupt}). Tests :
+\code{roundtrip\_keeps\_the\_scratch\_palette} (aller-retour, champ omis
+quand il est vide), \code{version\_2\_file\_gets\_an\_empty\_scratch\_palette}
+(fichier v2 dérivé de la sortie courante, et étape \code{migrate(\_, 2)}
+seule), \code{frozen\_version\_2\_fixture\_is\_migrated} (fichier v2
+\emph{figé} dans le test, écrit par \code{sprite-cli new} avant le passage
+en version~3, conformément à la règle ci-dessous) et
+\code{scratch\_palette\_over\_256\_colors\_is\_corrupt}. Les tests
+\code{future\_version\_is\_refused\_explicitly} et
+\code{version\_1\_file\_is\_migrated}, qui contiennent la version en dur,
+attendent désormais~3.
 
 \subsection{Faire évoluer le format}
 

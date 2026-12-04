@@ -1197,3 +1197,189 @@ msgstr "Picker (I)"
 
 msgid "Sélection / déplacement (S)"
 msgstr "Selection / move (S)"
+
+msgid "copie de l'entrée {from} vers {to}"
+msgstr "copy of entry {from} to {to}"
+
+msgid "entrée {index} en TSV"
+msgstr "entry {index} in HSV"
+
+msgid "index {i} — {}"
+msgstr "index {i} — {}"
+
+msgid "Après arrondi à la palette physique ({} couleurs), des couleurs voisines se répètent."
+msgstr "After rounding to the physical palette ({} colors), neighboring colors repeat."
+
+msgid "Entrées laissées telles quelles (transparente, bloc FIXBIAS ou demi-teinte) : {}"
+msgstr "Entries left unchanged (transparent, FIXBIAS block or half-tone): {}"
+
+msgid "Appliquer le dégradé ({} entrées)"
+msgstr "Apply the gradient ({} entries)"
+
+msgid "dégradé des entrées {lo} à {hi}"
+msgstr "gradient of entries {lo} to {hi}"
+
+msgid "{}/{} couleurs (palette {}) — enregistrées avec le projet, jamais exportées"
+msgstr "{}/{} colors (palette {}) — saved with the project, never exported"
+
+msgid "case {i} — {}"
+msgstr "slot {i} — {}"
+
+msgid " — registre de base COLOR{k:02}"
+msgstr " — base register COLOR{k:02}"
+
+msgid "Case {i} : {}"
+msgstr "Slot {i}: {}"
+
+msgid "Appliquer à la case {i}"
+msgstr "Apply to slot {i}"
+
+msgid "case {i}"
+msgstr "slot {i}"
+
+msgid "({min} à {max} en escalier)"
+msgstr "({min} to {max} as a staircase)"
+
+msgid "{} : une seule composante change d'une couleur à la suivante ; peint de gauche à droite, chaque pixel après le premier est un pixel « modifier »."
+msgstr "{}: only one component changes from one color to the next; painted from left to right, every pixel after the first is a \"modify\" pixel."
+
+msgid "La couleur de départ ({}) n'est pas un registre de base : le premier pixel d'une ligne (ou après un pixel transparent) doit en être un."
+msgstr "The start color ({}) is not a base register: the first pixel of a line (or after a transparent pixel) must be one."
+
+msgid "Ajouter le dégradé ({n} cases)"
+msgstr "Add the gradient ({n} slots)"
+
+msgid "{free} case(s) libre(s) sur {SCRATCH_MAX}"
+msgstr "{free} free slot(s) out of {SCRATCH_MAX}"
+
+msgid "L'entrée {i} est transparente : les outils ne la modifient pas (un dégradé la saute)."
+msgstr "Entry {i} is transparent: the tools do not change it (a gradient skips it)."
+
+msgid "Les couleurs produites sont arrondies à la palette physique ({} couleurs)."
+msgstr "The colors produced are rounded to the physical palette ({} colors)."
+
+msgid "Teinte"
+msgstr "Hue"
+
+msgid "Saturation"
+msgstr "Saturation"
+
+msgid "Valeur"
+msgstr "Value"
+
+msgid "Outils de palette"
+msgstr "Palette tools"
+
+msgid "Palette imposée par le matériel : copie, TSV et dégradé indisponibles."
+msgstr "Palette imposed by the hardware: copy, HSV and gradient unavailable."
+
+msgid "Copier"
+msgstr "Copy"
+
+msgid "TSV"
+msgstr "HSV"
+
+msgid "Dégradé"
+msgstr "Gradient"
+
+msgid "Copier l'index"
+msgstr "Copy index"
+
+msgid "vers l'index"
+msgstr "to index"
+
+msgid "Index"
+msgstr "Index"
+
+msgid "Couleur actuelle"
+msgstr "Current color"
+
+msgid "Couleur demandée"
+msgstr "Requested color"
+
+msgid "Couleur disponible la plus proche"
+msgstr "Nearest available color"
+
+msgid "De l'index"
+msgstr "From index"
+
+msgid "à l'index"
+msgstr "to index"
+
+msgid "Palette inchangée."
+msgstr "Palette unchanged."
+
+msgid "Palette temporaire"
+msgstr "Scratch palette"
+
+msgid "Clic : encre gauche ; clic droit : encre droite ; Maj+clic : sélectionner la case."
+msgstr "Click: left ink; right-click: right ink; Shift+click: select the slot."
+
+msgid " — pas un registre de base"
+msgstr " — not a base register"
+
+msgid "+ encre gauche"
+msgstr "+ left ink"
+
+msgid "+ encre droite"
+msgstr "+ right ink"
+
+msgid "Encre transparente"
+msgstr "Transparent ink"
+
+msgid "− case"
+msgstr "− slot"
+
+msgid "Vider"
+msgstr "Clear"
+
+msgid "Sélecteur :"
+msgstr "Picker:"
+
+msgid "Couleur arrondie au mode"
+msgstr "Color rounded to the mode"
+
+msgid "De"
+msgstr "From"
+
+msgid "À"
+msgstr "To"
+
+msgid "encre gauche"
+msgstr "left ink"
+
+msgid "encre droite"
+msgstr "right ink"
+
+msgid "case de la palette temporaire"
+msgstr "scratch palette slot"
+
+msgid "Choisir deux couleurs : encre transparente ou case absente."
+msgstr "Choose two colors: transparent ink or missing slot."
+
+msgid "Couleurs :"
+msgstr "Colors:"
+
+msgid "HAM8 : la couleur d'arrivée garde les 2 bits faibles de chaque composante du départ (seul un registre de base donnerait la couleur exacte)."
+msgstr "HAM8: the end color keeps the 2 low bits of each component of the start color (only a base register would give the exact color)."
+
+msgid "Ajouter la couleur de départ aux registres de base"
+msgstr "Add the start color to the base registers"
+
+msgid "Registres de base pleins : en remplacer un (Maj+clic)."
+msgstr "Base registers full: replace one (Shift+click)."
+
+msgid "Après arrondi à la profondeur du mode, des couleurs voisines se répètent."
+msgstr "After rounding to the mode's depth, neighboring colors repeat."
+
+msgid "Extra Half-Brite : seules les entrées 0 à 31 sont modifiables ; l'entrée n + 32 (demi-teinte) suit l'entrée n."
+msgstr "Extra Half-Brite: only entries 0 to 31 can be changed; entry n + 32 (half-tone) follows entry n."
+
+msgid "Enterprise : les outils ne modifient que les entrées 0 à 7 ; le bloc FIXBIAS (8 à 15) se règle entrée par entrée (Maj+clic)."
+msgstr "Enterprise: the tools only change entries 0 to 7; the FIXBIAS block (8 to 15) is set entry by entry (Shift+click)."
+
+msgid "Registres matériels : un registre propre au sprite ne change que le sprite courant."
+msgstr "Hardware registers: a sprite-specific register only changes the current sprite."
+
+msgid "SCREEN 10/11 : les pixels de palette suivent leur entrée."
+msgstr "SCREEN 10/11: palette pixels follow their entry."

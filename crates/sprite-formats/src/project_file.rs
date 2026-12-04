@@ -1,13 +1,13 @@
 //! Format de projet natif (niveau A).
 //!
-//! ## Spécification (version 2)
+//! ## Spécification (version 3)
 //!
 //! Fichier JSON UTF-8, extension conseillée `.rsprite` :
 //!
 //! ```json
 //! {
 //!   "format": "retro-sprite-editor/projet",
-//!   "version": 2,
+//!   "version": 3,
 //!   "generator": "sprite-formats 0.1.0",
 //!   "project": { "name": …, "machine": …, "mode": …, "palettes": […], "sheets": […] }
 //! }
@@ -16,6 +16,12 @@
 //! Version 2 : chaque sprite porte un identifiant stable `id` et le projet
 //! une liste `scenes` (voir `sprite_core::Scene`). Les fichiers de version 1
 //! sont migrés au chargement ([`migrate`]).
+//!
+//! Version 3 : chaque palette peut porter une **palette temporaire**
+//! `scratch` (liste de 0 à 256 couleurs `{"r","g","b","a"}`, voir
+//! `sprite_core::Palette::scratch`), omise quand elle est vide. Elle ne
+//! sert qu'à l'édition : aucun export ne la lit. Les fichiers de version 2
+//! reçoivent une palette temporaire vide.
 //!
 //! Les pixels sont encodés en base64 (voir `sprite_core::raster`). Le contenu
 //! de `project` est la sérialisation serde de `sprite_core::Project`.
@@ -45,7 +51,7 @@ use std::path::Path;
 /// Identifiant du format.
 pub const FORMAT_ID: &str = "retro-sprite-editor/projet";
 /// Version courante du format.
-pub const CURRENT_VERSION: u64 = 2;
+pub const CURRENT_VERSION: u64 = 3;
 /// Extension conseillée.
 pub const EXTENSION: &str = "rsprite";
 
@@ -125,6 +131,7 @@ pub fn migrate(mut project: Value, from: u64) -> Result<Value, FormatError> {
     while version < CURRENT_VERSION {
         project = match version {
             1 => migrate_v1_to_v2(project)?,
+            2 => migrate_v2_to_v3(project)?,
             v => {
                 return Err(FormatError::Corrupt(tr!(
                     "aucune migration depuis la version {v}"
@@ -158,6 +165,24 @@ fn migrate_v1_to_v2(mut project: Value) -> Result<Value, FormatError> {
     }
     obj.entry("scenes")
         .or_insert_with(|| Value::Array(Vec::new()));
+    Ok(project)
+}
+
+/// Version 2 → 3 : chaque palette reçoit une palette temporaire vide
+/// (`"scratch": []`). Une palette temporaire déjà présente (fichier édité à
+/// la main) est conservée.
+fn migrate_v2_to_v3(mut project: Value) -> Result<Value, FormatError> {
+    let obj = project
+        .as_object_mut()
+        .ok_or_else(|| FormatError::Corrupt(tr!("projet v2 : objet attendu")))?;
+    if let Some(palettes) = obj.get_mut("palettes").and_then(Value::as_array_mut) {
+        for palette in palettes {
+            if let Some(p) = palette.as_object_mut() {
+                p.entry("scratch")
+                    .or_insert_with(|| Value::Array(Vec::new()));
+            }
+        }
+    }
     Ok(project)
 }
 
@@ -200,7 +225,7 @@ pub fn load_project(path: &Path) -> Result<Project, FormatError> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use sprite_core::{HwColor, Ink, Palette, Point, Size, SpriteRef, Transparency};
+    use sprite_core::{HwColor, Ink, Palette, Point, Rgba8, Size, SpriteRef, Transparency};
 
     fn sample() -> Project {
         let mut p = Project::new(
@@ -221,6 +246,7 @@ mod tests {
             .duplicate_frame(0)
             .unwrap();
         p.sheets[0].sprites[0].own_colors.insert(1, HwColor(3));
+        p.palettes[0].scratch = vec![Rgba8::rgb(1, 2, 3), Rgba8::new(255, 128, 0, 64)];
         p
     }
 
@@ -247,18 +273,94 @@ mod tests {
         assert_eq!(ids, vec![1, 2]);
         assert!(p.scenes.is_empty());
         // Réenregistré au format courant.
-        assert!(to_json(&p).unwrap().contains("\"version\": 2"));
+        assert!(to_json(&p).unwrap().contains("\"version\": 3"));
+    }
+
+    #[test]
+    fn roundtrip_keeps_the_scratch_palette() {
+        let p = sample();
+        let json = to_json(&p).unwrap();
+        assert!(json.contains("\"scratch\""));
+        let back = from_json(&json).unwrap();
+        assert_eq!(back.palettes[0].scratch, p.palettes[0].scratch);
+        // Palette temporaire vide : champ omis, relu vide.
+        let mut q = sample();
+        q.palettes[0].scratch.clear();
+        let json = to_json(&q).unwrap();
+        assert!(!json.contains("scratch"));
+        assert_eq!(from_json(&json).unwrap(), q);
+    }
+
+    #[test]
+    fn version_2_file_gets_an_empty_scratch_palette() {
+        let mut v: Value = serde_json::from_str(&to_json(&sample()).unwrap()).unwrap();
+        v["version"] = Value::from(2);
+        v["project"]["palettes"][0]
+            .as_object_mut()
+            .unwrap()
+            .remove("scratch");
+        let p = from_json(&v.to_string()).unwrap();
+        assert!(p.palettes[0].scratch.is_empty());
+        let mut expected = sample();
+        expected.palettes[0].scratch.clear();
+        assert_eq!(p, expected);
+        // L'étape de migration ajoute explicitement le champ.
+        let migrated = migrate(v["project"].clone(), 2).unwrap();
+        assert_eq!(migrated["palettes"][0]["scratch"], Value::Array(Vec::new()));
+        assert!(to_json(&p).unwrap().contains("\"version\": 3"));
+    }
+
+    /// Fichier de format 2 **figé** (écrit par `sprite-cli new` avant la
+    /// version 3, version remise à 2) : il ne dépend pas de la sérialisation
+    /// courante.
+    const FROZEN_V2: &str = r#"{
+  "format": "retro-sprite-editor/projet",
+  "generator": "sprite-formats 0.1.0",
+  "project": {
+    "machine": "pc-modern",
+    "mode": "rgb565",
+    "name": "v2",
+    "palettes": [ { "entries": [], "name": "Palette 1" } ],
+    "sheets": [ { "name": "Planche 1", "sprites": [ {
+      "animations": [ { "direction": "Forward", "fps": 8.0,
+        "frames": [ { "pixels": { "data": "//8=", "encoding": "u8", "height": 1, "width": 2 } } ],
+        "loop_mode": "Loop", "name": "défaut" } ],
+      "id": 1, "name": "sprite1", "origin": { "x": 0, "y": 0 }, "palette": 0,
+      "size": { "height": 1, "width": 2 } } ] } ]
+  },
+  "version": 2
+}"#;
+
+    #[test]
+    fn frozen_version_2_fixture_is_migrated() {
+        let p = from_json(FROZEN_V2).unwrap();
+        assert_eq!(p.palettes.len(), 1);
+        assert!(p.palettes[0].scratch.is_empty());
+        assert_eq!(p.sheets[0].sprites[0].size, Size::new(2, 1));
+        let back = from_json(&to_json(&p).unwrap()).unwrap();
+        assert_eq!(back, p);
+    }
+
+    #[test]
+    fn scratch_palette_over_256_colors_is_corrupt() {
+        let mut v: Value = serde_json::from_str(&to_json(&sample()).unwrap()).unwrap();
+        let c = serde_json::json!({"r": 0, "g": 0, "b": 0, "a": 255});
+        v["project"]["palettes"][0]["scratch"] = Value::Array(vec![c; 257]);
+        assert!(matches!(
+            from_json(&v.to_string()),
+            Err(FormatError::Corrupt(_))
+        ));
     }
 
     #[test]
     fn future_version_is_refused_explicitly() {
         let json = to_json(&sample())
             .unwrap()
-            .replace("\"version\": 2", "\"version\": 7");
+            .replace("\"version\": 3", "\"version\": 7");
         match from_json(&json) {
             Err(FormatError::FutureVersion {
                 found: 7,
-                supported: 2,
+                supported: 3,
             }) => {}
             other => panic!("{other:?}"),
         }

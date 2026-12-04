@@ -14,6 +14,7 @@ use sprite_hardware::convert::{Conversion, ConversionOptions, convert_project};
 use sprite_hardware::model::{
     ColorModel, Constraint, PaletteRule, PhysicalPalette, default_fill, default_palette,
 };
+use sprite_hardware::palette_tools::PaletteScope;
 use sprite_hardware::repair::{RepairOutcome, repair_frame};
 use sprite_hardware::validate::validate_project;
 use sprite_hardware::{Severity, machines};
@@ -1148,9 +1149,6 @@ fn palette_entry_body(
     let physical = mode
         .base_palette()
         .map_or(mode.color.physical(), |(p, _)| p);
-    let yae = mode
-        .constraints
-        .contains(&sprite_hardware::model::Constraint::YjkPalette);
     let half_brite = matches!(
         mode.color,
         ColorModel::Indexed {
@@ -1191,82 +1189,25 @@ fn palette_entry_body(
         None => nearest_color_picker(ui, &physical, current),
     };
     if let Some(code) = chosen {
-        if per_sprite {
-            let r = app.doc.cursor.sprite;
-            if let Some(mut s) = app.doc.sprite().cloned() {
-                s.own_colors.insert(index as u32, code);
-                if let Err(e) = app.doc.replace_sprite(r, s) {
+        // Règles du mode (registre propre, demi-teinte qui suit, pixels de
+        // SCREEN 10/11 qui suivent l'entrée) : sprite_hardware::palette_tools,
+        // communes au dialogue et aux outils de palette.
+        let sprite = app.doc.sprite().map(|_| app.doc.cursor.sprite);
+        let edit = PaletteScope::new(mode, &app.doc.project, pal_idx, sprite).and_then(|scope| {
+            scope.edit(
+                &app.doc.project,
+                &[(index, code)],
+                &tr!("entrée de palette {index}"),
+            )
+        });
+        match edit {
+            Ok(Some(edit)) => {
+                if let Err(e) = app.doc.execute(edit) {
                     app.notify(e);
                 }
             }
-        } else if half_brite && index < 32 {
-            // Une seule édition annulable pour le registre et sa demi-teinte.
-            if let Some(before) = app.doc.project.palettes.get(pal_idx).cloned() {
-                let mut after = before.clone();
-                if let Some(e) = after.entries.get_mut(index) {
-                    *e = code;
-                }
-                if let Some(e) = after.entries.get_mut(index + 32) {
-                    *e = HwColor(sprite_hardware::profiles::amiga::half_brite(code.0));
-                }
-                if let Err(e) = app.doc.execute(Edit::Palette {
-                    palette: pal_idx,
-                    before,
-                    after,
-                }) {
-                    app.notify(e);
-                }
-            }
-        } else if yae
-            && let Some(before) = app
-                .doc
-                .project
-                .palettes
-                .get(pal_idx)
-                .and_then(|p| p.get(index))
-        {
-            // SCREEN 10/11 : les pixels de palette sont stockés par leur
-            // couleur ; ceux de l'ancienne couleur suivent l'entrée, dans
-            // une seule édition annulable.
-            let old = physical.to_rgba(before).unwrap_or(Rgba8::BLACK);
-            let new = physical.to_rgba(code).unwrap_or(Rgba8::BLACK);
-            let mut edits = vec![Edit::PaletteEntry {
-                palette: pal_idx,
-                index,
-                before,
-                after: code,
-            }];
-            for (at, s) in app.doc.project.sprites() {
-                if s.palette == pal_idx
-                    && let Some(after) = sprite_hardware::yae::recolor(s, old, new)
-                {
-                    edits.push(Edit::Sprite {
-                        at,
-                        before: Box::new(s.clone()),
-                        after: Box::new(after),
-                    });
-                }
-            }
-            if let Err(e) = app.doc.execute(Edit::Batch {
-                label: tr!("entrée de palette {index}"),
-                edits,
-            }) {
-                app.notify(e);
-            }
-        } else if let Some(before) = app
-            .doc
-            .project
-            .palettes
-            .get(pal_idx)
-            .and_then(|p| p.get(index))
-            && let Err(e) = app.doc.execute(Edit::PaletteEntry {
-                palette: pal_idx,
-                index,
-                before,
-                after: code,
-            })
-        {
-            app.notify(e);
+            Ok(None) => {}
+            Err(e) => app.notify(e.to_string()),
         }
     }
     let mut close = false;
