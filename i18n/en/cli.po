@@ -263,8 +263,14 @@ msgid "avertissement : {}"
 msgstr "warning: {}"
 
 
-msgid "le mode {}/{} n'a pas de sprites composés (convertir vers c64/hw-composite, msx1/hw-composite, ti99/hw-composite ou msx2/hw-composite)"
-msgstr "mode {}/{} has no composite sprites (convert to c64/hw-composite, msx1/hw-composite, ti99/hw-composite or msx2/hw-composite)"
+msgid "le mode {}/{} n'a pas de sprites composés (convertir vers c64/hw-composite, msx1/hw-composite, ti99/hw-composite, msx2/hw-composite ou spectrum-next/hw-composite-4bit)"
+msgstr "mode {}/{} has no composite sprites (convert to c64/hw-composite, msx1/hw-composite, ti99/hw-composite, msx2/hw-composite or spectrum-next/hw-composite-4bit)"
 
-msgid "Nouvelles couches, de l'avant vers l'arrière, séparées par des virgules : mc (multicolore) et hires1 à hires7 sur le C64, plan1 à plan32 sur le MSX1 et le TI-99/4A, sup1 à sup8 (superposition), or1=code à or4=code (OU, code fixe) ou or1 à or4 (OU, code par ligne) sur les MSX2, MSX2+ et turbo R ; les pixels des couches retirées sont effacés (sauf sur le V9938, où la validation signale les pixels non représentables)."
-msgstr "New layers, from front to back, separated by commas: mc (multicolour) and hires1 to hires7 on the C64, plan1 to plan32 on the MSX1 and the TI-99/4A, sup1 to sup8 (overlay), or1=code to or4=code (OR, fixed code) or or1 to or4 (OR, code per line) on the MSX2, MSX2+ and turbo R; pixels of removed layers are erased (except on the V9938, where validation reports the unrepresentable pixels)."
+msgid "Nouvelles couches, de l'avant vers l'arrière, séparées par des virgules : mc (multicolore) et hires1 à hires7 sur le C64, plan1 à plan32 sur le MSX1 et le TI-99/4A, sup1 à sup8 (superposition), or1=code à or4=code (OU, code fixe) ou or1 à or4 (OU, code par ligne) sur les MSX2, MSX2+ et turbo R ; sur le Spectrum Next, aC.L (ancre en colonne C, ligne L), uC.L (ancre d'un groupe unifié) et rC.L (tuile relative), suivis au besoin de /O (offset de palette), ou les mots grid (grille complète), grid-unified, omit-empty (omettre les tuiles vides) et auto-offsets (offsets déduits des pixels) ; les pixels des couches retirées sont effacés (sauf sur le V9938 et le Next, où la validation signale les pixels non représentables)."
+msgstr "New layers, from front to back, separated by commas: mc (multicolour) and hires1 to hires7 on the C64, plan1 to plan32 on the MSX1 and the TI-99/4A, sup1 to sup8 (overlay), or1=code to or4=code (OR, fixed code) or or1 to or4 (OR, code per line) on the MSX2, MSX2+ and turbo R; on the Spectrum Next, aC.L (anchor in column C, row L), uC.L (anchor of a unified group) and rC.L (relative tile), followed if needed by /O (palette offset), or the words grid (full grid), grid-unified, omit-empty (omit empty tiles) and auto-offsets (offsets inferred from the pixels); pixels of removed layers are erased (except on the V9938 and the Next, where validation reports the unrepresentable pixels)."
+
+msgid "grid, grid-unified, omit-empty et auto-offsets sont réservés aux sprites relatifs du Spectrum Next"
+msgstr "grid, grid-unified, omit-empty and auto-offsets are reserved for the relative sprites of the Spectrum Next"
+
+msgid "grid exclut une liste de tuiles : choisir l'un ou l'autre"
+msgstr "grid excludes a list of tiles: choose one or the other"

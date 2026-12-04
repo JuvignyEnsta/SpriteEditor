@@ -8,25 +8,31 @@
 //!   haute résolution ; TMS9918A du MSX1 et du TI-99/4A : plans
 //!   monochromes, ADR-056 ; V9938 des MSX2, MSX2+ et turbo R : technique
 //!   superposition, OU à codes fixes ou OU à codes libres par ligne, plans et
-//!   codes, ADR-057 ; ordre libre) ; l'application est **une** étape
+//!   codes, ADR-057 ; Spectrum Next : tuiles 16×16 de l'image, ancre et
+//!   relatifs, groupe composite ou unifié, offset de palette par tuile en
+//!   4 bits, ADR-058 ; ordre libre) ; l'application est **une** étape
 //!   annulable ; les erreurs de la pile bloquent, les avertissements (plus de
 //!   4 plans TMS9918A) sont seulement affichés ;
 //! - groupes de la palette : une ligne d'entrées par couche, avec un en-tête
 //!   (V9938 : codes de chaque plan, puis leurs OU, puis les codes non
 //!   représentables) ;
 //! - V9938 : tableau des codes et du bit CC de chaque plan, ligne par ligne,
-//!   pour la frame courante (affichage seulement).
+//!   pour la frame courante (affichage seulement) ;
+//! - Spectrum Next : carte des cases 16×16 (ajouter ou omettre une tuile),
+//!   liste des tuiles avec leur décalage par rapport à l'ancre et leur
+//!   offset de palette ; palette groupée par tranche de 16 entrées.
 //!
 //! Les règles (nombre de couches, sens des index) viennent de
 //! `sprite_hardware::compose` ; ce module ne fait que les présenter.
 
 use crate::app::EditorApp;
 use eframe::egui::{self, Color32, RichText, Vec2};
-use sprite_core::{LayerKind, LayerStack, Px, Sprite, SpriteRef, V9938Combine};
+use sprite_core::{LayerKind, LayerStack, Px, Size, Sprite, SpriteRef, V9938Combine};
 use sprite_hardware::ModeProfile;
 use sprite_hardware::compose::{
-    V9938_CC, decompose_frame, effective_stack, layer_label, or_closure, set_layers,
-    stack_diagnostics, v9938_or_stack, v9938_technique,
+    NEXT_TILE, V9938_CC, decompose_frame, effective_stack, layer_label, next_deduce_offsets,
+    next_grid, next_omit_empty, next_stack, next_tiles, next_unified, or_closure, set_layers,
+    stack_diagnostics, tile_diagnostics, v9938_or_stack, v9938_technique,
 };
 use sprite_hardware::model::CompositionRule;
 use sprite_hardware::validate::{Location, Severity};
@@ -40,6 +46,8 @@ pub struct LayersState {
     draft: Vec<LayerKind>,
     /// Règle de composition du mode.
     rule: CompositionRule,
+    /// Taille de l'image du sprite (Spectrum Next : grille des tuiles).
+    size: Size,
 }
 
 impl LayersState {
@@ -47,9 +55,15 @@ impl LayersState {
     /// devant un corps multicolore (la combinaison classique) ; TMS9918A,
     /// deux plans (deux objets côte à côte par ligne) ; V9938, quatre plans
     /// combinés par OU de codes 1, 2, 4 et 8 (les 15 couleurs sur chaque
-    /// ligne).
-    pub fn for_new(rule: CompositionRule) -> Self {
+    /// ligne) ; Spectrum Next, la grille complète des tuiles d'une image de
+    /// taille `size` (taille du sprite qui sera créé), groupe composite.
+    pub fn for_new(rule: CompositionRule, size: Size) -> Self {
         let draft = match rule {
+            CompositionRule::NextRelative { .. } => next_grid(size, false)
+                .layers
+                .iter()
+                .map(|l| l.kind)
+                .collect(),
             CompositionRule::C64MulticolorHires { .. } => {
                 vec![LayerKind::C64Hires { slot: 1 }, LayerKind::C64Multicolor]
             }
@@ -67,6 +81,7 @@ impl LayersState {
             target: None,
             draft,
             rule,
+            size,
         }
     }
 
@@ -80,6 +95,7 @@ impl LayersState {
                 .map(|l| l.kind)
                 .collect(),
             rule,
+            size: sprite.size,
         }
     }
 }
@@ -88,10 +104,12 @@ impl LayersState {
 /// rang libre (1 à `max - 1`) ; TMS9918A, plan de plus petit rang libre (1 à
 /// `max`) ; V9938, plan de plus petit rang libre (1 à 8), de la technique de
 /// la pile (OU à codes fixes : code `2^r` pour le plan de rang `r` < 4, le
-/// plus petit code absent sinon).
+/// plus petit code absent sinon). Spectrum Next : aucune (les tuiles
+/// s'ajoutent sur la carte des cases, voir [`next_layers_body`]).
 fn free_layer(rule: CompositionRule, draft: &[LayerKind]) -> Option<LayerKind> {
     let max = rule.max_layers() as u8;
     match rule {
+        CompositionRule::NextRelative { .. } => None,
         CompositionRule::V9938Planes { .. } => {
             let used = |k: u8| {
                 draft
@@ -184,6 +202,34 @@ fn cost_text(rule: CompositionRule, k: usize) -> String {
     }
 }
 
+/// Spectrum Next : texte du coût d'une pile de tuiles (sprites matériels,
+/// objets de ce type au plus, tuiles de la rangée la plus large ; le circuit
+/// affiche au moins 100 sprites non agrandis par ligne, voir
+/// `profiles::next`).
+fn next_cost_text(rule: CompositionRule, stack: &LayerStack) -> String {
+    let max = rule.total_sprites();
+    let tiles = next_tiles(stack);
+    let k = tiles.len();
+    let widest = (0..=u8::MAX)
+        .map(|row| tiles.iter().filter(|t| t.1 == row).count())
+        .max()
+        .unwrap_or(0);
+    tr!(
+        "{k} tuile(s) = {k} sprite(s) matériel(s) sur {max}, soit {} objet(s) de ce type au plus ; {widest} tuile(s) sur la rangée la plus large (le circuit affiche au moins 100 sprites non agrandis par ligne)",
+        max / k.max(1)
+    )
+}
+
+/// Texte du coût d'une pile selon la technique (voir [`cost_text`] et
+/// [`next_cost_text`]).
+fn stack_cost_text(rule: CompositionRule, stack: &LayerStack) -> String {
+    if rule.is_tiled() {
+        next_cost_text(rule, stack)
+    } else {
+        cost_text(rule, stack.len())
+    }
+}
+
 /// Pixels des frames de `sprite` dont l'index n'a plus de couche dans
 /// `stack` (index de couche 1 à [`CompositionRule::max_index`] ; les autres
 /// sont signalés ailleurs).
@@ -205,6 +251,9 @@ pub fn layers_body(app: &mut EditorApp, ui: &mut egui::Ui, st: &mut LayersState)
         Some(s) => ui.label(tr!("Couches du sprite « {} »", s.name)),
         None => ui.label(t("Nouveau sprite composé")),
     };
+    if st.rule.is_tiled() {
+        return next_layers_body(app, ui, st);
+    }
     let tms = matches!(st.rule, CompositionRule::PriorityOverlay { .. });
     let v9938 = matches!(st.rule, CompositionRule::V9938Planes { .. });
     ui.label(
@@ -387,6 +436,18 @@ pub fn layers_body(app: &mut EditorApp, ui: &mut egui::Ui, st: &mut LayersState)
             );
         }
     }
+    apply_buttons(app, ui, st, &stack, blocking)
+}
+
+/// Pied du dialogue : boutons « Créer »/« Appliquer » (désactivé si
+/// `blocking`) et « Annuler » ; retourne `true` pour fermer le dialogue.
+fn apply_buttons(
+    app: &mut EditorApp,
+    ui: &mut egui::Ui,
+    st: &LayersState,
+    stack: &LayerStack,
+    blocking: bool,
+) -> bool {
     ui.label(
         RichText::new(t(
             "L'opération est enregistrée comme une étape annulable (Ctrl+Z).",
@@ -415,6 +476,181 @@ pub fn layers_body(app: &mut EditorApp, ui: &mut egui::Ui, st: &mut LayersState)
         }
     });
     close
+}
+
+/// Corps du dialogue pour les sprites relatifs du Spectrum Next : type du
+/// groupe, carte des cases 16×16 (cliquer ajoute ou omet une tuile), liste
+/// des tuiles (la première est l'ancre ; décalage par rapport à l'ancre,
+/// offset de palette en 4 bits, ordre), aides « Grille complète »,
+/// « Omettre les tuiles vides » et « Déduire les offsets » ; retourne `true`
+/// pour fermer le dialogue.
+fn next_layers_body(app: &mut EditorApp, ui: &mut egui::Ui, st: &mut LayersState) -> bool {
+    let four_bit = matches!(
+        st.rule,
+        CompositionRule::NextRelative { four_bit: true, .. }
+    );
+    ui.label(
+        RichText::new(t(
+            "L'image est découpée en tuiles 16×16 : chaque tuile est un sprite matériel. La première tuile est l'ancre (position à l'écran, visibilité, format 4 ou 8 bits) ; les suivantes sont des sprites relatifs qui la suivent dans la table des attributs, placés par rapport à elle (décalage signé de −128 à 127 pixels). Une case sans tuile n'est pas affichée.",
+        ))
+        .weak(),
+    );
+    let current = LayerStack::new(st.draft.iter().copied());
+    let mut tiles = next_tiles(&current);
+    let mut unified = next_unified(&current);
+    ui.horizontal(|ui| {
+        ui.label(t("Groupe :"));
+        ui.radio_value(&mut unified, false, t("Composite"))
+            .on_hover_text(t("Chaque relatif garde ses propres miroirs, rotation et agrandissement ; l'ancre ne transmet que sa position, sa visibilité et son format"));
+        ui.radio_value(&mut unified, true, t("Unifié"))
+            .on_hover_text(t("Les miroirs, la rotation et l'agrandissement de l'ancre s'appliquent à tout le groupe, comme à un seul grand sprite"));
+    });
+    let target = st.target.and_then(|r| app.doc.project.sprite(r).ok());
+    ui.horizontal(|ui| {
+        if ui
+            .button(t("Grille complète"))
+            .on_hover_text(t("Une tuile par case 16×16 de l'image, l'ancre en haut à gauche"))
+            .clicked()
+        {
+            tiles = next_tiles(&next_grid(st.size, unified));
+        }
+        if ui
+            .add_enabled(target.is_some(), egui::Button::new(t("Omettre les tuiles vides")))
+            .on_hover_text(t("Retire les tuiles transparentes dans toutes les frames (moins de sprites matériels)"))
+            .clicked()
+            && let Some(s) = target
+        {
+            tiles = next_tiles(&next_omit_empty(st.rule, &next_stack(&tiles, unified), s));
+        }
+        if four_bit
+            && ui
+                .add_enabled(target.is_some(), egui::Button::new(t("Déduire les offsets")))
+                .on_hover_text(t("Offset de chaque tuile : la tranche de 16 couleurs la plus employée par ses pixels"))
+                .clicked()
+            && let Some(s) = target
+        {
+            tiles = next_tiles(&next_deduce_offsets(st.rule, &next_stack(&tiles, unified), s));
+        }
+    });
+    // Carte des cases : « ancre », rang du relatif, ou « — » (case omise).
+    let cols = st.size.width.div_ceil(NEXT_TILE).min(255) as u8;
+    let rows = st.size.height.div_ceil(NEXT_TILE).min(255) as u8;
+    egui::Grid::new("next-carte").show(ui, |ui| {
+        for row in 0..rows {
+            for col in 0..cols {
+                let rank = tiles.iter().position(|t| (t.0, t.1) == (col, row));
+                let text = match rank {
+                    Some(0) => t("ancre").to_owned(),
+                    Some(r) => tr!("n+{r}"),
+                    None => "—".to_owned(),
+                };
+                if ui
+                    .selectable_label(rank.is_some(), text)
+                    .on_hover_text(tr!(
+                        "Case ({col}, {row}) : cliquer pour ajouter ou omettre la tuile"
+                    ))
+                    .clicked()
+                {
+                    match rank {
+                        Some(r) => {
+                            tiles.remove(r);
+                        }
+                        None => tiles.push((col, row, 0)),
+                    }
+                }
+            }
+            ui.end_row();
+        }
+    });
+    let anchor = tiles.first().map(|t| (t.0, t.1));
+    let mut action: Option<(usize, isize)> = None; // (rang, −1 avant, +1 après, 0 omettre)
+    egui::Grid::new("next-tuiles").striped(true).show(ui, |ui| {
+        let n = tiles.len();
+        for (r, tile) in tiles.iter_mut().enumerate() {
+            ui.label(tr!("sprite n+{r}"));
+            match anchor.filter(|_| r > 0) {
+                None => ui.label(tr!("Ancre ({}, {})", tile.0, tile.1)),
+                Some((ac, ar)) => ui.label(tr!(
+                    "Relatif ({}, {}) : décalage ({}, {})",
+                    tile.0,
+                    tile.1,
+                    (i32::from(tile.0) - i32::from(ac)) * 16,
+                    (i32::from(tile.1) - i32::from(ar)) * 16
+                )),
+            };
+            if four_bit {
+                ui.add(egui::DragValue::new(&mut tile.2).range(0..=15).prefix(t("offset ")))
+                    .on_hover_text(t("Offset de palette de la tuile (4 bits) : ses pixels emploient les entrées 16·offset à 16·offset + 15"));
+            }
+            if ui
+                .add_enabled(r > 0, egui::Button::new("↑"))
+                .on_hover_text(t("Placer avant (la première tuile est l'ancre)"))
+                .clicked()
+            {
+                action = Some((r, -1));
+            }
+            if ui
+                .add_enabled(r + 1 < n, egui::Button::new("↓"))
+                .on_hover_text(t("Placer après"))
+                .clicked()
+            {
+                action = Some((r, 1));
+            }
+            if ui
+                .add_enabled(n > 1, egui::Button::new("✕"))
+                .on_hover_text(t("Omettre la tuile"))
+                .clicked()
+            {
+                action = Some((r, 0));
+            }
+            ui.end_row();
+        }
+    });
+    match action {
+        Some((r, 0)) => {
+            tiles.remove(r);
+        }
+        Some((r, d)) => tiles.swap(r, (r as isize + d) as usize),
+        None => {}
+    }
+    // La première tuile devient l'ancre, avec le type du groupe.
+    let stack = next_stack(&tiles, unified);
+    st.draft = stack.layers.iter().map(|l| l.kind).collect();
+    ui.label(next_cost_text(st.rule, &stack));
+    let mut diagnostics = stack_diagnostics(st.rule, &stack, Location::default());
+    diagnostics.extend(tile_diagnostics(
+        st.rule,
+        &stack,
+        st.size,
+        Location::default(),
+    ));
+    if stack.is_empty() {
+        diagnostics.clear();
+        ui.colored_label(
+            Color32::from_rgb(220, 50, 40),
+            t("aucune tuile : ajouter au moins l'ancre (carte des cases)"),
+        );
+    }
+    for d in &diagnostics {
+        let colour = if d.severity == Severity::Error {
+            Color32::from_rgb(220, 50, 40)
+        } else {
+            Color32::from_rgb(220, 140, 30)
+        };
+        ui.colored_label(colour, d.message.as_str());
+    }
+    let blocking = stack.is_empty() || diagnostics.iter().any(|d| d.severity == Severity::Error);
+    let target = st.target.and_then(|r| app.doc.project.sprite(r).ok());
+    let lost = target.map_or(0, |s| unrepresentable_pixels(st.rule, s, &stack));
+    if lost > 0 && !blocking {
+        ui.colored_label(
+            Color32::from_rgb(220, 140, 30),
+            tr!(
+                "{lost} pixel(s) ne seront pas affichés tels quels avec ces tuiles (case omise, tranche de palette) : la validation les signalera (réparation assistée possible)."
+            ),
+        );
+    }
+    apply_buttons(app, ui, st, &stack, blocking)
 }
 
 /// Applique la pile : conversion du sprite visé (pixels des couches
@@ -478,6 +714,9 @@ pub(crate) fn palette_groups(
         return vec![(None, (0..entries).collect())];
     };
     let stack = effective_stack(rule, sprite);
+    if let CompositionRule::NextRelative { four_bit, .. } = rule {
+        return next_palette_groups(four_bit, &stack, entries);
+    }
     let mut groups = vec![(None, vec![0])];
     if !rule.index_per_layer() {
         return v9938_palette_groups(&stack, groups, entries);
@@ -512,6 +751,58 @@ pub(crate) fn palette_groups(
         .collect();
     if !orphans.is_empty() {
         groups.push((Some(t("Sans couche (non affichés)").to_owned()), orphans));
+    }
+    groups
+}
+
+/// Groupes de la palette d'un sprite du Spectrum Next : 8 bits, un seul
+/// groupe (les 256 entrées) ; 4 bits, l'entrée transparente 3, puis une
+/// tranche de 16 entrées par offset employé par les tuiles (« Tranche 1
+/// (entrées 16 à 31) — tuiles (0, 0), (1, 0) »), sans les entrées
+/// `16·k + 3` (quartet transparent), puis les autres tranches.
+fn next_palette_groups(
+    four_bit: bool,
+    stack: &LayerStack,
+    entries: usize,
+) -> Vec<(Option<String>, Vec<usize>)> {
+    if !four_bit {
+        return vec![(None, (0..entries).collect())];
+    }
+    let tiles = next_tiles(stack);
+    let slice = |k: usize| -> Vec<usize> {
+        (16 * k..16 * k + 16)
+            .filter(|&i| i % 16 != 3 && i < entries)
+            .collect()
+    };
+    let mut groups = vec![(None, vec![3])];
+    let mut used: Vec<usize> = tiles.iter().map(|t| usize::from(t.2)).collect();
+    used.sort_unstable();
+    used.dedup();
+    for &k in &used {
+        let names: Vec<String> = tiles
+            .iter()
+            .filter(|t| usize::from(t.2) == k)
+            .map(|t| format!("({}, {})", t.0, t.1))
+            .collect();
+        groups.push((
+            Some(tr!(
+                "Tranche {k} (entrées {} à {}) — tuiles {}",
+                16 * k,
+                16 * k + 15,
+                names.join(", ")
+            )),
+            slice(k),
+        ));
+    }
+    let others: Vec<usize> = (0..entries.div_ceil(16))
+        .filter(|k| !used.contains(k))
+        .flat_map(slice)
+        .collect();
+    if !others.is_empty() {
+        groups.push((
+            Some(t("Autres tranches (aucune tuile de cet offset)").to_owned()),
+            others,
+        ));
     }
     groups
 }
@@ -582,11 +873,12 @@ impl EditorApp {
         };
         let ctx = self.doc.color_context();
         let stack = effective_stack(rule, &sprite).into_owned();
-        ui.label(cost_text(rule, stack.len()));
+        ui.label(stack_cost_text(rule, &stack));
         let line = rule.per_line().unwrap_or(usize::MAX);
+        let four_bit = matches!(rule, CompositionRule::NextRelative { four_bit: true, .. });
         for (r, layer) in stack.layers.iter().enumerate() {
             ui.horizontal(|ui| {
-                let bit = 1u32 << r.min(31);
+                let bit = 1u128 << r.min(127);
                 let mut visible = self.view.hidden_layers & bit == 0;
                 if ui
                     .checkbox(&mut visible, "")
@@ -606,6 +898,8 @@ impl EditorApp {
                     }
                     LayerKind::TmsPlane { slot } => Some(Px::from(slot)),
                     LayerKind::V9938Plane { .. } => fixed_code(layer.kind).map(Px::from),
+                    // Tuiles du Next : pas de couleur propre (motif indexé).
+                    LayerKind::NextAnchor { .. } | LayerKind::NextRelative { .. } => None,
                 };
                 if let (Some(i), Some(ctx)) = (own, ctx.as_ref()) {
                     let c = ctx.rgba(i);
@@ -623,6 +917,9 @@ impl EditorApp {
                     } else {
                         "CC = 0"
                     });
+                }
+                if let Some((_, _, offset)) = layer.kind.next_tile().filter(|_| four_bit) {
+                    ui.label(tr!("offset {offset}"));
                 }
                 if r >= line {
                     ui.colored_label(Color32::from_rgb(220, 140, 30), t("jamais affiché"))
@@ -645,6 +942,9 @@ impl EditorApp {
             ),
             CompositionRule::V9938Planes { .. } => t(
                 "Montre ce que le VDP V9938 affichera (priorité et OU des plans à CC = 1) ; un pixel surligné en magenta ne peut pas être représenté (voir les diagnostics).",
+            ),
+            CompositionRule::NextRelative { .. } => t(
+                "Montre ce que le circuit des sprites du Next affichera (tuiles omises transparentes, tranche de palette de chaque tuile en 4 bits) ; un pixel surligné en magenta ne peut pas être représenté (voir les diagnostics).",
             ),
         });
         if matches!(rule, CompositionRule::V9938Planes { .. }) {
@@ -781,7 +1081,7 @@ mod tests {
     #[test]
     fn creating_a_composite_sprite_and_panel_render() {
         let (ctx, mut app) = composite_app();
-        let st = LayersState::for_new(rule());
+        let st = LayersState::for_new(rule(), sprite_core::Size::new(24, 21));
         let stack = LayerStack::new(st.draft.iter().copied());
         apply(&mut app, &st, stack).unwrap();
         assert_eq!(app.doc.project.sheets[0].sprites.len(), 2);
@@ -879,16 +1179,20 @@ mod tests {
     }
 
     fn tms_app(machine: &str) -> (egui::Context, EditorApp) {
+        tms_app_mode(machine, "hw-composite")
+    }
+
+    fn tms_app_mode(machine: &str, mode_id: &str) -> (egui::Context, EditorApp) {
         let ctx = egui::Context::default();
         let mut app = EditorApp::with_context(&ctx, None);
-        let (_, mode) = find_mode(machine, "hw-composite").unwrap();
+        let (_, mode) = find_mode(machine, mode_id).unwrap();
         let p = Project::new(
             "t",
             machine,
-            "hw-composite",
+            mode_id,
             default_palette(mode),
             mode.default_size,
-            0,
+            sprite_hardware::model::default_fill(mode),
         )
         .unwrap();
         app.set_document(crate::document::Document::new(p, None));
@@ -922,7 +1226,7 @@ mod tests {
 
     #[test]
     fn tms_dialog_adds_planes_and_warns_beyond_four() {
-        let mut st = LayersState::for_new(tms_rule());
+        let mut st = LayersState::for_new(tms_rule(), sprite_core::Size::new(16, 16));
         assert_eq!(
             st.draft,
             vec![
@@ -954,7 +1258,7 @@ mod tests {
     #[test]
     fn tms_composite_creation_panel_and_strict_line_limit() {
         let (ctx, mut app) = tms_app("msx1");
-        let mut st = LayersState::for_new(tms_rule());
+        let mut st = LayersState::for_new(tms_rule(), sprite_core::Size::new(16, 16));
         st.draft = (1..=5).map(|slot| LayerKind::TmsPlane { slot }).collect();
         let stack = LayerStack::new(st.draft.iter().copied());
         apply(&mut app, &st, stack).unwrap();
@@ -1014,7 +1318,7 @@ mod tests {
 
     #[test]
     fn v9938_dialog_defaults_to_or_1_2_4_8_and_switches_technique() {
-        let mut st = LayersState::for_new(v9938_rule());
+        let mut st = LayersState::for_new(v9938_rule(), sprite_core::Size::new(16, 16));
         let codes: Vec<u8> = st.draft.iter().filter_map(|k| fixed_code(*k)).collect();
         assert_eq!(codes, vec![1, 2, 4, 8]);
         // 5e plan en OU à codes fixes : premier code libre.
@@ -1070,7 +1374,7 @@ mod tests {
     #[test]
     fn v9938_composite_creation_panel_and_strict_codes() {
         let (ctx, mut app) = tms_app("msx2plus");
-        let mut st = LayersState::for_new(v9938_rule());
+        let mut st = LayersState::for_new(v9938_rule(), sprite_core::Size::new(16, 16));
         st.draft = vec![
             v9938(1, V9938Combine::OrCode(1)),
             v9938(2, V9938Combine::OrCode(2)),
@@ -1133,5 +1437,130 @@ mod tests {
                 .get(Point::new(3, 3)),
             Some(3)
         );
+    }
+
+    fn next_rule() -> CompositionRule {
+        CompositionRule::NextRelative {
+            four_bit: true,
+            max_sprites: 128,
+        }
+    }
+
+    #[test]
+    fn next_dialog_defaults_to_the_full_grid_with_an_anchor_first() {
+        let st = LayersState::for_new(next_rule(), sprite_core::Size::new(48, 32));
+        assert_eq!(st.draft.len(), 6);
+        assert!(matches!(
+            st.draft[0],
+            LayerKind::NextAnchor {
+                col: 0,
+                row: 0,
+                unified: false,
+                ..
+            }
+        ));
+        assert!(
+            st.draft[1..]
+                .iter()
+                .all(|k| matches!(k, LayerKind::NextRelative { .. }))
+        );
+        // Les tuiles ne s'ajoutent que sur la carte des cases.
+        assert_eq!(free_layer(st.rule, &st.draft), None);
+        let stack = LayerStack::new(st.draft.iter().copied());
+        let text = next_cost_text(st.rule, &stack);
+        assert!(
+            text.starts_with("6 tuile(s) = 6 sprite(s) matériel(s) sur 128, soit 21 objet(s)"),
+            "{text}"
+        );
+        assert!(
+            text.contains("; 3 tuile(s) sur la rangée la plus large"),
+            "{text}"
+        );
+    }
+
+    #[test]
+    fn next_palette_groups_follow_tile_offsets() {
+        let (_, mode) = find_mode("spectrum-next", "hw-composite-4bit").unwrap();
+        let mut s = Sprite::new("s", sprite_core::Size::new(32, 16), 3).unwrap();
+        s.layers = Some(next_stack(&[(0, 0, 2), (1, 0, 2)], false));
+        let g = palette_groups(mode, Some(&s), 256);
+        assert_eq!(g[0], (None, vec![3]));
+        assert!(
+            g[1].0
+                .as_deref()
+                .unwrap()
+                .contains("Tranche 2 (entrées 32 à 47)")
+        );
+        // Sans l'entrée 35 (quartet 3, transparent).
+        assert_eq!(g[1].1.len(), 15);
+        assert!(!g[1].1.contains(&35));
+        assert_eq!(g[2].1.len(), 15 * 15);
+        let (_, eight) = find_mode("spectrum-next", "hw-composite-8bit").unwrap();
+        assert_eq!(palette_groups(eight, Some(&s), 256).len(), 1);
+    }
+
+    #[test]
+    fn next_composite_offsets_panel_and_strict_slices() {
+        let (ctx, mut app) = tms_app_mode("spectrum-next", "hw-composite-4bit");
+        let r = app.doc.cursor.sprite;
+        assert_eq!(
+            app.doc.sprite().unwrap().size,
+            sprite_core::Size::new(32, 32)
+        );
+        // Offsets 0 à 3 par tuile : une étape annulable, aucun pixel effacé.
+        let st = LayersState::for_sprite(next_rule(), r, app.doc.sprite().unwrap());
+        assert_eq!(st.draft.len(), 4);
+        let stack = next_stack(&[(0, 0, 0), (1, 0, 1), (0, 1, 2), (1, 1, 3)], false);
+        apply(&mut app, &st, stack).unwrap();
+        // Index 23 (tranche 1) : accepté dans la tuile (1, 0)…
+        app.doc.begin_stroke();
+        app.doc
+            .stroke_frame()
+            .unwrap()
+            .pixels
+            .set(Point::new(16, 0), 23);
+        assert_eq!(
+            app.doc.end_stroke(crate::document::EditMode::Strict),
+            crate::document::StrokeOutcome::Committed(None)
+        );
+        // … refusé dans la tuile (0, 0) d'offset 0 ; quartet 3 refusé.
+        for v in [23, 19] {
+            app.doc.begin_stroke();
+            app.doc
+                .stroke_frame()
+                .unwrap()
+                .pixels
+                .set(Point::new(0, 0), v);
+            assert!(matches!(
+                app.doc.end_stroke(crate::document::EditMode::Strict),
+                crate::document::StrokeOutcome::Rejected(_)
+            ));
+        }
+        // « Déduire les offsets » retrouve l'offset 1 de la tuile (1, 0).
+        let s = app.doc.sprite().unwrap();
+        let deduced = next_deduce_offsets(next_rule(), &next_grid(s.size, false), s);
+        assert_eq!(next_tiles(&deduced)[1], (1, 0, 1));
+        // Rendu sans fenêtre : panneau (œil d'une tuile de rang > 31),
+        // palette par tranches, aperçu matériel et dialogue.
+        app.dialog = Some(Dialog::Layers(LayersState::for_sprite(
+            next_rule(),
+            r,
+            app.doc.sprite().unwrap(),
+        )));
+        app.view.hardware_preview = true;
+        app.view.hidden_layers = 1 << 2 | 1 << 100;
+        for _ in 0..3 {
+            let _ = ctx.run(egui::RawInput::default(), |ctx| {
+                egui::SidePanel::left("g").show(ctx, |ui| app.left_panel(ui));
+                egui::SidePanel::right("d").show(ctx, |ui| app.right_panel(ui));
+                egui::CentralPanel::default().show(ctx, |ui| app.canvas_panel(ui));
+                crate::dialogs::show(&mut app, ctx);
+            });
+        }
+        assert!(matches!(app.dialog, Some(Dialog::Layers(_))));
+        assert_eq!(app.doc.history.undo_len(), 2);
+        app.undo();
+        app.undo();
+        assert_eq!(app.doc.sprite().unwrap().layers, None);
     }
 }

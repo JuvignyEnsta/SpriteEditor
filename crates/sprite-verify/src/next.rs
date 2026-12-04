@@ -29,7 +29,7 @@ use std::thread::sleep;
 use std::time::Duration;
 
 /// CSpect : variable `CSPECT`, sinon `~/Logiciels/ZXNext/CSpect.exe`.
-fn find_cspect() -> Option<PathBuf> {
+pub(crate) fn find_cspect() -> Option<PathBuf> {
     if let Ok(p) = std::env::var("CSPECT") {
         return Some(PathBuf::from(p));
     }
@@ -180,11 +180,57 @@ fn run_mode(dir: &Path, cspect: &Path, mode_id: &str) -> Result<(bool, Vec<Strin
         }
     }
 
-    // Exécution dans CSpect.
+    let (cap, img) = capture_nex(dir, cspect, &nex)?;
+    let (mut mismatches, mut first) = (0, None);
+    for y in 0..192u32 {
+        for x in 0..256u32 {
+            let want = screen[(y * 256 + x) as usize];
+            let got = img.get((x + 32) * 2, (y + 32) * 2).unwrap_or(Rgba8::BLACK);
+            if want.distance2(got) > 3 * 12 * 12 {
+                mismatches += 1;
+                first.get_or_insert((x, y, want, got));
+            }
+        }
+    }
+    let mut details = vec![
+        format!(
+            "{} : 2 motifs, 4 sprites {:?}{}",
+            mode.name,
+            sprites
+                .iter()
+                .map(|s| (s.x, s.y, s.pattern))
+                .collect::<Vec<_>>(),
+            if four {
+                ", offset de palette 2"
+            } else {
+                ", palette 0–31 modifiée"
+            }
+        ),
+        format!(
+            "  capture {}",
+            cap.file_name().and_then(|n| n.to_str()).unwrap_or("")
+        ),
+        format!("  écran ULA CSpect ↔ attendu (256×192) : {mismatches} pixel(s) différent(s)"),
+    ];
+    if let Some(f) = first {
+        details.push(format!("  premier écart (x, y, attendu, capturé) : {f:?}"));
+    }
+    Ok((mismatches == 0, details))
+}
+
+/// Exécute le programme `nex` (dans `dir`) dans CSpect, sur l'affichage
+/// isolé de [`crate::capture::on_display`], et retourne la capture F5
+/// (640×512 : surface 320×256, pixels doublés ; l'écran ULA commence en
+/// (64, 64) de la capture).
+pub(crate) fn capture_nex(
+    dir: &Path,
+    cspect: &Path,
+    nex: &str,
+) -> Result<(PathBuf, sprite_render::Image), String> {
     let mut child = crate::capture::on_display("mono")?
         .arg(cspect)
         .args(["-w1", "-zxnext", "-nodelay", "-sound", "-tv"])
-        .arg(dir.join(&nex))
+        .arg(dir.join(nex))
         .current_dir(dir)
         .stdout(Stdio::null())
         .stderr(Stdio::null())
@@ -234,41 +280,7 @@ fn run_mode(dir: &Path, cspect: &Path, mode_id: &str) -> Result<(bool, Vec<Strin
             img.size.width, img.size.height
         ));
     }
-    let (mut mismatches, mut first) = (0, None);
-    for y in 0..192u32 {
-        for x in 0..256u32 {
-            let want = screen[(y * 256 + x) as usize];
-            let got = img.get((x + 32) * 2, (y + 32) * 2).unwrap_or(Rgba8::BLACK);
-            if want.distance2(got) > 3 * 12 * 12 {
-                mismatches += 1;
-                first.get_or_insert((x, y, want, got));
-            }
-        }
-    }
-    let mut details = vec![
-        format!(
-            "{} : 2 motifs, 4 sprites {:?}{}",
-            mode.name,
-            sprites
-                .iter()
-                .map(|s| (s.x, s.y, s.pattern))
-                .collect::<Vec<_>>(),
-            if four {
-                ", offset de palette 2"
-            } else {
-                ", palette 0–31 modifiée"
-            }
-        ),
-        format!(
-            "  capture {}",
-            cap.file_name().and_then(|n| n.to_str()).unwrap_or("")
-        ),
-        format!("  écran ULA CSpect ↔ attendu (256×192) : {mismatches} pixel(s) différent(s)"),
-    ];
-    if let Some(f) = first {
-        details.push(format!("  premier écart (x, y, attendu, capturé) : {f:?}"));
-    }
-    Ok((mismatches == 0, details))
+    Ok((cap, img))
 }
 
 /// Exécute la vérification Spectrum Next (8 et 4 bits).

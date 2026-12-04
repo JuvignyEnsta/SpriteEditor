@@ -50,7 +50,7 @@ pub struct ViewState {
     pub ntsc_preview: bool,
     /// Couches masquées d'un sprite composé (bit `r` = couche de rang `r`) :
     /// affichage seulement, jamais enregistré ni exporté.
-    pub hidden_layers: u32,
+    pub hidden_layers: u128,
     /// Aperçu matériel d'un sprite composé (couches décomposées, priorité
     /// du circuit, écarts surlignés).
     pub hardware_preview: bool,

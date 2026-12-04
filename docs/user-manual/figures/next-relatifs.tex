@@ -1,0 +1,73 @@
+% Sprites relatifs du Spectrum Next (mode hw-composite-4bit) : une image
+% 32×32 découpée en 4 tuiles 16×16 ; la tuile (0, 0) est l'ancre, les trois
+% autres des relatifs placés par un décalage signé ; chaque tuile a son
+% offset de palette (tranche de 16 couleurs).
+% Données : session réelle du tutoriel (bille.png importée, offsets déduits
+% 5, 8, 11, 14 ; fichier bille.att exporté par next-sprites), vérifiées par
+% le test sprite_formats::export::tests::manual_figure_vector_next.
+% Couleurs : codes RGB332 de la palette par défaut (tranches 5, 8, 11, 14),
+% composantes de 3 bits ramenées à 0–255.
+\definecolor{nxA}{RGB}{73,255,109}   % entrée 93  (tranche 5, $5D)
+\definecolor{nxB}{RGB}{73,146,182}   % entrée 82  (tranche 5, $52)
+\definecolor{nxC}{RGB}{146,0,182}    % entrée 130 (tranche 8, $82)
+\definecolor{nxD}{RGB}{146,109,109}  % entrée 141 (tranche 8, $8D)
+\definecolor{nxE}{RGB}{182,255,0}    % entrée 188 (tranche 11, $BC)
+\definecolor{nxF}{RGB}{182,146,182}  % entrée 178 (tranche 11, $B2)
+\definecolor{nxG}{RGB}{255,0,109}    % entrée 225 (tranche 14, $E1)
+\definecolor{nxH}{RGB}{255,109,182}  % entrée 238 (tranche 14, $EE)
+\begin{tikzpicture}[font=\footnotesize\sffamily,x=0.13cm,y=-0.13cm]
+  % Damier des pixels transparents (fond de l'image).
+  \fill[gray!12] (0,0) rectangle (32,32);
+  % Pixels : disque de rayon 15,5 ; quadrant = tuile ; deux couleurs par
+  % tuile en damier de 4×4 pixels.
+  \foreach \y in {0,...,31} {
+    \foreach \x in {0,...,31} {
+      \pgfmathsetmacro{\nxd}{(\x-15.5)^2+(\y-15.5)^2}
+      \ifdim\nxd pt<240.25pt
+        \pgfmathtruncatemacro{\nxq}{(\x>15)+2*(\y>15)}
+        \pgfmathtruncatemacro{\nxk}{mod(floor(\x/4)+floor(\y/4),2)}
+        \ifcase\nxq
+          \ifnum\nxk=0 \def\nxc{nxA}\else\def\nxc{nxB}\fi
+        \or \ifnum\nxk=0 \def\nxc{nxC}\else\def\nxc{nxD}\fi
+        \or \ifnum\nxk=0 \def\nxc{nxE}\else\def\nxc{nxF}\fi
+        \or \ifnum\nxk=0 \def\nxc{nxG}\else\def\nxc{nxH}\fi
+        \fi
+        \fill[\nxc] (\x,\y) rectangle ++(1,1);
+      \fi
+    }
+  }
+  % Tuiles 16×16.
+  \draw[very thick] (0,0) rectangle (32,32) (16,0) -- (16,32) (0,16) -- (32,16);
+  \draw[very thick,red!70!black] (0,0) rectangle (16,16);
+  % Décalages des relatifs par rapport à l'ancre.
+  \foreach \tx/\ty in {16/0, 0/16, 16/16}
+    \draw[-{Latex[length=2mm]},thick,red!70!black] (0.6,0.6) -- (\tx+0.6,\ty+0.6);
+  \fill[red!70!black] (0.6,0.6) circle (0.5);
+  % Légendes des tuiles.
+  \node[anchor=east,align=right] at (-1.5,8)
+    {\textbf{ancre} (0,~0)\\sprite $n$, offset~5\\entrées 80--95};
+  \node[anchor=west,align=left] at (33.5,8)
+    {\textbf{relatif} (1,~0)\\sprite $n+1$, offset~8\\décalage (+16,~0)};
+  \node[anchor=east,align=right] at (-1.5,24)
+    {\textbf{relatif} (0,~1)\\sprite $n+2$, offset~11\\décalage (0,~+16)};
+  \node[anchor=west,align=left] at (33.5,24)
+    {\textbf{relatif} (1,~1)\\sprite $n+3$, offset~14\\décalage (+16,~+16)};
+  \node[align=center] at (16,35.5) {\textbf{image composée 32×32} (une frame éditée)};
+  % Attributs exportés (fichier .att, 5 octets par sprite).
+  \begin{scope}[shift={(-14,40)},x=1cm,y=-0.5cm,font=\footnotesize\ttfamily]
+    \node[anchor=west,font=\footnotesize\sffamily\bfseries] at (0,0)
+      {Fichier bille.att (next-sprites) : 5 octets par tuile, l'ancre d'abord};
+    \node[anchor=west,font=\scriptsize\sffamily] at (0,1)
+      {\phantom{n+3 relatif} X\quad\ \ Y\quad\ PPPP~XM~YM~R~X8\quad V~E~N5..N0\quad H~N6~T~XX~YY~Y8 / 0~1~N6~XX~YY~PO};
+    \node[anchor=west] at (0,2) {n+0 ancre   00 00 50 C0 80};
+    \node[anchor=west] at (0,3) {n+1 relatif 10 00 80 C0 60};
+    \node[anchor=west] at (0,4) {n+2 relatif 00 10 B0 C1 40};
+    \node[anchor=west] at (0,5) {n+3 relatif 10 10 E0 C1 60};
+    \node[anchor=west,align=left,font=\scriptsize\sffamily] at (5.6,3.5)
+      {Ancre : X, Y = position (ajouter le coin de l'objet) ;\\
+       H = 1 (4 bits) ; T = 0 (groupe composite).\\
+       Relatif : X, Y = décalage signé (−128 à 127) ;\\
+       attr3 bit 6 = 1 et attr4 = 01\ldots{} ; PR = PO = 0\\
+       (offset et motif absolus).};
+  \end{scope}
+\end{tikzpicture}

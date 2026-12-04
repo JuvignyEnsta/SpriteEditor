@@ -44,6 +44,10 @@
 //! - `atari` : `atari-planar`/`atari-asm`, Hatari (disquette `AUTO`,
 //!   console `hconsole`) ;
 //! - `next` : `next-sprites`/`next-nex`, CSpect sous mono ;
+//! - `next-composite` : sprites relatifs du Next (ancre + relatifs, groupe
+//!   composite ou unifié, offsets de palette par tuile, miroirs et
+//!   agrandissement de l'ancre, décalages −128 et +127, relatif sans ancre,
+//!   ancre invisible), CSpect sous mono ;
 //! - `oric` : `oric-hires`/`oric-asm`, Oricutron (copie privée, cassette) ;
 //! - `thomson-basic` : `thomson-basic`, dcmoto (programme tapé par la
 //!   simulation du clavier, depuis le presse-papiers) ;
@@ -103,6 +107,7 @@ mod msx2plus_yae;
 mod msx_basic;
 mod msxemu;
 mod next;
+mod next_composite;
 mod oric;
 mod oric_basic;
 mod ql;
@@ -345,6 +350,13 @@ fn main() -> ExitCode {
             details: vec![format!("erreur : {e}")],
         }));
     }
+    if what == "next-composite" || what == "all" {
+        results.push(next_composite::run().unwrap_or_else(|e| Outcome {
+            name: "next-composite",
+            ok: false,
+            details: vec![format!("erreur : {e}")],
+        }));
+    }
     if what == "sam-basic" || what == "all" {
         results.push(sam_basic::run().unwrap_or_else(|e| Outcome {
             name: "sam-basic",
@@ -467,7 +479,7 @@ fn main() -> ExitCode {
     capture::shutdown();
     if results.is_empty() {
         eprintln!(
-            "usage : sprite-verify [spectrum|zx-basic|zx-boriel|c64|c64-composite|c64-basic|cpc|cpc-basic|cpcplus|msx1|msx1-composite|msx-basic|msx-basic-bitmap|msx2|msx2-or|msx2-composite|msx2-sw|msx2plus|turbor|sam|sam-basic|amiga|aga|amiga-sw|apple2|a2-basic|apple2gs|archimedes|dai|dai-basic|enterprise|ep-basic|rp6502|rp6502-basic|atari|next|oric|oric-basic|ql|ql-basic|thomson|thomson-basic|vga|all]"
+            "usage : sprite-verify [spectrum|zx-basic|zx-boriel|c64|c64-composite|c64-basic|cpc|cpc-basic|cpcplus|msx1|msx1-composite|msx-basic|msx-basic-bitmap|msx2|msx2-or|msx2-composite|msx2-sw|msx2plus|turbor|sam|sam-basic|amiga|aga|amiga-sw|apple2|a2-basic|apple2gs|archimedes|dai|dai-basic|enterprise|ep-basic|rp6502|rp6502-basic|atari|next|next-composite|oric|oric-basic|ql|ql-basic|thomson|thomson-basic|vga|all]"
         );
         return ExitCode::from(2);
     }

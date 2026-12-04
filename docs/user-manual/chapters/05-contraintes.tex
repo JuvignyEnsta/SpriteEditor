@@ -1162,6 +1162,9 @@ la fenêtre des scènes (\kbd{Ctrl+E}).
   \id{compose.v9938-line-colours} & erreur & sprite composé des MSX2, MSX2+ et turbo~R en superposition : plus de couleurs sur la ligne que de plans (un plan n'a qu'une couleur par ligne) ; une erreur par ligne ; réparation : pixels des couleurs les moins employées rendus transparents ; section~\ref{sec:v9938-compose}. \\
   \id{compose.v9938-or-code} & erreur & sprite composé MSX2 en OU à codes fixes : code qui n'est pas un OU des codes des plans ; réparation : code affiché par le VDP ; section~\ref{sec:v9938-compose}. \\
   \id{compose.v9938-or-line} & erreur & sprite composé MSX2 en OU à codes libres : aucun choix de codes de plans ne couvre les couleurs de la ligne ; réparation : code affiché par le VDP ; section~\ref{sec:v9938-compose}. \\
+  \id{compose.next-slice} & erreur & sprites relatifs 4 bits du Spectrum Next (\id{hw-composite-4bit}) : pixel hors de la tranche de 16 couleurs de sa tuile (entrées $16 \cdot \mathit{offset}$ à $16 \cdot \mathit{offset} + 15$) ; une erreur par ligne ; réparation : couleur affichée par le circuit ; section~\ref{sec:next-compose}. \\
+  \id{compose.next-nibble} & erreur & sprites relatifs 4 bits du Spectrum Next : index de quartet bas 3 (transparent dans un motif 4 bits) ; réparation : pixel transparent. \\
+  \id{compose.next-no-tile} & erreur & sprites relatifs du Spectrum Next : pixel opaque dans une case de l'image sans tuile (non affiché) ; réparation : pixel transparent. \\
   \id{compose.tms-per-line} & avert. & sprite composé du MSX1 ou du TI-99/4A : pile de plus de 4 plans ; seuls les 4 premiers seront affichés. \\
   \id{sprite.layers-ignored} & avert. & le sprite a des couches mais le mode n'a pas de sprites composés : elles sont ignorées. \\
   \id{scene.*} & --- & diagnostics des scènes (tableau~\ref{tab:diag-scenes}). \\

@@ -54,6 +54,12 @@
     commandes \texttt{CAT}, \texttt{LOAD}, \texttt{RUN"}\ldots{} Il réserve
     de la mémoire, ce qui abaisse \texttt{HIMEM} à \texttt{\&A67B}
     (chapitre~\ref{chap:basic}).
+  \item[Ancre] sur Spectrum Next, sprite ordinaire (non relatif) dont
+    dépendent les sprites relatifs qui le suivent dans la table : sa
+    position, sa visibilité, le bit~H et, en type unifié, son miroir, sa
+    rotation et son agrandissement s'appliquent à tout le groupe. Dans un
+    sprite composé du Next, c'est la première tuile (\texttt{a} ou
+    \texttt{u} dans la syntaxe de \id{layers}, section~\ref{sec:next-compose}).
   \item[Animation] suite ordonnée de frames d'un sprite, avec une cadence
     (FPS), un mode de répétition et un sens de lecture
     (chapitre~\ref{chap:animation}).
@@ -341,9 +347,10 @@
   \item[Couche] dans un sprite composé, partie de l'image affichée par un
     sprite matériel (couche multicolore ou haute résolution du C64, plan
     monochrome du MSX1 et du TI-99/4A, plan du sprite mode~2 des MSX2,
-    MSX2+ et turbo~R) ; la première couche de la liste est devant
-    (sections~\ref{sec:c64-compose}, \ref{sec:tms-compose}
-    et~\ref{sec:v9938-compose}).
+    MSX2+ et turbo~R, tuile de 16×16 pixels d'un sprite relatif du
+    Spectrum Next) ; la première couche de la liste est devant
+    (sections~\ref{sec:c64-compose}, \ref{sec:tms-compose},
+    \ref{sec:v9938-compose} et~\ref{sec:next-compose}).
   \item[Couleur propre] couleur d'un registre individuel (\texttt{\$D027+n}
     sur C64, attribut de couleur sur MSX1 et TI-99/4A) fixée pour un seul sprite, sans
     modifier la palette partagée.
@@ -1133,7 +1140,9 @@
     (section~\ref{sec:c64-compose}), \id{msx1/hw-composite} et
     \id{ti99/hw-composite} (section~\ref{sec:tms-compose}),
     \id{hw-composite} des MSX2, MSX2+ et turbo~R
-    (section~\ref{sec:v9938-compose}).
+    (section~\ref{sec:v9938-compose}), \id{hw-composite-8bit} et
+    \id{hw-composite-4bit} du Spectrum Next, en tuiles juxtaposées
+    (section~\ref{sec:next-compose}).
   \item[Sprite composite] objet formé de plusieurs sprites matériels
     superposés ou juxtaposés (section~\ref{sec:composites}).
   \item[Sprite logiciel] dessin recopié dans la mémoire écran par une routine
@@ -1145,6 +1154,12 @@
     (VIC-II du C64, TMS9918 du MSX1 et du TI-99/4A, V9938 du MSX2, ASIC du
     CPC Plus, sprites DMA de l'Amiga OCS/ECS et AGA, sprites du Spectrum
     Next, modes~4 et~5 du VGA du Picocomputer 6502).
+  \item[Sprite relatif] sur Spectrum Next, sprite dont l'octet~4 des
+    attributs commence par les bits \texttt{01} : ses coordonnées sont un
+    décalage signé de $-128$ à $+127$ par rapport à la dernière ancre, et
+    son offset de palette et son motif peuvent s'y ajouter. Il permet de
+    déplacer un groupe de sprites en ne changeant que l'ancre
+    (section~\ref{sec:next-compose}).
   \item[sprite-verify] outil du dépôt, pour utilisateurs avancés, qui
     exécute les exports dans des émulateurs (cibles \id{spectrum}, \id{c64},
     \id{cpc}, \id{cpcplus}, \id{msx1}, \id{msx2}, \id{msx2-or},
@@ -1221,6 +1236,11 @@
   \item[TSV] teinte, saturation, valeur (HSV en anglais) : modèle de
     couleur des curseurs de l'outil de palette \ui{TSV}
     (section~\ref{sec:outils-palette}).
+  \item[Tuile] dans un sprite composé du Spectrum Next, carré de 16×16
+    pixels de l'image, affiché par un sprite matériel (l'ancre ou un
+    sprite relatif) ; chaque tuile a son propre offset de palette en
+    4~bits et une tuile vide peut être omise
+    (section~\ref{sec:next-compose}).
   \item[UDG] (\emph{user-defined graphics}) sur ZX Spectrum, les 21
     caractères redéfinissables, rangés en haut de la mémoire à partir de
     65\,368 sur 48K ; le bloc de \id{zx-basic} est placé dessous

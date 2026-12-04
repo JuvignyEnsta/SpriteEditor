@@ -27,7 +27,8 @@
 //! comparaison octet par octet de l'écran MODE 4 et de la CLUT) ;
 //! `amiga-sprite` (FS-UAE 3.0.3, A500 + Kickstart 1.3, sprites simples et
 //! attachés) ; `atari-planar` et `atari-asm` (Hatari 2.4.1, ST et STE) ;
-//! `next-sprites` et `next-nex` (CSpect 4.5.1) ; `thomson-linear` et
+//! `next-sprites` et `next-nex` (CSpect 4.5.1, sprites simples et sprites
+//! relatifs : cible `next-composite`) ; `thomson-linear` et
 //! `thomson-asm` (dcmoto 2026.01.14 sous wine, MO5, TO7/70, TO8) ;
 //! `amiga-aga-sprite` (FS-UAE 3.0.3, A1200) ; `oric-hires` et `oric-asm`
 //! (Oricutron, Atmos) ; `vga-linear` et `vga-asm` (DOSBox 0.74-3) ;
@@ -1040,7 +1041,10 @@ fn c64_composite_raw(ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatErro
                     code(LayerKind::C64_HIRES_BASE + u32::from(slot)),
                 ),
                 // Exclu par la décomposition (`compose.stack`).
-                LayerKind::TmsPlane { .. } | LayerKind::V9938Plane { .. } => {
+                LayerKind::TmsPlane { .. }
+                | LayerKind::V9938Plane { .. }
+                | LayerKind::NextAnchor { .. }
+                | LayerKind::NextRelative { .. } => {
                     return Err(FormatError::Unsupported(tr!(
                         "sprite « {} » : couche étrangère au C64",
                         sprite.name
@@ -5440,13 +5444,24 @@ impl Exporter for NextSprites {
          sur le port $5B après avoir écrit le numéro du premier motif sur le port $303B. Fichier .nxp : deux \
          octets par entrée (RRRGGGBB puis 0000000B) à écrire dans NextReg $44 après $43 = %00100000 et \
          $40 = première entrée (offset × 16 pour un sprite 4 bits). Vérifié dans CSpect 4.5.1 (8 et 4 bits, \
-         offset de palette, X8, priorité).",
+         offset de palette, X8, priorité). Sprites relatifs (hw-composite-8bit, hw-composite-4bit) : un \
+         motif par tuile (ancre d'abord), et un fichier .att de 5 octets par tuile : ancre (X, Y de sa tuile, \
+         offset de palette, bit T du groupe) puis relatifs (décalages signés, attr3 bit 6 = 1, attr4 = 01 N6 \
+         …, PR = PO = 0). Vérifié dans CSpect 4.5.1 (offsets par tuile, groupe unifié avec miroir et \
+         agrandissement de l'ancre, tuile omise).",
         )
     }
     fn supports(&self, machine: &str, mode: &str) -> bool {
-        machine == "spectrum-next" && matches!(mode, "hw-sprite-8bit" | "hw-sprite-4bit")
+        machine == "spectrum-next"
+            && matches!(
+                mode,
+                "hw-sprite-8bit" | "hw-sprite-4bit" | "hw-composite-8bit" | "hw-composite-4bit"
+            )
     }
     fn export(&self, ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatError> {
+        if ctx.mode.composition.is_some() {
+            return next_composite_sprites(ctx).map(|c| c.output);
+        }
         let four = ctx.mode.id == "hw-sprite-4bit";
         let frames = scoped_frames(ctx.project, &ctx.sprites);
         let (len, capacity) = if four { (128, 128) } else { (256, 64) };
@@ -5517,13 +5532,17 @@ impl Exporter for NextNex {
          ULA noirs, palette des sprites (NextReg $43/$40/$44), transparence $4B = $E3, motifs (ports $303B, \
          $5B), attributs à 5 octets (port $57 : X, Y, offset de palette + X8, visible + motif, 4 bits/N6/Y8), \
          NextReg $15 = 1 ; affiche jusqu'à 12 frames côte à côte (le sprite de numéro le plus élevé est devant). \
-         Données de l'export next-sprites. Vérifié dans CSpect 4.5.1.",
+         Sprites relatifs : chaque frame est un groupe ancre + relatifs, placé de gauche à droite (51 sprites \
+         au plus). Données de l'export next-sprites. Vérifié dans CSpect 4.5.1.",
         )
     }
     fn supports(&self, machine: &str, mode: &str) -> bool {
         NextSprites.supports(machine, mode)
     }
     fn export(&self, ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatError> {
+        if ctx.mode.composition.is_some() {
+            return next_composite_nex(ctx);
+        }
         let four = ctx.mode.id == "hw-sprite-4bit";
         let base = NextSprites.export(ctx)?;
         let mut files = base.files;
@@ -5571,6 +5590,321 @@ impl Exporter for NextNex {
             records: Vec::new(),
         })
     }
+}
+
+/// Tuile d'une frame exportée d'un sprite relatif du Spectrum Next.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct NextTileExport {
+    /// Numéro de motif (0–63 en 8 bits, 0–127 en 4 bits).
+    pub pattern: u8,
+    /// Position de la tuile dans l'image composée (16·col, 16·ligne).
+    pub at: sprite_core::Point,
+    /// Offset de palette (0 en 8 bits).
+    pub palette_offset: u8,
+}
+
+/// Frame exportée d'un sprite relatif du Spectrum Next : ses tuiles (ancre
+/// d'abord) et ses attributs.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NextGroupExport {
+    /// Libellé de la frame (planche, sprite, animation, frame).
+    pub label: String,
+    /// Taille de l'image composée.
+    pub size: sprite_core::Size,
+    /// Type du groupe (bit T de l'ancre).
+    pub unified: bool,
+    /// Tuiles, ancre d'abord.
+    pub tiles: Vec<NextTileExport>,
+}
+
+impl NextGroupExport {
+    /// Attributs à 5 octets du groupe pour un coin supérieur gauche de
+    /// l'image en `(x, y)` (surface 320×256) : ancre en `(x, y) + position de
+    /// sa tuile`, relatifs décalés de la différence des positions (décalages
+    /// signés de 8 bits, vérifiés par la validation : −112 à 112).
+    pub fn attributes(&self, x: u16, y: u16, four_bit: bool) -> Vec<[u8; 5]> {
+        let Some(anchor) = self.tiles.first() else {
+            return Vec::new();
+        };
+        let mut out = vec![next::anchor_attributes(
+            x.wrapping_add(anchor.at.x as u16),
+            y.wrapping_add(anchor.at.y as u16),
+            anchor.pattern,
+            four_bit,
+            anchor.palette_offset,
+            self.unified,
+        )];
+        for t in &self.tiles[1..] {
+            out.push(next::relative_attributes(
+                (t.at.x - anchor.at.x) as i8,
+                (t.at.y - anchor.at.y) as i8,
+                t.pattern,
+                four_bit,
+                t.palette_offset,
+            ));
+        }
+        out
+    }
+}
+
+/// Résultat de `next-sprites` en mode composé, avec les groupes (repris par
+/// `next-nex` et par `sprite-verify`).
+pub struct NextCompositeExport {
+    /// Fichiers et manifeste.
+    pub output: ExportOutput,
+    /// Un groupe par frame exportée, dans l'ordre des frames.
+    pub groups: Vec<NextGroupExport>,
+    /// Motifs 4 bits.
+    pub four_bit: bool,
+}
+
+/// `next-sprites` en mode composé (sprites relatifs, ADR-058) : chaque frame
+/// est décomposée par `sprite_hardware::compose::decompose`, chaque tuile
+/// encodée par [`next::encode_pattern`] (motif 8 ou 4 bits) dans l'ordre de
+/// la pile (ancre d'abord). Fichiers : `.spr` (motifs consécutifs à partir
+/// du motif 0), `.att` (pour chaque frame, 5 octets par tuile : ancre en
+/// (0, 0) + position de sa tuile, relatifs décalés, voir
+/// [`NextGroupExport::attributes`]) et `.nxp` (palette entière : 256 entrées,
+/// les 16 tranches en 4 bits).
+///
+/// # Erreurs
+/// Frame non représentable, mémoire de motifs dépassée (64 motifs 8 bits,
+/// 128 motifs 4 bits), groupe de plus de 128 tuiles.
+pub fn next_composite_sprites(ctx: &ExportContext<'_>) -> Result<NextCompositeExport, FormatError> {
+    use sprite_hardware::compose::{effective_stack, layer_label, next_unified};
+    let Some(rule) = ctx.mode.composition else {
+        return Err(FormatError::Unsupported(tr!(
+            "le mode {} n'a pas de sprites composés",
+            ctx.mode.id
+        )));
+    };
+    let four = matches!(
+        rule,
+        sprite_hardware::model::CompositionRule::NextRelative { four_bit: true, .. }
+    );
+    let (len, capacity) = if four { (128, 128) } else { (256, 64) };
+    let frames = scoped_frames(ctx.project, &ctx.sprites);
+    let mut patterns = Vec::new();
+    let mut attrs = Vec::new();
+    let mut groups = Vec::with_capacity(frames.len());
+    let mut sizes = Vec::with_capacity(frames.len());
+    for f in &frames {
+        let layers = decompose_scoped(ctx, f)?;
+        let stack = effective_stack(rule, f.sprite);
+        let mut tiles = Vec::with_capacity(layers.len());
+        for l in &layers {
+            let number = patterns.len() / len;
+            if number >= capacity {
+                return Err(FormatError::Unsupported(tr!(
+                    "plus de {capacity} motifs {} bits : la mémoire de motifs (16 Ko) est pleine ({})",
+                    if four { 4 } else { 8 },
+                    f.label()
+                )));
+            }
+            patterns.extend(next::encode_pattern(&l.frame, four)?);
+            tiles.push(NextTileExport {
+                pattern: number as u8,
+                at: l.offset,
+                palette_offset: l.kind.next_tile().map_or(0, |(_, _, o)| o),
+            });
+        }
+        let group = NextGroupExport {
+            label: f.label(),
+            size: f.sprite.size,
+            unified: next_unified(&stack),
+            tiles,
+        };
+        let bytes: Vec<u8> = group.attributes(0, 0, four).concat();
+        sizes.push(bytes.len());
+        attrs.extend(bytes);
+        groups.push(group);
+    }
+    let mut manifest = vec![tr!(
+        "Sprites relatifs ({} bits) : chaque frame est découpée en tuiles 16×16 ; une tuile = un motif de {len} octets et un sprite matériel. Fichier .att : pour chaque frame, 5 octets par tuile, l'ancre d'abord (X, Y = position de sa tuile dans l'image : ajouter la position du coin supérieur gauche, bits X8/Y8 compris), puis les relatifs (X, Y = décalages signés par rapport à l'ancre). À écrire sur le port $57 à partir du numéro de sprite choisi (port $303B) : les relatifs doivent suivre leur ancre.",
+        if four { 4 } else { 8 }
+    )];
+    let mut offset = 0;
+    for (i, (g, n)) in groups.iter().zip(&sizes).enumerate() {
+        let first = g.tiles.first().map_or(0, |t| t.pattern);
+        manifest.push(tr!(
+            "  frame #{i:<3} {:<32} motifs {first} à {}, attributs : décalage {offset:>5} (0x{offset:04X}) dans .att, {n} octets ({} tuile(s))",
+            g.label,
+            usize::from(first) + g.tiles.len().saturating_sub(1),
+            g.tiles.len()
+        ));
+        offset += n;
+    }
+    for &sref in &ctx.sprites {
+        let sprite = ctx.project.sprite(sref)?;
+        let stack = effective_stack(rule, sprite);
+        manifest.push(tr!(
+            "sprite « {} » ({}×{}) : {} tuile(s) = {} sprite(s) matériel(s) consécutifs ; groupe {} (bit T = {}).",
+            sprite.name,
+            sprite.size.width,
+            sprite.size.height,
+            stack.len(),
+            stack.len(),
+            if next_unified(&stack) {
+                t("unifié : rotation, miroirs et agrandissement de l'ancre appliqués à tout le groupe")
+            } else {
+                t("composite : chaque tuile garde ses propres rotation, miroirs et agrandissement")
+            },
+            u8::from(next_unified(&stack))
+        ));
+        let tiles = sprite_hardware::compose::next_tiles(&stack);
+        let anchor = tiles.first().copied().unwrap_or((0, 0, 0));
+        for (r, (layer, &(c, row, o))) in stack.layers.iter().zip(&tiles).enumerate() {
+            let dx = (i32::from(c) - i32::from(anchor.0)) * 16;
+            let dy = (i32::from(row) - i32::from(anchor.1)) * 16;
+            manifest.push(if four {
+                tr!(
+                    "  tuile {r} → sprite n+{r} : {} ; pixels ({}, {}) ; décalage ({dx}, {dy}) ; offset de palette {o} (entrées {} à {})",
+                    layer_label(layer.kind, &layer.name),
+                    u32::from(c) * 16,
+                    u32::from(row) * 16,
+                    u32::from(o) * 16,
+                    u32::from(o) * 16 + 15
+                )
+            } else {
+                tr!(
+                    "  tuile {r} → sprite n+{r} : {} ; pixels ({}, {}) ; décalage ({dx}, {dy})",
+                    layer_label(layer.kind, &layer.name),
+                    u32::from(c) * 16,
+                    u32::from(row) * 16
+                )
+            });
+        }
+    }
+    let spr = format!("{}.spr", ctx.base);
+    let att = format!("{}.att", ctx.base);
+    let mut files = vec![
+        OutputFile {
+            name: spr.clone(),
+            bytes: patterns,
+        },
+        OutputFile {
+            name: att.clone(),
+            bytes: attrs,
+        },
+    ];
+    if let Some(sprite) = ctx
+        .sprites
+        .first()
+        .and_then(|r| ctx.project.sprite(*r).ok())
+    {
+        let cc = ColorContext::for_sprite(ctx.mode, ctx.project, sprite);
+        files.push(OutputFile {
+            name: format!("{}.nxp", ctx.base),
+            bytes: next::encode_palette(&cc.codes),
+        });
+        manifest.push(tr!(
+            "Palette (premier sprite) : .nxp, {} entrées × 2 octets, à écrire à partir de l'entrée 0{}.",
+            cc.codes.len(),
+            if four {
+                t(" (16 tranches de 16 : la tuile d'offset k emploie les entrées 16·k à 16·k + 15)")
+            } else {
+                ""
+            }
+        ));
+    }
+    let pattern_sizes: Vec<usize> = groups.iter().map(|g| g.tiles.len() * len).collect();
+    Ok(NextCompositeExport {
+        output: ExportOutput {
+            files,
+            manifest,
+            records: vec![(spr, offsets(pattern_sizes)), (att, offsets(sizes))],
+        },
+        groups,
+        four_bit: four,
+    })
+}
+
+/// Coins supérieurs gauches (surface 320×256) des groupes affichés par
+/// l'exemple `next-nex` : de gauche à droite à partir de (40, 40), 8 pixels
+/// entre deux images, retour à la ligne au bord droit de l'écran ULA ; au
+/// plus 51 sprites (255 octets d'attributs) et dans l'écran ULA (y + h ≤
+/// 224). Retourne le nombre de groupes placés et leurs positions.
+pub fn next_example_layout(groups: &[NextGroupExport]) -> Vec<(u16, u16)> {
+    let (mut x, mut y, mut row_h, mut sprites) = (40u32, 40u32, 0u32, 0usize);
+    let mut out = Vec::new();
+    for g in groups {
+        let (w, h) = (g.size.width, g.size.height);
+        if x + w > 288 && x > 40 {
+            x = 40;
+            y += row_h + 8;
+            row_h = 0;
+        }
+        if y + h > 224 || x + w > 288 || sprites + g.tiles.len() > 51 {
+            break;
+        }
+        out.push((x as u16, y as u16));
+        sprites += g.tiles.len();
+        row_h = row_h.max(h);
+        x += w + 8;
+    }
+    out
+}
+
+/// `next-nex` en mode composé : le programme d'exemple affiche les frames
+/// (groupes ancre + relatifs) côte à côte ([`next_example_layout`]).
+fn next_composite_nex(ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatError> {
+    let c = next_composite_sprites(ctx)?;
+    let mut files = c.output.files;
+    let file = |ext: &str| {
+        files
+            .iter()
+            .find(|f| f.name.ends_with(ext))
+            .map(|f| (f.name.clone(), f.bytes.len()))
+    };
+    let (pn, pal_bytes) =
+        file(".nxp").ok_or_else(|| FormatError::Unsupported(tr!("aucun sprite")))?;
+    let (sn, sbytes) = file(".spr").ok_or_else(|| FormatError::Unsupported(tr!("aucun motif")))?;
+    let layout = next_example_layout(&c.groups);
+    let mut attributes = Vec::new();
+    for (g, &(x, y)) in c.groups.iter().zip(&layout) {
+        for (i, a) in g.attributes(x, y, c.four_bit).into_iter().enumerate() {
+            let what = if i == 0 {
+                tr!("ancre de {} en ({x}, {y})", g.label)
+            } else {
+                tr!("relatif {i}")
+            };
+            attributes.push((a, what));
+        }
+    }
+    if attributes.is_empty() {
+        return Err(FormatError::Unsupported(tr!(
+            "aucune frame ne tient dans l'écran de l'exemple (51 sprites au plus)"
+        )));
+    }
+    let program = crate::asm::next_example_nex_attrs(
+        &crate::asm::NextExample {
+            patterns: &sn,
+            pattern_bytes: sbytes,
+            palette: &pn,
+            palette_entries: pal_bytes / 2,
+            four_bit: c.four_bit,
+            palette_offset: 0,
+            nex: "exemple.nex",
+            sprites: &[],
+            border: 0,
+        },
+        &attributes,
+    );
+    files.push(OutputFile {
+        name: "exemple.asm".into(),
+        bytes: program.into_bytes(),
+    });
+    let mut manifest = c.output.manifest;
+    manifest.push(tr!(
+        "exemple.asm : {} frame(s) affichée(s) ({} sprite(s) : ancres et relatifs), palette à l'entrée 0.",
+        layout.len(),
+        attributes.len()
+    ));
+    Ok(ExportOutput {
+        files,
+        manifest,
+        records: Vec::new(),
+    })
 }
 
 /// Nombre de bitplans d'un mode Atari ST/STE.
@@ -7076,6 +7410,13 @@ fn composite_single_layer(
             LayerKind::C64Hires { slot } => (false, LayerKind::C64_HIRES_BASE + u32::from(slot)),
             LayerKind::TmsPlane { slot } => (false, u32::from(slot)),
             LayerKind::V9938Plane { .. } => (false, 1),
+            // Aucun export BASIC du Spectrum Next : sans objet.
+            LayerKind::NextAnchor { .. } | LayerKind::NextRelative { .. } => {
+                return Err(FormatError::Unsupported(tr!(
+                    "sprite « {} » : tuile du Spectrum Next dans un export BASIC",
+                    sprite.name
+                )));
+            }
         })),
         layers => Err(FormatError::Unsupported(match rule {
             sprite_hardware::model::CompositionRule::C64MulticolorHires { .. } => tr!(
@@ -7090,6 +7431,11 @@ fn composite_single_layer(
             ),
             sprite_hardware::model::CompositionRule::V9938Planes { .. } => tr!(
                 "sprite « {} » : sprite composé de {} plans ; l'export BASIC des sprites composés n'est pas encore disponible (tranche 6 de la proposition) : utiliser msx2-sprites, qui produit un motif et 16 octets de couleur par plan (bit CC posé) et décrit les attributs dans le manifeste",
+                sprite.name,
+                layers.len()
+            ),
+            sprite_hardware::model::CompositionRule::NextRelative { .. } => tr!(
+                "sprite « {} » : sprite composé de {} tuiles ; l'export BASIC des sprites composés n'est pas encore disponible (tranche 6 de la proposition) : utiliser next-sprites, qui produit un motif par tuile et les attributs de l'ancre et des relatifs",
                 sprite.name,
                 layers.len()
             ),
@@ -10290,6 +10636,205 @@ mod tests {
             assert_eq!(&nex[..4], b"Next", "en-tête NEX");
             std::fs::remove_dir_all(&dir).unwrap();
         }
+    }
+
+    /// Projet Next composé 32×32 : tuiles (0, 0) ancre d'offset 0, (1, 0)
+    /// d'offset 1, (0, 1) d'offset 2, (1, 1) d'offset 3 ; un pixel par tuile
+    /// dans la tranche de la tuile (frame 0), frame 1 transparente.
+    fn next_composite_project(mode: &str) -> Project {
+        let mut p = project("spectrum-next", mode);
+        let four = mode == "hw-composite-4bit";
+        let offsets: [u8; 4] = if four { [0, 1, 2, 3] } else { [0; 4] };
+        let s = &mut p.sheets[0].sprites[0];
+        s.layers = Some(sprite_hardware::compose::next_stack(
+            &[
+                (0, 0, offsets[0]),
+                (1, 0, offsets[1]),
+                (0, 1, offsets[2]),
+                (1, 1, offsets[3]),
+            ],
+            false,
+        ));
+        let f = &mut s.animations[0].frames[0];
+        let px: [(i32, i32, u32); 4] = if four {
+            [(0, 0, 5), (16, 0, 23), (0, 16, 33), (17, 17, 63)]
+        } else {
+            [(0, 0, 5), (16, 0, 23), (0, 16, 33), (17, 17, 200)]
+        };
+        for (x, y, v) in px {
+            f.pixels.set(Point::new(x, y), v);
+        }
+        p
+    }
+
+    #[test]
+    fn next_composite_sprites_reference_vectors() {
+        // 4 bits : un motif de 128 octets par tuile, offsets 0 à 3.
+        let p = next_composite_project("hw-composite-4bit");
+        let files = run_export(&p, "next-sprites", &ExportScope::Project).unwrap();
+        let get = |ext: &str| &files.iter().find(|f| f.name.ends_with(ext)).unwrap().bytes;
+        let spr = get(".spr");
+        assert_eq!(spr.len(), 2 * 4 * 128);
+        // Quartet fort = pixel de gauche ; quartet bas de l'index seulement.
+        assert_eq!(spr[0], 0x53);
+        assert_eq!(spr[128], 0x73);
+        assert_eq!(spr[256], 0x13);
+        assert_eq!(spr[384 + 8], 0x3F);
+        assert!(spr[512..].iter().all(|&b| b == 0x33));
+        let att = get(".att");
+        assert_eq!(
+            att[..20],
+            [
+                0x00, 0x00, 0x00, 0xC0, 0x80, // ancre, motif 0, offset 0, H = 1
+                0x10, 0x00, 0x10, 0xC0, 0x60, // relatif (+16, 0), motif 1, offset 1
+                0x00, 0x10, 0x20, 0xC1, 0x40, // relatif (0, +16), motif 2, offset 2
+                0x10, 0x10, 0x30, 0xC1, 0x60, // relatif (+16, +16), motif 3, offset 3
+            ]
+        );
+        // Frame 1 : motifs 4 à 7.
+        assert_eq!(att[20..25], [0x00, 0x00, 0x00, 0xC2, 0x80]);
+        assert_eq!(att.len(), 40);
+        assert_eq!(get(".nxp").len(), 512);
+        // 8 bits : un motif de 256 octets par tuile, index bruts.
+        let p = next_composite_project("hw-composite-8bit");
+        let files = run_export(&p, "next-sprites", &ExportScope::Project).unwrap();
+        let get = |ext: &str| &files.iter().find(|f| f.name.ends_with(ext)).unwrap().bytes;
+        let spr = get(".spr");
+        assert_eq!(spr.len(), 2 * 4 * 256);
+        assert_eq!((spr[0], spr[1], spr[256], spr[512]), (5, 0xE3, 23, 33));
+        assert_eq!(spr[768 + 17], 200);
+        assert_eq!(
+            get(".att")[..10],
+            [0x00, 0x00, 0x00, 0xC0, 0x00, 0x10, 0x00, 0x00, 0xC1, 0x40]
+        );
+    }
+
+    #[test]
+    fn next_composite_export_is_refused_when_a_pixel_leaves_its_slice() {
+        let mut p = next_composite_project("hw-composite-4bit");
+        // Index 23 (tranche 1) dans la tuile (0, 0) d'offset 0.
+        p.sheets[0].sprites[0].animations[0].frames[0]
+            .pixels
+            .set(Point::new(2, 2), 23);
+        for id in ["next-sprites", "next-nex"] {
+            assert!(
+                matches!(
+                    run_export(&p, id, &ExportScope::Project),
+                    Err(FormatError::NotCompliant { .. })
+                ),
+                "{id}"
+            );
+        }
+        // Tuile omise : un pixel dans sa case est refusé.
+        let mut p = next_composite_project("hw-composite-8bit");
+        p.sheets[0].sprites[0].layers = Some(sprite_hardware::compose::next_stack(
+            &[(0, 0, 0), (1, 0, 0), (0, 1, 0)],
+            true,
+        ));
+        assert!(matches!(
+            run_export(&p, "next-sprites", &ExportScope::Project),
+            Err(FormatError::NotCompliant { .. })
+        ));
+        // Sans ce pixel, le groupe unifié de 3 tuiles est exporté (bit T).
+        p.sheets[0].sprites[0].animations[0].frames[0]
+            .pixels
+            .set(Point::new(17, 17), 0xE3);
+        let files = run_export(&p, "next-sprites", &ExportScope::Project).unwrap();
+        let att = &files
+            .iter()
+            .find(|f| f.name.ends_with(".att"))
+            .unwrap()
+            .bytes;
+        assert_eq!(att.len(), 2 * 3 * 5);
+        assert_eq!(att[4], 0x20);
+    }
+
+    #[test]
+    fn next_composite_example_assembles() {
+        let p = next_composite_project("hw-composite-4bit");
+        let files = run_export(&p, "next-nex", &ExportScope::Project).unwrap();
+        let asm = files.iter().find(|f| f.name == "exemple.asm").unwrap();
+        let text = String::from_utf8_lossy(&asm.bytes);
+        // Deux frames côte à côte : 8 sprites, 40 octets d'attributs.
+        assert!(text.contains("ld b, 40"), "{text}");
+        assert!(text.contains("db $28, $28, $00, $C0, $80"), "{text}");
+        if std::process::Command::new("sjasmplus")
+            .arg("--version")
+            .output()
+            .is_err()
+        {
+            eprintln!("sjasmplus absent : assemblage non vérifié");
+            return;
+        }
+        for mode in ["hw-composite-8bit", "hw-composite-4bit"] {
+            let p = next_composite_project(mode);
+            let files = run_export(&p, "next-nex", &ExportScope::Project).unwrap();
+            let dir = std::env::temp_dir().join(format!("ex-next-{mode}-{}", std::process::id()));
+            write_outputs(&dir, &files).unwrap();
+            let r = std::process::Command::new("sjasmplus")
+                .args(["--nologo", "--zxnext", "exemple.asm"])
+                .current_dir(&dir)
+                .output()
+                .unwrap();
+            assert!(
+                r.status.success(),
+                "{mode}: {}",
+                String::from_utf8_lossy(&r.stdout)
+            );
+            let nex = std::fs::read(dir.join("exemple.nex")).unwrap();
+            assert_eq!(&nex[..4], b"Next", "en-tête NEX");
+            std::fs::remove_dir_all(&dir).unwrap();
+        }
+    }
+
+    /// Attributs de la figure `next-relatifs` du manuel utilisateur (session
+    /// réelle du tutoriel : offsets déduits 5, 8, 11 et 14).
+    #[test]
+    fn manual_figure_vector_next() {
+        let tile = |pattern: u8, x: i32, y: i32, palette_offset: u8| NextTileExport {
+            pattern,
+            at: Point::new(x, y),
+            palette_offset,
+        };
+        let g = NextGroupExport {
+            label: String::new(),
+            size: sprite_core::Size::new(32, 32),
+            unified: false,
+            tiles: vec![
+                tile(0, 0, 0, 5),
+                tile(1, 16, 0, 8),
+                tile(2, 0, 16, 11),
+                tile(3, 16, 16, 14),
+            ],
+        };
+        assert_eq!(
+            g.attributes(0, 0, true).concat(),
+            [
+                0x00, 0x00, 0x50, 0xC0, 0x80, 0x10, 0x00, 0x80, 0xC0, 0x60, 0x00, 0x10, 0xB0, 0xC1,
+                0x40, 0x10, 0x10, 0xE0, 0xC1, 0x60
+            ]
+        );
+    }
+
+    #[test]
+    fn next_example_layout_wraps_and_caps_at_51_sprites() {
+        let group = |w: u32, h: u32, n: usize| NextGroupExport {
+            label: String::new(),
+            size: sprite_core::Size::new(w, h),
+            unified: false,
+            tiles: vec![
+                NextTileExport {
+                    pattern: 0,
+                    at: Point::new(0, 0),
+                    palette_offset: 0,
+                };
+                n
+            ],
+        };
+        let l = next_example_layout(&[group(128, 32, 8), group(128, 32, 8), group(64, 64, 16)]);
+        assert_eq!(l, vec![(40, 40), (40, 80), (176, 80)]);
+        let many: Vec<_> = (0..20).map(|_| group(16, 16, 4)).collect();
+        assert_eq!(next_example_layout(&many).len(), 12);
     }
 
     #[test]

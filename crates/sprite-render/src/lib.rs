@@ -176,8 +176,9 @@ impl Default for OnionSkin {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub struct LayerView {
     /// Couches masquées : le bit `r` masque la couche de rang `r` (0 =
-    /// devant).
-    pub hidden: u32,
+    /// devant ; 128 bits, autant que de sprites du Spectrum Next, une tuile
+    /// par couche).
+    pub hidden: u128,
     /// Aperçu matériel : rendu des couches décomposées, empilées selon la
     /// priorité du circuit ; les pixels qui diffèrent de l'image éditée sont
     /// surlignés.
@@ -187,7 +188,7 @@ pub struct LayerView {
 impl LayerView {
     /// Vrai si la couche de rang `rank` est affichée.
     pub fn is_visible(&self, rank: usize) -> bool {
-        rank >= 32 || self.hidden & (1 << rank) == 0
+        rank >= 128 || self.hidden & (1 << rank) == 0
     }
 
     /// Vrai si l'affichage est celui de l'image éditée, sans filtre.
@@ -261,6 +262,20 @@ fn layered_frame(
             let v = frame.pixels.get(p).unwrap_or(0);
             if stack.layer_of(v).is_some_and(|r| !view.is_visible(r)) {
                 shown.pixels.set(p, 0);
+            }
+        }
+    } else if rule.is_tiled() {
+        // Spectrum Next : une tuile masquée devient transparente ; les autres
+        // pixels restent ceux de l'image éditée.
+        let transparent = match mode.transparency {
+            Transparency::Index(t) => t,
+            _ => 0,
+        };
+        for p in frame.size().rect().points() {
+            if sprite_hardware::compose::next_tile_rank(&stack, p)
+                .is_some_and(|r| !view.is_visible(r))
+            {
+                shown.pixels.set(p, transparent);
             }
         }
     } else {
@@ -993,6 +1008,56 @@ mod tests {
         );
         assert_eq!(hidden.get(0, 0), Some(ctx.rgba(3)));
         assert_eq!(hidden.get(1, 0), Some(ctx.rgba(2)));
+        assert_eq!(p, before);
+    }
+
+    /// Spectrum Next 4 bits : masquer une tuile la rend transparente sans
+    /// toucher aux autres ; l'aperçu matériel montre la couleur affichée par
+    /// le circuit (tranche de la tuile) et surligne le pixel hors tranche.
+    #[test]
+    fn next_hidden_tile_and_hardware_slice() {
+        let (_, mode) = find_mode("spectrum-next", "hw-composite-4bit").unwrap();
+        let mut p = Project::new(
+            "t",
+            "spectrum-next",
+            "hw-composite-4bit",
+            default_palette(mode),
+            Size::new(32, 16),
+            3,
+        )
+        .unwrap();
+        p.sheets[0].sprites[0].layers = Some(sprite_hardware::compose::next_stack(
+            &[(0, 0, 0), (1, 0, 1)],
+            false,
+        ));
+        let f = &mut p.sheets[0].sprites[0].animations[0].frames[0];
+        f.pixels.set(Point::new(0, 0), 2);
+        f.pixels.set(Point::new(16, 0), 17);
+        f.pixels.set(Point::new(17, 0), 5); // hors de la tranche 1
+        let before = p.clone();
+        let ctx = ColorContext::for_sprite(mode, &p, &p.sheets[0].sprites[0]);
+        let plain = view(&p, mode, LayerView::default());
+        assert_eq!(plain.get(17, 0), Some(ctx.rgba(5)));
+        let hidden = view(
+            &p,
+            mode,
+            LayerView {
+                hidden: 1 << 1,
+                hardware: false,
+            },
+        );
+        assert_eq!(hidden.get(0, 0), Some(ctx.rgba(2)));
+        assert_eq!(hidden.get(16, 0), plain.get(16, 1));
+        let hw = view(
+            &p,
+            mode,
+            LayerView {
+                hidden: 0,
+                hardware: true,
+            },
+        );
+        assert_eq!(hw.get(16, 0), Some(ctx.rgba(17)));
+        assert_eq!(hw.get(17, 0), Some(ctx.rgba(21).blend(MISMATCH_COLOR, 0.6)));
         assert_eq!(p, before);
     }
 }

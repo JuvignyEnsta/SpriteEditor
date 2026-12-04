@@ -1563,3 +1563,90 @@ msgstr "Códigos por línea (frame actual)"
 
 msgid "Octet de la table de couleurs de chaque plan : code (bits 3–0), « + » quand le bit CC (6) est posé."
 msgstr "Byte de la tabla de colores de cada plano: código (bits 3–0), «+» cuando el bit CC (6) está puesto."
+
+msgid "{k} tuile(s) = {k} sprite(s) matériel(s) sur {max}, soit {} objet(s) de ce type au plus ; {widest} tuile(s) sur la rangée la plus large (le circuit affiche au moins 100 sprites non agrandis par ligne)"
+msgstr "{k} tesela(s) = {k} sprite(s) de hardware de {max}, es decir {} objeto(s) de este tipo como máximo; {widest} tesela(s) en la fila más ancha (el circuito muestra al menos 100 sprites sin ampliar por línea)"
+
+msgid "n+{r}"
+msgstr "n+{r}"
+
+msgid "Case ({col}, {row}) : cliquer pour ajouter ou omettre la tuile"
+msgstr "Casilla ({col}, {row}): pulsar para añadir u omitir la tesela"
+
+msgid "Ancre ({}, {})"
+msgstr "Ancla ({}, {})"
+
+msgid "Relatif ({}, {}) : décalage ({}, {})"
+msgstr "Relativo ({}, {}): desplazamiento ({}, {})"
+
+msgid "{lost} pixel(s) ne seront pas affichés tels quels avec ces tuiles (case omise, tranche de palette) : la validation les signalera (réparation assistée possible)."
+msgstr "{lost} píxel(es) no se mostrarán tal cual con estas teselas (casilla omitida, tramo de paleta): la validación los señalará (reparación asistida posible)."
+
+msgid "Tranche {k} (entrées {} à {}) — tuiles {}"
+msgstr "Tramo {k} (entradas {} a {}) — teselas {}"
+
+msgid "offset {offset}"
+msgstr "offset {offset}"
+
+msgid "L'image est découpée en tuiles 16×16 : chaque tuile est un sprite matériel. La première tuile est l'ancre (position à l'écran, visibilité, format 4 ou 8 bits) ; les suivantes sont des sprites relatifs qui la suivent dans la table des attributs, placés par rapport à elle (décalage signé de −128 à 127 pixels). Une case sans tuile n'est pas affichée."
+msgstr "La imagen se divide en teselas de 16×16: cada tesela es un sprite de hardware. La primera tesela es el ancla (posición en pantalla, visibilidad, formato de 4 u 8 bits); las siguientes son sprites relativos que la siguen en la tabla de atributos, colocados respecto a ella (desplazamiento con signo de −128 a 127 píxeles). Una casilla sin tesela no se muestra."
+
+msgid "Groupe :"
+msgstr "Grupo:"
+
+msgid "Composite"
+msgstr "Compuesto"
+
+msgid "Chaque relatif garde ses propres miroirs, rotation et agrandissement ; l'ancre ne transmet que sa position, sa visibilité et son format"
+msgstr "Cada relativo conserva sus propios espejos, rotación y ampliación; el ancla solo transmite su posición, su visibilidad y su formato"
+
+msgid "Unifié"
+msgstr "Unificado"
+
+msgid "Les miroirs, la rotation et l'agrandissement de l'ancre s'appliquent à tout le groupe, comme à un seul grand sprite"
+msgstr "Los espejos, la rotación y la ampliación del ancla se aplican a todo el grupo, como a un único sprite grande"
+
+msgid "Grille complète"
+msgstr "Cuadrícula completa"
+
+msgid "Une tuile par case 16×16 de l'image, l'ancre en haut à gauche"
+msgstr "Una tesela por casilla de 16×16 de la imagen, el ancla arriba a la izquierda"
+
+msgid "Omettre les tuiles vides"
+msgstr "Omitir las teselas vacías"
+
+msgid "Retire les tuiles transparentes dans toutes les frames (moins de sprites matériels)"
+msgstr "Retira las teselas transparentes en todos los fotogramas (menos sprites de hardware)"
+
+msgid "Déduire les offsets"
+msgstr "Deducir los offsets"
+
+msgid "Offset de chaque tuile : la tranche de 16 couleurs la plus employée par ses pixels"
+msgstr "Offset de cada tesela: el tramo de 16 colores más usado por sus píxeles"
+
+msgid "ancre"
+msgstr "ancla"
+
+msgid "offset "
+msgstr "offset "
+
+msgid "Offset de palette de la tuile (4 bits) : ses pixels emploient les entrées 16·offset à 16·offset + 15"
+msgstr "Offset de paleta de la tesela (4 bits): sus píxeles usan las entradas 16·offset a 16·offset + 15"
+
+msgid "Placer avant (la première tuile est l'ancre)"
+msgstr "Colocar antes (la primera tesela es el ancla)"
+
+msgid "Placer après"
+msgstr "Colocar después"
+
+msgid "Omettre la tuile"
+msgstr "Omitir la tesela"
+
+msgid "aucune tuile : ajouter au moins l'ancre (carte des cases)"
+msgstr "ninguna tesela: añadir al menos el ancla (mapa de casillas)"
+
+msgid "Autres tranches (aucune tuile de cet offset)"
+msgstr "Otros tramos (ninguna tesela con este offset)"
+
+msgid "Montre ce que le circuit des sprites du Next affichera (tuiles omises transparentes, tranche de palette de chaque tuile en 4 bits) ; un pixel surligné en magenta ne peut pas être représenté (voir les diagnostics)."
+msgstr "Muestra lo que mostrará el circuito de sprites del Next (teselas omitidas transparentes, tramo de paleta de cada tesela en 4 bits); un píxel resaltado en magenta no se puede representar (ver los diagnósticos)."

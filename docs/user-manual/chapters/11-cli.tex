@@ -770,8 +770,10 @@ sprite-cli layers <projet.rsprite> --sprite P:I [--set COUCHES <sortie.rsprite>]
 \id{layers} affiche les couches d'un sprite composé (modes
 \id{c64/hw-composite}, section~\ref{sec:c64-compose}, et
 \id{msx1/hw-composite} ou \id{ti99/hw-composite},
-section~\ref{sec:tms-compose}, et \id{hw-composite} des MSX2, MSX2+ et
-turbo~R, section~\ref{sec:v9938-compose}), de l'avant vers l'arrière, ou
+section~\ref{sec:tms-compose}, \id{hw-composite} des MSX2, MSX2+ et
+turbo~R, section~\ref{sec:v9938-compose}, et \id{hw-composite-8bit} ou
+\id{hw-composite-4bit} du Spectrum Next, section~\ref{sec:next-compose}),
+de l'avant vers l'arrière, ou
 les remplace avec \lstinline{--set}, séparées par des virgules : sur C64,
 \texttt{mc} pour la couche multicolore, \texttt{hires1} à \texttt{hires7}
 pour les couches haute résolution ; sur MSX1 et TI-99/4A, \texttt{plan1} à
@@ -779,9 +781,18 @@ pour les couches haute résolution ; sur MSX1 et TI-99/4A, \texttt{plan1} à
 \texttt{sup8} (superposition), \texttt{or1=}\emph{code} à
 \texttt{or4=}\emph{code} (OU, code fixe de 1 à 15) ou \texttt{or1} à
 \texttt{or4} (OU, codes choisis ligne par ligne), le chiffre étant le rang
-du plan. Les pixels des couches retirées sont effacés (leur nombre est
-affiché), sauf sur MSX2 où aucun pixel n'appartient à un plan : la
-validation signale alors les pixels non représentables. Une pile impossible est refusée (code de sortie~2) ; une pile
+du plan ; sur Spectrum Next, \texttt{a}\emph{C}\texttt{.}\emph{L} (ancre en
+colonne \emph{C}, ligne \emph{L} de la grille des tuiles, groupe
+composite), \texttt{u}\emph{C}\texttt{.}\emph{L} (ancre d'un groupe unifié)
+et \texttt{r}\emph{C}\texttt{.}\emph{L} (tuile relative), suivis au besoin
+de \texttt{/}\emph{O} (offset de palette de 0 à 15), la première tuile
+étant l'ancre ; ou les mots \texttt{grid} (grille complète),
+\texttt{grid-unified}, \texttt{omit-empty} (tuiles vides omises) et
+\texttt{auto-offsets} (offsets déduits des pixels), les deux derniers
+s'appliquant seuls à la pile actuelle. Les pixels des couches retirées sont
+effacés (leur nombre est affiché), sauf sur MSX2 et sur Spectrum Next où
+aucun pixel n'appartient à une couche : la validation signale alors les
+pixels non représentables. Une pile impossible est refusée (code de sortie~2) ; une pile
 de plus de 4 plans est acceptée avec un avertissement, puisque seuls les 4
 premiers seront affichés. Sorties réelles :
 \begin{lstlisting}
@@ -820,6 +831,30 @@ $ sprite-cli layers gemme-ou.rsprite --sprite 0:0
   sprite n+2 : Plan 3 (OU, code 4)
   sprite n+3 : Plan 4 (OU, code 8)
 \end{lstlisting}
+Sur Spectrum Next, un objet 48×32 en sprites relatifs 4 bits (grille de
+6 tuiles par défaut), puis une pile explicite et deux refus :
+\begin{lstlisting}
+$ sprite-cli new --machine spectrum-next --mode hw-composite-4bit --size 48x32 a.rsprite
+projet créé : a.rsprite
+$ sprite-cli layers a.rsprite --sprite 0:0
+« sprite1 » : 6 couche(s) (a0.0,r1.0,r2.0,r0.1,r1.1,r2.1), de l'avant vers l'arrière
+  sprite n+0 : Ancre (0, 0)
+  sprite n+1 : Relatif (1, 0)
+  [...]
+$ sprite-cli layers a.rsprite --sprite 0:0 --set grid-unified,omit-empty b.rsprite
+b.rsprite : couches modifiées, 0 pixel(s) effacé(s)
+$ sprite-cli layers b.rsprite --sprite 0:0
+« sprite1 » : 1 couche(s) (u0.0), de l'avant vers l'arrière
+  sprite n+0 : Ancre (0, 0), groupe unifié
+$ sprite-cli layers a.rsprite --sprite 0:0 --set "a1.0/2,r0.0/1,r2.1" c.rsprite
+c.rsprite : couches modifiées, 0 pixel(s) effacé(s)
+$ sprite-cli layers a.rsprite --sprite 0:0 --set "a0.0,r3.0" d.rsprite
+erreur : tuile (3, 0) hors de l'image 48×32
+$ sprite-cli layers a.rsprite --sprite 0:0 --set "grid,r0.0" d.rsprite
+erreur : grid exclut une liste de tuiles : choisir l'un ou l'autre
+\end{lstlisting}
+(L'image du premier exemple est vide : \texttt{omit-empty} garde la seule
+ancre.)
 
 Dans la sortie de \id{info}, \texttt{[0:0]} est la référence
 \enquote{planche:index} du sprite (à partir de 0) utilisée par

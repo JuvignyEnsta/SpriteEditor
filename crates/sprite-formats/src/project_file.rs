@@ -36,7 +36,10 @@
 //! refuse le fichier (variante inconnue) au lieu de perdre les plans. Les
 //! plans du V9938 (`{"kind": {"V9938Plane": {"slot": 1, "combine":
 //! {"OrCode": 1}}}}`, `"combine": "Overlay"` ou `"OrFree"`, ADR-057) sont
-//! ajoutés de la même façon, toujours en version 4.
+//! ajoutés de la même façon, toujours en version 4, comme les tuiles des
+//! sprites relatifs du Spectrum Next (`{"kind": {"NextAnchor": {"col": 0,
+//! "row": 0, "palette_offset": 1, "unified": true}}}` et `{"kind":
+//! {"NextRelative": {"col": 1, "row": 0, "palette_offset": 2}}}`, ADR-058).
 //!
 //! Les pixels sont encodés en base64 (voir `sprite_core::raster`). Le contenu
 //! de `project` est la sérialisation serde de `sprite_core::Project`.
@@ -516,6 +519,37 @@ mod tests {
             }]));
             assert_eq!(from_json(&to_json(&p).unwrap()).unwrap(), p);
         }
+    }
+
+    /// Tuiles du Spectrum Next (ADR-058) : variantes ajoutées sans changer
+    /// de version, avec leur case, leur offset de palette et le type du
+    /// groupe.
+    #[test]
+    fn version_4_keeps_next_tiles() {
+        use sprite_core::{LayerKind, LayerStack};
+        let mut p = sample();
+        p.machine = "spectrum-next".into();
+        p.mode = "hw-composite-4bit".into();
+        p.sheets[0].sprites[0].layers = Some(LayerStack::new([
+            LayerKind::NextAnchor {
+                col: 1,
+                row: 0,
+                palette_offset: 1,
+                unified: true,
+            },
+            LayerKind::NextRelative {
+                col: 0,
+                row: 0,
+                palette_offset: 15,
+            },
+        ]));
+        let json = to_json(&p).unwrap();
+        assert!(json.contains("\"version\": 4"));
+        assert!(json.contains("\"NextAnchor\""), "{json}");
+        assert!(json.contains("\"palette_offset\": 15"), "{json}");
+        assert_eq!(from_json(&json).unwrap(), p);
+        let bad = json.replace("NextRelative", "TuileInconnue");
+        assert!(from_json(&bad).is_err());
     }
 
     #[test]

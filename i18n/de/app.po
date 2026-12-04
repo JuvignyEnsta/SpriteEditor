@@ -1563,3 +1563,90 @@ msgstr "Codes pro Zeile (aktueller Frame)"
 
 msgid "Octet de la table de couleurs de chaque plan : code (bits 3–0), « + » quand le bit CC (6) est posé."
 msgstr "Byte der Farbtabelle jeder Ebene: Code (Bits 3–0), „+“, wenn das CC-Bit (6) gesetzt ist."
+
+msgid "{k} tuile(s) = {k} sprite(s) matériel(s) sur {max}, soit {} objet(s) de ce type au plus ; {widest} tuile(s) sur la rangée la plus large (le circuit affiche au moins 100 sprites non agrandis par ligne)"
+msgstr "{k} Kachel(n) = {k} Hardware-Sprite(s) von {max}, also höchstens {} Objekt(e) dieser Art; {widest} Kachel(n) in der breitesten Reihe (der Baustein zeigt mindestens 100 nicht vergrößerte Sprites pro Zeile)"
+
+msgid "n+{r}"
+msgstr "n+{r}"
+
+msgid "Case ({col}, {row}) : cliquer pour ajouter ou omettre la tuile"
+msgstr "Feld ({col}, {row}): klicken, um die Kachel hinzuzufügen oder wegzulassen"
+
+msgid "Ancre ({}, {})"
+msgstr "Anker ({}, {})"
+
+msgid "Relatif ({}, {}) : décalage ({}, {})"
+msgstr "Relativ ({}, {}): Versatz ({}, {})"
+
+msgid "{lost} pixel(s) ne seront pas affichés tels quels avec ces tuiles (case omise, tranche de palette) : la validation les signalera (réparation assistée possible)."
+msgstr "{lost} Pixel werden mit diesen Kacheln nicht wie gezeichnet angezeigt (weggelassenes Feld, Paletten-Abschnitt): die Prüfung meldet sie (unterstützte Reparatur möglich)."
+
+msgid "Tranche {k} (entrées {} à {}) — tuiles {}"
+msgstr "Abschnitt {k} (Einträge {} bis {}) — Kacheln {}"
+
+msgid "offset {offset}"
+msgstr "Offset {offset}"
+
+msgid "L'image est découpée en tuiles 16×16 : chaque tuile est un sprite matériel. La première tuile est l'ancre (position à l'écran, visibilité, format 4 ou 8 bits) ; les suivantes sont des sprites relatifs qui la suivent dans la table des attributs, placés par rapport à elle (décalage signé de −128 à 127 pixels). Une case sans tuile n'est pas affichée."
+msgstr "Das Bild wird in 16×16-Kacheln zerlegt: jede Kachel ist ein Hardware-Sprite. Die erste Kachel ist der Anker (Bildschirmposition, Sichtbarkeit, 4- oder 8-Bit-Format); die folgenden sind relative Sprites, die ihm in der Attributtabelle folgen und relativ zu ihm platziert werden (vorzeichenbehafteter Versatz von −128 bis 127 Pixeln). Ein Feld ohne Kachel wird nicht angezeigt."
+
+msgid "Groupe :"
+msgstr "Gruppe:"
+
+msgid "Composite"
+msgstr "Komposit"
+
+msgid "Chaque relatif garde ses propres miroirs, rotation et agrandissement ; l'ancre ne transmet que sa position, sa visibilité et son format"
+msgstr "Jeder relative Sprite behält eigene Spiegelung, Drehung und Vergrößerung; der Anker gibt nur Position, Sichtbarkeit und Format weiter"
+
+msgid "Unifié"
+msgstr "Vereinheitlicht"
+
+msgid "Les miroirs, la rotation et l'agrandissement de l'ancre s'appliquent à tout le groupe, comme à un seul grand sprite"
+msgstr "Spiegelung, Drehung und Vergrößerung des Ankers gelten für die ganze Gruppe wie für ein einziges großes Sprite"
+
+msgid "Grille complète"
+msgstr "Volles Raster"
+
+msgid "Une tuile par case 16×16 de l'image, l'ancre en haut à gauche"
+msgstr "Eine Kachel pro 16×16-Feld des Bildes, Anker oben links"
+
+msgid "Omettre les tuiles vides"
+msgstr "Leere Kacheln weglassen"
+
+msgid "Retire les tuiles transparentes dans toutes les frames (moins de sprites matériels)"
+msgstr "Entfernt die Kacheln, die in allen Frames transparent sind (weniger Hardware-Sprites)"
+
+msgid "Déduire les offsets"
+msgstr "Offsets ableiten"
+
+msgid "Offset de chaque tuile : la tranche de 16 couleurs la plus employée par ses pixels"
+msgstr "Offset jeder Kachel: der von ihren Pixeln am häufigsten benutzte Abschnitt von 16 Farben"
+
+msgid "ancre"
+msgstr "Anker"
+
+msgid "offset "
+msgstr "Offset "
+
+msgid "Offset de palette de la tuile (4 bits) : ses pixels emploient les entrées 16·offset à 16·offset + 15"
+msgstr "Paletten-Offset der Kachel (4 Bit): ihre Pixel benutzen die Einträge 16·Offset bis 16·Offset + 15"
+
+msgid "Placer avant (la première tuile est l'ancre)"
+msgstr "Nach vorn verschieben (die erste Kachel ist der Anker)"
+
+msgid "Placer après"
+msgstr "Nach hinten verschieben"
+
+msgid "Omettre la tuile"
+msgstr "Kachel weglassen"
+
+msgid "aucune tuile : ajouter au moins l'ancre (carte des cases)"
+msgstr "keine Kachel: mindestens den Anker hinzufügen (Feldkarte)"
+
+msgid "Autres tranches (aucune tuile de cet offset)"
+msgstr "Andere Abschnitte (keine Kachel mit diesem Offset)"
+
+msgid "Montre ce que le circuit des sprites du Next affichera (tuiles omises transparentes, tranche de palette de chaque tuile en 4 bits) ; un pixel surligné en magenta ne peut pas être représenté (voir les diagnostics)."
+msgstr "Zeigt, was der Sprite-Baustein des Next anzeigen wird (weggelassene Kacheln transparent, Paletten-Abschnitt jeder Kachel in 4 Bit); ein magenta hervorgehobenes Pixel ist nicht darstellbar (siehe Diagnose)."

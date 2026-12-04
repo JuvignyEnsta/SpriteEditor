@@ -4780,6 +4780,8 @@ cargo run -p sprite-verify -- enterprise # ep-linear + ep_draw_masked/ep_draw_at
 cargo run -p sprite-verify -- ep-basic   # ep-basic tapé au clavier naturel de MAME (ep128 + cartouche IS-BASIC,
                                          # GRAPHICS HIRES et LORES 2, 4, 16, 256)
 cargo run -p sprite-verify -- next       # next-sprites + next-nex dans CSpect (8 et 4 bits)
+cargo run -p sprite-verify -- next-composite # sprites relatifs (ancre + relatifs, groupes
+                                         # composite et unifié) dans CSpect
 cargo run -p sprite-verify -- oric       # oric-hires + oric-asm dans Oricutron (Atmos)
 cargo run -p sprite-verify -- ql         # ql-linear + ql_draw_masked (68008) dans sQLux (MODE 4 et 8)
 cargo run -p sprite-verify -- ql-basic   # ql-basic + ql-basic-ext (LRUN depuis MDV1) dans sQLux (MODE 4 et 8)

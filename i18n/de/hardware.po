@@ -1687,9 +1687,6 @@ msgstr "Ebene {slot} (ODER, Code {code})"
 msgid "Plan {slot} (OU, code par ligne)"
 msgstr "Ebene {slot} (ODER, Code pro Zeile)"
 
-msgid "couche « {w} » inconnue (attendu : mc ou hires1 à hires7 sur le C64, plan1 à plan32 sur le TMS9918A, sup1 à sup8, or1 à or4 ou or1=code à or4=code sur le V9938)"
-msgstr "unbekannte Ebene „{w}“ (erwartet: mc oder hires1 bis hires7 auf dem C64, plan1 bis plan32 auf dem TMS9918A, sup1 bis sup8, or1 bis or4 oder or1=code bis or4=code auf dem V9938)"
-
 msgid "{} plans : le VDP n'affiche que {per_line} sprites par ligne et tous les plans de l'objet couvrent les mêmes lignes"
 msgstr "{} Ebenen: der VDP zeigt nur {per_line} Sprites pro Zeile, und alle Ebenen des Objekts belegen dieselben Zeilen"
 
@@ -1758,3 +1755,102 @@ msgstr "Zusammengesetzte Hardware-Sprites Modus 2 (Ebenen überlagert oder per O
 
 msgid "Image en codes de couleur (0 transparent, 1–15), répartie entre les plans ligne par ligne. Superposition : N plans = N couleurs par ligne, le plus petit numéro devant. OU (bit CC) : là où les plans se recouvrent, le VDP affiche le OU de leurs codes (codes 1, 2, 4, 8 : 15 couleurs avec 4 plans). Même position, même taille ; un objet de N plans occupe N des 8 sprites de chacune de ses lignes."
 msgstr "Bild in Farbcodes (0 transparent, 1–15), Zeile für Zeile auf die Ebenen verteilt. Überlagerung: N Ebenen = N Farben pro Zeile, die kleinste Nummer vorn. ODER (CC-Bit): wo sich die Ebenen überdecken, zeigt der VDP das ODER ihrer Codes (Codes 1, 2, 4, 8: 15 Farben mit 4 Ebenen). Gleiche Position, gleiche Größe; ein Objekt aus N Ebenen belegt N der 8 Sprites jeder seiner Zeilen."
+
+msgid "Ancre ({col}, {row}), groupe unifié"
+msgstr "Anker ({col}, {row}), vereinheitlichte Gruppe"
+
+msgid "Ancre ({col}, {row})"
+msgstr "Anker ({col}, {row})"
+
+msgid "Relatif ({col}, {row})"
+msgstr "Relativ ({col}, {row})"
+
+msgid "couche « {w} » inconnue (attendu : mc ou hires1 à hires7 sur le C64, plan1 à plan32 sur le TMS9918A, sup1 à sup8, or1 à or4 ou or1=code à or4=code sur le V9938, aC.L, uC.L ou rC.L, suivis de /offset, sur le Spectrum Next)"
+msgstr "unbekannte Ebene „{w}“ (erwartet: mc oder hires1 bis hires7 auf dem C64, plan1 bis plan32 auf dem TMS9918A, sup1 bis sup8, or1 bis or4 oder or1=code bis or4=code auf dem V9938, aC.L, uC.L oder rC.L, gefolgt von /offset, auf dem Spectrum Next)"
+
+msgid "{} tuiles pour {max_sprites} sprites matériels : chaque tuile est un sprite"
+msgstr "{} Kacheln für {max_sprites} Hardware-Sprites: jede Kachel ist ein Sprite"
+
+msgid "{anchors} ancres : un sprite composé n'a qu'une ancre, en tête de pile"
+msgstr "{anchors} Anker: ein zusammengesetztes Sprite hat nur einen Anker, oben im Stapel"
+
+msgid "tuile ({col}, {row}) en double"
+msgstr "Kachel ({col}, {row}) doppelt"
+
+msgid "tuile ({col}, {row}) : offset de palette {offset} hors de 0 à 15"
+msgstr "Kachel ({col}, {row}): Paletten-Offset {offset} außerhalb von 0 bis 15"
+
+msgid "tuile ({col}, {row}) : offset de palette {offset} en 8 bits"
+msgstr "Kachel ({col}, {row}): Paletten-Offset {offset} in 8 Bit"
+
+msgid "tuile ({col}, {row}) : décalage ({dx}, {dy}) par rapport à l'ancre hors de −128…127 (X et Y signés de 8 bits)"
+msgstr "Kachel ({col}, {row}): Versatz ({dx}, {dy}) zum Anker außerhalb von −128…127 (X und Y vorzeichenbehaftet, 8 Bit)"
+
+msgid "tuile ({c}, {r}) hors de l'image {}×{}"
+msgstr "Kachel ({c}, {r}) außerhalb des Bildes {}×{}"
+
+msgid "ligne {} : {count} pixel(s) dans une case sans tuile ; premier : pixel {} (index {index}, case ({col}, {row})) — une tuile omise n'est pas affichée"
+msgstr "Zeile {}: {count} Pixel in einem Feld ohne Kachel; erstes: Pixel {} (Index {index}, Feld ({col}, {row})) — eine weggelassene Kachel wird nicht angezeigt"
+
+msgid "ligne {} : {count} pixel(s) hors de la tranche de 16 couleurs de leur tuile ; premier : pixel {} (index {index}, tuile ({col}, {row}) d'offset {offset} : entrées {} à {}) — une tuile 4 bits n'a que 15 couleurs + transparent"
+msgstr "Zeile {}: {count} Pixel außerhalb des 16-Farben-Abschnitts ihrer Kachel; erstes: Pixel {} (Index {index}, Kachel ({col}, {row}) mit Offset {offset}: Einträge {} bis {}) — eine 4-Bit-Kachel hat nur 15 Farben + transparent"
+
+msgid "ligne {} : {count} pixel(s) d'index de quartet bas 3 ; premier : pixel {} (index {index}) — le quartet 3 est transparent dans un motif 4 bits"
+msgstr "Zeile {}: {count} Pixel mit einem Index, dessen unteres Nibble 3 ist; erstes: Pixel {} (Index {index}) — Nibble 3 ist in einem 4-Bit-Muster transparent"
+
+msgid "{slice} pixel(s) ramenés dans la tranche de 16 couleurs de leur tuile (couleur affichée par le circuit)"
+msgstr "{slice} Pixel in den 16-Farben-Abschnitt ihrer Kachel zurückgeführt (vom Baustein angezeigte Farbe)"
+
+msgid "{lost} pixel(s) non affichés par le circuit (quartet 3, case sans tuile) rendus transparents"
+msgstr "{lost} vom Baustein nicht angezeigte Pixel (Nibble 3, Feld ohne Kachel) transparent gemacht"
+
+msgid "réduire l'image ou omettre les tuiles vides"
+msgstr "das Bild verkleinern oder leere Kacheln weglassen"
+
+msgid "la première tuile de la pile doit être l'ancre : les relatifs suivent la dernière ancre rencontrée"
+msgstr "die erste Kachel des Stapels muss der Anker sein: relative Sprites folgen dem zuletzt gelesenen Anker"
+
+msgid "recréer les tuiles dans le dialogue « Couches… »"
+msgstr "die Kacheln im Dialog „Ebenen…“ neu anlegen"
+
+msgid "choisir un offset de 0 à 15"
+msgstr "einen Offset von 0 bis 15 wählen"
+
+msgid "en 8 bits, garder l'offset 0 (une seule palette de 256 couleurs)"
+msgstr "in 8 Bit Offset 0 beibehalten (eine einzige Palette mit 256 Farben)"
+
+msgid "choisir une ancre plus proche, ou réduire l'image (128 pixels de côté au plus)"
+msgstr "einen näheren Anker wählen oder das Bild verkleinern (höchstens 128 Pixel Kantenlänge)"
+
+msgid "rajouter la tuile (dialogue « Couches… », sans omettre les tuiles vides), effacer ces pixels, ou réparer (pixels rendus transparents)"
+msgstr "die Kachel wieder hinzufügen (Dialog „Ebenen…“, ohne leere Kacheln wegzulassen), diese Pixel löschen oder reparieren (Pixel werden transparent)"
+
+msgid "repeindre avec une couleur de la tranche de la tuile, changer l'offset de la tuile (dialogue « Couches… », « Déduire les offsets »), ou réparer (couleur que le circuit affiche)"
+msgstr "mit einer Farbe aus dem Abschnitt der Kachel neu malen, den Offset der Kachel ändern (Dialog „Ebenen…“, „Offsets ableiten“) oder reparieren (vom Baustein angezeigte Farbe)"
+
+msgid "choisir une autre entrée de la tranche (les entrées 16·k + 3 sont transparentes), ou réparer (pixels rendus transparents)"
+msgstr "einen anderen Eintrag des Abschnitts wählen (die Einträge 16·k + 3 sind transparent) oder reparieren (Pixel werden transparent)"
+
+msgid "sprites relatifs 4 bits : couleurs réduites à la tranche 0 (16 entrées) ; offsets de palette par tuile à choisir ensuite (dialogue « Couches… »)"
+msgstr "relative 4-Bit-Sprites: Farben auf Abschnitt 0 reduziert (16 Einträge); Paletten-Offsets pro Kachel danach zu wählen (Dialog „Ebenen…“)"
+
+msgid "conversion sans perte : chaque sprite devient une ancre seule (tranche de palette 0)"
+msgstr "verlustfreie Umwandlung: jedes Sprite wird ein einzelner Anker (Paletten-Abschnitt 0)"
+
+msgid "conversion sans perte : sprites d'une seule tuile 16×16"
+msgstr "verlustfreie Umwandlung: Sprites aus einer einzigen 16×16-Kachel"
+
+msgid "128 sprites (une tuile 16×16 par sprite) ; au moins 100 sprites non agrandis par ligne, une tuile comptant sur les 16 lignes de sa rangée ; le sprite 127 est devant par défaut."
+msgstr "128 Sprites (eine 16×16-Kachel pro Sprite); mindestens 100 nicht vergrößerte Sprites pro Zeile, wobei eine Kachel auf den 16 Zeilen ihrer Reihe zählt; Sprite 127 liegt standardmäßig vorn."
+
+msgid "Sprites relatifs 8 bits (ancre + relatifs, 256 couleurs parmi 512)"
+msgstr "Relative 8-Bit-Sprites (Anker + relative Sprites, 256 aus 512 Farben)"
+
+msgid "Image de 16×16 à 128×128 (pas de 16) découpée en tuiles 16×16 : la première tuile de la pile est l'ancre, les suivantes des sprites relatifs (décalages signés de 8 bits). Un octet par pixel, index transparent $E3, une seule palette de 256 couleurs. Type composite ou unifié (rotation, miroirs et agrandissement de l'ancre appliqués au groupe)."
+msgstr "Bild von 16×16 bis 128×128 (Schritte von 16), in 16×16-Kacheln zerlegt: die erste Kachel des Stapels ist der Anker, die folgenden relative Sprites (vorzeichenbehaftete 8-Bit-Versätze). Ein Byte pro Pixel, transparenter Index $E3, eine einzige Palette mit 256 Farben. Typ Komposit oder vereinheitlicht (Drehung, Spiegelung und Vergrößerung des Ankers gelten für die Gruppe)."
+
+msgid "Sprites relatifs 4 bits (ancre + relatifs, 16 couleurs par tuile)"
+msgstr "Relative 4-Bit-Sprites (Anker + relative Sprites, 16 Farben pro Kachel)"
+
+msgid "Image en index de la palette des sprites (256 entrées, 16 tranches de 16) découpée en tuiles 16×16 ; chaque tuile a son offset de palette et n'emploie que sa tranche (15 couleurs + transparent : le quartet 3 est transparent). Index transparent 3. Ancre puis relatifs, type composite ou unifié."
+msgstr "Bild in Indizes der Sprite-Palette (256 Einträge, 16 Abschnitte zu 16), in 16×16-Kacheln zerlegt; jede Kachel hat ihren Paletten-Offset und benutzt nur ihren Abschnitt (15 Farben + transparent: Nibble 3 ist transparent). Transparenter Index 3. Anker, dann relative Sprites, Typ Komposit oder vereinheitlicht."

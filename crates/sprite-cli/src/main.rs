@@ -12,6 +12,7 @@
 //! sprite-cli layers heros-c64.rsprite --sprite 0:0 --set hires1,mc heros-compose.rsprite
 //! sprite-cli layers balle-msx.rsprite --sprite 0:0 --set plan1,plan2,plan3 balle-3plans.rsprite
 //! sprite-cli layers heros-msx2.rsprite --sprite 0:0 --set or1=1,or2=2,or3=4,or4=8 heros-ou.rsprite
+//! sprite-cli layers boss-next.rsprite --sprite 0:0 --set grid,omit-empty,auto-offsets boss-tuiles.rsprite
 //! sprite-cli matrix --format markdown --output docs/hardware/support-matrix.md
 //! sprite-cli --lang fr --help
 //! ```
@@ -178,7 +179,7 @@ enum Command {
         sprite: String,
         #[arg(
             long,
-            help = t("Nouvelles couches, de l'avant vers l'arrière, séparées par des virgules : mc (multicolore) et hires1 à hires7 sur le C64, plan1 à plan32 sur le MSX1 et le TI-99/4A, sup1 à sup8 (superposition), or1=code à or4=code (OU, code fixe) ou or1 à or4 (OU, code par ligne) sur les MSX2, MSX2+ et turbo R ; les pixels des couches retirées sont effacés (sauf sur le V9938, où la validation signale les pixels non représentables).")
+            help = t("Nouvelles couches, de l'avant vers l'arrière, séparées par des virgules : mc (multicolore) et hires1 à hires7 sur le C64, plan1 à plan32 sur le MSX1 et le TI-99/4A, sup1 à sup8 (superposition), or1=code à or4=code (OU, code fixe) ou or1 à or4 (OU, code par ligne) sur les MSX2, MSX2+ et turbo R ; sur le Spectrum Next, aC.L (ancre en colonne C, ligne L), uC.L (ancre d'un groupe unifié) et rC.L (tuile relative), suivis au besoin de /O (offset de palette), ou les mots grid (grille complète), grid-unified, omit-empty (omettre les tuiles vides) et auto-offsets (offsets déduits des pixels) ; les pixels des couches retirées sont effacés (sauf sur le V9938 et le Next, où la validation signale les pixels non représentables).")
         )]
         set: Option<String>,
     },
@@ -317,6 +318,54 @@ fn parse_size(s: &str) -> Result<Size, String> {
         return Err(tr!("taille {w}×{h} invalide"));
     }
     Ok(size)
+}
+
+/// Pile demandée par `layers --set` : liste lue par
+/// [`sprite_hardware::compose::parse_stack`], ou, pour le Spectrum Next, les
+/// mots `grid` / `grid-unified` (grille complète des tuiles de l'image, groupe
+/// composite ou unifié), suivis au besoin de `omit-empty` (tuiles vides
+/// omises) et `auto-offsets` (offsets de palette déduits des pixels, 4 bits) ;
+/// ces deux derniers mots seuls s'appliquent à la pile actuelle du sprite.
+///
+/// # Erreurs
+/// Élément inconnu, mot réservé au Spectrum Next dans un autre mode, `grid`
+/// mêlé à une liste de tuiles.
+fn layers_spec(
+    rule: sprite_hardware::model::CompositionRule,
+    spec: &str,
+    sprite: &sprite_core::Sprite,
+) -> Result<sprite_core::LayerStack, String> {
+    use sprite_hardware::compose::{next_deduce_offsets, next_grid, next_omit_empty, parse_stack};
+    const WORDS: [&str; 4] = ["grid", "grid-unified", "omit-empty", "auto-offsets"];
+    let words: Vec<&str> = spec.split(',').map(str::trim).collect();
+    let has = |w: &str| words.contains(&w);
+    let rest: Vec<&str> = words
+        .iter()
+        .copied()
+        .filter(|w| !WORDS.contains(w))
+        .collect();
+    if words.iter().any(|w| WORDS.contains(w)) && !rule.is_tiled() {
+        return Err(
+            t("grid, grid-unified, omit-empty et auto-offsets sont réservés aux sprites relatifs du Spectrum Next").to_owned(),
+        );
+    }
+    let grid = has("grid") || has("grid-unified");
+    let mut stack = match (grid, rest.is_empty()) {
+        (true, true) => next_grid(sprite.size, has("grid-unified")),
+        (true, false) => {
+            return Err(t("grid exclut une liste de tuiles : choisir l'un ou l'autre").to_owned());
+        }
+        // `omit-empty` ou `auto-offsets` seuls : appliqués à la pile actuelle.
+        (false, true) => sprite_hardware::compose::effective_stack(rule, sprite).into_owned(),
+        (false, false) => parse_stack(&rest.join(","))?,
+    };
+    if has("omit-empty") {
+        stack = next_omit_empty(rule, &stack, sprite);
+    }
+    if has("auto-offsets") {
+        stack = next_deduce_offsets(rule, &stack, sprite);
+    }
+    Ok(stack)
 }
 
 fn parse_sprite(s: &str) -> Result<SpriteRef, String> {
@@ -541,7 +590,7 @@ fn run(cli: Cli) -> Result<ExitCode, String> {
                 .ok_or_else(|| tr!("mode {}/{} inconnu", p.machine, p.mode))?;
             let rule = mode.composition.ok_or_else(|| {
                 tr!(
-                    "le mode {}/{} n'a pas de sprites composés (convertir vers c64/hw-composite, msx1/hw-composite, ti99/hw-composite ou msx2/hw-composite)",
+                    "le mode {}/{} n'a pas de sprites composés (convertir vers c64/hw-composite, msx1/hw-composite, ti99/hw-composite, msx2/hw-composite ou spectrum-next/hw-composite-4bit)",
                     p.machine,
                     p.mode
                 )
@@ -549,13 +598,19 @@ fn run(cli: Cli) -> Result<ExitCode, String> {
             let r = parse_sprite(&sprite)?;
             let target = p.sprite_mut(r).map_err(|e| e.to_string())?;
             if let Some(spec) = set {
-                let stack = sprite_hardware::compose::parse_stack(&spec)?;
+                let stack = layers_spec(rule, &spec, target)?;
                 stack.check().map_err(|e| e.to_string())?;
-                let problems = sprite_hardware::compose::stack_diagnostics(
+                let mut problems = sprite_hardware::compose::stack_diagnostics(
                     rule,
                     &stack,
                     sprite_hardware::validate::Location::default(),
                 );
+                problems.extend(sprite_hardware::compose::tile_diagnostics(
+                    rule,
+                    &stack,
+                    target.size,
+                    sprite_hardware::validate::Location::default(),
+                ));
                 if let Some(d) = problems
                     .iter()
                     .find(|d| d.severity == sprite_hardware::validate::Severity::Error)

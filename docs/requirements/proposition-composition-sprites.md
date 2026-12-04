@@ -6,8 +6,10 @@
 > TI-99/4A) implémentée** le 2026-12-04 : mode `msx1/hw-composite` (partagé
 > par `ti99`), ADR-056, exigence F40. **Tranche 4 (MSX2, MSX2+ et turbo R)
 > implémentée** le 2026-12-04 : mode `hw-composite` de `msx2` et `msx2plus`
-> (partagé par le turbo R), ADR-057, exigence F41. La tranche 2 est écartée
-> (§ 8) ; les tranches 5 à 7 ne sont pas implémentées. Les points marqués « non vérifié » seront confirmés par
+> (partagé par le turbo R), ADR-057, exigence F41. **Tranche 5 (Spectrum
+> Next) implémentée** le 2026-12-04 : modes `hw-composite-8bit` et
+> `hw-composite-4bit` du Next, ADR-058, exigence F42. La tranche 2 est
+> écartée (§ 8) ; les tranches 6 et 7 ne sont pas implémentées. Les points marqués « non vérifié » seront confirmés par
 > une documentation ou un émulateur avant d'être codés, comme l'exige
 > `CLAUDE.md`.
 
@@ -243,10 +245,22 @@ des sprites, fig. 4.68), même URL qu'au § 2.4 ; code d'openMSX
   couleurs.
 - **Coût.** 1 sprite par tuile (128 au total) ; au moins 100 sprites ×1 par
   ligne.
-- **Non vérifié.** La plage exacte des décalages (−128…127, déduite du
-  format sur 8 bits signé) ; l'absence de contrainte d'ordre autre que
-  « relatifs après leur ancre, jusqu'à l'ancre suivante » (déduite de « last
-  anchor seen ») ; le coût par ligne des sprites relatifs agrandis.
+- **Non vérifié** (à la rédaction). La plage exacte des décalages
+  (−128…127, déduite du format sur 8 bits signé) ; l'absence de contrainte
+  d'ordre autre que « relatifs après leur ancre, jusqu'à l'ancre suivante »
+  (déduite de « last anchor seen ») ; le coût par ligne des sprites relatifs
+  agrandis.
+- **Tranche 5 (2026-12-04).** Les deux premiers points sont **établis** par
+  le VHDL (`sprites.vhd` : extension de signe du décalage de 8 bits, état
+  de l'ancre remis à zéro au début de chaque ligne, puis mémorisé pour
+  chaque sprite non relatif, dans l'ordre 0 → 127) et **confirmés dans
+  CSpect 4.5.1** par `sprite-verify next-composite` (relatifs à −128 et
+  +127 en X et en Y ; relatif placé avant toute ancre non affiché ; ancre
+  invisible qui masque son relatif ; miroir et agrandissement de l'ancre
+  appliqués au groupe unifié et non au groupe composite). Le coût par ligne
+  des sprites agrandis vient du VHDL seul (16 × agrandissement horizontal
+  cycles par sprite) : il reste **non vérifié** en émulateur, et l'éditeur
+  ne produit que des sprites non agrandis.
 - Le désaccord du wiki sur le bit T est déjà tranché par le VHDL : T = 1 =
   unifié, voir `[next-sprites]`.
 
@@ -464,7 +478,7 @@ mises à jour de `traceability.md` (F15), `support-matrix.md`,
 | 2 | ~~Amiga : colonnes attachées et superposition de paires~~ (écartée, § 8) | règles `AmigaAttachedColumns` (OCS/ECS, AGA 16/32/64) et superposition de paires simples ; diagnostic de partage des registres ; `amiga-sprite` et `amiga-aga-sprite` ; `sprite-verify amiga` et `aga` étendus | M |
 | 3 | **MSX1 / TI-99/4A : plans superposés** — *implémentée le 2026-12-04 (ADR-056)* | règle `PriorityOverlay`, `msx1-patterns`, vérification msxec et openMSX ; réalisé : `LayerKind::TmsPlane`, mode `msx1/hw-composite` (et `ti99`), 32 plans dont 4 affichables, `msx1-rom`, BASIC limité aux sprites d'un plan, `sprite-verify msx1-composite`, format de projet inchangé (4) | S |
 | 4 | **MSX2 / 2+ / turbo R : superposition et OU** — *implémentée le 2026-12-04 (ADR-057)* | `V9938Or` (décomposition par ligne), bit CC posé à l'export, `msx2-or` à 3–4 plans ; correction des commentaires périmés (§ 1) ; réalisé : `LayerKind::V9938Plane`, `CompositionRule::V9938Planes`, mode `hw-composite` (MSX2, MSX2+, turbo R), trois techniques, image en codes de couleur, bit CC posé (sprites et scènes), `msx2-rom`, BASIC limité aux sprites d'un plan, `sprite-verify msx2-composite`, format de projet inchangé (4) | M |
-| 5 | Spectrum Next : sprites relatifs | ancre et relatifs, composite ou unifié, offsets de palette en 4 bits ; `next-sprites` et `next-nex` ; CSpect | M |
+| 5 | **Spectrum Next : sprites relatifs** — *implémentée le 2026-12-04 (ADR-058)* | ancre et relatifs, composite ou unifié, offsets de palette en 4 bits ; `next-sprites` et `next-nex` ; CSpect ; réalisé : `LayerKind::NextAnchor`/`NextRelative` (case de la grille, offset, type du groupe), `CompositionRule::NextRelative`, modes `hw-composite-8bit` et `hw-composite-4bit`, image découpée en tuiles 16×16 (tuiles vides omissibles, offsets déduits), `next-sprites` (fichier `.att`) et `next-nex`, `sprite-verify next-composite`, format de projet inchangé (4) | M |
 | 6 | Exports BASIC des sprites composés | `c64-basic-sprites`, `msx-basic-sprites` (`COLOR SPRITE$` avec CC) | M |
 | 7 | CPC Plus et RP6502 : méta-sprites | règle `Tiles` ; `cpcplus-asic`, `rp6502-xram` | S |
 

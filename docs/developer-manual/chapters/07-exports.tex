@@ -66,7 +66,9 @@ section~\ref{sec:sprite-verify}) :
     (TOS 1.02) en basse et moyenne résolution, STE (TOS 2.06) avec une palette
     à niveaux impairs ;
   \item \code{next-sprites}, \code{next-nex} (jalon~4) : CSpect 4.5.1, motifs
-    8 et 4~bits, offset de palette, bit X8, priorité ;
+    8 et 4~bits, offset de palette, bit X8, priorité ; sprites relatifs
+    (ADR-058, cible \code{next-composite}) : ancre et relatifs, groupes
+    composite et unifié, décalages extrêmes ;
   \item \code{thomson-linear}, \code{thomson-asm} (jalon~4) : dcmoto
     2026.01.14 sous wine, MO5, TO7/70, TO8 en attributs, bitmap~4 et
     bitmap~16 ; \emph{pas} le TO7 d'origine (8~couleurs) ; au jalon~5,
@@ -373,8 +375,8 @@ compatible (section~\ref{sec:codegen}).
   \code{msx2plus-yae-}\allowbreak\code{asm} & idem & \code{msx2\_bmp.asm} (routine de \code{msx2-bitmap-asm}), fichiers de \code{msx2plus-yae}, \code{exemple.asm} (→ \code{exemple.rom}, 16~Ko, R\#25 = \hex{\&18}) ; \code{EmulatorVerified} \\
   \code{amiga-planar} & \code{amiga-ocs/sw-lores32}, \code{sw-lores16}, \code{sw-hires16}, \code{sw-ehb}, \code{sw-ham6}, \code{amiga-aga/sw-lores256}, \code{sw-ham8} & \code{base\_<sprite>.bob} par sprite (index, ou opérations HAM6/HAM8), \code{base\_<sprite>\_$k$.iff} (une image IFF ILBM par frame, \code{CAMG} EHB ou HAM), \code{base.pal} (premier sprite ; 32~registres en EHB, 16 en HAM6, 256 en AGA dont les 64~registres de base du HAM8) ; \code{EmulatorVerified} (jalon~5, section~\ref{sec:exp-amiga-sw}) \\
   \code{amiga-asm} & idem & \code{amiga\_blit.s} (routine au blitter), \code{amiga\_draw.s} (routine 68000), \code{base.bob} (première frame), \code{base.pal}, \code{exemple.s} (→ exécutable AmigaDOS \code{exemple}, dessin au blitter) ; \code{EmulatorVerified} (jalon~5) \\
-  \code{next-sprites} & \code{spectrum-next/}\allowbreak\code{hw-sprite-8bit}, \code{hw-sprite-4bit} & \code{base.spr} (un motif par frame, 256 ou 128 octets ; 64 ou 128 au plus), \code{base.nxp} (2 octets par entrée, premier sprite) ; \code{EmulatorVerified} (jalon~4, section~\ref{sec:next-format}) \\
-  \code{next-nex} & idem & fichiers de \code{next-sprites} + \code{exemple.asm} (→ \code{exemple.nex}) ; \code{EmulatorVerified} (jalon~4) \\
+  \code{next-sprites} & \code{spectrum-next/}\allowbreak\code{hw-sprite-8bit}, \code{hw-sprite-4bit}, \code{hw-composite-8bit}, \code{hw-composite-4bit} & \code{base.spr} (un motif par frame, 256 ou 128 octets ; 64 ou 128 au plus ; mode composé : un motif par tuile), \code{base.nxp} (2 octets par entrée, premier sprite ; mode composé : 256 entrées), \code{base.att} (mode composé : 5 octets par tuile, ancre puis relatifs, section~\ref{sec:compose-next}) ; \code{EmulatorVerified} (jalon~4, section~\ref{sec:next-format} ; ADR-058) \\
+  \code{next-nex} & idem & fichiers de \code{next-sprites} + \code{exemple.asm} (→ \code{exemple.nex} ; mode composé : groupes côte à côte, 51 sprites au plus) ; \code{EmulatorVerified} (jalon~4 ; ADR-058) \\
   \code{thomson-}\allowbreak\code{linear} & \code{thomson-mo5/*}, \code{thomson-to7/*}, \code{thomson-to8/*}, \code{thomson-to9/sw-attr8x1} (jalon~5) & \code{base\_<sprite>.thm} par sprite ; TO8 et TO9 : \code{base.pal} (2 octets par registre, premier sprite) ; \code{EmulatorVerified}, \code{TestedByVectors} pour \code{sw-attr8x1-to7} (jalon~4, section~\ref{sec:thomson-format} ; TO9 : section~\ref{sec:exp-to9}) \\
   \code{thomson-asm} & idem & \code{th\_draw.s}, \code{base.thm} (première frame), \code{exemple.s} (→ \code{exemple.rom}), \code{base.pal} (TO8, TO9) ; même statut (jalon~4) \\
   \code{oric-hires} & \code{oric/sw-hires} & \code{base\_<sprite>.ohr} par sprite (masques puis données de chaque ligne) ; pas de palette ; \code{EmulatorVerified} (jalon~4, section~\ref{sec:oric-format}) \\
@@ -1314,6 +1316,16 @@ Référence \code{[next-sprites]}. Module \fichier{native/next.rs}, exporteurs
 
 \code{decode\_pattern(bytes, four\_bit)} est le décodeur inverse (longueur 128
 ou 256, sinon \code{Corrupt}).
+
+\paragraph{Sprites relatifs (ADR-058).} En mode \code{hw-composite-8bit} ou
+\code{hw-composite-4bit}, \code{next-sprites} encode un motif par tuile
+(ancre d'abord) et écrit en plus le fichier d'attributs \code{.att} ;
+\code{anchor\_attributes(x, y, pattern, four\_bit, palette\_offset,
+unified)} et \code{relative\_attributes(dx, dy, pattern, four\_bit,
+palette\_offset)} de \fichier{native/next.rs} en donnent les 5~octets
+(test \code{attribute\_vectors} ; disposition et exemple hexadécimal en
+section~\ref{sec:compose-next}). Le \code{.nxp} contient alors toute la
+palette (256~entrées, les 16~tranches en 4~bits).
 
 \begin{table}[htbp]
   \centering
@@ -4497,6 +4509,7 @@ l'utilisateur reçoit est exactement ce qui a été vérifié.
     \code{st\_example\_prg(e: \&StExample<'\_>) -> String} & \code{.prg} GEMDOS (\code{-Ftos}) & \code{atari-asm} \\
     \code{next\_attributes(s: NextSprite, four\_bit: bool, palette\_offset: u8) -> [u8; 5]} & attributs d'un sprite & \code{next-nex} \\
     \code{next\_example\_nex(e: \&NextExample<'\_>) -> String} & \code{.nex} (\code{SAVENEX}, \code{-{}-zxnext}) & \code{next-nex} \\
+    \code{next\_example\_nex\_attrs(e: \&NextExample<'\_>, attributes: \&[([u8; 5], String)]) -> String} & \code{.nex} aux attributs fournis (sprites relatifs, ADR-058) & \code{next-nex} \\
     \code{thomson\_draw\_routine(target: ThomsonTarget, format: Format) -> String} & \code{th\_draw\_attr}, \code{th\_draw\_bm4} ou \code{th\_draw\_bm16} (6809) & \code{thomson-asm} \\
     \code{thomson\_example\_rom(e: \&ThomsonExample<'\_>) -> String} & cartouche MEMO5 ou MEMO7 & \code{thomson-asm} \\
     \code{memo7\_checksum(header: \&[u8; 26]) -> u8} & octet de contrôle \hex{\$001A} & \code{thomson-asm} \\
@@ -4976,7 +4989,13 @@ directives \code{SAVENEX OPEN}, \code{CORE 3, 0, 0}, \code{CFG}, \code{BANK 5, 2
 \code{next\_example\_assembles} vérifie l'en-tête \texttt{"Next"}.
 L'exporteur affiche jusqu'à 12 frames sur deux rangées de six, à partir de
 (40, 48) par pas de 40, la palette étant écrite à l'entrée~0 ; le sprite de
-numéro le plus élevé est devant.
+numéro le plus élevé est devant. En mode composé (ADR-058),
+\code{next\_example\_nex\_attrs(e, attributs)} reçoit la liste des
+attributs déjà calculés (5~octets et un commentaire par sprite) :
+\code{next\_composite\_nex} place les groupes ancre + relatifs de gauche à
+droite à partir de (40,~40) (\code{next\_example\_layout}, 8~pixels entre
+deux images, retour à la ligne au bord de l'écran ULA, 51~sprites au plus,
+soit 255~octets d'attributs) ; test \code{next\_composite\_example\_assembles}.
 
 \subsection{Thomson : routine 6809 et cartouches (jalon~4)}
 \label{sec:asm-thomson}
@@ -7511,7 +7530,8 @@ pour \code{atari-st/sw-low} et \code{atari-ste/sw-med}, \code{vasmm68k\_mot
 -quiet -Ftos}, en-tête GEMDOS \hex{60 1A} vérifié ; vasm cherché dans la
 variable \code{VASM}, le \code{PATH} puis \fichier{\textasciitilde/Logiciels/vbcc/bin/}),
 \code{next\_example\_assembles} (\code{next-nex} en 8 et 4~bits,
-\code{sjasmplus -{}-zxnext}, en-tête \texttt{"Next"}) et
+\code{sjasmplus -{}-zxnext}, en-tête \texttt{"Next"} ; en mode composé,
+\code{next\_composite\_example\_assembles}) et
 \code{thomson\_examples\_assemble} (\code{thomson-asm} pour les six modes
 du jalon~4 et, depuis le jalon~5, le TO9 ; \code{vasm6809\_oldstyle} cherché
 dans \code{VASM6809}, le \code{PATH} puis

@@ -11,7 +11,9 @@
 //!   matériel compte un sprite sur toutes les lignes de sa hauteur, pixels
 //!   transparents compris ; au-delà de la limite, les sprites de plus faible
 //!   priorité (placements de numéro élevé) ne sont pas affichés ; les
-//!   couches d'un sprite composé comptent chacune ;
+//!   couches d'un sprite composé comptent chacune, sur les lignes qu'elles
+//!   couvrent (une tuile d'un sprite relatif du Spectrum Next ne compte que
+//!   sur les 16 lignes de sa rangée, `compose::channels_per_row`) ;
 //! - C64 : les registres `$D025` et `$D026` sont communs à tous les sprites
 //!   multicolores (vic-ii.txt § 3.8) ; deux placements multicolores qui en
 //!   demandent des valeurs différentes sont une erreur
@@ -45,6 +47,8 @@ struct Resolved<'a> {
     rect: Rect,
     /// Sprites matériels occupés (couches d'un sprite composé, sinon 1).
     channels: usize,
+    /// Sprites matériels sur chaque ligne du sprite (une entrée par ligne).
+    row_channels: Vec<usize>,
 }
 
 /// Valide la scène `index` du projet.
@@ -104,6 +108,7 @@ pub fn validate_scene(project: &Project, index: usize) -> Vec<Diagnostic> {
                 frame,
                 rect,
                 channels: crate::compose::channels(mode, sprite),
+                row_channels: crate::compose::channels_per_row(mode, sprite),
             });
         }
     }
@@ -295,7 +300,12 @@ fn per_line(size: Size, placed: &[Resolved<'_>], max: u32, base: Location) -> Ve
         let n: usize = placed
             .iter()
             .filter(|p| y >= p.rect.y && y < p.rect.bottom())
-            .map(|p| p.channels)
+            .map(|p| {
+                p.row_channels
+                    .get((y - p.rect.y) as usize)
+                    .copied()
+                    .unwrap_or(p.channels)
+            })
             .sum();
         match (n > max as usize, run) {
             (true, None) => run = Some((y, n)),
@@ -504,6 +514,42 @@ mod tests {
             });
         }
         p.scenes = vec![s];
+    }
+
+    /// Spectrum Next, sprites relatifs : une tuile ne compte que sur les 16
+    /// lignes de sa rangée (limite de 100 sprites ×1 par ligne), et chaque
+    /// tuile compte dans les 128 sprites.
+    #[test]
+    fn next_tiles_count_on_their_rows_only() {
+        // 128×32 : 8 tuiles par rangée, 16 tuiles par objet.
+        let mut p = project("spectrum-next", "hw-composite-8bit", 1);
+        p.sheets[0].sprites[0] = Sprite::new("grand", Size::new(128, 32), 0xE3).unwrap();
+        p.assign_ids();
+        let id = p.sheets[0].sprites[0].id;
+        // 12 objets décalés de 16 lignes : chaque ligne voit au plus
+        // 2 × 8 = 16 tuiles ; 12 × 16 = 192 tuiles > 128 sprites.
+        let ids: Vec<(u64, i32, i32)> = (0..12).map(|i| (id, 0, i * 16)).collect();
+        place(&mut p, &ids);
+        let d = validate_scene(&p, 0);
+        assert!(
+            d.iter().any(|d| d.code == "scene.too-many-sprites"),
+            "{d:?}"
+        );
+        assert!(!d.iter().any(|d| d.code == "scene.per-line"), "{d:?}");
+        // 13 objets sur les mêmes lignes : 13 × 8 = 104 tuiles > 100 sur
+        // les lignes 0 à 15 seulement (la 2e rangée aussi : 104).
+        let ids: Vec<(u64, i32, i32)> = (0..13).map(|_| (id, 0, 0)).collect();
+        place(&mut p, &ids);
+        let d = validate_scene(&p, 0);
+        let per_line: Vec<_> = d.iter().filter(|d| d.code == "scene.per-line").collect();
+        assert_eq!(per_line.len(), 1, "{d:?}");
+        assert!(
+            per_line[0].message.starts_with("104 sprites"),
+            "{}",
+            per_line[0].message
+        );
+        // Tailles différentes admises (motifs toujours 16×16).
+        assert!(!d.iter().any(|d| d.code == "scene.uniform-size"));
     }
 
     /// MSX1 / TI-99/4A composés : un objet de N plans compte N sprites sur

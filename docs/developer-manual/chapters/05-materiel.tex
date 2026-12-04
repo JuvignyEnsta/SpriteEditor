@@ -462,6 +462,8 @@ par le validateur avec \code{project.unknown-mode} (test
     \midrule
     \code{next/hw-sprite-8bit} & 256 \code{Free} / 512 & \code{Index(0xE3)} & \code{Fixed} 16×16 & 128 sprites, 100 par ligne ; écran 256×192 \\
     \code{next/hw-sprite-4bit} & 16 \code{Free} / 512 & \code{Index(3)} & \code{Fixed} 16×16 & idem \\
+    \code{next/hw-composite-8bit} & 256 \code{Free} / 512 & \code{Index(0xE3)} & \code{Grid} 16 à 128, pas 16 & ancre + relatifs (\code{NextRelative}, section~\ref{sec:compose-next}) ; grille 16×16 \\
+    \code{next/hw-composite-4bit} & 256 \code{Free} / 512 & \code{Index(3)} & idem & 16 tranches de 16, offset par tuile ; grille 16×16 \\
     \code{atari-st/sw-low} & 16 \code{Free} / 512 & \code{Mask} & \code{Aligned} 16, 320×200 & logiciel ; grille 16×8 \\
     \code{atari-st/sw-med} & 4 \code{Free} / 512 & \code{Mask} & \code{Aligned} 16, 640×200 & pixel 1:2 \\
     \code{atari-ste/sw-low} & 16 \code{Free} / 4096 & \code{Mask} & \code{Aligned} 16, 320×200 & comme l'ST \\
@@ -759,8 +761,11 @@ deux octets à écrire dans NextReg \hex{\$44} : \texttt{RRRGGGBB} puis
 
 \paragraph{Désaccord de sources.} Le wiki décrit le bit~T du cinquième octet
 d'attribut de deux façons contradictoires ; le VHDL (lignes 924, 782--783)
-tranche : T~=~1 signifie \enquote{unifié}. Les sprites relatifs (composites)
-ne sont pas exportés, ce qui évite d'avoir à s'en servir. La correction du
+tranche : T~=~1 signifie \enquote{unifié}. Les sprites relatifs, ajoutés le
+4~décembre 2026 (modes \code{hw-composite-8bit} et \code{hw-composite-4bit},
+ADR-058), sont décrits en section~\ref{sec:compose-next} ; la cible
+\code{next-composite} de \code{sprite-verify} y confirme cette lecture du
+bit~T. La correction du
 cahier d'inception (\enquote{64 ou 128 sprites} : il s'agit de 64 ou 128
 \emph{motifs}, pour 128 sprites) est appliquée. ULA amélioré et Layer~2
 restent dans \code{planned::NEXT}.
@@ -4879,13 +4884,15 @@ compare à la table construite à la main. Non géré : bit EC (décalage de 32~
 
 Un \emph{sprite composé} est un sprite du projet affiché par plusieurs
 sprites matériels superposés, ses \emph{couches}. La première tranche
-(proposition \fichier{docs/requirements/proposition-composition-sprites.md})
+(proposition \fichier{docs/requirements/\allowbreak proposition-composition-sprites.md})
 couvre le Commodore~64 : une couche multicolore au plus et des couches haute
 résolution, 8 couches en tout ; la troisième, le TMS9918A du MSX1 et du
 TI-99/4A (plans monochromes superposés, ADR-056,
 section~\ref{sec:compose-tms}) ; la quatrième, le V9938/V9958 des MSX2,
 MSX2+ et turbo~R (plans superposés ou combinés par OU, ADR-057,
-section~\ref{sec:compose-v9938}). Références du C64 : C.~Bauer, \emph{vic-ii.txt}
+section~\ref{sec:compose-v9938}) ; la cinquième, les sprites relatifs du
+Spectrum Next (tuiles 16×16 juxtaposées, ADR-058,
+section~\ref{sec:compose-next}). Références du C64 : C.~Bauer, \emph{vic-ii.txt}
 \cite{vic-ii-bauer}, §~3.8 (priorité : « Sprite 0 has the highest and
 sprite 7 the lowest priority ») et C64-Wiki \cite{c64wiki-sprite} ; clé \code{c64-vic} de
 \fichier{docs/hardware/verification.md}.
@@ -4909,8 +4916,9 @@ couche. Les types sont dans \fichier{crates/sprite-core/src/layers.rs} :
 \code{C64Hires \{ slot \}} : index $3 + \mathit{slot}$, constante
 \code{C64\_HIRES\_BASE} = 3), \code{Layer \{ kind, name \}} et
 \code{LayerStack \{ layers \}}, ordonnée de l'avant vers l'arrière.
-\code{LayerStack::check} impose 1 à \code{MAX\_LAYERS} = 32 couches (les 32
-plans du TMS9918A) et
+\code{LayerStack::check} impose 1 à \code{MAX\_LAYERS} = 128 couches (les
+128 sprites du Spectrum Next ; 32 avant l'ADR-058, pour les 32 plans du
+TMS9918A) et
 qu'aucun index ne soit revendiqué par deux couches ; \code{Sprite::check}
 l'appelle. Le champ \code{Sprite::layers : Option<LayerStack>} vaut
 \code{None} pour un sprite simple ; dans un mode composé, \code{None}
@@ -4918,13 +4926,14 @@ signifie la pile par défaut (\code{compose::default\_stack} : une couche
 multicolore), si bien que \code{effective\_stack} renvoie toujours une pile.
 
 Côté profil, \code{ModeProfile::composition : Option<CompositionRule>}
-(\code{None} pour les 112 autres modes) porte la règle
+(\code{None} pour les modes sans sprites composés) porte la règle
 \code{CompositionRule::C64MulticolorHires \{ max\_sprites: 8 \}} (ou
-\code{PriorityOverlay}, section~\ref{sec:compose-tms}, ou
-\code{V9938Planes}, section~\ref{sec:compose-v9938}). Ses méthodes
+\code{PriorityOverlay}, section~\ref{sec:compose-tms},
+\code{V9938Planes}, section~\ref{sec:compose-v9938}, ou
+\code{NextRelative}, section~\ref{sec:compose-next}). Ses méthodes
 \code{max\_layers}, \code{max\_index} (10 au C64, 32 au TMS9918A, 15 au
-V9938), \code{total\_sprites}, \code{index\_per\_layer}, \code{admits(kind)}
-et \code{per\_line} (\code{None} au C64, \code{Some(4)} au TMS9918A,
+V9938, 255 au Next), \code{total\_sprites}, \code{index\_per\_layer}, \code{admits(kind)}
+et \code{per\_line} (\code{None} au C64 et au Next, \code{Some(4)} au TMS9918A,
 \code{Some(8)} au V9938) évitent de dupliquer ces constantes dans
 l'application et les exports. Le mode
 \code{c64/hw-composite} a 11 entrées à rôles fixes
@@ -5293,11 +5302,190 @@ règle retenue. \code{sprite-verify msx2-or} lit désormais la table
 \fichier{-scene1.col} exportée et la compare à la table construite à la
 main.
 
+\subsection{Spectrum Next : ancre et sprites relatifs (ADR-058)}
+\label{sec:compose-next}
+
+Cinquième tranche (4~décembre 2026) : modes \code{hw-composite-8bit} et
+\code{hw-composite-4bit} de \code{spectrum-next}
+(\fichier{profiles/next.rs}). Contrairement aux tranches précédentes, les
+sprites matériels ne sont pas superposés mais \textbf{juxtaposés} : l'image
+composée, de 16×16 à 128×128 pixels par pas de 16
+(\code{SizeRule::Grid \{ step: 16, min: 16, max: 128 \}}, taille par défaut
+32×32), est découpée en tuiles de 16×16, et chaque tuile de la pile devient
+un sprite. Règles et références (clé \code{next-relative} de
+\fichier{verification.md}, VHDL \fichier{sprites.vhd} du dépôt ZX Next FPGA
+\cite{specnext-vhdl}, wiki \cite{specnext-sprites}) :
+\begin{enumerate}
+  \item un sprite est \emph{relatif} quand le bit~6 de l'octet~3 vaut~1 et
+    que les bits 7--6 de l'octet~4 valent \texttt{01} ; il suit la
+    \textbf{dernière ancre} (sprite non relatif) qui le précède dans la
+    table, l'état de l'ancre étant remis à zéro au début de chaque ligne
+    (\code{anchor\_vis} en \code{S\_START}, l.~888--900, mémorisé en
+    \code{QUALIFY}, l.~924--948) : un relatif placé avant toute ancre n'est
+    pas affiché ;
+  \item ses X et Y sont un décalage signé de 8~bits ($-128$ à $+127$),
+    étendu puis multiplié par l'agrandissement de l'ancre en type unifié
+    (l.~760--772) ; sa visibilité est le ET de la sienne et de celle de
+    l'ancre (l.~784) ; le bit~H (4 ou 8~bits) vient de l'ancre, le bit~N6
+    du relatif est le bit~5 de son octet~4 ;
+  \item type \emph{composite} (bit~T de l'ancre à~0) : l'ancre ne transmet
+    ni rotation, ni miroir, ni agrandissement (forcés à~0, l.~935--947) ;
+    type \emph{unifié} (T~=~1) : le groupe entier est retourné, tourné et
+    agrandi autour de l'ancre ;
+  \item en 4~bits, l'entrée affichée est
+    $16 \cdot \mathit{offset} + \mathit{quartet}$, le quartet~3 étant
+    transparent (quartet bas de \hex{\$4B}, l.~963--971) ;
+  \item coût d'une ligne : $16 \times \mathit{agrandissement}$ cycles par
+    sprite (l.~907--915), d'où au moins 100 sprites non agrandis par ligne.
+\end{enumerate}
+Les points 1 à~3 étaient marqués \enquote{non vérifié} dans la proposition ;
+\code{sprite-verify next-composite} les \textbf{vérifie en émulateur}
+(CSpect, 0~pixel d'écart). Le point~5 reste tiré du VHDL seul :
+l'éditeur n'exporte pas d'agrandissement.
+
+\paragraph{Types.} \code{LayerKind::\allowbreak NextAnchor \{ col, row,
+palette\_offset, unified \}} et \code{LayerKind::\allowbreak NextRelative \{
+col, row, palette\_offset \}} (\fichier{crates/sprite-core/src/layers.rs}) : une
+couche est une \textbf{tuile}, désignée par sa case (colonne, ligne) de la
+grille de 16×16, et non par un index (\code{indices()} vide, \code{owns}
+faux ; \code{next\_tile()} rend \code{(col, row, offset)}).
+\code{MAX\_LAYERS} passe à 128. \code{CompositionRule::NextRelative \{
+four\_bit, max\_sprites: 128 \}} (constante \code{next::SPRITE\_COUNT}) :
+\code{is\_tiled()} vrai, \code{max\_layers} = \code{total\_sprites} = 128,
+\code{max\_index} = 255, \code{per\_line} = \code{None},
+\code{index\_per\_layer} faux. L'image composée est en index de la palette
+des sprites, de 256 entrées dans les deux modes : index brut en 8~bits
+(transparent \hex{\$E3}, palette \code{DEFAULT\_8BIT}) ; en 4~bits,
+\code{16·offset + quartet}, transparent~3, palette
+\code{DEFAULT\_COMPOSITE\_4BIT} (tranche~0 = \code{DEFAULT\_4BIT},
+tranches 1 à~15 = identité RGB332). Deux modes plutôt qu'un, parce que le
+bit~H de l'ancre fixe le format de tout le groupe.
+
+\paragraph{Pile.} La pile \textbf{énumère les tuiles émises}, l'ancre
+d'abord ; l'ordre ne change pas l'image (les tuiles ne se recouvrent pas),
+seulement le choix de l'ancre. Sans pile, \code{default\_stack\_for(rule,
+size)} donne la grille complète (\code{next\_grid(size, unified)}, offsets
+0, groupe composite) : un sprite 16×16 sans pile équivaut au sprite simple.
+Fonctions de \fichier{compose.rs} : \code{NEXT\_TILE} (16),
+\code{next\_stack(tuiles, unified)}, \code{next\_tiles(stack)},
+\code{next\_unified}, \code{next\_tile\_rank(stack, p)} (rang de la tuile
+qui contient le pixel~$p$), \code{next\_omit\_empty} (retire les tuiles
+dont tous les pixels sont transparents, en gardant au moins l'ancre) et
+\code{next\_deduce\_offsets} (4~bits : tranche la plus employée par tuile,
+la plus basse à égalité). Ces deux dernières produisent une nouvelle pile,
+appliquée comme une seule étape annulable.
+
+\paragraph{Décomposition.} \code{decompose\_next} range chaque pixel dans
+la tuile qui le contient et remplit \code{Decomposition::next}
+(\code{Some(NextFormat::Bits8)} ou \code{Bits4}, \code{None} pour les
+autres techniques). Problèmes, groupés par ligne avec le pixel et la case :
+\code{ComposeProblem::NextNoTile} (\code{compose.next-no-tile} : pixel
+opaque dans une case sans tuile), \code{NextSlice}
+(\code{compose.next-slice} : en 4~bits, index hors de la tranche
+$[16o, 16o + 15]$ de sa tuile) et \code{NextNibble}
+(\code{compose.next-nibble} : index $16k + 3$, transparent). L'image
+\enquote{au mieux} (\code{hardware\_indices}, réparation) est celle du
+circuit : \code{16·o + (v mod 16)} hors tranche, transparent pour un
+quartet~3 ou une case omise. \code{simple\_mode} rend
+\code{hw-sprite-8bit} ou \code{hw-sprite-4bit} : chaque tuile est encodée
+par \code{next::encode\_pattern} sans changement.
+
+\paragraph{Diagnostics, édition.} \code{stack\_diagnostics}
+(\code{next\_stack\_rules}, erreurs \code{compose.stack}) : plus de
+128~tuiles, première tuile qui n'est pas l'ancre, plusieurs ancres, tuile en
+double, offset hors de 0 à~15 ou non nul en 8~bits, décalage hors de
+$-128$\ldots$127$ ; \code{tile\_diagnostics(rule, stack, size, loc)} :
+tuile hors de l'image. Avec 128~pixels de côté au plus, les décalages
+restent dans $\pm 112$ quelle que soit l'ancre. Aucun diagnostic par ligne
+dans l'objet (8~tuiles au plus par rangée). \code{paintable} : index 0 à 255,
+sauf $16k + 3$ ($k \neq 0$) en 4~bits. \code{parse\_stack} et
+\code{stack\_spec} : \code{aC.L} (ancre composite), \code{uC.L} (ancre
+unifiée), \code{rC.L} (relatif), suffixe \code{/O} pour l'offset.
+
+\paragraph{Application, rendu.} \fichier{layers\_ui.rs} :
+\code{LayersState} garde la taille de l'image (\code{for\_new(rule, size)})
+; \code{next\_layers\_body} affiche le type du groupe, la carte des cases
+(un clic ajoute ou omet une tuile, l'ancre est recalculée par
+\code{next\_stack}), la liste des tuiles (case, décalage, offset en
+4~bits, ordre), les boutons \enquote{Grille complète}, \enquote{Omettre les
+tuiles vides} et \enquote{Déduire les offsets}, les diagnostics de pile et
+de tuile et l'avertissement des pixels perdus ; \code{apply\_buttons} est
+partagé avec les autres techniques. \code{next\_palette\_groups} groupe la
+palette par tranche d'offset ; \code{next\_cost\_text} et
+\code{stack\_cost\_text} donnent le coût en sprites. L'œil d'une tuile
+utilise \code{EditorApp::hidden\_layers} et
+\code{sprite\_render::LayerView::hidden}, passés de 32 à 128~bits
+(\code{u128}) ; une tuile masquée devient transparente dans la vue.
+
+\paragraph{Scènes, conversion.} \code{compose::channels\_per\_row} compte,
+pour chaque ligne de l'image, les tuiles de la rangée qui la couvre ;
+\code{scene.rs} l'enregistre (\code{row\_channels}) au lieu d'un même nombre
+de canaux pour toutes les lignes (test
+\code{next\_tiles\_count\_on\_their\_rows\_only}). \code{convert\_next\_layers}
+: sprite simple ↔ sprite relatif de même profondeur sans perte (une ancre
+seule ; en 4~bits, palette complétée par les tranches par défaut,
+\code{pad\_palettes}, et tronquée au retour si chaque sprite est une tuile
+16×16 d'offset~0) ; depuis une autre machine, chemin générique dans la
+tranche~0, offsets~0 (signalé).
+
+\paragraph{Exports.} \code{next-sprites} délègue à
+\code{next\_composite\_sprites}, qui rend un \code{NextCompositeExport
+\{ output, groups, four\_bit \}} : chaque frame est décomposée, chaque tuile
+encodée (motifs consécutifs depuis le motif~0 : 64 en 8~bits, 128 en
+4~bits) et décrite par un \code{NextTileExport \{ pattern, at,
+palette\_offset \}} dans un \code{NextGroupExport \{ label, size, unified,
+tiles \}}. \code{NextGroupExport::attributes(x, y, four\_bit)} produit les
+attributs à 5~octets par \code{native::next::anchor\_attributes} et
+\code{relative\_attributes} :
+\begin{itemize}
+  \item ancre : \texttt{[X, Y, offset<{}<4 | X8, \$C0 | N, H<{}<7 | N6<{}<6
+    | T<{}<5 | Y8]} ;
+  \item relatif : \texttt{[dX, dY, offset<{}<4, \$C0 | N, \$40 | N6<{}<5]},
+    PR et PO à~0 (offset et motif absolus, robustes à un réordonnancement
+    des motifs) ;
+  \item en 4~bits, le motif $p$ donne $N = p \gg 1$ et $N6 = p \mathbin{\&}
+    1$.
+\end{itemize}
+Fichiers : \fichier{.spr} (motifs), \fichier{.att} (pour chaque frame,
+l'ancre en (0,~0) + position de sa tuile, puis les relatifs) et
+\fichier{.nxp} (palette entière, 256~entrées). \code{next-nex}
+(\code{next\_composite\_nex}) place les frames de gauche à droite
+(\code{next\_example\_layout} : à partir de (40,~40), 51~sprites au plus) et
+réutilise le générateur \code{.nex} par \code{asm::next\_example\_nex\_attrs}.
+L'export BASIC n'existe pas sur le Next : \code{composite\_single\_layer}
+refuse un sprite de plusieurs tuiles avec un message qui renvoie à
+\code{next-sprites}, et une tuile seule comme sans objet. Statut :
+\code{EmulatorVerified}. Exemple hexadécimal validé
+(\code{export::tests::manual\_figure\_vector\_next}, figure
+\fichier{figures/next-relatifs.tex} du manuel utilisateur et sortie réelle
+de la CLI) : image 32×32 en 4~bits, quatre tuiles d'offsets 5, 8, 11 et~14,
+fichier \fichier{.att} :
+\begin{lstlisting}
+00 00 50 C0 80   ancre (0, 0) : X = 0, Y = 0, offset 5, motif 0, H = 1
+10 00 80 C0 60   relatif (1, 0) : dX = +16, offset 8, motif 1 (N6 = 1)
+00 10 B0 C1 40   relatif (0, 1) : dY = +16, offset 11, motif 2 (N = 1)
+10 10 E0 C1 60   relatif (1, 1) : +16, +16, offset 14, motif 3
+\end{lstlisting}
+
+\paragraph{Vérification.} \code{sprite-verify next-composite}
+(\fichier{crates/sprite-verify/src/next\_composite.rs}) lance CSpect par le
+même mécanisme que la cible \code{next} (\code{next::capture\_nex}, serveur
+Xephyr) sur deux programmes \code{.nex} : en 4~bits, le groupe exporté
+(offsets 0 à~3), le même en unifié avec le miroir~X puis avec
+l'agrandissement ×2 de l'ancre, un groupe composite dont seule l'ancre est
+retournée, deux relatifs aux décalages $-128$ et $+127$, et un relatif
+placé avant toute ancre ; en 8~bits, une image 48×32 dont une tuile vide est
+omise, la même en unifié avec le miroir~Y, et une ancre invisible avec son
+relatif. Le modèle attendu dessine chaque tuile depuis l'image composée,
+sans passer par l'encodeur, et les écarts sont comptés par zone. Résultat :
+0~pixel différent dans toutes les zones.
+
 \subsection{Ajouter une règle de composition}
 
-Pour une autre machine (tranches 5 à 7 de la proposition) : ajouter une
+Pour une autre machine (tranches 6 et 7 de la proposition) : ajouter une
 variante à \code{CompositionRule} et, si besoin, à \code{LayerKind} (index
-de la couche, ou aucun index comme \code{V9938Plane}) ; compléter
+de la couche, ou aucun index comme \code{V9938Plane} et les tuiles du
+Next) ; compléter
 \code{max\_layers}, \code{max\_index}, \code{total\_sprites},
 \code{index\_per\_layer}, \code{admits} et \code{per\_line} ; traiter la variante dans
 \code{default\_stack}, \code{stack\_diagnostics}, \code{decompose\_frame}

@@ -1,12 +1,13 @@
-\chapter{Tutoriel 3 : sprites matériels C64, MSX1/TI-99, MSX2 et sprite CPC}
+\chapter{Tutoriel 3 : sprites matériels C64, MSX1/TI-99, MSX2, Spectrum Next et sprite CPC}
 \label{chap:tuto-c64-cpc}
 
 Deux exemples courts sur des machines dont les règles diffèrent : registres
 de couleurs du VIC-II pour le Commodore~64 (sprite simple, puis sprite
 composé de plusieurs sprites matériels), plans monochromes superposés du
 TMS9918A pour le MSX1 et le TI-99/4A, plans superposés ou combinés par OU
-du V9938 pour les MSX2, MSX2+ et turbo~R, encres du Gate Array et octets
-écran pour l'Amstrad CPC.
+du V9938 pour les MSX2, MSX2+ et turbo~R, sprites relatifs (ancre et
+tuiles) du Spectrum Next, encres du Gate Array et octets écran pour
+l'Amstrad CPC.
 
 \section{Commodore 64 : sprite multicolore}
 
@@ -764,6 +765,228 @@ Pas de décalage EC (32 pixels à gauche) ni de bit IC ; pas de décalage entre
 plans ; pas de multiplexage ; pas d'export BASIC des sprites de plusieurs
 plans. La règle d'affichage des plans à CC~=~1 suit openMSX ; elle est
 vérifiée dans deux émulateurs, pas sur une machine réelle.
+\end{attention}
+
+\section{Spectrum Next : sprite composé de sprites relatifs}
+\label{sec:next-compose}
+
+Le circuit des sprites du ZX Spectrum Next affiche 128 sprites de 16×16
+pixels. Un sprite peut être une \textbf{ancre} ou un sprite
+\textbf{relatif} : un relatif suit la dernière ancre qui le précède dans la
+table des attributs et se place par un \emph{décalage} par rapport à elle
+\cite{specnext-sprites,next-vhdl}. Les modes \ui{Sprites relatifs 8 bits
+(ancre + relatifs, 256 couleurs parmi 512)} (\id{hw-composite-8bit}) et
+\ui{Sprites relatifs 4 bits (ancre + relatifs, 16 couleurs par tuile)}
+(\id{hw-composite-4bit}) de la machine \ui{ZX Spectrum Next} permettent de
+dessiner un objet plus grand (32×32, 48×32\ldots{} jusqu'à 128×128) comme
+une seule image : l'éditeur la découpe en \textbf{tuiles} de 16×16, une par
+sprite matériel, et écrit lui-même les attributs de l'ancre et des relatifs.
+
+\begin{figure}[htbp]
+  \centering
+  \input{figures/next-relatifs}
+  \caption[Sprites relatifs du Next : ancre, relatifs et offsets]{Un objet
+    32×32 en sprites relatifs 4 bits (session réelle du tutoriel). La tuile
+    (0,~0) est l'ancre ; les trois autres sont des relatifs, placés par leur
+    décalage (flèches). Chaque tuile a son offset de palette et n'emploie
+    que les 16 entrées de sa tranche : l'objet affiche 4~×~2 couleurs prises
+    dans quatre tranches. En bas, les 20 octets d'attributs exportés.}
+  \label{fig:next-relatifs}
+\end{figure}
+
+\subsection{Les règles du circuit}
+
+\begin{itemize}
+  \item Chaque tuile est un sprite matériel : un objet de $N$ tuiles emploie
+    $N$ des 128 sprites. Le circuit affiche au moins 100 sprites non
+    agrandis par ligne \cite{specnext-sprites} ; une tuile ne compte que sur
+    les 16 lignes de sa rangée.
+  \item La première tuile de la pile est l'\textbf{ancre} : elle donne la
+    position de l'objet à l'écran, sa visibilité et le format (4 ou 8 bits)
+    de tout le groupe. Les tuiles suivantes sont des \textbf{relatifs} :
+    leurs X et Y sont des décalages signés de 8 bits, de $-128$ à $127$
+    pixels, par rapport à l'ancre. Un relatif placé avant toute ancre n'est
+    pas affiché ; un relatif d'une ancre invisible ne l'est pas non plus.
+  \item \textbf{Groupe composite} (bit T~=~0) : chaque relatif garde ses
+    propres miroirs, rotation et agrandissement. \textbf{Groupe unifié}
+    (T~=~1) : ceux de l'ancre s'appliquent à tout le groupe, comme à un seul
+    grand sprite (avec le miroir X de l'ancre, les relatifs passent à sa
+    gauche ; agrandie ×2, leurs décalages doublent).
+  \item \textbf{8 bits} : un octet par pixel, une seule palette de 256
+    couleurs (parmi 512), index transparent \texttt{\$E3}.
+    \textbf{4 bits} : chaque tuile a son \textbf{offset de palette} (0 à 15)
+    et n'emploie que les entrées $16 \cdot \mathit{offset}$ à
+    $16 \cdot \mathit{offset} + 15$, soit 15 couleurs plus le transparent
+    (les entrées $16k+3$ ont le quartet 3, transparent). Un objet de quatre
+    tuiles peut ainsi employer jusqu'à $4 \times 15$ couleurs.
+\end{itemize}
+L'image composée est dessinée en index de la palette des sprites (256
+entrées dans les deux modes). Une case de l'image sans tuile n'est pas
+affichée : les tuiles vides peuvent être omises pour économiser des sprites.
+
+\subsection{Créer le projet et le sprite}
+
+\begin{enumerate}
+  \item \menu{Fichier}{Nouveau…}, machine \ui{ZX Spectrum Next}, mode
+    \ui{Sprites relatifs 4 bits (ancre + relatifs, 16 couleurs par tuile)}.
+    Taille 32×32 par défaut ; largeur et hauteur de 16 à 128 par pas de 16.
+    Sans réglage, un sprite est la grille complète de ses tuiles, l'ancre en
+    haut à gauche, offsets à 0.
+  \item Dans le panneau \ui{Projet}, \ui{+ Sprite composé…} ouvre la fenêtre
+    \ui{Nouveau sprite composé} ; pour un sprite existant, c'est le bouton
+    \ui{Couches…} du panneau \ui{Couches}. La fenêtre propose :
+    \begin{itemize}
+      \item \ui{Groupe :} \ui{Composite} ou \ui{Unifié} ;
+      \item \ui{Grille complète}, \ui{Omettre les tuiles vides} (tuiles
+        transparentes dans toutes les frames) et, en 4 bits, \ui{Déduire les
+        offsets} (pour chaque tuile, la tranche la plus employée par ses
+        pixels) ;
+      \item la carte des cases : un clic ajoute ou omet une tuile
+        (\enquote{ancre}, \enquote{n+1}\ldots{} ou \enquote{—}) ;
+      \item la liste des tuiles : rang du sprite, case, décalage par rapport
+        à l'ancre (\enquote{Relatif (1, 0) : décalage (16, 0)}), champ
+        \ui{offset} en 4 bits, boutons ↑, ↓ (la première tuile devient
+        l'ancre) et ✕ ;
+      \item le coût (\enquote{4 tuile(s) = 4 sprite(s) matériel(s) sur 128,
+        soit 32 objet(s) de ce type au plus ; 2 tuile(s) sur la rangée la
+        plus large}) et, en rouge, ce qui rend la pile impossible (tuile en
+        double, offset hors de 0 à 15 ou non nul en 8 bits, tuile hors de
+        l'image, décalage hors de $-128$\ldots$127$) ; \ui{Appliquer} est
+        alors grisé.
+    \end{itemize}
+    Aucun pixel n'est effacé : si une case omise ou un offset rend des
+    pixels non affichables, la fenêtre l'annonce. \ui{Appliquer} est
+    \textbf{une} étape annulable (\kbd{Ctrl+Z}).
+\end{enumerate}
+
+Un projet \ui{Sprite matériel 16×16} de même profondeur se convertit sans
+perte vers ce mode (chaque sprite devient une ancre seule ; en 4 bits, sa
+palette de 16 couleurs devient la tranche~0) ; la conversion inverse est sans
+perte pour les sprites d'une seule tuile d'offset~0. Depuis une autre
+machine, la conversion réduit les couleurs à la tranche~0 et met tous les
+offsets à 0 (signalé) : \ui{Déduire les offsets} permet ensuite d'employer
+les autres tranches.
+
+\subsection{Couleurs, tuiles et dessin}
+
+En 4 bits, la section \ui{Couleurs} groupe la palette par tranche : d'abord
+l'entrée transparente 3, puis une tranche par offset employé (\enquote{Tranche
+8 (entrées 128 à 143) — tuiles (1, 0)}), puis \ui{Autres tranches (aucune
+tuile de cet offset)}. Les entrées $16k+3$ n'y figurent pas. En 8 bits, les
+256 entrées forment un seul groupe. Le panneau \ui{Couches} liste les tuiles
+(\enquote{sprite n+1 : Relatif (1, 0)}, offset en 4 bits) avec une case à
+cocher qui masque la tuile à l'affichage seulement ; \ui{Aperçu matériel}
+montre ce que le circuit affichera.
+
+On dessine l'image composée. Trois diagnostics signalent ce que le circuit
+n'afficherait pas tel quel ; chacun nomme la ligne, le nombre de pixels, le
+premier d'entre eux et sa tuile :
+\begin{itemize}
+  \item \id{compose.next-slice} (4 bits) : pixel hors de la tranche de sa
+    tuile. Repeignez avec une couleur de la tranche, changez l'offset de la
+    tuile, ou réparez (le pixel prend la couleur que le circuit affiche,
+    entrée $16 \cdot \mathit{offset} + \mathit{quartet}$) ;
+  \item \id{compose.next-nibble} (4 bits) : index de quartet bas 3,
+    transparent dans un motif 4 bits ;
+  \item \id{compose.next-no-tile} : pixel dans une case sans tuile.
+\end{itemize}
+En mode strict, un trait qui crée une de ces erreurs est refusé ; en mode
+assisté, \ui{Réparer la frame…} (section~\ref{sec:reparation}) remplace la
+frame par l'image affichée. Exemple réel en ligne de commande : une bille de
+32×32 importée d'un PNG dont chaque quart emploie deux couleurs d'une même
+tranche de la palette par défaut. À l'import, toutes les tuiles ont
+l'offset~0 ; le mot \texttt{auto-offsets} déduit les offsets :
+\begin{lstlisting}
+$ sprite-cli import-png --machine spectrum-next --mode hw-composite-4bit bille.png bille.rsprite
+30 erreur(s) de conformité après import
+projet créé : bille.rsprite
+$ sprite-cli validate bille.rsprite
+[erreur] ligne 1 : 10 pixel(s) hors de la tranche de 16 couleurs de leur tuile ; premier :
+pixel 11 (index 93, tuile (0, 0) d'offset 0 : entrées 0 à 15) — une tuile 4 bits n'a que
+15 couleurs + transparent — [...] [compose.next-slice] sprite « bille », [...]
+[...]
+30 erreur(s), 0 avertissement(s)
+$ sprite-cli layers bille.rsprite --sprite 0:0 --set auto-offsets bille-off.rsprite
+bille-off.rsprite : couches modifiées, 0 pixel(s) effacé(s)
+$ sprite-cli layers bille-off.rsprite --sprite 0:0
+« bille » : 4 couche(s) (a0.0/5,r1.0/8,r0.1/11,r1.1/14), de l'avant vers l'arrière
+  sprite n+0 : Ancre (0, 0)
+  sprite n+1 : Relatif (1, 0)
+  sprite n+2 : Relatif (0, 1)
+  sprite n+3 : Relatif (1, 1)
+$ sprite-cli validate bille-off.rsprite
+0 erreur(s), 0 avertissement(s)
+\end{lstlisting}
+Avec une couleur d'entrée $16k+3$ (par exemple \texttt{\$83}, entrée 131),
+la validation aurait signalé : \enquote{ligne 15 : 7 pixel(s) d'index de
+quartet bas 3 ; premier : pixel 20 (index 131) — le quartet 3 est
+transparent dans un motif 4 bits}. Les mots \texttt{grid},
+\texttt{grid-unified} et \texttt{omit-empty} de \lstinline{--set}
+reconstruisent la grille ou omettent les tuiles vides
+(chapitre~\ref{chap:cli}).
+
+\subsection{Scènes}
+
+Dans une scène (chapitre~\ref{chap:scenes}), un sprite relatif compte autant
+de sprites que de tuiles pour la limite de 128 ; pour la limite de 100 par
+ligne, chaque tuile ne compte que sur les lignes de sa rangée.
+
+\subsection{Exporter}
+
+L'export \ui{ZX Spectrum Next : motifs de sprites (8 ou 4 bits) et palette
+9 bits} (\id{next-sprites}) produit, pour chaque frame, \textbf{un motif par
+tuile} dans l'ordre de la pile (fichier \fichier{.spr}, motifs consécutifs à
+partir du motif~0), le fichier \fichier{.att} de \textbf{5 octets par tuile}
+(l'ancre d'abord, puis les relatifs) et la palette entière (fichier
+\fichier{.nxp}, 256 entrées : les 16 tranches en 4 bits). Le manifeste
+(sortie réelle pour la bille) :
+\begin{lstlisting}
+  frame #0   bille/défaut/0                   motifs 0 à 3, attributs : décalage     0
+(0x0000) dans .att, 20 octets (4 tuile(s))
+sprite « bille » (32×32) : 4 tuile(s) = 4 sprite(s) matériel(s) consécutifs ; groupe
+composite : chaque tuile garde ses propres rotation, miroirs et agrandissement (bit T = 0).
+  tuile 0 → sprite n+0 : Ancre (0, 0) ; pixels (0, 0) ; décalage (0, 0) ; offset de
+palette 5 (entrées 80 à 95)
+  tuile 1 → sprite n+1 : Relatif (1, 0) ; pixels (16, 0) ; décalage (16, 0) ; offset de
+palette 8 (entrées 128 à 143)
+[...]
+\end{lstlisting}
+Le fichier \fichier{bille.att} (figure~\ref{fig:next-relatifs}) :
+\begin{lstlisting}
+00000000: 0000 50c0 8010 0080 c060 0010 b0c1 4010
+00000010: 10e0 c160
+\end{lstlisting}
+Pour l'ancre, X et Y sont la position de sa tuile dans l'image : ajoutez la
+position de l'objet à l'écran (bits X8 et Y8 compris). Pour les relatifs,
+X et Y sont les décalages ; l'offset et le motif sont absolus (bits PR et PO
+à 0). Côté programme : envoyez les motifs sur le port \texttt{\$5B} après
+avoir écrit le numéro du premier motif sur le port \texttt{\$303B}, puis les
+attributs sur le port \texttt{\$57}, à partir du numéro de sprite choisi :
+les relatifs doivent suivre leur ancre. L'export \id{next-nex} produit un
+programme d'exemple (sjasmplus) qui affiche les frames côte à côte, chacune
+avec son ancre et ses relatifs (51 sprites au plus). Une frame non
+affichable telle quelle fait échouer l'export avec le premier diagnostic.
+Le Next n'a pas d'export BASIC.
+
+\begin{verif}
+\id{next-sprites} et \id{next-nex} en sprites relatifs sont \textbf{validés
+par émulateur} : \lstinline{sprite-verify next-composite} exécute dans
+CSpect~4.5.1 deux programmes produits par le générateur de \id{next-nex}.
+En 4 bits : l'objet 32×32 aux offsets 0, 1, 2 et 3, le même en groupe unifié
+avec le miroir X de l'ancre, puis agrandi ×2, un groupe composite dont
+l'ancre a le miroir X (les relatifs ne sont pas retournés), des relatifs aux
+décalages $-128$ et $+127$ en X et en Y, et un relatif placé avant toute
+ancre (non affiché). En 8 bits : un objet 48×32 dont une tuile vide est
+omise, le même en groupe unifié avec le miroir Y, et une ancre invisible
+avec son relatif. L'écran est comparé pixel par pixel à l'image attendue :
+0 écart.
+\end{verif}
+
+\begin{attention}[Limites]
+Une seule ancre par objet ; les exports n'écrivent ni rotation, ni miroir,
+ni agrandissement (le coût par ligne des sprites agrandis vient du VHDL et
+n'est pas vérifié) ; PR et PO restent à 0. Vérifié dans un émulateur, pas
+sur une machine réelle.
 \end{attention}
 
 \section{Amstrad CPC : sprite logiciel en mode 0}

@@ -1563,3 +1563,90 @@ msgstr "Codes per line (current frame)"
 
 msgid "Octet de la table de couleurs de chaque plan : code (bits 3–0), « + » quand le bit CC (6) est posé."
 msgstr "Color table byte of each plane: code (bits 3–0), “+” when the CC bit (6) is set."
+
+msgid "{k} tuile(s) = {k} sprite(s) matériel(s) sur {max}, soit {} objet(s) de ce type au plus ; {widest} tuile(s) sur la rangée la plus large (le circuit affiche au moins 100 sprites non agrandis par ligne)"
+msgstr "{k} tile(s) = {k} hardware sprite(s) out of {max}, so at most {} object(s) of this kind; {widest} tile(s) on the widest row (the chip shows at least 100 unmagnified sprites per line)"
+
+msgid "n+{r}"
+msgstr "n+{r}"
+
+msgid "Case ({col}, {row}) : cliquer pour ajouter ou omettre la tuile"
+msgstr "Cell ({col}, {row}): click to add or omit the tile"
+
+msgid "Ancre ({}, {})"
+msgstr "Anchor ({}, {})"
+
+msgid "Relatif ({}, {}) : décalage ({}, {})"
+msgstr "Relative ({}, {}): offset ({}, {})"
+
+msgid "{lost} pixel(s) ne seront pas affichés tels quels avec ces tuiles (case omise, tranche de palette) : la validation les signalera (réparation assistée possible)."
+msgstr "{lost} pixel(s) will not be shown as drawn with these tiles (omitted cell, palette slice): validation will report them (assisted repair available)."
+
+msgid "Tranche {k} (entrées {} à {}) — tuiles {}"
+msgstr "Slice {k} (entries {} to {}) — tiles {}"
+
+msgid "offset {offset}"
+msgstr "offset {offset}"
+
+msgid "L'image est découpée en tuiles 16×16 : chaque tuile est un sprite matériel. La première tuile est l'ancre (position à l'écran, visibilité, format 4 ou 8 bits) ; les suivantes sont des sprites relatifs qui la suivent dans la table des attributs, placés par rapport à elle (décalage signé de −128 à 127 pixels). Une case sans tuile n'est pas affichée."
+msgstr "The image is cut into 16×16 tiles: each tile is a hardware sprite. The first tile is the anchor (screen position, visibility, 4- or 8-bit format); the next ones are relative sprites that follow it in the attribute table, placed relative to it (signed offset from −128 to 127 pixels). A cell without a tile is not shown."
+
+msgid "Groupe :"
+msgstr "Group:"
+
+msgid "Composite"
+msgstr "Composite"
+
+msgid "Chaque relatif garde ses propres miroirs, rotation et agrandissement ; l'ancre ne transmet que sa position, sa visibilité et son format"
+msgstr "Each relative keeps its own mirroring, rotation and magnification; the anchor only passes on its position, visibility and format"
+
+msgid "Unifié"
+msgstr "Unified"
+
+msgid "Les miroirs, la rotation et l'agrandissement de l'ancre s'appliquent à tout le groupe, comme à un seul grand sprite"
+msgstr "The anchor's mirroring, rotation and magnification apply to the whole group, as to a single large sprite"
+
+msgid "Grille complète"
+msgstr "Full grid"
+
+msgid "Une tuile par case 16×16 de l'image, l'ancre en haut à gauche"
+msgstr "One tile per 16×16 cell of the image, anchor at the top left"
+
+msgid "Omettre les tuiles vides"
+msgstr "Omit empty tiles"
+
+msgid "Retire les tuiles transparentes dans toutes les frames (moins de sprites matériels)"
+msgstr "Removes the tiles that are transparent in every frame (fewer hardware sprites)"
+
+msgid "Déduire les offsets"
+msgstr "Infer offsets"
+
+msgid "Offset de chaque tuile : la tranche de 16 couleurs la plus employée par ses pixels"
+msgstr "Offset of each tile: the 16-colour slice most used by its pixels"
+
+msgid "ancre"
+msgstr "anchor"
+
+msgid "offset "
+msgstr "offset "
+
+msgid "Offset de palette de la tuile (4 bits) : ses pixels emploient les entrées 16·offset à 16·offset + 15"
+msgstr "Palette offset of the tile (4 bits): its pixels use entries 16·offset to 16·offset + 15"
+
+msgid "Placer avant (la première tuile est l'ancre)"
+msgstr "Move earlier (the first tile is the anchor)"
+
+msgid "Placer après"
+msgstr "Move later"
+
+msgid "Omettre la tuile"
+msgstr "Omit the tile"
+
+msgid "aucune tuile : ajouter au moins l'ancre (carte des cases)"
+msgstr "no tile: add at least the anchor (cell map)"
+
+msgid "Autres tranches (aucune tuile de cet offset)"
+msgstr "Other slices (no tile with this offset)"
+
+msgid "Montre ce que le circuit des sprites du Next affichera (tuiles omises transparentes, tranche de palette de chaque tuile en 4 bits) ; un pixel surligné en magenta ne peut pas être représenté (voir les diagnostics)."
+msgstr "Shows what the Next sprite chip will display (omitted tiles transparent, palette slice of each tile in 4 bits); a pixel highlighted in magenta cannot be represented (see the diagnostics)."

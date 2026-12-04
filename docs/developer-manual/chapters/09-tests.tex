@@ -1036,6 +1036,73 @@ et turbo~R, ADR-057, section~\ref{sec:compose-v9938}) :
     elle-même (section~\ref{sec:verif-msx2-composite}).
 \end{description}
 
+Ajoutés avec les sprites relatifs du Spectrum Next (ADR-058,
+section~\ref{sec:compose-next}) :
+
+\begin{description}[style=nextline]
+  \item[\fichier{sprite-core/src/layers.rs}]
+    \code{next\_tiles\_own\_no\_index\_and\_serialize\_their\_position}
+    (aucun index possédé, \code{next\_tile}, formes JSON de l'ancre et du
+    relatif) ; \code{check\_refuses\_empty\_and\_duplicate\_stacks}
+    admet désormais 33 plans (borne de sûreté de 128 couches, la limite de
+    32 plans étant celle du mode).
+  \item[\fichier{sprite-hardware/src/compose.rs}]
+    \code{next\_default\_stack\_is\_the\_full\_grid},
+    \code{next\_four\_bit\_tiles\_use\_their\_palette\_slice} (positif :
+    offsets 0 à~3, quartets, tuile masquée transparente, \code{paintable}),
+    \code{next\_four\_bit\_problems\_are\_located\_and\_repaired} (négatif :
+    \code{compose.next-slice}, \code{compose.next-nibble},
+    \code{compose.next-no-tile}, regroupés par ligne ; réparation = image du
+    circuit ; \code{next\_deduce\_offsets}), \code{next\_eight\_bit\_tiles\_keep\_the\_raw\_index},
+    \code{next\_stack\_rules} (relatif en tête, deux ancres, tuile en
+    double, offset~16, décalage hors de $-128$\ldots$127$, 129~tuiles,
+    tuile hors de l'image ; syntaxe \code{aC.L}, \code{rC.L/O}),
+    \code{next\_empty\_tiles\_can\_be\_omitted} (pile réduite valide et
+    décomposition inchangée ; image vide : l'ancre seule),
+    \code{next\_decompose\_builds\_tiles\_with\_slices\_and\_offsets} (frames
+    de \code{hw-sprite-4bit}, palette de la tranche), proptest
+    \code{next\_hardware\_image\_equals\_valid\_composed\_image}.
+  \item[\fichier{sprite-hardware/src/scene.rs}]
+    \code{next\_tiles\_count\_on\_their\_rows\_only} (une tuile ne compte
+    que sur les 16~lignes de sa rangée).
+  \item[\fichier{sprite-hardware/src/convert.rs}]
+    \code{next\_sprite\_to\_relative\_sprites\_is\_lossless\_and\_back},
+    \code{relative\_sprites\_of\_several\_tiles\_and\_other\_machines\_use\_the\_generic\_path}.
+  \item[\fichier{sprite-render/src/lib.rs}]
+    \code{next\_hidden\_tile\_and\_hardware\_slice} (tuile masquée
+    transparente, aperçu matériel hors tranche ; données intactes).
+  \item[\fichier{sprite-formats/src/native/next.rs}]
+    \code{attribute\_vectors} (attributs de l'ancre et des relatifs, 8 et
+    4~bits, X8, Y8, N6, décalages négatifs).
+  \item[\fichier{sprite-formats/src/project\_file.rs}]
+    \code{version\_4\_keeps\_next\_tiles}.
+  \item[\fichier{sprite-formats/src/export.rs}]
+    \code{next\_composite\_sprites\_reference\_vectors} (\code{.att} et
+    \code{.spr} octet par octet, \code{.nxp} de 256~entrées),
+    \code{manual\_figure\_vector\_next} (figure \fichier{next-relatifs.tex}
+    du manuel utilisateur),
+    \code{next\_composite\_export\_is\_refused\_when\_a\_pixel\_leaves\_its\_slice},
+    \code{next\_composite\_example\_assembles} (sjasmplus, en-tête
+    \texttt{"Next"}),
+    \code{next\_example\_layout\_wraps\_and\_caps\_at\_51\_sprites}.
+  \item[\fichier{sprite-app/src/layers\_ui.rs}]
+    \code{next\_dialog\_defaults\_to\_the\_full\_grid\_with\_an\_anchor\_first},
+    \code{next\_palette\_groups\_follow\_tile\_offsets},
+    \code{next\_composite\_offsets\_panel\_and\_strict\_slices} (mode
+    strict : pixel hors de la tranche refusé ; rendu sans fenêtre du
+    panneau et du dialogue).
+  \item[\fichier{sprite-cli/tests/layers\_next.rs}] \sloppy
+    \code{next\_layers\_grid\_words\_tiles\_and\_export} (grille par défaut,
+    \code{grid-unified,omit-empty}, liste de tuiles avec offsets, \code{.att}
+    exporté), \code{next\_layers\_refusals} (tuile hors de l'image,
+    \code{grid} avec une liste, offset en 8~bits, mots du Next sur C64 ;
+    code de sortie~2, aucun fichier écrit).
+  \item[\fichier{sprite-verify/src/next\_composite.rs}]
+    \code{test\_projects\_are\_compliant\_and\_models\_draw\_every\_group} ;
+    la cible \code{next-composite} elle-même
+    (section~\ref{sec:verif-next-composite}).
+\end{description}
+
 L'interface n'a pas été vue à l'écran : les tests vérifient qu'elle
 s'affiche et agit sans erreur, pas sa mise en page.
 
@@ -1230,6 +1297,7 @@ cargo run -p sprite-verify -- dai        # MAME (dai), 88 à 528 points en 4 et 
 cargo run -p sprite-verify -- enterprise # MAME (ep128), PIXEL et LPIXEL 2/4/16/256 c., ATTRIBUTE, sans fenêtre
 cargo run -p sprite-verify -- atari      # Hatari, ST basse/moyenne, STE, Falcon
 cargo run -p sprite-verify -- next       # CSpect, 8 et 4 bits
+cargo run -p sprite-verify -- next-composite # CSpect, ancre + relatifs (ADR-058)
 cargo run -p sprite-verify -- oric       # Oricutron (copie privée), cassette .tap
 cargo run -p sprite-verify -- apple2     # MAME (apple2e), HGR (rendu NTSC de MAME), LGR, DLGR, DHGR (hors cahier)
 cargo run -p sprite-verify -- apple2gs   # MAME (apple2gs, apple2gsr1), SHR 320 (palette 0, par ligne, remplissage) et 640 (hors cahier)
@@ -1964,6 +2032,42 @@ La cible \code{msx2-or} utilise désormais la table \fichier{-scene1.col}
 exportée (bit CC posé par l'export) et la compare à la table construite à la
 main (0~écart dans openMSX ; msxec : écart attendu sur les lignes sans
 sprite à CC~=~0, ADR-018).
+
+\subsection{Sprites relatifs du Spectrum Next dans CSpect (ADR-058)}
+\label{sec:verif-next-composite}
+
+\fichier{next\_composite.rs} (cible \code{next-composite}, 4~décembre 2026)
+vérifie \code{next-sprites} et \code{next-nex} en modes
+\code{hw-composite-4bit} et \code{hw-composite-8bit}. Le lancement est celui
+de la cible \code{next} (section~\ref{sec:verify-next}), factorisé dans
+\code{next::find\_cspect} et \code{next::capture\_nex(dir, cspect, nex)}.
+Chaque programme est produit par le générateur \code{.nex} de l'export
+(\code{asm::next\_example\_nex\_attrs}) avec les motifs et la palette
+exportés et des attributs choisis par la vérification :
+\begin{enumerate}
+  \item \textbf{4~bits} (palette des sprites entièrement réécrite, 16
+    tranches distinctes) : G1, image 32×32 exportée, groupe composite,
+    offsets 0 à~3 (attributs de \code{NextGroupExport::attributes},
+    identiques au \code{.att} au placement près) ; G2, le même en unifié
+    avec le miroir~X de l'ancre ; G3, le même unifié agrandi ×2 en X et en
+    Y ; G4, groupe composite de deux tuiles dont l'ancre a le miroir~X ;
+    H1 et H2, relatifs aux décalages $-128$ et $+127$ ; sprite~0, un relatif
+    placé avant toute ancre ;
+  \item \textbf{8~bits} : G5, image 48×32 exportée dont une tuile vide est
+    omise (5~sprites) ; G6, la même en unifié avec le miroir~Y de l'ancre ;
+    H3, une ancre invisible et son relatif.
+\end{enumerate}
+Le modèle de l'écran attendu suit \fichier{sprites.vhd} : il dessine chaque
+tuile depuis l'\emph{image composée} du projet, sans passer par l'encodeur
+(position de l'ancre + décalage signé étendu, multiplié par
+l'agrandissement de l'ancre en unifié, modulo~512 ; miroirs ; couleur
+\code{palette[16·offset + quartet]} en 4~bits), et les écarts sont comptés
+par zone, un rectangle par groupe, pour désigner la règle en défaut. Le test
+unitaire vérifie que les projets sont conformes, que chaque groupe est
+dessiné et que l'image de test est asymétrique (sans quoi un miroir ne
+serait pas discriminé). Résultat consigné le 4~décembre 2026 dans
+\fichier{verification.md} (\code{[next-relative]}) : \textbf{0~pixel
+différent} dans toutes les zones, en 4 et en 8~bits.
 
 \subsection{Programmes SuperBASIC du Sinclair QL dans sQLux (hors cahier)}
 \label{sec:verif-ql-basic}

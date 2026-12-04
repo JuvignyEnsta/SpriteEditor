@@ -270,8 +270,12 @@ impl EditorApp {
                 ))
                 .clicked()
         {
+            // Taille du sprite qui sera créé (Spectrum Next : grille des tuiles).
+            let size = self
+                .new_sprite_for_mode(String::new())
+                .map_or(sprite_core::Size::new(16, 16), |s| s.size);
             self.dialog = Some(crate::dialogs::Dialog::Layers(
-                crate::layers_ui::LayersState::for_new(rule),
+                crate::layers_ui::LayersState::for_new(rule, size),
             ));
         }
         ui.horizontal(|ui| {

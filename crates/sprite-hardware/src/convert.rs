@@ -78,6 +78,25 @@
 //! répartit chaque sprite qui a plus d'une couleur sur une ligne en quatre
 //! plans combinés par OU de codes 1, 2, 4 et 8, qui représentent les 15
 //! codes sans perte (signalé).
+//!
+//! ## Sprites relatifs du Spectrum Next (ADR-058)
+//!
+//! Entre les sprites simples et les sprites relatifs de même profondeur
+//! (`hw-sprite-8bit` ↔ `hw-composite-8bit`, `hw-sprite-4bit` ↔
+//! `hw-composite-4bit`) :
+//!
+//! - simple → relatifs : sans perte ; chaque sprite 16×16 devient une ancre
+//!   seule (`layers` absent) ; en 4 bits, la palette de 16 entrées devient
+//!   la tranche 0 et les tranches 1 à 15 viennent de la palette par défaut ;
+//! - relatifs → simple : sans perte seulement si chaque sprite est une tuile
+//!   16×16 unique d'offset 0, sans problème de décomposition (palette
+//!   tronquée à la taille du mode) ; sinon conversion générique.
+//!
+//! Vers un mode de sprites relatifs depuis une autre machine (ou un autre
+//! mode du Next), la conversion générique produit la grille complète des
+//! tuiles ; en 4 bits, les couleurs sont réduites à la tranche 0 et toutes
+//! les tuiles ont l'offset 0 (signalé ; « Déduire les offsets » et le
+//! dialogue « Couches… » permettent ensuite d'employer d'autres tranches).
 
 use crate::catalog::find_mode;
 use crate::context::ColorContext;
@@ -224,6 +243,9 @@ pub fn convert_project(
         return Ok(done);
     }
     if let Some(done) = convert_v9938_layers(src, src_mode, dst_machine.id, dst_mode)? {
+        return Ok(done);
+    }
+    if let Some(done) = convert_next_layers(src, src_mode, dst_machine.id, dst_mode)? {
         return Ok(done);
     }
     let mut losses = Vec::new();
@@ -425,7 +447,9 @@ pub fn convert_project(
             // V9938 : un sprite à plusieurs couleurs par ligne est réparti en
             // quatre plans combinés par OU (codes 1, 2, 4, 8), qui
             // représentent tous les codes 1 à 15 sans perte.
-            if let Some(rule) = dst_mode.composition.filter(|r| !r.index_per_layer()) {
+            if let Some(rule @ crate::model::CompositionRule::V9938Planes { .. }) =
+                dst_mode.composition
+            {
                 let simple = crate::compose::default_stack(rule);
                 let needs = sprite.animations.iter().flat_map(|a| &a.frames).any(|f| {
                     !crate::compose::decompose_frame(rule, &simple, f)
@@ -438,6 +462,17 @@ pub fn convert_project(
                 }
             }
         }
+    }
+    // Spectrum Next, sprites relatifs 4 bits : la palette construite (16
+    // entrées, tranche 0, voir `build_palette`) est complétée par les
+    // tranches 1 à 15 de la palette par défaut ; toutes les tuiles gardent
+    // l'offset 0, donc chaque frame reste représentable.
+    if next_four_bit_composite(dst_mode) {
+        pad_palettes(&mut out, dst_mode);
+        losses.push(
+            t("sprites relatifs 4 bits : couleurs réduites à la tranche 0 (16 entrées) ; offsets de palette par tuile à choisir ensuite (dialogue « Couches… »)")
+                .to_owned(),
+        );
     }
     if or_stacked > 0 {
         losses.push(tr!(
@@ -678,7 +713,9 @@ fn effective_slots(rule: crate::model::CompositionRule, sprite: &sprite_core::Sp
             sprite_core::LayerKind::C64Hires { slot } => Some(slot),
             sprite_core::LayerKind::C64Multicolor
             | sprite_core::LayerKind::TmsPlane { .. }
-            | sprite_core::LayerKind::V9938Plane { .. } => None,
+            | sprite_core::LayerKind::V9938Plane { .. }
+            | sprite_core::LayerKind::NextAnchor { .. }
+            | sprite_core::LayerKind::NextRelative { .. } => None,
         })
         .collect()
 }
@@ -946,6 +983,101 @@ fn convert_v9938_layers(
     }))
 }
 
+/// Vrai pour le mode des sprites relatifs 4 bits du Spectrum Next.
+fn next_four_bit_composite(mode: &ModeProfile) -> bool {
+    matches!(
+        mode.composition,
+        Some(crate::model::CompositionRule::NextRelative { four_bit: true, .. })
+    )
+}
+
+/// Complète chaque palette du projet jusqu'à la taille de la palette par
+/// défaut du mode, avec les entrées de celle-ci (entrées existantes gardées).
+fn pad_palettes(project: &mut Project, mode: &ModeProfile) {
+    for pal in &mut project.palettes {
+        let have = pal.entries.len();
+        pal.entries
+            .extend(mode.default_palette.iter().skip(have).map(|&c| HwColor(c)));
+    }
+}
+
+/// Vrai pour le Spectrum Next.
+fn is_next_machine(machine: &str) -> bool {
+    machine == "spectrum-next"
+}
+
+/// Conversions entre sprites simples et sprites relatifs du Spectrum Next
+/// (voir la documentation du module) ; `None` pour les autres conversions.
+fn convert_next_layers(
+    src: &Project,
+    src_mode: &'static ModeProfile,
+    machine: &str,
+    dst_mode: &'static ModeProfile,
+) -> Result<Option<Conversion>, ConvertError> {
+    let pairs = [
+        ("hw-sprite-8bit", "hw-composite-8bit"),
+        ("hw-sprite-4bit", "hw-composite-4bit"),
+    ];
+    if !is_next_machine(&src.machine) || !is_next_machine(machine) {
+        return Ok(None);
+    }
+    let mut out = src.clone();
+    out.mode = dst_mode.id.to_owned();
+    let mut losses = Vec::new();
+    if pairs.contains(&(src_mode.id, dst_mode.id)) {
+        // Sprite simple → sprites relatifs : une ancre par sprite 16×16, mêmes
+        // index ; en 4 bits, la palette de 16 entrées devient la tranche 0.
+        for sprite in out.sheets.iter_mut().flat_map(|s| &mut s.sprites) {
+            sprite.layers = None;
+        }
+        pad_palettes(&mut out, dst_mode);
+        losses.push(
+            t("conversion sans perte : chaque sprite devient une ancre seule (tranche de palette 0)")
+                .to_owned(),
+        );
+    } else if pairs.contains(&(dst_mode.id, src_mode.id)) {
+        // Sprites relatifs → sprite simple : possible sans perte si chaque
+        // sprite est une tuile 16×16 d'offset 0 et sans problème.
+        let Some(rule) = src_mode.composition else {
+            return Ok(None);
+        };
+        let simple = src.sprites().all(|(_, sprite)| {
+            let stack = crate::compose::effective_stack(rule, sprite);
+            sprite.size == Size::new(16, 16)
+                && crate::compose::next_tiles(&stack)
+                    .iter()
+                    .all(|&(c, r, o)| (c, r, o) == (0, 0, 0))
+                && sprite.animations.iter().flat_map(|a| &a.frames).all(|f| {
+                    crate::compose::decompose_frame(rule, &stack, f)
+                        .issues
+                        .is_empty()
+                })
+        });
+        if !simple {
+            return Ok(None);
+        }
+        let max = match dst_mode.color {
+            ColorModel::Indexed { max_entries, .. } => max_entries,
+            ColorModel::Direct { .. } => usize::MAX,
+        };
+        for pal in &mut out.palettes {
+            pal.entries.truncate(max);
+        }
+        for sprite in out.sheets.iter_mut().flat_map(|s| &mut s.sprites) {
+            sprite.layers = None;
+        }
+        losses.push(t("conversion sans perte : sprites d'une seule tuile 16×16").to_owned());
+    } else {
+        return Ok(None);
+    }
+    let report = validate_project(&out);
+    Ok(Some(Conversion {
+        project: out,
+        losses,
+        report,
+    }))
+}
+
 fn build_palette(
     mode: &ModeProfile,
     name: &str,
@@ -1083,6 +1215,14 @@ fn build_palette(
                             .map_or(HwColor(0), |&c| HwColor(c)),
                     )),
                     _ => None,
+                };
+                // Sprites relatifs 4 bits du Next : la conversion générique
+                // remplit la tranche 0 (16 entrées) ; les autres tranches
+                // viennent de la palette par défaut (`pad_palettes`).
+                let max_entries = if next_four_bit_composite(mode) {
+                    16
+                } else {
+                    max_entries
                 };
                 let room = max_entries - usize::from(transparent.is_some());
                 if uniq.len() > room {
@@ -1698,6 +1838,83 @@ mod tests {
             Some(crate::compose::v9938_or_stack())
         );
         assert!(c.losses.iter().any(|l| l.contains("OU")), "{:?}", c.losses);
+    }
+
+    #[test]
+    fn next_sprite_to_relative_sprites_is_lossless_and_back() {
+        use sprite_core::Point;
+        for (simple, composite, entries) in [
+            ("hw-sprite-4bit", "hw-composite-4bit", 16),
+            ("hw-sprite-8bit", "hw-composite-8bit", 256),
+        ] {
+            let mut p = tms_project("spectrum-next", simple);
+            let f = p.frame_mut(fr()).unwrap();
+            f.pixels.set(Point::new(0, 0), 5);
+            f.pixels.set(Point::new(15, 15), 9);
+            let c = convert_project(&p, "spectrum-next", composite, ConversionOptions::default())
+                .unwrap();
+            assert!(!c.report.has_errors(), "{composite}: {:?}", c.report);
+            assert_eq!(c.project.palettes[0].entries.len(), 256);
+            assert_eq!(
+                &c.project.palettes[0].entries[..entries],
+                &p.palettes[0].entries[..]
+            );
+            assert_eq!(c.project.sheets[0].sprites[0].layers, None);
+            assert_eq!(c.project.frame(fr()).unwrap(), p.frame(fr()).unwrap());
+            let back = convert_project(
+                &c.project,
+                "spectrum-next",
+                simple,
+                ConversionOptions::default(),
+            )
+            .unwrap();
+            assert_eq!(back.project, p, "{simple}");
+        }
+    }
+
+    #[test]
+    fn relative_sprites_of_several_tiles_and_other_machines_use_the_generic_path() {
+        use sprite_core::Point;
+        // C64 haute résolution → sprites relatifs 4 bits : tranche 0, offsets 0.
+        let mut p = tms_project("c64", "hw-hires");
+        p.frame_mut(fr()).unwrap().pixels.set(Point::new(0, 0), 1);
+        let c = convert_project(
+            &p,
+            "spectrum-next",
+            "hw-composite-4bit",
+            ConversionOptions::default(),
+        )
+        .unwrap();
+        assert!(!c.report.has_errors(), "{:?}", c.report);
+        assert_eq!(c.project.palettes[0].entries.len(), 256);
+        assert!(
+            c.losses.iter().any(|l| l.contains("tranche 0")),
+            "{:?}",
+            c.losses
+        );
+        let s = &c.project.sheets[0].sprites[0];
+        let stack = crate::compose::effective_stack(
+            crate::model::CompositionRule::NextRelative {
+                four_bit: true,
+                max_sprites: 128,
+            },
+            s,
+        );
+        assert!(crate::compose::next_tiles(&stack).iter().all(|t| t.2 == 0));
+        // Groupe de 4 tuiles → sprite simple 16×16 : pas de raccourci sans
+        // perte (conversion générique, couches abandonnées).
+        let mut q = tms_project("spectrum-next", "hw-composite-4bit");
+        q.frame_mut(fr()).unwrap().pixels.set(Point::new(20, 20), 5);
+        let flat = convert_project(
+            &q,
+            "spectrum-next",
+            "hw-sprite-4bit",
+            ConversionOptions::default(),
+        )
+        .unwrap();
+        assert_eq!(flat.project.sheets[0].sprites[0].layers, None);
+        assert_eq!(flat.project.sheets[0].sprites[0].size, Size::new(16, 16));
+        assert!(!flat.losses.is_empty());
     }
 
     #[test]

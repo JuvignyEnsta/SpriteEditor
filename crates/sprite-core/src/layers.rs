@@ -21,6 +21,13 @@
 //! monochromes superposés, ADR-056) et V9938/V9958 des MSX2, MSX2+ et turbo R
 //! (plans du mode 2 superposés ou combinés par OU grâce au bit CC, ADR-057).
 //!
+//! Le Spectrum Next (sprites relatifs, ADR-058) découpe l'image en **tuiles**
+//! de 16×16 pixels : une couche est une tuile, désignée par sa position dans
+//! la grille ([`LayerKind::NextAnchor`], [`LayerKind::NextRelative`]) et non
+//! par un index de palette. L'image y est en index de la palette des sprites
+//! (256 entrées) ; en 4 bits, l'offset de palette de chaque tuile fixe la
+//! tranche de 16 entrées que ses pixels peuvent employer.
+//!
 //! Le V9938 fait exception à « un index = une couche » : la couleur d'un plan
 //! est choisie **par ligne** (table de couleurs du mode 2) et la combinaison OU
 //! fabrique une couleur à partir de plusieurs plans. L'image composée y est
@@ -38,9 +45,10 @@ use serde::{Deserialize, Serialize};
 use sprite_i18n::tr;
 
 /// Nombre maximal de couches d'une pile (borne de sûreté, indépendante de la
-/// machine) : 32, le nombre de plans de sprites du TMS9918A (MSX1,
-/// TI-99/4A) ; le C64 et le V9938 (MSX2) en admettent 8 au plus.
-pub const MAX_LAYERS: usize = 32;
+/// machine) : 128, le nombre de sprites du Spectrum Next (une tuile par
+/// sprite) ; le TMS9918A (MSX1, TI-99/4A) en admet 32, le C64 et le V9938
+/// (MSX2) 8 au plus.
+pub const MAX_LAYERS: usize = 128;
 
 /// Nature d'une couche, propre à une technique de composition.
 ///
@@ -83,6 +91,40 @@ pub enum LayerKind {
         slot: u8,
         /// Technique de combinaison du plan.
         combine: V9938Combine,
+    },
+    /// ZX Spectrum Next : tuile **ancre** d'un groupe de sprites relatifs,
+    /// à la colonne `col` et à la ligne `row` de la grille des tuiles de
+    /// 16×16 pixels de l'image (pixels `16·col … 16·col + 15`). C'est un
+    /// sprite ordinaire (attributs à 5 octets) : les sprites relatifs qui le
+    /// suivent dans la table des attributs prennent sa position comme origine
+    /// et sa visibilité (« it internally stores characteristics of the last
+    /// anchor sprite seen », wiki.specnext.dev/Sprites ; VHDL `sprites.vhd`).
+    /// Elle n'a aucun index propre ; elle est **la première** couche de la
+    /// pile.
+    NextAnchor {
+        /// Colonne de la tuile (0 = gauche).
+        col: u8,
+        /// Ligne de la tuile (0 = haut).
+        row: u8,
+        /// Offset de palette (bits 7–4 de l'attribut 2) : en 4 bits, la tuile
+        /// affiche les entrées `16·offset … 16·offset + 15` ; 0 en 8 bits.
+        palette_offset: u8,
+        /// Type du groupe (bit T de l'attribut 4) : `false` composite (les
+        /// relatifs gardent leurs propres rotation, miroirs et
+        /// agrandissement), `true` unifié (ceux de l'ancre s'appliquent au
+        /// groupe entier, comme à un seul sprite).
+        unified: bool,
+    },
+    /// ZX Spectrum Next : tuile **relative** (bits 7–6 de l'attribut 4 à
+    /// `01`), placée par un décalage signé de 8 bits par rapport à l'ancre :
+    /// `16·(col − col_ancre)`, `16·(row − row_ancre)`.
+    NextRelative {
+        /// Colonne de la tuile (0 = gauche).
+        col: u8,
+        /// Ligne de la tuile (0 = haut).
+        row: u8,
+        /// Offset de palette absolu de la tuile (bit PR à 0) ; 0 en 8 bits.
+        palette_offset: u8,
     },
 }
 
@@ -133,24 +175,59 @@ impl LayerKind {
     /// assert!(LayerKind::V9938Plane { slot: 1, combine: V9938Combine::Overlay }
     ///     .indices()
     ///     .is_empty());
+    /// // Tuile du Spectrum Next : désignée par sa position, sans index.
+    /// assert!(LayerKind::NextRelative { col: 1, row: 0, palette_offset: 2 }
+    ///     .indices()
+    ///     .is_empty());
     /// ```
     pub fn indices(self) -> Vec<Px> {
         match self {
             LayerKind::C64Multicolor => vec![1, 2, 3],
             LayerKind::C64Hires { slot } => vec![Self::C64_HIRES_BASE + Px::from(slot)],
             LayerKind::TmsPlane { slot } => vec![Px::from(slot)],
-            LayerKind::V9938Plane { .. } => Vec::new(),
+            LayerKind::V9938Plane { .. }
+            | LayerKind::NextAnchor { .. }
+            | LayerKind::NextRelative { .. } => Vec::new(),
         }
     }
 
     /// Vrai si l'index `px` appartient à la couche (toujours faux pour un
-    /// plan du V9938, voir [`LayerKind::V9938Plane`]).
+    /// plan du V9938 et une tuile du Spectrum Next, voir
+    /// [`LayerKind::V9938Plane`] et [`LayerKind::NextAnchor`]).
     pub fn owns(self, px: Px) -> bool {
         match self {
             LayerKind::C64Multicolor => (1..=3).contains(&px),
             LayerKind::C64Hires { slot } => px == Self::C64_HIRES_BASE + Px::from(slot),
             LayerKind::TmsPlane { slot } => px == Px::from(slot),
-            LayerKind::V9938Plane { .. } => false,
+            LayerKind::V9938Plane { .. }
+            | LayerKind::NextAnchor { .. }
+            | LayerKind::NextRelative { .. } => false,
+        }
+    }
+
+    /// Tuile du Spectrum Next : `(colonne, ligne, offset de palette)` ;
+    /// `None` pour les autres couches.
+    ///
+    /// ```
+    /// use sprite_core::layers::LayerKind;
+    /// let a = LayerKind::NextAnchor { col: 1, row: 2, palette_offset: 3, unified: true };
+    /// assert_eq!(a.next_tile(), Some((1, 2, 3)));
+    /// assert_eq!(LayerKind::C64Multicolor.next_tile(), None);
+    /// ```
+    pub fn next_tile(self) -> Option<(u8, u8, u8)> {
+        match self {
+            LayerKind::NextAnchor {
+                col,
+                row,
+                palette_offset,
+                ..
+            }
+            | LayerKind::NextRelative {
+                col,
+                row,
+                palette_offset,
+            } => Some((col, row, palette_offset)),
+            _ => None,
         }
     }
 }
@@ -276,12 +353,16 @@ mod tests {
         ]);
         assert!(ok.check().is_ok());
         let many = LayerStack::new((0..33).map(|_| LayerKind::C64Multicolor));
+        // Deux couches multicolores revendiquent les mêmes index.
         assert!(many.check().is_err());
         // 32 plans TMS9918A distincts : la limite matérielle, admise.
         let planes = LayerStack::new((1..=32).map(|slot| LayerKind::TmsPlane { slot }));
         assert!(planes.check().is_ok());
+        // 33 plans : la pile reste structurellement valide (borne de sûreté
+        // de 128) ; la limite de 32 plans est celle du mode, vérifiée par
+        // `sprite-hardware` (`compose.stack`).
         let more = LayerStack::new((1..=33).map(|slot| LayerKind::TmsPlane { slot }));
-        assert!(more.check().is_err());
+        assert!(more.check().is_ok());
         let dup = LayerStack::new([
             LayerKind::TmsPlane { slot: 1 },
             LayerKind::TmsPlane { slot: 1 },
@@ -334,6 +415,44 @@ mod tests {
         }]);
         let json = serde_json::to_string(&free).unwrap();
         assert!(json.contains(r#""combine":"OrFree""#), "{json}");
+    }
+
+    #[test]
+    fn next_tiles_own_no_index_and_serialize_their_position() {
+        let s = LayerStack::new([
+            LayerKind::NextAnchor {
+                col: 0,
+                row: 0,
+                palette_offset: 1,
+                unified: true,
+            },
+            LayerKind::NextRelative {
+                col: 1,
+                row: 0,
+                palette_offset: 2,
+            },
+        ]);
+        assert!(s.check().is_ok());
+        assert_eq!(s.layer_of(1), None);
+        let json = serde_json::to_string(&s).unwrap();
+        assert!(
+            json.contains(r#"{"NextAnchor":{"col":0,"row":0,"palette_offset":1,"unified":true}}"#),
+            "{json}"
+        );
+        assert!(
+            json.contains(r#"{"NextRelative":{"col":1,"row":0,"palette_offset":2}}"#),
+            "{json}"
+        );
+        assert_eq!(serde_json::from_str::<LayerStack>(&json).unwrap(), s);
+        // 128 tuiles (128 sprites du Next) : admises ; 129 : refusées.
+        let many = LayerStack::new((0..128u32).map(|i| LayerKind::NextRelative {
+            col: (i % 8) as u8,
+            row: (i / 8) as u8,
+            palette_offset: 0,
+        }));
+        assert!(many.check().is_ok());
+        let more = LayerStack::new((0..129).map(|_| LayerKind::C64Multicolor));
+        assert!(more.check().is_err());
     }
 
     #[test]

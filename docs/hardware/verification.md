@@ -1243,13 +1243,62 @@ sjasmplus 1.21 (`SAVENEX`), CSpect 4.5.1.
 **Désaccord de sources** : le wiki décrit le bit T du 5ᵉ octet de deux façons
 contradictoires (page des attributs : 0 composite, 1 unifié ; description de
 NextReg `$39` : l'inverse). Le VHDL (l. 924, 782–783) tranche : **T = 1 =
-unifié**. Les sprites relatifs ne sont pas exportés.
+unifié**. Les sprites relatifs sont exportés depuis l'ADR-058 (modes
+`hw-composite-8bit` et `hw-composite-4bit`, voir [next-relative]).
 
 Décision : modes `hw-sprite-8bit` (256 entrées, index transparent `$E3`) et
 `hw-sprite-4bit` (16 entrées, quartet transparent 3), taille 16×16 imposée
 (l'agrandissement est un attribut de placement), palette de 512 couleurs.
-Sprites composites (relatifs), rotation et miroirs d'affichage ne sont pas
-encore exposés dans l'éditeur.
+Les sprites relatifs ont leurs propres modes ([next-relative]) ; rotation,
+miroirs et agrandissement d'affichage ne sont pas exposés dans l'éditeur.
+
+### [next-relative] ZX Spectrum Next — sprites relatifs : ancre et relatifs (2026-12-04, ADR-058)
+
+Modes `hw-composite-8bit` et `hw-composite-4bit` de `spectrum-next` : un
+objet de 16×16 à 128×128 pixels (pas de 16) découpé en **tuiles 16×16**,
+une tuile par sprite matériel ; la première tuile est l'**ancre**, les
+suivantes des sprites **relatifs** (proposition
+`docs/requirements/proposition-composition-sprites.md`, § 2.6 et
+tranche 5). Les numéros de ligne renvoient à `sprites.vhd` (dépôt
+officiel, lien de [next-sprites]).
+
+| Point | Valeur retenue | Source | Confiance |
+|---|---|---|---|
+| Relatif | attr3 bit 6 (E) = 1 et attr4[7:6] = `01` ; tout autre sprite est une ancre | VHDL l. 756 ; wiki « {H,N6} must not equal {0,1} » | haute ; **validé par émulateur** |
+| Ancre courante | remise à zéro au début de chaque ligne (`anchor_vis <= '0'` en `S_START`), puis mémorisée (position, visibilité, H, offset, motif, type, et en unifié rotation, miroirs, agrandissement) pour chaque sprite non relatif, dans l'ordre 0 → 127 : un relatif suit **la dernière ancre qui le précède** ; placé avant toute ancre, il n'est pas affiché | VHDL l. 888–900, 924–948 | haute ; **validé par émulateur** (relatif en sprite 0 invisible) |
+| Décalages | X et Y du relatif = octets signés (extension de signe sur 9 bits), **−128 à 127** ; en unifié, multipliés par l'agrandissement de l'ancre (décalage de 1 à 3 bits) ; somme modulo 512 | VHDL l. 764–772 | haute ; **validé par émulateur** (−128 et +127 en X et en Y) |
+| Visibilité | visible = V de l'ancre ET V du relatif | VHDL l. 784 | haute ; **validé par émulateur** (ancre invisible) |
+| Format 4/8 bits | H de l'ancre pour tout le groupe ; N6 du relatif = attr4 bit 5 | VHDL l. 785–787, 930 | haute ; **validé par émulateur** |
+| Offset de palette, motif | attr2[7:4] du relatif, **plus** celui de l'ancre si PR (attr2 bit 0) = 1 ; motif du relatif, plus celui de l'ancre si PO (attr4 bit 0) = 1 ; l'éditeur exporte PR = PO = 0 (valeurs absolues) | VHDL l. 774 ; wiki | haute ; **validé par émulateur** (offsets 0 à 3 absolus) |
+| Groupe composite (T = 0) | l'ancre ne transmet ni rotation, ni miroirs, ni agrandissement (forcés à 0 dans l'état de l'ancre) ; chaque relatif garde les siens | VHDL l. 935–947 | haute ; **validé par émulateur** (ancre en miroir X, relatif non retourné) |
+| Groupe unifié (T = 1) | rotation : X et Y du décalage échangés ; X nié si rotation XOR miroir X de l'ancre, Y nié si miroir Y ; miroirs et rotation combinés par XOR ; agrandissement de l'ancre | VHDL l. 760–763, 781–787 | haute ; **validé par émulateur** pour le miroir X, le miroir Y et l'agrandissement ×2 (la rotation n'est pas vérifiée) |
+| Coût par ligne | 1 cycle par sprite examiné, puis 16 × agrandissement horizontal cycles par sprite affiché sur la ligne (horloge 28 MHz) : un relatif agrandi coûte comme un sprite agrandi ; une tuile occupe les 16 lignes de sa rangée seulement | VHDL l. 907–915 ; wiki « A minimum of 100 16×16 (at 1x scale) sprites… x2 x4 x8 sprites will take more cycles » | moyenne ; **non vérifié** en émulateur (CSpect ne semble pas modéliser le budget) ; l'éditeur n'exporte que des sprites non agrandis |
+
+Décision : `CompositionRule::NextRelative { four_bit, max_sprites: 128 }` ;
+l'image composée est en index de la palette des sprites (256 entrées) ; en
+4 bits chaque tuile a son offset (0 à 15) et ses pixels doivent rester dans
+la tranche `16·offset … 16·offset + 15`, entrées `16·k + 3` exclues
+(quartet transparent) ; 8 bits : offset 0, index brut, `$E3` transparent.
+La pile énumère les tuiles émises (ancre d'abord, une ancre par objet,
+tuiles distinctes, décalages dans −128…127 : 128 pixels de côté au plus) ;
+une case sans tuile n'est pas affichée (pixel signalé). Les exports écrivent
+des attributs non agrandis, sans miroir ni rotation.
+
+Vérification (2026-12-04) : `sprite-verify next-composite`, CSpect 4.5.1
+sous mono, deux programmes `.nex` produits par le générateur de `next-nex`
+avec des attributs choisis, écran ULA comparé à un modèle tiré de l'image
+composée (pas de l'encodeur) : **0 pixel différent**. 4 bits : groupe
+composite 32×32 aux offsets 0, 1, 2, 3 (attributs identiques au `.att`
+exporté), même groupe unifié avec le miroir X de l'ancre, puis agrandi ×2,
+groupe composite dont l'ancre a le miroir X (non transmis), relatifs à
+(−128, 0), (0, −128), (+127, 0), (0, +127), relatif en sprite 0 avant toute
+ancre (non affiché). 8 bits : groupe 48×32 dont une tuile vide est omise,
+même groupe unifié avec le miroir Y, ancre invisible et son relatif (non
+affichés). Non vérifié sur matériel.
+
+Non géré : rotation et miroirs d'affichage, agrandissement, PR et PO à 1,
+réordonnancement des sprites (priorité : le numéro le plus élevé devant,
+donc les relatifs devant leur ancre).
 
 ### [thomson-video] Thomson MO5, TO7, TO7/70, TO8 — sprites logiciels (jalon 4)
 
@@ -1990,7 +2039,7 @@ positions de la routine `sam_draw_masked` sont des colonnes d'octets
 
 L'outil `sprite-verify` (`cargo run -p sprite-verify -- <cible>`, cibles
 `spectrum`, `c64`, `c64-composite`, `cpc`, `cpcplus`, `msx1`, `msx1-composite`, `msx2`, `msx2-or`, `msx2-composite`, `msx2plus`, `turbor`, `sam`,
-`amiga`, `aga`, `amiga-sw`, `archimedes`, `atari`, `next`, `oric`, `thomson`, `vga` ou `all`) exécute les exports dans de vrais émulateurs et compare
+`amiga`, `aga`, `amiga-sw`, `archimedes`, `atari`, `next`, `next-composite`, `oric`, `thomson`, `vga` ou `all`) exécute les exports dans de vrais émulateurs et compare
 l'écran pixel par pixel (ou octet par octet) à un modèle indépendant de
 l'écran attendu. Chaque vérification contrôle aussi que les données
 exportées redonnent le dessin (« dessin ↔ données »). Fichiers, captures et
@@ -2030,6 +2079,7 @@ rapport : `target/verify/<cible>/`. Résultats du **2026-11-22** :
 | `sam-linear` + `sam_draw_masked` (`sam-asm`) | SimCoupe 1.2.15 | fichier `.sbt` (sjasmplus `OUTPUT`) chargé en `&8000` : CLUT, écran MODE 4 en page 4, sprite masqué 16×16 en trois positions (coin, milieu, bord droit) ; touche F7 (`SaveSSX`, XTest) : écran brut + CLUT | **0 octet différent** sur 24 576 + 16 octets |
 | `atari-planar` + `st_draw_masked` (`atari-asm`) | Hatari 2.4.1 (machine ST, TOS 1.02 fournie par l'utilisateur) | programme GEMDOS (vasm `-Ftos`) dans le dossier `AUTO` d'une disquette FAT12 de 720 Ko générée par l'outil (TOS 1.02 ne gère pas le disque dur émulé) ; résolution et palette par XBIOS, fond de bitplans, sprite 32×16 masqué en (0, 0), (37, 21), (270, 180) en basse résolution et (0, 0), (37, 21), (590, 180) en moyenne ; capture par la console `hconsole` (`screenshot`, 640×400) | **0 pixel différent** en basse et moyenne résolution (ST) ; **STE** (machine STE, TOS 2.06 fournie par l'utilisateur, palette à niveaux impairs, comparaison RVB à ± 4) : **0 pixel différent** |
 | `next-sprites` + exemple `next-nex` | CSpect 4.5.1 sous mono (`-w1 -zxnext -nodelay -sound -tv`) | `.nex` (sjasmplus `SAVENEX`) : palette différente de la palette par défaut (8 bits) ou placée à l'offset 2 (4 bits), deux motifs, quatre sprites dont un recouvrement et un à x = 272 (bit X8) ; activation de la fenêtre puis F5 (XTest), capture 640×512 | **0 pixel différent** sur l'écran ULA 256×192, en 8 et en 4 bits |
+| `next-sprites` + `next-nex`, sprites relatifs `hw-composite-4bit` et `hw-composite-8bit` (`sprite-verify next-composite`, 2026-12-04) | CSpect 4.5.1 sous mono (même lancement) | deux `.nex` : 4 bits, palette de 256 entrées réécrite (16 tranches distinctes), 21 sprites (groupe composite aux offsets 0 à 3, groupe unifié en miroir X, groupe unifié agrandi ×2, groupe composite à ancre en miroir X, décalages −128 et +127, relatif avant toute ancre) ; 8 bits, 12 sprites (tuile omise, groupe unifié en miroir Y, ancre invisible) ; modèle tiré de l'image composée, écarts comptés par groupe | **0 pixel différent** sur l'écran ULA dans les deux programmes ; règles « dernière ancre », plage −128…127, visibilité ET, miroir non transmis en composite **confirmées** |
 | `sam-linear` + `sam-asm`, MODE 1, 2 et 3 (jalon 5) | SimCoupe 1.2.15 | `.sbt` par mode (CLUT personnalisée, fond bitmap et attributs, sprite masqué en trois positions) ; F7 (`SaveSSX`, mémoire écran brute + CLUT) et F9 (`SavePNG`, écran rendu 512×384) | **0 octet différent** (mémoire) et **0 pixel différent** (rendu) dans les trois modes, après prise en compte de la permutation 1/2 du MODE 3 |
 | `amiga-aga-sprite` (16, 32, 64 px, attaché 64) | FS-UAE 3.0.3 (A1200, Kickstart 40.063 fournie par l'utilisateur) | bloc d'amorçage chargeant la suite de la disquette (`DoIO`, `CMD_READ`) ; Copper : `FMODE` $0/$4/$C, `BPLCON4` $0011, $0033, $0022, couleurs 24 bits par `BPLCON3` (banques 0 et 1, LOCT) ; structures telles qu'exportées et mots de contrôle réécrits ; capture dans Xephyr | **0 pixel différent** (comparaison RVB ± 3) dans les quatre cas |
 | `oric-hires` + routine 6502 (`oric-asm`) | Oricutron 1.2 (git `002279f`, copie privée de l'exécutable, ROM Atmos 1.1b issue du jar JOric de l'utilisateur ; rendu logiciel) | cassette `.tap` produite par vasm `vasm6502_oldstyle` (en-tête compris), chargée par `CLOAD""` automatique : écran HIRES, attributs d'encre et de papier variables en début de ligne, sprite 18×16 masqué en trois positions ; capture dans Xephyr | **0 pixel différent** (240×200) |
@@ -2121,7 +2171,8 @@ MODE 4 est implémenté depuis le jalon 3, MODE 1 à 3 depuis le jalon 5
 ### ZX Spectrum Next — confiance haute
 
 Les sprites matériels sont implémentés depuis le jalon 4 (voir
-[next-sprites]) ; ULA amélioré et Layer 2 restent prévus.
+[next-sprites]), les sprites relatifs depuis l'ADR-058 ([next-relative]) ;
+ULA amélioré et Layer 2 restent prévus.
 
 - 128 sprites 16×16 ; mémoire de motifs 16 Ko = 64 motifs 8 bits ou 128 motifs
   4 bits. **Correction** : « 64 ou 128 sprites simultanés » confond nombre de

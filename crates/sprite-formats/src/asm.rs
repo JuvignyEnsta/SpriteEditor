@@ -1702,15 +1702,32 @@ pub fn next_attributes(s: NextSprite, four_bit: bool, palette_offset: u8) -> [u8
 /// et `$5B`), attributs (port `$57`), sprites visibles (NextReg `$15`),
 /// puis boucle sans fin.
 pub fn next_example_nex(e: &NextExample<'_>) -> String {
+    let attrs: Vec<([u8; 5], String)> = e
+        .sprites
+        .iter()
+        .map(|s| {
+            (
+                next_attributes(*s, e.four_bit, e.palette_offset),
+                format!("({}, {}) motif {}", s.x, s.y, s.pattern),
+            )
+        })
+        .collect();
+    next_example_nex_attrs(e, &attrs)
+}
+
+/// Comme [`next_example_nex`], mais avec des attributs à 5 octets déjà
+/// encodés (un commentaire par sprite), écrits tels quels sur le port `$57`
+/// à partir du sprite 0 : sert aux groupes **ancre + relatifs** (ADR-058).
+/// `e.sprites` est ignoré ; au plus 51 sprites (255 octets, `otir`).
+pub fn next_example_nex_attrs(e: &NextExample<'_>, attributes: &[([u8; 5], String)]) -> String {
     let mut attrs = String::new();
-    for s in e.sprites {
-        let a = next_attributes(*s, e.four_bit, e.palette_offset);
+    for (a, comment) in attributes {
         attrs.push_str(&format!(
-            "        db ${:02X}, ${:02X}, ${:02X}, ${:02X}, ${:02X}   ; ({}, {}) motif {}\n",
-            a[0], a[1], a[2], a[3], a[4], s.x, s.y, s.pattern
+            "        db ${:02X}, ${:02X}, ${:02X}, ${:02X}, ${:02X}   ; {comment}\n",
+            a[0], a[1], a[2], a[3], a[4]
         ));
     }
-    let attr_len = e.sprites.len() * 5;
+    let attr_len = attributes.len() * 5;
     let first = if e.four_bit {
         e.palette_offset as usize * 16
     } else {

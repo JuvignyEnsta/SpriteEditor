@@ -705,6 +705,38 @@ pub enum CompositionRule {
         /// Plans au plus d'un groupe OU : 4.
         max_or: u8,
     },
+    /// ZX Spectrum Next : **sprites relatifs** (`sprite_core::LayerKind::
+    /// NextAnchor` puis `NextRelative`). L'image composée, de 16×16 à
+    /// 128×128 pixels par pas de 16, est découpée en tuiles de 16×16 ; chaque
+    /// tuile de la pile est un sprite matériel. La première est l'**ancre**
+    /// (sprite ordinaire), les suivantes des sprites **relatifs** (bits 7–6
+    /// de l'attribut 4 à `01`) dont les X et Y de 8 bits sont des décalages
+    /// **signés** par rapport à l'ancre (« signed offsets from the anchor's
+    /// X,Y coordinate », wiki.specnext.dev/Sprites ; VHDL `sprites.vhd`,
+    /// l. 760–773 : extension de signe sur 9 bits, −128 à 127). Le module
+    /// garde les caractéristiques de la **dernière ancre rencontrée** dans
+    /// l'ordre 0 → 127 (VHDL l. 924–948) : les relatifs suivent leur ancre.
+    ///
+    /// - `four_bit` : l'ancre décide du format de tout le groupe (bit H de
+    ///   l'attribut 4, recopié dans les relatifs, VHDL l. 785–786). En 4 bits,
+    ///   chaque tuile a son offset de palette : ses pixels doivent appartenir
+    ///   à la tranche `16·offset … 16·offset + 15` de la palette des sprites,
+    ///   et le quartet 3 (quartet bas de `$4B`) est transparent. En 8 bits,
+    ///   une seule palette de 256 entrées, offset 0, octet `$E3` transparent.
+    /// - type du groupe (bit T de l'ancre) : composite ou unifié ; en unifié,
+    ///   la rotation, les miroirs et l'agrandissement de l'ancre transforment
+    ///   aussi les décalages des relatifs (VHDL l. 760–786).
+    /// - coût : un sprite par tuile, `max_sprites` (128) au plus. Le temps de
+    ///   tracé d'une ligne est un budget de cycles à 28 MHz : 16 cycles par
+    ///   sprite non agrandi, `16 × agrandissement horizontal` sinon (VHDL
+    ///   l. 907–915), et au moins 100 sprites ×1 garantis par ligne (wiki).
+    NextRelative {
+        /// Groupe en 4 bits (motifs de 128 octets, offset par tuile) ; sinon
+        /// 8 bits.
+        four_bit: bool,
+        /// Sprites matériels : 128.
+        max_sprites: u8,
+    },
 }
 
 impl CompositionRule {
@@ -712,19 +744,22 @@ impl CompositionRule {
     pub fn max_layers(self) -> usize {
         match self {
             CompositionRule::C64MulticolorHires { max_sprites }
-            | CompositionRule::PriorityOverlay { max_sprites, .. } => usize::from(max_sprites),
+            | CompositionRule::PriorityOverlay { max_sprites, .. }
+            | CompositionRule::NextRelative { max_sprites, .. } => usize::from(max_sprites),
             CompositionRule::V9938Planes { per_line, .. } => usize::from(per_line),
         }
     }
 
     /// Nombre de sprites matériels du VDP, pour le coût d'un objet : 8 au C64,
     /// 32 sur le TMS9918A et le V9938 (sprite mode 2 : 32 plans, *MSX2
-    /// Technical Handbook*, ch. 4 § 5.3). Diffère de [`Self::max_layers`] sur
-    /// le V9938, où un objet n'a pas plus de plans que de sprites par ligne.
+    /// Technical Handbook*, ch. 4 § 5.3), 128 sur le Spectrum Next. Diffère
+    /// de [`Self::max_layers`] sur le V9938, où un objet n'a pas plus de plans
+    /// que de sprites par ligne.
     pub fn total_sprites(self) -> usize {
         match self {
             CompositionRule::C64MulticolorHires { max_sprites }
-            | CompositionRule::PriorityOverlay { max_sprites, .. } => usize::from(max_sprites),
+            | CompositionRule::PriorityOverlay { max_sprites, .. }
+            | CompositionRule::NextRelative { max_sprites, .. } => usize::from(max_sprites),
             CompositionRule::V9938Planes { .. } => 32,
         }
     }
@@ -733,13 +768,15 @@ impl CompositionRule {
     /// l'index est hors de la palette du mode et signalé par la validation
     /// des frames) : C64 `3 + 7` = 10, TMS9918A 32 ; V9938 15 (codes de
     /// couleur de la palette du VDP, répartis entre les plans par la
-    /// décomposition).
+    /// décomposition) ; Spectrum Next 255 (index de la palette des sprites,
+    /// répartis entre les tuiles selon leur position).
     ///
     /// ```
     /// use sprite_hardware::model::CompositionRule;
     /// assert_eq!(CompositionRule::C64MulticolorHires { max_sprites: 8 }.max_index(), 10);
     /// assert_eq!(CompositionRule::PriorityOverlay { max_sprites: 32, per_line: 4 }.max_index(), 32);
     /// assert_eq!(CompositionRule::V9938Planes { per_line: 8, max_or: 4 }.max_index(), 15);
+    /// assert_eq!(CompositionRule::NextRelative { four_bit: true, max_sprites: 128 }.max_index(), 255);
     /// ```
     pub fn max_index(self) -> sprite_core::Px {
         match self {
@@ -750,14 +787,25 @@ impl CompositionRule {
                 sprite_core::Px::from(max_sprites)
             }
             CompositionRule::V9938Planes { .. } => 15,
+            CompositionRule::NextRelative { .. } => 255,
         }
     }
 
     /// Vrai si les index de l'image composée désignent chacun **une** couche
     /// (C64, TMS9918A) ; faux pour le V9938, dont l'image est en codes de
-    /// couleur répartis entre les plans par la décomposition.
+    /// couleur répartis entre les plans par la décomposition, et pour le
+    /// Spectrum Next, dont les couches sont des tuiles (position dans
+    /// l'image).
     pub fn index_per_layer(self) -> bool {
-        !matches!(self, CompositionRule::V9938Planes { .. })
+        matches!(
+            self,
+            CompositionRule::C64MulticolorHires { .. } | CompositionRule::PriorityOverlay { .. }
+        )
+    }
+
+    /// Vrai pour les sprites relatifs du Spectrum Next (couches = tuiles).
+    pub fn is_tiled(self) -> bool {
+        matches!(self, CompositionRule::NextRelative { .. })
     }
 
     /// Vrai si la technique admet ce type de couche (une couche C64 dans un
@@ -770,16 +818,25 @@ impl CompositionRule {
             }
             CompositionRule::PriorityOverlay { .. } => matches!(kind, LayerKind::TmsPlane { .. }),
             CompositionRule::V9938Planes { .. } => matches!(kind, LayerKind::V9938Plane { .. }),
+            CompositionRule::NextRelative { .. } => {
+                matches!(
+                    kind,
+                    LayerKind::NextAnchor { .. } | LayerKind::NextRelative { .. }
+                )
+            }
         }
     }
 
     /// Sprites affichés au plus sur une ligne, si la technique le limite
     /// **au sein de l'objet composé** (TMS9918A : 4 ; V9938 : 8, autant que
     /// de plans admis) ; `None` sinon (VIC-II : 8 sprites par ligne, autant
-    /// que de couches possibles).
+    /// que de couches possibles ; Spectrum Next : 8 tuiles au plus sur une
+    /// ligne de l'objet, pour au moins 100 sprites ×1 par ligne).
     pub fn per_line(self) -> Option<usize> {
         match self {
-            CompositionRule::C64MulticolorHires { .. } => None,
+            CompositionRule::C64MulticolorHires { .. } | CompositionRule::NextRelative { .. } => {
+                None
+            }
             CompositionRule::PriorityOverlay { per_line, .. }
             | CompositionRule::V9938Planes { per_line, .. } => Some(usize::from(per_line)),
         }

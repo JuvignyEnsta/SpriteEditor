@@ -1687,9 +1687,6 @@ msgstr "Plano {slot} (O, código {code})"
 msgid "Plan {slot} (OU, code par ligne)"
 msgstr "Plano {slot} (O, código por línea)"
 
-msgid "couche « {w} » inconnue (attendu : mc ou hires1 à hires7 sur le C64, plan1 à plan32 sur le TMS9918A, sup1 à sup8, or1 à or4 ou or1=code à or4=code sur le V9938)"
-msgstr "capa «{w}» desconocida (se espera: mc o hires1 a hires7 en el C64, plan1 a plan32 en el TMS9918A, sup1 a sup8, or1 a or4 u or1=code a or4=code en el V9938)"
-
 msgid "{} plans : le VDP n'affiche que {per_line} sprites par ligne et tous les plans de l'objet couvrent les mêmes lignes"
 msgstr "{} planos: el VDP solo muestra {per_line} sprites por línea y todos los planos del objeto cubren las mismas líneas"
 
@@ -1758,3 +1755,102 @@ msgstr "Sprites hardware compuestos modo 2 (planos superpuestos o combinados por
 
 msgid "Image en codes de couleur (0 transparent, 1–15), répartie entre les plans ligne par ligne. Superposition : N plans = N couleurs par ligne, le plus petit numéro devant. OU (bit CC) : là où les plans se recouvrent, le VDP affiche le OU de leurs codes (codes 1, 2, 4, 8 : 15 couleurs avec 4 plans). Même position, même taille ; un objet de N plans occupe N des 8 sprites de chacune de ses lignes."
 msgstr "Imagen en códigos de color (0 transparente, 1–15), repartida entre los planos línea a línea. Superposición: N planos = N colores por línea, el número más bajo delante. O (bit CC): donde los planos se solapan, el VDP muestra el O de sus códigos (códigos 1, 2, 4, 8: 15 colores con 4 planos). Misma posición, mismo tamaño; un objeto de N planos ocupa N de los 8 sprites de cada una de sus líneas."
+
+msgid "Ancre ({col}, {row}), groupe unifié"
+msgstr "Ancla ({col}, {row}), grupo unificado"
+
+msgid "Ancre ({col}, {row})"
+msgstr "Ancla ({col}, {row})"
+
+msgid "Relatif ({col}, {row})"
+msgstr "Relativo ({col}, {row})"
+
+msgid "couche « {w} » inconnue (attendu : mc ou hires1 à hires7 sur le C64, plan1 à plan32 sur le TMS9918A, sup1 à sup8, or1 à or4 ou or1=code à or4=code sur le V9938, aC.L, uC.L ou rC.L, suivis de /offset, sur le Spectrum Next)"
+msgstr "capa «{w}» desconocida (se espera: mc o hires1 a hires7 en el C64, plan1 a plan32 en el TMS9918A, sup1 a sup8, or1 a or4 u or1=code a or4=code en el V9938, aC.L, uC.L o rC.L, seguidos de /offset, en el Spectrum Next)"
+
+msgid "{} tuiles pour {max_sprites} sprites matériels : chaque tuile est un sprite"
+msgstr "{} teselas para {max_sprites} sprites de hardware: cada tesela es un sprite"
+
+msgid "{anchors} ancres : un sprite composé n'a qu'une ancre, en tête de pile"
+msgstr "{anchors} anclas: un sprite compuesto solo tiene un ancla, en la cabeza de la pila"
+
+msgid "tuile ({col}, {row}) en double"
+msgstr "tesela ({col}, {row}) duplicada"
+
+msgid "tuile ({col}, {row}) : offset de palette {offset} hors de 0 à 15"
+msgstr "tesela ({col}, {row}): offset de paleta {offset} fuera de 0 a 15"
+
+msgid "tuile ({col}, {row}) : offset de palette {offset} en 8 bits"
+msgstr "tesela ({col}, {row}): offset de paleta {offset} en 8 bits"
+
+msgid "tuile ({col}, {row}) : décalage ({dx}, {dy}) par rapport à l'ancre hors de −128…127 (X et Y signés de 8 bits)"
+msgstr "tesela ({col}, {row}): desplazamiento ({dx}, {dy}) respecto al ancla fuera de −128…127 (X e Y con signo de 8 bits)"
+
+msgid "tuile ({c}, {r}) hors de l'image {}×{}"
+msgstr "tesela ({c}, {r}) fuera de la imagen de {}×{}"
+
+msgid "ligne {} : {count} pixel(s) dans une case sans tuile ; premier : pixel {} (index {index}, case ({col}, {row})) — une tuile omise n'est pas affichée"
+msgstr "línea {}: {count} píxel(es) en una casilla sin tesela; primero: píxel {} (índice {index}, casilla ({col}, {row})) — una tesela omitida no se muestra"
+
+msgid "ligne {} : {count} pixel(s) hors de la tranche de 16 couleurs de leur tuile ; premier : pixel {} (index {index}, tuile ({col}, {row}) d'offset {offset} : entrées {} à {}) — une tuile 4 bits n'a que 15 couleurs + transparent"
+msgstr "línea {}: {count} píxel(es) fuera del tramo de 16 colores de su tesela; primero: píxel {} (índice {index}, tesela ({col}, {row}) de offset {offset}: entradas {} a {}) — una tesela de 4 bits solo tiene 15 colores + transparente"
+
+msgid "ligne {} : {count} pixel(s) d'index de quartet bas 3 ; premier : pixel {} (index {index}) — le quartet 3 est transparent dans un motif 4 bits"
+msgstr "línea {}: {count} píxel(es) con un índice de nibble bajo 3; primero: píxel {} (índice {index}) — el nibble 3 es transparente en un patrón de 4 bits"
+
+msgid "{slice} pixel(s) ramenés dans la tranche de 16 couleurs de leur tuile (couleur affichée par le circuit)"
+msgstr "{slice} píxel(es) devueltos al tramo de 16 colores de su tesela (color mostrado por el circuito)"
+
+msgid "{lost} pixel(s) non affichés par le circuit (quartet 3, case sans tuile) rendus transparents"
+msgstr "{lost} píxel(es) no mostrados por el circuito (nibble 3, casilla sin tesela) vueltos transparentes"
+
+msgid "réduire l'image ou omettre les tuiles vides"
+msgstr "reducir la imagen u omitir las teselas vacías"
+
+msgid "la première tuile de la pile doit être l'ancre : les relatifs suivent la dernière ancre rencontrée"
+msgstr "la primera tesela de la pila debe ser el ancla: los relativos siguen a la última ancla encontrada"
+
+msgid "recréer les tuiles dans le dialogue « Couches… »"
+msgstr "volver a crear las teselas en el diálogo «Capas…»"
+
+msgid "choisir un offset de 0 à 15"
+msgstr "elegir un offset de 0 a 15"
+
+msgid "en 8 bits, garder l'offset 0 (une seule palette de 256 couleurs)"
+msgstr "en 8 bits, mantener el offset 0 (una sola paleta de 256 colores)"
+
+msgid "choisir une ancre plus proche, ou réduire l'image (128 pixels de côté au plus)"
+msgstr "elegir un ancla más cercana, o reducir la imagen (128 píxeles de lado como máximo)"
+
+msgid "rajouter la tuile (dialogue « Couches… », sans omettre les tuiles vides), effacer ces pixels, ou réparer (pixels rendus transparents)"
+msgstr "volver a añadir la tesela (diálogo «Capas…», sin omitir las teselas vacías), borrar estos píxeles, o reparar (píxeles vueltos transparentes)"
+
+msgid "repeindre avec une couleur de la tranche de la tuile, changer l'offset de la tuile (dialogue « Couches… », « Déduire les offsets »), ou réparer (couleur que le circuit affiche)"
+msgstr "repintar con un color del tramo de la tesela, cambiar el offset de la tesela (diálogo «Capas…», «Deducir los offsets»), o reparar (color que muestra el circuito)"
+
+msgid "choisir une autre entrée de la tranche (les entrées 16·k + 3 sont transparentes), ou réparer (pixels rendus transparents)"
+msgstr "elegir otra entrada del tramo (las entradas 16·k + 3 son transparentes), o reparar (píxeles vueltos transparentes)"
+
+msgid "sprites relatifs 4 bits : couleurs réduites à la tranche 0 (16 entrées) ; offsets de palette par tuile à choisir ensuite (dialogue « Couches… »)"
+msgstr "sprites relativos de 4 bits: colores reducidos al tramo 0 (16 entradas); offsets de paleta por tesela que elegir después (diálogo «Capas…»)"
+
+msgid "conversion sans perte : chaque sprite devient une ancre seule (tranche de palette 0)"
+msgstr "conversión sin pérdida: cada sprite se convierte en un ancla sola (tramo de paleta 0)"
+
+msgid "conversion sans perte : sprites d'une seule tuile 16×16"
+msgstr "conversión sin pérdida: sprites de una sola tesela de 16×16"
+
+msgid "128 sprites (une tuile 16×16 par sprite) ; au moins 100 sprites non agrandis par ligne, une tuile comptant sur les 16 lignes de sa rangée ; le sprite 127 est devant par défaut."
+msgstr "128 sprites (una tesela de 16×16 por sprite); al menos 100 sprites sin ampliar por línea, contando una tesela en las 16 líneas de su fila; el sprite 127 queda delante por defecto."
+
+msgid "Sprites relatifs 8 bits (ancre + relatifs, 256 couleurs parmi 512)"
+msgstr "Sprites relativos de 8 bits (ancla + relativos, 256 colores de 512)"
+
+msgid "Image de 16×16 à 128×128 (pas de 16) découpée en tuiles 16×16 : la première tuile de la pile est l'ancre, les suivantes des sprites relatifs (décalages signés de 8 bits). Un octet par pixel, index transparent $E3, une seule palette de 256 couleurs. Type composite ou unifié (rotation, miroirs et agrandissement de l'ancre appliqués au groupe)."
+msgstr "Imagen de 16×16 a 128×128 (pasos de 16) dividida en teselas de 16×16: la primera tesela de la pila es el ancla, las siguientes sprites relativos (desplazamientos con signo de 8 bits). Un byte por píxel, índice transparente $E3, una sola paleta de 256 colores. Tipo compuesto o unificado (rotación, espejos y ampliación del ancla aplicados al grupo)."
+
+msgid "Sprites relatifs 4 bits (ancre + relatifs, 16 couleurs par tuile)"
+msgstr "Sprites relativos de 4 bits (ancla + relativos, 16 colores por tesela)"
+
+msgid "Image en index de la palette des sprites (256 entrées, 16 tranches de 16) découpée en tuiles 16×16 ; chaque tuile a son offset de palette et n'emploie que sa tranche (15 couleurs + transparent : le quartet 3 est transparent). Index transparent 3. Ancre puis relatifs, type composite ou unifié."
+msgstr "Imagen en índices de la paleta de sprites (256 entradas, 16 tramos de 16) dividida en teselas de 16×16; cada tesela tiene su offset de paleta y solo usa su tramo (15 colores + transparente: el nibble 3 es transparente). Índice transparente 3. Ancla y luego relativos, tipo compuesto o unificado."

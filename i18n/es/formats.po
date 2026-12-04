@@ -3524,17 +3524,11 @@ msgstr "falcon_draw.s: falcon_draw_masked (256 colores: a0 = datos, a1 = pantall
 msgid "ZX Spectrum Next : motifs de sprites (8 ou 4 bits) et palette 9 bits"
 msgstr "ZX Spectrum Next: patrones de sprites (8 o 4 bits) y paleta de 9 bits"
 
-msgid "Fichier .spr : motifs concaténés, une frame par motif ; 8 bits : 256 octets (un index par pixel, $E3 transparent) ; 4 bits : 128 octets (quartet fort = pixel de gauche, 3 transparent). À envoyer sur le port $5B après avoir écrit le numéro du premier motif sur le port $303B. Fichier .nxp : deux octets par entrée (RRRGGGBB puis 0000000B) à écrire dans NextReg $44 après $43 = %00100000 et $40 = première entrée (offset × 16 pour un sprite 4 bits). Vérifié dans CSpect 4.5.1 (8 et 4 bits, offset de palette, X8, priorité)."
-msgstr "Archivo .spr: patrones concatenados, un fotograma por patrón; 8 bits: 256 bytes (un índice por píxel, $E3 transparente); 4 bits: 128 bytes (cuarteto alto = píxel izquierdo, 3 transparente). Se envían al puerto $5B tras escribir el número del primer patrón en el puerto $303B. Archivo .nxp: dos bytes por entrada (RRRGGGBB y luego 0000000B) que escribir en NextReg $44 tras $43 = %00100000 y $40 = primera entrada (offset × 16 para un sprite de 4 bits). Verificado en CSpect 4.5.1 (8 y 4 bits, offset de paleta, X8, prioridad)."
-
 msgid ", à placer à l'entrée offset × 16"
 msgstr ", que colocar en la entrada offset × 16"
 
 msgid "ZX Spectrum Next : programme d'exemple .nex (sjasmplus) affichant les sprites"
 msgstr "ZX Spectrum Next: programa de ejemplo .nex (sjasmplus) que muestra los sprites"
-
-msgid "exemple.asm (sjasmplus --zxnext exemple.asm → exemple.nex, programme en $8000) : bordure et écran ULA noirs, palette des sprites (NextReg $43/$40/$44), transparence $4B = $E3, motifs (ports $303B, $5B), attributs à 5 octets (port $57 : X, Y, offset de palette + X8, visible + motif, 4 bits/N6/Y8), NextReg $15 = 1 ; affiche jusqu'à 12 frames côte à côte (le sprite de numéro le plus élevé est devant). Données de l'export next-sprites. Vérifié dans CSpect 4.5.1."
-msgstr "exemple.asm (sjasmplus --zxnext exemple.asm → exemple.nex, programa en $8000): borde y pantalla ULA negros, paleta de los sprites (NextReg $43/$40/$44), transparencia $4B = $E3, patrones (puertos $303B, $5B), atributos de 5 bytes (puerto $57: X, Y, offset de paleta + X8, visible + patrón, 4 bits/N6/Y8), NextReg $15 = 1; muestra hasta 12 fotogramas uno al lado de otro (el sprite de número más alto queda delante). Datos de la exportación next-sprites. Verificado en CSpect 4.5.1."
 
 msgid "Atari ST/STE : bitplans entrelacés + masque, palette"
 msgstr "Atari ST/STE: planos de bits entrelazados + máscara, paleta"
@@ -4502,3 +4496,57 @@ msgstr "O con códigos elegidos línea a línea (plano base CC = 0, planos sigui
 
 msgid "frame hors de l'export"
 msgstr "frame fuera de la exportación"
+
+msgid "plus de {capacity} motifs {} bits : la mémoire de motifs (16 Ko) est pleine ({})"
+msgstr "más de {capacity} patrones de {} bits: la memoria de patrones (16 KB) está llena ({})"
+
+msgid "Sprites relatifs ({} bits) : chaque frame est découpée en tuiles 16×16 ; une tuile = un motif de {len} octets et un sprite matériel. Fichier .att : pour chaque frame, 5 octets par tuile, l'ancre d'abord (X, Y = position de sa tuile dans l'image : ajouter la position du coin supérieur gauche, bits X8/Y8 compris), puis les relatifs (X, Y = décalages signés par rapport à l'ancre). À écrire sur le port $57 à partir du numéro de sprite choisi (port $303B) : les relatifs doivent suivre leur ancre."
+msgstr "Sprites relativos ({} bits): cada fotograma se divide en teselas de 16×16; una tesela = un patrón de {len} bytes y un sprite de hardware. Archivo .att: para cada fotograma, 5 bytes por tesela, primero el ancla (X, Y = posición de su tesela en la imagen: sumar la posición de la esquina superior izquierda, incluidos los bits X8/Y8), luego los relativos (X, Y = desplazamientos con signo respecto al ancla). Se escriben en el puerto $57 desde el número de sprite elegido (puerto $303B): los relativos deben seguir a su ancla."
+
+msgid "  frame #{i:<3} {:<32} motifs {first} à {}, attributs : décalage {offset:>5} (0x{offset:04X}) dans .att, {n} octets ({} tuile(s))"
+msgstr "  fotograma #{i:<3} {:<32} patrones {first} a {}, atributos: desplazamiento {offset:>5} (0x{offset:04X}) en .att, {n} bytes ({} tesela(s))"
+
+msgid "sprite « {} » ({}×{}) : {} tuile(s) = {} sprite(s) matériel(s) consécutifs ; groupe {} (bit T = {})."
+msgstr "sprite «{}» ({}×{}): {} tesela(s) = {} sprite(s) de hardware consecutivos; grupo {} (bit T = {})."
+
+msgid "  tuile {r} → sprite n+{r} : {} ; pixels ({}, {}) ; décalage ({dx}, {dy}) ; offset de palette {o} (entrées {} à {})"
+msgstr "  tesela {r} → sprite n+{r}: {}; píxeles ({}, {}); desplazamiento ({dx}, {dy}); offset de paleta {o} (entradas {} a {})"
+
+msgid "  tuile {r} → sprite n+{r} : {} ; pixels ({}, {}) ; décalage ({dx}, {dy})"
+msgstr "  tesela {r} → sprite n+{r}: {}; píxeles ({}, {}); desplazamiento ({dx}, {dy})"
+
+msgid "Palette (premier sprite) : .nxp, {} entrées × 2 octets, à écrire à partir de l'entrée 0{}."
+msgstr "Paleta (primer sprite): .nxp, {} entradas × 2 bytes, que escribir desde la entrada 0{}."
+
+msgid "ancre de {} en ({x}, {y})"
+msgstr "ancla de {} en ({x}, {y})"
+
+msgid "relatif {i}"
+msgstr "relativo {i}"
+
+msgid "aucune frame ne tient dans l'écran de l'exemple (51 sprites au plus)"
+msgstr "ningún fotograma cabe en la pantalla del ejemplo (51 sprites como máximo)"
+
+msgid "exemple.asm : {} frame(s) affichée(s) ({} sprite(s) : ancres et relatifs), palette à l'entrée 0."
+msgstr "exemple.asm: {} fotograma(s) mostrado(s) ({} sprite(s): anclas y relativos), paleta en la entrada 0."
+
+msgid "sprite « {} » : tuile du Spectrum Next dans un export BASIC"
+msgstr "sprite «{}»: tesela del Spectrum Next en una exportación BASIC"
+
+msgid "sprite « {} » : sprite composé de {} tuiles ; l'export BASIC des sprites composés n'est pas encore disponible (tranche 6 de la proposition) : utiliser next-sprites, qui produit un motif par tuile et les attributs de l'ancre et des relatifs"
+msgstr "sprite «{}»: sprite compuesto de {} teselas; la exportación BASIC de los sprites compuestos aún no está disponible (etapa 6 de la propuesta): usar next-sprites, que produce un patrón por tesela y los atributos del ancla y de los relativos"
+
+msgid "Fichier .spr : motifs concaténés, une frame par motif ; 8 bits : 256 octets (un index par pixel, $E3 transparent) ; 4 bits : 128 octets (quartet fort = pixel de gauche, 3 transparent). À envoyer sur le port $5B après avoir écrit le numéro du premier motif sur le port $303B. Fichier .nxp : deux octets par entrée (RRRGGGBB puis 0000000B) à écrire dans NextReg $44 après $43 = %00100000 et $40 = première entrée (offset × 16 pour un sprite 4 bits). Vérifié dans CSpect 4.5.1 (8 et 4 bits, offset de palette, X8, priorité). Sprites relatifs (hw-composite-8bit, hw-composite-4bit) : un motif par tuile (ancre d'abord), et un fichier .att de 5 octets par tuile : ancre (X, Y de sa tuile, offset de palette, bit T du groupe) puis relatifs (décalages signés, attr3 bit 6 = 1, attr4 = 01 N6 …, PR = PO = 0). Vérifié dans CSpect 4.5.1 (offsets par tuile, groupe unifié avec miroir et agrandissement de l'ancre, tuile omise)."
+msgstr "Archivo .spr: patrones concatenados, un fotograma por patrón; 8 bits: 256 bytes (un índice por píxel, $E3 transparente); 4 bits: 128 bytes (cuarteto alto = píxel izquierdo, 3 transparente). Se envían al puerto $5B tras escribir el número del primer patrón en el puerto $303B. Archivo .nxp: dos bytes por entrada (RRRGGGBB y luego 0000000B) que escribir en NextReg $44 tras $43 = %00100000 y $40 = primera entrada (offset × 16 para un sprite de 4 bits). Verificado en CSpect 4.5.1 (8 y 4 bits, offset de paleta, X8, prioridad). Sprites relativos (hw-composite-8bit, hw-composite-4bit): un patrón por tesela (primero el ancla), y un archivo .att de 5 bytes por tesela: ancla (X, Y de su tesela, offset de paleta, bit T del grupo) y luego relativos (desplazamientos con signo, attr3 bit 6 = 1, attr4 = 01 N6 …, PR = PO = 0). Verificado en CSpect 4.5.1 (offsets por tesela, grupo unificado con espejo y ampliación del ancla, tesela omitida)."
+
+msgid "exemple.asm (sjasmplus --zxnext exemple.asm → exemple.nex, programme en $8000) : bordure et écran ULA noirs, palette des sprites (NextReg $43/$40/$44), transparence $4B = $E3, motifs (ports $303B, $5B), attributs à 5 octets (port $57 : X, Y, offset de palette + X8, visible + motif, 4 bits/N6/Y8), NextReg $15 = 1 ; affiche jusqu'à 12 frames côte à côte (le sprite de numéro le plus élevé est devant). Sprites relatifs : chaque frame est un groupe ancre + relatifs, placé de gauche à droite (51 sprites au plus). Données de l'export next-sprites. Vérifié dans CSpect 4.5.1."
+msgstr "exemple.asm (sjasmplus --zxnext exemple.asm → exemple.nex, programa en $8000): borde y pantalla ULA negros, paleta de los sprites (NextReg $43/$40/$44), transparencia $4B = $E3, patrones (puertos $303B, $5B), atributos de 5 bytes (puerto $57: X, Y, offset de paleta + X8, visible + patrón, 4 bits/N6/Y8), NextReg $15 = 1; muestra hasta 12 fotogramas uno al lado de otro (el sprite de número más alto queda delante). Sprites relativos: cada fotograma es un grupo ancla + relativos, colocado de izquierda a derecha (51 sprites como máximo). Datos de la exportación next-sprites. Verificado en CSpect 4.5.1."
+
+msgid "unifié : rotation, miroirs et agrandissement de l'ancre appliqués à tout le groupe"
+msgstr "unificado: rotación, espejos y ampliación del ancla aplicados a todo el grupo"
+
+msgid "composite : chaque tuile garde ses propres rotation, miroirs et agrandissement"
+msgstr "compuesto: cada tesela conserva su propia rotación, espejos y ampliación"
+
+msgid " (16 tranches de 16 : la tuile d'offset k emploie les entrées 16·k à 16·k + 15)"
+msgstr " (16 tramos de 16: la tesela de offset k usa las entradas 16·k a 16·k + 15)"

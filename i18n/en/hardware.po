@@ -1687,9 +1687,6 @@ msgstr "Plane {slot} (OR, code {code})"
 msgid "Plan {slot} (OU, code par ligne)"
 msgstr "Plane {slot} (OR, code per line)"
 
-msgid "couche « {w} » inconnue (attendu : mc ou hires1 à hires7 sur le C64, plan1 à plan32 sur le TMS9918A, sup1 à sup8, or1 à or4 ou or1=code à or4=code sur le V9938)"
-msgstr "unknown layer “{w}” (expected: mc or hires1 to hires7 on the C64, plan1 to plan32 on the TMS9918A, sup1 to sup8, or1 to or4 or or1=code to or4=code on the V9938)"
-
 msgid "{} plans : le VDP n'affiche que {per_line} sprites par ligne et tous les plans de l'objet couvrent les mêmes lignes"
 msgstr "{} planes: the VDP only displays {per_line} sprites per line and all the planes of the object cover the same lines"
 
@@ -1758,3 +1755,102 @@ msgstr "Composite mode 2 hardware sprites (planes overlaid or combined by OR)"
 
 msgid "Image en codes de couleur (0 transparent, 1–15), répartie entre les plans ligne par ligne. Superposition : N plans = N couleurs par ligne, le plus petit numéro devant. OU (bit CC) : là où les plans se recouvrent, le VDP affiche le OU de leurs codes (codes 1, 2, 4, 8 : 15 couleurs avec 4 plans). Même position, même taille ; un objet de N plans occupe N des 8 sprites de chacune de ses lignes."
 msgstr "Image in color codes (0 transparent, 1–15), distributed among the planes line by line. Overlay: N planes = N colors per line, the lowest number in front. OR (CC bit): where the planes overlap, the VDP shows the OR of their codes (codes 1, 2, 4, 8: 15 colors with 4 planes). Same position, same size; an object of N planes uses N of the 8 sprites of each of its lines."
+
+msgid "Ancre ({col}, {row}), groupe unifié"
+msgstr "Anchor ({col}, {row}), unified group"
+
+msgid "Ancre ({col}, {row})"
+msgstr "Anchor ({col}, {row})"
+
+msgid "Relatif ({col}, {row})"
+msgstr "Relative ({col}, {row})"
+
+msgid "couche « {w} » inconnue (attendu : mc ou hires1 à hires7 sur le C64, plan1 à plan32 sur le TMS9918A, sup1 à sup8, or1 à or4 ou or1=code à or4=code sur le V9938, aC.L, uC.L ou rC.L, suivis de /offset, sur le Spectrum Next)"
+msgstr "unknown layer “{w}” (expected: mc or hires1 to hires7 on the C64, plan1 to plan32 on the TMS9918A, sup1 to sup8, or1 to or4 or or1=code to or4=code on the V9938, aC.L, uC.L or rC.L, followed by /offset, on the Spectrum Next)"
+
+msgid "{} tuiles pour {max_sprites} sprites matériels : chaque tuile est un sprite"
+msgstr "{} tiles for {max_sprites} hardware sprites: each tile is a sprite"
+
+msgid "{anchors} ancres : un sprite composé n'a qu'une ancre, en tête de pile"
+msgstr "{anchors} anchors: a composite sprite has only one anchor, at the top of the stack"
+
+msgid "tuile ({col}, {row}) en double"
+msgstr "tile ({col}, {row}) duplicated"
+
+msgid "tuile ({col}, {row}) : offset de palette {offset} hors de 0 à 15"
+msgstr "tile ({col}, {row}): palette offset {offset} outside 0 to 15"
+
+msgid "tuile ({col}, {row}) : offset de palette {offset} en 8 bits"
+msgstr "tile ({col}, {row}): palette offset {offset} in 8 bits"
+
+msgid "tuile ({col}, {row}) : décalage ({dx}, {dy}) par rapport à l'ancre hors de −128…127 (X et Y signés de 8 bits)"
+msgstr "tile ({col}, {row}): offset ({dx}, {dy}) from the anchor outside −128…127 (signed 8-bit X and Y)"
+
+msgid "tuile ({c}, {r}) hors de l'image {}×{}"
+msgstr "tile ({c}, {r}) outside the {}×{} image"
+
+msgid "ligne {} : {count} pixel(s) dans une case sans tuile ; premier : pixel {} (index {index}, case ({col}, {row})) — une tuile omise n'est pas affichée"
+msgstr "line {}: {count} pixel(s) in a cell without a tile; first: pixel {} (index {index}, cell ({col}, {row})) — an omitted tile is not shown"
+
+msgid "ligne {} : {count} pixel(s) hors de la tranche de 16 couleurs de leur tuile ; premier : pixel {} (index {index}, tuile ({col}, {row}) d'offset {offset} : entrées {} à {}) — une tuile 4 bits n'a que 15 couleurs + transparent"
+msgstr "line {}: {count} pixel(s) outside the 16-colour slice of their tile; first: pixel {} (index {index}, tile ({col}, {row}) with offset {offset}: entries {} to {}) — a 4-bit tile has only 15 colours + transparent"
+
+msgid "ligne {} : {count} pixel(s) d'index de quartet bas 3 ; premier : pixel {} (index {index}) — le quartet 3 est transparent dans un motif 4 bits"
+msgstr "line {}: {count} pixel(s) with an index whose low nibble is 3; first: pixel {} (index {index}) — nibble 3 is transparent in a 4-bit pattern"
+
+msgid "{slice} pixel(s) ramenés dans la tranche de 16 couleurs de leur tuile (couleur affichée par le circuit)"
+msgstr "{slice} pixel(s) brought back into the 16-colour slice of their tile (colour shown by the chip)"
+
+msgid "{lost} pixel(s) non affichés par le circuit (quartet 3, case sans tuile) rendus transparents"
+msgstr "{lost} pixel(s) not shown by the chip (nibble 3, cell without a tile) made transparent"
+
+msgid "réduire l'image ou omettre les tuiles vides"
+msgstr "shrink the image or omit the empty tiles"
+
+msgid "la première tuile de la pile doit être l'ancre : les relatifs suivent la dernière ancre rencontrée"
+msgstr "the first tile of the stack must be the anchor: relatives follow the last anchor met"
+
+msgid "recréer les tuiles dans le dialogue « Couches… »"
+msgstr "recreate the tiles in the “Layers…” dialog"
+
+msgid "choisir un offset de 0 à 15"
+msgstr "choose an offset from 0 to 15"
+
+msgid "en 8 bits, garder l'offset 0 (une seule palette de 256 couleurs)"
+msgstr "in 8 bits, keep offset 0 (a single 256-colour palette)"
+
+msgid "choisir une ancre plus proche, ou réduire l'image (128 pixels de côté au plus)"
+msgstr "choose a closer anchor, or shrink the image (at most 128 pixels per side)"
+
+msgid "rajouter la tuile (dialogue « Couches… », sans omettre les tuiles vides), effacer ces pixels, ou réparer (pixels rendus transparents)"
+msgstr "add the tile back (“Layers…” dialog, without omitting empty tiles), erase these pixels, or repair (pixels made transparent)"
+
+msgid "repeindre avec une couleur de la tranche de la tuile, changer l'offset de la tuile (dialogue « Couches… », « Déduire les offsets »), ou réparer (couleur que le circuit affiche)"
+msgstr "repaint with a colour from the tile's slice, change the tile's offset (“Layers…” dialog, “Infer offsets”), or repair (colour the chip shows)"
+
+msgid "choisir une autre entrée de la tranche (les entrées 16·k + 3 sont transparentes), ou réparer (pixels rendus transparents)"
+msgstr "choose another entry of the slice (entries 16·k + 3 are transparent), or repair (pixels made transparent)"
+
+msgid "sprites relatifs 4 bits : couleurs réduites à la tranche 0 (16 entrées) ; offsets de palette par tuile à choisir ensuite (dialogue « Couches… »)"
+msgstr "4-bit relative sprites: colours reduced to slice 0 (16 entries); per-tile palette offsets to be chosen afterwards (“Layers…” dialog)"
+
+msgid "conversion sans perte : chaque sprite devient une ancre seule (tranche de palette 0)"
+msgstr "lossless conversion: each sprite becomes a lone anchor (palette slice 0)"
+
+msgid "conversion sans perte : sprites d'une seule tuile 16×16"
+msgstr "lossless conversion: sprites of a single 16×16 tile"
+
+msgid "128 sprites (une tuile 16×16 par sprite) ; au moins 100 sprites non agrandis par ligne, une tuile comptant sur les 16 lignes de sa rangée ; le sprite 127 est devant par défaut."
+msgstr "128 sprites (one 16×16 tile per sprite); at least 100 unmagnified sprites per line, a tile counting on the 16 lines of its row; sprite 127 is in front by default."
+
+msgid "Sprites relatifs 8 bits (ancre + relatifs, 256 couleurs parmi 512)"
+msgstr "8-bit relative sprites (anchor + relatives, 256 colours out of 512)"
+
+msgid "Image de 16×16 à 128×128 (pas de 16) découpée en tuiles 16×16 : la première tuile de la pile est l'ancre, les suivantes des sprites relatifs (décalages signés de 8 bits). Un octet par pixel, index transparent $E3, une seule palette de 256 couleurs. Type composite ou unifié (rotation, miroirs et agrandissement de l'ancre appliqués au groupe)."
+msgstr "Image from 16×16 to 128×128 (steps of 16) cut into 16×16 tiles: the first tile of the stack is the anchor, the next ones relative sprites (signed 8-bit offsets). One byte per pixel, transparent index $E3, a single 256-colour palette. Composite or unified type (rotation, mirroring and magnification of the anchor applied to the group)."
+
+msgid "Sprites relatifs 4 bits (ancre + relatifs, 16 couleurs par tuile)"
+msgstr "4-bit relative sprites (anchor + relatives, 16 colours per tile)"
+
+msgid "Image en index de la palette des sprites (256 entrées, 16 tranches de 16) découpée en tuiles 16×16 ; chaque tuile a son offset de palette et n'emploie que sa tranche (15 couleurs + transparent : le quartet 3 est transparent). Index transparent 3. Ancre puis relatifs, type composite ou unifié."
+msgstr "Image in indices of the sprite palette (256 entries, 16 slices of 16) cut into 16×16 tiles; each tile has its palette offset and uses only its slice (15 colours + transparent: nibble 3 is transparent). Transparent index 3. Anchor then relatives, composite or unified type."

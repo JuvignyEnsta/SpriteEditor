@@ -140,9 +140,50 @@
 //!
 //! Propriété (testée) : pour toute frame sans problème, [`hardware_indices`]
 //! redonne exactement l'image composée, pour les trois techniques.
+//!
+//! ## ZX Spectrum Next, sprites relatifs ([`CompositionRule::NextRelative`])
+//!
+//! Références : wiki.specnext.dev/Sprites (*Relative Sprites*, *Composite
+//! Sprites*, *Unified Sprites*) ; VHDL du cœur `sprites.vhd` (l. 756–804 :
+//! attributs d'un sprite relatif ; l. 900–948 : mémorisation de l'ancre ;
+//! l. 907–915 : temps de tracé) ; clé `next-sprites` de
+//! `docs/hardware/verification.md` (ADR-058). L'image mesure de 16×16 à
+//! 128×128 pixels par pas de 16 ; ses pixels sont des **index de la palette
+//! des sprites** (256 entrées). Elle est découpée en tuiles de 16×16 ; chaque
+//! couche de la pile est une tuile (colonne, ligne) et devient un sprite
+//! matériel. La première couche est l'**ancre** (sprite ordinaire), les
+//! suivantes des sprites **relatifs**, rangés juste après elle dans la table
+//! des attributs : le module ne retient que la **dernière ancre rencontrée**
+//! dans l'ordre 0 → 127. Un relatif est placé en `ancre + (16·Δcol,
+//! 16·Δligne)` ; ses X et Y de 8 bits sont signés (−128 à 127) : avec une
+//! image d'au plus 128 pixels de côté, les décalages restent dans −112…112.
+//! Les tuiles ne se recouvrent jamais : l'ordre de la pile ne change pas
+//! l'image, seulement le choix de l'ancre.
+//!
+//! Règles de décomposition :
+//!
+//! 1. un pixel va dans la tuile qui le contient ; une case de la grille
+//!    absente de la pile (tuile omise) ne peut avoir que des pixels
+//!    transparents, sinon `compose.next-no-tile` ;
+//! 2. **8 bits** : le motif reçoit l'index tel quel (octet `$E3`
+//!    transparent, registre `$4B` par défaut), offset de palette 0 ;
+//! 3. **4 bits** : la tuile d'offset `o` affiche l'entrée `16·o + q` pour un
+//!    quartet `q` du motif, et le quartet 3 (quartet bas de `$4B`) est
+//!    transparent (VHDL l. 963–971) : un pixel d'index `v` ≠ 3 doit vérifier
+//!    `v / 16 = o` (sinon `compose.next-slice` : la tuile emploierait plus de
+//!    16 couleurs) et `v mod 16 ≠ 3` (sinon `compose.next-nibble` : le pixel
+//!    serait transparent). Une tuile a donc 15 couleurs + transparent ; avec
+//!    des offsets différents, un méta-sprite 32×32 en emploie jusqu'à 60.
+//!
+//! Choix « au mieux » (aperçu matériel et réparation) : le circuit affiche
+//! `16·o + (v mod 16)` pour un pixel hors de sa tranche, rien pour un quartet
+//! 3 ou une tuile omise.
+//!
+//! Propriété (testée) : pour toute frame sans problème, [`hardware_indices`]
+//! redonne exactement l'image composée.
 
 use crate::model::{CompositionRule, ModeProfile};
-use crate::profiles::{c64, msx1, msx2};
+use crate::profiles::{c64, msx1, msx2, next};
 use crate::repair::RepairOutcome;
 use crate::validate::{Diagnostic, Location, Severity, diag};
 use sprite_core::{
@@ -155,9 +196,12 @@ use std::borrow::Cow;
 /// Pile de couches d'un sprite sans couches (`layers` absent) dans un mode
 /// composé : C64, **une couche multicolore** (le sprite multicolore simple) ;
 /// TMS9918A, **un plan** d'index 1 (le sprite monochrome simple) ; V9938,
-/// **un plan superposé** (le sprite simple du mode 2, une couleur par ligne).
+/// **un plan superposé** (le sprite simple du mode 2, une couleur par ligne) ;
+/// Spectrum Next, **une ancre** en (0, 0) (le sprite 16×16 simple ; pour une
+/// image plus grande, voir [`default_stack_for`]).
 pub fn default_stack(rule: CompositionRule) -> LayerStack {
     match rule {
+        CompositionRule::NextRelative { .. } => next_grid(Size::new(16, 16), false),
         CompositionRule::C64MulticolorHires { .. } => LayerStack::new([LayerKind::C64Multicolor]),
         CompositionRule::PriorityOverlay { .. } => {
             LayerStack::new([LayerKind::TmsPlane { slot: 1 }])
@@ -169,13 +213,188 @@ pub fn default_stack(rule: CompositionRule) -> LayerStack {
     }
 }
 
-/// Pile effective d'un sprite : sa pile, ou [`default_stack`] s'il n'en a
-/// pas.
+/// Pile par défaut d'un sprite de taille `size` : [`default_stack`], sauf sur
+/// le Spectrum Next, où c'est la **grille complète** des tuiles de l'image
+/// ([`next_grid`], groupe composite, offsets 0).
+pub fn default_stack_for(rule: CompositionRule, size: Size) -> LayerStack {
+    match rule {
+        CompositionRule::NextRelative { .. } => next_grid(size, false),
+        _ => default_stack(rule),
+    }
+}
+
+/// Pile effective d'un sprite : sa pile, ou [`default_stack_for`] sa taille
+/// s'il n'en a pas.
 pub fn effective_stack(rule: CompositionRule, sprite: &Sprite) -> Cow<'_, LayerStack> {
     match &sprite.layers {
         Some(stack) => Cow::Borrowed(stack),
-        None => Cow::Owned(default_stack(rule)),
+        None => Cow::Owned(default_stack_for(rule, sprite.size)),
     }
+}
+
+/// Côté d'une tuile du Spectrum Next (motif de sprite 16×16).
+pub const NEXT_TILE: u32 = 16;
+
+/// Grille complète des tuiles d'une image de taille `size` (colonnes
+/// `⌈largeur / 16⌉`, lignes `⌈hauteur / 16⌉`), ligne par ligne : la tuile
+/// (0, 0) est l'ancre (`unified` : groupe unifié), les autres des relatifs ;
+/// offsets de palette à 0.
+///
+/// ```
+/// use sprite_core::{LayerKind, Size};
+/// use sprite_hardware::compose::next_grid;
+/// let g = next_grid(Size::new(48, 32), false);
+/// assert_eq!(g.len(), 6);
+/// assert_eq!(g.layers[0].kind, LayerKind::NextAnchor { col: 0, row: 0, palette_offset: 0, unified: false });
+/// assert_eq!(g.layers[5].kind, LayerKind::NextRelative { col: 2, row: 1, palette_offset: 0 });
+/// ```
+pub fn next_grid(size: Size, unified: bool) -> LayerStack {
+    let cols = size.width.div_ceil(NEXT_TILE).clamp(1, 255) as u8;
+    let rows = size.height.div_ceil(NEXT_TILE).clamp(1, 255) as u8;
+    let tiles: Vec<(u8, u8, u8)> = (0..rows)
+        .flat_map(|row| (0..cols).map(move |col| (col, row, 0)))
+        .collect();
+    next_stack(&tiles, unified)
+}
+
+/// Réécrit les tuiles `tiles` (colonne, ligne, offset) en pile du Spectrum
+/// Next : la première devient l'ancre (type `unified`), les autres des
+/// relatifs.
+pub fn next_stack(tiles: &[(u8, u8, u8)], unified: bool) -> LayerStack {
+    LayerStack::new(
+        tiles
+            .iter()
+            .enumerate()
+            .map(|(i, &(col, row, palette_offset))| {
+                if i == 0 {
+                    LayerKind::NextAnchor {
+                        col,
+                        row,
+                        palette_offset,
+                        unified,
+                    }
+                } else {
+                    LayerKind::NextRelative {
+                        col,
+                        row,
+                        palette_offset,
+                    }
+                }
+            }),
+    )
+}
+
+/// Tuiles (colonne, ligne, offset) d'une pile du Spectrum Next, dans l'ordre
+/// de la pile.
+pub fn next_tiles(stack: &LayerStack) -> Vec<(u8, u8, u8)> {
+    stack
+        .layers
+        .iter()
+        .filter_map(|l| l.kind.next_tile())
+        .collect()
+}
+
+/// Type (unifié ou non) du groupe d'une pile du Spectrum Next : celui de son
+/// ancre ; faux sans ancre.
+pub fn next_unified(stack: &LayerStack) -> bool {
+    stack
+        .layers
+        .iter()
+        .any(|l| matches!(l.kind, LayerKind::NextAnchor { unified: true, .. }))
+}
+
+/// Rang de la tuile qui contient le pixel `p` de l'image (Spectrum Next) ;
+/// `None` si la case est absente de la pile ou si la pile n'a pas de tuiles.
+pub fn next_tile_rank(stack: &LayerStack, p: Point) -> Option<usize> {
+    if p.x < 0 || p.y < 0 {
+        return None;
+    }
+    let (col, row) = (p.x as u32 / NEXT_TILE, p.y as u32 / NEXT_TILE);
+    stack.layers.iter().position(|l| {
+        l.kind
+            .next_tile()
+            .is_some_and(|(c, r, _)| u32::from(c) == col && u32::from(r) == row)
+    })
+}
+
+/// Valeur transparente de l'image d'un mode du Spectrum Next : `$E3` en
+/// 8 bits (registre `$4B` par défaut), 3 en 4 bits (son quartet bas).
+fn next_transparent(four_bit: bool) -> Px {
+    if four_bit { 3 } else { 0xE3 }
+}
+
+/// Pixels de la case (colonne, ligne) de la grille des tuiles.
+fn tile_rect(col: u8, row: u8) -> Rect {
+    Rect::new(
+        i32::from(col) * 16,
+        i32::from(row) * 16,
+        NEXT_TILE,
+        NEXT_TILE,
+    )
+}
+
+/// Vrai si toutes les frames du sprite sont transparentes dans la tuile
+/// (colonne, ligne).
+fn next_tile_empty(sprite: &Sprite, col: u8, row: u8, transparent: Px) -> bool {
+    sprite.animations.iter().flat_map(|a| &a.frames).all(|f| {
+        tile_rect(col, row)
+            .points()
+            .all(|p| f.pixels.get(p).is_none_or(|v| v == transparent))
+    })
+}
+
+/// Pile sans les tuiles **entièrement transparentes dans toutes les frames**
+/// du sprite (option « omettre les tuiles vides ») : elles n'occupent alors
+/// aucun sprite matériel. Si l'ancre est retirée, la première tuile restante
+/// la remplace (même type de groupe). Une pile dont toutes les tuiles sont
+/// vides garde sa première tuile. Sans effet hors du Spectrum Next.
+pub fn next_omit_empty(rule: CompositionRule, stack: &LayerStack, sprite: &Sprite) -> LayerStack {
+    let CompositionRule::NextRelative { four_bit, .. } = rule else {
+        return stack.clone();
+    };
+    let transparent = next_transparent(four_bit);
+    let tiles = next_tiles(stack);
+    let mut kept: Vec<(u8, u8, u8)> = tiles
+        .iter()
+        .copied()
+        .filter(|&(c, r, _)| !next_tile_empty(sprite, c, r, transparent))
+        .collect();
+    if kept.is_empty() {
+        kept.extend(tiles.first().copied());
+    }
+    next_stack(&kept, next_unified(stack))
+}
+
+/// 4 bits : offset de palette de chaque tuile déduit des pixels (la tranche
+/// de 16 entrées la plus employée par ses pixels opaques dans toutes les
+/// frames, la plus basse à égalité) ; une tuile vide garde son offset. Sans
+/// effet en 8 bits et hors du Spectrum Next.
+pub fn next_deduce_offsets(
+    rule: CompositionRule,
+    stack: &LayerStack,
+    sprite: &Sprite,
+) -> LayerStack {
+    let CompositionRule::NextRelative { four_bit: true, .. } = rule else {
+        return stack.clone();
+    };
+    let tiles: Vec<(u8, u8, u8)> = next_tiles(stack)
+        .into_iter()
+        .map(|(col, row, offset)| {
+            let mut counts = [0usize; 16];
+            for f in sprite.animations.iter().flat_map(|a| &a.frames) {
+                for p in tile_rect(col, row).points() {
+                    if let Some(v) = f.pixels.get(p).filter(|&v| v != 3 && v < 256) {
+                        counts[(v / 16) as usize] += 1;
+                    }
+                }
+            }
+            let best = (0..16u8)
+                .filter(|&s| counts[usize::from(s)] > 0)
+                .max_by_key(|&s| (counts[usize::from(s)], std::cmp::Reverse(s)));
+            (col, row, best.unwrap_or(offset))
+        })
+        .collect();
+    next_stack(&tiles, next_unified(stack))
 }
 
 /// Nombre de sprites matériels (canaux) qu'occupe un sprite dans `mode` :
@@ -185,8 +404,31 @@ pub fn channels(mode: &ModeProfile, sprite: &Sprite) -> usize {
         .map_or(1, |rule| effective_stack(rule, sprite).len().max(1))
 }
 
+/// Sprites matériels qui couvrent chaque ligne de l'image d'un sprite (une
+/// entrée par ligne, `sprite.size.height` entrées) : [`channels`] sur toutes
+/// les lignes, sauf sur le Spectrum Next où une tuile ne compte que sur les
+/// 16 lignes de sa rangée.
+pub fn channels_per_row(mode: &ModeProfile, sprite: &Sprite) -> Vec<usize> {
+    let h = sprite.size.height as usize;
+    match mode.composition {
+        Some(rule @ CompositionRule::NextRelative { .. }) => {
+            let tiles = next_tiles(&effective_stack(rule, sprite));
+            (0..h)
+                .map(|y| {
+                    tiles
+                        .iter()
+                        .filter(|&&(_, r, _)| y / 16 == usize::from(r))
+                        .count()
+                })
+                .collect()
+        }
+        _ => vec![channels(mode, sprite); h],
+    }
+}
+
 /// Libellé d'une couche (« Multicolore », « Haute résolution 2 », « Plan
-/// 3 »), suivi de son nom libre s'il y en a un, dans la langue courante.
+/// 3 », « Ancre (0, 0) », « Relatif (1, 0) »), suivi de son nom libre s'il
+/// y en a un, dans la langue courante.
 pub fn layer_label(kind: LayerKind, name: &str) -> String {
     let base = match kind {
         LayerKind::C64Multicolor => t("Multicolore").to_owned(),
@@ -197,6 +439,16 @@ pub fn layer_label(kind: LayerKind, name: &str) -> String {
             V9938Combine::OrCode(code) => tr!("Plan {slot} (OU, code {code})"),
             V9938Combine::OrFree => tr!("Plan {slot} (OU, code par ligne)"),
         },
+        LayerKind::NextAnchor {
+            col, row, unified, ..
+        } => {
+            if unified {
+                tr!("Ancre ({col}, {row}), groupe unifié")
+            } else {
+                tr!("Ancre ({col}, {row})")
+            }
+        }
+        LayerKind::NextRelative { col, row, .. } => tr!("Relatif ({col}, {row})"),
     };
     if name.is_empty() {
         base
@@ -211,8 +463,10 @@ pub fn layer_label(kind: LayerKind, name: &str) -> String {
 /// autres index sont signalés par la validation). Sur le V9938, aucun pixel
 /// n'est effacé : l'image est en codes de couleur et les pixels que la
 /// nouvelle pile ne représente pas sont signalés par la validation (et
-/// réparables en mode assisté). Une pile égale à [`default_stack`] est
-/// enregistrée comme `None` (sprite simple). Retourne le nombre de pixels
+/// réparables en mode assisté) ; de même sur le Spectrum Next (tuiles omises,
+/// pixels hors de la tranche d'une tuile). Une pile égale à
+/// [`default_stack_for`] la taille du sprite est enregistrée comme `None`
+/// (sprite simple, ou grille complète du Next). Retourne le nombre de pixels
 /// effacés.
 ///
 /// ```
@@ -242,7 +496,7 @@ pub fn set_layers(rule: CompositionRule, sprite: &mut Sprite, stack: LayerStack)
             }
         }
     }
-    sprite.layers = (stack != default_stack(rule)).then_some(stack);
+    sprite.layers = (stack != default_stack_for(rule, sprite.size)).then_some(stack);
     erased
 }
 
@@ -251,9 +505,13 @@ pub fn set_layers(rule: CompositionRule, sprite: &mut Sprite, stack: LayerStack)
 /// (couche haute résolution C64 de rang K, 1 à 7), `planK` (plan TMS9918A
 /// de rang K, 1 à 32), et pour le V9938 `supK` (plan K superposé), `orK=C`
 /// (plan K combiné par OU, code fixe C de 1 à 15) ou `orK` (plan K combiné
-/// par OU, code choisi ligne par ligne). Exemples : `hires1,mc,hires2`,
-/// `plan1,plan2,plan3`, `or1=1,or2=2,or3=4,or4=8`, `sup1,sup2`. Les types
-/// admis par le mode sont vérifiés par [`stack_diagnostics`].
+/// par OU, code choisi ligne par ligne) ; pour le Spectrum Next, `aC.L`
+/// (ancre en colonne C, ligne L, groupe composite), `uC.L` (ancre d'un
+/// groupe unifié) et `rC.L` (tuile relative), suivis au besoin de `/O`
+/// (offset de palette O, 0 à 15). Exemples : `hires1,mc,hires2`,
+/// `plan1,plan2,plan3`, `or1=1,or2=2,or3=4,or4=8`, `sup1,sup2`,
+/// `a0.0/1,r1.0/2,r0.1,r1.1/3`. Les types admis par le mode sont vérifiés
+/// par [`stack_diagnostics`].
 ///
 /// # Erreurs
 /// Élément inconnu (message dans la langue courante).
@@ -272,6 +530,13 @@ pub fn set_layers(rule: CompositionRule, sprite: &mut Sprite, stack: LayerStack)
 /// assert_eq!(stack_spec(&m), "or1=1,or2=2,or3");
 /// assert_eq!(stack_spec(&parse_stack("sup2,sup1").unwrap()), "sup2,sup1");
 /// assert!(parse_stack("or1=x").is_err());
+/// let n = parse_stack("u1.0/2, r0.0, r1.1/15").unwrap();
+/// assert_eq!(
+///     n.layers[0].kind,
+///     LayerKind::NextAnchor { col: 1, row: 0, palette_offset: 2, unified: true }
+/// );
+/// assert_eq!(stack_spec(&n), "u1.0/2,r0.0,r1.1/15");
+/// assert!(parse_stack("a0.x").is_err());
 /// ```
 pub fn parse_stack(text: &str) -> Result<LayerStack, String> {
     let kinds = text
@@ -290,6 +555,30 @@ pub fn parse_stack(text: &str) -> Result<LayerStack, String> {
                     };
                     Some(LayerKind::V9938Plane { slot, combine })
                 };
+                let tile = || -> Option<LayerKind> {
+                    let kind = other.chars().next()?;
+                    let rest = other.get(1..)?;
+                    let (pos, offset) = match rest.split_once('/') {
+                        Some((p, o)) => (p, o.parse::<u8>().ok()?),
+                        None => (rest, 0),
+                    };
+                    let (c, r) = pos.split_once('.')?;
+                    let (col, row) = (c.parse::<u8>().ok()?, r.parse::<u8>().ok()?);
+                    match kind {
+                        'a' | 'u' => Some(LayerKind::NextAnchor {
+                            col,
+                            row,
+                            palette_offset: offset,
+                            unified: kind == 'u',
+                        }),
+                        'r' => Some(LayerKind::NextRelative {
+                            col,
+                            row,
+                            palette_offset: offset,
+                        }),
+                        _ => None,
+                    }
+                };
                 slot("hires")
                     .map(|slot| LayerKind::C64Hires { slot })
                     .or_else(|| slot("plan").map(|slot| LayerKind::TmsPlane { slot }))
@@ -300,9 +589,10 @@ pub fn parse_stack(text: &str) -> Result<LayerStack, String> {
                         })
                     })
                     .or_else(or)
+                    .or_else(tile)
                     .ok_or_else(|| {
                         tr!(
-                            "couche « {w} » inconnue (attendu : mc ou hires1 à hires7 sur le C64, plan1 à plan32 sur le TMS9918A, sup1 à sup8, or1 à or4 ou or1=code à or4=code sur le V9938)"
+                            "couche « {w} » inconnue (attendu : mc ou hires1 à hires7 sur le C64, plan1 à plan32 sur le TMS9918A, sup1 à sup8, or1 à or4 ou or1=code à or4=code sur le V9938, aC.L, uC.L ou rC.L, suivis de /offset, sur le Spectrum Next)"
                         )
                     })
             }
@@ -325,9 +615,32 @@ pub fn stack_spec(stack: &LayerStack) -> String {
                 V9938Combine::OrCode(code) => format!("or{slot}={code}"),
                 V9938Combine::OrFree => format!("or{slot}"),
             },
+            LayerKind::NextAnchor {
+                col,
+                row,
+                palette_offset,
+                unified,
+            } => {
+                let k = if unified { 'u' } else { 'a' };
+                next_spec(k, col, row, palette_offset)
+            }
+            LayerKind::NextRelative {
+                col,
+                row,
+                palette_offset,
+            } => next_spec('r', col, row, palette_offset),
         })
         .collect::<Vec<_>>()
         .join(",")
+}
+
+/// Écriture d'une tuile du Spectrum Next pour [`stack_spec`].
+fn next_spec(kind: char, col: u8, row: u8, offset: u8) -> String {
+    if offset == 0 {
+        format!("{kind}{col}.{row}")
+    } else {
+        format!("{kind}{col}.{row}/{offset}")
+    }
 }
 
 /// Problème de représentation d'un pixel ou d'une paire.
@@ -397,6 +710,36 @@ pub enum ComposeProblem {
         /// Nombre de plans.
         planes: usize,
     },
+    /// Spectrum Next : pixel opaque dans une case de la grille qui n'a pas de
+    /// tuile dans la pile (tuile omise) ; il ne serait pas affiché.
+    NextNoTile {
+        /// Index du pixel.
+        index: Px,
+        /// Colonne de la case.
+        col: u8,
+        /// Ligne de la case.
+        row: u8,
+    },
+    /// Spectrum Next, 4 bits : pixel hors de la tranche de 16 entrées de sa
+    /// tuile (la tuile emploierait plus de 16 couleurs) ; le circuit affiche
+    /// `16·offset + (index mod 16)`.
+    NextSlice {
+        /// Index du pixel.
+        index: Px,
+        /// Offset de palette de la tuile.
+        offset: u8,
+        /// Colonne de la tuile.
+        col: u8,
+        /// Ligne de la tuile.
+        row: u8,
+    },
+    /// Spectrum Next, 4 bits : pixel d'index `v ≠ 3` de quartet bas 3, valeur
+    /// transparente d'un motif 4 bits (quartet bas de `$4B`) : il ne serait
+    /// pas affiché.
+    NextNibble {
+        /// Index du pixel.
+        index: Px,
+    },
 }
 
 impl ComposeProblem {
@@ -410,6 +753,9 @@ impl ComposeProblem {
             ComposeProblem::LineColours { .. } => "compose.v9938-line-colours",
             ComposeProblem::OrCode { .. } => "compose.v9938-or-code",
             ComposeProblem::OrLine { .. } => "compose.v9938-or-line",
+            ComposeProblem::NextNoTile { .. } => "compose.next-no-tile",
+            ComposeProblem::NextSlice { .. } => "compose.next-slice",
+            ComposeProblem::NextNibble { .. } => "compose.next-nibble",
         }
     }
 }
@@ -429,7 +775,9 @@ pub struct ComposeIssue {
 /// 3, valeur de la paire de bits) ; plan TMS9918A 8×8 ou 16×16 (index 0/1) ;
 /// plan V9938 8×8 ou 16×16 (pixel = code de couleur de la ligne là où le bit
 /// du motif est à 1, 0 ailleurs : une couleur par ligne, comme un sprite du
-/// mode `hw-sprite-m2`).
+/// mode `hw-sprite-m2`) ; tuile du Spectrum Next 16×16 (8 bits : index tel
+/// quel, `$E3` transparent ; 4 bits : quartet `index mod 16`, 3 transparent,
+/// comme un sprite des modes `hw-sprite-8bit` et `hw-sprite-4bit`).
 #[derive(Debug, Clone, PartialEq)]
 pub struct LayerPixels {
     /// Rang dans la pile (0 = devant).
@@ -448,6 +796,23 @@ pub struct LayerPixels {
     pub line_attrs: Vec<u8>,
 }
 
+/// Format des motifs d'un groupe de sprites relatifs du Spectrum Next.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum NextFormat {
+    /// Motifs 8 bits (un octet par pixel, `$E3` transparent).
+    Bits8,
+    /// Motifs 4 bits (un quartet par pixel, 3 transparent, offset de palette
+    /// par tuile).
+    Bits4,
+}
+
+impl NextFormat {
+    /// Valeur transparente de l'image composée : `$E3` ou 3.
+    pub fn transparent(self) -> Px {
+        next_transparent(self == NextFormat::Bits4)
+    }
+}
+
 /// Décomposition d'une frame : une entrée par couche de la pile (dans
 /// l'ordre de la pile) et les problèmes rencontrés (vides si la frame est
 /// représentable).
@@ -457,6 +822,9 @@ pub struct Decomposition {
     pub layers: Vec<LayerPixels>,
     /// Problèmes, dans l'ordre de balayage (ligne par ligne).
     pub issues: Vec<ComposeIssue>,
+    /// Spectrum Next : format des motifs (couches = tuiles) ; `None` pour les
+    /// autres techniques (couches superposées, 0 transparent).
+    pub next: Option<NextFormat>,
 }
 
 /// Rang de la couche multicolore et ensemble des rangs haute résolution
@@ -496,6 +864,71 @@ pub fn decompose_frame(rule: CompositionRule, stack: &LayerStack, frame: &Frame)
             decompose_tms(stack, frame, usize::from(per_line), rule.max_index())
         }
         CompositionRule::V9938Planes { .. } => decompose_v9938(stack, frame),
+        CompositionRule::NextRelative { four_bit, .. } => decompose_next(stack, frame, four_bit),
+    }
+}
+
+/// Décomposition Spectrum Next (voir la documentation du module) : une tuile
+/// 16×16 par couche, prise à sa place dans l'image.
+fn decompose_next(stack: &LayerStack, frame: &Frame, four_bit: bool) -> Decomposition {
+    let transparent = next_transparent(four_bit);
+    let at = |p: Point| frame.pixels.get(p).unwrap_or(transparent);
+    let tile = Size::new(NEXT_TILE, NEXT_TILE);
+    let mut layers = Vec::with_capacity(stack.len());
+    for (rank, layer) in stack.layers.iter().enumerate() {
+        let Some((col, row, _)) = layer.kind.next_tile() else {
+            continue;
+        };
+        let origin = tile_rect(col, row);
+        let pixels = Raster::from_fn(tile, |p| {
+            let v = at(Point::new(origin.x + p.x, origin.y + p.y));
+            if four_bit { v & 15 } else { v }
+        });
+        if let Ok(pixels) = pixels {
+            layers.push(LayerPixels {
+                rank,
+                kind: layer.kind,
+                frame: layer_frame(pixels, frame),
+                displayed: true,
+                line_attrs: Vec::new(),
+            });
+        }
+    }
+    let mut issues = Vec::new();
+    for p in frame.size().rect().points() {
+        let v = at(p);
+        // Transparent ; au-delà de 255 : `frame.index-range` le signale.
+        if v == transparent || v > 255 {
+            continue;
+        }
+        let (col, row) = ((p.x / 16) as u8, (p.y / 16) as u8);
+        let tile = next_tile_rank(stack, p).and_then(|r| stack.layers[r].kind.next_tile());
+        let problem = match tile {
+            None => ComposeProblem::NextNoTile { index: v, col, row },
+            Some(_) if four_bit && v & 15 == 3 => ComposeProblem::NextNibble { index: v },
+            Some((_, _, offset)) if four_bit && v / 16 != Px::from(offset) => {
+                ComposeProblem::NextSlice {
+                    index: v,
+                    offset,
+                    col,
+                    row,
+                }
+            }
+            Some(_) => continue,
+        };
+        issues.push(ComposeIssue {
+            problem,
+            region: Rect::new(p.x, p.y, 1, 1),
+        });
+    }
+    Decomposition {
+        layers,
+        issues,
+        next: Some(if four_bit {
+            NextFormat::Bits4
+        } else {
+            NextFormat::Bits8
+        }),
     }
 }
 
@@ -543,7 +976,11 @@ fn decompose_tms(stack: &LayerStack, frame: &Frame, per_line: usize, max: Px) ->
             region: Rect::new(p.x, p.y, 1, 1),
         });
     }
-    Decomposition { layers, issues }
+    Decomposition {
+        layers,
+        issues,
+        next: None,
+    }
 }
 
 fn decompose_c64(stack: &LayerStack, frame: &Frame) -> Decomposition {
@@ -560,18 +997,22 @@ fn decompose_c64(stack: &LayerStack, frame: &Frame) -> Decomposition {
             LayerKind::C64Hires { .. } => Some(mc.is_none_or(|m| r < m)),
             LayerKind::C64Multicolor
             | LayerKind::TmsPlane { .. }
-            | LayerKind::V9938Plane { .. } => None,
+            | LayerKind::V9938Plane { .. }
+            | LayerKind::NextAnchor { .. }
+            | LayerKind::NextRelative { .. } => None,
         }
     };
     let mut issues = Vec::new();
     let mut layers = Vec::with_capacity(stack.len());
     for (rank, layer) in stack.layers.iter().enumerate() {
         let pixels = match layer.kind {
-            // Un plan TMS9918A ou V9938 n'a rien à faire ici (`compose.stack`) :
-            // il est décomposé comme une couche d'un seul index.
+            // Un plan TMS9918A ou V9938, une tuile du Next n'ont rien à faire
+            // ici (`compose.stack`) : décomposés comme une couche d'un index.
             LayerKind::C64Hires { .. }
             | LayerKind::TmsPlane { .. }
-            | LayerKind::V9938Plane { .. } => {
+            | LayerKind::V9938Plane { .. }
+            | LayerKind::NextAnchor { .. }
+            | LayerKind::NextRelative { .. } => {
                 Raster::from_fn(size, |p| Px::from(layer.kind.owns(at(p.x, p.y))))
             }
             LayerKind::C64Multicolor => {
@@ -648,7 +1089,11 @@ fn decompose_c64(stack: &LayerStack, frame: &Frame) -> Decomposition {
             }
         }
     }
-    Decomposition { layers, issues }
+    Decomposition {
+        layers,
+        issues,
+        next: None,
+    }
 }
 
 /// Bit CC (combinaison OU) d'un octet de la table de couleurs des sprites du
@@ -903,7 +1348,11 @@ fn decompose_v9938(stack: &LayerStack, frame: &Frame) -> Decomposition {
             line_attrs,
         })
         .collect();
-    Decomposition { layers, issues }
+    Decomposition {
+        layers,
+        issues,
+        next: None,
+    }
 }
 
 /// Code affiché par le VDP au point `p` d'après les plans V9938 décomposés
@@ -939,10 +1388,16 @@ fn v9938_shown(layers: &[LayerPixels], p: Point, visible: &impl Fn(usize) -> boo
 /// Vrai si l'index `px` peut être peint dans un sprite de pile `stack` :
 /// index d'une couche de la pile (C64, TMS9918A) ; sur le V9938, tout code
 /// 1 à 15, sauf en OU à codes fixes où seuls les OU des codes des plans sont
-/// représentables (la décomposition attribue les pixels aux plans).
+/// représentables (la décomposition attribue les pixels aux plans) ;
+/// Spectrum Next, tout index 0 à 255, sauf en 4 bits ceux de quartet bas 3
+/// autres que 3 (transparents dans un motif 4 bits ; la tranche de chaque
+/// tuile est vérifiée par la décomposition, qui connaît la position).
 pub fn paintable(rule: CompositionRule, stack: &LayerStack, px: Px) -> bool {
     if rule.index_per_layer() {
         return stack.layer_of(px).is_some();
+    }
+    if let CompositionRule::NextRelative { four_bit, .. } = rule {
+        return px <= 255 && (!four_bit || px & 15 != 3 || px == 3);
     }
     if !(1..=15).contains(&px) {
         return false;
@@ -974,12 +1429,17 @@ pub fn paintable(rule: CompositionRule, stack: &LayerStack, px: Px) -> bool {
 /// `visible` sont affichées (visibilité des couches dans l'éditeur ; elle ne
 /// modifie jamais les données, et masquer une couche ne fait pas apparaître
 /// un plan TMS9918A au-delà du 4ᵉ). V9938 : la valeur est le code affiché,
-/// OU des plans compris (voir la documentation du module).
+/// OU des plans compris (voir la documentation du module). Spectrum Next :
+/// chaque tuile à sa place, `16·offset + quartet` en 4 bits ; la valeur
+/// transparente est alors celle du mode (`$E3` ou 3) et non 0.
 pub fn hardware_indices(
     decomposition: &Decomposition,
     frame: &Frame,
     visible: impl Fn(usize) -> bool,
 ) -> Raster<Px> {
+    if let Some(format) = decomposition.next {
+        return next_shown(decomposition, frame, format, &visible);
+    }
     let v9938 = decomposition
         .layers
         .iter()
@@ -996,7 +1456,9 @@ pub fn hardware_indices(
             match lp.kind {
                 LayerKind::C64Hires { .. }
                 | LayerKind::TmsPlane { .. }
-                | LayerKind::V9938Plane { .. } => {
+                | LayerKind::V9938Plane { .. }
+                | LayerKind::NextAnchor { .. }
+                | LayerKind::NextRelative { .. } => {
                     if lp.frame.pixels.get(p) == Some(1) {
                         return lp.kind.indices().first().copied().unwrap_or(0);
                     }
@@ -1018,6 +1480,38 @@ pub fn hardware_indices(
     out
 }
 
+/// Image affichée par les tuiles du Spectrum Next (voir
+/// [`hardware_indices`]).
+fn next_shown(
+    d: &Decomposition,
+    frame: &Frame,
+    format: NextFormat,
+    visible: &impl Fn(usize) -> bool,
+) -> Raster<Px> {
+    let transparent = format.transparent();
+    let mut out = frame.pixels.clone();
+    for v in out.data_mut() {
+        *v = transparent;
+    }
+    for lp in d.layers.iter().filter(|l| l.displayed && visible(l.rank)) {
+        let Some((col, row, offset)) = lp.kind.next_tile() else {
+            continue;
+        };
+        let origin = tile_rect(col, row);
+        for p in lp.frame.size().rect().points() {
+            let v = lp.frame.pixels.get(p).unwrap_or(transparent);
+            let shown = match format {
+                NextFormat::Bits8 if v == transparent => continue,
+                NextFormat::Bits8 => v,
+                NextFormat::Bits4 if v == 3 => continue,
+                NextFormat::Bits4 => Px::from(offset) * 16 + v,
+            };
+            out.set(Point::new(origin.x + p.x, origin.y + p.y), shown);
+        }
+    }
+    out
+}
+
 /// Couche prête pour un encodeur de mode simple.
 #[derive(Debug, Clone, PartialEq)]
 pub struct LayerFrame {
@@ -1027,8 +1521,8 @@ pub struct LayerFrame {
     /// Nature de la couche.
     pub kind: LayerKind,
     /// Mode simple de la couche (`c64/hw-hires`, `c64/hw-multicolor`,
-    /// `msx1/hw-sprite` ou `msx2/hw-sprite-m2`), dont l'encodeur existant sert
-    /// tel quel.
+    /// `msx1/hw-sprite`, `msx2/hw-sprite-m2`, `spectrum-next/hw-sprite-8bit`
+    /// ou `hw-sprite-4bit`), dont l'encodeur existant sert tel quel.
     pub mode: &'static ModeProfile,
     /// Pixels dans le mode simple.
     pub frame: Frame,
@@ -1037,11 +1531,14 @@ pub struct LayerFrame {
     /// `[transparent, $D027+n]`, multicolore `[transparent, $D025, $D027+n,
     /// $D026]` ; plan TMS9918A `[transparent, couleur d'attribut]` ; plan
     /// V9938 : les 16 entrées de la palette du VDP (les pixels sont des
-    /// codes de couleur).
+    /// codes de couleur) ; tuile du Next : les 256 entrées (8 bits) ou les 16
+    /// entrées de la tranche de la tuile (4 bits).
     pub palette: Palette,
-    /// Décalage de la couche par rapport à la position du sprite composé, en
-    /// pixels (toujours (0, 0) sur le C64, le TMS9918A et le V9938 : couches
-    /// superposées).
+    /// Décalage de la couche par rapport au coin supérieur gauche de l'image
+    /// composée, en pixels : (0, 0) sur le C64, le TMS9918A et le V9938
+    /// (couches superposées) ; `(16·col, 16·ligne)` pour une tuile du Spectrum
+    /// Next (le décalage d'un relatif par rapport à l'ancre est la différence
+    /// des deux).
     pub offset: Point,
     /// V9938 : octet de la table de couleurs des sprites de chaque ligne
     /// (bit 6 CC, bits 3–0 code ; voir [`LayerPixels::line_attrs`]) ; vide
@@ -1050,12 +1547,22 @@ pub struct LayerFrame {
 }
 
 /// Mode simple d'une couche (encodeur réutilisé) et identifiant de ce mode.
-fn simple_mode(kind: LayerKind) -> (&'static str, Option<&'static ModeProfile>) {
+fn simple_mode(
+    rule: CompositionRule,
+    kind: LayerKind,
+) -> (&'static str, Option<&'static ModeProfile>) {
+    let four = matches!(rule, CompositionRule::NextRelative { four_bit: true, .. });
     let (modes, id) = match kind {
         LayerKind::C64Multicolor => (c64::MODES, "hw-multicolor"),
         LayerKind::C64Hires { .. } => (c64::MODES, "hw-hires"),
         LayerKind::TmsPlane { .. } => (msx1::MODES, "hw-sprite"),
         LayerKind::V9938Plane { .. } => (msx2::MODES, "hw-sprite-m2"),
+        LayerKind::NextAnchor { .. } | LayerKind::NextRelative { .. } if four => {
+            (next::MODES, "hw-sprite-4bit")
+        }
+        LayerKind::NextAnchor { .. } | LayerKind::NextRelative { .. } => {
+            (next::MODES, "hw-sprite-8bit")
+        }
     };
     (id, modes.iter().find(|m| m.id == id))
 }
@@ -1088,6 +1595,7 @@ pub fn decompose(
     // l'export.
     let mut errors: Vec<Diagnostic> = stack_diagnostics(rule, &stack, loc)
         .into_iter()
+        .chain(tile_diagnostics(rule, &stack, sprite.size, loc))
         .filter(|d| d.severity == Severity::Error)
         .collect();
     let d = decompose_frame(rule, &stack, frame);
@@ -1095,6 +1603,7 @@ pub fn decompose(
     if !errors.is_empty() {
         return Err(errors);
     }
+    let tile_format = d.next;
     let ctx = crate::context::ColorContext::for_sprite(mode, project, sprite);
     let code = |i: Px| ctx.codes.get(i as usize).copied().unwrap_or(HwColor(0));
     let mut out = Vec::with_capacity(d.layers.len());
@@ -1106,8 +1615,20 @@ pub fn decompose(
             }
             LayerKind::TmsPlane { slot } => vec![code(0), code(Px::from(slot))],
             LayerKind::V9938Plane { .. } => ctx.codes.clone(),
+            LayerKind::NextAnchor { palette_offset, .. }
+            | LayerKind::NextRelative { palette_offset, .. } => match tile_format {
+                Some(NextFormat::Bits4) => {
+                    let first = Px::from(palette_offset) * 16;
+                    (first..first + 16).map(code).collect()
+                }
+                _ => ctx.codes.clone(),
+            },
         };
-        let (id, simple) = simple_mode(lp.kind);
+        let offset = lp.kind.next_tile().map_or(Point::new(0, 0), |(c, r, _)| {
+            let t = tile_rect(c, r);
+            Point::new(t.x, t.y)
+        });
+        let (id, simple) = simple_mode(rule, lp.kind);
         let Some(simple) = simple else {
             return Err(vec![diag(
                 Severity::Error,
@@ -1123,7 +1644,7 @@ pub fn decompose(
             mode: simple,
             frame: lp.frame,
             palette: Palette::new(layer_label(lp.kind, ""), entries),
-            offset: Point::new(0, 0),
+            offset,
             line_attrs: lp.line_attrs,
         });
     }
@@ -1138,7 +1659,10 @@ pub fn decompose(
 /// les pixels des plans suivants sont des erreurs `compose.tms-line-limit` des
 /// frames). V9938 : 8 plans au plus (8 sprites par ligne), rangs 1 à 8
 /// distincts, technique commune à tous les plans, 4 plans au plus en OU,
-/// codes fixes de 1 à 15.
+/// codes fixes de 1 à 15. Spectrum Next : 128 tuiles au plus, une ancre en
+/// tête et une seule, tuiles distinctes, offsets de palette de 0 à 15 (0 en
+/// 8 bits), décalages des relatifs dans −128…127 (la position des tuiles dans
+/// l'image est vérifiée par [`tile_diagnostics`]).
 pub fn stack_diagnostics(
     rule: CompositionRule,
     stack: &LayerStack,
@@ -1286,8 +1810,114 @@ pub fn stack_diagnostics(
                 );
             }
         }
+        CompositionRule::NextRelative {
+            four_bit,
+            max_sprites,
+        } => next_stack_rules(four_bit, max_sprites, stack, &mut push),
     }
     out
+}
+
+/// Règles de pile du Spectrum Next (voir [`stack_diagnostics`]).
+fn next_stack_rules(
+    four_bit: bool,
+    max_sprites: u8,
+    stack: &LayerStack,
+    push: &mut impl FnMut(String, &str),
+) {
+    if stack.len() > usize::from(max_sprites) {
+        push(
+            tr!(
+                "{} tuiles pour {max_sprites} sprites matériels : chaque tuile est un sprite",
+                stack.len()
+            ),
+            t("réduire l'image ou omettre les tuiles vides"),
+        );
+    }
+    match stack.layers.first().map(|l| l.kind) {
+        Some(LayerKind::NextAnchor { .. }) | None => {}
+        Some(_) => push(
+            t("la première tuile de la pile doit être l'ancre : les relatifs suivent la dernière ancre rencontrée").to_owned(),
+            t("recréer les tuiles dans le dialogue « Couches… »"),
+        ),
+    }
+    let anchors = stack
+        .layers
+        .iter()
+        .filter(|l| matches!(l.kind, LayerKind::NextAnchor { .. }))
+        .count();
+    if anchors > 1 {
+        push(
+            tr!("{anchors} ancres : un sprite composé n'a qu'une ancre, en tête de pile"),
+            t("recréer les tuiles dans le dialogue « Couches… »"),
+        );
+    }
+    let tiles = next_tiles(stack);
+    let anchor = tiles.first().copied();
+    for (i, &(col, row, offset)) in tiles.iter().enumerate() {
+        if tiles[..i].iter().any(|&(c, r, _)| (c, r) == (col, row)) {
+            push(
+                tr!("tuile ({col}, {row}) en double"),
+                t("recréer les tuiles dans le dialogue « Couches… »"),
+            );
+        }
+        if offset > 15 {
+            push(
+                tr!("tuile ({col}, {row}) : offset de palette {offset} hors de 0 à 15"),
+                t("choisir un offset de 0 à 15"),
+            );
+        } else if !four_bit && offset != 0 {
+            push(
+                tr!("tuile ({col}, {row}) : offset de palette {offset} en 8 bits"),
+                t("en 8 bits, garder l'offset 0 (une seule palette de 256 couleurs)"),
+            );
+        }
+        if let Some((ac, ar, _)) = anchor.filter(|_| i > 0) {
+            let dx = (i32::from(col) - i32::from(ac)) * 16;
+            let dy = (i32::from(row) - i32::from(ar)) * 16;
+            if !(-128..=127).contains(&dx) || !(-128..=127).contains(&dy) {
+                push(
+                    tr!(
+                        "tuile ({col}, {row}) : décalage ({dx}, {dy}) par rapport à l'ancre hors de −128…127 (X et Y signés de 8 bits)"
+                    ),
+                    t(
+                        "choisir une ancre plus proche, ou réduire l'image (128 pixels de côté au plus)",
+                    ),
+                );
+            }
+        }
+    }
+}
+
+/// Diagnostics de position des tuiles du Spectrum Next dans une image de
+/// taille `size` (code `compose.stack`, erreurs) : une tuile dont la case
+/// (16·col, 16·ligne) est hors de l'image. Vide pour les autres techniques.
+pub fn tile_diagnostics(
+    rule: CompositionRule,
+    stack: &LayerStack,
+    size: Size,
+    loc: Location,
+) -> Vec<Diagnostic> {
+    if !rule.is_tiled() {
+        return Vec::new();
+    }
+    next_tiles(stack)
+        .into_iter()
+        .filter(|&(c, r, _)| u32::from(c) * 16 >= size.width || u32::from(r) * 16 >= size.height)
+        .map(|(c, r, _)| {
+            diag(
+                Severity::Error,
+                "compose.stack",
+                tr!(
+                    "tuile ({c}, {r}) hors de l'image {}×{}",
+                    size.width,
+                    size.height
+                ),
+                Some(t("recréer les tuiles dans le dialogue « Couches… »")),
+                loc,
+            )
+        })
+        .collect()
 }
 
 /// Regroupe les problèmes en diagnostics : un par ligne et par code pour
@@ -1302,7 +1932,10 @@ fn issue_diagnostics(issues: &[ComposeIssue], loc: Location) -> Vec<Diagnostic> 
     for issue in issues {
         let key = match issue.problem {
             ComposeProblem::NoLayer { index } => i64::from(index),
-            ComposeProblem::McPair { .. }
+            ComposeProblem::NextNoTile { .. }
+            | ComposeProblem::NextSlice { .. }
+            | ComposeProblem::NextNibble { .. }
+            | ComposeProblem::McPair { .. }
             | ComposeProblem::Hidden { .. }
             | ComposeProblem::LineLimit { .. }
             | ComposeProblem::LineColours { .. }
@@ -1381,6 +2014,32 @@ fn issue_diagnostics(issues: &[ComposeIssue], loc: Location) -> Vec<Diagnostic> 
                     ),
                     t("ajouter un plan (4 au plus en OU), réduire les couleurs de la ligne, ou réparer (code affiché par le VDP)"),
                 ),
+                ComposeProblem::NextNoTile { index, col, row } => (
+                    tr!(
+                        "ligne {} : {count} pixel(s) dans une case sans tuile ; premier : pixel {} (index {index}, case ({col}, {row})) — une tuile omise n'est pas affichée",
+                        first.region.y,
+                        first.region.x
+                    ),
+                    t("rajouter la tuile (dialogue « Couches… », sans omettre les tuiles vides), effacer ces pixels, ou réparer (pixels rendus transparents)"),
+                ),
+                ComposeProblem::NextSlice { index, offset, col, row } => (
+                    tr!(
+                        "ligne {} : {count} pixel(s) hors de la tranche de 16 couleurs de leur tuile ; premier : pixel {} (index {index}, tuile ({col}, {row}) d'offset {offset} : entrées {} à {}) — une tuile 4 bits n'a que 15 couleurs + transparent",
+                        first.region.y,
+                        first.region.x,
+                        u32::from(offset) * 16,
+                        u32::from(offset) * 16 + 15
+                    ),
+                    t("repeindre avec une couleur de la tranche de la tuile, changer l'offset de la tuile (dialogue « Couches… », « Déduire les offsets »), ou réparer (couleur que le circuit affiche)"),
+                ),
+                ComposeProblem::NextNibble { index } => (
+                    tr!(
+                        "ligne {} : {count} pixel(s) d'index de quartet bas 3 ; premier : pixel {} (index {index}) — le quartet 3 est transparent dans un motif 4 bits",
+                        first.region.y,
+                        first.region.x
+                    ),
+                    t("choisir une autre entrée de la tranche (les entrées 16·k + 3 sont transparentes), ou réparer (pixels rendus transparents)"),
+                ),
             };
             diag(Severity::Error, first.problem.code(), message, Some(suggestion), loc)
         })
@@ -1453,6 +2112,7 @@ pub fn sprite_diagnostics(
     };
     let stack = effective_stack(rule, sprite);
     let mut out = stack_diagnostics(rule, &stack, base);
+    out.extend(tile_diagnostics(rule, &stack, sprite.size, base));
     for (ai, anim) in sprite.animations.iter().enumerate() {
         for (fi, frame) in anim.frames.iter().enumerate() {
             let loc = Location {
@@ -1488,8 +2148,10 @@ pub fn snap_pairs(
 ) -> usize {
     match rule {
         CompositionRule::C64MulticolorHires { .. } => {}
-        // Pas de pixels doubles sur le TMS9918A ni sur le V9938.
-        CompositionRule::PriorityOverlay { .. } | CompositionRule::V9938Planes { .. } => return 0,
+        // Pas de pixels doubles sur le TMS9918A, le V9938 ni le Next.
+        CompositionRule::PriorityOverlay { .. }
+        | CompositionRule::V9938Planes { .. }
+        | CompositionRule::NextRelative { .. } => return 0,
     }
     let Some(mc) = mc_rank(stack) else {
         return 0;
@@ -1541,7 +2203,9 @@ pub fn snap_pairs(
 /// derrière → valeur multicolore affichée ; index sans couche → transparent ;
 /// pixel d'un plan TMS9918A non affiché (5ᵉ plan ou suivant) → transparent ;
 /// V9938, pixel non représentable → code affiché par le VDP (0 pour une
-/// couleur écartée en superposition, OU des codes obtenus en combinaison OU).
+/// couleur écartée en superposition, OU des codes obtenus en combinaison OU) ;
+/// Spectrum Next, pixel hors de la tranche de sa tuile → `16·offset + (index
+/// mod 16)`, pixel de quartet 3 ou d'une case sans tuile → transparent.
 /// Les pixels des couches haute résolution placées devant ne changent pas.
 /// `None` si la frame n'a aucun problème.
 pub fn repair(rule: CompositionRule, stack: &LayerStack, frame: &Frame) -> Option<RepairOutcome> {
@@ -1587,6 +2251,18 @@ pub fn repair(rule: CompositionRule, stack: &LayerStack, frame: &Frame) -> Optio
     if or > 0 {
         actions.push(tr!(
             "{or} pixel(s) remplacés par le code que le VDP affiche (OU des plans)"
+        ));
+    }
+    let slice = count("compose.next-slice");
+    if slice > 0 {
+        actions.push(tr!(
+            "{slice} pixel(s) ramenés dans la tranche de 16 couleurs de leur tuile (couleur affichée par le circuit)"
+        ));
+    }
+    let lost = count("compose.next-nibble") + count("compose.next-no-tile");
+    if lost > 0 {
+        actions.push(tr!(
+            "{lost} pixel(s) non affichés par le circuit (quartet 3, case sans tuile) rendus transparents"
         ));
     }
     let orphans = count("compose.no-layer");
@@ -2282,6 +2958,7 @@ mod tests {
         let only_cc = Decomposition {
             layers: vec![lp(0, 2, true), lp(1, 4, true)],
             issues: Vec::new(),
+            next: None,
         };
         assert_eq!(
             hardware_indices(&only_cc, &f, |_| true).get(Point::new(0, 0)),
@@ -2290,6 +2967,7 @@ mod tests {
         let base_after = Decomposition {
             layers: vec![lp(0, 2, true), lp(1, 4, false), lp(2, 8, true)],
             issues: Vec::new(),
+            next: None,
         };
         // Le plan 0 (CC = 1, avant tout plan à CC = 0) est ignoré ; le plan 1
         // s'affiche, combiné avec le plan 2.
@@ -2430,6 +3108,294 @@ mod tests {
         assert_eq!(hardware_indices(&d, &f, |_| true), f.pixels);
     }
 
+    const NEXT4: CompositionRule = CompositionRule::NextRelative {
+        four_bit: true,
+        max_sprites: 128,
+    };
+    const NEXT8: CompositionRule = CompositionRule::NextRelative {
+        four_bit: false,
+        max_sprites: 128,
+    };
+
+    /// Frame `w`×`h` transparente (index `t`) avec les pixels donnés.
+    fn next_frame(w: u32, h: u32, t: Px, pixels: &[(i32, i32, Px)]) -> Frame {
+        let mut f = Frame::new(Size::new(w, h), t).unwrap();
+        for &(x, y, v) in pixels {
+            f.pixels.set(Point::new(x, y), v);
+        }
+        f
+    }
+
+    #[test]
+    fn next_default_stack_is_the_full_grid() {
+        let mut s = Sprite::new("s", Size::new(48, 32), 3).unwrap();
+        let stack = effective_stack(NEXT4, &s).into_owned();
+        assert_eq!(stack, next_grid(Size::new(48, 32), false));
+        assert_eq!(stack.len(), 6);
+        assert_eq!(default_stack(NEXT4), next_grid(Size::new(16, 16), false));
+        // Grille complète : enregistrée comme `None` ; aucun pixel effacé.
+        s.animations[0].frames[0].pixels.set(Point::new(40, 20), 37);
+        assert_eq!(set_layers(NEXT4, &mut s, stack.clone()), 0);
+        assert_eq!(s.layers, None);
+        let unified = next_grid(Size::new(48, 32), true);
+        assert!(next_unified(&unified));
+        assert_eq!(set_layers(NEXT4, &mut s, unified), 0);
+        assert!(s.layers.is_some());
+        let (_, mode) = find_mode("spectrum-next", "hw-composite-4bit").unwrap();
+        assert_eq!(channels(mode, &s), 6);
+        let rows = channels_per_row(mode, &s);
+        assert_eq!(rows.len(), 32);
+        assert!(rows.iter().all(|&n| n == 3));
+        assert_eq!(next_tile_rank(&stack, Point::new(47, 31)), Some(5));
+        assert_eq!(next_tile_rank(&stack, Point::new(48, 0)), None);
+    }
+
+    #[test]
+    fn next_four_bit_tiles_use_their_palette_slice() {
+        // 32×32, offsets 0, 1, 2, 3 : chaque tuile peint dans sa tranche.
+        let stack = next_stack(&[(0, 0, 0), (1, 0, 1), (0, 1, 2), (1, 1, 3)], false);
+        let f = next_frame(
+            32,
+            32,
+            3,
+            &[
+                (0, 0, 1),
+                (15, 15, 15),
+                (16, 0, 16),
+                (31, 15, 31),
+                (0, 16, 34),
+                (16, 16, 63),
+            ],
+        );
+        let d = decompose_frame(NEXT4, &stack, &f);
+        assert!(d.issues.is_empty(), "{:?}", d.issues);
+        assert_eq!(d.next, Some(NextFormat::Bits4));
+        assert_eq!(d.layers.len(), 4);
+        // Quartets : index mod 16 ; transparent 3.
+        assert_eq!(d.layers[1].frame.pixels.get(Point::new(0, 0)), Some(0));
+        assert_eq!(d.layers[1].frame.pixels.get(Point::new(15, 15)), Some(15));
+        assert_eq!(d.layers[3].frame.pixels.get(Point::new(0, 0)), Some(15));
+        assert_eq!(d.layers[3].frame.pixels.get(Point::new(1, 1)), Some(3));
+        assert_eq!(hardware_indices(&d, &f, |_| true), f.pixels);
+        // Tuile masquée : transparente (3), les autres inchangées.
+        let hidden = hardware_indices(&d, &f, |r| r != 1);
+        assert_eq!(hidden.get(Point::new(16, 0)), Some(3));
+        assert_eq!(hidden.get(Point::new(0, 0)), Some(1));
+        assert!(paintable(NEXT4, &stack, 3));
+        assert!(!paintable(NEXT4, &stack, 19));
+        assert!(paintable(NEXT4, &stack, 255));
+        assert!(!paintable(NEXT4, &stack, 256));
+        assert!(paintable(NEXT8, &stack, 0xE3));
+    }
+
+    #[test]
+    fn next_four_bit_problems_are_located_and_repaired() {
+        let stack = next_stack(&[(0, 0, 0), (1, 0, 2)], false);
+        // (16, 0) : index 5 dans la tuile d'offset 2 (tranche 32–47) ;
+        // (1, 0) : index 19, quartet 3 ; tuile (0, 1) absente : pixel perdu.
+        let f = next_frame(
+            32,
+            32,
+            3,
+            &[(16, 0, 5), (17, 0, 40), (1, 0, 19), (4, 20, 7)],
+        );
+        let d = decompose_frame(NEXT4, &stack, &f);
+        assert_eq!(
+            codes(&d),
+            vec![
+                "compose.next-nibble",
+                "compose.next-slice",
+                "compose.next-no-tile"
+            ]
+        );
+        assert_eq!(
+            d.issues[1].problem,
+            ComposeProblem::NextSlice {
+                index: 5,
+                offset: 2,
+                col: 1,
+                row: 0
+            }
+        );
+        let shown = hardware_indices(&d, &f, |_| true);
+        assert_eq!(shown.get(Point::new(16, 0)), Some(37));
+        assert_eq!(shown.get(Point::new(1, 0)), Some(3));
+        assert_eq!(shown.get(Point::new(4, 20)), Some(3));
+        let diags = issue_diagnostics(&d.issues, Location::default());
+        assert_eq!(diags.len(), 3);
+        assert!(
+            diags.iter().any(|d| d.message.contains("entrées 32 à 47")),
+            "{diags:?}"
+        );
+        let out = repair(NEXT4, &stack, &f).unwrap();
+        assert_eq!(out.changed, 3);
+        assert_eq!(out.actions.len(), 2);
+        assert!(decompose_frame(NEXT4, &stack, &out.frame).issues.is_empty());
+        // Offsets déduits des pixels : la tuile (1, 0) passe à la tranche 0
+        // (index 5) ou 2 (index 40) : égalité, la plus basse.
+        let mut s = Sprite::new("s", Size::new(32, 32), 3).unwrap();
+        s.animations[0].frames[0] = f.clone();
+        let deduced = next_deduce_offsets(NEXT4, &stack, &s);
+        assert_eq!(next_tiles(&deduced), vec![(0, 0, 1), (1, 0, 0)]);
+        assert_eq!(next_deduce_offsets(NEXT8, &stack, &s), stack);
+    }
+
+    #[test]
+    fn next_eight_bit_tiles_keep_the_raw_index() {
+        let stack = next_grid(Size::new(32, 16), false);
+        let f = next_frame(32, 16, 0xE3, &[(0, 0, 0), (16, 0, 0x1C), (31, 15, 255)]);
+        let d = decompose_frame(NEXT8, &stack, &f);
+        assert!(d.issues.is_empty());
+        assert_eq!(d.layers[0].frame.pixels.get(Point::new(1, 1)), Some(0xE3));
+        assert_eq!(d.layers[1].frame.pixels.get(Point::new(0, 0)), Some(0x1C));
+        assert_eq!(hardware_indices(&d, &f, |_| true), f.pixels);
+        // En 8 bits, l'offset reste 0.
+        let bad = next_stack(&[(0, 0, 1)], false);
+        let sd = stack_diagnostics(NEXT8, &bad, Location::default());
+        assert_eq!(sd.len(), 1);
+        assert!(stack_diagnostics(NEXT4, &bad, Location::default()).is_empty());
+    }
+
+    #[test]
+    fn next_stack_rules() {
+        let loc = Location::default();
+        let errors = |rule, s: &LayerStack| {
+            stack_diagnostics(rule, s, loc)
+                .iter()
+                .filter(|d| d.code == "compose.stack" && d.severity == Severity::Error)
+                .count()
+        };
+        assert_eq!(errors(NEXT4, &next_grid(Size::new(128, 128), true)), 0);
+        // Relatif en tête, deux ancres, tuile en double, offset 16.
+        let no_anchor = LayerStack::new([LayerKind::NextRelative {
+            col: 0,
+            row: 0,
+            palette_offset: 0,
+        }]);
+        assert_eq!(errors(NEXT4, &no_anchor), 1);
+        assert_eq!(errors(NEXT4, &parse_stack("a0.0,a1.0").unwrap()), 1);
+        assert_eq!(errors(NEXT4, &parse_stack("a0.0,r0.0").unwrap()), 1);
+        assert_eq!(errors(NEXT4, &parse_stack("a0.0,r1.0/16").unwrap()), 1);
+        // Décalage de 144 pixels (colonne 9) : hors de −128…127 ; −128 admis.
+        assert_eq!(errors(NEXT4, &parse_stack("a0.0,r9.0").unwrap()), 1);
+        assert_eq!(errors(NEXT4, &parse_stack("a8.0,r0.0").unwrap()), 0);
+        assert_eq!(errors(NEXT4, &parse_stack("a0.8,r0.0").unwrap()), 0);
+        assert_eq!(errors(NEXT4, &parse_stack("a0.0,r0.8").unwrap()), 1);
+        // Couches étrangères refusées dans les deux sens.
+        assert!(errors(NEXT4, &LayerStack::new([plan(1)])) > 0);
+        assert!(errors(TMS, &next_grid(Size::new(16, 16), false)) > 0);
+        // 129 tuiles : trop de sprites.
+        let many: Vec<(u8, u8, u8)> = (0..129u32)
+            .map(|i| ((i % 9) as u8, (i / 9) as u8, 0))
+            .collect();
+        assert!(errors(NEXT4, &next_stack(&many, false)) > 0);
+        // Tuile hors de l'image.
+        let td = tile_diagnostics(
+            NEXT4,
+            &next_grid(Size::new(48, 32), false),
+            Size::new(32, 32),
+            loc,
+        );
+        assert_eq!(td.len(), 2);
+        assert!(
+            tile_diagnostics(TMS, &LayerStack::new([plan(1)]), Size::new(1, 1), loc).is_empty()
+        );
+        // Pas de peinture par paires.
+        let before = next_frame(16, 16, 3, &[]);
+        let mut after = next_frame(16, 16, 3, &[(0, 0, 1)]);
+        assert_eq!(
+            snap_pairs(NEXT4, &default_stack(NEXT4), &before, &mut after),
+            0
+        );
+    }
+
+    #[test]
+    fn next_empty_tiles_can_be_omitted() {
+        // 48×32 : seules les tuiles (1, 0) et (2, 1) ont des pixels.
+        let mut s = Sprite::new("s", Size::new(48, 32), 0xE3).unwrap();
+        s.animations[0].frames[0].pixels.set(Point::new(20, 3), 9);
+        s.animations[0].duplicate_frame(0).unwrap();
+        s.animations[0].frames[1].pixels.set(Point::new(40, 30), 9);
+        let grid = next_grid(Size::new(48, 32), true);
+        let kept = next_omit_empty(NEXT8, &grid, &s);
+        assert_eq!(next_tiles(&kept), vec![(1, 0, 0), (2, 1, 0)]);
+        assert_eq!(
+            kept.layers[0].kind,
+            LayerKind::NextAnchor {
+                col: 1,
+                row: 0,
+                palette_offset: 0,
+                unified: true
+            }
+        );
+        // Relatif (2, 1) à (+16, +16) de l'ancre : admis ; image valide.
+        assert!(stack_diagnostics(NEXT8, &kept, Location::default()).is_empty());
+        for f in &s.animations[0].frames {
+            assert!(decompose_frame(NEXT8, &kept, f).issues.is_empty());
+        }
+        // Un pixel peint ensuite dans une case omise est signalé.
+        let f = next_frame(48, 32, 0xE3, &[(0, 0, 1)]);
+        assert_eq!(
+            codes(&decompose_frame(NEXT8, &kept, &f)),
+            vec!["compose.next-no-tile"]
+        );
+        // Sprite vide : la première tuile est gardée.
+        let empty = Sprite::new("e", Size::new(32, 32), 0xE3).unwrap();
+        assert_eq!(next_omit_empty(NEXT8, &grid, &empty).len(), 1);
+    }
+
+    #[test]
+    fn next_decompose_builds_tiles_with_slices_and_offsets() {
+        let (_, mode) = find_mode("spectrum-next", "hw-composite-4bit").unwrap();
+        let mut p = Project::new(
+            "t",
+            "spectrum-next",
+            "hw-composite-4bit",
+            default_palette(mode),
+            Size::new(32, 16),
+            3,
+        )
+        .unwrap();
+        let s = &mut p.sheets[0].sprites[0];
+        s.layers = Some(next_stack(&[(1, 0, 2), (0, 0, 0)], false));
+        s.animations[0].frames[0].pixels.set(Point::new(17, 1), 33);
+        let sprite = p.sheets[0].sprites[0].clone();
+        let layers = decompose(
+            mode,
+            &p,
+            &sprite,
+            &sprite.animations[0].frames[0],
+            Location::default(),
+        )
+        .unwrap();
+        assert_eq!(layers.len(), 2);
+        assert!(layers.iter().all(|l| l.mode.id == "hw-sprite-4bit"));
+        assert_eq!(layers[0].offset, Point::new(16, 0));
+        assert_eq!(layers[1].offset, Point::new(0, 0));
+        assert_eq!(layers[0].palette.entries.len(), 16);
+        assert_eq!(layers[0].palette.entries[0], p.palettes[0].entries[32]);
+        assert_eq!(layers[0].frame.pixels.get(Point::new(1, 1)), Some(1));
+        // Tuile hors de l'image : export refusé.
+        let mut q = sprite.clone();
+        q.layers = Some(next_stack(&[(0, 0, 0), (2, 0, 0)], false));
+        assert!(
+            decompose(
+                mode,
+                &p,
+                &q,
+                &q.animations[0].frames[0],
+                Location::default()
+            )
+            .is_err()
+        );
+        let (_, m8) = find_mode("spectrum-next", "hw-composite-8bit").unwrap();
+        let mut r = Sprite::new("r", Size::new(16, 16), 0xE3).unwrap();
+        r.animations[0].frames[0].pixels.set(Point::new(0, 0), 200);
+        let l8 = decompose(m8, &p, &r, &r.animations[0].frames[0], Location::default()).unwrap();
+        assert_eq!(l8[0].mode.id, "hw-sprite-8bit");
+        assert_eq!(l8[0].palette.entries.len(), 256);
+    }
+
     fn arb_stack() -> impl Strategy<Value = LayerStack> {
         // Couche multicolore présente ou non, à une position quelconque,
         // 0 à 3 couches haute résolution de rangs distincts.
@@ -2483,6 +3449,35 @@ mod tests {
             }
             let fixed = repair(TMS, &stack, &f).map_or(f, |r| r.frame);
             let d2 = decompose_frame(TMS, &stack, &fixed);
+            prop_assert!(d2.issues.is_empty(), "{:?}", d2.issues);
+            prop_assert_eq!(hardware_indices(&d2, &fixed, |_| true), fixed.pixels);
+        }
+
+        /// Même propriété pour les tuiles du Spectrum Next en 4 bits (32×32,
+        /// offsets quelconques, tuiles omises ou non, index 0 à 63).
+        #[test]
+        fn next_hardware_image_equals_valid_composed_image(
+            offsets in prop::collection::vec(0u8..4, 4),
+            omit in prop::collection::vec(any::<bool>(), 4),
+            seed in prop::collection::vec(0u32..64, 32 * 32),
+        ) {
+            let mut tiles: Vec<(u8, u8, u8)> = (0..4u8)
+                .filter(|&i| i == 0 || !omit[usize::from(i)])
+                .map(|i| (i % 2, i / 2, offsets[usize::from(i)]))
+                .collect();
+            let n = tiles.len();
+            tiles.rotate_left(usize::from(offsets[0]) % n);
+            let stack = next_stack(&tiles, omit[0]);
+            let f = Frame::from_parts(
+                Raster::from_fn(Size::new(32, 32), |p| seed[(p.y * 32 + p.x) as usize]).unwrap(),
+                None,
+            ).unwrap();
+            let d = decompose_frame(NEXT4, &stack, &f);
+            if d.issues.is_empty() {
+                prop_assert_eq!(hardware_indices(&d, &f, |_| true), f.pixels.clone());
+            }
+            let fixed = repair(NEXT4, &stack, &f).map_or(f, |r| r.frame);
+            let d2 = decompose_frame(NEXT4, &stack, &fixed);
             prop_assert!(d2.issues.is_empty(), "{:?}", d2.issues);
             prop_assert_eq!(hardware_indices(&d2, &fixed, |_| true), fixed.pixels);
         }

@@ -3524,17 +3524,11 @@ msgstr "falcon_draw.s: falcon_draw_masked (256 colors: a0 = data, a1 = screen, d
 msgid "ZX Spectrum Next : motifs de sprites (8 ou 4 bits) et palette 9 bits"
 msgstr "ZX Spectrum Next: sprite patterns (8 or 4 bits) and 9-bit palette"
 
-msgid "Fichier .spr : motifs concaténés, une frame par motif ; 8 bits : 256 octets (un index par pixel, $E3 transparent) ; 4 bits : 128 octets (quartet fort = pixel de gauche, 3 transparent). À envoyer sur le port $5B après avoir écrit le numéro du premier motif sur le port $303B. Fichier .nxp : deux octets par entrée (RRRGGGBB puis 0000000B) à écrire dans NextReg $44 après $43 = %00100000 et $40 = première entrée (offset × 16 pour un sprite 4 bits). Vérifié dans CSpect 4.5.1 (8 et 4 bits, offset de palette, X8, priorité)."
-msgstr ".spr file: concatenated patterns, one frame per pattern; 8 bits: 256 bytes (one index per pixel, $E3 transparent); 4 bits: 128 bytes (high nibble = left pixel, 3 transparent). To send to port $5B after writing the number of the first pattern to port $303B. .nxp file: two bytes per entry (RRRGGGBB then 0000000B) to write to NextReg $44 after $43 = %00100000 and $40 = first entry (offset × 16 for a 4-bit sprite). Checked in CSpect 4.5.1 (8 and 4 bits, palette offset, X8, priority)."
-
 msgid ", à placer à l'entrée offset × 16"
 msgstr ", to place at entry offset × 16"
 
 msgid "ZX Spectrum Next : programme d'exemple .nex (sjasmplus) affichant les sprites"
 msgstr "ZX Spectrum Next: .nex example program (sjasmplus) showing the sprites"
-
-msgid "exemple.asm (sjasmplus --zxnext exemple.asm → exemple.nex, programme en $8000) : bordure et écran ULA noirs, palette des sprites (NextReg $43/$40/$44), transparence $4B = $E3, motifs (ports $303B, $5B), attributs à 5 octets (port $57 : X, Y, offset de palette + X8, visible + motif, 4 bits/N6/Y8), NextReg $15 = 1 ; affiche jusqu'à 12 frames côte à côte (le sprite de numéro le plus élevé est devant). Données de l'export next-sprites. Vérifié dans CSpect 4.5.1."
-msgstr "exemple.asm (sjasmplus --zxnext exemple.asm → exemple.nex, program at $8000): black border and ULA screen, sprite palette (NextReg $43/$40/$44), transparency $4B = $E3, patterns (ports $303B, $5B), 5-byte attributes (port $57: X, Y, palette offset + X8, visible + pattern, 4 bits/N6/Y8), NextReg $15 = 1; shows up to 12 frames side by side (the highest-numbered sprite is in front). Data of the next-sprites export. Checked in CSpect 4.5.1."
 
 msgid "Atari ST/STE : bitplans entrelacés + masque, palette"
 msgstr "Atari ST/STE: interleaved bitplanes + mask, palette"
@@ -4502,3 +4496,57 @@ msgstr "OR with codes chosen line by line (base plane CC = 0, following planes C
 
 msgid "frame hors de l'export"
 msgstr "frame outside the export"
+
+msgid "plus de {capacity} motifs {} bits : la mémoire de motifs (16 Ko) est pleine ({})"
+msgstr "more than {capacity} {}-bit patterns: the pattern memory (16 KB) is full ({})"
+
+msgid "Sprites relatifs ({} bits) : chaque frame est découpée en tuiles 16×16 ; une tuile = un motif de {len} octets et un sprite matériel. Fichier .att : pour chaque frame, 5 octets par tuile, l'ancre d'abord (X, Y = position de sa tuile dans l'image : ajouter la position du coin supérieur gauche, bits X8/Y8 compris), puis les relatifs (X, Y = décalages signés par rapport à l'ancre). À écrire sur le port $57 à partir du numéro de sprite choisi (port $303B) : les relatifs doivent suivre leur ancre."
+msgstr "Relative sprites ({} bits): each frame is cut into 16×16 tiles; one tile = one {len}-byte pattern and one hardware sprite. .att file: for each frame, 5 bytes per tile, the anchor first (X, Y = position of its tile in the image: add the position of the top-left corner, X8/Y8 bits included), then the relatives (X, Y = signed offsets from the anchor). To write to port $57 from the chosen sprite number (port $303B): the relatives must follow their anchor."
+
+msgid "  frame #{i:<3} {:<32} motifs {first} à {}, attributs : décalage {offset:>5} (0x{offset:04X}) dans .att, {n} octets ({} tuile(s))"
+msgstr "  frame #{i:<3} {:<32} patterns {first} to {}, attributes: offset {offset:>5} (0x{offset:04X}) in .att, {n} bytes ({} tile(s))"
+
+msgid "sprite « {} » ({}×{}) : {} tuile(s) = {} sprite(s) matériel(s) consécutifs ; groupe {} (bit T = {})."
+msgstr "sprite “{}” ({}×{}): {} tile(s) = {} consecutive hardware sprite(s); {} group (bit T = {})."
+
+msgid "  tuile {r} → sprite n+{r} : {} ; pixels ({}, {}) ; décalage ({dx}, {dy}) ; offset de palette {o} (entrées {} à {})"
+msgstr "  tile {r} → sprite n+{r}: {}; pixels ({}, {}); offset ({dx}, {dy}); palette offset {o} (entries {} to {})"
+
+msgid "  tuile {r} → sprite n+{r} : {} ; pixels ({}, {}) ; décalage ({dx}, {dy})"
+msgstr "  tile {r} → sprite n+{r}: {}; pixels ({}, {}); offset ({dx}, {dy})"
+
+msgid "Palette (premier sprite) : .nxp, {} entrées × 2 octets, à écrire à partir de l'entrée 0{}."
+msgstr "Palette (first sprite): .nxp, {} entries × 2 bytes, to write from entry 0{}."
+
+msgid "ancre de {} en ({x}, {y})"
+msgstr "anchor of {} at ({x}, {y})"
+
+msgid "relatif {i}"
+msgstr "relative {i}"
+
+msgid "aucune frame ne tient dans l'écran de l'exemple (51 sprites au plus)"
+msgstr "no frame fits on the example screen (at most 51 sprites)"
+
+msgid "exemple.asm : {} frame(s) affichée(s) ({} sprite(s) : ancres et relatifs), palette à l'entrée 0."
+msgstr "exemple.asm: {} frame(s) shown ({} sprite(s): anchors and relatives), palette at entry 0."
+
+msgid "sprite « {} » : tuile du Spectrum Next dans un export BASIC"
+msgstr "sprite “{}”: Spectrum Next tile in a BASIC export"
+
+msgid "sprite « {} » : sprite composé de {} tuiles ; l'export BASIC des sprites composés n'est pas encore disponible (tranche 6 de la proposition) : utiliser next-sprites, qui produit un motif par tuile et les attributs de l'ancre et des relatifs"
+msgstr "sprite “{}”: composite sprite of {} tiles; the BASIC export of composite sprites is not available yet (slice 6 of the proposal): use next-sprites, which produces one pattern per tile and the attributes of the anchor and the relatives"
+
+msgid "Fichier .spr : motifs concaténés, une frame par motif ; 8 bits : 256 octets (un index par pixel, $E3 transparent) ; 4 bits : 128 octets (quartet fort = pixel de gauche, 3 transparent). À envoyer sur le port $5B après avoir écrit le numéro du premier motif sur le port $303B. Fichier .nxp : deux octets par entrée (RRRGGGBB puis 0000000B) à écrire dans NextReg $44 après $43 = %00100000 et $40 = première entrée (offset × 16 pour un sprite 4 bits). Vérifié dans CSpect 4.5.1 (8 et 4 bits, offset de palette, X8, priorité). Sprites relatifs (hw-composite-8bit, hw-composite-4bit) : un motif par tuile (ancre d'abord), et un fichier .att de 5 octets par tuile : ancre (X, Y de sa tuile, offset de palette, bit T du groupe) puis relatifs (décalages signés, attr3 bit 6 = 1, attr4 = 01 N6 …, PR = PO = 0). Vérifié dans CSpect 4.5.1 (offsets par tuile, groupe unifié avec miroir et agrandissement de l'ancre, tuile omise)."
+msgstr ".spr file: concatenated patterns, one frame per pattern; 8 bits: 256 bytes (one index per pixel, $E3 transparent); 4 bits: 128 bytes (high nibble = left pixel, 3 transparent). To send to port $5B after writing the number of the first pattern to port $303B. .nxp file: two bytes per entry (RRRGGGBB then 0000000B) to write to NextReg $44 after $43 = %00100000 and $40 = first entry (offset × 16 for a 4-bit sprite). Checked in CSpect 4.5.1 (8 and 4 bits, palette offset, X8, priority). Relative sprites (hw-composite-8bit, hw-composite-4bit): one pattern per tile (anchor first), and a .att file of 5 bytes per tile: anchor (X, Y of its tile, palette offset, group bit T) then relatives (signed offsets, attr3 bit 6 = 1, attr4 = 01 N6 …, PR = PO = 0). Checked in CSpect 4.5.1 (per-tile offsets, unified group with mirroring and magnification of the anchor, omitted tile)."
+
+msgid "exemple.asm (sjasmplus --zxnext exemple.asm → exemple.nex, programme en $8000) : bordure et écran ULA noirs, palette des sprites (NextReg $43/$40/$44), transparence $4B = $E3, motifs (ports $303B, $5B), attributs à 5 octets (port $57 : X, Y, offset de palette + X8, visible + motif, 4 bits/N6/Y8), NextReg $15 = 1 ; affiche jusqu'à 12 frames côte à côte (le sprite de numéro le plus élevé est devant). Sprites relatifs : chaque frame est un groupe ancre + relatifs, placé de gauche à droite (51 sprites au plus). Données de l'export next-sprites. Vérifié dans CSpect 4.5.1."
+msgstr "exemple.asm (sjasmplus --zxnext exemple.asm → exemple.nex, program at $8000): black border and ULA screen, sprite palette (NextReg $43/$40/$44), transparency $4B = $E3, patterns (ports $303B, $5B), 5-byte attributes (port $57: X, Y, palette offset + X8, visible + pattern, 4 bits/N6/Y8), NextReg $15 = 1; shows up to 12 frames side by side (the highest-numbered sprite is in front). Relative sprites: each frame is an anchor + relatives group, placed from left to right (at most 51 sprites). Data of the next-sprites export. Checked in CSpect 4.5.1."
+
+msgid "unifié : rotation, miroirs et agrandissement de l'ancre appliqués à tout le groupe"
+msgstr "unified: rotation, mirroring and magnification of the anchor applied to the whole group"
+
+msgid "composite : chaque tuile garde ses propres rotation, miroirs et agrandissement"
+msgstr "composite: each tile keeps its own rotation, mirroring and magnification"
+
+msgid " (16 tranches de 16 : la tuile d'offset k emploie les entrées 16·k à 16·k + 15)"
+msgstr " (16 slices of 16: the tile with offset k uses entries 16·k to 16·k + 15)"

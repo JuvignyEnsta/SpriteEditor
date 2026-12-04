@@ -75,7 +75,7 @@ champs JSON sont donc les noms des champs Rust.
    & \code{animations} & tableau \\
    & \code{layers} & pile de couches d'un sprite composé : objet \code{\{"layers": [\ldots]\}}, de l'avant vers l'arrière ; omis si \code{None} (sprite simple, ou pile par défaut du mode) (v4) \\
   \code{LayerStack} & \code{layers} & tableau de 1 à 32 \code{Layer}, aucun index revendiqué par deux couches (\code{LayerStack::check}) \\
-  \code{Layer} & \code{kind} & \code{"C64Multicolor"}, \code{\{"C64Hires": \{"slot": k\}\}} (1 à 7) , \code{\{"TmsPlane": \{"slot": k\}\}} (1 à 32, ADR-056) ou \code{\{"V9938Plane": \{"slot": k, "combine": c\}\}} (1 à 8, \code{c} = \code{"Overlay"}, \code{\{"OrCode": 1..15\}} ou \code{"OrFree"}, ADR-057), toujours en v4 \\
+  \code{Layer} & \code{kind} & \code{"C64Multicolor"}, \code{\{"C64Hires": \{"slot": k\}\}} (1 à 7) , \code{\{"TmsPlane": \{"slot": k\}\}} (1 à 32, ADR-056) ou \code{\{"V9938Plane": \{"slot": k, "combine": c\}\}} (1 à 8, \code{c} = \code{"Overlay"}, \code{\{"OrCode": 1..15\}} ou \code{"OrFree"}, ADR-057), \code{\{"NextAnchor": \{"col": c, "row": l, "palette\_offset": o, "unified": b\}\}} ou \code{\{"NextRelative": \{"col": c, "row": l, "palette\_offset": o\}\}} (case de 0 à 7, offset de 0 à 15, ADR-058), toujours en v4 \\
    & \code{name} & omis si vide \\
   \code{Animation} & \code{name}, \code{frames}, \code{fps} & \code{fps} : flottant \\
    & \code{loop\_mode} & \code{"Loop"} | \code{"PingPong"} | \code{"Once"}, défaut \code{"Loop"} \\
@@ -443,7 +443,7 @@ fn migrate_v3_to_v4(project: Value) -> Result<Value, FormatError> {
 }
 \end{lstlisting}
 
-Une pile invalide (vide, plus de 32 couches, index revendiqué deux fois) est
+Une pile invalide (vide, plus de \code{MAX\_LAYERS} couches --- 32 jusqu'à l'ADR-057, 128 depuis l'ADR-058 ---, index revendiqué deux fois) est
 refusée par \code{Project::check} via \code{Sprite::check}
 (\code{Corrupt}). Tests : \code{roundtrip\_keeps\_the\_layers\_of\_a\_composite\_sprite},
 \code{version\_3\_file\_is\_migrated\_identically},
@@ -465,7 +465,13 @@ puis refus d'une variante inconnue). La variante
 ADR-057) suit la même règle : ajoutée à la fin, avec l'énumération
 \code{V9938Combine} (\code{Overlay}, \code{OrCode(u8)}, \code{OrFree}) ;
 test \code{version\_4\_keeps\_v9938\_planes} (aller-retour des trois
-techniques, refus d'une variante inconnue).
+techniques, refus d'une variante inconnue). Les tuiles du Spectrum Next,
+\code{LayerKind::NextAnchor \{ col, row, palette\_offset, unified \}} et
+\code{LayerKind::NextRelative \{ col, row, palette\_offset \}} (ADR-058),
+sont ajoutées de même à la fin ; l'image composée, les frames et la palette
+de 256 entrées sont sérialisées comme pour tout sprite. Test
+\code{version\_4\_keeps\_next\_tiles} (ancre unifiée d'offset~1 et relatif
+d'offset~15, aller-retour, refus d'une variante inconnue).
 
 \subsection{Faire évoluer le format}
 

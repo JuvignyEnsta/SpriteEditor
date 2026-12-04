@@ -412,10 +412,12 @@ du MSX2 (bit CC) est portée par \code{Placement::combine}
 seul sprite de 15 couleurs à partir de deux canaux, sont un mode à part entière
 (\code{amiga-ocs/hw-sprite-attached}, section~\ref{sec:amiga-attached-mode})
 et non une composition de scène. Les \emph{sprites composés} (C64, MSX1,
-TI-99/4A, MSX2, MSX2+, turbo~R), eux, sont des sprites du projet munis d'une pile de couches
+TI-99/4A, MSX2, MSX2+, turbo~R, Spectrum Next), eux, sont des sprites du projet munis d'une pile de couches
 (\code{Sprite::layers}, section~\ref{sec:compose-dev}) : une seule image
-par frame, décomposée en sprites matériels superposés à la même position ;
-dans une scène, ils comptent un canal par couche.
+par frame, décomposée en sprites matériels superposés à la même position
+ou, sur le Spectrum Next, en tuiles de 16×16 juxtaposées (une ancre et des
+sprites relatifs, section~\ref{sec:compose-next}) ; dans une scène, ils
+comptent un canal par couche (par tuile de la rangée sur le Next).
 
 Les règles matérielles de scène (nombre de sprites, sprites par ligne, taille
 commune, color clash de l'image assemblée) sont décrites à la
