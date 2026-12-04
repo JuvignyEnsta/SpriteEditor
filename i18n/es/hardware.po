@@ -1765,8 +1765,6 @@ msgstr "Ancla ({col}, {row})"
 msgid "Relatif ({col}, {row})"
 msgstr "Relativo ({col}, {row})"
 
-msgid "couche « {w} » inconnue (attendu : mc ou hires1 à hires7 sur le C64, plan1 à plan32 sur le TMS9918A, sup1 à sup8, or1 à or4 ou or1=code à or4=code sur le V9938, aC.L, uC.L ou rC.L, suivis de /offset, sur le Spectrum Next)"
-msgstr "capa «{w}» desconocida (se espera: mc o hires1 a hires7 en el C64, plan1 a plan32 en el TMS9918A, sup1 a sup8, or1 a or4 u or1=code a or4=code en el V9938, aC.L, uC.L o rC.L, seguidos de /offset, en el Spectrum Next)"
 
 msgid "{} tuiles pour {max_sprites} sprites matériels : chaque tuile est un sprite"
 msgstr "{} teselas para {max_sprites} sprites de hardware: cada tesela es un sprite"
@@ -1854,3 +1852,63 @@ msgstr "Sprites relativos de 4 bits (ancla + relativos, 16 colores por tesela)"
 
 msgid "Image en index de la palette des sprites (256 entrées, 16 tranches de 16) découpée en tuiles 16×16 ; chaque tuile a son offset de palette et n'emploie que sa tranche (15 couleurs + transparent : le quartet 3 est transparent). Index transparent 3. Ancre puis relatifs, type composite ou unifié."
 msgstr "Imagen en índices de la paleta de sprites (256 entradas, 16 tramos de 16) dividida en teselas de 16×16; cada tesela tiene su offset de paleta y solo usa su tramo (15 colores + transparente: el nibble 3 es transparente). Índice transparente 3. Ancla y luego relativos, tipo compuesto o unificado."
+
+msgid "Tuile ({col}, {row})"
+msgstr "Tesela ({col}, {row})"
+
+msgid "couche « {w} » inconnue (attendu : mc ou hires1 à hires7 sur le C64, plan1 à plan32 sur le TMS9918A, sup1 à sup8, or1 à or4 ou or1=code à or4=code sur le V9938, aC.L, uC.L ou rC.L, suivis de /offset, sur le Spectrum Next, tC.L sur le CPC Plus et le RP6502)"
+msgstr "capa «{w}» desconocida (se esperaba: mc o hires1 a hires7 en el C64, plan1 a plan32 en el TMS9918A, sup1 a sup8, or1 a or4 u or1=código a or4=código en el V9938, aC.L, uC.L o rC.L, seguidos de /desplazamiento, en el Spectrum Next, tC.L en el CPC Plus y el RP6502)"
+
+msgid "{} tuiles pour {max} sprites matériels : chaque tuile est un sprite"
+msgstr "{} teselas para {max} sprites de hardware: cada tesela es un sprite"
+
+msgid "{cells} pixel(s) de cases sans tuile (non affichés) rendus transparents"
+msgstr "{cells} píxel(es) de casillas sin tesela (no mostrados) vueltos transparentes"
+
+msgid "rajouter la tuile (dialogue « Couches… », « Grille complète »), effacer ces pixels, ou réparer (pixels rendus transparents)"
+msgstr "volver a añadir la tesela (diálogo «Capas…», «Cuadrícula completa»), borrar esos píxeles, o reparar (píxeles vueltos transparentes)"
+
+msgid "conversion sans perte : chaque sprite devient la grille complète de ses tuiles"
+msgstr "conversión sin pérdida: cada sprite se convierte en la cuadrícula completa de sus teselas"
+
+msgid "conversion sans perte : mêmes index, mêmes couleurs, tailles admises par le mode simple"
+msgstr "conversión sin pérdida: mismos índices, mismos colores, tamaños admitidos por el modo simple"
+
+msgid "16 sprites de l'ASIC : une tuile 16×16 par sprite, toutes au même agrandissement ; aucune limite par ligne documentée (16 sprites sur une même ligne affichés par cpcec) ; priorité sprite 0 > … > sprite 15."
+msgstr "16 sprites del ASIC: una tesela de 16×16 por sprite, todas con la misma ampliación; ningún límite por línea documentado (16 sprites en una misma línea mostrados por cpcec); prioridad sprite 0 > … > sprite 15."
+
+msgid "Méta-sprite ASIC (tuiles 16×16), agrandissement ×1"
+msgstr "Meta-sprite ASIC (teselas de 16×16), ampliación ×1"
+
+msgid "Image de 16×16 à 256×256 (pas de 16) découpée en tuiles 16×16, un sprite de l'ASIC par tuile (16 au plus) ; index 0 transparent, 15 couleurs partagées. Registre d'agrandissement : &05 pour chaque tuile."
+msgstr "Imagen de 16×16 a 256×256 (paso de 16) dividida en teselas de 16×16, un sprite del ASIC por tesela (16 como máximo); índice 0 transparente, 15 colores compartidos. Registro de ampliación: &05 para cada tesela."
+
+msgid "Méta-sprite ASIC (tuiles 16×16), agrandissement ×2"
+msgstr "Meta-sprite ASIC (teselas de 16×16), ampliación ×2"
+
+msgid "Image de 16×16 à 256×256 (pas de 16) découpée en tuiles 16×16, un sprite de l'ASIC par tuile (16 au plus) ; index 0 transparent, 15 couleurs partagées. Registre d'agrandissement : &09 pour chaque tuile."
+msgstr "Imagen de 16×16 a 256×256 (paso de 16) dividida en teselas de 16×16, un sprite del ASIC por tesela (16 como máximo); índice 0 transparente, 15 colores compartidos. Registro de ampliación: &09 para cada tesela."
+
+msgid "Méta-sprite ASIC (tuiles 16×16), agrandissement ×4"
+msgstr "Meta-sprite ASIC (teselas de 16×16), ampliación ×4"
+
+msgid "Image de 16×16 à 256×256 (pas de 16) découpée en tuiles 16×16, un sprite de l'ASIC par tuile (16 au plus) ; index 0 transparent, 15 couleurs partagées. Registre d'agrandissement : &0D pour chaque tuile."
+msgstr "Imagen de 16×16 a 256×256 (paso de 16) dividida en teselas de 16×16, un sprite del ASIC por tesela (16 como máximo); índice 0 transparente, 15 colores compartidos. Registro de ampliación: &0D para cada tesela."
+
+msgid "Une entrée du tableau (mode 5 personnalisé, 10 octets) par tuile de 64×64 au plus ; aucun nombre fixe de sprites ; budget de cycles par ligne (port.html, chiffré pour le RP6502-FPGA seulement) non modélisé et non appliqué par l'émulateur ; le sprite suivant du tableau est devant."
+msgstr "Una entrada de la tabla (modo 5 personalizado, 10 bytes) por tesela de 64×64 como máximo; sin número fijo de sprites; presupuesto de ciclos por línea (port.html, cuantificado solo para el RP6502-FPGA) no modelado y no aplicado por el emulador; el sprite siguiente de la tabla queda delante."
+
+msgid "Méta-sprite du mode 5 personnalisé : image de 4×4 à 256×256 (pas de 4) découpée en tuiles de 64×64 au plus (bord droit et bas réduits au reste), une entrée du tableau des sprites par tuile, palette du sprite commune aux tuiles, entrée 0 exportée transparente."
+msgstr "Meta-sprite del modo 5 personalizado: imagen de 4×4 a 256×256 (paso de 4) dividida en teselas de 64×64 como máximo (bordes derecho e inferior reducidos al resto), una entrada de la tabla de sprites por tesela, paleta del sprite común a las teselas, entrada 0 exportada transparente."
+
+msgid "Mode 5 personnalisé, méta-sprite 256 couleurs (tuiles de 64×64 au plus)"
+msgstr "Modo 5 personalizado, meta-sprite de 256 colores (teselas de 64×64 como máximo)"
+
+msgid "Mode 5 personnalisé, méta-sprite 16 couleurs (tuiles de 64×64 au plus)"
+msgstr "Modo 5 personalizado, meta-sprite de 16 colores (teselas de 64×64 como máximo)"
+
+msgid "Mode 5 personnalisé, méta-sprite 4 couleurs (tuiles de 64×64 au plus)"
+msgstr "Modo 5 personalizado, meta-sprite de 4 colores (teselas de 64×64 como máximo)"
+
+msgid "Mode 5 personnalisé, méta-sprite 2 couleurs (tuiles de 64×64 au plus)"
+msgstr "Modo 5 personalizado, meta-sprite de 2 colores (teselas de 64×64 como máximo)"

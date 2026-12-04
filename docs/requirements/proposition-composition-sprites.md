@@ -12,8 +12,10 @@
 > écartée (§ 8). **Tranche 6 (exports BASIC des sprites composés)
 > implémentée** le 2026-12-04 : `c64-basic-sprites`, `c64-basic` et
 > `msx-basic-sprites` (MSX1, MSX2, MSX2+, turbo R), ADR-059, exigence F43 ;
-> pas d'export BASIC sur le Next ni sur le TI-99/4A (aucun exporteur). La
-> tranche 7 n'est pas implémentée. Les points marqués « non vérifié » seront confirmés par
+> pas d'export BASIC sur le Next ni sur le TI-99/4A (aucun exporteur).
+> **Tranche 7 (méta-sprites du CPC Plus et du RP6502) implémentée** le
+> 2026-12-04 : modes `hw-composite-x1/x2/x4` du CPC Plus et
+> `hw-composite-1/2/4/8bpp` du RP6502, ADR-060, exigence F44. Les points marqués « non vérifié » seront confirmés par
 > une documentation ou un émulateur avant d'être codés, comme l'exige
 > `CLAUDE.md`.
 
@@ -278,6 +280,10 @@ cité).
   intérêt, avec la même valeur d'agrandissement pour toutes les tuiles.
   Priorité : bordure > sprite 0 > … > sprite 15 > écran.
 - Aucune limite par ligne documentée (confiance moyenne, déjà notée).
+  *Tranche 7 :* 16 sprites sur les mêmes lignes sont tous affichés par
+  cpcec (`sprite-verify cpcplus-composite`) ; non vérifié sur matériel.
+  L'unité de X (pixels du mode 2) est établie par le raccord des tuiles
+  dans cpcec, à ×1, ×2 et ×4.
 - **Hors du champ de la demande** (« sprites avec leurs propres couleurs »),
   mais le modèle de méta-sprite proposé au § 3 le couvrirait sans effort.
 
@@ -291,6 +297,11 @@ cité).
   juxtaposition. Le budget de cycles par ligne n'est publié que pour le
   RP6502-FPGA et l'éditeur ne le modélise pas.
 - Priorité basse.
+- *Tranche 7 :* méta-sprites par juxtaposition de tuiles du mode 5
+  personnalisé (64×64 au plus, bords réduits) ; la superposition à palettes
+  différentes n'est pas proposée (gain nul en 8 bits). Budget par ligne :
+  formule du RP6502-FPGA (port.html) relevée dans `verification.md`
+  ([meta-sprites]), non modélisée, non vérifiable dans RP6502-EMU.
 
 ### 2.9 Hors catalogue (pour mémoire)
 
@@ -484,7 +495,7 @@ mises à jour de `traceability.md` (F15), `support-matrix.md`,
 | 4 | **MSX2 / 2+ / turbo R : superposition et OU** — *implémentée le 2026-12-04 (ADR-057)* | `V9938Or` (décomposition par ligne), bit CC posé à l'export, `msx2-or` à 3–4 plans ; correction des commentaires périmés (§ 1) ; réalisé : `LayerKind::V9938Plane`, `CompositionRule::V9938Planes`, mode `hw-composite` (MSX2, MSX2+, turbo R), trois techniques, image en codes de couleur, bit CC posé (sprites et scènes), `msx2-rom`, BASIC limité aux sprites d'un plan, `sprite-verify msx2-composite`, format de projet inchangé (4) | M |
 | 5 | **Spectrum Next : sprites relatifs** — *implémentée le 2026-12-04 (ADR-058)* | ancre et relatifs, composite ou unifié, offsets de palette en 4 bits ; `next-sprites` et `next-nex` ; CSpect ; réalisé : `LayerKind::NextAnchor`/`NextRelative` (case de la grille, offset, type du groupe), `CompositionRule::NextRelative`, modes `hw-composite-8bit` et `hw-composite-4bit`, image découpée en tuiles 16×16 (tuiles vides omissibles, offsets déduits), `next-sprites` (fichier `.att`) et `next-nex`, `sprite-verify next-composite`, format de projet inchangé (4) | M |
 | 6 | **Exports BASIC des sprites composés** — *implémentée le 2026-12-04 (ADR-059)* | `c64-basic-sprites`, `msx-basic-sprites` (`COLOR SPRITE$` avec CC) ; réalisé : forme « composée » des programmes dès qu'un sprite a plusieurs couches (forme simple inchangée sinon), C64 familles D (sous-programme « composer ») et A (routine `c64c`), MSX1 et mode 2 (MSX2, MSX2+, turbo R), `sprite-verify c64-basic-composite` et `msx-basic-composite` ; Next et TI-99/4A sans export BASIC | M |
-| 7 | CPC Plus et RP6502 : méta-sprites | règle `Tiles` ; `cpcplus-asic`, `rp6502-xram` | S |
+| 7 | **CPC Plus et RP6502 : méta-sprites** — *implémentée le 2026-12-04 (ADR-060)* | règle `Tiles` ; `cpcplus-asic`, `rp6502-xram` ; réalisé : `LayerKind::Tile` et `CompositionRule::Tiles` génériques (tuiles du Next généralisées : `tile_grid`, `omit_empty_tiles`, origine des couches), modes `hw-composite-x1/x2/x4` (CPC Plus) et `hw-composite-1/2/4/8bpp` (RP6502, mode 5 personnalisé), `compose.no-tile`, `cpcplus-asic`, `cpcplus-cpr`, `rp6502-xram`, `rp6502-asm`, `rp6502-basic` (l'exemple déplace toutes les tuiles), `sprite-verify cpcplus-composite` et `rp6502-composite`, format de projet inchangé (4) ; pas d'export Locomotive BASIC (aucun exporteur) | S |
 
 Ordre recommandé : 1 → 2 (la demande), puis 4 avant 3 si l'on veut d'abord
 résoudre la limite « bit CC non posé ». Les tranches 6 et 7 sont

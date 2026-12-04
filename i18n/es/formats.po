@@ -4631,3 +4631,51 @@ msgstr "ejemplo a partir de la línea {l}: primer sprite (sprites hardware 0 a N
 
 msgid "sprite « {} » : sprite composé de {} couches dans un programme BASIC de sprites simples (erreur interne)"
 msgstr "sprite «{}»: sprite compuesto de {} capas en un programa BASIC de sprites simples (error interno)"
+
+msgid "exemple.asm : sprite « {} », frame {} : {} tuile(s) = sprites 0 à {}, objet en ({x0}, {y0}) (X en pixels du mode 2, Y en lignes), registre d'agrandissement &{mag:02X}."
+msgstr "exemple.asm: sprite «{}», frame {}: {} tesela(s) = sprites 0 a {}, objeto en ({x0}, {y0}) (X en píxeles del modo 2, Y en líneas), registro de ampliación &{mag:02X}."
+
+msgid "méta-sprites : chaque tuile (64×64 au plus, réduite au bord de l'image) est une entrée du tableau, placée à la position de l'objet + le coin de sa case ; une entrée suivante couvre les précédentes ; tuiles vides omises"
+msgstr "meta-sprites: cada tesela (64×64 como máximo, reducida en el borde de la imagen) es una entrada de la tabla, colocada en la posición del objeto + la esquina de su casilla; una entrada posterior cubre las anteriores; teselas vacías omitidas"
+
+msgid "sprite « {} » : nombre de tuiles différent selon les frames"
+msgstr "sprite «{}»: el número de teselas difiere según las frames"
+
+msgid "sprite « {} » : {}×{}, {tiles} tuile(s) = {tiles} entrée(s) du tableau, {} frame(s)"
+msgstr "sprite «{}»: {}×{}, {tiles} tesela(s) = {tiles} entrada(s) de la tabla, {} frame(s)"
+
+msgid "  {} → entrée n+{r} : {w}×{h}, décalage ({}, {}), frame 0 en XRAM ${base:04X}, {frame_size} octets par frame"
+msgstr "  {} → entrada n+{r}: {w}×{h}, desplazamiento ({}, {}), frame 0 en XRAM ${base:04X}, {frame_size} bytes por frame"
+
+msgid "exemple à partir de la ligne {line} : frames enchaînées toutes les {} images (VSYNC), premier méta-sprite déplacé horizontalement (ses {} tuiles, entrées 0 à {}, décalages U(), O() en DATA)."
+msgstr "ejemplo a partir de la línea {line}: frames encadenadas cada {} imágenes (VSYNC), primer meta-sprite desplazado horizontalmente (sus {} teselas, entradas 0 a {}, desplazamientos U(), O() en DATA)."
+
+msgid "le mode {} n'a pas de méta-sprites"
+msgstr "el modo {} no tiene meta-sprites"
+
+msgid "Méta-sprites : chaque frame est découpée en tuiles 16×16 (tuiles vides omises) ; une tuile = 256 octets et un sprite de l'ASIC (16 au plus). La tuile r d'une frame va en &4000 + &100·(n + r) ; position du sprite n + r = position de l'objet + décalage ci-dessous (X en pixels du mode 2, Y en lignes) ; même registre d'agrandissement &{mag:02X} pour toutes les tuiles. Priorité : le sprite de plus petit numéro est devant."
+msgstr "Meta-sprites: cada frame se divide en teselas de 16×16 (teselas vacías omitidas); una tesela = 256 bytes y un sprite del ASIC (16 como máximo). La tesela r de una frame va a &4000 + &100·(n + r); posición del sprite n + r = posición del objeto + desplazamiento indicado abajo (X en píxeles del modo 2, Y en líneas); mismo registro de ampliación &{mag:02X} para todas las teselas. Prioridad: el sprite de número menor queda delante."
+
+msgid "  frame #{i:<3} {:<32} décalage {offset:>6} (0x{offset:04X}), {n} octets ({} tuile(s))"
+msgstr "  frame #{i:<3} {:<32} desplazamiento {offset:>6} (0x{offset:04X}), {n} bytes ({} tesela(s))"
+
+msgid "sprite « {} » ({}×{}) : {} tuile(s) = {} sprite(s) consécutifs de l'ASIC"
+msgstr "sprite «{}» ({}×{}): {} tesela(s) = {} sprite(s) consecutivo(s) del ASIC"
+
+msgid "  tuile {r} → sprite n+{r} : {} ; X + {} pixels du mode 2, Y + {} lignes"
+msgstr "  tesela {r} → sprite n+{r}: {}; X + {} píxeles del modo 2, Y + {} líneas"
+
+msgid "Cartouche CPC Plus d'exemple (méta-sprite) générée par l'éditeur de sprites rétro."
+msgstr "Cartucho de ejemplo del CPC Plus (meta-sprite) generado por el editor de sprites retro."
+
+msgid "{n} tuile(s) 16x16 = sprites 0 à {last} de l'ASIC."
+msgstr "{n} tesela(s) de 16x16 = sprites 0 a {last} del ASIC."
+
+msgid "tuiles : sprites 0 à {last}"
+msgstr "teselas: sprites 0 a {last}"
+
+msgid "X du sprite {k}"
+msgstr "X del sprite {k}"
+
+msgid "Y du sprite {k}"
+msgstr "Y del sprite {k}"

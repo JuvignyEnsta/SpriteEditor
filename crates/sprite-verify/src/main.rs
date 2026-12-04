@@ -11,6 +11,9 @@
 //!   devant, corps multicolore, couche derrière ; X pair et impair), VICE ;
 //! - `cpc`, `cpcplus` : `cpc-linear`/`cpc-asm`, `cpcplus-asic`/`cpcplus-cpr`,
 //!   cpcec ;
+//! - `cpcplus-composite` : méta-sprites du CPC Plus (`cpcplus-cpr` en mode
+//!   `hw-composite-x1/x2/x4` : tuiles 16×16 juxtaposées, tuile omise, unité
+//!   de X, 16 sprites sur les mêmes lignes), cpcec ;
 //! - `msx1`, `msx2`, `msx2-or` : exports MSX dans msxec **et** openMSX
 //!   (voir [`msxemu`]) ; `msx2-or` vérifie la combinaison OU (bit CC) ;
 //! - `msx1-composite` : sprites composés du TMS9918A (plans superposés,
@@ -39,6 +42,10 @@
 //!   l'éditeur, captures sans fenêtre) ;
 //! - `rp6502-basic` : `rp6502-basic`, RP6502-EMU v0.44 + Microsoft BASIC
 //!   officiel (programme installé sur le disque de l'émulateur, `RUN`) ;
+//! - `rp6502-composite` : méta-sprites du RP6502 (tuiles du mode 5
+//!   personnalisé, tuiles de bord réduites, tuile omise ; ROM `rp6502-asm`
+//!   et exemple de `rp6502-basic` qui déplace toutes les tuiles),
+//!   RP6502-EMU v0.44 sans fenêtre ;
 //! - `archimedes` : `archimedes-sprite`/`archimedes-asm`, MAME (aa310,
 //!   RISC OS 3.10, script Lua) ;
 //! - `atari` : `atari-planar`/`atari-asm`, Hatari (disquette `AUTO`,
@@ -99,6 +106,7 @@ mod capture;
 mod cpc;
 mod cpc_basic;
 mod cpcplus;
+mod cpcplus_composite;
 mod dai;
 mod dai_basic;
 mod enterprise;
@@ -120,6 +128,7 @@ mod ql;
 mod ql_basic;
 mod rp6502;
 mod rp6502_basic;
+mod rp6502_composite;
 mod sam;
 mod sam_basic;
 mod spectrum;
@@ -191,6 +200,13 @@ fn main() -> ExitCode {
     if what == "cpcplus" || what == "all" {
         results.push(cpcplus::run().unwrap_or_else(|e| Outcome {
             name: "cpcplus",
+            ok: false,
+            details: vec![format!("erreur : {e}")],
+        }));
+    }
+    if what == "cpcplus-composite" || what == "all" {
+        results.push(cpcplus_composite::run().unwrap_or_else(|e| Outcome {
+            name: "cpcplus-composite",
             ok: false,
             details: vec![format!("erreur : {e}")],
         }));
@@ -405,6 +421,13 @@ fn main() -> ExitCode {
             details: vec![e],
         }));
     }
+    if what == "rp6502-composite" || what == "all" {
+        results.push(rp6502_composite::run().unwrap_or_else(|e| Outcome {
+            name: "rp6502-composite",
+            ok: false,
+            details: vec![format!("erreur : {e}")],
+        }));
+    }
     if what == "rp6502-basic" || what == "all" {
         results.push(rp6502_basic::run().unwrap_or_else(|e| Outcome {
             name: "rp6502-basic",
@@ -499,7 +522,7 @@ fn main() -> ExitCode {
     capture::shutdown();
     if results.is_empty() {
         eprintln!(
-            "usage : sprite-verify [spectrum|zx-basic|zx-boriel|c64|c64-composite|c64-basic|c64-basic-composite|cpc|cpc-basic|cpcplus|msx1|msx1-composite|msx-basic|msx-basic-bitmap|msx-basic-composite|msx2|msx2-or|msx2-composite|msx2-sw|msx2plus|turbor|sam|sam-basic|amiga|aga|amiga-sw|apple2|a2-basic|apple2gs|archimedes|dai|dai-basic|enterprise|ep-basic|rp6502|rp6502-basic|atari|next|next-composite|oric|oric-basic|ql|ql-basic|thomson|thomson-basic|vga|all]"
+            "usage : sprite-verify [spectrum|zx-basic|zx-boriel|c64|c64-composite|c64-basic|c64-basic-composite|cpc|cpc-basic|cpcplus|cpcplus-composite|msx1|msx1-composite|msx-basic|msx-basic-bitmap|msx-basic-composite|msx2|msx2-or|msx2-composite|msx2-sw|msx2plus|turbor|sam|sam-basic|amiga|aga|amiga-sw|apple2|a2-basic|apple2gs|archimedes|dai|dai-basic|enterprise|ep-basic|rp6502|rp6502-basic|rp6502-composite|atari|next|next-composite|oric|oric-basic|ql|ql-basic|thomson|thomson-basic|vga|all]"
         );
         return ExitCode::from(2);
     }

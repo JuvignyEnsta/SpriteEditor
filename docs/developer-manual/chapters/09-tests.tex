@@ -1108,6 +1108,64 @@ section~\ref{sec:compose-next}) :
 L'interface n'a pas été vue à l'écran : les tests vérifient qu'elle
 s'affiche et agit sans erreur, pas sa mise en page.
 
+Ajoutés avec les méta-sprites du CPC Plus et du RP6502 (ADR-060,
+section~\ref{sec:compose-tiles}) :
+
+\begin{description}[style=nextline]
+  \item[\fichier{sprite-core/src/layers.rs}]
+    \code{generic\_tiles\_own\_no\_index\_and\_serialize\_their\_position}
+    (aucun index possédé, \code{tile()}, forme JSON
+    \code{\{"Tile":\{"col":1,"row":0\}\}}).
+  \item[\fichier{sprite-hardware/src/compose.rs}]
+    \code{meta\_sprite\_default\_stack\_is\_the\_full\_grid} (CPC Plus
+    et RP6502, tuiles de bord du RP6502),
+    \code{meta\_sprite\_tiles\_are\_placed\_and\_omitted\_tiles\_reported}
+    (positif : \code{origin} de chaque tuile ; négatif :
+    \code{compose.no-tile} groupé par ligne),
+    \code{meta\_sprite\_stack\_rules} (17~tuiles sur le CPC Plus, tuile en
+    double, tuile hors de l'image ; aucune limite de nombre sur le RP6502),
+    \code{meta\_sprite\_empty\_tiles\_can\_be\_omitted\_and\_rows\_counted},
+    \code{meta\_sprite\_decompose\_builds\_simple\_mode\_tiles} (frames et
+    mode simple de chaque tuile),
+    \code{meta\_sprite\_stack\_spec\_roundtrip} (syntaxe \code{tC.L}),
+    proptest
+    \code{meta\_sprite\_hardware\_image\_equals\_valid\_composed\_image}.
+  \item[\fichier{sprite-hardware/src/profiles/cpcplus.rs}]
+    \code{magnification\_of\_simple\_and\_composite\_modes}.
+  \item[\fichier{sprite-hardware/src/convert.rs}]
+    \code{meta\_sprite\_conversions\_between\_simple\_and\_tiled\_modes}.
+  \item[\fichier{sprite-render/src/lib.rs}]
+    \code{meta\_sprite\_hidden\_tile\_and\_omitted\_tile} (tuile masquée et
+    case omise transparentes ; données intactes).
+  \item[\fichier{sprite-formats/src/project\_file.rs}]
+    \code{version\_4\_keeps\_meta\_sprite\_tiles}.
+  \item[\fichier{sprite-formats/src/export.rs}]
+    \code{cpcplus\_meta\_sprite\_reference\_vectors} (\code{.asp} octet par
+    octet, manifeste, tuile omise, refus d'un pixel dans une case omise),
+    \code{cpcplus\_meta\_sprite\_cartridge\_places\_every\_tile}
+    (sjasmplus), \code{rp6502\_meta\_sprite\_exports} (XRAM tuile par tuile,
+    paramètres de la ROM, tuile de bord 36×64, programme BASIC ; ca65 et
+    ld65 quand ils sont installés).
+  \item[\fichier{sprite-formats/src/basic/rp6502.rs}]
+    \code{meta\_sprite\_example\_moves\_every\_tile}.
+  \item[\fichier{sprite-formats/tests/i18n\_exports.rs}] projets à tuiles
+    ajoutés à \code{layered\_project} : aucun commentaire français dans
+    les sources exportées en anglais, allemand ou espagnol.
+  \item[\fichier{sprite-app/src/layers\_ui.rs}]
+    \code{meta\_sprite\_dialog\_defaults\_to\_the\_full\_grid\_and\_counts\_sprites},
+    \code{meta\_sprite\_omitted\_tile\_panel\_and\_strict\_mode} (mode
+    strict : pixel dans une case omise refusé ; rendu sans fenêtre).
+  \item[\fichier{sprite-cli/tests/layers\_tiles.rs}] \sloppy
+    \code{cpcplus\_meta\_sprite\_layers\_and\_export},
+    \code{rp6502\_meta\_sprite\_layers\_and\_export},
+    \code{meta\_sprite\_layers\_refusals} (mots du Next, tuile hors de
+    l'image ; code de sortie~2, aucun fichier écrit).
+  \item[\fichier{sprite-verify/src/cpcplus\_composite.rs},
+    \fichier{rp6502\_composite.rs}]
+    \code{test\_projects\_are\_compliant} ; les cibles elles-mêmes
+    (section~\ref{sec:verif-meta-sprites}).
+\end{description}
+
 Ajoutés avec les exports BASIC des sprites composés (ADR-059,
 section~\ref{sec:basic-compose}) :
 
@@ -1337,6 +1395,8 @@ cargo run -p sprite-verify -- enterprise # MAME (ep128), PIXEL et LPIXEL 2/4/16/
 cargo run -p sprite-verify -- atari      # Hatari, ST basse/moyenne, STE, Falcon
 cargo run -p sprite-verify -- next       # CSpect, 8 et 4 bits
 cargo run -p sprite-verify -- next-composite # CSpect, ancre + relatifs (ADR-058)
+cargo run -p sprite-verify -- cpcplus-composite # cpcec, méta-sprites ASIC (ADR-060)
+cargo run -p sprite-verify -- rp6502-composite  # RP6502-EMU, méta-sprites, ROM et BASIC (ADR-060)
 cargo run -p sprite-verify -- oric       # Oricutron (copie privée), cassette .tap
 cargo run -p sprite-verify -- apple2     # MAME (apple2e), HGR (rendu NTSC de MAME), LGR, DLGR, DHGR (hors cahier)
 cargo run -p sprite-verify -- apple2gs   # MAME (apple2gs, apple2gsr1), SHR 320 (palette 0, par ligne, remplissage) et 640 (hors cahier)
@@ -2142,6 +2202,40 @@ le modèle dessine l'\emph{image composée} éditée de chaque placement
 haut de l'objet en $y + 1$ sur MSX. Résultat consigné le 4~décembre 2026
 dans \fichier{verification.md} (\code{[composite-basic]}) : \textbf{0~pixel
 différent} dans les quatre cas du C64 et les sept cas du MSX.
+
+\subsection{Méta-sprites du CPC Plus et du RP6502 (ADR-060)}
+\label{sec:verif-meta-sprites}
+
+\fichier{cpcplus\_composite.rs} (cible \code{cpcplus-composite},
+4~décembre 2026) exporte quatre projets par \code{cpcplus-cpr}, assemble
+\fichier{exemple.asm} avec sjasmplus et lance la cartouche dans cpcec
+(\code{-m3}, capture par \code{capture::run\_and\_capture}, serveur
+Xephyr) : images 48×32 en \code{hw-composite-x1}, \code{x2} et \code{x4}
+dont la tuile (2,~1) est omise, puis image 256×16 en \code{x1} (16~tuiles,
+les 16 sprites de l'ASIC sur les mêmes lignes). Les pixels de l'image de
+test dépendent de leurs coordonnées globales, pour qu'un décalage de tuile
+se voie au raccord. Le méta-sprite est repéré par la boîte englobante des
+pixels non noirs, puis chaque pixel de l'image composée est comparé aux
+$\mathit{mag} \times 2$ pixels de la fenêtre qu'il couvre (un pixel du
+mode~2 en largeur, deux lignes de la fenêtre en hauteur). Résultat :
+\textbf{0~écart} dans les quatre cas (3072, 6144, 12\,288 et
+8192~pixels de la fenêtre) et taille conforme. Le raccord exact établit
+l'unité de X (pixels du mode~2) ; le cas \code{ligne-16} montre que cpcec
+n'a pas de limite par ligne (comportement de l'émulateur seulement).
+
+\fichier{rp6502\_composite.rs} (cible \code{rp6502-composite}) lance dans
+RP6502-EMU v0.44 la ROM \code{.rp6502} de \code{rp6502-asm} pour quatre
+projets de deux frames : 100×72 en 4~bits (tuiles de 64 et 36 de large, 64
+et 8 de haut, tuile (1,~1) omise), 128×64 en 8~bits, 68×68 en 2~bits (tuile
+(0,~1) omise), 192×44 en 1~bit (tuile (1,~0) omise) ; captures après 100 et
+400~images (frames 0 et~1), comparées au modèle dessiné depuis l'image
+composée : \textbf{0~pixel différent} sur 320×240 dans les huit captures.
+Le programme \code{rp6502-basic} du premier cas, avec son exemple arrêté
+par \code{PRINT "FIN":END} après le premier déplacement, est exécuté par
+Microsoft BASIC (\code{rp6502\_basic::basic\_rom} et \code{run\_program},
+désormais \code{pub(crate)}) : tuiles du premier objet déplacées ensemble
+en (10,~8), 0~pixel différent. Résultats consignés le 4~décembre 2026 dans
+\fichier{verification.md} (\code{[meta-sprites]}).
 
 \subsection{Programmes SuperBASIC du Sinclair QL dans sQLux (hors cahier)}
 \label{sec:verif-ql-basic}

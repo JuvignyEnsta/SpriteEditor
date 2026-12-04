@@ -785,6 +785,113 @@ palette:
     )
 }
 
+/// Cartouche CPC Plus / GX4000 d'exemple pour un **méta-sprite** (ADR-060,
+/// `.cpr`, sjasmplus `SAVECPR`) : même initialisation que
+/// [`cpcplus_example_cpr`] (CRTC 50 Hz, mode 1, ASIC déverrouillé, RMR2 =
+/// `&B8`, palette des sprites en `&6422`, encre 0 et bordure
+/// `background`), copie des `positions.len()` tuiles de la première frame
+/// (256 octets chacune, consécutives au début du fichier `data` de
+/// `cpcplus-asic`) en `&4000`, `&4100`…, puis, pour chaque sprite `k`, X
+/// (pixels du mode 2) et Y (lignes) en `&6000 + 8k` / `&6002 + 8k` et le
+/// registre d'agrandissement `mag` en `&6004 + 8k`, écrit en dernier.
+/// 16 tuiles au plus (16 sprites de l'ASIC), au moins une.
+pub fn cpcplus_meta_example_cpr(
+    data: &str,
+    palette: &str,
+    cpr: &str,
+    background: u16,
+    positions: &[(u16, u16)],
+    mag: u8,
+) -> String {
+    let (rb, g) = (
+        ((background >> 8) & 0xF) << 4 | (background & 0xF),
+        (background >> 4) & 0xF,
+    );
+    let n = positions.len().clamp(1, 16);
+    let bytes = 256 * n;
+    let mut regs = String::new();
+    for (k, &(x, y)) in positions.iter().take(16).enumerate() {
+        let at = 0x6000 + 8 * k;
+        regs.push_str(&format!(
+            "        ld hl, {x}\n        ld (0x{at:04X}), hl         ; X du sprite {k}\n        ld hl, {y}\n        ld (0x{:04X}), hl         ; Y du sprite {k}\n        ld a, 0x{mag:02X}\n        ld (0x{:04X}), a          ; agrandissement, écrit en dernier\n",
+            at + 2,
+            at + 4
+        ));
+    }
+    format!(
+        r#"; Cartouche CPC Plus d'exemple (méta-sprite) générée par l'éditeur de sprites rétro.
+; CPU Z80, assembleur sjasmplus ; ASIC du CPC Plus / GX4000.
+; {n} tuile(s) 16x16 = sprites 0 à {last} de l'ASIC.
+; Assemblage : sjasmplus <ce fichier>.asm  -> {cpr}
+        DEVICE AMSTRADCPCPLUS
+        ORG 0x0000
+start:
+        di
+        im 1
+        ld sp, 0xBFF0
+        ld hl, crtc             ; registres 0 à 13 du CRTC
+        ld bc, 0xBC00
+        ld e, 0
+.crtc:  out (c), e              ; &BCxx : sélection du registre
+        inc b
+        ld a, (hl)
+        out (c), a              ; &BDxx : valeur
+        dec b
+        inc hl
+        inc e
+        ld a, e
+        cp 14
+        jr nz, .crtc
+        ld bc, 0x7F00
+        ld a, 0x89              ; mode 1, ROM haute coupée, ROM basse (cartouche) active
+        out (c), a
+        ld hl, deverrouillage   ; séquence de déverrouillage de l'ASIC
+        ld b, 0xBC
+        ld e, 17
+.dev:   ld a, (hl)
+        out (c), a
+        inc hl
+        dec e
+        jr nz, .dev
+        ld bc, 0x7F00
+        ld a, 0xB8              ; RMR2 : registres de l'ASIC en &4000-&7FFF
+        out (c), a
+        ld hl, 0xC000           ; écran à l'encre 0
+        ld de, 0xC001
+        ld bc, 0x3FFF
+        ld (hl), 0
+        ldir
+        ld hl, donnees          ; tuiles : sprites 0 à {last}
+        ld de, 0x4000
+        ld bc, {bytes}
+        ldir
+        ld hl, palette          ; couleurs 1 à 15 des sprites
+        ld de, 0x6422
+        ld bc, 30
+        ldir
+        ld a, 0x{rb:02X}               ; encre 0 et bordure : RRRRBBBB, 0000GGGG
+        ld (0x6400), a
+        ld (0x6420), a
+        ld a, 0x{g:02X}
+        ld (0x6401), a
+        ld (0x6421), a
+{regs}.boucle:
+        jr .boucle
+crtc:
+        db 63, 40, 46, 0x8E, 38, 0, 25, 30, 0, 7, 0, 0, 0x30, 0x00
+deverrouillage:
+        db 0xFF, 0x00, 0xFF, 0x77, 0xB3, 0x51, 0xA8, 0xD4, 0x62, 0x39, 0x9C, 0x46, 0x2B, 0x15, 0x8A, 0xCD, 0xEE
+donnees:
+        INCBIN "{data}", 0, {bytes}
+palette:
+        INCBIN "{palette}", 0, 30
+
+        SAVECPR "{cpr}", 1
+"#,
+        last = n - 1
+    )
+}
+
 /// Taille maximale (octets, masque compris) de la première frame qu'accepte
 /// [`cpcplus_sw_example_cpr`] avec 16 encres et une position : 16 384 octets
 /// de la banque moins le code, les tables et les encres, arrondis vers le bas

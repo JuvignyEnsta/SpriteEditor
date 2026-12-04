@@ -1,0 +1,81 @@
+% Méta-sprites juxtaposés (ADR-060) : découpage d'une image en tuiles,
+% une tuile = un sprite matériel placé à la position de l'objet plus le
+% coin de sa case.
+% En haut : CPC Plus, mode hw-composite-x2 ; image 48×32 du tutoriel
+% (vaisseau.png, pixels recalculés ici par la même formule que le fichier
+% de la session réelle) ; tuile (2, 1) omise (« grid,omit-empty ») ;
+% décalages du manifeste cpcplus-asic réel (X en pixels du mode 2 : 32 par
+% colonne à ×2 ; Y en lignes : 16 par rangée).
+% En bas : RP6502, mode hw-composite-4bpp ; image 100×72 (planete.png) :
+% tuiles 64×64 et 36×64, rangée du bas (64×8, 36×8) vide et omise ;
+% tailles et décalages du manifeste rp6502-asm réel. Le disque et l'anneau
+% sont dessinés comme figures géométriques (même centre et même rayon).
+\definecolor{msBleu}{RGB}{0,0,255}    % index 1, $00F
+\definecolor{msRouge}{RGB}{255,0,0}   % index 2, $F00
+\definecolor{msJaune}{RGB}{255,255,0} % index 3, $FF0
+\begin{tikzpicture}[font=\footnotesize\sffamily]
+  % ---------------------------------------------------------------- CPC Plus
+  \begin{scope}[x=0.12cm,y=-0.12cm]
+    \fill[gray!12] (0,0) rectangle (48,32);
+    \foreach \y in {0,...,31} {
+      \foreach \x in {0,...,47} {
+        \pgfmathtruncatemacro{\msOmis}{(\x>31)*(\y>15)}
+        \pgfmathtruncatemacro{\msCoque}{(\y>3)*(\y<28)*(\x>1)*(\x<30)*(abs(\y-16)<=12-mod(floor(\x/4),3))}
+        \pgfmathtruncatemacro{\msCockpit}{(\x>11)*(\x<21)*(\y>11)*(\y<20)}
+        \pgfmathtruncatemacro{\msFlamme}{(\x>29)*(\x<47)*(\y>11)*(\y<16)}
+        \ifnum\msOmis=0
+          \ifnum\msCoque=1
+            \ifnum\msCockpit=1 \def\msc{msJaune}\else\def\msc{msBleu}\fi
+            \fill[\msc] (\x,\y) rectangle ++(1,1);
+          \else\ifnum\msFlamme=1
+            \fill[msRouge] (\x,\y) rectangle ++(1,1);
+          \fi\fi
+        \fi
+      }
+    }
+    % Tuiles présentes et tuile omise.
+    \foreach \c/\r in {0/0,1/0,2/0,0/1,1/1}
+      \draw[very thick] (16*\c,16*\r) rectangle ++(16,16);
+    \draw[thick,dashed,gray] (32,16) rectangle (48,32);
+    \node[gray] at (40,24) {omise};
+    \foreach \c/\r/\n in {0/0/0,1/0/1,2/0/2,0/1/3,1/1/4}
+      \node[fill=white,fill opacity=0.8,text opacity=1,inner sep=1pt,font=\scriptsize\sffamily]
+        at (16*\c+8,16*\r+3) {$n+\n$};
+    \node[align=center] at (24,35.5)
+      {\textbf{CPC Plus} (\texttt{hw-composite-x2}) : image 48×32, tuiles 16×16};
+    \node[anchor=west,align=left] at (51,6)
+      {sprite $n+r$ en \texttt{\&4000 + \&100·(n+r)}\\
+       X = X objet + 0, 32 ou 64\\\quad(pixels du mode 2 : 16 × 2 par colonne)\\
+       Y = Y objet + 0 ou 16 (lignes)\\
+       agrandissement \texttt{\&09} pour chaque tuile};
+    \node[anchor=west,align=left] at (51,23)
+      {5 sprites de l'ASIC sur 16 ;\\
+       un pixel dans la case omise\\
+       n'est pas affiché : \texttt{compose.no-tile}};
+  \end{scope}
+  % ------------------------------------------------------------------ RP6502
+  \begin{scope}[shift={(0,-5.6cm)},x=0.055cm,y=-0.055cm]
+    \fill[gray!12] (0,0) rectangle (100,72);
+    \begin{scope}
+      \clip (0,0) rectangle (100,72);
+      % L'anneau passe derrière le disque (le disque l'emporte dans l'image).
+      \draw[orange,line width=1.2pt] (-4,22) -- (92,46);
+      \fill[green!70!black] (44,34) circle (28);
+    \end{scope}
+    \draw[very thick] (0,0) rectangle (64,64) (64,0) rectangle (100,64);
+    \draw[thick,dashed,gray] (0,64) rectangle (64,72) (64,64) rectangle (100,72);
+    \node[fill=white,fill opacity=0.8,text opacity=1,inner sep=1pt,font=\scriptsize\sffamily]
+      at (32,6) {entrée $n$ : 64×64};
+    \node[fill=white,fill opacity=0.8,text opacity=1,inner sep=1pt,font=\scriptsize\sffamily]
+      at (82,6) {$n+1$ : 36×64};
+    \node[gray,font=\scriptsize\sffamily,anchor=north] at (50,73) {rangée du bas vide : omise};
+    \node[align=center] at (50,86)
+      {\textbf{RP6502} (\texttt{hw-composite-4bpp}) : image 100×72, tuiles de 64×64 au plus};
+    \node[anchor=west,align=left] at (106,20)
+      {une entrée du tableau (mode 5 personnalisé,\\
+       10 octets) par tuile : position = objet + (0,~0)\\
+       ou (64,~0) ; tuiles du bord réduites au reste\\
+       (36 de large, 8 de haut) ; même palette ;\\
+       une entrée suivante couvre les précédentes};
+  \end{scope}
+\end{tikzpicture}

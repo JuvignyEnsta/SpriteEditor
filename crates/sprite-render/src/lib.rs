@@ -265,14 +265,15 @@ fn layered_frame(
             }
         }
     } else if rule.is_tiled() {
-        // Spectrum Next : une tuile masquée devient transparente ; les autres
-        // pixels restent ceux de l'image éditée.
+        // Tuiles (Spectrum Next, méta-sprites du CPC Plus et du RP6502) : une
+        // tuile masquée devient transparente ; les autres pixels restent ceux
+        // de l'image éditée.
         let transparent = match mode.transparency {
             Transparency::Index(t) => t,
             _ => 0,
         };
         for p in frame.size().rect().points() {
-            if sprite_hardware::compose::next_tile_rank(&stack, p)
+            if sprite_hardware::compose::tile_rank(rule, &stack, p)
                 .is_some_and(|r| !view.is_visible(r))
             {
                 shown.pixels.set(p, transparent);
@@ -1058,6 +1059,52 @@ mod tests {
         );
         assert_eq!(hw.get(16, 0), Some(ctx.rgba(17)));
         assert_eq!(hw.get(17, 0), Some(ctx.rgba(21).blend(MISMATCH_COLOR, 0.6)));
+        assert_eq!(p, before);
+    }
+
+    /// Méta-sprite du RP6502 : masquer une tuile de 64×64 la rend
+    /// transparente ; l'aperçu matériel surligne le pixel d'une tuile omise.
+    #[test]
+    fn meta_sprite_hidden_tile_and_omitted_tile() {
+        let (_, mode) = find_mode("rp6502", "hw-composite-8bpp").unwrap();
+        let mut p = Project::new(
+            "t",
+            "rp6502",
+            "hw-composite-8bpp",
+            default_palette(mode),
+            Size::new(96, 64),
+            0,
+        )
+        .unwrap();
+        let f = &mut p.sheets[0].sprites[0].animations[0].frames[0];
+        f.pixels.set(Point::new(10, 10), 9);
+        f.pixels.set(Point::new(70, 10), 12);
+        let before = p.clone();
+        let ctx = ColorContext::for_sprite(mode, &p, &p.sheets[0].sprites[0]);
+        let hidden = view(
+            &p,
+            mode,
+            LayerView {
+                hidden: 1 << 1,
+                hardware: false,
+            },
+        );
+        assert_eq!(hidden.get(10, 10), Some(ctx.rgba(9)));
+        assert_eq!(hidden.get(70, 10), Some(Rgba8::BLACK));
+        p.sheets[0].sprites[0].layers = Some(sprite_core::LayerStack::new([
+            sprite_core::LayerKind::Tile { col: 0, row: 0 },
+        ]));
+        let hw = view(
+            &p,
+            mode,
+            LayerView {
+                hidden: 0,
+                hardware: true,
+            },
+        );
+        assert_eq!(hw.get(10, 10), Some(ctx.rgba(9)));
+        assert_ne!(hw.get(70, 10), Some(ctx.rgba(12)));
+        p.sheets[0].sprites[0].layers = None;
         assert_eq!(p, before);
     }
 }

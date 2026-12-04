@@ -45,7 +45,9 @@ section~\ref{sec:sprite-verify}) :
     du CPC et, au jalon~5, du CPC Plus (cpcec \code{-m3}, encres de l'ASIC,
     section~\ref{sec:exp-cpcplus-sw}) ;
   \item \code{cpcplus-asic}, \code{cpcplus-cpr} : cpcec (CPC 6128 Plus),
-    agrandissements ×1, ×2, ×4 ;
+    agrandissements ×1, ×2, ×4 ; méta-sprites \code{hw-composite-x}$n$
+    (4~décembre 2026, ADR-060, cible \code{cpcplus-composite}) : tuiles
+    juxtaposées, tuile omise, 16~sprites sur les mêmes lignes ;
   \item \code{msx1-patterns}, \code{msx1-rom}, \code{msx2-sprites},
     \code{msx2-rom} : msxec 20241224 \emph{et} openMSX 19.1 (C-BIOS), y compris
     la combinaison OU et, pour \code{msx1-patterns} et \code{msx1-rom}, les
@@ -182,7 +184,9 @@ section~\ref{sec:sprite-verify}) :
     RP6502-EMU v0.44 \cite{rp6502-fw}, sans fenêtre, ROM \code{.rp6502}
     écrite par l'éditeur ou Microsoft BASIC v0.1 \cite{rp6502-msbasic},
     huit modes de sprites matériels (sections~\ref{sec:exp-rp6502},
-    \ref{sec:asm-rp6502} et~\ref{sec:basic-rp6502-archi}).
+    \ref{sec:asm-rp6502} et~\ref{sec:basic-rp6502-archi}) ; méta-sprites
+    \code{hw-composite-}$b$\code{bpp} (4~décembre 2026, ADR-060, cible
+    \code{rp6502-composite}), ROM et programme BASIC.
 \end{itemize}
 
 Aucun n'est \code{HardwareVerified}. Un même format peut être vérifié en
@@ -409,11 +413,11 @@ compatible (section~\ref{sec:codegen}).
   \code{oric-basic-}\allowbreak\code{ext} & idem & mêmes fichiers ; \code{DOKE 757,B+11} dirige le vecteur de \code{!} (\hex{\$02F5}) vers $B+11$, puis \code{! s,x,y,f[,t]} et \code{! t} ; Atmos seulement (ROM~1.1) ; \code{EmulatorVerified} \\
   \code{gs-shr} & \code{apple2gs/sw-shr320}, \code{sw-shr320-scb}, \code{sw-shr320-fill}, \code{sw-shr640} (hors cahier) & \code{sw-shr320} : \code{base\_<sprite>.gss} par sprite (toutes les frames ; par octet, masque puis données), \code{base.pal} (32~octets, palette~0 du premier sprite) ; \code{sw-shr320-scb} : \code{base\_<sprite>.gsc} (par ligne, octet de palette puis masque et données par octet), \code{base.pal} (512~octets, 16~palettes) ; \code{sw-shr320-fill} : même format, octet de ligne \hex{\$20} ; \code{sw-shr640} : même format, octet de ligne \hex{\$80}, 4~points par octet ; \code{EmulatorVerified}, sauf \code{sw-shr640} : \code{TestedByVectors} (\code{status\_for}, section~\ref{sec:exp-iigs}) \\
   \code{gs-asm} & idem & \code{gs\_draw.s} (routines 65816, ca65 ; \code{gs\_draw\_scb} et \code{gs\_scb\_addr} en plus pour \code{sw-shr320-scb}, \code{sw-shr320-fill} et \code{sw-shr640}), fichiers de \code{gs-shr}, \code{exemple.s} et \code{exemple.cfg} (→ \code{exemple.bin}, binaire brut pour \hex{\$00:2000}) ; \code{EmulatorVerified}, sauf \code{sw-shr640} : \code{TestedByVectors} (section~\ref{sec:asm-iigs}) \\
-  \code{rp6502-xram} & \code{rp6502/hw-m5-1bpp} à \code{hw-m5-8bpp}, \code{hw-m5c-1bpp} à \code{hw-m5c-8bpp}, \code{hw-m4-16bpp} (hors cahier) & \code{base.xram} (image XRAM pour \hex{\$10000} : frames de chaque sprite, puis une palette du mode~5 par palette du projet utilisée, blocs à adresses paires ; carte dans le manifeste) ; \code{EmulatorVerified} (section~\ref{sec:exp-rp6502}) \\
+  \code{rp6502-xram} & \code{rp6502/hw-m5-1bpp} à \code{hw-m5-8bpp}, \code{hw-m5c-1bpp} à \code{hw-m5c-8bpp}, \code{hw-m4-16bpp} (hors cahier), \code{hw-composite-1bpp} à \code{hw-composite-8bpp} (méta-sprites, ADR-060 : une entrée du tableau par tuile, section~\ref{sec:compose-tiles}) & \code{base.xram} (image XRAM pour \hex{\$10000} : frames de chaque sprite, puis une palette du mode~5 par palette du projet utilisée, blocs à adresses paires ; carte dans le manifeste) ; \code{EmulatorVerified} (section~\ref{sec:exp-rp6502}) \\
   \code{rp6502-asm} & idem & \code{exemple.s} (65C02, ca65 \code{-{}-cpu 65C02}, paramètres en fin de source), \code{exemple.cfg} (ld65), \code{xram.bin} (octets de \code{rp6502-xram}), \code{exemple.rp6502} (ROM écrite par l'éditeur : programme précompilé, XRAM préchargée, vecteur RESET) ; \code{EmulatorVerified} (section~\ref{sec:asm-rp6502}) \\
   \code{rp6502-basic} & idem (29~novembre 2026) & \code{base.bas} (Microsoft BASIC en texte, majuscules : \code{DATA} chargées en XRAM par \code{POKE 65508}, \code{xreg} par \code{POKE 65516}, \code{POKE 65519,1} et \code{WAIT 65522,128,128}, sous-programmes \emph{position} et \emph{image}, exemple) ; options \code{ligne}, \code{pas}, \code{exemple}, \code{data} ; \code{EmulatorVerified} (section~\ref{sec:basic-rp6502-archi}) \\
-  \code{cpcplus-asic} & \code{cpc-plus/hw-sprite-x1}, \code{x2}, \code{x4} & \code{base.asp} (256 octets par frame), \code{base.pal} (30 octets : couleurs 1 à 15 du premier sprite) ; \code{EmulatorVerified} \\
-  \code{cpcplus-cpr} & \code{cpc-plus/hw-sprite-x1}, \code{x2}, \code{x4} & \code{base.asp} (première frame), \code{base.pal}, \code{exemple.asm} (→ \code{exemple.cpr}) ; \code{EmulatorVerified} (jalon~3) \\
+  \code{cpcplus-asic} & \code{cpc-plus/hw-sprite-x1}, \code{x2}, \code{x4}, \code{hw-composite-x1}, \code{x2}, \code{x4} & \code{base.asp} (256 octets par frame ; méta-sprite : 256 octets par tuile, tuiles de chaque frame à la suite, section~\ref{sec:compose-tiles}), \code{base.pal} (30 octets : couleurs 1 à 15 du premier sprite) ; \code{EmulatorVerified} \\
+  \code{cpcplus-cpr} & idem & \code{base.asp} (première frame), \code{base.pal}, \code{exemple.asm} (→ \code{exemple.cpr} ; méta-sprite : un sprite de l'ASIC par tuile) ; \code{EmulatorVerified} (jalon~3 ; ADR-060) \\
   \code{amiga-sprite} & \code{amiga-ocs/hw-sprite}, \code{hw-sprite-attached} & \code{base.spr} (une structure DMA par frame, ou une paire pair + impair en mode attaché) ; \code{EmulatorVerified} \\
   \code{amiga-aga-}\allowbreak\code{sprite} & \code{amiga-aga/*} (six modes, \code{aga::layout}) & \code{base.spr} (structures de $w$~pixels), \code{base.pal} (deux mots par entrée, premier sprite) ; \code{EmulatorVerified} (jalon~4, section~\ref{sec:aga-format}) \\
   \code{code-c} & tout mode ayant un exporteur natif & un en-tête \code{.h} par fichier binaire de l'exporteur natif de base ; fichiers texte recopiés (section~\ref{sec:codegen}) ; \code{TestedByVectors} \\
@@ -4499,6 +4503,7 @@ l'utilisateur reçoit est exactement ce qui a été vérifié.
     \code{CPC\_DRAW\_MASKED: \&str} & \code{cpc\_draw\_masked}, \code{cpc\_scr\_addr} & \code{cpc-asm} \\
     \code{cpc\_example\_program(e: \&CpcExample<'\_>) -> String} & \code{.sna} 6128 (\code{SAVECPCSNA}) & \code{cpc-asm} \\
     \code{cpcplus\_example\_cpr(data, palette, cpr, background: u16, x: u16, y: u16, mag: u8) -> String} & cartouche \code{.cpr} (\code{SAVECPR}) & \code{cpcplus-cpr} \\
+    \code{cpcplus\_meta\_example\_cpr(data, palette, cpr, background: u16, positions: \&[(u16, u16)], mag: u8) -> String} & cartouche \code{.cpr} d'un méta-sprite (ADR-060) & \code{cpcplus-cpr} \\
     \code{msx1\_example\_rom(data, rom, size16: bool, backdrop: u8, sprites: \&[MsxSprite]) -> String} & cartouche \code{.rom} 16~Ko & \code{msx1-rom} \\
     \code{msx2\_example\_rom(pat, col, pal, rom, backdrop: u8, sprites: \&[(u8, u8, u8)]) -> String} & cartouche \code{.rom} 16~Ko & \code{msx2-rom} \\
     \code{SAM\_DRAW\_MASKED: \&str} & \code{sam\_draw\_masked}, \code{sam\_scr\_addr} & \code{sam-asm} \\
@@ -5185,6 +5190,15 @@ programment directement le circuit vidéo puis copient les données exportées.
     bordure (\code{background}, code \hex{0xRGB}), position X = 200 (pixels
     mode~2) et Y = 80 en \hex{\&6000}/\hex{\&6002}, puis registre
     d'agrandissement en \hex{\&6004}, écrit en dernier.
+  \item[\code{cpcplus-cpr}, méta-sprite (\code{cpcplus\_meta\_example\_cpr})]
+    même préambule ; copie des $256n$ octets des $n$ tuiles de la première
+    frame en \hex{\&4000}, puis, pour chaque sprite $k$, X et Y de
+    \code{positions[k]} en \hex{\&6000} + 8$k$ et \hex{\&6002} + 8$k$
+    et l'agrandissement en \hex{\&6004} + 8$k$, en dernier. L'objet est en
+    (200,~80) (\code{cpcplus\_meta\_origin}, ramené dans l'écran) ; chaque
+    tuile y ajoute $16 \cdot \mathit{mag} \cdot c$ en X et $16l$ en Y
+    (section~\ref{sec:compose-tiles}). Commentaires de la source localisés
+    par \code{asm\_comments::COMMENTS}.
 \end{description}
 
 \subsection{PC VGA : \code{vga\_draw\_masked} et programme \code{.COM} (jalon~5)}

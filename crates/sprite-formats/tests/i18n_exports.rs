@@ -73,6 +73,15 @@ fn layered_project(machine: &str, mode: &str) -> Option<Project> {
             &[(0, 3), (1, 12), (2, 15)],
         ),
         sprite_hardware::model::CompositionRule::NextRelative { .. } => return None,
+        // Méta-sprite (tranche 7) : grille complète, pixels dans deux tuiles.
+        sprite_hardware::model::CompositionRule::Tiles { target } => (
+            sprite_hardware::compose::tile_grid(rule, m.default_size),
+            if target.tile_side() == 16 {
+                &[(0, 1), (17, 1), (31, 1)]
+            } else {
+                &[(0, 1), (70, 1), (127, 1)]
+            },
+        ),
     };
     let mut p = project(machine, mode);
     p.name = "Layers".into();

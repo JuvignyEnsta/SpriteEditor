@@ -181,9 +181,44 @@
 //!
 //! Propriété (testée) : pour toute frame sans problème, [`hardware_indices`]
 //! redonne exactement l'image composée.
+//!
+//! ## Méta-sprites juxtaposés, CPC Plus et RP6502 ([`CompositionRule::Tiles`])
+//!
+//! Références : *Arnold V Specs Revised* (clé `cpc-asic` de
+//! `docs/hardware/verification.md`) ; documentation du VGA du Picocomputer
+//! (`vga.html`, *Mode 5*, `mode5_csprite_t`) et micrologiciel v0.44 (clé
+//! `rp6502-vga`) ; ADR-060. L'image est découpée en tuiles de côté `s` (16
+//! sur le CPC Plus, la taille fixe d'un sprite de l'ASIC ; 64 sur le
+//! RP6502, la taille maximale d'un sprite personnalisé), ligne par ligne à
+//! partir du coin supérieur gauche ; la tuile de la case (c, l) couvre les
+//! pixels `s·c … min(s·c + s, largeur) − 1` et de même en hauteur (au bord
+//! droit ou bas, une tuile du RP6502 est réduite au reste, multiple de 4).
+//! Chaque couche de la pile est une tuile ([`LayerKind::Tile`]) et devient un
+//! sprite matériel du mode simple de la cible, placé à la position de
+//! l'objet plus celle de sa case (`LayerFrame::offset`). Les pixels sont des
+//! index de la palette du mode, 0 transparent ; les tuiles ne se recouvrent
+//! pas et ont toutes la même palette (palette commune des sprites de l'ASIC ;
+//! palette du sprite sur le RP6502) et le même agrandissement (CPC Plus).
+//!
+//! Règles de décomposition :
+//!
+//! 1. un pixel va dans la tuile qui le contient, tel quel ;
+//! 2. un pixel opaque d'une case absente de la pile (tuile omise) ne serait
+//!    pas affiché : `compose.no-tile` ;
+//! 3. CPC Plus : 16 tuiles au plus (16 sprites, `compose.stack`) ; aucune
+//!    limite par ligne (aucune n'est documentée ; constaté dans cpcec avec 16
+//!    tuiles sur les mêmes lignes). RP6502 : aucun nombre fixe ; le budget de
+//!    cycles par ligne, publié pour le RP6502-FPGA seulement, n'est pas
+//!    modélisé.
+//!
+//! Choix « au mieux » : un pixel d'une case sans tuile est transparent dans
+//! l'aperçu matériel et après réparation.
+//!
+//! Propriété (testée) : pour toute frame sans problème, [`hardware_indices`]
+//! redonne exactement l'image composée.
 
-use crate::model::{CompositionRule, ModeProfile};
-use crate::profiles::{c64, msx1, msx2, next};
+use crate::model::{CompositionRule, ModeProfile, TileTarget};
+use crate::profiles::{c64, cpcplus, msx1, msx2, next, rp6502};
 use crate::repair::RepairOutcome;
 use crate::validate::{Diagnostic, Location, Severity, diag};
 use sprite_core::{
@@ -198,10 +233,12 @@ use std::borrow::Cow;
 /// TMS9918A, **un plan** d'index 1 (le sprite monochrome simple) ; V9938,
 /// **un plan superposé** (le sprite simple du mode 2, une couleur par ligne) ;
 /// Spectrum Next, **une ancre** en (0, 0) (le sprite 16×16 simple ; pour une
-/// image plus grande, voir [`default_stack_for`]).
+/// image plus grande, voir [`default_stack_for`]) ; méta-sprite juxtaposé,
+/// **une tuile** en (0, 0).
 pub fn default_stack(rule: CompositionRule) -> LayerStack {
     match rule {
         CompositionRule::NextRelative { .. } => next_grid(Size::new(16, 16), false),
+        CompositionRule::Tiles { .. } => LayerStack::new([LayerKind::Tile { col: 0, row: 0 }]),
         CompositionRule::C64MulticolorHires { .. } => LayerStack::new([LayerKind::C64Multicolor]),
         CompositionRule::PriorityOverlay { .. } => {
             LayerStack::new([LayerKind::TmsPlane { slot: 1 }])
@@ -213,13 +250,122 @@ pub fn default_stack(rule: CompositionRule) -> LayerStack {
     }
 }
 
-/// Pile par défaut d'un sprite de taille `size` : [`default_stack`], sauf sur
-/// le Spectrum Next, où c'est la **grille complète** des tuiles de l'image
-/// ([`next_grid`], groupe composite, offsets 0).
+/// Pile par défaut d'un sprite de taille `size` : [`default_stack`], sauf
+/// pour les règles à tuiles, où c'est la **grille complète** des tuiles de
+/// l'image ([`tile_grid`] : Spectrum Next, groupe composite et offsets 0 ;
+/// CPC Plus et RP6502, tuiles ligne par ligne).
 pub fn default_stack_for(rule: CompositionRule, size: Size) -> LayerStack {
+    if rule.is_tiled() {
+        tile_grid(rule, size)
+    } else {
+        default_stack(rule)
+    }
+}
+
+/// Grille complète des tuiles d'une image de taille `size` pour une règle à
+/// tuiles : [`next_grid`] (groupe composite) sur le Spectrum Next ; sinon une
+/// [`LayerKind::Tile`] par case de côté [`CompositionRule::tile_side`]
+/// (`⌈largeur / côté⌉` colonnes, `⌈hauteur / côté⌉` lignes), ligne par
+/// ligne. Pour une règle sans tuiles : [`default_stack`].
+///
+/// ```
+/// use sprite_core::{LayerKind, Size};
+/// use sprite_hardware::compose::tile_grid;
+/// use sprite_hardware::model::{CompositionRule, TileTarget};
+/// let rule = CompositionRule::Tiles { target: TileTarget::Rp6502 { bpp: 4 } };
+/// // 96×64 : tuiles de 64 pixels au plus, la seconde colonne en fait 32.
+/// let g = tile_grid(rule, Size::new(96, 64));
+/// assert_eq!(g.len(), 2);
+/// assert_eq!(g.layers[1].kind, LayerKind::Tile { col: 1, row: 0 });
+/// ```
+pub fn tile_grid(rule: CompositionRule, size: Size) -> LayerStack {
     match rule {
         CompositionRule::NextRelative { .. } => next_grid(size, false),
+        CompositionRule::Tiles { target } => {
+            let side = target.tile_side();
+            let cols = size.width.div_ceil(side).clamp(1, 255) as u8;
+            let rows = size.height.div_ceil(side).clamp(1, 255) as u8;
+            LayerStack::new(
+                (0..rows).flat_map(|row| (0..cols).map(move |col| LayerKind::Tile { col, row })),
+            )
+        }
         _ => default_stack(rule),
+    }
+}
+
+/// Cases `(colonne, ligne)` des tuiles d'une pile (Spectrum Next ou
+/// méta-sprite juxtaposé), dans l'ordre de la pile.
+pub fn stack_tiles(stack: &LayerStack) -> Vec<(u8, u8)> {
+    stack.layers.iter().filter_map(|l| l.kind.tile()).collect()
+}
+
+/// Pixels de la case (colonne, ligne) d'une grille de côté `side`, rognés à
+/// l'image de taille `size` (rectangle vide si la case est hors de l'image).
+pub fn tile_cell(side: u32, col: u8, row: u8, size: Size) -> Rect {
+    let (x0, y0) = (u32::from(col) * side, u32::from(row) * side);
+    let w = size.width.saturating_sub(x0).min(side);
+    let h = size.height.saturating_sub(y0).min(side);
+    Rect::new(x0 as i32, y0 as i32, w, h)
+}
+
+/// Rang de la tuile qui contient le pixel `p` de l'image, pour une règle à
+/// tuiles ; `None` si la case est absente de la pile ou si la règle n'a pas
+/// de tuiles.
+pub fn tile_rank(rule: CompositionRule, stack: &LayerStack, p: Point) -> Option<usize> {
+    let side = rule.tile_side()?;
+    if p.x < 0 || p.y < 0 {
+        return None;
+    }
+    let (col, row) = (p.x as u32 / side, p.y as u32 / side);
+    stack.layers.iter().position(|l| {
+        l.kind
+            .tile()
+            .is_some_and(|(c, r)| u32::from(c) == col && u32::from(r) == row)
+    })
+}
+
+/// Pile sans les tuiles **entièrement transparentes dans toutes les frames**
+/// du sprite (option « omettre les tuiles vides ») : elles n'occupent alors
+/// aucun sprite matériel. Spectrum Next : [`next_omit_empty`] (l'ancre
+/// retirée est remplacée). Méta-sprite juxtaposé : les tuiles restantes
+/// gardent leur ordre ; une pile dont toutes les tuiles sont vides garde sa
+/// première tuile. Sans effet pour les règles sans tuiles.
+///
+/// ```
+/// use sprite_core::{LayerKind, Point, Size, Sprite};
+/// use sprite_hardware::compose::{omit_empty_tiles, tile_grid};
+/// use sprite_hardware::model::{CompositionRule, TileTarget};
+/// let rule = CompositionRule::Tiles { target: TileTarget::CpcPlus { x_mag: 1 } };
+/// let mut s = Sprite::new("s", Size::new(32, 16), 0).unwrap();
+/// s.animations[0].frames[0].pixels.set(Point::new(20, 3), 5);
+/// let kept = omit_empty_tiles(rule, &tile_grid(rule, s.size), &s);
+/// assert_eq!(kept.layers.len(), 1);
+/// assert_eq!(kept.layers[0].kind, LayerKind::Tile { col: 1, row: 0 });
+/// ```
+pub fn omit_empty_tiles(rule: CompositionRule, stack: &LayerStack, sprite: &Sprite) -> LayerStack {
+    match rule {
+        CompositionRule::NextRelative { .. } => next_omit_empty(rule, stack, sprite),
+        CompositionRule::Tiles { target } => {
+            let side = target.tile_side();
+            let empty = |c: u8, r: u8| {
+                let cell = tile_cell(side, c, r, sprite.size);
+                sprite.animations.iter().flat_map(|a| &a.frames).all(|f| {
+                    cell.points()
+                        .all(|p| f.pixels.get(p).is_none_or(|v| v == 0))
+                })
+            };
+            let mut kept: Vec<LayerKind> = stack
+                .layers
+                .iter()
+                .map(|l| l.kind)
+                .filter(|k| k.tile().is_none_or(|(c, r)| !empty(c, r)))
+                .collect();
+            if kept.is_empty() {
+                kept.extend(stack.layers.first().map(|l| l.kind));
+            }
+            LayerStack::new(kept)
+        }
+        _ => stack.clone(),
     }
 }
 
@@ -303,8 +449,9 @@ pub fn next_unified(stack: &LayerStack) -> bool {
         .any(|l| matches!(l.kind, LayerKind::NextAnchor { unified: true, .. }))
 }
 
-/// Rang de la tuile qui contient le pixel `p` de l'image (Spectrum Next) ;
-/// `None` si la case est absente de la pile ou si la pile n'a pas de tuiles.
+/// Rang de la tuile qui contient le pixel `p` de l'image (Spectrum Next,
+/// tuiles de 16×16) ; `None` si la case est absente de la pile ou si la pile
+/// n'a pas de tuiles. Pour toute règle à tuiles, voir [`tile_rank`].
 pub fn next_tile_rank(stack: &LayerStack, p: Point) -> Option<usize> {
     if p.x < 0 || p.y < 0 {
         return None;
@@ -406,28 +553,29 @@ pub fn channels(mode: &ModeProfile, sprite: &Sprite) -> usize {
 
 /// Sprites matériels qui couvrent chaque ligne de l'image d'un sprite (une
 /// entrée par ligne, `sprite.size.height` entrées) : [`channels`] sur toutes
-/// les lignes, sauf sur le Spectrum Next où une tuile ne compte que sur les
-/// 16 lignes de sa rangée.
+/// les lignes, sauf pour les règles à tuiles (Spectrum Next, CPC Plus,
+/// RP6502) où une tuile ne compte que sur les lignes de sa rangée.
 pub fn channels_per_row(mode: &ModeProfile, sprite: &Sprite) -> Vec<usize> {
     let h = sprite.size.height as usize;
-    match mode.composition {
-        Some(rule @ CompositionRule::NextRelative { .. }) => {
-            let tiles = next_tiles(&effective_stack(rule, sprite));
+    match mode.composition.and_then(|r| r.tile_side().map(|s| (r, s))) {
+        Some((rule, side)) => {
+            let tiles = stack_tiles(&effective_stack(rule, sprite));
+            let side = side as usize;
             (0..h)
                 .map(|y| {
                     tiles
                         .iter()
-                        .filter(|&&(_, r, _)| y / 16 == usize::from(r))
+                        .filter(|&&(_, r)| y / side == usize::from(r))
                         .count()
                 })
                 .collect()
         }
-        _ => vec![channels(mode, sprite); h],
+        None => vec![channels(mode, sprite); h],
     }
 }
 
 /// Libellé d'une couche (« Multicolore », « Haute résolution 2 », « Plan
-/// 3 », « Ancre (0, 0) », « Relatif (1, 0) »), suivi de son nom libre s'il
+/// 3 », « Ancre (0, 0) », « Relatif (1, 0) », « Tuile (1, 0) »), suivi de son nom libre s'il
 /// y en a un, dans la langue courante.
 pub fn layer_label(kind: LayerKind, name: &str) -> String {
     let base = match kind {
@@ -449,6 +597,7 @@ pub fn layer_label(kind: LayerKind, name: &str) -> String {
             }
         }
         LayerKind::NextRelative { col, row, .. } => tr!("Relatif ({col}, {row})"),
+        LayerKind::Tile { col, row } => tr!("Tuile ({col}, {row})"),
     };
     if name.is_empty() {
         base
@@ -463,10 +612,11 @@ pub fn layer_label(kind: LayerKind, name: &str) -> String {
 /// autres index sont signalés par la validation). Sur le V9938, aucun pixel
 /// n'est effacé : l'image est en codes de couleur et les pixels que la
 /// nouvelle pile ne représente pas sont signalés par la validation (et
-/// réparables en mode assisté) ; de même sur le Spectrum Next (tuiles omises,
-/// pixels hors de la tranche d'une tuile). Une pile égale à
+/// réparables en mode assisté) ; de même pour les tuiles (Spectrum Next :
+/// tuiles omises, pixels hors de la tranche d'une tuile ; méta-sprites du CPC
+/// Plus et du RP6502 : tuiles omises). Une pile égale à
 /// [`default_stack_for`] la taille du sprite est enregistrée comme `None`
-/// (sprite simple, ou grille complète du Next). Retourne le nombre de pixels
+/// (sprite simple, ou grille complète des tuiles). Retourne le nombre de pixels
 /// effacés.
 ///
 /// ```
@@ -508,10 +658,11 @@ pub fn set_layers(rule: CompositionRule, sprite: &mut Sprite, stack: LayerStack)
 /// par OU, code choisi ligne par ligne) ; pour le Spectrum Next, `aC.L`
 /// (ancre en colonne C, ligne L, groupe composite), `uC.L` (ancre d'un
 /// groupe unifié) et `rC.L` (tuile relative), suivis au besoin de `/O`
-/// (offset de palette O, 0 à 15). Exemples : `hires1,mc,hires2`,
-/// `plan1,plan2,plan3`, `or1=1,or2=2,or3=4,or4=8`, `sup1,sup2`,
-/// `a0.0/1,r1.0/2,r0.1,r1.1/3`. Les types admis par le mode sont vérifiés
-/// par [`stack_diagnostics`].
+/// (offset de palette O, 0 à 15) ; pour les méta-sprites juxtaposés (CPC
+/// Plus, RP6502), `tC.L` (tuile en colonne C, ligne L). Exemples :
+/// `hires1,mc,hires2`, `plan1,plan2,plan3`, `or1=1,or2=2,or3=4,or4=8`,
+/// `sup1,sup2`, `a0.0/1,r1.0/2,r0.1,r1.1/3`, `t0.0,t1.0,t1.1`. Les types
+/// admis par le mode sont vérifiés par [`stack_diagnostics`].
 ///
 /// # Erreurs
 /// Élément inconnu (message dans la langue courante).
@@ -537,6 +688,10 @@ pub fn set_layers(rule: CompositionRule, sprite: &mut Sprite, stack: LayerStack)
 /// );
 /// assert_eq!(stack_spec(&n), "u1.0/2,r0.0,r1.1/15");
 /// assert!(parse_stack("a0.x").is_err());
+/// let t = parse_stack("t1.0, t0.1").unwrap();
+/// assert_eq!(t.layers[0].kind, LayerKind::Tile { col: 1, row: 0 });
+/// assert_eq!(stack_spec(&t), "t1.0,t0.1");
+/// assert!(parse_stack("t1.0/2").is_err());
 /// ```
 pub fn parse_stack(text: &str) -> Result<LayerStack, String> {
     let kinds = text
@@ -559,12 +714,14 @@ pub fn parse_stack(text: &str) -> Result<LayerStack, String> {
                     let kind = other.chars().next()?;
                     let rest = other.get(1..)?;
                     let (pos, offset) = match rest.split_once('/') {
+                        Some(_) if kind == 't' => return None,
                         Some((p, o)) => (p, o.parse::<u8>().ok()?),
                         None => (rest, 0),
                     };
                     let (c, r) = pos.split_once('.')?;
                     let (col, row) = (c.parse::<u8>().ok()?, r.parse::<u8>().ok()?);
                     match kind {
+                        't' => Some(LayerKind::Tile { col, row }),
                         'a' | 'u' => Some(LayerKind::NextAnchor {
                             col,
                             row,
@@ -592,7 +749,7 @@ pub fn parse_stack(text: &str) -> Result<LayerStack, String> {
                     .or_else(tile)
                     .ok_or_else(|| {
                         tr!(
-                            "couche « {w} » inconnue (attendu : mc ou hires1 à hires7 sur le C64, plan1 à plan32 sur le TMS9918A, sup1 à sup8, or1 à or4 ou or1=code à or4=code sur le V9938, aC.L, uC.L ou rC.L, suivis de /offset, sur le Spectrum Next)"
+                            "couche « {w} » inconnue (attendu : mc ou hires1 à hires7 sur le C64, plan1 à plan32 sur le TMS9918A, sup1 à sup8, or1 à or4 ou or1=code à or4=code sur le V9938, aC.L, uC.L ou rC.L, suivis de /offset, sur le Spectrum Next, tC.L sur le CPC Plus et le RP6502)"
                         )
                     })
             }
@@ -629,6 +786,7 @@ pub fn stack_spec(stack: &LayerStack) -> String {
                 row,
                 palette_offset,
             } => next_spec('r', col, row, palette_offset),
+            LayerKind::Tile { col, row } => format!("t{col}.{row}"),
         })
         .collect::<Vec<_>>()
         .join(",")
@@ -740,6 +898,17 @@ pub enum ComposeProblem {
         /// Index du pixel.
         index: Px,
     },
+    /// Méta-sprite juxtaposé (CPC Plus, RP6502) : pixel opaque dans une case
+    /// de la grille qui n'a pas de tuile dans la pile (tuile omise) ; il ne
+    /// serait pas affiché.
+    NoTile {
+        /// Index du pixel.
+        index: Px,
+        /// Colonne de la case.
+        col: u8,
+        /// Ligne de la case.
+        row: u8,
+    },
 }
 
 impl ComposeProblem {
@@ -756,6 +925,7 @@ impl ComposeProblem {
             ComposeProblem::NextNoTile { .. } => "compose.next-no-tile",
             ComposeProblem::NextSlice { .. } => "compose.next-slice",
             ComposeProblem::NextNibble { .. } => "compose.next-nibble",
+            ComposeProblem::NoTile { .. } => "compose.no-tile",
         }
     }
 }
@@ -777,7 +947,9 @@ pub struct ComposeIssue {
 /// du motif est à 1, 0 ailleurs : une couleur par ligne, comme un sprite du
 /// mode `hw-sprite-m2`) ; tuile du Spectrum Next 16×16 (8 bits : index tel
 /// quel, `$E3` transparent ; 4 bits : quartet `index mod 16`, 3 transparent,
-/// comme un sprite des modes `hw-sprite-8bit` et `hw-sprite-4bit`).
+/// comme un sprite des modes `hw-sprite-8bit` et `hw-sprite-4bit`) ; tuile
+/// d'un méta-sprite juxtaposé (CPC Plus 16×16, RP6502 64×64 au plus, plus
+/// petite au bord droit ou bas de l'image) : index tels quels, 0 transparent.
 #[derive(Debug, Clone, PartialEq)]
 pub struct LayerPixels {
     /// Rang dans la pile (0 = devant).
@@ -794,6 +966,10 @@ pub struct LayerPixels {
     /// de la frame (bit 6 CC, bits 3–0 code couleur ; EC et IC à 0). Vide
     /// pour les autres techniques.
     pub line_attrs: Vec<u8>,
+    /// Coin supérieur gauche de la couche dans l'image composée : (0, 0) pour
+    /// les couches superposées (C64, TMS9918A, V9938) ; celui de la case de
+    /// la tuile sinon (Spectrum Next, méta-sprite juxtaposé).
+    pub origin: Point,
 }
 
 /// Format des motifs d'un groupe de sprites relatifs du Spectrum Next.
@@ -865,6 +1041,63 @@ pub fn decompose_frame(rule: CompositionRule, stack: &LayerStack, frame: &Frame)
         }
         CompositionRule::V9938Planes { .. } => decompose_v9938(stack, frame),
         CompositionRule::NextRelative { four_bit, .. } => decompose_next(stack, frame, four_bit),
+        CompositionRule::Tiles { target } => decompose_tiles(target.tile_side(), stack, frame),
+    }
+}
+
+/// Décomposition d'un méta-sprite juxtaposé (voir la documentation du
+/// module) : une tuile de côté `side` au plus par couche, prise à sa place
+/// dans l'image, index tels quels.
+fn decompose_tiles(side: u32, stack: &LayerStack, frame: &Frame) -> Decomposition {
+    let size = frame.size();
+    let at = |p: Point| frame.pixels.get(p).unwrap_or(0);
+    let mut layers = Vec::with_capacity(stack.len());
+    for (rank, layer) in stack.layers.iter().enumerate() {
+        let Some((col, row)) = layer.kind.tile() else {
+            continue;
+        };
+        let cell = tile_cell(side, col, row, size);
+        // Case hors de l'image : signalée par `tile_diagnostics`.
+        let pixels = Raster::from_fn(Size::new(cell.width, cell.height), |p| {
+            at(Point::new(cell.x + p.x, cell.y + p.y))
+        });
+        if let Ok(pixels) = pixels {
+            layers.push(LayerPixels {
+                rank,
+                kind: layer.kind,
+                frame: layer_frame(pixels, frame),
+                displayed: true,
+                line_attrs: Vec::new(),
+                origin: Point::new(cell.x, cell.y),
+            });
+        }
+    }
+    let tiles = stack_tiles(stack);
+    let mut issues = Vec::new();
+    for p in size.rect().points() {
+        let v = at(p);
+        if v == 0 {
+            continue;
+        }
+        let (col, row) = (p.x as u32 / side, p.y as u32 / side);
+        if !tiles
+            .iter()
+            .any(|&(c, r)| (u32::from(c), u32::from(r)) == (col, row))
+        {
+            issues.push(ComposeIssue {
+                problem: ComposeProblem::NoTile {
+                    index: v,
+                    col: col.min(255) as u8,
+                    row: row.min(255) as u8,
+                },
+                region: Rect::new(p.x, p.y, 1, 1),
+            });
+        }
+    }
+    Decomposition {
+        layers,
+        issues,
+        next: None,
     }
 }
 
@@ -891,6 +1124,7 @@ fn decompose_next(stack: &LayerStack, frame: &Frame, four_bit: bool) -> Decompos
                 frame: layer_frame(pixels, frame),
                 displayed: true,
                 line_attrs: Vec::new(),
+                origin: Point::new(origin.x, origin.y),
             });
         }
     }
@@ -956,6 +1190,7 @@ fn decompose_tms(stack: &LayerStack, frame: &Frame, per_line: usize, max: Px) ->
                 frame: layer_frame(pixels, frame),
                 displayed: rank < per_line,
                 line_attrs: Vec::new(),
+                origin: Point::new(0, 0),
             });
         }
     }
@@ -999,7 +1234,8 @@ fn decompose_c64(stack: &LayerStack, frame: &Frame) -> Decomposition {
             | LayerKind::TmsPlane { .. }
             | LayerKind::V9938Plane { .. }
             | LayerKind::NextAnchor { .. }
-            | LayerKind::NextRelative { .. } => None,
+            | LayerKind::NextRelative { .. }
+            | LayerKind::Tile { .. } => None,
         }
     };
     let mut issues = Vec::new();
@@ -1012,7 +1248,8 @@ fn decompose_c64(stack: &LayerStack, frame: &Frame) -> Decomposition {
             | LayerKind::TmsPlane { .. }
             | LayerKind::V9938Plane { .. }
             | LayerKind::NextAnchor { .. }
-            | LayerKind::NextRelative { .. } => {
+            | LayerKind::NextRelative { .. }
+            | LayerKind::Tile { .. } => {
                 Raster::from_fn(size, |p| Px::from(layer.kind.owns(at(p.x, p.y))))
             }
             LayerKind::C64Multicolor => {
@@ -1033,6 +1270,7 @@ fn decompose_c64(stack: &LayerStack, frame: &Frame) -> Decomposition {
                 frame: layer_frame(pixels, frame),
                 displayed: true,
                 line_attrs: Vec::new(),
+                origin: Point::new(0, 0),
             });
         }
     }
@@ -1346,6 +1584,7 @@ fn decompose_v9938(stack: &LayerStack, frame: &Frame) -> Decomposition {
             frame: layer_frame(pixels, frame),
             displayed: true,
             line_attrs,
+            origin: Point::new(0, 0),
         })
         .collect();
     Decomposition {
@@ -1391,13 +1630,18 @@ fn v9938_shown(layers: &[LayerPixels], p: Point, visible: &impl Fn(usize) -> boo
 /// représentables (la décomposition attribue les pixels aux plans) ;
 /// Spectrum Next, tout index 0 à 255, sauf en 4 bits ceux de quartet bas 3
 /// autres que 3 (transparents dans un motif 4 bits ; la tranche de chaque
-/// tuile est vérifiée par la décomposition, qui connaît la position).
+/// tuile est vérifiée par la décomposition, qui connaît la position) ;
+/// méta-sprite juxtaposé, tout index de la palette de la cible (la case est
+/// vérifiée par la décomposition).
 pub fn paintable(rule: CompositionRule, stack: &LayerStack, px: Px) -> bool {
     if rule.index_per_layer() {
         return stack.layer_of(px).is_some();
     }
     if let CompositionRule::NextRelative { four_bit, .. } = rule {
         return px <= 255 && (!four_bit || px & 15 != 3 || px == 3);
+    }
+    if let CompositionRule::Tiles { target } = rule {
+        return px <= target.max_index();
     }
     if !(1..=15).contains(&px) {
         return false;
@@ -1431,7 +1675,8 @@ pub fn paintable(rule: CompositionRule, stack: &LayerStack, px: Px) -> bool {
 /// un plan TMS9918A au-delà du 4ᵉ). V9938 : la valeur est le code affiché,
 /// OU des plans compris (voir la documentation du module). Spectrum Next :
 /// chaque tuile à sa place, `16·offset + quartet` en 4 bits ; la valeur
-/// transparente est alors celle du mode (`$E3` ou 3) et non 0.
+/// transparente est alors celle du mode (`$E3` ou 3) et non 0. Méta-sprite
+/// juxtaposé : chaque tuile à sa place, index tels quels, 0 transparent.
 pub fn hardware_indices(
     decomposition: &Decomposition,
     frame: &Frame,
@@ -1439,6 +1684,13 @@ pub fn hardware_indices(
 ) -> Raster<Px> {
     if let Some(format) = decomposition.next {
         return next_shown(decomposition, frame, format, &visible);
+    }
+    if decomposition
+        .layers
+        .iter()
+        .any(|l| matches!(l.kind, LayerKind::Tile { .. }))
+    {
+        return tiles_shown(decomposition, frame, &visible);
     }
     let v9938 = decomposition
         .layers
@@ -1458,7 +1710,8 @@ pub fn hardware_indices(
                 | LayerKind::TmsPlane { .. }
                 | LayerKind::V9938Plane { .. }
                 | LayerKind::NextAnchor { .. }
-                | LayerKind::NextRelative { .. } => {
+                | LayerKind::NextRelative { .. }
+                | LayerKind::Tile { .. } => {
                     if lp.frame.pixels.get(p) == Some(1) {
                         return lp.kind.indices().first().copied().unwrap_or(0);
                     }
@@ -1512,6 +1765,25 @@ fn next_shown(
     out
 }
 
+/// Image affichée par les tuiles d'un méta-sprite juxtaposé (voir
+/// [`hardware_indices`]) : 0 partout, puis les pixels opaques de chaque tuile
+/// visible à sa place.
+fn tiles_shown(d: &Decomposition, frame: &Frame, visible: &impl Fn(usize) -> bool) -> Raster<Px> {
+    let mut out = frame.pixels.clone();
+    for v in out.data_mut() {
+        *v = 0;
+    }
+    for lp in d.layers.iter().filter(|l| l.displayed && visible(l.rank)) {
+        for p in lp.frame.size().rect().points() {
+            let v = lp.frame.pixels.get(p).unwrap_or(0);
+            if v != 0 {
+                out.set(Point::new(lp.origin.x + p.x, lp.origin.y + p.y), v);
+            }
+        }
+    }
+    out
+}
+
 /// Couche prête pour un encodeur de mode simple.
 #[derive(Debug, Clone, PartialEq)]
 pub struct LayerFrame {
@@ -1522,7 +1794,8 @@ pub struct LayerFrame {
     pub kind: LayerKind,
     /// Mode simple de la couche (`c64/hw-hires`, `c64/hw-multicolor`,
     /// `msx1/hw-sprite`, `msx2/hw-sprite-m2`, `spectrum-next/hw-sprite-8bit`
-    /// ou `hw-sprite-4bit`), dont l'encodeur existant sert tel quel.
+    /// ou `hw-sprite-4bit`, `cpc-plus/hw-sprite-x1/x2/x4`,
+    /// `rp6502/hw-m5c-1/2/4/8bpp`), dont l'encodeur existant sert tel quel.
     pub mode: &'static ModeProfile,
     /// Pixels dans le mode simple.
     pub frame: Frame,
@@ -1532,13 +1805,18 @@ pub struct LayerFrame {
     /// $D026]` ; plan TMS9918A `[transparent, couleur d'attribut]` ; plan
     /// V9938 : les 16 entrées de la palette du VDP (les pixels sont des
     /// codes de couleur) ; tuile du Next : les 256 entrées (8 bits) ou les 16
-    /// entrées de la tranche de la tuile (4 bits).
+    /// entrées de la tranche de la tuile (4 bits) ; tuile d'un méta-sprite :
+    /// la palette entière du sprite (palette commune de l'ASIC, palette du
+    /// sprite sur le RP6502).
     pub palette: Palette,
     /// Décalage de la couche par rapport au coin supérieur gauche de l'image
     /// composée, en pixels : (0, 0) sur le C64, le TMS9918A et le V9938
     /// (couches superposées) ; `(16·col, 16·ligne)` pour une tuile du Spectrum
     /// Next (le décalage d'un relatif par rapport à l'ancre est la différence
-    /// des deux).
+    /// des deux) ; coin de la case de la tuile pour un méta-sprite juxtaposé
+    /// (CPC Plus : `(16·col, 16·ligne)` en pixels de sprite, soit
+    /// `16·agrandissement·col` pixels du mode 2 et `16·ligne` lignes ;
+    /// RP6502 : `(64·col, 64·ligne)` pixels du canevas).
     pub offset: Point,
     /// V9938 : octet de la table de couleurs des sprites de chaque ligne
     /// (bit 6 CC, bits 3–0 code ; voir [`LayerPixels::line_attrs`]) ; vide
@@ -1552,6 +1830,15 @@ fn simple_mode(
     kind: LayerKind,
 ) -> (&'static str, Option<&'static ModeProfile>) {
     let four = matches!(rule, CompositionRule::NextRelative { four_bit: true, .. });
+    if let (LayerKind::Tile { .. }, CompositionRule::Tiles { target }) = (kind, rule) {
+        let (machine, id) = target.simple_mode();
+        let modes = match target {
+            TileTarget::CpcPlus { .. } => cpcplus::MODES,
+            TileTarget::Rp6502 { .. } => rp6502::MODES,
+        };
+        debug_assert!(matches!(machine, "cpc-plus" | "rp6502"));
+        return (id, modes.iter().find(|m| m.id == id));
+    }
     let (modes, id) = match kind {
         LayerKind::C64Multicolor => (c64::MODES, "hw-multicolor"),
         LayerKind::C64Hires { .. } => (c64::MODES, "hw-hires"),
@@ -1563,6 +1850,8 @@ fn simple_mode(
         LayerKind::NextAnchor { .. } | LayerKind::NextRelative { .. } => {
             (next::MODES, "hw-sprite-8bit")
         }
+        // Tuile hors d'une règle à tuiles : refusée par `stack_diagnostics`.
+        LayerKind::Tile { .. } => return ("", None),
     };
     (id, modes.iter().find(|m| m.id == id))
 }
@@ -1623,11 +1912,9 @@ pub fn decompose(
                 }
                 _ => ctx.codes.clone(),
             },
+            LayerKind::Tile { .. } => ctx.codes.clone(),
         };
-        let offset = lp.kind.next_tile().map_or(Point::new(0, 0), |(c, r, _)| {
-            let t = tile_rect(c, r);
-            Point::new(t.x, t.y)
-        });
+        let offset = lp.origin;
         let (id, simple) = simple_mode(rule, lp.kind);
         let Some(simple) = simple else {
             return Err(vec![diag(
@@ -1662,7 +1949,9 @@ pub fn decompose(
 /// codes fixes de 1 à 15. Spectrum Next : 128 tuiles au plus, une ancre en
 /// tête et une seule, tuiles distinctes, offsets de palette de 0 à 15 (0 en
 /// 8 bits), décalages des relatifs dans −128…127 (la position des tuiles dans
-/// l'image est vérifiée par [`tile_diagnostics`]).
+/// l'image est vérifiée par [`tile_diagnostics`]). Méta-sprite juxtaposé :
+/// tuiles distinctes, 16 au plus sur le CPC Plus (16 sprites de l'ASIC) ;
+/// aucun nombre fixe sur le RP6502.
 pub fn stack_diagnostics(
     rule: CompositionRule,
     stack: &LayerStack,
@@ -1814,6 +2103,28 @@ pub fn stack_diagnostics(
             four_bit,
             max_sprites,
         } => next_stack_rules(four_bit, max_sprites, stack, &mut push),
+        CompositionRule::Tiles { target } => {
+            if let Some(max) = target.max_sprites()
+                && stack.len() > usize::from(max)
+            {
+                push(
+                    tr!(
+                        "{} tuiles pour {max} sprites matériels : chaque tuile est un sprite",
+                        stack.len()
+                    ),
+                    t("réduire l'image ou omettre les tuiles vides"),
+                );
+            }
+            let tiles = stack_tiles(stack);
+            for (i, &(col, row)) in tiles.iter().enumerate() {
+                if tiles[..i].contains(&(col, row)) {
+                    push(
+                        tr!("tuile ({col}, {row}) en double"),
+                        t("recréer les tuiles dans le dialogue « Couches… »"),
+                    );
+                }
+            }
+        }
     }
     out
 }
@@ -1889,22 +2200,23 @@ fn next_stack_rules(
     }
 }
 
-/// Diagnostics de position des tuiles du Spectrum Next dans une image de
-/// taille `size` (code `compose.stack`, erreurs) : une tuile dont la case
-/// (16·col, 16·ligne) est hors de l'image. Vide pour les autres techniques.
+/// Diagnostics de position des tuiles (Spectrum Next, méta-sprites
+/// juxtaposés) dans une image de taille `size` (code `compose.stack`,
+/// erreurs) : une tuile dont la case (côté·col, côté·ligne) est hors de
+/// l'image. Vide pour les autres techniques.
 pub fn tile_diagnostics(
     rule: CompositionRule,
     stack: &LayerStack,
     size: Size,
     loc: Location,
 ) -> Vec<Diagnostic> {
-    if !rule.is_tiled() {
+    let Some(side) = rule.tile_side() else {
         return Vec::new();
-    }
-    next_tiles(stack)
+    };
+    stack_tiles(stack)
         .into_iter()
-        .filter(|&(c, r, _)| u32::from(c) * 16 >= size.width || u32::from(r) * 16 >= size.height)
-        .map(|(c, r, _)| {
+        .filter(|&(c, r)| u32::from(c) * side >= size.width || u32::from(r) * side >= size.height)
+        .map(|(c, r)| {
             diag(
                 Severity::Error,
                 "compose.stack",
@@ -1932,7 +2244,8 @@ fn issue_diagnostics(issues: &[ComposeIssue], loc: Location) -> Vec<Diagnostic> 
     for issue in issues {
         let key = match issue.problem {
             ComposeProblem::NoLayer { index } => i64::from(index),
-            ComposeProblem::NextNoTile { .. }
+            ComposeProblem::NoTile { .. }
+            | ComposeProblem::NextNoTile { .. }
             | ComposeProblem::NextSlice { .. }
             | ComposeProblem::NextNibble { .. }
             | ComposeProblem::McPair { .. }
@@ -2021,6 +2334,14 @@ fn issue_diagnostics(issues: &[ComposeIssue], loc: Location) -> Vec<Diagnostic> 
                         first.region.x
                     ),
                     t("rajouter la tuile (dialogue « Couches… », sans omettre les tuiles vides), effacer ces pixels, ou réparer (pixels rendus transparents)"),
+                ),
+                ComposeProblem::NoTile { index, col, row } => (
+                    tr!(
+                        "ligne {} : {count} pixel(s) dans une case sans tuile ; premier : pixel {} (index {index}, case ({col}, {row})) — une tuile omise n'est pas affichée",
+                        first.region.y,
+                        first.region.x
+                    ),
+                    t("rajouter la tuile (dialogue « Couches… », « Grille complète »), effacer ces pixels, ou réparer (pixels rendus transparents)"),
                 ),
                 ComposeProblem::NextSlice { index, offset, col, row } => (
                     tr!(
@@ -2148,10 +2469,12 @@ pub fn snap_pairs(
 ) -> usize {
     match rule {
         CompositionRule::C64MulticolorHires { .. } => {}
-        // Pas de pixels doubles sur le TMS9918A, le V9938 ni le Next.
+        // Pas de pixels doubles sur le TMS9918A, le V9938, le Next ni les
+        // méta-sprites juxtaposés.
         CompositionRule::PriorityOverlay { .. }
         | CompositionRule::V9938Planes { .. }
-        | CompositionRule::NextRelative { .. } => return 0,
+        | CompositionRule::NextRelative { .. }
+        | CompositionRule::Tiles { .. } => return 0,
     }
     let Some(mc) = mc_rank(stack) else {
         return 0;
@@ -2205,7 +2528,8 @@ pub fn snap_pairs(
 /// V9938, pixel non représentable → code affiché par le VDP (0 pour une
 /// couleur écartée en superposition, OU des codes obtenus en combinaison OU) ;
 /// Spectrum Next, pixel hors de la tranche de sa tuile → `16·offset + (index
-/// mod 16)`, pixel de quartet 3 ou d'une case sans tuile → transparent.
+/// mod 16)`, pixel de quartet 3 ou d'une case sans tuile → transparent ;
+/// méta-sprite juxtaposé, pixel d'une case sans tuile → transparent.
 /// Les pixels des couches haute résolution placées devant ne changent pas.
 /// `None` si la frame n'a aucun problème.
 pub fn repair(rule: CompositionRule, stack: &LayerStack, frame: &Frame) -> Option<RepairOutcome> {
@@ -2263,6 +2587,12 @@ pub fn repair(rule: CompositionRule, stack: &LayerStack, frame: &Frame) -> Optio
     if lost > 0 {
         actions.push(tr!(
             "{lost} pixel(s) non affichés par le circuit (quartet 3, case sans tuile) rendus transparents"
+        ));
+    }
+    let cells = count("compose.no-tile");
+    if cells > 0 {
+        actions.push(tr!(
+            "{cells} pixel(s) de cases sans tuile (non affichés) rendus transparents"
         ));
     }
     let orphans = count("compose.no-layer");
@@ -2953,6 +3283,7 @@ mod tests {
             .unwrap(),
             displayed: true,
             line_attrs: vec![if cc { V9938_CC | code } else { code }],
+            origin: Point::new(0, 0),
         };
         let f = Frame::new(Size::new(8, 1), 0).unwrap();
         let only_cc = Decomposition {
@@ -3396,6 +3727,238 @@ mod tests {
         assert_eq!(l8[0].palette.entries.len(), 256);
     }
 
+    const CPC1: CompositionRule = CompositionRule::Tiles {
+        target: TileTarget::CpcPlus { x_mag: 1 },
+    };
+    const RP4: CompositionRule = CompositionRule::Tiles {
+        target: TileTarget::Rp6502 { bpp: 4 },
+    };
+
+    fn tile(col: u8, row: u8) -> LayerKind {
+        LayerKind::Tile { col, row }
+    }
+
+    #[test]
+    fn meta_sprite_default_stack_is_the_full_grid() {
+        // CPC Plus : tuiles 16×16 ; 48×32 → 3 × 2 tuiles, ligne par ligne.
+        let g = default_stack_for(CPC1, Size::new(48, 32));
+        assert_eq!(
+            stack_tiles(&g),
+            vec![(0, 0), (1, 0), (2, 0), (0, 1), (1, 1), (2, 1)]
+        );
+        assert_eq!(default_stack(CPC1).layers[0].kind, tile(0, 0));
+        // RP6502 : tuiles de 64 au plus, bord réduit au reste.
+        let g = tile_grid(RP4, Size::new(132, 64));
+        assert_eq!(stack_tiles(&g), vec![(0, 0), (1, 0), (2, 0)]);
+        assert_eq!(
+            tile_cell(64, 2, 0, Size::new(132, 64)),
+            Rect::new(128, 0, 4, 64)
+        );
+        assert_eq!(tile_cell(64, 3, 0, Size::new(132, 64)).width, 0);
+        assert!(CPC1.is_tiled() && RP4.is_tiled());
+        assert_eq!(CPC1.tile_side(), Some(16));
+        assert_eq!(RP4.tile_side(), Some(64));
+        assert_eq!(CPC1.per_line(), None);
+        assert_eq!(CPC1.total_sprites(), 16);
+        assert_eq!(CPC1.max_index(), 15);
+        assert_eq!(RP4.max_index(), 15);
+        // set_layers : la grille complète est enregistrée comme `None`.
+        let mut s = Sprite::new("s", Size::new(32, 16), 0).unwrap();
+        let grid = tile_grid(CPC1, s.size);
+        set_layers(CPC1, &mut s, grid);
+        assert_eq!(s.layers, None);
+        set_layers(CPC1, &mut s, LayerStack::new([tile(1, 0)]));
+        assert!(s.layers.is_some());
+        assert_eq!(layer_label(tile(1, 0), ""), "Tuile (1, 0)");
+    }
+
+    #[test]
+    fn meta_sprite_tiles_are_placed_and_omitted_tiles_reported() {
+        let mut f = Frame::new(Size::new(32, 32), 0).unwrap();
+        f.pixels.set(Point::new(0, 0), 1);
+        f.pixels.set(Point::new(17, 3), 15);
+        f.pixels.set(Point::new(31, 31), 7);
+        let full = tile_grid(CPC1, f.size());
+        let d = decompose_frame(CPC1, &full, &f);
+        assert!(d.issues.is_empty(), "{:?}", d.issues);
+        assert_eq!(d.layers.len(), 4);
+        assert_eq!(d.layers[1].origin, Point::new(16, 0));
+        assert_eq!(d.layers[1].frame.pixels.get(Point::new(1, 3)), Some(15));
+        assert_eq!(d.layers[3].frame.pixels.get(Point::new(15, 15)), Some(7));
+        assert_eq!(hardware_indices(&d, &f, |_| true), f.pixels);
+        // Tuile masquée dans l'éditeur : ses pixels disparaissent de l'aperçu.
+        let hidden = hardware_indices(&d, &f, |r| r != 1);
+        assert_eq!(hidden.get(Point::new(17, 3)), Some(0));
+        // Tuile (1, 1) omise : son pixel n'est pas affiché.
+        let partial = LayerStack::new([tile(0, 0), tile(1, 0), tile(0, 1)]);
+        let d = decompose_frame(CPC1, &partial, &f);
+        assert_eq!(d.issues.len(), 1);
+        assert_eq!(
+            d.issues[0].problem,
+            ComposeProblem::NoTile {
+                index: 7,
+                col: 1,
+                row: 1
+            }
+        );
+        assert_eq!(d.issues[0].problem.code(), "compose.no-tile");
+        let diags = frame_diag(CPC1, &partial, &f);
+        assert!(
+            diags[0].message.contains("case (1, 1)"),
+            "{}",
+            diags[0].message
+        );
+        let fixed = repair(CPC1, &partial, &f).unwrap();
+        assert_eq!(fixed.changed, 1);
+        assert_eq!(fixed.frame.pixels.get(Point::new(31, 31)), Some(0));
+        // Peinture : tout index de la palette de la cible.
+        assert!(paintable(CPC1, &partial, 15));
+        assert!(!paintable(CPC1, &partial, 16));
+        assert!(paintable(RP4, &partial, 15) && !paintable(RP4, &partial, 16));
+        assert_eq!(snap_pairs(CPC1, &partial, &f, &mut f.clone()), 0);
+    }
+
+    fn frame_diag(rule: CompositionRule, stack: &LayerStack, f: &Frame) -> Vec<Diagnostic> {
+        issue_diagnostics(&decompose_frame(rule, stack, f).issues, Location::default())
+    }
+
+    #[test]
+    fn meta_sprite_stack_rules() {
+        let loc = Location::default();
+        // CPC Plus : 16 tuiles au plus (16 sprites de l'ASIC).
+        let sixteen = tile_grid(CPC1, Size::new(64, 64));
+        assert!(stack_diagnostics(CPC1, &sixteen, loc).is_empty());
+        let seventeen = tile_grid(CPC1, Size::new(80, 64));
+        let d = stack_diagnostics(CPC1, &seventeen, loc);
+        assert!(
+            d[0].message.starts_with("20 tuiles pour 16 sprites"),
+            "{}",
+            d[0].message
+        );
+        // RP6502 : pas de nombre fixe.
+        let many = tile_grid(RP4, Size::new(256, 256));
+        assert_eq!(many.len(), 16);
+        assert!(stack_diagnostics(RP4, &many, loc).is_empty());
+        // Tuile en double, tuile d'une autre technique, case hors de l'image.
+        let dup = LayerStack::new([tile(0, 0), tile(0, 0)]);
+        assert_eq!(stack_diagnostics(CPC1, &dup, loc).len(), 1);
+        let foreign = LayerStack::new([LayerKind::TmsPlane { slot: 1 }]);
+        assert!(!stack_diagnostics(CPC1, &foreign, loc).is_empty());
+        assert!(!stack_diagnostics(NEXT4, &LayerStack::new([tile(0, 0)]), loc).is_empty());
+        let out = LayerStack::new([tile(0, 0), tile(2, 0)]);
+        assert_eq!(
+            tile_diagnostics(CPC1, &out, Size::new(32, 16), loc).len(),
+            1
+        );
+        assert!(tile_diagnostics(RP4, &out, Size::new(132, 16), loc).is_empty());
+    }
+
+    #[test]
+    fn meta_sprite_empty_tiles_can_be_omitted_and_rows_counted() {
+        let (_, mode) = find_mode("cpc-plus", "hw-composite-x2").unwrap();
+        let mut s = Sprite::new("s", Size::new(48, 32), 0).unwrap();
+        s.animations[0].frames[0].pixels.set(Point::new(40, 2), 3);
+        let mut second = s.animations[0].frames[0].clone();
+        second.pixels.set(Point::new(40, 2), 0);
+        second.pixels.set(Point::new(0, 20), 4);
+        s.animations[0].frames.push(second);
+        let kept = omit_empty_tiles(CPC1, &tile_grid(CPC1, s.size), &s);
+        assert_eq!(stack_tiles(&kept), vec![(2, 0), (0, 1)]);
+        // Tout est vide : la première tuile reste.
+        let blank = Sprite::new("b", Size::new(32, 32), 0).unwrap();
+        assert_eq!(
+            omit_empty_tiles(CPC1, &tile_grid(CPC1, blank.size), &blank).len(),
+            1
+        );
+        // Sans couches : grille complète, 3 tuiles par rangée de 16 lignes.
+        assert_eq!(channels(mode, &s), 6);
+        s.layers = Some(kept);
+        assert_eq!(channels(mode, &s), 2);
+        let rows = channels_per_row(mode, &s);
+        assert_eq!(rows.len(), 32);
+        assert_eq!((rows[0], rows[15], rows[16], rows[31]), (1, 1, 1, 1));
+    }
+
+    #[test]
+    fn meta_sprite_decompose_builds_simple_mode_tiles() {
+        let (_, mode) = find_mode("rp6502", "hw-composite-4bpp").unwrap();
+        let mut p = Project::new(
+            "t",
+            "rp6502",
+            "hw-composite-4bpp",
+            default_palette(mode),
+            Size::new(96, 72),
+            0,
+        )
+        .unwrap();
+        p.sheets[0].sprites[0].animations[0].frames[0]
+            .pixels
+            .set(Point::new(95, 71), 9);
+        let sprite = p.sheets[0].sprites[0].clone();
+        let layers = decompose(
+            mode,
+            &p,
+            &sprite,
+            &sprite.animations[0].frames[0],
+            Location::default(),
+        )
+        .unwrap();
+        assert_eq!(layers.len(), 4);
+        assert!(layers.iter().all(|l| l.mode.id == "hw-m5c-4bpp"));
+        let sizes: Vec<(u32, u32)> = layers
+            .iter()
+            .map(|l| (l.frame.size().width, l.frame.size().height))
+            .collect();
+        assert_eq!(sizes, vec![(64, 64), (32, 64), (64, 8), (32, 8)]);
+        assert_eq!(layers[3].offset, Point::new(64, 64));
+        assert_eq!(layers[3].frame.pixels.get(Point::new(31, 7)), Some(9));
+        assert!(layers.iter().all(mode_accepts));
+        assert_eq!(layers[0].palette.entries.len(), 16);
+        // CPC Plus ×4 : tuiles du mode hw-sprite-x4, palette commune.
+        let (_, cpc) = find_mode("cpc-plus", "hw-composite-x4").unwrap();
+        let q = Project::new(
+            "q",
+            "cpc-plus",
+            cpc.id,
+            default_palette(cpc),
+            Size::new(32, 16),
+            0,
+        )
+        .unwrap();
+        let s = &q.sheets[0].sprites[0];
+        let l = decompose(cpc, &q, s, &s.animations[0].frames[0], Location::default()).unwrap();
+        assert_eq!(l.len(), 2);
+        assert!(l.iter().all(|t| t.mode.id == "hw-sprite-x4"));
+        assert_eq!(l[1].offset, Point::new(16, 0));
+        assert_eq!(l[1].palette.entries.len(), 16);
+        // Pile de 17 tuiles : export refusé.
+        let mut big = s.clone();
+        big.size = Size::new(16, 16);
+        big.layers = Some(LayerStack::new((0..17).map(|i| tile(i, 0))));
+        assert!(
+            decompose(
+                cpc,
+                &q,
+                &big,
+                &s.animations[0].frames[0],
+                Location::default()
+            )
+            .is_err()
+        );
+    }
+
+    fn mode_accepts(l: &LayerFrame) -> bool {
+        l.mode.size_rule.accepts(l.frame.size())
+    }
+
+    #[test]
+    fn meta_sprite_stack_spec_roundtrip() {
+        let s = parse_stack("t0.0, t2.1").unwrap();
+        assert_eq!(s.layers[1].kind, tile(2, 1));
+        assert_eq!(stack_spec(&s), "t0.0,t2.1");
+        assert!(parse_stack("t0").is_err());
+    }
+
     fn arb_stack() -> impl Strategy<Value = LayerStack> {
         // Couche multicolore présente ou non, à une position quelconque,
         // 0 à 3 couches haute résolution de rangs distincts.
@@ -3478,6 +4041,38 @@ mod tests {
             }
             let fixed = repair(NEXT4, &stack, &f).map_or(f, |r| r.frame);
             let d2 = decompose_frame(NEXT4, &stack, &fixed);
+            prop_assert!(d2.issues.is_empty(), "{:?}", d2.issues);
+            prop_assert_eq!(hardware_indices(&d2, &fixed, |_| true), fixed.pixels);
+        }
+
+        /// Même propriété pour les méta-sprites juxtaposés (RP6502 4 bits,
+        /// image 72×40 : tuiles de 64×64 et du bord, omises ou non, dans un
+        /// ordre quelconque ; index 0 à 15).
+        #[test]
+        fn meta_sprite_hardware_image_equals_valid_composed_image(
+            omit in prop::collection::vec(any::<bool>(), 4),
+            turn in 0usize..4,
+            seed in prop::collection::vec(0u32..16, 72 * 40),
+        ) {
+            let mut kinds: Vec<LayerKind> = stack_tiles(&tile_grid(RP4, Size::new(72, 40)))
+                .into_iter()
+                .enumerate()
+                .filter(|&(i, _)| i == 0 || !omit[i])
+                .map(|(_, (c, r))| tile(c, r))
+                .collect();
+            let n = kinds.len();
+            kinds.rotate_left(turn % n);
+            let stack = LayerStack::new(kinds);
+            let f = Frame::from_parts(
+                Raster::from_fn(Size::new(72, 40), |p| seed[(p.y * 72 + p.x) as usize]).unwrap(),
+                None,
+            ).unwrap();
+            let d = decompose_frame(RP4, &stack, &f);
+            if d.issues.is_empty() {
+                prop_assert_eq!(hardware_indices(&d, &f, |_| true), f.pixels.clone());
+            }
+            let fixed = repair(RP4, &stack, &f).map_or(f, |r| r.frame);
+            let d2 = decompose_frame(RP4, &stack, &fixed);
             prop_assert!(d2.issues.is_empty(), "{:?}", d2.issues);
             prop_assert_eq!(hardware_indices(&d2, &fixed, |_| true), fixed.pixels);
         }

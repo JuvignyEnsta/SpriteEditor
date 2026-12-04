@@ -141,11 +141,7 @@ fn next_layers_refusals() {
         ),
         ("n.rsprite", "grid,r0.0", "grid exclut une liste de tuiles"),
         ("n.rsprite", "a0.0/1", "offset de palette 1 en 8 bits"),
-        (
-            "c.rsprite",
-            "grid",
-            "réservés aux sprites relatifs du Spectrum Next",
-        ),
+        ("c.rsprite", "grid", "réservés aux modes à tuiles"),
     ] {
         let o = run(
             &dir,

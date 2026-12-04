@@ -1765,8 +1765,6 @@ msgstr "Anchor ({col}, {row})"
 msgid "Relatif ({col}, {row})"
 msgstr "Relative ({col}, {row})"
 
-msgid "couche « {w} » inconnue (attendu : mc ou hires1 à hires7 sur le C64, plan1 à plan32 sur le TMS9918A, sup1 à sup8, or1 à or4 ou or1=code à or4=code sur le V9938, aC.L, uC.L ou rC.L, suivis de /offset, sur le Spectrum Next)"
-msgstr "unknown layer “{w}” (expected: mc or hires1 to hires7 on the C64, plan1 to plan32 on the TMS9918A, sup1 to sup8, or1 to or4 or or1=code to or4=code on the V9938, aC.L, uC.L or rC.L, followed by /offset, on the Spectrum Next)"
 
 msgid "{} tuiles pour {max_sprites} sprites matériels : chaque tuile est un sprite"
 msgstr "{} tiles for {max_sprites} hardware sprites: each tile is a sprite"
@@ -1854,3 +1852,63 @@ msgstr "4-bit relative sprites (anchor + relatives, 16 colours per tile)"
 
 msgid "Image en index de la palette des sprites (256 entrées, 16 tranches de 16) découpée en tuiles 16×16 ; chaque tuile a son offset de palette et n'emploie que sa tranche (15 couleurs + transparent : le quartet 3 est transparent). Index transparent 3. Ancre puis relatifs, type composite ou unifié."
 msgstr "Image in indices of the sprite palette (256 entries, 16 slices of 16) cut into 16×16 tiles; each tile has its palette offset and uses only its slice (15 colours + transparent: nibble 3 is transparent). Transparent index 3. Anchor then relatives, composite or unified type."
+
+msgid "Tuile ({col}, {row})"
+msgstr "Tile ({col}, {row})"
+
+msgid "couche « {w} » inconnue (attendu : mc ou hires1 à hires7 sur le C64, plan1 à plan32 sur le TMS9918A, sup1 à sup8, or1 à or4 ou or1=code à or4=code sur le V9938, aC.L, uC.L ou rC.L, suivis de /offset, sur le Spectrum Next, tC.L sur le CPC Plus et le RP6502)"
+msgstr "unknown layer \"{w}\" (expected: mc or hires1 to hires7 on the C64, plan1 to plan32 on the TMS9918A, sup1 to sup8, or1 to or4 or or1=code to or4=code on the V9938, aC.L, uC.L or rC.L, followed by /offset, on the Spectrum Next, tC.L on the CPC Plus and the RP6502)"
+
+msgid "{} tuiles pour {max} sprites matériels : chaque tuile est un sprite"
+msgstr "{} tiles for {max} hardware sprites: each tile is a sprite"
+
+msgid "{cells} pixel(s) de cases sans tuile (non affichés) rendus transparents"
+msgstr "{cells} pixel(s) in cells without a tile (not displayed) made transparent"
+
+msgid "rajouter la tuile (dialogue « Couches… », « Grille complète »), effacer ces pixels, ou réparer (pixels rendus transparents)"
+msgstr "add the tile back (\"Layers…\" dialog, \"Full grid\"), erase these pixels, or repair (pixels made transparent)"
+
+msgid "conversion sans perte : chaque sprite devient la grille complète de ses tuiles"
+msgstr "lossless conversion: each sprite becomes the full grid of its tiles"
+
+msgid "conversion sans perte : mêmes index, mêmes couleurs, tailles admises par le mode simple"
+msgstr "lossless conversion: same indices, same colours, sizes accepted by the simple mode"
+
+msgid "16 sprites de l'ASIC : une tuile 16×16 par sprite, toutes au même agrandissement ; aucune limite par ligne documentée (16 sprites sur une même ligne affichés par cpcec) ; priorité sprite 0 > … > sprite 15."
+msgstr "16 ASIC sprites: one 16×16 tile per sprite, all at the same magnification; no documented per-line limit (16 sprites on one line displayed by cpcec); priority sprite 0 > … > sprite 15."
+
+msgid "Méta-sprite ASIC (tuiles 16×16), agrandissement ×1"
+msgstr "ASIC meta-sprite (16×16 tiles), magnification ×1"
+
+msgid "Image de 16×16 à 256×256 (pas de 16) découpée en tuiles 16×16, un sprite de l'ASIC par tuile (16 au plus) ; index 0 transparent, 15 couleurs partagées. Registre d'agrandissement : &05 pour chaque tuile."
+msgstr "Image from 16×16 to 256×256 (step 16) cut into 16×16 tiles, one ASIC sprite per tile (16 at most); index 0 transparent, 15 shared colours. Magnification register: &05 for every tile."
+
+msgid "Méta-sprite ASIC (tuiles 16×16), agrandissement ×2"
+msgstr "ASIC meta-sprite (16×16 tiles), magnification ×2"
+
+msgid "Image de 16×16 à 256×256 (pas de 16) découpée en tuiles 16×16, un sprite de l'ASIC par tuile (16 au plus) ; index 0 transparent, 15 couleurs partagées. Registre d'agrandissement : &09 pour chaque tuile."
+msgstr "Image from 16×16 to 256×256 (step 16) cut into 16×16 tiles, one ASIC sprite per tile (16 at most); index 0 transparent, 15 shared colours. Magnification register: &09 for every tile."
+
+msgid "Méta-sprite ASIC (tuiles 16×16), agrandissement ×4"
+msgstr "ASIC meta-sprite (16×16 tiles), magnification ×4"
+
+msgid "Image de 16×16 à 256×256 (pas de 16) découpée en tuiles 16×16, un sprite de l'ASIC par tuile (16 au plus) ; index 0 transparent, 15 couleurs partagées. Registre d'agrandissement : &0D pour chaque tuile."
+msgstr "Image from 16×16 to 256×256 (step 16) cut into 16×16 tiles, one ASIC sprite per tile (16 at most); index 0 transparent, 15 shared colours. Magnification register: &0D for every tile."
+
+msgid "Une entrée du tableau (mode 5 personnalisé, 10 octets) par tuile de 64×64 au plus ; aucun nombre fixe de sprites ; budget de cycles par ligne (port.html, chiffré pour le RP6502-FPGA seulement) non modélisé et non appliqué par l'émulateur ; le sprite suivant du tableau est devant."
+msgstr "One table entry (custom mode 5, 10 bytes) per tile of at most 64×64; no fixed number of sprites; per-line cycle budget (port.html, quantified for the RP6502-FPGA only) not modelled and not enforced by the emulator; the next sprite in the table is in front."
+
+msgid "Méta-sprite du mode 5 personnalisé : image de 4×4 à 256×256 (pas de 4) découpée en tuiles de 64×64 au plus (bord droit et bas réduits au reste), une entrée du tableau des sprites par tuile, palette du sprite commune aux tuiles, entrée 0 exportée transparente."
+msgstr "Custom mode 5 meta-sprite: image from 4×4 to 256×256 (step 4) cut into tiles of at most 64×64 (right and bottom edges reduced to the remainder), one sprite table entry per tile, sprite palette shared by the tiles, entry 0 exported as transparent."
+
+msgid "Mode 5 personnalisé, méta-sprite 256 couleurs (tuiles de 64×64 au plus)"
+msgstr "Custom mode 5, 256-colour meta-sprite (tiles of at most 64×64)"
+
+msgid "Mode 5 personnalisé, méta-sprite 16 couleurs (tuiles de 64×64 au plus)"
+msgstr "Custom mode 5, 16-colour meta-sprite (tiles of at most 64×64)"
+
+msgid "Mode 5 personnalisé, méta-sprite 4 couleurs (tuiles de 64×64 au plus)"
+msgstr "Custom mode 5, 4-colour meta-sprite (tiles of at most 64×64)"
+
+msgid "Mode 5 personnalisé, méta-sprite 2 couleurs (tuiles de 64×64 au plus)"
+msgstr "Custom mode 5, 2-colour meta-sprite (tiles of at most 64×64)"

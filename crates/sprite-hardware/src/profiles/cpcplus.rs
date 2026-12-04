@@ -23,6 +23,21 @@
 //! couleurs ») est conforme.
 //!
 //! Code matériel des couleurs : `r << 8 | g << 4 | b` (0–15 chacun).
+//!
+//! ## Méta-sprites (modes `hw-composite-x1`, `hw-composite-x2`, `hw-composite-x4`)
+//!
+//! ADR-060 ; règles dans `crate::compose` (`CompositionRule::Tiles`,
+//! `TileTarget::CpcPlus`). Un objet de 16×16 à 256×256 pixels (pas de 16)
+//! est découpé en tuiles 16×16, une par sprite de l'ASIC (16 au plus, tuiles
+//! vides omissibles). Toutes les tuiles ont l'agrandissement du mode (X ×1,
+//! ×2 ou ×4, Y ×1) et la palette commune des sprites : la technique
+//! n'ajoute aucune couleur, elle agrandit l'objet. La tuile de la case
+//! (c, l) est placée en `X + 16·agrandissement·c` (X en pixels du mode 2,
+//! unité constatée dans cpcec) et `Y + 16·l` (Y en lignes) ; les tuiles ne
+//! se recouvrent pas, la priorité « sprite 0 devant » ne joue donc pas.
+//! Aucune limite de sprites par ligne n'est documentée (*Arnold V Specs
+//! Revised*), et cpcec affiche les 16 sprites alignés sur les mêmes lignes
+//! (`sprite-verify cpcplus-composite`).
 
 use crate::model::*;
 use sprite_core::{Size, Transparency};
@@ -97,6 +112,43 @@ const fn mode(
         notes,
         references: &["cpc-asic"],
         composition: None,
+    }
+}
+
+/// Taille des méta-sprites : de 16×16 à 256×256 par pas de 16 (tuiles 16×16
+/// entières ; 16 tuiles au plus, vérifié par `compose::stack_diagnostics`).
+const COMPOSITE_SIZE: SizeRule = SizeRule::Grid {
+    step: 16,
+    min: 16,
+    max: 256,
+};
+
+const COMPOSITE_LIMITS: HardwareLimits = HardwareLimits {
+    notes: ts!(
+        "16 sprites de l'ASIC : une tuile 16×16 par sprite, toutes au même agrandissement ; aucune limite par ligne documentée (16 sprites sur une même ligne affichés par cpcec) ; priorité sprite 0 > … > sprite 15."
+    ),
+    ..LIMITS
+};
+
+/// Méta-sprite (tuiles 16×16) à l'agrandissement horizontal `x_mag`.
+const fn composite(
+    id: &'static str,
+    name: &'static str,
+    aspect: PixelAspect,
+    screen_width: u32,
+    x_mag: u8,
+    notes: &'static str,
+) -> ModeProfile {
+    let base = mode(id, name, aspect, screen_width, notes);
+    ModeProfile {
+        size_rule: COMPOSITE_SIZE,
+        default_size: Size::new(32, 32),
+        grid: Size::new(16, 16),
+        limits: Some(COMPOSITE_LIMITS),
+        composition: Some(CompositionRule::Tiles {
+            target: TileTarget::CpcPlus { x_mag },
+        }),
+        ..base
     }
 }
 
@@ -189,6 +241,36 @@ pub const MODES: &[ModeProfile] = &[
             "Index 0 transparent, 15 couleurs partagées par les 16 sprites. Registre d'agrandissement : &0D."
         ),
     ),
+    composite(
+        "hw-composite-x1",
+        ts!("Méta-sprite ASIC (tuiles 16×16), agrandissement ×1"),
+        PixelAspect::TALL,
+        640,
+        1,
+        ts!(
+            "Image de 16×16 à 256×256 (pas de 16) découpée en tuiles 16×16, un sprite de l'ASIC par tuile (16 au plus) ; index 0 transparent, 15 couleurs partagées. Registre d'agrandissement : &05 pour chaque tuile."
+        ),
+    ),
+    composite(
+        "hw-composite-x2",
+        ts!("Méta-sprite ASIC (tuiles 16×16), agrandissement ×2"),
+        PixelAspect::SQUARE,
+        320,
+        2,
+        ts!(
+            "Image de 16×16 à 256×256 (pas de 16) découpée en tuiles 16×16, un sprite de l'ASIC par tuile (16 au plus) ; index 0 transparent, 15 couleurs partagées. Registre d'agrandissement : &09 pour chaque tuile."
+        ),
+    ),
+    composite(
+        "hw-composite-x4",
+        ts!("Méta-sprite ASIC (tuiles 16×16), agrandissement ×4"),
+        PixelAspect::WIDE,
+        160,
+        4,
+        ts!(
+            "Image de 16×16 à 256×256 (pas de 16) découpée en tuiles 16×16, un sprite de l'ASIC par tuile (16 au plus) ; index 0 transparent, 15 couleurs partagées. Registre d'agrandissement : &0D pour chaque tuile."
+        ),
+    ),
     sw_mode(
         "sw-mode0",
         0,
@@ -224,13 +306,53 @@ pub fn is_software_mode(mode_id: &str) -> bool {
     matches!(mode_id, "sw-mode0" | "sw-mode1" | "sw-mode2")
 }
 
-/// Valeur du registre d'agrandissement (X ×1/×2/×4, Y ×1) pour un mode.
+/// Valeur du registre d'agrandissement (X ×1/×2/×4, Y ×1) pour un mode à
+/// sprites matériels, simple ou méta-sprite (`&6004 + 8n` : bits 3–2 X,
+/// bits 1–0 Y ; `01` ×1, `10` ×2, `11` ×4).
 pub fn magnification_register(mode_id: &str) -> Option<u8> {
     let x: u8 = match mode_id {
-        "hw-sprite-x1" => 1,
-        "hw-sprite-x2" => 2,
-        "hw-sprite-x4" => 3,
+        "hw-sprite-x1" | "hw-composite-x1" => 1,
+        "hw-sprite-x2" | "hw-composite-x2" => 2,
+        "hw-sprite-x4" | "hw-composite-x4" => 3,
         _ => return None,
     };
     Some(x << 2 | 1)
+}
+
+/// Agrandissement horizontal (1, 2 ou 4) d'un mode à sprites matériels, en
+/// pixels du mode 2 par pixel de sprite.
+pub fn x_magnification(mode_id: &str) -> Option<u32> {
+    magnification_register(mode_id).map(|r| 1 << ((r >> 2) - 1))
+}
+
+/// Vrai pour les modes de méta-sprites (`hw-composite-x1/x2/x4`).
+pub fn is_composite_mode(mode_id: &str) -> bool {
+    matches!(
+        mode_id,
+        "hw-composite-x1" | "hw-composite-x2" | "hw-composite-x4"
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn magnification_of_simple_and_composite_modes() {
+        assert_eq!(magnification_register("hw-sprite-x2"), Some(0x09));
+        assert_eq!(magnification_register("hw-composite-x4"), Some(0x0D));
+        assert_eq!(x_magnification("hw-composite-x1"), Some(1));
+        assert_eq!(x_magnification("hw-sprite-x4"), Some(4));
+        assert_eq!(x_magnification("sw-mode0"), None);
+        let m = MODES.iter().find(|m| m.id == "hw-composite-x2").unwrap();
+        assert!(m.size_rule.accepts(Size::new(256, 16)));
+        assert!(!m.size_rule.accepts(Size::new(24, 16)));
+        assert_eq!(
+            m.composition,
+            Some(CompositionRule::Tiles {
+                target: TileTarget::CpcPlus { x_mag: 2 }
+            })
+        );
+        assert!(is_composite_mode(m.id));
+    }
 }

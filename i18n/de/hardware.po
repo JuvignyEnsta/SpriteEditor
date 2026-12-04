@@ -1765,8 +1765,6 @@ msgstr "Anker ({col}, {row})"
 msgid "Relatif ({col}, {row})"
 msgstr "Relativ ({col}, {row})"
 
-msgid "couche « {w} » inconnue (attendu : mc ou hires1 à hires7 sur le C64, plan1 à plan32 sur le TMS9918A, sup1 à sup8, or1 à or4 ou or1=code à or4=code sur le V9938, aC.L, uC.L ou rC.L, suivis de /offset, sur le Spectrum Next)"
-msgstr "unbekannte Ebene „{w}“ (erwartet: mc oder hires1 bis hires7 auf dem C64, plan1 bis plan32 auf dem TMS9918A, sup1 bis sup8, or1 bis or4 oder or1=code bis or4=code auf dem V9938, aC.L, uC.L oder rC.L, gefolgt von /offset, auf dem Spectrum Next)"
 
 msgid "{} tuiles pour {max_sprites} sprites matériels : chaque tuile est un sprite"
 msgstr "{} Kacheln für {max_sprites} Hardware-Sprites: jede Kachel ist ein Sprite"
@@ -1854,3 +1852,63 @@ msgstr "Relative 4-Bit-Sprites (Anker + relative Sprites, 16 Farben pro Kachel)"
 
 msgid "Image en index de la palette des sprites (256 entrées, 16 tranches de 16) découpée en tuiles 16×16 ; chaque tuile a son offset de palette et n'emploie que sa tranche (15 couleurs + transparent : le quartet 3 est transparent). Index transparent 3. Ancre puis relatifs, type composite ou unifié."
 msgstr "Bild in Indizes der Sprite-Palette (256 Einträge, 16 Abschnitte zu 16), in 16×16-Kacheln zerlegt; jede Kachel hat ihren Paletten-Offset und benutzt nur ihren Abschnitt (15 Farben + transparent: Nibble 3 ist transparent). Transparenter Index 3. Anker, dann relative Sprites, Typ Komposit oder vereinheitlicht."
+
+msgid "Tuile ({col}, {row})"
+msgstr "Kachel ({col}, {row})"
+
+msgid "couche « {w} » inconnue (attendu : mc ou hires1 à hires7 sur le C64, plan1 à plan32 sur le TMS9918A, sup1 à sup8, or1 à or4 ou or1=code à or4=code sur le V9938, aC.L, uC.L ou rC.L, suivis de /offset, sur le Spectrum Next, tC.L sur le CPC Plus et le RP6502)"
+msgstr "unbekannte Ebene „{w}“ (erwartet: mc oder hires1 bis hires7 auf dem C64, plan1 bis plan32 auf dem TMS9918A, sup1 bis sup8, or1 bis or4 oder or1=Code bis or4=Code auf dem V9938, aC.L, uC.L oder rC.L, gefolgt von /Offset, auf dem Spectrum Next, tC.L auf dem CPC Plus und dem RP6502)"
+
+msgid "{} tuiles pour {max} sprites matériels : chaque tuile est un sprite"
+msgstr "{} Kacheln für {max} Hardware-Sprites: jede Kachel ist ein Sprite"
+
+msgid "{cells} pixel(s) de cases sans tuile (non affichés) rendus transparents"
+msgstr "{cells} Pixel in Feldern ohne Kachel (nicht angezeigt) transparent gemacht"
+
+msgid "rajouter la tuile (dialogue « Couches… », « Grille complète »), effacer ces pixels, ou réparer (pixels rendus transparents)"
+msgstr "die Kachel wieder hinzufügen (Dialog „Ebenen…“, „Vollständiges Raster“), diese Pixel löschen oder reparieren (Pixel transparent gemacht)"
+
+msgid "conversion sans perte : chaque sprite devient la grille complète de ses tuiles"
+msgstr "verlustfreie Umwandlung: jedes Sprite wird zum vollständigen Raster seiner Kacheln"
+
+msgid "conversion sans perte : mêmes index, mêmes couleurs, tailles admises par le mode simple"
+msgstr "verlustfreie Umwandlung: gleiche Indizes, gleiche Farben, vom einfachen Modus akzeptierte Größen"
+
+msgid "16 sprites de l'ASIC : une tuile 16×16 par sprite, toutes au même agrandissement ; aucune limite par ligne documentée (16 sprites sur une même ligne affichés par cpcec) ; priorité sprite 0 > … > sprite 15."
+msgstr "16 ASIC-Sprites: eine 16×16-Kachel pro Sprite, alle mit derselben Vergrößerung; keine dokumentierte Grenze pro Zeile (16 Sprites auf einer Zeile von cpcec angezeigt); Priorität Sprite 0 > … > Sprite 15."
+
+msgid "Méta-sprite ASIC (tuiles 16×16), agrandissement ×1"
+msgstr "ASIC-Meta-Sprite (16×16-Kacheln), Vergrößerung ×1"
+
+msgid "Image de 16×16 à 256×256 (pas de 16) découpée en tuiles 16×16, un sprite de l'ASIC par tuile (16 au plus) ; index 0 transparent, 15 couleurs partagées. Registre d'agrandissement : &05 pour chaque tuile."
+msgstr "Bild von 16×16 bis 256×256 (Schritt 16), zerlegt in 16×16-Kacheln, ein ASIC-Sprite pro Kachel (höchstens 16); Index 0 transparent, 15 gemeinsame Farben. Vergrößerungsregister: &05 für jede Kachel."
+
+msgid "Méta-sprite ASIC (tuiles 16×16), agrandissement ×2"
+msgstr "ASIC-Meta-Sprite (16×16-Kacheln), Vergrößerung ×2"
+
+msgid "Image de 16×16 à 256×256 (pas de 16) découpée en tuiles 16×16, un sprite de l'ASIC par tuile (16 au plus) ; index 0 transparent, 15 couleurs partagées. Registre d'agrandissement : &09 pour chaque tuile."
+msgstr "Bild von 16×16 bis 256×256 (Schritt 16), zerlegt in 16×16-Kacheln, ein ASIC-Sprite pro Kachel (höchstens 16); Index 0 transparent, 15 gemeinsame Farben. Vergrößerungsregister: &09 für jede Kachel."
+
+msgid "Méta-sprite ASIC (tuiles 16×16), agrandissement ×4"
+msgstr "ASIC-Meta-Sprite (16×16-Kacheln), Vergrößerung ×4"
+
+msgid "Image de 16×16 à 256×256 (pas de 16) découpée en tuiles 16×16, un sprite de l'ASIC par tuile (16 au plus) ; index 0 transparent, 15 couleurs partagées. Registre d'agrandissement : &0D pour chaque tuile."
+msgstr "Bild von 16×16 bis 256×256 (Schritt 16), zerlegt in 16×16-Kacheln, ein ASIC-Sprite pro Kachel (höchstens 16); Index 0 transparent, 15 gemeinsame Farben. Vergrößerungsregister: &0D für jede Kachel."
+
+msgid "Une entrée du tableau (mode 5 personnalisé, 10 octets) par tuile de 64×64 au plus ; aucun nombre fixe de sprites ; budget de cycles par ligne (port.html, chiffré pour le RP6502-FPGA seulement) non modélisé et non appliqué par l'émulateur ; le sprite suivant du tableau est devant."
+msgstr "Ein Tabelleneintrag (benutzerdefinierter Modus 5, 10 Bytes) pro Kachel von höchstens 64×64; keine feste Sprite-Anzahl; Zyklenbudget pro Zeile (port.html, nur für den RP6502-FPGA beziffert) nicht modelliert und vom Emulator nicht angewendet; das nächste Sprite der Tabelle liegt vorn."
+
+msgid "Méta-sprite du mode 5 personnalisé : image de 4×4 à 256×256 (pas de 4) découpée en tuiles de 64×64 au plus (bord droit et bas réduits au reste), une entrée du tableau des sprites par tuile, palette du sprite commune aux tuiles, entrée 0 exportée transparente."
+msgstr "Meta-Sprite des benutzerdefinierten Modus 5: Bild von 4×4 bis 256×256 (Schritt 4), zerlegt in Kacheln von höchstens 64×64 (rechter und unterer Rand auf den Rest verkleinert), ein Eintrag der Sprite-Tabelle pro Kachel, Palette des Sprites für alle Kacheln, Eintrag 0 transparent exportiert."
+
+msgid "Mode 5 personnalisé, méta-sprite 256 couleurs (tuiles de 64×64 au plus)"
+msgstr "Benutzerdefinierter Modus 5, Meta-Sprite mit 256 Farben (Kacheln von höchstens 64×64)"
+
+msgid "Mode 5 personnalisé, méta-sprite 16 couleurs (tuiles de 64×64 au plus)"
+msgstr "Benutzerdefinierter Modus 5, Meta-Sprite mit 16 Farben (Kacheln von höchstens 64×64)"
+
+msgid "Mode 5 personnalisé, méta-sprite 4 couleurs (tuiles de 64×64 au plus)"
+msgstr "Benutzerdefinierter Modus 5, Meta-Sprite mit 4 Farben (Kacheln von höchstens 64×64)"
+
+msgid "Mode 5 personnalisé, méta-sprite 2 couleurs (tuiles de 64×64 au plus)"
+msgstr "Benutzerdefinierter Modus 5, Meta-Sprite mit 2 Farben (Kacheln von höchstens 64×64)"

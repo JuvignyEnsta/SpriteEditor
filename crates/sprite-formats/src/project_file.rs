@@ -39,7 +39,9 @@
 //! ajoutés de la même façon, toujours en version 4, comme les tuiles des
 //! sprites relatifs du Spectrum Next (`{"kind": {"NextAnchor": {"col": 0,
 //! "row": 0, "palette_offset": 1, "unified": true}}}` et `{"kind":
-//! {"NextRelative": {"col": 1, "row": 0, "palette_offset": 2}}}`, ADR-058).
+//! {"NextRelative": {"col": 1, "row": 0, "palette_offset": 2}}}`, ADR-058),
+//! et les tuiles des méta-sprites du CPC Plus et du RP6502 (`{"kind":
+//! {"Tile": {"col": 1, "row": 0}}}`, ADR-060).
 //!
 //! Les pixels sont encodés en base64 (voir `sprite_core::raster`). Le contenu
 //! de `project` est la sérialisation serde de `sprite_core::Project`.
@@ -549,6 +551,26 @@ mod tests {
         assert!(json.contains("\"palette_offset\": 15"), "{json}");
         assert_eq!(from_json(&json).unwrap(), p);
         let bad = json.replace("NextRelative", "TuileInconnue");
+        assert!(from_json(&bad).is_err());
+    }
+
+    /// Tuiles des méta-sprites (ADR-060) : variante ajoutée sans changer de
+    /// version ; un fichier de version 4 antérieur se relit à l'identique.
+    #[test]
+    fn version_4_keeps_meta_sprite_tiles() {
+        use sprite_core::{LayerKind, LayerStack};
+        let mut p = sample();
+        p.machine = "cpc-plus".into();
+        p.mode = "hw-composite-x2".into();
+        p.sheets[0].sprites[0].layers = Some(LayerStack::new([
+            LayerKind::Tile { col: 1, row: 0 },
+            LayerKind::Tile { col: 0, row: 1 },
+        ]));
+        let json = to_json(&p).unwrap();
+        assert!(json.contains("\"version\": 4"));
+        assert!(json.contains("\"Tile\""), "{json}");
+        assert_eq!(from_json(&json).unwrap(), p);
+        let bad = json.replace("\"Tile\"", "\"TuileInconnue\"");
         assert!(from_json(&bad).is_err());
     }
 

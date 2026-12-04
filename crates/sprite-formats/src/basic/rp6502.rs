@@ -16,6 +16,11 @@
 //! 3. offre deux sous-programmes : *position* (`N`, `X`, `Y`) et *image*
 //!    (`N`, `F`), qui réécrivent l'entrée du sprite `N` dans le tableau.
 //!
+//! Méta-sprites (ADR-060) : chaque tuile est une entrée du tableau ;
+//! l'exemple déplace toutes les tuiles du premier objet (décalages lus
+//! dans `U()` et `O()`), sans changer la forme des programmes de sprites
+//! simples.
+//!
 //! Le programme est un texte ASCII (`LOAD`, ou `RUN "fichier"`).
 
 use super::{DataFormat, Program};
@@ -48,8 +53,15 @@ pub struct Params<'a> {
     pub setup: RbSetup,
     /// Sprites (positions initiales, images, palettes).
     pub sprites: &'a [RbSprite],
-    /// Largeurs des sprites (pixels), pour le déplacement de l'exemple.
+    /// Largeur (pixels) de l'objet de chaque entrée — le sprite, ou le
+    /// méta-sprite entier pour une tuile —, pour le déplacement de
+    /// l'exemple.
     pub widths: &'a [u32],
+    /// Méta-sprite : décalages (pixels) des tuiles du premier objet par
+    /// rapport à son coin supérieur gauche, entrées 0 à `group.len() − 1` ;
+    /// vide (ou un seul élément) pour un sprite simple, dont le programme
+    /// est inchangé.
+    pub group: &'a [(u16, u16)],
     /// Images et palettes (le tableau est ajouté par [`program`]).
     pub xram: &'a [u8],
     /// Premier numéro de ligne.
@@ -209,6 +221,18 @@ fn body(
         n - 1
     ));
     prog.line(format!("FOR I=0 TO {}:READ B(I),Z(I),K(I):NEXT", n - 1));
+    // Méta-sprite : décalages des tuiles du premier objet (exemple seul).
+    let group = if p.example.is_some() && p.group.len() > 1 {
+        p.group
+    } else {
+        &[]
+    };
+    if !group.is_empty() {
+        let g = group.len() - 1;
+        prog.line(format!(
+            "DIM U({g}),O({g}):FOR I=0 TO {g}:READ U(I),O(I):NEXT"
+        ));
+    }
     prog.line("POKE 65510,0:POKE 65511,0:POKE 65509,1:READ N");
     prog.line("FOR L=1 TO N");
     match format {
@@ -235,15 +259,25 @@ fn body(
     let mut example_line = None;
     if let Some(ex) = &p.example {
         let s0 = &p.sprites[0];
+        // Coin supérieur gauche du premier objet (entrée 0 moins son décalage).
+        let (dx0, dy0) = group.first().map_or((0, 0), |&(x, y)| (x as i16, y as i16));
+        let (x0, y0) = (s0.x - dx0, s0.y - dy0);
         let xmax = 320i32 - p.widths[0] as i32;
-        prog.line(format!("Q=0:X={}:DX=2:XM={}", s0.x, xmax.max(0)));
+        prog.line(format!("Q=0:X={x0}:DX=2:XM={}", xmax.max(0)));
         let first = prog.line(format!(
             "FOR N=0 TO {}:F=Q-K(N)*INT(Q/K(N)):GOSUB {img}:NEXT N",
             n - 1
         ));
         example_line = Some(first);
         prog.line("X=X+DX:IF X<0 OR X>XM THEN DX=-DX:X=X+2*DX");
-        prog.line(format!("N=0:Y={}:GOSUB {pos}", s0.y));
+        if group.is_empty() {
+            prog.line(format!("N=0:Y={y0}:GOSUB {pos}"));
+        } else {
+            prog.line(format!(
+                "R=X:FOR N=0 TO {}:X=R+U(N):Y={y0}+O(N):GOSUB {pos}:NEXT N:X=R",
+                group.len() - 1
+            ));
+        }
         prog.line(format!(
             "FOR W=1 TO {}:V=PEEK(65507):WAIT 65507,255,V:NEXT W",
             ex.delay.max(1)
@@ -276,6 +310,10 @@ fn body(
         .map(|s| format!("{},{},{}", s.frame0, s.frame_size, s.frames))
         .collect();
     for chunk in triples.chunks(6) {
+        prog.line(format!("DATA {}", chunk.join(",")));
+    }
+    let offsets: Vec<String> = group.iter().map(|(x, y)| format!("{x},{y}")).collect();
+    for chunk in offsets.chunks(10) {
         prog.line(format!("DATA {}", chunk.join(",")));
     }
     let payloads = super::data_payloads(bytes, format);
@@ -354,6 +392,7 @@ mod tests {
             setup: setup(),
             sprites: &sp,
             widths: &[8],
+            group: &[],
             xram: &xram,
             start: 10,
             step: 10,
@@ -410,5 +449,73 @@ mod tests {
             ..p.clone()
         };
         assert!(program(&bad).is_err());
+    }
+
+    /// Méta-sprite : l'exemple déplace toutes les tuiles du premier objet ;
+    /// un groupe d'un seul élément laisse le programme inchangé.
+    #[test]
+    fn meta_sprite_example_moves_every_tile() {
+        let mut sp = sprites();
+        sp[0].x = 72; // tuile (1, 0) : objet en (8, -3), décalage (64, 0)
+        sp.push(RbSprite {
+            x: 8,
+            y: 61,
+            ..sp[0]
+        });
+        let xram = vec![0xAAu8; 20];
+        let p = Params {
+            setup: setup(),
+            sprites: &sp,
+            widths: &[128, 128],
+            group: &[(64, 0), (0, 64)],
+            xram: &xram,
+            start: 10,
+            step: 10,
+            data: None,
+            example: Some(Example { delay: 8 }),
+            title: "Meta",
+        };
+        let g = program(&p).unwrap();
+        assert!(g.text.contains(
+            " DIM U(1),O(1):FOR I=0 TO 1:READ U(I),O(I):NEXT
+"
+        ));
+        assert!(g.text.contains(
+            " Q=0:X=8:DX=2:XM=192
+"
+        ));
+        assert!(g.text.contains(&format!(
+            " R=X:FOR N=0 TO 1:X=R+U(N):Y=-3+O(N):GOSUB {}:NEXT N:X=R
+",
+            g.pos_line
+        )));
+        assert!(g.text.contains(
+            " DATA 64,0,0,64
+"
+        ));
+        assert!(g.text.lines().all(|l| l.len() <= MAX_LINE_LEN));
+        // Sans exemple, pas de décalages.
+        let none = program(&Params {
+            example: None,
+            ..p.clone()
+        })
+        .unwrap();
+        assert!(!none.text.contains("U("));
+        // Groupe d'une tuile : forme des sprites simples.
+        let one = sprites();
+        let simple = Params {
+            sprites: &one,
+            widths: &[8],
+            group: &[],
+            ..p.clone()
+        };
+        let single = Params {
+            group: &[(0, 0)],
+            ..simple.clone()
+        };
+        assert_eq!(
+            program(&simple).unwrap().text,
+            program(&single).unwrap().text
+        );
     }
 }

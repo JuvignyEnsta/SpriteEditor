@@ -737,6 +737,96 @@ pub enum CompositionRule {
         /// Sprites matériels : 128.
         max_sprites: u8,
     },
+    /// **Méta-sprite juxtaposé** (CPC Plus, Picocomputer 6502 ; ADR-060) :
+    /// l'image composée est découpée en tuiles (`sprite_core::LayerKind::
+    /// Tile`) aux positions adjacentes, chacune étant un sprite matériel
+    /// ordinaire du mode simple de la cible, placé à la position de l'objet
+    /// plus celle de sa case. Les pixels sont des index de la palette du mode
+    /// (0 transparent) ; les tuiles ne se recouvrent jamais, donc la priorité
+    /// entre sprites ne change pas l'image. Aucune couleur n'est gagnée : la
+    /// technique n'agrandit que l'objet. Géométrie, nombre de sprites et
+    /// mode simple : voir [`TileTarget`].
+    Tiles {
+        /// Machine cible et réglage commun à toutes les tuiles.
+        target: TileTarget,
+    },
+}
+
+/// Cible d'un méta-sprite juxtaposé ([`CompositionRule::Tiles`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum TileTarget {
+    /// Amstrad CPC Plus / GX4000, sprites de l'ASIC (référence `cpc-asic`,
+    /// *Arnold V Specs Revised*) : tuiles de 16×16 pixels (taille fixe d'un
+    /// sprite), 16 sprites au plus en tout, 4 bits par pixel, valeur 0
+    /// transparente, 15 couleurs **communes à tous les sprites** (`&6422`).
+    /// Toutes les tuiles ont le même agrandissement (registre `&6004 + 8n` ;
+    /// X ×`x_mag`, Y ×1 comme les modes simples `hw-sprite-x1/x2/x4`) : la
+    /// tuile de case (c, l) est placée en `X + 16·x_mag·c` (X en pixels du
+    /// mode 2) et `Y + 16·l` (Y en lignes). La priorité « sprite 0 > … >
+    /// sprite 15 » ne joue pas, les tuiles ne se recouvrant pas. Aucune
+    /// limite par ligne n'est documentée (vérifié dans cpcec : 16 sprites
+    /// sur une même ligne sont tous affichés, `sprite-verify
+    /// cpcplus-composite`).
+    CpcPlus {
+        /// Agrandissement horizontal commun : 1, 2 ou 4.
+        x_mag: u8,
+    },
+    /// Picocomputer 6502, mode 5 **personnalisé** du VGA (référence
+    /// `rp6502-vga`, `mode5_csprite_t`) : tuiles de 64×64 pixels au plus (la
+    /// taille maximale d'un sprite personnalisé), celles de la dernière
+    /// colonne et de la dernière ligne réduites au reste de l'image (multiple
+    /// de 4) ; chaque tuile est une entrée du tableau des sprites en XRAM,
+    /// avec sa largeur, sa hauteur et sa profondeur, et pointe sur la palette
+    /// du sprite. Aucun nombre fixe de sprites ; la limite est un budget de
+    /// cycles par ligne publié pour le RP6502-FPGA seulement (port.html,
+    /// *Sprite Limits*), non appliqué par l'éditeur ni par RP6502-EMU.
+    Rp6502 {
+        /// Profondeur des tuiles : 1, 2, 4 ou 8 bits par pixel.
+        bpp: u8,
+    },
+}
+
+impl TileTarget {
+    /// Côté maximal d'une tuile, en pixels de l'image : 16 sur le CPC Plus,
+    /// 64 sur le RP6502.
+    pub fn tile_side(self) -> u32 {
+        match self {
+            TileTarget::CpcPlus { .. } => 16,
+            TileTarget::Rp6502 { .. } => 64,
+        }
+    }
+
+    /// Nombre de sprites matériels de la machine (`None` : pas de nombre
+    /// fixe, RP6502).
+    pub fn max_sprites(self) -> Option<u8> {
+        match self {
+            TileTarget::CpcPlus { .. } => Some(16),
+            TileTarget::Rp6502 { .. } => None,
+        }
+    }
+
+    /// Identifiant de la machine et du mode **simple** dont l'encodeur sert
+    /// pour chaque tuile.
+    pub fn simple_mode(self) -> (&'static str, &'static str) {
+        match self {
+            TileTarget::CpcPlus { x_mag: 4 } => ("cpc-plus", "hw-sprite-x4"),
+            TileTarget::CpcPlus { x_mag: 2 } => ("cpc-plus", "hw-sprite-x2"),
+            TileTarget::CpcPlus { .. } => ("cpc-plus", "hw-sprite-x1"),
+            TileTarget::Rp6502 { bpp: 1 } => ("rp6502", "hw-m5c-1bpp"),
+            TileTarget::Rp6502 { bpp: 2 } => ("rp6502", "hw-m5c-2bpp"),
+            TileTarget::Rp6502 { bpp: 4 } => ("rp6502", "hw-m5c-4bpp"),
+            TileTarget::Rp6502 { .. } => ("rp6502", "hw-m5c-8bpp"),
+        }
+    }
+
+    /// Plus grand index de l'image : 15 sur le CPC Plus, `2^bpp − 1` sur le
+    /// RP6502.
+    pub fn max_index(self) -> sprite_core::Px {
+        match self {
+            TileTarget::CpcPlus { .. } => 15,
+            TileTarget::Rp6502 { bpp } => (1 << u32::from(bpp.min(8))) - 1,
+        }
+    }
 }
 
 impl CompositionRule {
@@ -747,20 +837,25 @@ impl CompositionRule {
             | CompositionRule::PriorityOverlay { max_sprites, .. }
             | CompositionRule::NextRelative { max_sprites, .. } => usize::from(max_sprites),
             CompositionRule::V9938Planes { per_line, .. } => usize::from(per_line),
+            CompositionRule::Tiles { target } => target
+                .max_sprites()
+                .map_or(sprite_core::layers::MAX_LAYERS, usize::from),
         }
     }
 
     /// Nombre de sprites matériels du VDP, pour le coût d'un objet : 8 au C64,
     /// 32 sur le TMS9918A et le V9938 (sprite mode 2 : 32 plans, *MSX2
-    /// Technical Handbook*, ch. 4 § 5.3), 128 sur le Spectrum Next. Diffère
-    /// de [`Self::max_layers`] sur le V9938, où un objet n'a pas plus de plans
-    /// que de sprites par ligne.
+    /// Technical Handbook*, ch. 4 § 5.3), 128 sur le Spectrum Next, 16 sur le
+    /// CPC Plus. Diffère de [`Self::max_layers`] sur le V9938, où un objet n'a
+    /// pas plus de plans que de sprites par ligne. RP6502 (pas de nombre
+    /// fixe) : la borne de sûreté `sprite_core::layers::MAX_LAYERS`.
     pub fn total_sprites(self) -> usize {
         match self {
             CompositionRule::C64MulticolorHires { max_sprites }
             | CompositionRule::PriorityOverlay { max_sprites, .. }
             | CompositionRule::NextRelative { max_sprites, .. } => usize::from(max_sprites),
             CompositionRule::V9938Planes { .. } => 32,
+            CompositionRule::Tiles { .. } => self.max_layers(),
         }
     }
 
@@ -769,7 +864,8 @@ impl CompositionRule {
     /// des frames) : C64 `3 + 7` = 10, TMS9918A 32 ; V9938 15 (codes de
     /// couleur de la palette du VDP, répartis entre les plans par la
     /// décomposition) ; Spectrum Next 255 (index de la palette des sprites,
-    /// répartis entre les tuiles selon leur position).
+    /// répartis entre les tuiles selon leur position) ; méta-sprite
+    /// juxtaposé : celui de la palette de la cible ([`TileTarget::max_index`]).
     ///
     /// ```
     /// use sprite_hardware::model::CompositionRule;
@@ -788,6 +884,7 @@ impl CompositionRule {
             }
             CompositionRule::V9938Planes { .. } => 15,
             CompositionRule::NextRelative { .. } => 255,
+            CompositionRule::Tiles { target } => target.max_index(),
         }
     }
 
@@ -803,9 +900,23 @@ impl CompositionRule {
         )
     }
 
-    /// Vrai pour les sprites relatifs du Spectrum Next (couches = tuiles).
+    /// Vrai si les couches sont des **tuiles** de l'image (sprites relatifs
+    /// du Spectrum Next, méta-sprites juxtaposés du CPC Plus et du RP6502).
     pub fn is_tiled(self) -> bool {
-        matches!(self, CompositionRule::NextRelative { .. })
+        matches!(
+            self,
+            CompositionRule::NextRelative { .. } | CompositionRule::Tiles { .. }
+        )
+    }
+
+    /// Côté maximal d'une tuile en pixels (16 sur le Spectrum Next et le CPC
+    /// Plus, 64 sur le RP6502) ; `None` pour les couches superposées.
+    pub fn tile_side(self) -> Option<u32> {
+        match self {
+            CompositionRule::NextRelative { .. } => Some(16),
+            CompositionRule::Tiles { target } => Some(target.tile_side()),
+            _ => None,
+        }
     }
 
     /// Vrai si la technique admet ce type de couche (une couche C64 dans un
@@ -824,6 +935,7 @@ impl CompositionRule {
                     LayerKind::NextAnchor { .. } | LayerKind::NextRelative { .. }
                 )
             }
+            CompositionRule::Tiles { .. } => matches!(kind, LayerKind::Tile { .. }),
         }
     }
 
@@ -831,12 +943,14 @@ impl CompositionRule {
     /// **au sein de l'objet composé** (TMS9918A : 4 ; V9938 : 8, autant que
     /// de plans admis) ; `None` sinon (VIC-II : 8 sprites par ligne, autant
     /// que de couches possibles ; Spectrum Next : 8 tuiles au plus sur une
-    /// ligne de l'objet, pour au moins 100 sprites ×1 par ligne).
+    /// ligne de l'objet, pour au moins 100 sprites ×1 par ligne ; CPC Plus :
+    /// aucune limite documentée ni constatée ; RP6502 : budget de cycles non
+    /// modélisé).
     pub fn per_line(self) -> Option<usize> {
         match self {
-            CompositionRule::C64MulticolorHires { .. } | CompositionRule::NextRelative { .. } => {
-                None
-            }
+            CompositionRule::C64MulticolorHires { .. }
+            | CompositionRule::NextRelative { .. }
+            | CompositionRule::Tiles { .. } => None,
             CompositionRule::PriorityOverlay { per_line, .. }
             | CompositionRule::V9938Planes { per_line, .. } => Some(usize::from(per_line)),
         }

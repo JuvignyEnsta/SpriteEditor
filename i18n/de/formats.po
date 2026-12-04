@@ -4631,3 +4631,51 @@ msgstr "Beispiel ab Zeile {l}: erstes Sprite (Hardware-Sprites 0 bis N−1) in d
 
 msgid "sprite « {} » : sprite composé de {} couches dans un programme BASIC de sprites simples (erreur interne)"
 msgstr "Sprite „{}“: zusammengesetztes Sprite aus {} Ebenen in einem BASIC-Programm für einfache Sprites (interner Fehler)"
+
+msgid "exemple.asm : sprite « {} », frame {} : {} tuile(s) = sprites 0 à {}, objet en ({x0}, {y0}) (X en pixels du mode 2, Y en lignes), registre d'agrandissement &{mag:02X}."
+msgstr "exemple.asm: Sprite „{}“, Frame {}: {} Kachel(n) = Sprites 0 bis {}, Objekt bei ({x0}, {y0}) (X in Pixeln von Modus 2, Y in Zeilen), Vergrößerungsregister &{mag:02X}."
+
+msgid "méta-sprites : chaque tuile (64×64 au plus, réduite au bord de l'image) est une entrée du tableau, placée à la position de l'objet + le coin de sa case ; une entrée suivante couvre les précédentes ; tuiles vides omises"
+msgstr "Meta-Sprites: jede Kachel (höchstens 64×64, am Bildrand verkleinert) ist ein Tabelleneintrag, platziert an der Objektposition + der Ecke ihres Feldes; ein späterer Eintrag verdeckt frühere; leere Kacheln weggelassen"
+
+msgid "sprite « {} » : nombre de tuiles différent selon les frames"
+msgstr "Sprite „{}“: Anzahl der Kacheln unterscheidet sich zwischen den Frames"
+
+msgid "sprite « {} » : {}×{}, {tiles} tuile(s) = {tiles} entrée(s) du tableau, {} frame(s)"
+msgstr "Sprite „{}“: {}×{}, {tiles} Kachel(n) = {tiles} Tabelleneintrag/-einträge, {} Frame(s)"
+
+msgid "  {} → entrée n+{r} : {w}×{h}, décalage ({}, {}), frame 0 en XRAM ${base:04X}, {frame_size} octets par frame"
+msgstr "  {} → Eintrag n+{r}: {w}×{h}, Versatz ({}, {}), Frame 0 im XRAM ${base:04X}, {frame_size} Bytes pro Frame"
+
+msgid "exemple à partir de la ligne {line} : frames enchaînées toutes les {} images (VSYNC), premier méta-sprite déplacé horizontalement (ses {} tuiles, entrées 0 à {}, décalages U(), O() en DATA)."
+msgstr "Beispiel ab Zeile {line}: Frames im Wechsel alle {} Bilder (VSYNC), erstes Meta-Sprite waagerecht bewegt (seine {} Kacheln, Einträge 0 bis {}, Versätze U(), O() in DATA)."
+
+msgid "le mode {} n'a pas de méta-sprites"
+msgstr "Modus {} hat keine Meta-Sprites"
+
+msgid "Méta-sprites : chaque frame est découpée en tuiles 16×16 (tuiles vides omises) ; une tuile = 256 octets et un sprite de l'ASIC (16 au plus). La tuile r d'une frame va en &4000 + &100·(n + r) ; position du sprite n + r = position de l'objet + décalage ci-dessous (X en pixels du mode 2, Y en lignes) ; même registre d'agrandissement &{mag:02X} pour toutes les tuiles. Priorité : le sprite de plus petit numéro est devant."
+msgstr "Meta-Sprites: jeder Frame wird in 16×16-Kacheln zerlegt (leere Kacheln weggelassen); eine Kachel = 256 Bytes und ein ASIC-Sprite (höchstens 16). Kachel r eines Frames kommt nach &4000 + &100·(n + r); Position von Sprite n + r = Objektposition + Versatz unten (X in Pixeln von Modus 2, Y in Zeilen); dasselbe Vergrößerungsregister &{mag:02X} für alle Kacheln. Priorität: das Sprite mit der kleinsten Nummer liegt vorn."
+
+msgid "  frame #{i:<3} {:<32} décalage {offset:>6} (0x{offset:04X}), {n} octets ({} tuile(s))"
+msgstr "  Frame #{i:<3} {:<32} Versatz {offset:>6} (0x{offset:04X}), {n} Bytes ({} Kachel(n))"
+
+msgid "sprite « {} » ({}×{}) : {} tuile(s) = {} sprite(s) consécutifs de l'ASIC"
+msgstr "Sprite „{}“ ({}×{}): {} Kachel(n) = {} aufeinanderfolgende(s) ASIC-Sprite(s)"
+
+msgid "  tuile {r} → sprite n+{r} : {} ; X + {} pixels du mode 2, Y + {} lignes"
+msgstr "  Kachel {r} → Sprite n+{r}: {}; X + {} Pixel von Modus 2, Y + {} Zeilen"
+
+msgid "Cartouche CPC Plus d'exemple (méta-sprite) générée par l'éditeur de sprites rétro."
+msgstr "Beispiel-Cartridge für den CPC Plus (Meta-Sprite), erzeugt vom Retro-Sprite-Editor."
+
+msgid "{n} tuile(s) 16x16 = sprites 0 à {last} de l'ASIC."
+msgstr "{n} 16x16-Kachel(n) = ASIC-Sprites 0 bis {last}."
+
+msgid "tuiles : sprites 0 à {last}"
+msgstr "Kacheln: Sprites 0 bis {last}"
+
+msgid "X du sprite {k}"
+msgstr "X von Sprite {k}"
+
+msgid "Y du sprite {k}"
+msgstr "Y von Sprite {k}"

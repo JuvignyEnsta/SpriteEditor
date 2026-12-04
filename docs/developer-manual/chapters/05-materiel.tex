@@ -438,6 +438,7 @@ par le validateur avec \code{project.unknown-mode} (test
     \code{cpc-plus/…-x1} & 16 \code{Roles} / 4096 & \code{Index(0)} & \code{Fixed} 16×16 & pixel 1:2 ; 16 sprites, pas de limite par ligne ; écran 640×200 \\
     \code{cpc-plus/…-x2} & idem & idem & idem & pixel 1:1 ; écran 320×200 \\
     \code{cpc-plus/…-x4} & idem & idem & idem & pixel 2:1 ; écran 160×200 \\
+    \code{cpc-plus/hw-composite-x}$n$ & 16 \code{Roles} / 4096 & \code{Index(0)} & \code{Grid} 16 à 256, pas 16 & méta-sprite, tuiles 16×16, 16 au plus (\code{Tiles}, 4~décembre 2026, section~\ref{sec:compose-tiles}) ; défaut 32×32 \\
     \code{amiga-ocs/hw-sprite} & 4 \code{Roles} / 4096 & \code{Index(0)} & \code{Aligned} 16, 16×256 & 8 sprites ; écran 320×256 \\
     \midrule
     \multicolumn{5}{@{}l}{\emph{Jalon 3}} \\
@@ -4276,6 +4277,7 @@ RP6502-FPGA seulement et que l'émulateur n'applique pas.
     \code{hw-m5c-8bpp} & 256 \code{Free} / RGB555 & \code{Index(0)} & \code{Grid} 4 à 64, pas~4 & 4×4 & \code{LIMITS\_FREE} ; \code{ANSI256} \\
     \code{hw-m5c-4bpp}, \code{-2bpp}, \code{-1bpp} & 16, 4, 2 \code{Free} & \code{Index(0)} & \code{Grid} 4 à 64, pas~4 & 4×4 & idem ; comme le mode~5 \\
     \code{hw-m4-16bpp} & direct 5-5-5 & \code{Mask} & \code{OneOf} 1 à 128 & 8×8 & \code{LIMITS\_FREE} ; aucune \\
+    \code{hw-composite-8bpp}, \code{-4bpp}, \code{-2bpp}, \code{-1bpp} & 256, 16, 4, 2 \code{Free} & \code{Index(0)} & \code{Grid} 4 à 256, pas~4 & 64×64 & méta-sprite du mode~5 personnalisé (\code{Tiles}, section~\ref{sec:compose-tiles}) ; défaut 128×64 \\
     \bottomrule
   \end{tabularx}
 \end{table}
@@ -5405,14 +5407,14 @@ unifiée), \code{rC.L} (relatif), suffixe \code{/O} pour l'offset.
 
 \paragraph{Application, rendu.} \fichier{layers\_ui.rs} :
 \code{LayersState} garde la taille de l'image (\code{for\_new(rule, size)})
-; \code{next\_layers\_body} affiche le type du groupe, la carte des cases
+; \code{tiles\_layers\_body} (commun aux trois machines à tuiles depuis l'ADR-060) affiche le type du groupe, la carte des cases
 (un clic ajoute ou omet une tuile, l'ancre est recalculée par
 \code{next\_stack}), la liste des tuiles (case, décalage, offset en
 4~bits, ordre), les boutons \enquote{Grille complète}, \enquote{Omettre les
 tuiles vides} et \enquote{Déduire les offsets}, les diagnostics de pile et
 de tuile et l'avertissement des pixels perdus ; \code{apply\_buttons} est
 partagé avec les autres techniques. \code{next\_palette\_groups} groupe la
-palette par tranche d'offset ; \code{next\_cost\_text} et
+palette par tranche d'offset ; \code{tiles\_cost\_text} et
 \code{stack\_cost\_text} donnent le coût en sprites. L'œil d'une tuile
 utilise \code{EditorApp::hidden\_layers} et
 \code{sprite\_render::LayerView::hidden}, passés de 32 à 128~bits
@@ -5481,9 +5483,177 @@ relatif. Le modèle attendu dessine chaque tuile depuis l'image composée,
 sans passer par l'encodeur, et les écarts sont comptés par zone. Résultat :
 0~pixel différent dans toutes les zones.
 
+\subsection{CPC Plus et Picocomputer 6502 : méta-sprites juxtaposés (ADR-060)}
+\label{sec:compose-tiles}
+
+Septième tranche (4~décembre 2026) : modes \code{hw-composite-x1},
+\code{hw-composite-x2} et \code{hw-composite-x4} de \code{cpc-plus}
+(\fichier{profiles/cpcplus.rs}) et \code{hw-composite-1bpp} à
+\code{hw-composite-8bpp} de \code{rp6502} (\fichier{profiles/rp6502.rs}).
+Comme sur le Spectrum Next, les sprites sont \textbf{juxtaposés} : l'image
+composée est découpée en tuiles, une tuile par sprite matériel. Mais ici
+chaque tuile est un sprite \emph{ordinaire} du mode simple, placé par le
+programme à la position de l'objet plus le coin de sa case : il n'y a ni
+ancre, ni décalage relatif, ni offset de palette. Plutôt que de dupliquer
+le précédent du Next, la tranche le \textbf{généralise} : une variante de
+règle commune, \code{CompositionRule::Tiles \{ target: TileTarget \}}, et
+une couche commune, \code{LayerKind::Tile \{ col, row \}}. Le format de
+projet reste en v4 (variante ajoutée, section~\ref{sec:format-v4-tiles}).
+
+\paragraph{Règles et références.} Clé \code{meta-sprites} de
+\fichier{verification.md} ; \emph{Arnold V Specs Revised} pour l'ASIC
+\cite{arnold-v} ; documentation du VGA du Picocomputer (\fichier{vga.html},
+\code{mode5\_csprite\_t}) et \fichier{port.html}, \enquote{Sprite Limits}
+\cite{rp6502-doc}.
+\begin{enumerate}
+  \item \textbf{CPC Plus} (\code{TileTarget::CpcPlus \{ x\_mag \}}) :
+    tuiles de 16×16 (taille fixe d'un sprite de l'ASIC), 16 au plus (les 16
+    sprites), 4~bits par pixel, valeur~0 transparente, 15~couleurs
+    communes (\hex{\&6422}). Toutes les tuiles ont le même agrandissement
+    (registre \hex{\&6004} + 8$n$ : \hex{\&05}, \hex{\&09} ou \hex{\&0D},
+    X ×\code{x\_mag}, Y ×1), sinon elles ne se raccordent pas ; d'où un
+    mode par agrandissement. La tuile de case $(c, l)$ va en
+    $X + 16 \cdot \mathit{x\_mag} \cdot c$ (X en pixels du mode~2, quel que
+    soit le mode de l'écran) et $Y + 16 \cdot l$ (lignes). Cette unité de X
+    est \textbf{établie par l'émulateur} : les tuiles ne se raccordent sans
+    trou ni chevauchement qu'avec elle, à ×1, ×2 et ×4. La documentation de
+    l'ASIC ne donne aucune limite par ligne ; cpcec affiche les 16 sprites
+    sur les mêmes lignes. Aucun essai sur matériel.
+  \item \textbf{Picocomputer~6502} (\code{TileTarget::Rp6502 \{ bpp \}}) :
+    mode~5 \emph{personnalisé} (\code{OPTIONS} \hex{\$38}, entrées de
+    10~octets), tuiles de 64×64 au plus (taille maximale d'un sprite
+    personnalisé), celles de la dernière colonne et de la dernière rangée
+    réduites au reste de l'image (multiple de~4). Chaque tuile est une
+    entrée du tableau des sprites, avec sa largeur, sa hauteur et sa
+    profondeur, et pointe sur la palette du sprite. Aucun nombre fixe de
+    sprites : \fichier{port.html} publie un budget de cycles par ligne pour
+    le RP6502-FPGA seulement, \textbf{non modélisé} (RP6502-EMU affiche
+    tout). Les modes~5 standard (taille commune, carrée) et~4 n'ont pas de
+    méta-sprite.
+  \item Dans les deux cas : un pixel opaque d'une case absente de la pile ne
+    serait pas affiché (\code{compose.no-tile}) ; les tuiles ne se
+    recouvrent pas, donc la priorité entre sprites ne change pas l'image ;
+    aucune couleur n'est gagnée.
+\end{enumerate}
+
+\paragraph{Types.} \code{LayerKind::Tile \{ col, row \}}
+(\fichier{crates/sprite-core/src/layers.rs}) : une tuile désignée par sa
+case, sans index ni attribut (\code{indices()} vide, \code{owns} faux,
+\code{next\_tile()} \code{None}) ; \code{LayerKind::tile()} rend
+\code{(col, row)} pour les tuiles du Next \emph{et} les tuiles génériques,
+ce qui permet de partager le code de carte, de rang et d'omission.
+\code{TileTarget} (\fichier{crates/sprite-hardware/src/model.rs}) porte la
+géométrie : \code{tile\_side()} (16 ou~64), \code{max\_sprites()}
+(\code{Some(16)} ou \code{None}), \code{simple\_mode()}
+(\code{cpc-plus/hw-sprite-x}$n$ ou \code{rp6502/hw-m5c-}$b$\code{bpp} :
+mode dont l'encodeur sert pour chaque tuile) et \code{max\_index()} (15 ou
+$2^{b} - 1$). Pour \code{Tiles} : \code{is\_tiled()} vrai,
+\code{tile\_side()} celui de la cible, \code{max\_layers} =
+\code{total\_sprites} = 16 sur le CPC Plus et \code{MAX\_LAYERS} (borne de
+sûreté) sur le RP6502, \code{per\_line} \code{None},
+\code{index\_per\_layer} faux, \code{admits} n'accepte que
+\code{LayerKind::Tile}. Tailles : \code{SizeRule::Grid} de 16 à 256 par
+pas de 16 (défaut 32×32) sur le CPC Plus, de 4 à 256 par pas de~4 (défaut
+128×64, deux tuiles de 64×64 : le programme BASIC d'un projet 8~bits de
+128×128 dépassait la mémoire de Microsoft BASIC) sur le RP6502.
+
+\paragraph{Pile, décomposition.} Fonctions communes de
+\fichier{compose.rs} : \code{tile\_grid(rule, size)} (grille complète,
+rangée par rangée ; Next : \code{next\_grid}), \code{default\_stack\_for}
+(grille complète pour toute règle à tuiles), \code{stack\_tiles(stack)},
+\code{tile\_cell(side, col, row, size)} (case rognée à l'image),
+\code{tile\_rank(rule, stack, p)} et \code{omit\_empty\_tiles(rule, stack,
+sprite)} (Next : \code{next\_omit\_empty} ; sinon, l'ordre des tuiles
+restantes est conservé et une pile entièrement vide garde sa première
+tuile). \code{decompose\_tiles(side, stack, frame)} range chaque pixel, tel
+quel, dans la tuile qui le contient ; chaque \code{LayerFrame} a pour
+\code{origin} le coin de sa case (nouveau champ, (0,~0) pour les couches
+superposées). Problème : \code{ComposeProblem::NoTile \{ index, col, row
+\}} (\code{compose.no-tile}), groupé par ligne comme les problèmes du Next.
+L'image \enquote{au mieux} (aperçu, réparation) rend transparents les
+pixels des cases omises ; propriété testée : sans problème,
+\code{hardware\_indices} redonne l'image composée.
+\code{paintable} : index 0 à \code{max\_index()}.
+\code{stack\_diagnostics} : plus de 16~tuiles sur le CPC Plus, tuile en
+double ; \code{tile\_diagnostics} : tuile hors de l'image.
+\code{parse\_stack} et \code{stack\_spec} : \code{tC.L} (tuile de la
+colonne~C, rangée~L).
+
+\paragraph{Application, CLI, rendu, conversion.}
+\code{tiles\_layers\_body} (\fichier{layers\_ui.rs}) sert aux trois
+machines : carte des cases, liste des tuiles avec leur position
+(\enquote{X + 32 pixels du mode~2, Y + 0 lignes} sur le CPC Plus,
+\enquote{position + (64, 0)} sur le RP6502), \enquote{Grille complète} et
+\enquote{Omettre les tuiles vides} ; type du groupe, ancre, offsets et
+\enquote{Déduire les offsets} restent propres au Next.
+\code{tiles\_cost\_text} donne le coût (16 sprites de l'ASIC ; aucun nombre
+fixe sur le RP6502). La CLI (\code{layers\_spec}) emploie
+\code{tile\_grid} et \code{omit\_empty\_tiles} ; \code{grid-unified} et
+\code{auto-offsets} sont refusés hors du Next. Le rendu
+(\code{LayerView::hidden}) masque une tuile par son rang.
+\code{convert\_tile\_layers} (\fichier{convert.rs}) : sprite simple ↔
+méta-sprite sans perte entre \code{hw-sprite-x}$n$ et
+\code{hw-composite-x}$n$ (même agrandissement), et entre un mode~5 standard
+ou personnalisé et le méta-sprite de même profondeur ; retour sans perte si
+la taille est admise et qu'aucun pixel n'est dans une case omise, sinon
+chemin générique. Les scènes comptent une tuile par sprite
+(\code{channels\_per\_row}).
+
+\paragraph{Exports.} Les descriptions des exporteurs ne changent pas (les
+manifestes des modes simples restent identiques, contrôle
+\fichier{cmp.py}) ; une ligne de manifeste décrit les tuiles.
+\begin{itemize}
+  \item \code{cpcplus-asic} délègue à \code{cpcplus\_tiles(ctx)}, qui rend
+    \code{CpcTiles \{ output, first \}} : pour chaque frame, les tuiles à
+    la suite (256~octets chacune, un pixel par octet, quartet bas, 16~octets
+    par ligne) ; la tuile $r$ va en \hex{\&4000} + \hex{\&100}·$(n + r)$ ;
+    \code{first} garde les décalages des tuiles de la première frame.
+  \item \code{cpcplus-cpr} délègue à \code{cpcplus\_tiles\_cpr(ctx, mag)} :
+    origine de l'objet donnée par \code{cpcplus\_meta\_origin} ((200,~80),
+    ramenée dans l'écran de 640×200), puis
+    \code{asm::cpcplus\_meta\_example\_cpr(data, palette, cpr, background,
+    positions, mag)}, qui copie $256n$ octets en \hex{\&4000} et écrit, pour
+    chaque sprite $k$, X en \hex{\&6000} + 8$k$, Y en +2 et l'agrandissement
+    en +4, en dernier.
+  \item \code{rp6502-xram}, \code{rp6502-asm}, \code{rp6502-basic} :
+    \code{rp6502\_mode} traite les modes \code{hw-composite-*} comme le
+    mode~5 personnalisé ; \code{rp6502\_tiles} construit un
+    \code{RpEntry \{ pal, w, h, base, frame\_size, frames, object, offset
+    \}} par tuile (frames de la tuile à la suite en XRAM) ;
+    \code{RpLayout} gagne \code{entry\_widths} (largeur de chaque entrée) et
+    \code{group} (décalages des tuiles du premier objet). Le programme
+    BASIC lit ces décalages dans \code{U()} et \code{O()} et déplace toutes
+    les tuiles ensemble (\code{basic::rp6502::Params::group}) ; la ligne
+    n'est émise que si l'exemple est demandé et que l'objet a plus d'une
+    tuile, si bien que les programmes des modes simples sont inchangés.
+\end{itemize}
+Exemple validé (\code{export::tests::\allowbreak
+cpcplus\_meta\_sprite\_reference\_vectors}) : image 32×32 en
+\code{hw-composite-x2}, deux frames, grille complète ; le fichier
+\fichier{.asp} fait $2 \times 4 \times 256$ octets, la tuile $r$ de la frame
+$f$ commence à l'octet $256 \cdot (4f + r)$ et le pixel $(x, y)$ de la tuile
+est l'octet $16y + x$ ; le manifeste annonce \enquote{tuile 1 → sprite n+1
+: Tuile (1, 0) ; X + 32 pixels du mode 2, Y + 0 lignes} et le registre
+\hex{\&09}. Un pixel dans une case omise fait échouer \code{cpcplus-asic}
+et \code{cpcplus-cpr} (\code{FormatError::NotCompliant}).
+
+\paragraph{Vérification.} \code{sprite-verify cpcplus-composite}
+(\fichier{cpcplus\_composite.rs}) assemble avec sjasmplus la cartouche
+\code{cpcplus-cpr} exportée et la lance dans cpcec (\code{-m3}, serveur
+Xephyr) : image 48×32 dont la tuile (2,~1) est omise, à ×1, ×2 et ×4, puis
+image 256×16 (16 tuiles sur les mêmes lignes) ; comparaison pixel par
+pixel avec l'image composée : 0~écart. \code{sprite-verify
+rp6502-composite} (\fichier{rp6502\_composite.rs}) lance la ROM de
+\code{rp6502-asm} dans RP6502-EMU v0.44 (1, 2, 4 et 8~bits, tuiles de bord
+réduites, tuile omise, deux frames) puis le programme \code{rp6502-basic}
+avec son exemple : 0~pixel différent. Détails à la
+section~\ref{sec:verif-meta-sprites}.
+
 \subsection{Ajouter une règle de composition}
 
-Pour une autre machine (tranches 6 et 7 de la proposition) : ajouter une
+Pour une autre machine : si la technique est une simple juxtaposition de
+sprites ordinaires, ajouter une variante à \code{TileTarget}
+(section~\ref{sec:compose-tiles}) suffit le plus souvent ; sinon, ajouter une
 variante à \code{CompositionRule} et, si besoin, à \code{LayerKind} (index
 de la couche, ou aucun index comme \code{V9938Plane} et les tuiles du
 Next) ; compléter

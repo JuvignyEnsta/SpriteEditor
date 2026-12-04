@@ -673,6 +673,12 @@
     son bit~7 l'écran (\texttt{\$20000} ou \texttt{\$28000}). Le programme
     d'exemple de \id{ql-asm} y écrit \texttt{\$00} ou \texttt{\$08}
     (section~\ref{sec:ql-mot}).
+  \item[Méta-sprite] objet plus grand qu'un sprite matériel, formé de
+    plusieurs sprites ordinaires posés côte à côte (les \emph{tuiles}) ;
+    modes \id{hw-composite-x1}, \id{x2} et \id{x4} du CPC Plus (tuiles
+    16×16, 16 au plus) et \id{hw-composite-1bpp} à \id{hw-composite-8bpp}
+    du Picocomputer~6502 (tuiles de 64×64 au plus)
+    (section~\ref{sec:meta-sprites}).
   \item[MEMO5, MEMO7] cartouches des Thomson MO5 (en \texttt{\$B000}) et TO
     (en \texttt{\$0000}) ; format du programme d'exemple de \id{thomson-asm}.
   \item[MEMORY] instruction du Locomotive BASIC qui fixe \texttt{HIMEM} :
@@ -1142,7 +1148,7 @@
     \id{hw-composite} des MSX2, MSX2+ et turbo~R
     (section~\ref{sec:v9938-compose}), \id{hw-composite-8bit} et
     \id{hw-composite-4bit} du Spectrum Next, en tuiles juxtaposées
-    (section~\ref{sec:next-compose}).
+    (section~\ref{sec:next-compose}) ; voir aussi \emph{Méta-sprite}.
   \item[Sprite composite] objet formé de plusieurs sprites matériels
     superposés ou juxtaposés (section~\ref{sec:composites}).
   \item[Sprite logiciel] dessin recopié dans la mémoire écran par une routine

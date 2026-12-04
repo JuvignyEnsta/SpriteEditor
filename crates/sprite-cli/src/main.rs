@@ -179,7 +179,7 @@ enum Command {
         sprite: String,
         #[arg(
             long,
-            help = t("Nouvelles couches, de l'avant vers l'arrière, séparées par des virgules : mc (multicolore) et hires1 à hires7 sur le C64, plan1 à plan32 sur le MSX1 et le TI-99/4A, sup1 à sup8 (superposition), or1=code à or4=code (OU, code fixe) ou or1 à or4 (OU, code par ligne) sur les MSX2, MSX2+ et turbo R ; sur le Spectrum Next, aC.L (ancre en colonne C, ligne L), uC.L (ancre d'un groupe unifié) et rC.L (tuile relative), suivis au besoin de /O (offset de palette), ou les mots grid (grille complète), grid-unified, omit-empty (omettre les tuiles vides) et auto-offsets (offsets déduits des pixels) ; les pixels des couches retirées sont effacés (sauf sur le V9938 et le Next, où la validation signale les pixels non représentables).")
+            help = t("Nouvelles couches, de l'avant vers l'arrière, séparées par des virgules : mc (multicolore) et hires1 à hires7 sur le C64, plan1 à plan32 sur le MSX1 et le TI-99/4A, sup1 à sup8 (superposition), or1=code à or4=code (OU, code fixe) ou or1 à or4 (OU, code par ligne) sur les MSX2, MSX2+ et turbo R ; sur le Spectrum Next, aC.L (ancre en colonne C, ligne L), uC.L (ancre d'un groupe unifié) et rC.L (tuile relative), suivis au besoin de /O (offset de palette), ou les mots grid (grille complète), grid-unified, omit-empty (omettre les tuiles vides) et auto-offsets (offsets déduits des pixels) ; pour les méta-sprites du CPC Plus et du RP6502, tC.L (tuile en colonne C, ligne L), ou grid et omit-empty ; les pixels des couches retirées sont effacés (sauf sur le V9938 et dans les modes à tuiles, où la validation signale les pixels non représentables).")
         )]
         set: Option<String>,
     },
@@ -321,21 +321,26 @@ fn parse_size(s: &str) -> Result<Size, String> {
 }
 
 /// Pile demandée par `layers --set` : liste lue par
-/// [`sprite_hardware::compose::parse_stack`], ou, pour le Spectrum Next, les
-/// mots `grid` / `grid-unified` (grille complète des tuiles de l'image, groupe
-/// composite ou unifié), suivis au besoin de `omit-empty` (tuiles vides
-/// omises) et `auto-offsets` (offsets de palette déduits des pixels, 4 bits) ;
-/// ces deux derniers mots seuls s'appliquent à la pile actuelle du sprite.
+/// [`sprite_hardware::compose::parse_stack`], ou, pour les modes à tuiles
+/// (sprites relatifs du Spectrum Next, méta-sprites du CPC Plus et du
+/// RP6502), le mot `grid` (grille complète des tuiles de l'image), suivi au
+/// besoin de `omit-empty` (tuiles vides omises) ; `grid-unified` (groupe
+/// unifié) et `auto-offsets` (offsets de palette déduits des pixels, 4 bits)
+/// sont propres au Next. `omit-empty` et `auto-offsets` seuls s'appliquent à
+/// la pile actuelle du sprite.
 ///
 /// # Erreurs
-/// Élément inconnu, mot réservé au Spectrum Next dans un autre mode, `grid`
-/// mêlé à une liste de tuiles.
+/// Élément inconnu, mot réservé aux modes à tuiles (ou au Next) dans un
+/// autre mode, `grid` mêlé à une liste de tuiles.
 fn layers_spec(
     rule: sprite_hardware::model::CompositionRule,
     spec: &str,
     sprite: &sprite_core::Sprite,
 ) -> Result<sprite_core::LayerStack, String> {
-    use sprite_hardware::compose::{next_deduce_offsets, next_grid, next_omit_empty, parse_stack};
+    use sprite_hardware::compose::{
+        next_deduce_offsets, next_grid, omit_empty_tiles, parse_stack, tile_grid,
+    };
+    use sprite_hardware::model::CompositionRule;
     const WORDS: [&str; 4] = ["grid", "grid-unified", "omit-empty", "auto-offsets"];
     let words: Vec<&str> = spec.split(',').map(str::trim).collect();
     let has = |w: &str| words.contains(&w);
@@ -346,12 +351,20 @@ fn layers_spec(
         .collect();
     if words.iter().any(|w| WORDS.contains(w)) && !rule.is_tiled() {
         return Err(
-            t("grid, grid-unified, omit-empty et auto-offsets sont réservés aux sprites relatifs du Spectrum Next").to_owned(),
+            t("grid, grid-unified, omit-empty et auto-offsets sont réservés aux modes à tuiles (Spectrum Next, méta-sprites du CPC Plus et du RP6502)").to_owned(),
         );
+    }
+    let next = matches!(rule, CompositionRule::NextRelative { .. });
+    if !next && (has("grid-unified") || has("auto-offsets")) {
+        return Err(t(
+            "grid-unified et auto-offsets sont réservés aux sprites relatifs du Spectrum Next",
+        )
+        .to_owned());
     }
     let grid = has("grid") || has("grid-unified");
     let mut stack = match (grid, rest.is_empty()) {
-        (true, true) => next_grid(sprite.size, has("grid-unified")),
+        (true, true) if next => next_grid(sprite.size, has("grid-unified")),
+        (true, true) => tile_grid(rule, sprite.size),
         (true, false) => {
             return Err(t("grid exclut une liste de tuiles : choisir l'un ou l'autre").to_owned());
         }
@@ -360,7 +373,7 @@ fn layers_spec(
         (false, false) => parse_stack(&rest.join(","))?,
     };
     if has("omit-empty") {
-        stack = next_omit_empty(rule, &stack, sprite);
+        stack = omit_empty_tiles(rule, &stack, sprite);
     }
     if has("auto-offsets") {
         stack = next_deduce_offsets(rule, &stack, sprite);

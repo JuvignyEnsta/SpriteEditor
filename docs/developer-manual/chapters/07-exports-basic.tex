@@ -15424,6 +15424,22 @@ palette \hex{\$0080}). En \code{hw-m5c-4bpp}, l'entrée a 10~octets
 bloc fait 520~octets (\code{DATA 1,0,1,0,4,0,0,2,0,0,1,\dots} : mode~4,
 tableau en 512).
 
+\paragraph{Méta-sprites (ADR-060).} En mode \code{hw-composite-}$b$\code{bpp},
+chaque tuile est une entrée du tableau (10~octets, mode~5 personnalisé) et
+\code{RpLayout::entry\_widths} donne la largeur de chaque entrée. Quand
+l'exemple est demandé et que le premier objet a plus d'une tuile
+(\code{Params::group}), le programme lit les décalages des tuiles
+(\code{DIM U(),O()} et une ligne \code{DATA}) et les déplace ensemble ;
+lignes réelles d'une planète 100×72 à deux tuiles :
+\begin{lstlisting}[language={}]
+80 DIM U(1),O(1):FOR I=0 TO 1:READ U(I),O(I):NEXT
+240 R=X:FOR N=0 TO 1:X=R+U(N):Y=8+O(N):GOSUB 290:NEXT N:X=R
+\end{lstlisting}
+Sans exemple ou avec une seule tuile, le programme est celui d'un mode
+simple (test \code{meta\_sprite\_example\_moves\_every\_tile} de
+\fichier{basic/rp6502.rs} ; exécution dans RP6502-EMU par la cible
+\code{rp6502-composite}, section~\ref{sec:verif-meta-sprites}).
+
 \subsection{Vérification du Picocomputer 6502 dans RP6502-EMU}
 \label{sec:basic-rp6502-verif}
 

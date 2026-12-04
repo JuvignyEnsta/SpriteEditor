@@ -1650,3 +1650,36 @@ msgstr "Other slices (no tile with this offset)"
 
 msgid "Montre ce que le circuit des sprites du Next affichera (tuiles omises transparentes, tranche de palette de chaque tuile en 4 bits) ; un pixel surligné en magenta ne peut pas être représenté (voir les diagnostics)."
 msgstr "Shows what the Next sprite chip will display (omitted tiles transparent, palette slice of each tile in 4 bits); a pixel highlighted in magenta cannot be represented (see the diagnostics)."
+
+msgid "{k} tuile(s) = {k} entrée(s) du tableau des sprites (aucun nombre fixe de sprites) ; {widest} tuile(s) sur la rangée la plus large (budget de cycles par ligne du VGA non modélisé)"
+msgstr "{k} tile(s) = {k} sprite table entry(ies) (no fixed number of sprites); {widest} tile(s) on the widest row (VGA per-line cycle budget not modelled)"
+
+msgid "{k} tuile(s) = {k} sprite(s) de l'ASIC sur {max}, soit {} objet(s) de ce type au plus ; {widest} tuile(s) sur la rangée la plus large (aucune limite par ligne documentée)"
+msgstr "{k} tile(s) = {k} of the {max} ASIC sprites, i.e. at most {} object(s) of this kind; {widest} tile(s) on the widest row (no documented per-line limit)"
+
+msgid "Tuile ({}, {}) : X + {} pixels du mode 2, Y + {} lignes"
+msgstr "Tile ({}, {}): X + {} mode 2 pixels, Y + {} lines"
+
+msgid "Tuile ({}, {}) : position + ({x}, {y})"
+msgstr "Tile ({}, {}): position + ({x}, {y})"
+
+msgid "{lost} pixel(s) tombent dans des cases sans tuile et ne seront pas affichés : la validation les signalera (réparation assistée possible)."
+msgstr "{lost} pixel(s) fall in cells without a tile and will not be displayed: validation will report them (assisted repair available)."
+
+msgid "L'image est découpée en tuiles 16×16 : chaque tuile est un sprite de l'ASIC (16 au plus), placé à la position de l'objet plus celle de sa case, avec le même agrandissement et la palette commune des sprites. Une case sans tuile n'est pas affichée."
+msgstr "The image is cut into 16×16 tiles: each tile is an ASIC sprite (16 at most), placed at the object's position plus that of its cell, with the same magnification and the shared sprite palette. A cell without a tile is not displayed."
+
+msgid "L'image est découpée en tuiles de 64×64 au plus (bord droit et bas réduits au reste) : chaque tuile est une entrée du tableau des sprites du mode 5 personnalisé, placée à la position de l'objet plus celle de sa case, avec la palette du sprite. Une case sans tuile n'est pas affichée."
+msgstr "The image is cut into tiles of at most 64×64 (right and bottom edges reduced to the remainder): each tile is an entry of the custom mode 5 sprite table, placed at the object's position plus that of its cell, with the sprite's palette. A cell without a tile is not displayed."
+
+msgid "Une tuile par case de l'image, ligne par ligne à partir du coin supérieur gauche"
+msgstr "One tile per image cell, row by row from the top-left corner"
+
+msgid "Placer avant (numéro de sprite plus petit)"
+msgstr "Move forward (lower sprite number)"
+
+msgid "aucune tuile : ajouter au moins une tuile (carte des cases)"
+msgstr "no tile: add at least one tile (cell map)"
+
+msgid "Montre ce que les sprites matériels afficheront (tuiles omises transparentes) ; un pixel surligné en magenta ne peut pas être représenté (voir les diagnostics)."
+msgstr "Shows what the hardware sprites will display (omitted tiles transparent); a pixel highlighted in magenta cannot be represented (see the diagnostics)."

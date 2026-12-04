@@ -928,6 +928,8 @@ limite par ligne n'est pas modélisée (modèle de coût du FPGA seulement).
 Sprites affines, tuiles, bitmap et caractères non modélisés. Statut :
 export natif testé (`rp6502-xram`, `rp6502-asm`, voir `[rp6502-asm]`),
 vérifié dans RP6502-EMU v0.44 (installé avec l'accord de l'utilisateur).
+Méta-sprites (tuiles du mode 5 personnalisé juxtaposées) depuis l'ADR-060
+([meta-sprites]).
 
 Sources : <https://picocomputer.github.io/vga.html>, `ria.html`, `api.html`,
 `sdk.html`, `port.html`, `emu.html` ; dépôt
@@ -1222,7 +1224,7 @@ long).
 | Palette des sprites | couleurs 1–15 en `&6422–&643F`, 2 octets : adresse paire `RRRR BBBB`, impaire `0000 GGGG` (exemple de la spécification : `&0F00` = vert) | haute |
 | Position | X, Y sur 16 bits petit-boutistes en `&6000 + 8n` (+0/+1, +2/+3), complément à deux | haute |
 | Agrandissement | `&6004 + 8n` : bits 3–2 X, bits 1–0 Y ; 00 caché, 01 ×1, 10 ×2, 11 ×4 ; registre en écriture seule, à écrire en dernier | haute |
-| Limite par ligne | **aucune limite documentée** ; priorité bordure > sprite 0 … sprite 15 > écran | moyenne |
+| Limite par ligne | **aucune limite documentée** ; priorité bordure > sprite 0 … sprite 15 > écran ; 16 sprites sur les mêmes lignes affichés par cpcec (2026-12-04, [meta-sprites]) | moyenne (émulateur seulement) |
 | Prérequis | ASIC déverrouillé et page des registres connectée (RMR2) | haute |
 
 Source : Arnold V Specs Revised <https://oldwiki.cpcwiki.eu/index.php/Arnold_V_Specs_Revised>
@@ -1344,6 +1346,61 @@ affichés). Non vérifié sur matériel.
 Non géré : rotation et miroirs d'affichage, agrandissement, PR et PO à 1,
 réordonnancement des sprites (priorité : le numéro le plus élevé devant,
 donc les relatifs devant leur ancre).
+
+### [meta-sprites] CPC Plus et Picocomputer 6502 — méta-sprites juxtaposés (2026-12-04, ADR-060)
+
+Tranche 7 de `docs/requirements/proposition-composition-sprites.md`
+(§ 2.7, § 2.8, option C) : un objet plus grand qu'un sprite matériel est
+découpé en **tuiles adjacentes**, de façon déterministe (rangée par rangée
+depuis le coin supérieur gauche) ; chaque tuile est un sprite matériel
+placé à la position de l'objet plus le coin de sa case. Aucune couleur
+n'est gagnée : les tuiles d'un objet partagent la palette (commune sur le
+CPC Plus, celle du sprite sur le RP6502). Une tuile vide peut être omise ;
+un pixel opaque dans une case sans tuile est refusé (`compose.no-tile`).
+
+| Point | Valeur retenue | Source | Confiance |
+|---|---|---|---|
+| CPC Plus : tuiles | 16×16, un sprite de l'ASIC par tuile (`&4000 + &100·n`), **16 au plus** pour un objet (les 16 sprites de l'ASIC) | [cpc-asic] (Arnold V Specs Revised) | haute |
+| CPC Plus : unité de X | X compté en **pixels du mode 2** (640 par ligne, plage −256…767) quel que soit le mode écran ; une tuile agrandie ×k en X couvre `16·k` pixels du mode 2 : décalage de la colonne `c` = `16·k·c` | spécification : plage et largeur d'un pixel non agrandi = pixel du mode 2 ; unité de X **déduite** | haute ; **établie par émulateur** (cpcec : tuiles raccordées sans trou ni chevauchement à ×1, ×2 et ×4) |
+| CPC Plus : unité de Y | lignes (plage −256…255) ; agrandissement Y ×1 (comme les modes simples) : décalage de la rangée `r` = `16·r` lignes | spécification | haute ; **validé par émulateur** |
+| CPC Plus : agrandissement | même registre (`&6004 + 8n`) pour toutes les tuiles d'un objet : `&05`, `&09`, `&0D` (modes `hw-composite-x1/x2/x4`) ; un agrandissement différent par tuile casserait le raccord | décision | — |
+| CPC Plus : priorité | bordure > sprite 0 > … > sprite 15 > écran ; les tuiles ne se chevauchent pas, l'ordre n'a pas d'effet visible dans un objet | spécification | haute |
+| CPC Plus : sprites par ligne | **aucune limite documentée** ; un objet de 256×16 (16 tuiles sur les mêmes 16 lignes) est affiché en entier par cpcec | Arnold V Specs Revised (muette) ; cpcec | moyenne : **vérifié en émulateur seulement**, non vérifié sur matériel |
+| RP6502 : tuiles | entrées `mode5_csprite_t` (10 octets) du mode 5 **personnalisé** (OPTIONS `$38`) : largeur et hauteur de 4 à 64 par pas de 4, d'où des tuiles de 64×64 au plus, celles du bord droit et du bord bas réduites au reste ; profondeur 1, 2, 4 ou 8 bits ; palette du sprite (un pointeur par entrée, toutes les tuiles pointent la même palette) | [rp6502-vga] (vga.html, `mode5.c`) | haute ; **validé par émulateur** |
+| RP6502 : ordre | une entrée suivante du tableau recouvre les précédentes ; tuiles disjointes | vga.html | haute |
+| RP6502 : nombre de sprites | aucun nombre fixe (taille du tableau en XRAM) | vga.html | haute |
+| RP6502 : budget par ligne | **RP6502-FPGA seulement** : 1 600 cycles par ligne de signal (3 200 pour un canevas de 320 de large) ; coût 9 fixes, 2 par sprite examiné, 3 par sprite affiché, ½ par pixel visible, 3 par défaut du cache de palette ; dépassement : ligne bleue/noire sur le Pico VGA, sprites en trop masqués sur le FPGA ; RP6502-EMU affiche tout | port.html (« Sprite Limits ») | doc : haute ; **non modélisé** par l'éditeur, non vérifiable dans l'émulateur |
+| RP6502 : modes standard | mode 5 standard (taille commune au tableau, jusqu'à 256/512) et mode 4 (carrés de 1 à 128) : **pas de méta-sprite** (limite de l'éditeur) ; conversion depuis le mode 5 standard de même profondeur | décision | — |
+
+Décision : `CompositionRule::Tiles { target }` (`TileTarget::CpcPlus { x_mag
+}` ou `TileTarget::Rp6502 { bpp }`), couches `LayerKind::Tile { col, row }`
+(format de projet 4 inchangé : variante ajoutée). Modes `cpc-plus/hw-composite-x1`,
+`-x2`, `-x4` (image de 16×16 à 256×256 par pas de 16) et
+`rp6502/hw-composite-8bpp`, `-4bpp`, `-2bpp`, `-1bpp` (4×4 à 256×256 par
+pas de 4). Exports : `cpcplus-asic` (tuiles consécutives par frame, 256
+octets chacune, manifeste des décalages en pixels du mode 2 et en lignes),
+`cpcplus-cpr` (cartouche : tuiles de la première frame en sprites 0…k−1,
+positions et agrandissement de chacun), `rp6502-xram`/`rp6502-asm`
+(une entrée du tableau par tuile, frames consécutives de chaque tuile en
+XRAM), `rp6502-basic` (l'exemple déplace toutes les tuiles du premier
+objet). Locomotive BASIC : aucun exporteur des sprites de l'ASIC (limite
+inchangée). Les exports des modes simples sont identiques octet pour octet
+(comparaison avec 58f834b : 791 exports des 120 modes de `cmp.py`, 0
+différence).
+
+Vérification (2026-12-04) : `sprite-verify cpcplus-composite` (cpcec, `-m3`,
+Xephyr) : cartouche `cpcplus-cpr` exportée telle quelle et assemblée par
+sjasmplus ; objet de 48×32 dont la tuile (2, 1) est omise, à ×1, ×2 et ×4 ;
+objet de 256×16 à ×1 (16 sprites sur les mêmes lignes) ; capture comparée
+pixel par pixel à l'image composée (un pixel de sprite ×k = k pixels de la
+fenêtre, deux lignes de fenêtre par ligne) : **0 écart** dans les quatre
+cas. `sprite-verify rp6502-composite` (RP6502-EMU v0.44, sans fenêtre) :
+ROM `rp6502-asm` en 1, 2, 4 et 8 bits, deux objets dont un méta-sprite à
+tuile omise et tuiles de bord réduites (100×72, 128×64, 68×68, 192×44),
+deux frames : **0 pixel différent** sur 320×240 dans les huit captures ;
+programme `rp6502-basic` avec son exemple, arrêté après le premier tour :
+les trois tuiles du premier objet déplacées ensemble, **0 pixel
+différent**. Non vérifiés : le matériel réel, le budget de cycles du VGA.
 
 ### [thomson-video] Thomson MO5, TO7, TO7/70, TO8 — sprites logiciels (jalon 4)
 
@@ -2083,8 +2140,8 @@ positions de la routine `sam_draw_masked` sont des colonnes d'octets
 ## Vérifications en émulateur (jalons 2 à 5)
 
 L'outil `sprite-verify` (`cargo run -p sprite-verify -- <cible>`, cibles
-`spectrum`, `c64`, `c64-composite`, `cpc`, `cpcplus`, `msx1`, `msx1-composite`, `msx2`, `msx2-or`, `msx2-composite`, `msx2plus`, `turbor`, `sam`,
-`amiga`, `aga`, `amiga-sw`, `archimedes`, `atari`, `next`, `next-composite`, `oric`, `thomson`, `vga` ou `all`) exécute les exports dans de vrais émulateurs et compare
+`spectrum`, `c64`, `c64-composite`, `cpc`, `cpcplus`, `cpcplus-composite`, `msx1`, `msx1-composite`, `msx2`, `msx2-or`, `msx2-composite`, `msx2plus`, `turbor`, `sam`,
+`amiga`, `aga`, `amiga-sw`, `archimedes`, `atari`, `next`, `next-composite`, `oric`, `rp6502`, `rp6502-basic`, `rp6502-composite`, `thomson`, `vga` ou `all`) exécute les exports dans de vrais émulateurs et compare
 l'écran pixel par pixel (ou octet par octet) à un modèle indépendant de
 l'écran attendu. Chaque vérification contrôle aussi que les données
 exportées redonnent le dessin (« dessin ↔ données »). Fichiers, captures et
@@ -2127,6 +2184,8 @@ rapport : `target/verify/<cible>/`. Résultats du **2026-11-22** :
 | `atari-planar` + `st_draw_masked` (`atari-asm`) | Hatari 2.4.1 (machine ST, TOS 1.02 fournie par l'utilisateur) | programme GEMDOS (vasm `-Ftos`) dans le dossier `AUTO` d'une disquette FAT12 de 720 Ko générée par l'outil (TOS 1.02 ne gère pas le disque dur émulé) ; résolution et palette par XBIOS, fond de bitplans, sprite 32×16 masqué en (0, 0), (37, 21), (270, 180) en basse résolution et (0, 0), (37, 21), (590, 180) en moyenne ; capture par la console `hconsole` (`screenshot`, 640×400) | **0 pixel différent** en basse et moyenne résolution (ST) ; **STE** (machine STE, TOS 2.06 fournie par l'utilisateur, palette à niveaux impairs, comparaison RVB à ± 4) : **0 pixel différent** |
 | `next-sprites` + exemple `next-nex` | CSpect 4.5.1 sous mono (`-w1 -zxnext -nodelay -sound -tv`) | `.nex` (sjasmplus `SAVENEX`) : palette différente de la palette par défaut (8 bits) ou placée à l'offset 2 (4 bits), deux motifs, quatre sprites dont un recouvrement et un à x = 272 (bit X8) ; activation de la fenêtre puis F5 (XTest), capture 640×512 | **0 pixel différent** sur l'écran ULA 256×192, en 8 et en 4 bits |
 | `next-sprites` + `next-nex`, sprites relatifs `hw-composite-4bit` et `hw-composite-8bit` (`sprite-verify next-composite`, 2026-12-04) | CSpect 4.5.1 sous mono (même lancement) | deux `.nex` : 4 bits, palette de 256 entrées réécrite (16 tranches distinctes), 21 sprites (groupe composite aux offsets 0 à 3, groupe unifié en miroir X, groupe unifié agrandi ×2, groupe composite à ancre en miroir X, décalages −128 et +127, relatif avant toute ancre) ; 8 bits, 12 sprites (tuile omise, groupe unifié en miroir Y, ancre invisible) ; modèle tiré de l'image composée, écarts comptés par groupe | **0 pixel différent** sur l'écran ULA dans les deux programmes ; règles « dernière ancre », plage −128…127, visibilité ET, miroir non transmis en composite **confirmées** |
+| `cpcplus-cpr` et `cpcplus-asic`, méta-sprites `hw-composite-x1/x2/x4` (`sprite-verify cpcplus-composite`, 2026-12-04) | cpcec (`-m3`, Plus, Xephyr) | cartouche exportée assemblée par sjasmplus ; objet 48×32 à tuile omise à ×1, ×2, ×4 ; objet 256×16 (16 sprites sur les mêmes lignes) ; capture comparée à l'image composée | **0 écart** dans les quatre cas ; unité de X (pixels du mode 2) **établie** ; aucune limite par ligne dans cpcec |
+| `rp6502-asm`, `rp6502-xram`, `rp6502-basic`, méta-sprites `hw-composite-1/2/4/8bpp` (`sprite-verify rp6502-composite`, 2026-12-04) | RP6502-EMU v0.44 (sans fenêtre) | ROM écrite par l'éditeur, deux objets dont un méta-sprite à tuile omise et tuiles de bord réduites, deux frames ; exemple BASIC arrêté après le premier déplacement | **0 pixel différent** dans les huit captures et dans le cas BASIC |
 | `sam-linear` + `sam-asm`, MODE 1, 2 et 3 (jalon 5) | SimCoupe 1.2.15 | `.sbt` par mode (CLUT personnalisée, fond bitmap et attributs, sprite masqué en trois positions) ; F7 (`SaveSSX`, mémoire écran brute + CLUT) et F9 (`SavePNG`, écran rendu 512×384) | **0 octet différent** (mémoire) et **0 pixel différent** (rendu) dans les trois modes, après prise en compte de la permutation 1/2 du MODE 3 |
 | `amiga-aga-sprite` (16, 32, 64 px, attaché 64) | FS-UAE 3.0.3 (A1200, Kickstart 40.063 fournie par l'utilisateur) | bloc d'amorçage chargeant la suite de la disquette (`DoIO`, `CMD_READ`) ; Copper : `FMODE` $0/$4/$C, `BPLCON4` $0011, $0033, $0022, couleurs 24 bits par `BPLCON3` (banques 0 et 1, LOCT) ; structures telles qu'exportées et mots de contrôle réécrits ; capture dans Xephyr | **0 pixel différent** (comparaison RVB ± 3) dans les quatre cas |
 | `oric-hires` + routine 6502 (`oric-asm`) | Oricutron 1.2 (git `002279f`, copie privée de l'exécutable, ROM Atmos 1.1b issue du jar JOric de l'utilisateur ; rendu logiciel) | cassette `.tap` produite par vasm `vasm6502_oldstyle` (en-tête compris), chargée par `CLOAD""` automatique : écran HIRES, attributs d'encre et de papier variables en début de ligne, sprite 18×16 masqué en trois positions ; capture dans Xephyr | **0 pixel différent** (240×200) |
@@ -2310,6 +2369,7 @@ autres modes du TO8 restent prévus.
   2/1/0), indépendant du mode écran.
 - Données : `&4000 + &100·n`, un pixel par octet (quartet bas), 16 octets par
   ligne.
+- Méta-sprites (tuiles 16×16 juxtaposées) depuis l'ADR-060 ([meta-sprites]).
 - Source : <https://oldwiki.cpcwiki.eu/index.php/Arnold_V_Specs_Revised>.
 
 ### MSX2 (V9938) — confiance haute

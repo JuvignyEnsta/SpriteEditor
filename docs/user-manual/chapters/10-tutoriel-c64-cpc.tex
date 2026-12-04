@@ -1,4 +1,4 @@
-\chapter{Tutoriel 3 : sprites matériels C64, MSX1/TI-99, MSX2, Spectrum Next et sprite CPC}
+\chapter{Tutoriel 3 : sprites matériels C64, MSX1/TI-99, MSX2, Spectrum Next, méta-sprites CPC Plus et RP6502, et sprite CPC}
 \label{chap:tuto-c64-cpc}
 
 Deux exemples courts sur des machines dont les règles diffèrent : registres
@@ -6,7 +6,8 @@ de couleurs du VIC-II pour le Commodore~64 (sprite simple, puis sprite
 composé de plusieurs sprites matériels), plans monochromes superposés du
 TMS9918A pour le MSX1 et le TI-99/4A, plans superposés ou combinés par OU
 du V9938 pour les MSX2, MSX2+ et turbo~R, sprites relatifs (ancre et
-tuiles) du Spectrum Next, encres du Gate Array et octets écran pour
+tuiles) du Spectrum Next, méta-sprites (tuiles juxtaposées) du CPC Plus et
+du Picocomputer~6502, encres du Gate Array et octets écran pour
 l'Amstrad CPC.
 
 \section{Commodore 64 : sprite multicolore}
@@ -1011,6 +1012,224 @@ Une seule ancre par objet ; les exports n'écrivent ni rotation, ni miroir,
 ni agrandissement (le coût par ligne des sprites agrandis vient du VHDL et
 n'est pas vérifié) ; PR et PO restent à 0. Vérifié dans un émulateur, pas
 sur une machine réelle.
+\end{attention}
+
+\section{CPC Plus et Picocomputer 6502 : méta-sprites juxtaposés}
+\label{sec:meta-sprites}
+
+Sur le CPC Plus, les 16 sprites de l'ASIC mesurent 16×16 pixels et
+partagent les mêmes 15 couleurs \cite{cpcplus-arnold} ; sur le
+Picocomputer~6502, un sprite du mode~5 personnalisé mesure au plus 64×64
+\cite{rp6502-vga}. Pour un objet plus grand, la seule technique utile est
+la \textbf{juxtaposition} : plusieurs sprites posés côte à côte forment un
+\textbf{méta-sprite}. Superposer n'apporterait aucune couleur (palette
+commune sur le CPC Plus ; déjà 256 couleurs en 8 bits sur le Picocomputer).
+Les modes \ui{Méta-sprite ASIC (tuiles 16×16), agrandissement ×1}, \ui{×2}
+et \ui{×4} (\id{hw-composite-x1}, \id{hw-composite-x2},
+\id{hw-composite-x4}) de la machine \ui{Amstrad CPC Plus / GX4000}, et
+\ui{Mode 5 personnalisé, méta-sprite 256 couleurs (tuiles de 64×64 au
+plus)} et ses variantes 16, 4 et 2 couleurs (\id{hw-composite-8bpp},
+\id{hw-composite-4bpp}, \id{hw-composite-2bpp}, \id{hw-composite-1bpp}) du
+Picocomputer~6502 permettent de dessiner l'objet comme une seule image :
+l'éditeur la découpe en \textbf{tuiles}, rangée par rangée depuis le coin
+supérieur gauche, une tuile par sprite matériel, et calcule la position de
+chacune.
+
+\begin{figure}[htbp]
+  \centering
+  \input{figures/meta-sprites}
+  \caption[Méta-sprites du CPC Plus et du Picocomputer 6502]{Découpage en
+    tuiles (sessions réelles du tutoriel). En haut, un vaisseau 48×32 en
+    mode \id{hw-composite-x2} : cinq tuiles 16×16, la case vide (2,~1)
+    omise ; positions en pixels du mode~2 (32 par colonne à ×2) et en
+    lignes. En bas, une planète 100×72 en mode \id{hw-composite-4bpp} :
+    tuiles de 64×64 et 36×64, la rangée du bas, vide, omise.}
+  \label{fig:meta-sprites}
+\end{figure}
+
+\subsection{Les règles}
+
+\begin{itemize}
+  \item \textbf{Une tuile = un sprite matériel}, placé à la position de
+    l'objet plus le coin de sa case. Les tuiles ne se recouvrent jamais ;
+    elles emploient toutes la même palette (palette commune des sprites de
+    l'ASIC ; palette du sprite sur le Picocomputer). Aucune couleur n'est
+    gagnée : seule la taille augmente.
+  \item \textbf{CPC Plus} : tuiles de 16×16 ; un objet en emploie
+    \textbf{16 au plus} (les 16 sprites de l'ASIC). Toutes les tuiles ont le
+    même agrandissement (×1, ×2 ou ×4 en X, ×1 en Y : un mode par
+    agrandissement), sinon elles ne se raccordent plus. X est compté en
+    pixels du mode~2 quel que soit le mode de l'écran : à ×2, une colonne de
+    tuiles décale X de 32 ; Y est compté en lignes. Le sprite de plus petit
+    numéro est devant. La documentation de l'ASIC n'indique aucune limite
+    du nombre de sprites par ligne ; l'émulateur cpcec affiche les 16 sprites
+    sur une même ligne.
+  \item \textbf{Picocomputer~6502} : tuiles de 64×64 au plus ; au bord droit
+    et au bord bas, la tuile est réduite au reste (une image de 100 de large
+    donne des tuiles de 64 et de 36). Largeur et hauteur de l'image : de 4 à
+    256 par pas de 4. Chaque tuile est une entrée du tableau des sprites du
+    mode~5 personnalisé ; il n'y a pas de nombre fixe de sprites. Un budget
+    de cycles par ligne n'est publié que pour la version FPGA du VGA
+    \cite{rp6502-port} : l'éditeur ne le modélise pas, et l'émulateur
+    officiel affiche tout.
+  \item Une \textbf{case sans tuile} n'est pas affichée : les tuiles vides
+    peuvent être omises pour économiser des sprites, mais un pixel opaque
+    dans une case omise est une erreur.
+\end{itemize}
+
+\subsection{Créer le projet et les tuiles}
+
+\begin{enumerate}
+  \item \menu{Fichier}{Nouveau…}, machine \ui{Amstrad CPC Plus / GX4000},
+    mode \ui{Méta-sprite ASIC (tuiles 16×16), agrandissement ×2}. Taille
+    32×32 par défaut ; de 16 à 256 par pas de 16. Sur le Picocomputer, la
+    taille par défaut est 128×64 (deux tuiles de 64×64). Sans réglage, un
+    sprite est la grille complète de ses tuiles.
+  \item Pour un sprite existant, le bouton \ui{Couches…} du panneau
+    \ui{Couches} ouvre la même fenêtre que pour le Spectrum Next
+    (section~\ref{sec:next-compose}), sans ancre ni offset :
+    \begin{itemize}
+      \item \ui{Grille complète} et \ui{Omettre les tuiles vides} (tuiles
+        transparentes dans toutes les frames) ;
+      \item la carte des cases : un clic ajoute ou omet une tuile ;
+      \item la liste des tuiles, avec la position de chaque sprite par
+        rapport à l'objet : \enquote{Tuile (1, 0) : X + 32 pixels du mode~2,
+        Y + 0 lignes} sur le CPC Plus, \enquote{Tuile (1, 0) : position +
+        (64, 0)} sur le Picocomputer ; ↑ (\ui{Placer avant (numéro de sprite
+        plus petit)}), ↓ et ✕ ;
+      \item le coût (\enquote{5 tuile(s) = 5 sprite(s) de l'ASIC sur 16,
+        soit 3 objet(s) de ce type au plus ; 3 tuile(s) sur la rangée la
+        plus large (aucune limite par ligne documentée)}) et, en rouge, ce qui rend la
+        pile impossible (plus de 16 tuiles sur le CPC Plus, tuile en double,
+        tuile hors de l'image) ; \ui{Appliquer} est alors grisé.
+    \end{itemize}
+    Aucun pixel n'est effacé ; \ui{Appliquer} est \textbf{une} étape
+    annulable.
+\end{enumerate}
+
+Un projet \ui{Sprite ASIC 16×16} de même agrandissement (ou un projet du
+mode~5 du Picocomputer de même profondeur, standard ou personnalisé) se
+convertit sans perte vers le mode méta-sprite : chaque sprite devient la
+grille complète de ses tuiles. La conversion inverse est sans perte si la
+taille est admise par le mode simple et qu'aucun pixel ne se trouve dans une
+case omise ; sinon la conversion générique s'applique et ses pertes sont
+listées.
+
+\subsection{Dessiner et vérifier}
+
+La section \ui{Couleurs} montre la palette d'un seul tenant (toutes les
+tuiles la partagent). Le panneau \ui{Couches} liste les tuiles
+(\enquote{sprite n+1 : Tuile (1, 0)}) avec une case à cocher qui masque la
+tuile à l'affichage seulement ; \ui{Aperçu matériel (couches décomposées, écarts surlignés)} montre ce que les
+sprites afficheront (cases omises transparentes). On dessine l'image
+composée comme un sprite ordinaire. Session réelle en ligne de commande
+(diagnostic coupé sur plusieurs lignes pour la mise en page) :
+le vaisseau de la figure~\ref{fig:meta-sprites} est importé d'un PNG, la case
+vide est omise, puis on essaie d'omettre une case dessinée :
+\begin{lstlisting}
+$ sprite-cli import-png --machine cpc-plus --mode hw-composite-x2 --rebuild-palette vaisseau.png vaisseau.rsprite
+0 erreur(s) de conformité après import
+projet créé : vaisseau.rsprite
+$ sprite-cli layers vaisseau.rsprite --sprite 0:0
+« vaisseau » : 6 couche(s) (t0.0,t1.0,t2.0,t0.1,t1.1,t2.1), de l'avant vers l'arrière
+  sprite n+0 : Tuile (0, 0)
+[...]
+$ sprite-cli layers vaisseau.rsprite --sprite 0:0 --set grid,omit-empty vaisseau-5.rsprite
+vaisseau-5.rsprite : couches modifiées, 0 pixel(s) effacé(s)
+$ sprite-cli layers vaisseau-5.rsprite --sprite 0:0
+« vaisseau » : 5 couche(s) (t0.0,t1.0,t2.0,t0.1,t1.1), de l'avant vers l'arrière
+[...]
+$ sprite-cli layers vaisseau.rsprite --sprite 0:0 --set t0.0,t1.0,t2.0,t0.1 vaisseau-4.rsprite
+vaisseau-4.rsprite : couches modifiées, 0 pixel(s) effacé(s)
+$ sprite-cli validate vaisseau-4.rsprite
+[erreur] ligne 16 : 14 pixel(s) dans une case sans tuile ; premier : pixel 16 (index 3,
+case (1, 1)) — une tuile omise n'est pas affichée — rajouter la tuile (dialogue
+« Couches… », « Grille complète »), effacer ces pixels, ou réparer (pixels rendus
+transparents) [compose.no-tile] sprite « vaisseau », animation « défaut », frame 1,
+zone (16, 16)–(29, 16)
+[...]
+12 erreur(s), 0 avertissement(s)
+\end{lstlisting}
+En mode strict, un trait qui pose un pixel dans une case omise est refusé ;
+en mode assisté, \ui{Réparer la frame (mode assisté)…} (section~\ref{sec:reparation}) rend
+ces pixels transparents. Dans une scène (chapitre~\ref{chap:scenes}), un
+méta-sprite compte autant de sprites que de tuiles.
+
+\subsection{Exporter}
+
+\paragraph{CPC Plus.} L'export \ui{CPC Plus : sprites ASIC (256 octets) et
+palette des sprites} (\id{cpcplus-asic}) range, pour chaque frame, les
+tuiles l'une après l'autre (256 octets chacune, un pixel par octet) dans le
+fichier \fichier{.asp} ; la tuile $r$ va en \texttt{\&4000 + \&100·(n+r)}.
+Le manifeste donne le décalage de chaque sprite (sortie réelle) :
+\begin{lstlisting}
+  frame #0   vaisseau/défaut/0                décalage      0 (0x0000), 1280 octets (5 tuile(s))
+sprite « vaisseau » (48×32) : 5 tuile(s) = 5 sprite(s) consécutifs de l'ASIC
+  tuile 0 → sprite n+0 : Tuile (0, 0) ; X + 0 pixels du mode 2, Y + 0 lignes
+  tuile 1 → sprite n+1 : Tuile (1, 0) ; X + 32 pixels du mode 2, Y + 0 lignes
+  tuile 2 → sprite n+2 : Tuile (2, 0) ; X + 64 pixels du mode 2, Y + 0 lignes
+  tuile 3 → sprite n+3 : Tuile (0, 1) ; X + 0 pixels du mode 2, Y + 16 lignes
+  tuile 4 → sprite n+4 : Tuile (1, 1) ; X + 32 pixels du mode 2, Y + 16 lignes
+Registre d'agrandissement : &09 (X et Y codés sur 2 bits).
+\end{lstlisting}
+L'export \id{cpcplus-cpr} ajoute une cartouche d'exemple (sjasmplus) qui
+copie les tuiles de la première frame dans les sprites 0 à 4 et place
+chacun : objet en (200,~80), donc sprite~1 en X~=~232, sprite~3 en
+Y~=~96 (extrait réel de \fichier{exemple.asm}) :
+\begin{lstlisting}
+        ld hl, 232
+        ld (0x6008), hl         ; X du sprite 1
+        ld hl, 80
+        ld (0x600A), hl         ; Y du sprite 1
+        ld a, 0x09
+        ld (0x600C), a          ; agrandissement, écrit en dernier
+\end{lstlisting}
+L'agrandissement de chaque sprite est écrit en dernier, comme pour un
+sprite simple. Le Locomotive BASIC ne connaît pas les sprites de l'ASIC :
+il n'y a pas d'export BASIC pour le CPC Plus (limite connue).
+
+\paragraph{Picocomputer~6502.} Les exports \id{rp6502-xram},
+\id{rp6502-asm} et \id{rp6502-basic} écrivent \textbf{une entrée du tableau
+des sprites par tuile} (mode~5 personnalisé, 10 octets), les frames de
+chaque tuile à la suite en XRAM. Pour la planète de la
+figure~\ref{fig:meta-sprites}, rangée du bas omise (manifeste réel de
+\id{rp6502-asm}) :
+\begin{lstlisting}
+sprite « planete » : 100×72, 2 tuile(s) = 2 entrée(s) du tableau, 1 frame(s)
+  Tuile (0, 0) → entrée n+0 : 64×64, décalage (0, 0), frame 0 en XRAM $0000, 2048 octets par frame
+  Tuile (1, 0) → entrée n+1 : 36×64, décalage (64, 0), frame 0 en XRAM $0800, 1152 octets par frame
+\end{lstlisting}
+Le programme d'exemple du BASIC déplace toutes les tuiles du premier objet
+ensemble : leurs décalages sont lus dans \texttt{U()} et \texttt{O()} (lignes
+réelles) :
+\begin{lstlisting}
+80 DIM U(1),O(1):FOR I=0 TO 1:READ U(I),O(I):NEXT
+[...]
+240 R=X:FOR N=0 TO 1:X=R+U(N):Y=8+O(N):GOSUB 290:NEXT N:X=R
+\end{lstlisting}
+Une frame non affichable telle quelle (pixel dans une case omise, plus de
+16 tuiles sur le CPC Plus) fait échouer l'export avec le premier
+diagnostic.
+
+\begin{verif}
+Les exports des méta-sprites sont \textbf{validés par émulateur}.
+\lstinline{sprite-verify cpcplus-composite} lance dans cpcec la cartouche
+\id{cpcplus-cpr} exportée : un objet 48×32 dont une tuile est omise, à ×1,
+×2 et ×4, puis un objet de 256×16 (16 sprites sur les mêmes lignes) ; la
+capture est comparée pixel par pixel à l'image composée : 0 écart. Le
+raccord exact des tuiles établit que X est compté en pixels du mode~2.
+\lstinline{sprite-verify rp6502-composite} lance dans RP6502-EMU~v0.44 la
+ROM de \id{rp6502-asm} en 1, 2, 4 et 8 bits (tuiles de bord réduites, tuile
+omise, deux frames), puis le programme \id{rp6502-basic} avec son exemple :
+0 pixel différent.
+\end{verif}
+
+\begin{attention}[Limites]
+Absence de limite par ligne de l'ASIC vérifiée dans un émulateur seulement ;
+budget de cycles par ligne du VGA non modélisé ; méta-sprites limités au
+mode~5 personnalisé du Picocomputer (pas de méta-sprite en mode~5 standard
+ni en mode~4) ; agrandissement vertical du CPC Plus fixé à ×1. Vérifié dans
+des émulateurs, pas sur une machine réelle.
 \end{attention}
 
 \section{Amstrad CPC : sprite logiciel en mode 0}

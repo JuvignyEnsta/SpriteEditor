@@ -1650,3 +1650,36 @@ msgstr "Andere Abschnitte (keine Kachel mit diesem Offset)"
 
 msgid "Montre ce que le circuit des sprites du Next affichera (tuiles omises transparentes, tranche de palette de chaque tuile en 4 bits) ; un pixel surligné en magenta ne peut pas être représenté (voir les diagnostics)."
 msgstr "Zeigt, was der Sprite-Baustein des Next anzeigen wird (weggelassene Kacheln transparent, Paletten-Abschnitt jeder Kachel in 4 Bit); ein magenta hervorgehobenes Pixel ist nicht darstellbar (siehe Diagnose)."
+
+msgid "{k} tuile(s) = {k} entrée(s) du tableau des sprites (aucun nombre fixe de sprites) ; {widest} tuile(s) sur la rangée la plus large (budget de cycles par ligne du VGA non modélisé)"
+msgstr "{k} Kachel(n) = {k} Eintrag/Einträge der Sprite-Tabelle (keine feste Sprite-Anzahl); {widest} Kachel(n) in der breitesten Reihe (Zyklenbudget pro Zeile des VGA nicht modelliert)"
+
+msgid "{k} tuile(s) = {k} sprite(s) de l'ASIC sur {max}, soit {} objet(s) de ce type au plus ; {widest} tuile(s) sur la rangée la plus large (aucune limite par ligne documentée)"
+msgstr "{k} Kachel(n) = {k} von {max} ASIC-Sprites, also höchstens {} Objekt(e) dieser Art; {widest} Kachel(n) in der breitesten Reihe (keine dokumentierte Grenze pro Zeile)"
+
+msgid "Tuile ({}, {}) : X + {} pixels du mode 2, Y + {} lignes"
+msgstr "Kachel ({}, {}): X + {} Pixel von Modus 2, Y + {} Zeilen"
+
+msgid "Tuile ({}, {}) : position + ({x}, {y})"
+msgstr "Kachel ({}, {}): Position + ({x}, {y})"
+
+msgid "{lost} pixel(s) tombent dans des cases sans tuile et ne seront pas affichés : la validation les signalera (réparation assistée possible)."
+msgstr "{lost} Pixel liegen in Feldern ohne Kachel und werden nicht angezeigt: die Validierung meldet sie (unterstützte Reparatur möglich)."
+
+msgid "L'image est découpée en tuiles 16×16 : chaque tuile est un sprite de l'ASIC (16 au plus), placé à la position de l'objet plus celle de sa case, avec le même agrandissement et la palette commune des sprites. Une case sans tuile n'est pas affichée."
+msgstr "Das Bild wird in 16×16-Kacheln zerlegt: jede Kachel ist ein ASIC-Sprite (höchstens 16), an der Position des Objekts plus der seines Feldes, mit derselben Vergrößerung und der gemeinsamen Sprite-Palette. Ein Feld ohne Kachel wird nicht angezeigt."
+
+msgid "L'image est découpée en tuiles de 64×64 au plus (bord droit et bas réduits au reste) : chaque tuile est une entrée du tableau des sprites du mode 5 personnalisé, placée à la position de l'objet plus celle de sa case, avec la palette du sprite. Une case sans tuile n'est pas affichée."
+msgstr "Das Bild wird in Kacheln von höchstens 64×64 zerlegt (rechter und unterer Rand auf den Rest verkleinert): jede Kachel ist ein Eintrag der Sprite-Tabelle des benutzerdefinierten Modus 5, an der Position des Objekts plus der seines Feldes, mit der Palette des Sprites. Ein Feld ohne Kachel wird nicht angezeigt."
+
+msgid "Une tuile par case de l'image, ligne par ligne à partir du coin supérieur gauche"
+msgstr "Eine Kachel pro Bildfeld, Reihe für Reihe ab der linken oberen Ecke"
+
+msgid "Placer avant (numéro de sprite plus petit)"
+msgstr "Nach vorn (kleinere Sprite-Nummer)"
+
+msgid "aucune tuile : ajouter au moins une tuile (carte des cases)"
+msgstr "keine Kachel: mindestens eine Kachel hinzufügen (Feldkarte)"
+
+msgid "Montre ce que les sprites matériels afficheront (tuiles omises transparentes) ; un pixel surligné en magenta ne peut pas être représenté (voir les diagnostics)."
+msgstr "Zeigt, was die Hardware-Sprites anzeigen werden (ausgelassene Kacheln transparent); ein magenta hervorgehobenes Pixel ist nicht darstellbar (siehe Diagnosen)."

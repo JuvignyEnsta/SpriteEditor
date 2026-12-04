@@ -1044,7 +1044,8 @@ fn c64_composite_raw(ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatErro
                 LayerKind::TmsPlane { .. }
                 | LayerKind::V9938Plane { .. }
                 | LayerKind::NextAnchor { .. }
-                | LayerKind::NextRelative { .. } => {
+                | LayerKind::NextRelative { .. }
+                | LayerKind::Tile { .. } => {
                     return Err(FormatError::Unsupported(tr!(
                         "sprite « {} » : couche étrangère au C64",
                         sprite.name
@@ -1733,6 +1734,9 @@ impl Exporter for CpcPlusCpr {
     fn export(&self, ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatError> {
         let mag = sprite_hardware::profiles::cpcplus::magnification_register(ctx.mode.id)
             .ok_or_else(|| FormatError::Unsupported(ctx.mode.id.into()))?;
+        if sprite_hardware::profiles::cpcplus::is_composite_mode(ctx.mode.id) {
+            return cpcplus_tiles_cpr(ctx, mag);
+        }
         let f = scoped_frames(ctx.project, &ctx.sprites)
             .into_iter()
             .next()
@@ -1765,6 +1769,56 @@ impl Exporter for CpcPlusCpr {
             records: Vec::new(),
         })
     }
+}
+
+/// Origine de l'objet dans la cartouche d'exemple des méta-sprites : (200,
+/// 80) comme pour un sprite simple, ramenée vers la gauche ou le haut pour
+/// que l'objet tienne dans l'écran (640 pixels du mode 2 × 200 lignes)
+/// quand c'est possible, sinon (0, 0).
+fn cpcplus_meta_origin(tiles: &[(u32, u32)], xm: u32) -> (u16, u16) {
+    let w = tiles.iter().map(|t| t.0 + 16 * xm).max().unwrap_or(0);
+    let h = tiles.iter().map(|t| t.1 + 16).max().unwrap_or(0);
+    let x = 200u32.min(640u32.saturating_sub(w));
+    let y = 80u32.min(200u32.saturating_sub(h));
+    (x as u16, y as u16)
+}
+
+/// `cpcplus-cpr` en mode méta-sprite : la cartouche copie les tuiles de la
+/// première frame du premier sprite (sprites 0 à k − 1) et place chacun à
+/// l'origine de l'objet plus son décalage
+/// ([`crate::asm::cpcplus_meta_example_cpr`]).
+fn cpcplus_tiles_cpr(ctx: &ExportContext<'_>, mag: u8) -> Result<ExportOutput, FormatError> {
+    let xm = sprite_hardware::profiles::cpcplus::x_magnification(ctx.mode.id).unwrap_or(1);
+    let t = cpcplus_tiles(ctx)?;
+    let f = scoped_frames(ctx.project, &ctx.sprites)
+        .into_iter()
+        .next()
+        .ok_or_else(|| FormatError::Unsupported(tr!("aucun sprite")))?;
+    let (x0, y0) = cpcplus_meta_origin(&t.first, xm);
+    let positions: Vec<(u16, u16)> = t
+        .first
+        .iter()
+        .map(|&(dx, dy)| (x0 + dx as u16, y0 + dy as u16))
+        .collect();
+    let (dn, pn) = (format!("{}.asp", ctx.base), format!("{}.pal", ctx.base));
+    let program =
+        crate::asm::cpcplus_meta_example_cpr(&dn, &pn, "exemple.cpr", 0x000, &positions, mag);
+    let mut files = t.output.files;
+    files.push(OutputFile {
+        name: "exemple.asm".into(),
+        bytes: program.into_bytes(),
+    });
+    Ok(ExportOutput {
+        files,
+        manifest: vec![tr!(
+            "exemple.asm : sprite « {} », frame {} : {} tuile(s) = sprites 0 à {}, objet en ({x0}, {y0}) (X en pixels du mode 2, Y en lignes), registre d'agrandissement &{mag:02X}.",
+            f.sprite.name,
+            f.frame_index,
+            positions.len(),
+            positions.len().saturating_sub(1)
+        )],
+        records: Vec::new(),
+    })
 }
 
 // ---------------------------------------------------------------------------
@@ -1859,16 +1913,44 @@ struct RpLayout {
     xram: Vec<u8>,
     setup: rp6502::RbSetup,
     sprites: Vec<rp6502::RbSprite>,
+    /// Largeur (pixels) de l'objet — sprite simple ou méta-sprite entier —
+    /// de chaque entrée du tableau.
+    entry_widths: Vec<u32>,
+    /// Méta-sprite : décalages des tuiles du **premier** objet par rapport à
+    /// son coin supérieur gauche (entrées 0 à `group.len() − 1`) ; vide hors
+    /// des modes de méta-sprites.
+    group: Vec<(u16, u16)>,
     manifest: Vec<String>,
     records: Vec<(String, Vec<usize>)>,
 }
 
-/// Machines et modes du RP6502 : profondeur, mode personnalisé.
+/// Machines et modes du RP6502 : profondeur, mode personnalisé (les
+/// méta-sprites, ADR-060, sont des tuiles du mode 5 personnalisé).
 fn rp6502_mode(machine: &str, mode: &str) -> Option<(u32, bool)> {
     (machine == "rp6502")
         .then(|| sprite_hardware::profiles::rp6502::bits_per_pixel(mode))
         .flatten()
-        .map(|bpp| (bpp, mode.starts_with("hw-m5c-")))
+        .map(|bpp| {
+            (
+                bpp,
+                mode.starts_with("hw-m5c-")
+                    || sprite_hardware::profiles::rp6502::is_composite_mode(mode),
+            )
+        })
+}
+
+/// Une entrée du tableau des sprites RP6502 : sprite simple, ou tuile d'un
+/// méta-sprite (`offset` = coin de la case de la tuile dans l'image).
+struct RpEntry {
+    pal: usize,
+    w: u32,
+    h: u32,
+    base: usize,
+    frame_size: usize,
+    frames: usize,
+    /// Rang de l'objet (sprite exporté) auquel appartient l'entrée.
+    object: usize,
+    offset: (u32, u32),
 }
 
 fn rp6502_layout(ctx: &ExportContext<'_>, xram_name: &str) -> Result<RpLayout, FormatError> {
@@ -1897,7 +1979,14 @@ fn rp6502_layout(ctx: &ExportContext<'_>, xram_name: &str) -> Result<RpLayout, F
             )
         }
     )];
-    let mut infos = Vec::new();
+    let composite = sprite_hardware::profiles::rp6502::is_composite_mode(ctx.mode.id);
+    if composite {
+        manifest.push(tr!(
+            "méta-sprites : chaque tuile (64×64 au plus, réduite au bord de l'image) est une entrée du tableau, placée à la position de l'objet + le coin de sa case ; une entrée suivante couvre les précédentes ; tuiles vides omises"
+        ));
+    }
+    let mut infos: Vec<RpEntry> = Vec::new();
+    let mut objects: Vec<(SpriteRef, u32, u32)> = Vec::new();
     let mut frame_starts = Vec::new();
     let mut first_size = None;
     for &sref in &ctx.sprites {
@@ -1924,6 +2013,21 @@ fn rp6502_layout(ctx: &ExportContext<'_>, xram_name: &str) -> Result<RpLayout, F
                 )));
             }
         }
+        let object = objects.len();
+        objects.push((sref, w, h));
+        if composite {
+            rp6502_tiles(
+                ctx,
+                &frames,
+                bpp,
+                object,
+                &mut xram,
+                &mut frame_starts,
+                &mut infos,
+                &mut manifest,
+            )?;
+            continue;
+        }
         align(&mut xram);
         let base = xram.len();
         let mut frame_size = 0;
@@ -1943,15 +2047,26 @@ fn rp6502_layout(ctx: &ExportContext<'_>, xram_name: &str) -> Result<RpLayout, F
             frames.len()
         ));
         manifest.extend(frame_index_lines(&frames, |_| frame_size));
-        infos.push((sref, sprite.palette, w, h, base, frame_size, frames.len()));
+        infos.push(RpEntry {
+            pal: sprite.palette,
+            w,
+            h,
+            base,
+            frame_size,
+            frames: frames.len(),
+            object,
+            offset: (0, 0),
+        });
     }
     // Palettes (mode 5) : une par palette du projet utilisée.
     let mut palettes: Vec<(usize, usize)> = Vec::new();
     if !mode4 {
-        for &(sref, pal, ..) in &infos {
+        for e in &infos {
+            let pal = e.pal;
             if palettes.iter().any(|&(p, _)| p == pal) {
                 continue;
             }
+            let sref = objects[e.object].0;
             let sprite = ctx.project.sprite(sref)?;
             let codes = ColorContext::for_sprite(ctx.mode, ctx.project, sprite).codes;
             align(&mut xram);
@@ -1974,11 +2089,22 @@ fn rp6502_layout(ctx: &ExportContext<'_>, xram_name: &str) -> Result<RpLayout, F
             infos.len()
         )));
     }
-    let sizes: Vec<(u32, u32)> = infos.iter().map(|i| (i.2, i.3)).collect();
+    let sizes: Vec<(u32, u32)> = objects.iter().map(|o| (o.1, o.2)).collect();
     let positions = rp6502::example_positions(&sizes, (320, 240));
     let mut sprites = Vec::new();
-    for (info, &(x, y)) in infos.iter().zip(&positions) {
-        let &(_, pal, w, h, base, frame_size, frames) = info;
+    for info in &infos {
+        let &RpEntry {
+            pal,
+            w,
+            h,
+            base,
+            frame_size,
+            frames,
+            object,
+            offset,
+        } = info;
+        let (x0, y0) = positions[object];
+        let (x, y) = (x0 + offset.0 as i16, y0 + offset.1 as i16);
         let palette_or_log = if mode4 {
             u16::from(w.trailing_zeros() as u8)
         } else {
@@ -2030,13 +2156,97 @@ fn rp6502_layout(ctx: &ExportContext<'_>, xram_name: &str) -> Result<RpLayout, F
         setup.mode,
         infos.len()
     ));
+    let entry_widths = infos.iter().map(|e| objects[e.object].1).collect();
+    let group = if composite {
+        infos
+            .iter()
+            .take_while(|e| e.object == 0)
+            .map(|e| (e.offset.0 as u16, e.offset.1 as u16))
+            .collect()
+    } else {
+        Vec::new()
+    };
     Ok(RpLayout {
         xram,
         setup,
         sprites,
+        entry_widths,
+        group,
         manifest,
         records: vec![(xram_name.to_owned(), frame_starts)],
     })
+}
+
+/// Méta-sprite RP6502 (ADR-060) : décompose chaque frame en tuiles
+/// (`sprite_hardware::compose::decompose`), puis range en XRAM, tuile par
+/// tuile, les frames consécutives de chaque tuile (une entrée du tableau
+/// par tuile, images à des adresses paires).
+#[allow(clippy::too_many_arguments)] // état partagé de `rp6502_layout`
+fn rp6502_tiles(
+    ctx: &ExportContext<'_>,
+    frames: &[ScopedFrame<'_>],
+    bpp: u32,
+    object: usize,
+    xram: &mut Vec<u8>,
+    frame_starts: &mut Vec<usize>,
+    infos: &mut Vec<RpEntry>,
+    manifest: &mut Vec<String>,
+) -> Result<(), FormatError> {
+    let Some(first) = frames.first() else {
+        return Ok(());
+    };
+    let sprite = first.sprite;
+    let decs: Vec<Vec<sprite_hardware::compose::LayerFrame>> = frames
+        .iter()
+        .map(|f| decompose_scoped(ctx, f))
+        .collect::<Result<_, _>>()?;
+    let tiles = decs[0].len();
+    if decs.iter().any(|d| d.len() != tiles) {
+        return Err(FormatError::Unsupported(tr!(
+            "sprite « {} » : nombre de tuiles différent selon les frames",
+            sprite.name
+        )));
+    }
+    manifest.push(tr!(
+        "sprite « {} » : {}×{}, {tiles} tuile(s) = {tiles} entrée(s) du tableau, {} frame(s)",
+        sprite.name,
+        sprite.size.width,
+        sprite.size.height,
+        frames.len()
+    ));
+    for r in 0..tiles {
+        if xram.len() % 2 == 1 {
+            xram.push(0);
+        }
+        let base = xram.len();
+        let l0 = &decs[0][r];
+        let (w, h) = (l0.frame.size().width, l0.frame.size().height);
+        let mut frame_size = 0;
+        for d in &decs {
+            let bytes = rp6502::encode_indexed(&d[r].frame, bpp, ctx.mode.transparency)?;
+            frame_size = bytes.len();
+            frame_starts.push(xram.len());
+            xram.extend(bytes);
+        }
+        let offset = (l0.offset.x.max(0) as u32, l0.offset.y.max(0) as u32);
+        manifest.push(tr!(
+            "  {} → entrée n+{r} : {w}×{h}, décalage ({}, {}), frame 0 en XRAM ${base:04X}, {frame_size} octets par frame",
+            sprite_hardware::compose::layer_label(l0.kind, ""),
+            offset.0,
+            offset.1
+        ));
+        infos.push(RpEntry {
+            pal: sprite.palette,
+            w,
+            h,
+            base,
+            frame_size,
+            frames: frames.len(),
+            object,
+            offset,
+        });
+    }
+    Ok(())
 }
 
 /// Données des sprites RP6502 en XRAM.
@@ -2202,11 +2412,6 @@ impl Exporter for RpBasic {
             )));
         }
         let l = rp6502_layout(ctx, "xram")?;
-        let widths: Vec<u32> = ctx
-            .sprites
-            .iter()
-            .map(|r| ctx.project.sprite(*r).map(|s| s.size.width))
-            .collect::<Result<_, _>>()?;
         let (start, step) = crate::basic::numbering(ctx.options, crate::basic::rp6502::MAX_LINE)?;
         let title = format!(
             "{} - {}",
@@ -2216,7 +2421,8 @@ impl Exporter for RpBasic {
         let g = program(&Params {
             setup: l.setup,
             sprites: &l.sprites,
-            widths: &widths,
+            widths: &l.entry_widths,
+            group: &l.group,
             xram: &l.xram,
             start,
             step,
@@ -2246,10 +2452,19 @@ impl Exporter for RpBasic {
             ),
         ];
         if let Some(line) = g.example_line {
-            manifest.push(tr!(
-                "exemple à partir de la ligne {line} : frames enchaînées toutes les {} images (VSYNC), premier sprite déplacé horizontalement.",
-                l.setup.delay
-            ));
+            manifest.push(if l.group.len() > 1 {
+                tr!(
+                    "exemple à partir de la ligne {line} : frames enchaînées toutes les {} images (VSYNC), premier méta-sprite déplacé horizontalement (ses {} tuiles, entrées 0 à {}, décalages U(), O() en DATA).",
+                    l.setup.delay,
+                    l.group.len(),
+                    l.group.len() - 1
+                )
+            } else {
+                tr!(
+                    "exemple à partir de la ligne {line} : frames enchaînées toutes les {} images (VSYNC), premier sprite déplacé horizontalement.",
+                    l.setup.delay
+                )
+            });
         }
         manifest.extend(l.manifest);
         Ok(ExportOutput {
@@ -7750,8 +7965,11 @@ fn composite_single_layer(
             LayerKind::C64Hires { slot } => (false, LayerKind::C64_HIRES_BASE + u32::from(slot)),
             LayerKind::TmsPlane { slot } => (false, u32::from(slot)),
             LayerKind::V9938Plane { .. } => (false, 1),
-            // Aucun export BASIC du Spectrum Next : sans objet.
-            LayerKind::NextAnchor { .. } | LayerKind::NextRelative { .. } => {
+            // Aucun export BASIC du Spectrum Next ni du CPC Plus, et
+            // `rp6502-basic` traite ses tuiles lui-même : sans objet.
+            LayerKind::NextAnchor { .. }
+            | LayerKind::NextRelative { .. }
+            | LayerKind::Tile { .. } => {
                 return Err(FormatError::Unsupported(tr!(
                     "sprite « {} » : tuile du Spectrum Next dans un export BASIC",
                     sprite.name
@@ -10089,6 +10307,9 @@ impl Exporter for CpcPlusAsic {
             && sprite_hardware::profiles::cpcplus::magnification_register(mode).is_some()
     }
     fn export(&self, ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatError> {
+        if sprite_hardware::profiles::cpcplus::is_composite_mode(ctx.mode.id) {
+            return cpcplus_tiles(ctx).map(|t| t.output);
+        }
         let frames = scoped_frames(ctx.project, &ctx.sprites);
         let mut bytes = Vec::new();
         for f in &frames {
@@ -10126,6 +10347,116 @@ impl Exporter for CpcPlusAsic {
             records,
         })
     }
+}
+
+/// Export `cpcplus-asic` d'un mode de méta-sprites, avec les tuiles de la
+/// première frame (reprises par `cpcplus-cpr`).
+struct CpcTiles {
+    output: ExportOutput,
+    /// Décalages des tuiles de la première frame exportée : X en pixels du
+    /// mode 2, Y en lignes (dans l'ordre des sprites n, n + 1…).
+    first: Vec<(u32, u32)>,
+}
+
+/// `cpcplus-asic` en mode méta-sprite (ADR-060) : chaque frame est
+/// décomposée par `sprite_hardware::compose::decompose` en tuiles 16×16
+/// (tuiles vides omises), chacune encodée par [`cpcplus::encode_sprite`]
+/// (256 octets, un pixel par octet) dans l'ordre de la pile : la tuile `r`
+/// d'une frame va dans le sprite `n + r` (`&4000 + &100·(n + r)`), sa
+/// position est celle de l'objet plus `16·agrandissement·colonne` pixels du
+/// mode 2 en X et `16·rangée` lignes en Y ([Arnold V Specs Revised],
+/// `&6000 + 8·n`). Les frames se suivent dans le `.asp`, chacune de
+/// `256 × tuiles` octets.
+///
+/// # Erreurs
+/// Frame non représentable (pixels dans une case sans tuile, plus de
+/// 16 tuiles…), mode qui n'est pas un mode de méta-sprites.
+fn cpcplus_tiles(ctx: &ExportContext<'_>) -> Result<CpcTiles, FormatError> {
+    use sprite_hardware::compose::{effective_stack, layer_label, stack_tiles};
+    let (Some(rule), Some(xm), Some(mag)) = (
+        ctx.mode.composition,
+        sprite_hardware::profiles::cpcplus::x_magnification(ctx.mode.id),
+        sprite_hardware::profiles::cpcplus::magnification_register(ctx.mode.id),
+    ) else {
+        return Err(FormatError::Unsupported(tr!(
+            "le mode {} n'a pas de méta-sprites",
+            ctx.mode.id
+        )));
+    };
+    let frames = scoped_frames(ctx.project, &ctx.sprites);
+    let mut bytes = Vec::new();
+    let mut sizes = Vec::with_capacity(frames.len());
+    let mut first = None;
+    for f in &frames {
+        let layers = decompose_scoped(ctx, f)?;
+        for l in &layers {
+            bytes.extend(cpcplus::encode_sprite(&l.frame)?);
+        }
+        first.get_or_insert_with(|| {
+            layers
+                .iter()
+                .map(|l| (l.offset.x.max(0) as u32 * xm, l.offset.y.max(0) as u32))
+                .collect::<Vec<_>>()
+        });
+        sizes.push(layers.len() * cpcplus::SPRITE_BYTES);
+    }
+    let mut manifest = vec![tr!(
+        "Méta-sprites : chaque frame est découpée en tuiles 16×16 (tuiles vides omises) ; une tuile = 256 octets et un sprite de l'ASIC (16 au plus). La tuile r d'une frame va en &4000 + &100·(n + r) ; position du sprite n + r = position de l'objet + décalage ci-dessous (X en pixels du mode 2, Y en lignes) ; même registre d'agrandissement &{mag:02X} pour toutes les tuiles. Priorité : le sprite de plus petit numéro est devant."
+    )];
+    let mut offset = 0;
+    for (i, (f, n)) in frames.iter().zip(&sizes).enumerate() {
+        manifest.push(tr!(
+            "  frame #{i:<3} {:<32} décalage {offset:>6} (0x{offset:04X}), {n} octets ({} tuile(s))",
+            f.label(),
+            n / cpcplus::SPRITE_BYTES
+        ));
+        offset += n;
+    }
+    for &sref in &ctx.sprites {
+        let sprite = ctx.project.sprite(sref)?;
+        let stack = effective_stack(rule, sprite);
+        manifest.push(tr!(
+            "sprite « {} » ({}×{}) : {} tuile(s) = {} sprite(s) consécutifs de l'ASIC",
+            sprite.name,
+            sprite.size.width,
+            sprite.size.height,
+            stack.len(),
+            stack.len()
+        ));
+        for (r, (layer, (c, row))) in stack.layers.iter().zip(stack_tiles(&stack)).enumerate() {
+            manifest.push(tr!(
+                "  tuile {r} → sprite n+{r} : {} ; X + {} pixels du mode 2, Y + {} lignes",
+                layer_label(layer.kind, &layer.name),
+                16 * xm * u32::from(c),
+                16 * u32::from(row)
+            ));
+        }
+    }
+    manifest.push(tr!(
+        "Registre d'agrandissement : &{mag:02X} (X et Y codés sur 2 bits)."
+    ));
+    let asp = format!("{}.asp", ctx.base);
+    let mut files = vec![OutputFile {
+        name: asp.clone(),
+        bytes,
+    }];
+    if let Some(&sref) = ctx.sprites.first() {
+        let sprite = ctx.project.sprite(sref)?;
+        let cc = ColorContext::for_sprite(ctx.mode, ctx.project, sprite);
+        files.push(OutputFile {
+            name: format!("{}.pal", ctx.base),
+            bytes: cpcplus::encode_palette(&cc.codes),
+        });
+        manifest.extend(palette_lines(ctx, sref));
+    }
+    Ok(CpcTiles {
+        output: ExportOutput {
+            files,
+            manifest,
+            records: vec![(asp, offsets(sizes))],
+        },
+        first: first.unwrap_or_default(),
+    })
 }
 
 // ---------------------------------------------------------------------------
@@ -11084,6 +11415,276 @@ mod tests {
             assert_eq!(&nex[..4], b"Next", "en-tête NEX");
             std::fs::remove_dir_all(&dir).unwrap();
         }
+    }
+
+    /// Méta-sprite CPC Plus ou RP6502 (ADR-060) : un pixel dans chaque case
+    /// d'une grille de 2×2 tuiles (frame 0), frame 1 transparente ; la tuile
+    /// (1, 1) est omise de la pile si `omit` (son pixel est alors effacé).
+    fn meta_project(machine: &str, mode: &str, omit: bool) -> Project {
+        let (_, m) = find_mode(machine, mode).unwrap();
+        let rule = m.composition.unwrap();
+        let side = rule.tile_side().unwrap() as i32;
+        let size = sprite_core::Size::new(2 * side as u32, 2 * side as u32);
+        let mut p = Project::new("Démo", machine, mode, default_palette(m), size, 0).unwrap();
+        p.sheets[0].sprites[0].animations[0]
+            .duplicate_frame(0)
+            .unwrap();
+        let s = &mut p.sheets[0].sprites[0];
+        let mut stack = sprite_hardware::compose::tile_grid(rule, s.size);
+        if omit {
+            stack.layers.pop();
+        }
+        s.layers = Some(stack);
+        let f = &mut s.animations[0].frames[0];
+        f.pixels.set(Point::new(0, 0), 1);
+        f.pixels.set(Point::new(side + 1, 0), 1);
+        f.pixels.set(Point::new(2, side + 2), 1);
+        if !omit {
+            f.pixels.set(Point::new(side + 3, side + 3), 1);
+        }
+        p
+    }
+
+    #[test]
+    fn cpcplus_meta_sprite_reference_vectors() {
+        let p = meta_project("cpc-plus", "hw-composite-x2", false);
+        let files = run_export(&p, "cpcplus-asic", &ExportScope::Project).unwrap();
+        let asp = &files
+            .iter()
+            .find(|f| f.name.ends_with(".asp"))
+            .unwrap()
+            .bytes;
+        // 2 frames × 4 tuiles × 256 octets ; un pixel par octet, ligne de 16.
+        assert_eq!(asp.len(), 2 * 4 * 256);
+        assert_eq!((asp[0], asp[256 + 1], asp[512 + 2 * 16 + 2]), (1, 1, 1));
+        assert_eq!(asp[768 + 3 * 16 + 3], 1);
+        assert_eq!(asp.iter().filter(|&&b| b != 0).count(), 4);
+        let manifest = String::from_utf8_lossy(
+            &files
+                .iter()
+                .find(|f| f.name.ends_with(".txt"))
+                .unwrap()
+                .bytes,
+        )
+        .into_owned();
+        // ×2 : une colonne de tuiles = 32 pixels du mode 2.
+        assert!(
+            manifest.contains(
+                "tuile 1 → sprite n+1 : Tuile (1, 0) ; X + 32 pixels du mode 2, Y + 0 lignes"
+            ),
+            "{manifest}"
+        );
+        assert!(
+            manifest.contains(
+                "tuile 3 → sprite n+3 : Tuile (1, 1) ; X + 32 pixels du mode 2, Y + 16 lignes"
+            ),
+            "{manifest}"
+        );
+        assert!(manifest.contains("&09"));
+        // Tuile omise : 3 tuiles par frame.
+        let p = meta_project("cpc-plus", "hw-composite-x2", true);
+        let files = run_export(&p, "cpcplus-asic", &ExportScope::Project).unwrap();
+        assert_eq!(files[0].bytes.len(), 2 * 3 * 256);
+        // Un pixel dans la case omise : export refusé.
+        let mut p = meta_project("cpc-plus", "hw-composite-x2", true);
+        p.sheets[0].sprites[0].animations[0].frames[0]
+            .pixels
+            .set(Point::new(20, 20), 1);
+        for id in ["cpcplus-asic", "cpcplus-cpr"] {
+            assert!(
+                matches!(
+                    run_export(&p, id, &ExportScope::Project),
+                    Err(FormatError::NotCompliant { .. })
+                ),
+                "{id}"
+            );
+        }
+    }
+
+    #[test]
+    fn cpcplus_meta_sprite_cartridge_places_every_tile() {
+        let p = meta_project("cpc-plus", "hw-composite-x4", false);
+        let files = run_export(&p, "cpcplus-cpr", &ExportScope::Project).unwrap();
+        let asm = files.iter().find(|f| f.name == "exemple.asm").unwrap();
+        let text = String::from_utf8_lossy(&asm.bytes).into_owned();
+        // ×4 : objet de 128 pixels du mode 2 en (200, 80) ; tuile (1, 1) =
+        // sprite 3 en (264, 96).
+        assert!(text.contains("ld bc, 1024"), "{text}");
+        assert!(text.contains("INCBIN \"Demo.asp\", 0, 1024"), "{text}");
+        assert!(
+            text.contains("ld hl, 264\n        ld (0x6018), hl"),
+            "{text}"
+        );
+        assert!(
+            text.contains("ld hl, 96\n        ld (0x601A), hl"),
+            "{text}"
+        );
+        assert!(
+            text.contains("ld a, 0x0D\n        ld (0x601C), a"),
+            "{text}"
+        );
+        assert_eq!(cpcplus_meta_origin(&[(0, 0), (600, 0)], 4), (0, 80));
+        assert_eq!(cpcplus_meta_origin(&[(0, 0), (0, 160)], 1), (200, 24));
+        if std::process::Command::new("sjasmplus")
+            .arg("--version")
+            .output()
+            .is_err()
+        {
+            eprintln!("sjasmplus absent : assemblage non vérifié");
+            return;
+        }
+        for mode in ["hw-composite-x1", "hw-composite-x2", "hw-composite-x4"] {
+            let p = meta_project("cpc-plus", mode, true);
+            let files = run_export(&p, "cpcplus-cpr", &ExportScope::Project).unwrap();
+            let dir =
+                std::env::temp_dir().join(format!("ex-cpcmeta-{mode}-{}", std::process::id()));
+            write_outputs(&dir, &files).unwrap();
+            let r = std::process::Command::new("sjasmplus")
+                .args(["--nologo", "exemple.asm"])
+                .current_dir(&dir)
+                .output()
+                .unwrap();
+            assert!(
+                r.status.success(),
+                "{mode}: {}",
+                String::from_utf8_lossy(&r.stdout)
+            );
+            assert!(dir.join("exemple.cpr").exists(), "{mode}");
+            std::fs::remove_dir_all(&dir).unwrap();
+        }
+    }
+
+    #[test]
+    fn rp6502_meta_sprite_exports() {
+        // 4 bits par pixel : tuiles de 64×64 = 2048 octets par frame.
+        let p = meta_project("rp6502", "hw-composite-4bpp", false);
+        let files = run_export(&p, "rp6502-xram", &ExportScope::Project).unwrap();
+        let xram = &files[0].bytes;
+        let tile = 64 * 64 / 2;
+        // Tuile par tuile, frames consécutives : (0, 0) f0, (0, 0) f1, (1, 0) f0…
+        assert_eq!(xram[0], 0x10);
+        assert!(xram[tile..2 * tile].iter().all(|&b| b == 0));
+        assert_eq!(xram[2 * tile], 0x01);
+        assert_eq!(xram[4 * tile + 2 * 32 + 1], 0x10);
+        assert_eq!(xram[6 * tile + 3 * 32 + 1], 0x01);
+        // Puis la palette (16 mots).
+        assert_eq!(xram.len(), 8 * tile + 32);
+        let asm = run_export(&p, "rp6502-asm", &ExportScope::Project).unwrap();
+        let src = String::from_utf8_lossy(&asm[0].bytes).into_owned();
+        // 4 entrées de 10 octets, mode 5 personnalisé ; tuile (1, 0) en
+        // (8 + 64, 8), largeur/hauteur $FF (64×64), 4 bits ($02).
+        assert!(
+            src.contains("rb_params:\n        .byte $05,$38,$04,$0A,"),
+            "{src}"
+        );
+        let params = rp6502::example_params(
+            &rp6502::RbSetup {
+                mode: 5,
+                options: 0x38,
+                entry_size: 10,
+                table: 0,
+                delay: 1,
+            },
+            &[],
+        );
+        assert!(params.is_err());
+        let manifest =
+            String::from_utf8_lossy(&asm.iter().find(|f| f.name.ends_with(".txt")).unwrap().bytes)
+                .into_owned();
+        assert!(
+            manifest.contains("Tuile (1, 1) → entrée n+3 : 64×64, décalage (64, 64)"),
+            "{manifest}"
+        );
+        // Bord de l'image : 100×64 donne une tuile de 64 et une de 36.
+        let mut p = meta_project("rp6502", "hw-composite-4bpp", false);
+        let s = &mut p.sheets[0].sprites[0];
+        s.size = sprite_core::Size::new(100, 64);
+        for f in &mut s.animations[0].frames {
+            *f = sprite_core::tools::transform::resize_canvas(
+                f,
+                s.size,
+                sprite_core::tools::transform::Anchor::TopLeft,
+                Transparency::Index(0),
+            )
+            .unwrap();
+        }
+        s.layers = Some(sprite_hardware::compose::tile_grid(
+            find_mode("rp6502", "hw-composite-4bpp")
+                .unwrap()
+                .1
+                .composition
+                .unwrap(),
+            s.size,
+        ));
+        let files = run_export(&p, "rp6502-asm", &ExportScope::Project).unwrap();
+        let manifest = String::from_utf8_lossy(
+            &files
+                .iter()
+                .find(|f| f.name.ends_with(".txt"))
+                .unwrap()
+                .bytes,
+        )
+        .into_owned();
+        assert!(
+            manifest.contains("Tuile (1, 0) → entrée n+1 : 36×64, décalage (64, 0)"),
+            "{manifest}"
+        );
+        // BASIC : l'exemple déplace les 4 tuiles du premier objet.
+        let p = meta_project("rp6502", "hw-composite-4bpp", false);
+        let files = run_export(&p, "rp6502-basic", &ExportScope::Project).unwrap();
+        let text = String::from_utf8_lossy(&files[0].bytes).into_owned();
+        assert!(text.contains("READ U(I),O(I)"), "{text}");
+        assert!(text.contains(" DATA 0,0,64,0,0,64,64,64\n"), "{text}");
+        assert!(text.contains("X=R+U(N):Y=8+O(N)"), "{text}");
+        assert!(text.lines().all(|l| l.len() <= 100));
+        // Tuile omise et pixel dans sa case : refus.
+        let mut p = meta_project("rp6502", "hw-composite-4bpp", true);
+        p.sheets[0].sprites[0].animations[0].frames[0]
+            .pixels
+            .set(Point::new(100, 100), 1);
+        for id in ["rp6502-xram", "rp6502-asm", "rp6502-basic"] {
+            assert!(
+                matches!(
+                    run_export(&p, id, &ExportScope::Project),
+                    Err(FormatError::NotCompliant { .. })
+                ),
+                "{id}"
+            );
+        }
+        if std::process::Command::new("ca65")
+            .arg("--version")
+            .output()
+            .is_err()
+        {
+            eprintln!("ca65 absent : assemblage non vérifié");
+            return;
+        }
+        let p = meta_project("rp6502", "hw-composite-8bpp", true);
+        let files = run_export(&p, "rp6502-asm", &ExportScope::Project).unwrap();
+        let dir = std::env::temp_dir().join(format!("ex-rpmeta-{}", std::process::id()));
+        write_outputs(&dir, &files).unwrap();
+        for (tool, args) in [
+            (
+                "ca65",
+                vec!["--cpu", "65C02", "-o", "exemple.o", "exemple.s"],
+            ),
+            (
+                "ld65",
+                vec!["-C", "exemple.cfg", "-o", "exemple.bin", "exemple.o"],
+            ),
+        ] {
+            let r = std::process::Command::new(tool)
+                .args(&args)
+                .current_dir(&dir)
+                .output()
+                .unwrap();
+            assert!(
+                r.status.success(),
+                "{tool}: {}",
+                String::from_utf8_lossy(&r.stderr)
+            );
+        }
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     /// Attributs de la figure `next-relatifs` du manuel utilisateur (session

@@ -23,7 +23,22 @@
 //!   comme les palettes intégrées du micrologiciel (entrée 0, noir, sans
 //!   alpha) ;
 //! - aucun nombre fixe de sprites : la limite est un budget de cycles par
-//!   ligne, que seul le matériel applique (l'émulateur affiche tout).
+//!   ligne, que seul le matériel applique (l'émulateur affiche tout). La
+//!   documentation (`port.html`, *Sprite Limits*) le chiffre pour le
+//!   RP6502-FPGA seulement (1 600 horloges par ligne de signal, coûts par
+//!   sprite candidat, affiché, pixel et défaut de cache de palette) ; il
+//!   n'est pas modélisé.
+//!
+//! ## Méta-sprites (modes `hw-composite-1/2/4/8bpp`)
+//!
+//! ADR-060 ; règles dans `crate::compose` (`CompositionRule::Tiles`,
+//! `TileTarget::Rp6502`). Le mode 5 personnalisé limite un sprite à 64×64 ;
+//! un objet de 4×4 à 256×256 pixels (pas de 4) est découpé en tuiles de
+//! 64×64 au plus (dernière colonne et dernière ligne réduites au reste),
+//! chacune étant une entrée `mode5_csprite_t` du tableau (largeur, hauteur,
+//! profondeur propres), toutes avec la palette du sprite. Le mode 5
+//! standard n'est pas concerné (sprites jusqu'à 256 ou 512 pixels, taille
+//! commune au tableau), ni le mode 4 (carrés de 1 à 128).
 
 use crate::model::*;
 use sprite_core::{Size, Transparency};
@@ -221,6 +236,44 @@ const fn mode5c(
     }
 }
 
+/// Taille des méta-sprites : de 4×4 à 256×256 par pas de 4 (tuiles de 64×64
+/// au plus, celles du bord réduites à un multiple de 4).
+const COMPOSITE_SIZE: SizeRule = SizeRule::Grid {
+    step: 4,
+    min: 4,
+    max: 256,
+};
+
+const LIMITS_COMPOSITE: HardwareLimits = HardwareLimits {
+    notes: ts!(
+        "Une entrée du tableau (mode 5 personnalisé, 10 octets) par tuile de 64×64 au plus ; aucun nombre fixe de sprites ; budget de cycles par ligne (port.html, chiffré pour le RP6502-FPGA seulement) non modélisé et non appliqué par l'émulateur ; le sprite suivant du tableau est devant."
+    ),
+    ..LIMITS_FREE
+};
+
+/// Méta-sprite du mode 5 personnalisé pour `bpp` bits par pixel.
+const fn composite(
+    id: &'static str,
+    name: &'static str,
+    bpp: u8,
+    palette: &'static [u32],
+) -> ModeProfile {
+    let base = mode5c(id, name, bpp as u32, palette);
+    ModeProfile {
+        size_rule: COMPOSITE_SIZE,
+        default_size: Size::new(128, 64),
+        grid: Size::new(64, 64),
+        limits: Some(LIMITS_COMPOSITE),
+        notes: ts!(
+            "Méta-sprite du mode 5 personnalisé : image de 4×4 à 256×256 (pas de 4) découpée en tuiles de 64×64 au plus (bord droit et bas réduits au reste), une entrée du tableau des sprites par tuile, palette du sprite commune aux tuiles, entrée 0 exportée transparente."
+        ),
+        composition: Some(CompositionRule::Tiles {
+            target: TileTarget::Rp6502 { bpp },
+        }),
+        ..base
+    }
+}
+
 /// Modes du Picocomputer 6502.
 pub const MODES: &[ModeProfile] = &[
     mode5(
@@ -301,6 +354,30 @@ pub const MODES: &[ModeProfile] = &[
         references: &["rp6502-vga"],
         composition: None,
     },
+    composite(
+        "hw-composite-8bpp",
+        ts!("Mode 5 personnalisé, méta-sprite 256 couleurs (tuiles de 64×64 au plus)"),
+        8,
+        &ANSI256,
+    ),
+    composite(
+        "hw-composite-4bpp",
+        ts!("Mode 5 personnalisé, méta-sprite 16 couleurs (tuiles de 64×64 au plus)"),
+        4,
+        ANSI16_CODES,
+    ),
+    composite(
+        "hw-composite-2bpp",
+        ts!("Mode 5 personnalisé, méta-sprite 4 couleurs (tuiles de 64×64 au plus)"),
+        2,
+        ANSI4_CODES,
+    ),
+    composite(
+        "hw-composite-1bpp",
+        ts!("Mode 5 personnalisé, méta-sprite 2 couleurs (tuiles de 64×64 au plus)"),
+        1,
+        &COLOR2,
+    ),
 ];
 
 /// Les 16 premières entrées de la palette intégrée (mode 5, 4 bits).
@@ -335,16 +412,23 @@ pub fn vga_color(code: u32, opaque: bool) -> u16 {
 }
 
 /// Profondeur (bits par pixel) d'un mode du RP6502, `None` hors de ses
-/// modes ; 16 pour le mode 4.
+/// modes ; 16 pour le mode 4. Les méta-sprites (`hw-composite-*`) ont la
+/// profondeur de leurs tuiles.
 pub fn bits_per_pixel(mode_id: &str) -> Option<u32> {
     match mode_id {
-        "hw-m5-8bpp" | "hw-m5c-8bpp" => Some(8),
-        "hw-m5-4bpp" | "hw-m5c-4bpp" => Some(4),
-        "hw-m5-2bpp" | "hw-m5c-2bpp" => Some(2),
-        "hw-m5-1bpp" | "hw-m5c-1bpp" => Some(1),
+        "hw-m5-8bpp" | "hw-m5c-8bpp" | "hw-composite-8bpp" => Some(8),
+        "hw-m5-4bpp" | "hw-m5c-4bpp" | "hw-composite-4bpp" => Some(4),
+        "hw-m5-2bpp" | "hw-m5c-2bpp" | "hw-composite-2bpp" => Some(2),
+        "hw-m5-1bpp" | "hw-m5c-1bpp" | "hw-composite-1bpp" => Some(1),
         "hw-m4-16bpp" => Some(16),
         _ => None,
     }
+}
+
+/// Vrai pour les modes de méta-sprites (`hw-composite-1/2/4/8bpp`), dont
+/// chaque tuile est un sprite du mode 5 personnalisé.
+pub fn is_composite_mode(mode_id: &str) -> bool {
+    mode_id.starts_with("hw-composite-")
 }
 
 #[cfg(test)]
@@ -386,5 +470,17 @@ mod tests {
         assert!(m("hw-m4-16bpp").size_rule.accepts(Size::new(1, 1)));
         assert!(!m("hw-m4-16bpp").size_rule.accepts(Size::new(256, 256)));
         assert_eq!(bits_per_pixel("hw-m5c-2bpp"), Some(2));
+        assert_eq!(bits_per_pixel("hw-composite-4bpp"), Some(4));
+        let c = m("hw-composite-8bpp");
+        assert!(c.size_rule.accepts(Size::new(256, 132)));
+        assert!(!c.size_rule.accepts(Size::new(260, 16)));
+        assert_eq!(
+            c.composition,
+            Some(CompositionRule::Tiles {
+                target: TileTarget::Rp6502 { bpp: 8 }
+            })
+        );
+        assert!(is_composite_mode(c.id));
+        assert!(!is_composite_mode("hw-m5c-8bpp"));
     }
 }

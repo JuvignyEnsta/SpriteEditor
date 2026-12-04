@@ -28,6 +28,12 @@
 //! (256 entrées) ; en 4 bits, l'offset de palette de chaque tuile fixe la
 //! tranche de 16 entrées que ses pixels peuvent employer.
 //!
+//! Le CPC Plus (ASIC) et le Picocomputer 6502 (mode 5 personnalisé du VGA)
+//! découpent de même l'image en tuiles juxtaposées (méta-sprite, ADR-060) :
+//! [`LayerKind::Tile`] désigne une tuile par sa case, sans index ni attribut
+//! propre (16×16 pixels sur le CPC Plus, 64×64 au plus sur le RP6502 ; la
+//! géométrie est celle de la règle du mode, crate `sprite-hardware`).
+//!
 //! Le V9938 fait exception à « un index = une couche » : la couleur d'un plan
 //! est choisie **par ligne** (table de couleurs du mode 2) et la combinaison OU
 //! fabrique une couleur à partir de plusieurs plans. L'image composée y est
@@ -126,6 +132,19 @@ pub enum LayerKind {
         /// Offset de palette absolu de la tuile (bit PR à 0) ; 0 en 8 bits.
         palette_offset: u8,
     },
+    /// Tuile d'un **méta-sprite** juxtaposé (CPC Plus, Picocomputer 6502,
+    /// ADR-060), à la colonne `col` et à la ligne `row` de la grille des
+    /// tuiles de l'image. Chaque tuile est un sprite matériel ordinaire, placé
+    /// à la position de l'objet plus celle de sa case ; elle n'a ni index ni
+    /// couleur propre (palette commune du CPC Plus, palette du sprite sur le
+    /// RP6502). Le côté des tuiles est fixé par la règle du mode
+    /// (`sprite_hardware::model::CompositionRule::Tiles`).
+    Tile {
+        /// Colonne de la tuile (0 = gauche).
+        col: u8,
+        /// Ligne de la tuile (0 = haut).
+        row: u8,
+    },
 }
 
 /// Technique de combinaison d'un plan du V9938 (sprite mode 2), commune à
@@ -187,13 +206,14 @@ impl LayerKind {
             LayerKind::TmsPlane { slot } => vec![Px::from(slot)],
             LayerKind::V9938Plane { .. }
             | LayerKind::NextAnchor { .. }
-            | LayerKind::NextRelative { .. } => Vec::new(),
+            | LayerKind::NextRelative { .. }
+            | LayerKind::Tile { .. } => Vec::new(),
         }
     }
 
     /// Vrai si l'index `px` appartient à la couche (toujours faux pour un
-    /// plan du V9938 et une tuile du Spectrum Next, voir
-    /// [`LayerKind::V9938Plane`] et [`LayerKind::NextAnchor`]).
+    /// plan du V9938 et pour une tuile, voir [`LayerKind::V9938Plane`],
+    /// [`LayerKind::NextAnchor`] et [`LayerKind::Tile`]).
     pub fn owns(self, px: Px) -> bool {
         match self {
             LayerKind::C64Multicolor => (1..=3).contains(&px),
@@ -201,7 +221,8 @@ impl LayerKind {
             LayerKind::TmsPlane { slot } => px == Px::from(slot),
             LayerKind::V9938Plane { .. }
             | LayerKind::NextAnchor { .. }
-            | LayerKind::NextRelative { .. } => false,
+            | LayerKind::NextRelative { .. }
+            | LayerKind::Tile { .. } => false,
         }
     }
 
@@ -228,6 +249,23 @@ impl LayerKind {
                 palette_offset,
             } => Some((col, row, palette_offset)),
             _ => None,
+        }
+    }
+
+    /// Case `(colonne, ligne)` d'une couche qui est une tuile (Spectrum Next
+    /// ou méta-sprite juxtaposé) ; `None` pour les couches superposées.
+    ///
+    /// ```
+    /// use sprite_core::layers::LayerKind;
+    /// assert_eq!(LayerKind::Tile { col: 2, row: 1 }.tile(), Some((2, 1)));
+    /// let r = LayerKind::NextRelative { col: 1, row: 0, palette_offset: 4 };
+    /// assert_eq!(r.tile(), Some((1, 0)));
+    /// assert_eq!(LayerKind::TmsPlane { slot: 1 }.tile(), None);
+    /// ```
+    pub fn tile(self) -> Option<(u8, u8)> {
+        match self {
+            LayerKind::Tile { col, row } => Some((col, row)),
+            other => other.next_tile().map(|(col, row, _)| (col, row)),
         }
     }
 }
@@ -453,6 +491,24 @@ mod tests {
         assert!(many.check().is_ok());
         let more = LayerStack::new((0..129).map(|_| LayerKind::C64Multicolor));
         assert!(more.check().is_err());
+    }
+
+    #[test]
+    fn generic_tiles_own_no_index_and_serialize_their_position() {
+        let s = LayerStack::new([
+            LayerKind::Tile { col: 0, row: 0 },
+            LayerKind::Tile { col: 1, row: 0 },
+        ]);
+        assert!(s.check().is_ok());
+        assert_eq!(s.layer_of(0), None);
+        assert_eq!(s.layer_of(1), None);
+        assert!(LayerKind::Tile { col: 3, row: 2 }.indices().is_empty());
+        assert_eq!(LayerKind::Tile { col: 3, row: 2 }.next_tile(), None);
+        // Variante ajoutée à la fin : les piles déjà écrites en version 4 se
+        // relisent à l'identique.
+        let json = serde_json::to_string(&s).unwrap();
+        assert!(json.contains(r#"{"Tile":{"col":1,"row":0}}"#), "{json}");
+        assert_eq!(serde_json::from_str::<LayerStack>(&json).unwrap(), s);
     }
 
     #[test]

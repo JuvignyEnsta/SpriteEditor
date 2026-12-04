@@ -97,6 +97,22 @@
 //! tuiles ; en 4 bits, les couleurs sont réduites à la tranche 0 et toutes
 //! les tuiles ont l'offset 0 (signalé ; « Déduire les offsets » et le
 //! dialogue « Couches… » permettent ensuite d'employer d'autres tranches).
+//!
+//! ## Méta-sprites du CPC Plus et du RP6502 (ADR-060)
+//!
+//! Entre les sprites simples et les méta-sprites de même réglage
+//! (`hw-sprite-xN` ↔ `hw-composite-xN` du CPC Plus ; `hw-m5c-Nbpp` ou
+//! `hw-m5-Nbpp` ↔ `hw-composite-Nbpp` du RP6502), les index et la palette
+//! sont les mêmes :
+//!
+//! - simple → méta-sprite : sans perte si la taille de chaque sprite est
+//!   admise par le mode cible (toujours sur le CPC Plus ; jusqu'à 256 sur le
+//!   RP6502) ; le sprite devient la grille complète de ses tuiles (`layers`
+//!   absent) ;
+//! - méta-sprite → simple : sans perte si chaque sprite a une taille admise
+//!   par le mode cible (16×16 sur le CPC Plus, 4 à 64 par pas de 4 en mode 5
+//!   personnalisé…) et qu'aucun pixel ne tombe dans une tuile omise ; sinon
+//!   conversion générique (rognage signalé).
 
 use crate::catalog::find_mode;
 use crate::context::ColorContext;
@@ -246,6 +262,9 @@ pub fn convert_project(
         return Ok(done);
     }
     if let Some(done) = convert_next_layers(src, src_mode, dst_machine.id, dst_mode)? {
+        return Ok(done);
+    }
+    if let Some(done) = convert_tile_layers(src, src_mode, dst_machine.id, dst_mode) {
         return Ok(done);
     }
     let mut losses = Vec::new();
@@ -715,7 +734,8 @@ fn effective_slots(rule: crate::model::CompositionRule, sprite: &sprite_core::Sp
             | sprite_core::LayerKind::TmsPlane { .. }
             | sprite_core::LayerKind::V9938Plane { .. }
             | sprite_core::LayerKind::NextAnchor { .. }
-            | sprite_core::LayerKind::NextRelative { .. } => None,
+            | sprite_core::LayerKind::NextRelative { .. }
+            | sprite_core::LayerKind::Tile { .. } => None,
         })
         .collect()
 }
@@ -1076,6 +1096,73 @@ fn convert_next_layers(
         losses,
         report,
     }))
+}
+
+/// Conversions entre sprites simples et méta-sprites du CPC Plus et du
+/// RP6502 (voir la documentation du module) ; `None` pour les autres
+/// conversions ou quand la conversion n'est pas sans perte (la conversion
+/// générique s'applique alors).
+fn convert_tile_layers(
+    src: &Project,
+    src_mode: &'static ModeProfile,
+    machine: &str,
+    dst_mode: &'static ModeProfile,
+) -> Option<Conversion> {
+    use crate::model::CompositionRule;
+    if src.machine != machine || src_mode.id == dst_mode.id {
+        return None;
+    }
+    // Mode simple équivalent d'un mode de méta-sprites.
+    let simple_of = |m: &ModeProfile| match m.composition {
+        Some(CompositionRule::Tiles { target }) => Some(target.simple_mode().1),
+        _ => None,
+    };
+    let rp6502_standard = |m: &ModeProfile, composite: &ModeProfile| {
+        machine == "rp6502"
+            && crate::profiles::rp6502::bits_per_pixel(m.id)
+                == crate::profiles::rp6502::bits_per_pixel(composite.id)
+    };
+    let (to_tiles, rule) = match (simple_of(src_mode), simple_of(dst_mode)) {
+        (None, Some(simple)) if simple == src_mode.id || rp6502_standard(src_mode, dst_mode) => {
+            (true, dst_mode.composition?)
+        }
+        (Some(simple), None) if simple == dst_mode.id || rp6502_standard(dst_mode, src_mode) => {
+            (false, src_mode.composition?)
+        }
+        _ => return None,
+    };
+    let lossless = src.sprites().all(|(_, sprite)| {
+        dst_mode.size_rule.accepts(sprite.size)
+            && (to_tiles || {
+                let stack = crate::compose::effective_stack(rule, sprite);
+                sprite.animations.iter().flat_map(|a| &a.frames).all(|f| {
+                    crate::compose::decompose_frame(rule, &stack, f)
+                        .issues
+                        .is_empty()
+                })
+            })
+    });
+    if !lossless {
+        return None;
+    }
+    let mut out = src.clone();
+    out.mode = dst_mode.id.to_owned();
+    for sprite in out.sheets.iter_mut().flat_map(|s| &mut s.sprites) {
+        sprite.layers = None;
+    }
+    let losses = vec![if to_tiles {
+        t("conversion sans perte : chaque sprite devient la grille complète de ses tuiles")
+            .to_owned()
+    } else {
+        t("conversion sans perte : mêmes index, mêmes couleurs, tailles admises par le mode simple")
+            .to_owned()
+    }];
+    let report = validate_project(&out);
+    Some(Conversion {
+        project: out,
+        losses,
+        report,
+    })
 }
 
 fn build_palette(
@@ -2131,6 +2218,104 @@ mod tests {
                 ConversionOptions::default()
             )
             .is_err()
+        );
+    }
+
+    /// Méta-sprites du CPC Plus et du RP6502 (ADR-060) : simple → méta-sprite
+    /// sans perte ; retour sans perte pour un sprite de la taille du mode
+    /// simple, conversion générique (rognage signalé) sinon.
+    #[test]
+    fn meta_sprite_conversions_between_simple_and_tiled_modes() {
+        use sprite_core::Point;
+        let (_, simple) = find_mode("cpc-plus", "hw-sprite-x2").unwrap();
+        let mut p = Project::new(
+            "p",
+            "cpc-plus",
+            simple.id,
+            default_palette(simple),
+            Size::new(16, 16),
+            0,
+        )
+        .unwrap();
+        p.sheets[0].sprites[0].animations[0].frames[0]
+            .pixels
+            .set(Point::new(3, 4), 9);
+        let c = convert_project(
+            &p,
+            "cpc-plus",
+            "hw-composite-x2",
+            ConversionOptions::default(),
+        )
+        .unwrap();
+        assert_eq!(c.project.mode, "hw-composite-x2");
+        assert_eq!(c.project.sheets[0].sprites[0], p.sheets[0].sprites[0]);
+        assert!(
+            c.losses[0].starts_with("conversion sans perte"),
+            "{:?}",
+            c.losses
+        );
+        assert!(!c.report.has_errors(), "{:?}", c.report);
+        let back = convert_project(
+            &c.project,
+            "cpc-plus",
+            "hw-sprite-x2",
+            ConversionOptions::default(),
+        )
+        .unwrap();
+        assert_eq!(back.project.sheets[0].sprites[0], p.sheets[0].sprites[0]);
+        // Méta-sprite 32×16 → sprite 16×16 : conversion générique (rognage).
+        let mut big = c.project.clone();
+        big.sheets[0].sprites[0] = sprite_core::Sprite::new("g", Size::new(32, 16), 0).unwrap();
+        big.assign_ids();
+        let crop = convert_project(
+            &big,
+            "cpc-plus",
+            "hw-sprite-x2",
+            ConversionOptions::default(),
+        )
+        .unwrap();
+        assert_eq!(crop.project.sheets[0].sprites[0].size, Size::new(16, 16));
+        assert!(
+            crop.losses.iter().any(|l| l.contains("rognage")),
+            "{:?}",
+            crop.losses
+        );
+        // RP6502 : mode 5 standard 4 bits → méta-sprite 4 bits, sans perte.
+        let (_, m5) = find_mode("rp6502", "hw-m5-4bpp").unwrap();
+        let q = Project::new(
+            "q",
+            "rp6502",
+            m5.id,
+            default_palette(m5),
+            Size::new(128, 128),
+            0,
+        )
+        .unwrap();
+        let c = convert_project(
+            &q,
+            "rp6502",
+            "hw-composite-4bpp",
+            ConversionOptions::default(),
+        )
+        .unwrap();
+        assert!(
+            c.losses[0].starts_with("conversion sans perte"),
+            "{:?}",
+            c.losses
+        );
+        assert_eq!(c.project.sheets[0].sprites[0].size, Size::new(128, 128));
+        // Profondeur différente : conversion générique.
+        let g = convert_project(
+            &q,
+            "rp6502",
+            "hw-composite-8bpp",
+            ConversionOptions::default(),
+        )
+        .unwrap();
+        assert!(
+            !g.losses
+                .iter()
+                .any(|l| l.starts_with("conversion sans perte : chaque"))
         );
     }
 }

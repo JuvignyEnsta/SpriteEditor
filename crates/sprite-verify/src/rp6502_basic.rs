@@ -35,7 +35,7 @@ const CASES: [Case; 4] = [
 ];
 
 /// Interpréteur : variable `RP6502_BASIC`, sinon à côté de l'émulateur.
-fn basic_rom(emu: &Path) -> Result<PathBuf, String> {
+pub(crate) fn basic_rom(emu: &Path) -> Result<PathBuf, String> {
     if let Ok(p) = std::env::var("RP6502_BASIC") {
         return Ok(PathBuf::from(p));
     }
@@ -47,7 +47,7 @@ fn basic_rom(emu: &Path) -> Result<PathBuf, String> {
 
 /// Lance le BASIC, `RUN ":nom"`, attend `wait_for` et capture le canevas ;
 /// rend la sortie de la console.
-fn run_program(
+pub(crate) fn run_program(
     emu: &Path,
     basic: &Path,
     bas: &Path,

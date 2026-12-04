@@ -1650,3 +1650,36 @@ msgstr "Otros tramos (ninguna tesela con este offset)"
 
 msgid "Montre ce que le circuit des sprites du Next affichera (tuiles omises transparentes, tranche de palette de chaque tuile en 4 bits) ; un pixel surligné en magenta ne peut pas être représenté (voir les diagnostics)."
 msgstr "Muestra lo que mostrará el circuito de sprites del Next (teselas omitidas transparentes, tramo de paleta de cada tesela en 4 bits); un píxel resaltado en magenta no se puede representar (ver los diagnósticos)."
+
+msgid "{k} tuile(s) = {k} entrée(s) du tableau des sprites (aucun nombre fixe de sprites) ; {widest} tuile(s) sur la rangée la plus large (budget de cycles par ligne du VGA non modélisé)"
+msgstr "{k} tesela(s) = {k} entrada(s) de la tabla de sprites (sin número fijo de sprites); {widest} tesela(s) en la fila más ancha (presupuesto de ciclos por línea del VGA no modelado)"
+
+msgid "{k} tuile(s) = {k} sprite(s) de l'ASIC sur {max}, soit {} objet(s) de ce type au plus ; {widest} tuile(s) sur la rangée la plus large (aucune limite par ligne documentée)"
+msgstr "{k} tesela(s) = {k} de los {max} sprites del ASIC, es decir {} objeto(s) de este tipo como máximo; {widest} tesela(s) en la fila más ancha (ningún límite por línea documentado)"
+
+msgid "Tuile ({}, {}) : X + {} pixels du mode 2, Y + {} lignes"
+msgstr "Tesela ({}, {}): X + {} píxeles del modo 2, Y + {} líneas"
+
+msgid "Tuile ({}, {}) : position + ({x}, {y})"
+msgstr "Tesela ({}, {}): posición + ({x}, {y})"
+
+msgid "{lost} pixel(s) tombent dans des cases sans tuile et ne seront pas affichés : la validation les signalera (réparation assistée possible)."
+msgstr "{lost} píxel(es) caen en casillas sin tesela y no se mostrarán: la validación los señalará (reparación asistida posible)."
+
+msgid "L'image est découpée en tuiles 16×16 : chaque tuile est un sprite de l'ASIC (16 au plus), placé à la position de l'objet plus celle de sa case, avec le même agrandissement et la palette commune des sprites. Une case sans tuile n'est pas affichée."
+msgstr "La imagen se divide en teselas de 16×16: cada tesela es un sprite del ASIC (16 como máximo), colocado en la posición del objeto más la de su casilla, con la misma ampliación y la paleta común de los sprites. Una casilla sin tesela no se muestra."
+
+msgid "L'image est découpée en tuiles de 64×64 au plus (bord droit et bas réduits au reste) : chaque tuile est une entrée du tableau des sprites du mode 5 personnalisé, placée à la position de l'objet plus celle de sa case, avec la palette du sprite. Une case sans tuile n'est pas affichée."
+msgstr "La imagen se divide en teselas de 64×64 como máximo (bordes derecho e inferior reducidos al resto): cada tesela es una entrada de la tabla de sprites del modo 5 personalizado, colocada en la posición del objeto más la de su casilla, con la paleta del sprite. Una casilla sin tesela no se muestra."
+
+msgid "Une tuile par case de l'image, ligne par ligne à partir du coin supérieur gauche"
+msgstr "Una tesela por casilla de la imagen, fila a fila desde la esquina superior izquierda"
+
+msgid "Placer avant (numéro de sprite plus petit)"
+msgstr "Poner delante (número de sprite menor)"
+
+msgid "aucune tuile : ajouter au moins une tuile (carte des cases)"
+msgstr "ninguna tesela: añadir al menos una tesela (mapa de casillas)"
+
+msgid "Montre ce que les sprites matériels afficheront (tuiles omises transparentes) ; un pixel surligné en magenta ne peut pas être représenté (voir les diagnostics)."
+msgstr "Muestra lo que mostrarán los sprites de hardware (teselas omitidas transparentes); un píxel resaltado en magenta no se puede representar (ver los diagnósticos)."
