@@ -20,6 +20,7 @@ use crate::profiles::spectrum;
 use sprite_core::{
     Frame, HwColor, Palette, Point, Project, Px, Rect, Rgba8, Size, SpriteRef, Transparency,
 };
+use sprite_i18n::{t, tr};
 use std::collections::BTreeMap;
 use std::fmt;
 
@@ -35,12 +36,12 @@ pub enum Severity {
 }
 
 impl Severity {
-    /// Libellé français.
+    /// Libellé, traduit dans la langue courante.
     pub fn label(self) -> &'static str {
         match self {
-            Severity::Info => "info",
-            Severity::Warning => "avertissement",
-            Severity::Error => "erreur",
+            Severity::Info => t("info"),
+            Severity::Warning => t("avertissement"),
+            Severity::Error => t("erreur"),
         }
     }
 }
@@ -71,34 +72,34 @@ impl Location {
     pub fn describe(&self, project: Option<&Project>) -> String {
         let mut parts = Vec::new();
         if let Some(sc) = self.scene {
-            let name = project
-                .and_then(|p| p.scenes.get(sc))
-                .map_or_else(|| format!("#{}", sc + 1), |s| format!("« {} »", s.name));
-            parts.push(format!("scène {name}"));
+            parts.push(match project.and_then(|p| p.scenes.get(sc)) {
+                Some(s) => tr!("scène « {} »", s.name),
+                None => tr!("scène #{}", sc + 1),
+            });
             if let Some(pl) = self.placement {
-                parts.push(format!("placement {}", pl + 1));
+                parts.push(tr!("placement {}", pl + 1));
             }
         }
         if let Some(s) = self.sprite {
-            let name = project
-                .and_then(|p| p.sprite(s).ok())
-                .map_or_else(|| format!("#{}", s.sprite), |sp| format!("« {} »", sp.name));
-            parts.push(format!("sprite {name}"));
+            parts.push(match project.and_then(|p| p.sprite(s).ok()) {
+                Some(sp) => tr!("sprite « {} »", sp.name),
+                None => tr!("sprite #{}", s.sprite),
+            });
             if let Some(a) = self.anim {
-                let an = project
-                    .and_then(|p| p.animation(s.anim(a)).ok())
-                    .map_or_else(|| format!("#{a}"), |an| format!("« {} »", an.name));
-                parts.push(format!("animation {an}"));
+                parts.push(match project.and_then(|p| p.animation(s.anim(a)).ok()) {
+                    Some(an) => tr!("animation « {} »", an.name),
+                    None => tr!("animation #{a}"),
+                });
             }
         }
         if let Some(f) = self.frame {
-            parts.push(format!("frame {}", f + 1));
+            parts.push(tr!("frame {}", f + 1));
         }
         if let Some(r) = self.region {
             if r.width == 1 && r.height == 1 {
-                parts.push(format!("pixel ({}, {})", r.x, r.y));
+                parts.push(tr!("pixel ({}, {})", r.x, r.y));
             } else {
-                parts.push(format!(
+                parts.push(tr!(
                     "zone ({}, {})–({}, {})",
                     r.x,
                     r.y,
@@ -108,10 +109,10 @@ impl Location {
             }
         }
         if let Some(p) = self.palette {
-            parts.push(format!("palette {}", p + 1));
+            parts.push(tr!("palette {}", p + 1));
         }
         if let Some(e) = self.palette_entry {
-            parts.push(format!("entrée {e}"));
+            parts.push(tr!("entrée {e}"));
         }
         parts.join(", ")
     }
@@ -124,7 +125,7 @@ pub struct Diagnostic {
     pub severity: Severity,
     /// Code stable (ex. `"spectrum.attr.colors"`).
     pub code: &'static str,
-    /// Message français.
+    /// Message, dans la langue courante au moment du diagnostic.
     pub message: String,
     /// Suggestion de réparation.
     pub suggestion: Option<String>,
@@ -262,11 +263,14 @@ pub fn validate_project(project: &Project) -> Report {
         out.push(diag(
             Severity::Error,
             "project.unknown-mode",
-            format!(
+            tr!(
                 "machine/mode inconnus : {}/{}",
-                project.machine, project.mode
+                project.machine,
+                project.mode
             ),
-            Some("choisir un mode du catalogue (commande « profiles » de la CLI)"),
+            Some(t(
+                "choisir un mode du catalogue (commande « profiles » de la CLI)",
+            )),
             Location::default(),
         ));
         return Report { diagnostics: out };
@@ -275,10 +279,10 @@ pub fn validate_project(project: &Project) -> Report {
         out.push(diag(
             Severity::Error,
             "project.mode-not-editable",
-            format!(
+            tr!(
                 "le mode {} / {} est au statut « {} »",
-                machine.name,
-                mode.name,
+                t(machine.name),
+                t(mode.name),
                 mode.support.label()
             ),
             None,
@@ -300,11 +304,10 @@ pub fn validate_project(project: &Project) -> Report {
             out.push(diag(
                 Severity::Warning,
                 "project.multiple-palettes",
-                format!(
-                    "{} palettes logiques utilisées alors que le circuit vidéo n'a qu'un jeu de registres de couleur",
+                tr!("{} palettes logiques utilisées alors que le circuit vidéo n'a qu'un jeu de registres de couleur",
                     used.len()
                 ),
-                Some("utiliser une seule palette ; les exports n'écrivent que celle du premier sprite"),
+                Some(t("utiliser une seule palette ; les exports n'écrivent que celle du premier sprite")),
                 Location::default(),
             ));
         }
@@ -320,11 +323,10 @@ pub fn validate_project(project: &Project) -> Report {
             out.push(diag(
                     Severity::Error,
                     "project.uniform-size",
-                    format!(
-                        "tous les sprites doivent avoir la même taille sur ce matériel (réglage global) ; le premier mesure {}×{}",
+                    tr!("tous les sprites doivent avoir la même taille sur ce matériel (réglage global) ; le premier mesure {}×{}",
                         first.width, first.height
                     ),
-                    Some("redimensionner les sprites à une taille commune"),
+                    Some(t("redimensionner les sprites à une taille commune")),
                     Location::default(),
                 ));
         }
@@ -354,12 +356,14 @@ pub fn validate_palette(mode: &ModeProfile, palette: &Palette, index: usize) -> 
         out.push(diag(
             Severity::Error,
             "palette.too-many",
-            format!(
+            tr!(
                 "{} entrées pour {} couleurs simultanées au maximum",
                 palette.len(),
                 max_entries
             ),
-            Some("supprimer des entrées ou convertir les pixels (mode assisté)"),
+            Some(t(
+                "supprimer des entrées ou convertir les pixels (mode assisté)",
+            )),
             loc,
         ));
     }
@@ -368,8 +372,8 @@ pub fn validate_palette(mode: &ModeProfile, palette: &Palette, index: usize) -> 
             out.push(diag(
                 Severity::Error,
                 "palette.not-physical",
-                format!("le code couleur {} n'existe pas sur cette machine", c.0),
-                Some("choisir une couleur de la palette physique"),
+                tr!("le code couleur {} n'existe pas sur cette machine", c.0),
+                Some(t("choisir une couleur de la palette physique")),
                 Location {
                     palette_entry: Some(e),
                     ..loc
@@ -384,8 +388,8 @@ pub fn validate_palette(mode: &ModeProfile, palette: &Palette, index: usize) -> 
                 out.push(diag(
                     Severity::Error,
                     "palette.fixed",
-                    "la palette de ce mode est imposée par le matériel et a été modifiée",
-                    Some("rétablir la palette par défaut du mode"),
+                    t("la palette de ce mode est imposée par le matériel et a été modifiée"),
+                    Some(t("rétablir la palette par défaut du mode")),
                     loc,
                 ));
             }
@@ -400,8 +404,8 @@ pub fn validate_palette(mode: &ModeProfile, palette: &Palette, index: usize) -> 
                     out.push(diag(
                         Severity::Warning,
                         "palette.invisible-colour",
-                        format!("l'entrée {e} utilise la couleur « transparent » du circuit : ces pixels seront invisibles"),
-                        Some("choisir une couleur visible (1–15)"),
+                        tr!("l'entrée {e} utilise la couleur « transparent » du circuit : ces pixels seront invisibles"),
+                        Some(t("choisir une couleur visible (1–15)")),
                         Location {
                             palette_entry: Some(e),
                             ..loc
@@ -413,7 +417,7 @@ pub fn validate_palette(mode: &ModeProfile, palette: &Palette, index: usize) -> 
                 out.push(diag(
                     Severity::Error,
                     "palette.roles",
-                    format!(
+                    tr!(
                         "ce mode attend exactement {} entrées ({})",
                         roles.len(),
                         roles
@@ -422,7 +426,7 @@ pub fn validate_palette(mode: &ModeProfile, palette: &Palette, index: usize) -> 
                             .collect::<Vec<_>>()
                             .join(", ")
                     ),
-                    Some("rétablir la palette par défaut du mode"),
+                    Some(t("rétablir la palette par défaut du mode")),
                     loc,
                 ));
             }
@@ -431,18 +435,18 @@ pub fn validate_palette(mode: &ModeProfile, palette: &Palette, index: usize) -> 
             let codes: Vec<u32> = palette.entries.iter().map(|c| c.0).collect();
             if codes.len() > 8 && crate::profiles::enterprise::fixbias(&codes).is_none() {
                 let message = if codes.len() < 16 {
-                    format!(
+                    tr!(
                         "{} entrées : au-delà de 8, les entrées 8 à 15 doivent toutes exister et former un bloc FIXBIAS (8 couleurs consécutives, 8 × FIXBIAS à 8 × FIXBIAS + 7 en octets de couleur, communes à tout l'écran)",
                         codes.len()
                     )
                 } else {
-                    "les entrées 8 à 15 ne forment pas un bloc FIXBIAS : en 16 couleurs, Nick les prend dans 8 couleurs consécutives (8 × FIXBIAS à 8 × FIXBIAS + 7, octets de couleur), communes à tout l'écran".to_owned()
+                    t("les entrées 8 à 15 ne forment pas un bloc FIXBIAS : en 16 couleurs, Nick les prend dans 8 couleurs consécutives (8 × FIXBIAS à 8 × FIXBIAS + 7, octets de couleur), communes à tout l'écran").to_owned()
                 };
                 out.push(diag(
                     Severity::Error,
                     "palette.fixbias",
                     message,
-                    Some("choisir pour l'entrée 8 la couleur de base du bloc, puis ses 7 variantes (bits de poids fort de R, V, B), ou rétablir la palette par défaut"),
+                    Some(t("choisir pour l'entrée 8 la couleur de base du bloc, puis ses 7 variantes (bits de poids fort de R, V, B), ou rétablir la palette par défaut")),
                     Location {
                         palette_entry: Some(8),
                         ..loc
@@ -462,14 +466,13 @@ pub fn validate_palette(mode: &ModeProfile, palette: &Palette, index: usize) -> 
                 out.push(diag(
                     Severity::Error,
                     "palette.half-brite",
-                    format!(
-                        "l'entrée {e} ({}) n'est pas la demi-teinte de l'entrée {} ({} → {}) : en Extra Half-Brite, Denise calcule les index 32–63 en divisant par deux chaque composante des registres 0–31, sans registre propre",
+                    tr!("l'entrée {e} ({}) n'est pas la demi-teinte de l'entrée {} ({} → {}) : en Extra Half-Brite, Denise calcule les index 32–63 en divisant par deux chaque composante des registres 0–31, sans registre propre",
                         physical.describe(c),
                         e - 32,
                         physical.describe(base),
                         physical.describe(HwColor(crate::profiles::amiga::half_brite(base.0)))
                     ),
-                    Some("modifier l'entrée de base (0–31) : l'éditeur recalcule sa demi-teinte ; ou rétablir la palette par défaut"),
+                    Some(t("modifier l'entrée de base (0–31) : l'éditeur recalcule sa demi-teinte ; ou rétablir la palette par défaut")),
                     Location {
                         palette_entry: Some(e),
                         ..loc
@@ -485,7 +488,7 @@ pub fn validate_palette(mode: &ModeProfile, palette: &Palette, index: usize) -> 
         out.push(diag(
             Severity::Error,
             "palette.transparent-index",
-            format!("l'index transparent {t} n'existe pas dans la palette"),
+            tr!("l'index transparent {t} n'existe pas dans la palette"),
             None,
             loc,
         ));
@@ -509,14 +512,14 @@ fn validate_ham_base(
         out.push(diag(
             Severity::Error,
             "palette.ham-base",
-            format!(
+            tr!(
                 "{} registres de base pour {} en {} (COLOR00–{:02})",
                 palette.len(),
                 ham.base_entries(),
                 ham.label(),
                 ham.base_entries() - 1
             ),
-            Some("supprimer des entrées de la palette"),
+            Some(t("supprimer des entrées de la palette")),
             loc,
         ));
     }
@@ -524,11 +527,10 @@ fn validate_ham_base(
         out.push(diag(
             Severity::Error,
             "palette.ham-base",
-            format!(
-                "aucun registre de base : en {}, le premier pixel opaque de chaque segment doit être une couleur de base",
+            tr!("aucun registre de base : en {}, le premier pixel opaque de chaque segment doit être une couleur de base",
                 ham.label()
             ),
-            Some("rétablir la palette par défaut du mode"),
+            Some(t("rétablir la palette par défaut du mode")),
             loc,
         ));
     }
@@ -537,8 +539,8 @@ fn validate_ham_base(
             out.push(diag(
                 Severity::Error,
                 "palette.not-physical",
-                format!("le code couleur {} n'existe pas sur cette machine", c.0),
-                Some("choisir une couleur de la palette physique"),
+                tr!("le code couleur {} n'existe pas sur cette machine", c.0),
+                Some(t("choisir une couleur de la palette physique")),
                 Location {
                     palette_entry: Some(e),
                     ..loc
@@ -567,13 +569,13 @@ pub fn validate_sprite(
         out.push(diag(
             Severity::Error,
             "sprite.size",
-            format!(
+            tr!(
                 "taille {}×{} non permise ({})",
                 sprite.size.width,
                 sprite.size.height,
                 mode.size_rule.describe()
             ),
-            Some("redimensionner le sprite"),
+            Some(t("redimensionner le sprite")),
             base,
         ));
     }
@@ -588,23 +590,23 @@ pub fn validate_sprite(
                 out.push(diag(
                     Severity::Warning,
                     "sprite.own-color-slot",
-                    format!("couleur propre définie pour l'index {slot}, qui n'est pas un registre individuel"),
-                    Some("supprimer cette couleur propre (elle est ignorée)"),
+                    tr!("couleur propre définie pour l'index {slot}, qui n'est pas un registre individuel"),
+                    Some(t("supprimer cette couleur propre (elle est ignorée)")),
                     base,
                 ));
             } else if is_invisible(physical, c) {
                 out.push(diag(
                     Severity::Warning,
                     "palette.invisible-colour",
-                    "la couleur propre du sprite est la couleur « transparent » du circuit : le sprite sera invisible",
-                    Some("choisir une couleur visible (1–15)"),
+                    t("la couleur propre du sprite est la couleur « transparent » du circuit : le sprite sera invisible"),
+                    Some(t("choisir une couleur visible (1–15)")),
                     base,
                 ));
             } else if !physical.contains(c) {
                 out.push(diag(
                     Severity::Error,
                     "sprite.own-color-code",
-                    format!("couleur propre {} inexistante sur cette machine", c.0),
+                    tr!("couleur propre {} inexistante sur cette machine", c.0),
                     None,
                     base,
                 ));
@@ -614,8 +616,8 @@ pub fn validate_sprite(
         out.push(diag(
             Severity::Warning,
             "sprite.own-color-slot",
-            "couleurs propres définies alors que ce mode n'a pas de registre individuel",
-            Some("supprimer ces couleurs propres (elles sont ignorées)"),
+            t("couleurs propres définies alors que ce mode n'a pas de registre individuel"),
+            Some(t("supprimer ces couleurs propres (elles sont ignorées)")),
             base,
         ));
     }
@@ -645,8 +647,8 @@ pub fn validate_frame(
         out.push(diag(
             Severity::Warning,
             "frame.mask-ignored",
-            "la frame possède un masque mais ce mode n'utilise pas de masque : il sera ignoré",
-            Some("supprimer le masque"),
+            t("la frame possède un masque mais ce mode n'utilise pas de masque : il sera ignoré"),
+            Some(t("supprimer le masque")),
             loc,
         ));
     }
@@ -658,10 +660,10 @@ pub fn validate_frame(
                 out.push(diag(
                     Severity::Error,
                     "frame.index-range",
-                    format!(
-                        "{count} pixel(s) utilisent un index absent de la palette ({n} entrées)"
-                    ),
-                    Some("réparer : remplacer par l'index 0 ou agrandir la palette"),
+                    tr!("{count} pixel(s) utilisent un index absent de la palette ({n} entrées)"),
+                    Some(t(
+                        "réparer : remplacer par l'index 0 ou agrandir la palette",
+                    )),
                     Location {
                         region: Some(rect),
                         ..loc
@@ -685,8 +687,8 @@ pub fn validate_frame(
                 out.push(diag(
                     Severity::Error,
                     "frame.quantization",
-                    format!("{count} pixel(s) ne sont pas représentables en {r_bits}-{g_bits}-{b_bits} bits"),
-                    Some("réparer : arrondir les couleurs"),
+                    tr!("{count} pixel(s) ne sont pas représentables en {r_bits}-{g_bits}-{b_bits} bits"),
+                    Some(t("réparer : arrondir les couleurs")),
                     Location {
                         region: Some(rect),
                         ..loc
@@ -699,8 +701,8 @@ pub fn validate_frame(
                     out.push(diag(
                         Severity::Error,
                         "frame.alpha",
-                        format!("{count} pixel(s) ont un alpha partiel alors que ce mode n'a pas de canal alpha"),
-                        Some("réparer : convertir l'alpha en masque binaire (seuil 50 %)"),
+                        tr!("{count} pixel(s) ont un alpha partiel alors que ce mode n'a pas de canal alpha"),
+                        Some(t("réparer : convertir l'alpha en masque binaire (seuil 50 %)")),
                         Location {
                             region: Some(rect),
                             ..loc
@@ -828,7 +830,7 @@ impl BlockIssue {
             // SAM : la règle compte des index de CLUT (deux index peuvent
             // porter la même couleur), on les nomme donc un par un.
             BlockProblem::TooManyColors { max } if self.code == "sam.attr.colors" => (
-                format!(
+                tr!(
                     "{} index distincts dans une cellule de {}×{} (maximum {max}) : {}",
                     self.usage.len(),
                     self.rect.width,
@@ -836,73 +838,83 @@ impl BlockIssue {
                     self.usage
                         .iter()
                         .map(|&(i, _)| match ctx.codes.get(i as usize) {
-                            Some(&c) => format!("index {i} ({})", phys.describe(c)),
-                            None => format!("index {i}"),
+                            Some(&c) => tr!("index {i} ({})", phys.describe(c)),
+                            None => tr!("index {i}"),
                         })
                         .collect::<Vec<_>>()
                         .join(", ")
                 ),
-                "garder deux index de la moitié la plus utilisée (réparation assistée)",
+                t("garder deux index de la moitié la plus utilisée (réparation assistée)"),
             ),
             BlockProblem::TooManyColors { max } => (
-                format!(
+                tr!(
                     "{} couleurs dans un bloc de {}×{} (maximum {max}) : {}",
                     names.len(),
                     self.rect.width,
                     self.rect.height,
                     names.join(", ")
                 ),
-                "réduire le bloc à ses couleurs majoritaires (réparation assistée)",
+                t("réduire le bloc à ses couleurs majoritaires (réparation assistée)"),
             ),
             BlockProblem::BrightMix => (
-                format!(
+                tr!(
                     "couleurs de luminosités (BRIGHT) différentes dans un bloc d'attributs de {}×{} : {}",
                     self.rect.width,
                     self.rect.height,
                     names.join(", ")
                 ),
                 if self.code.starts_with("sam.") {
-                    "utiliser deux couleurs de la même moitié de la CLUT (index 0–7 ou 8–15)"
+                    t("utiliser deux couleurs de la même moitié de la CLUT (index 0–7 ou 8–15)")
                 } else {
-                    "utiliser une seule luminosité par bloc 8×8 (le noir est neutre)"
+                    t("utiliser une seule luminosité par bloc 8×8 (le noir est neutre)")
                 },
             ),
             BlockProblem::PartialMask => (
-                format!(
+                tr!(
                     "bloc de {}×{} ({}, {}) partiellement transparent",
-                    self.rect.width, self.rect.height, self.rect.x, self.rect.y
+                    self.rect.width,
+                    self.rect.height,
+                    self.rect.x,
+                    self.rect.y
                 ),
-                "rendre le bloc entièrement opaque ou entièrement transparent (réparation assistée)",
+                t(
+                    "rendre le bloc entièrement opaque ou entièrement transparent (réparation assistée)",
+                ),
             ),
             BlockProblem::YjkPartialMask => (
-                format!(
+                tr!(
                     "groupe YJK de 4 pixels ({}, {}) partiellement transparent",
-                    self.rect.x, self.rect.y
+                    self.rect.x,
+                    self.rect.y
                 ),
-                "rendre le groupe entièrement opaque ou entièrement transparent",
+                t("rendre le groupe entièrement opaque ou entièrement transparent"),
             ),
             BlockProblem::YjkColors => (
-                format!(
+                tr!(
                     "couleurs du groupe YJK ({}, {}) sans chrominance commune : {}",
                     self.rect.x,
                     self.rect.y,
                     names.join(", ")
                 ),
-                "quantifier le groupe en YJK (réparation assistée)",
+                t("quantifier le groupe en YJK (réparation assistée)"),
             ),
             BlockProblem::Shr640Column { pixels } => (
-                format!(
+                tr!(
                     "ligne {} : {pixels} point(s) dont la couleur manque à la sous-palette de leur colonne (mode 640 : colonnes 4n → entrées 8–11, 4n+1 → 12–15, 4n+2 → 0–3, 4n+3 → 4–7)",
                     self.rect.y
                 ),
-                "employer une couleur de la sous-palette de la colonne, ou l'y ajouter (réparation assistée : couleur la plus proche de la sous-palette)",
+                t(
+                    "employer une couleur de la sous-palette de la colonne, ou l'y ajouter (réparation assistée : couleur la plus proche de la sous-palette)",
+                ),
             ),
             BlockProblem::FillStart { pixels } => (
-                format!(
+                tr!(
                     "ligne {} : {pixels} point(s) de remplissage (index 0) au début d'une suite ; leur couleur serait celle du décor à gauche du sprite",
                     self.rect.y
                 ),
-                "donner une couleur (index 1 à 15) au premier point de chaque suite (réparation assistée : couleur de l'aplat)",
+                t(
+                    "donner une couleur (index 1 à 15) au premier point de chaque suite (réparation assistée : couleur de l'aplat)",
+                ),
             ),
             BlockProblem::LinePalettes { count } => {
                 let bank = ctx.mode.line_palette().unwrap_or(16);
@@ -912,45 +924,57 @@ impl BlockIssue {
                         .map(|b| b.to_string())
                         .collect();
                 (
-                    format!(
+                    tr!(
                         "ligne {} : {count} palettes ({}) ; un seul SCB par ligne, donc une seule palette",
                         self.rect.y,
                         list.join(", ")
                     ),
-                    "n'employer sur la ligne que les entrées d'une palette (réparation assistée : palette majoritaire, couleurs les plus proches)",
+                    t(
+                        "n'employer sur la ligne que les entrées d'une palette (réparation assistée : palette majoritaire, couleurs les plus proches)",
+                    ),
                 )
             }
             BlockProblem::YaePartialMask => (
-                format!(
+                tr!(
                     "groupe de 4 pixels ({}, {}) : une couleur YJK (hors palette) à côté d'un pixel transparent",
-                    self.rect.x, self.rect.y
+                    self.rect.x,
+                    self.rect.y
                 ),
-                "n'utiliser que des couleurs de la palette dans ce groupe, ou le rendre entièrement opaque (réparation assistée : couleurs de palette les plus proches)",
+                t(
+                    "n'utiliser que des couleurs de la palette dans ce groupe, ou le rendre entièrement opaque (réparation assistée : couleurs de palette les plus proches)",
+                ),
             ),
             BlockProblem::YaeColors => (
-                format!(
+                tr!(
                     "couleurs YJK du groupe ({}, {}) sans chrominance commune à luminance paire : {}",
                     self.rect.x,
                     self.rect.y,
                     names.join(", ")
                 ),
-                "employer des couleurs de la palette ou une chrominance commune (réparation assistée)",
+                t(
+                    "employer des couleurs de la palette ou une chrominance commune (réparation assistée)",
+                ),
             ),
             BlockProblem::HgrGroups { byte } => (
-                format!(
+                tr!(
                     "ligne {}, octet {byte} de la ligne (points {} à {}) : violet ou vert et bleu ou orange dans le même octet ; le bit 7 de l'octet choisit un seul groupe (violet/vert ou bleu/orange)",
                     self.rect.y,
                     self.rect.x,
                     self.rect.right() - 1
                 ),
-                "n'utiliser qu'un groupe dans ces points, ou du noir et du blanc ; réparation assistée : le groupe le plus représenté est gardé (violet/vert en cas d'égalité), les autres points prennent la couleur la plus proche parmi noir, blanc et ce groupe",
+                t(
+                    "n'utiliser qu'un groupe dans ces points, ou du noir et du blanc ; réparation assistée : le groupe le plus représenté est gardé (violet/vert en cas d'égalité), les autres points prennent la couleur la plus proche parmi noir, blanc et ce groupe",
+                ),
             ),
             BlockProblem::HamUnreachable { pixels } => (
-                format!(
+                tr!(
                     "ligne {} : {pixels} pixel(s) Hold-And-Modify inaccessibles à partir de x = {} (ni couleur de base, ni une seule composante R, V ou B changée par rapport au pixel de gauche — en HAM8, seuls ses 6 bits forts changent, les 2 bits faibles restent ceux du pixel de gauche ; après un pixel transparent ou en début de ligne, seule une couleur de base est permise)",
-                    self.rect.y, self.rect.x
+                    self.rect.y,
+                    self.rect.x
                 ),
-                "choisir une couleur de base ou ne changer qu'une composante à la fois ; réparation assistée : approximation HAM gloutonne",
+                t(
+                    "choisir une couleur de base ou ne changer qu'une composante à la fois ; réparation assistée : approximation HAM gloutonne",
+                ),
             ),
         };
         diag(

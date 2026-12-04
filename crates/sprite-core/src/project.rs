@@ -17,6 +17,7 @@ use crate::palette::Palette;
 use crate::scene::Scene;
 use crate::sprite::Sprite;
 use serde::{Deserialize, Serialize};
+use sprite_i18n::{t, tr};
 
 /// Planche de sprites.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -121,7 +122,7 @@ impl Project {
             mode: mode.into(),
             palettes: vec![palette],
             sheets: vec![Sheet {
-                name: "Planche 1".into(),
+                name: t("Planche 1").into(),
                 sprites: vec![Sprite::new("sprite1", size, fill)?],
             }],
             notes: String::new(),
@@ -164,18 +165,19 @@ impl Project {
     /// [`CoreError::Invariant`] décrivant le premier problème.
     pub fn check(&self) -> Result<(), CoreError> {
         if self.palettes.is_empty() {
-            return Err(CoreError::Invariant("aucune palette".into()));
+            return Err(CoreError::Invariant(t("aucune palette").into()));
         }
         if self.sheets.is_empty() {
-            return Err(CoreError::Invariant("aucune planche".into()));
+            return Err(CoreError::Invariant(t("aucune planche").into()));
         }
         for sheet in &self.sheets {
             for s in &sheet.sprites {
                 s.check()?;
                 if s.palette >= self.palettes.len() {
-                    return Err(CoreError::Invariant(format!(
+                    return Err(CoreError::Invariant(tr!(
                         "sprite « {} » : palette {} inexistante",
-                        s.name, s.palette
+                        s.name,
+                        s.palette
                     )));
                 }
             }

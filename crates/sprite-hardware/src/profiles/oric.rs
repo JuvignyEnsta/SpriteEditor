@@ -20,6 +20,7 @@
 
 use crate::model::*;
 use sprite_core::{Rgba8, Size, Transparency};
+use sprite_i18n::ts;
 
 const fn c(code: u32, name: &'static str, r: u8, g: u8, b: u8) -> PaletteColor {
     PaletteColor {
@@ -31,20 +32,20 @@ const fn c(code: u32, name: &'static str, r: u8, g: u8, b: u8) -> PaletteColor {
 
 /// Les 8 couleurs de l'ULA (valeurs d'Oricutron).
 pub static PALETTE: [PaletteColor; 8] = [
-    c(0, "noir", 0, 0, 0),
-    c(1, "rouge", 255, 0, 0),
-    c(2, "vert", 0, 255, 0),
-    c(3, "jaune", 255, 255, 0),
-    c(4, "bleu", 0, 0, 255),
-    c(5, "magenta", 255, 0, 255),
-    c(6, "cyan", 0, 255, 255),
-    c(7, "blanc", 255, 255, 255),
+    c(0, ts!("noir"), 0, 0, 0),
+    c(1, ts!("rouge"), 255, 0, 0),
+    c(2, ts!("vert"), 0, 255, 0),
+    c(3, ts!("jaune"), 255, 255, 0),
+    c(4, ts!("bleu"), 0, 0, 255),
+    c(5, ts!("magenta"), 255, 0, 255),
+    c(6, ts!("cyan"), 0, 255, 255),
+    c(7, ts!("blanc"), 255, 255, 255),
 ];
 
 /// Modes de l'Oric-1 / Atmos.
 pub const MODES: &[ModeProfile] = &[ModeProfile {
     id: "sw-hires",
-    name: "Logiciel, HIRES 240×200 (encre/papier de la ligne, cellules de 6 pixels)",
+    name: ts!("Logiciel, HIRES 240×200 (encre/papier de la ligne, cellules de 6 pixels)"),
     kind: SpriteKind::Software,
     screen: Some(Size::new(240, 200)),
     pixel_aspect: PixelAspect::SQUARE,
@@ -64,7 +65,9 @@ pub const MODES: &[ModeProfile] = &[ModeProfile {
     limits: None,
     default_palette: &[0, 7],
     support: SupportLevel::NativeExport,
-    notes: "Index 0 = papier, 1 = encre (couleurs d'aperçu : celles des attributs de la ligne à l'affichage). Position par cellules de 6 pixels ; le bit 6 de chaque octet exporté est à 1 (jamais un attribut).",
+    notes: ts!(
+        "Index 0 = papier, 1 = encre (couleurs d'aperçu : celles des attributs de la ligne à l'affichage). Position par cellules de 6 pixels ; le bit 6 de chaque octet exporté est à 1 (jamais un attribut)."
+    ),
     references: &["oric-hires"],
 }];
 

@@ -26,6 +26,7 @@
 
 use crate::model::*;
 use sprite_core::{Size, Transparency};
+use sprite_i18n::ts;
 
 const ROLES: &[SlotRole] = &[
     SlotRole::Transparent,
@@ -56,7 +57,9 @@ const LIMITS: HardwareLimits = HardwareLimits {
     max_per_line: None,
     uniform_size: false,
     or_combine: false,
-    notes: "Aucune limite par ligne documentée (spécification Arnold V) ; agrandissement ×1/×2/×4 par axe et par sprite.",
+    notes: ts!(
+        "Aucune limite par ligne documentée (spécification Arnold V) ; agrandissement ×1/×2/×4 par axe et par sprite."
+    ),
 };
 
 const fn mode(
@@ -159,45 +162,57 @@ const fn sw_mode(
 pub const MODES: &[ModeProfile] = &[
     mode(
         "hw-sprite-x1",
-        "Sprite ASIC 16×16, agrandissement ×1 (pixel « mode 2 »)",
+        ts!("Sprite ASIC 16×16, agrandissement ×1 (pixel « mode 2 »)"),
         PixelAspect::TALL,
         640,
-        "Index 0 transparent, 15 couleurs partagées par les 16 sprites. Registre d'agrandissement : &05.",
+        ts!(
+            "Index 0 transparent, 15 couleurs partagées par les 16 sprites. Registre d'agrandissement : &05."
+        ),
     ),
     mode(
         "hw-sprite-x2",
-        "Sprite ASIC 16×16, agrandissement ×2 (pixel « mode 1 »)",
+        ts!("Sprite ASIC 16×16, agrandissement ×2 (pixel « mode 1 »)"),
         PixelAspect::SQUARE,
         320,
-        "Index 0 transparent, 15 couleurs partagées par les 16 sprites. Registre d'agrandissement : &09.",
+        ts!(
+            "Index 0 transparent, 15 couleurs partagées par les 16 sprites. Registre d'agrandissement : &09."
+        ),
     ),
     mode(
         "hw-sprite-x4",
-        "Sprite ASIC 16×16, agrandissement ×4 (pixel « mode 0 »)",
+        ts!("Sprite ASIC 16×16, agrandissement ×4 (pixel « mode 0 »)"),
         PixelAspect::WIDE,
         160,
-        "Index 0 transparent, 15 couleurs partagées par les 16 sprites. Registre d'agrandissement : &0D.",
+        ts!(
+            "Index 0 transparent, 15 couleurs partagées par les 16 sprites. Registre d'agrandissement : &0D."
+        ),
     ),
     sw_mode(
         "sw-mode0",
         0,
-        "Logiciel, mode 0 (160×200, 16 encres parmi 4096)",
+        ts!("Logiciel, mode 0 (160×200, 16 encres parmi 4096)"),
         SW_DEFAULT_16,
-        "Octets du mode 0 du CPC (2 pixels par octet : largeur paire) ; encres de l'ASIC en &6400.",
+        ts!(
+            "Octets du mode 0 du CPC (2 pixels par octet : largeur paire) ; encres de l'ASIC en &6400."
+        ),
     ),
     sw_mode(
         "sw-mode1",
         1,
-        "Logiciel, mode 1 (320×200, 4 encres parmi 4096)",
+        ts!("Logiciel, mode 1 (320×200, 4 encres parmi 4096)"),
         &[0x008, 0xFF0, 0x0FF, 0xF00],
-        "Octets du mode 1 du CPC (4 pixels par octet : largeur multiple de 4) ; encres de l'ASIC en &6400.",
+        ts!(
+            "Octets du mode 1 du CPC (4 pixels par octet : largeur multiple de 4) ; encres de l'ASIC en &6400."
+        ),
     ),
     sw_mode(
         "sw-mode2",
         2,
-        "Logiciel, mode 2 (640×200, 2 encres parmi 4096)",
+        ts!("Logiciel, mode 2 (640×200, 2 encres parmi 4096)"),
         &[0x008, 0xFF0],
-        "Octets du mode 2 du CPC (8 pixels par octet : largeur multiple de 8) ; encres de l'ASIC en &6400.",
+        ts!(
+            "Octets du mode 2 du CPC (8 pixels par octet : largeur multiple de 8) ; encres de l'ASIC en &6400."
+        ),
     ),
 ];
 

@@ -28,6 +28,7 @@ use crate::validate::{
     BlockIssue, BlockProblem, Diagnostic, Location, Severity, block_issues, diag,
 };
 use sprite_core::{Frame, HwColor, Palette, Point, Project, Rect, Size, Transparency};
+use sprite_i18n::{t, tr};
 
 /// Placement résolu : sprite, frame et rectangle occupé dans la scène.
 struct Resolved<'a> {
@@ -61,8 +62,8 @@ pub fn validate_scene(project: &Project, index: usize) -> Vec<Diagnostic> {
             out.push(diag(
                 Severity::Error,
                 "scene.missing-sprite",
-                format!("le sprite n° {} n'existe plus", pl.sprite),
-                Some("supprimer ce placement ou choisir un autre sprite"),
+                tr!("le sprite n° {} n'existe plus", pl.sprite),
+                Some(t("supprimer ce placement ou choisir un autre sprite")),
                 loc,
             ));
             continue;
@@ -75,13 +76,13 @@ pub fn validate_scene(project: &Project, index: usize) -> Vec<Diagnostic> {
             out.push(diag(
                 Severity::Error,
                 "scene.missing-frame",
-                format!(
+                tr!(
                     "« {} » : animation {} / frame {} inexistante",
                     sprite.name,
                     pl.anim + 1,
                     pl.frame + 1
                 ),
-                Some("choisir une frame existante"),
+                Some(t("choisir une frame existante")),
                 loc,
             ));
             continue;
@@ -111,16 +112,16 @@ pub fn validate_scene(project: &Project, index: usize) -> Vec<Diagnostic> {
             out.push(diag(
                 Severity::Warning,
                 "scene.combine-unsupported",
-                "combinaison OU demandée mais cette machine ne combine pas les couleurs des sprites : ignorée",
-                Some("décocher la case « OU » du placement"),
+                t("combinaison OU demandée mais cette machine ne combine pas les couleurs des sprites : ignorée"),
+                Some(t("décocher la case « OU » du placement")),
                 loc,
             ));
         } else if i == 0 {
             out.push(diag(
                 Severity::Warning,
                 "scene.combine-first",
-                "le placement le plus prioritaire ne peut pas être combiné : aucun sprite plus prioritaire",
-                Some("placer d'abord le sprite non combiné, puis le sprite combiné juste derrière"),
+                t("le placement le plus prioritaire ne peut pas être combiné : aucun sprite plus prioritaire"),
+                Some(t("placer d'abord le sprite non combiné, puis le sprite combiné juste derrière")),
                 loc,
             ));
         }
@@ -134,11 +135,13 @@ pub fn validate_scene(project: &Project, index: usize) -> Vec<Diagnostic> {
             out.push(diag(
                 Severity::Error,
                 "scene.too-many-sprites",
-                format!(
+                tr!(
                     "{} sprites visibles pour {max_sprites} sprites matériels",
                     placed.len(),
                 ),
-                Some("réduire le nombre de sprites ou prévoir un multiplexage logiciel"),
+                Some(t(
+                    "réduire le nombre de sprites ou prévoir un multiplexage logiciel",
+                )),
                 base,
             ));
         }
@@ -152,8 +155,7 @@ pub fn validate_scene(project: &Project, index: usize) -> Vec<Diagnostic> {
             out.push(diag(
                         Severity::Error,
                         "scene.uniform-size",
-                        format!(
-                            "« {} » ({}×{}) et « {} » ({}×{}) : la taille des sprites est un réglage global",
+                        tr!("« {} » ({}×{}) et « {} » ({}×{}) : la taille des sprites est un réglage global",
                             first.sprite.name,
                             first.sprite.size.width,
                             first.sprite.size.height,
@@ -161,7 +163,7 @@ pub fn validate_scene(project: &Project, index: usize) -> Vec<Diagnostic> {
                             other.sprite.size.width,
                             other.sprite.size.height
                         ),
-                        Some("utiliser la même taille pour tous les sprites de la scène"),
+                        Some(t("utiliser la même taille pour tous les sprites de la scène")),
                         Location {
                             placement: Some(other.index),
                             ..base
@@ -179,11 +181,10 @@ pub fn validate_scene(project: &Project, index: usize) -> Vec<Diagnostic> {
                 out.push(diag(
                     Severity::Warning,
                     "scene.unaligned",
-                    format!(
-                        "« {} » en ({}, {}) n'est pas aligné sur les blocs {}×{} : ses couleurs débordent sur les blocs voisins",
+                    tr!("« {} » en ({}, {}) n'est pas aligné sur les blocs {}×{} : ses couleurs débordent sur les blocs voisins",
                         p.sprite.name, p.rect.x, p.rect.y, block.width, block.height
                     ),
-                    Some("placer le sprite sur une coordonnée multiple de la taille des blocs"),
+                    Some(t("placer le sprite sur une coordonnée multiple de la taille des blocs")),
                     Location {
                         placement: Some(p.index),
                         region: Some(p.rect),
@@ -208,11 +209,10 @@ fn per_line(size: Size, placed: &[Resolved<'_>], max: u32, base: Location) -> Ve
         out.push(diag(
             Severity::Error,
             "scene.per-line",
-            format!(
-                "{worst} sprites sur les lignes {start}–{} (maximum {max} par ligne) : les sprites de plus faible priorité ne seront pas affichés",
+            tr!("{worst} sprites sur les lignes {start}–{} (maximum {max} par ligne) : les sprites de plus faible priorité ne seront pas affichés",
                 end - 1
             ),
-            Some("décaler verticalement des sprites ou réduire leur nombre sur ces lignes"),
+            Some(t("décaler verticalement des sprites ou réduire leur nombre sur ces lignes")),
             Location {
                 region: Some(Rect::new(0, start, size.width, (end - start) as u32)),
                 ..base
@@ -347,34 +347,38 @@ fn scene_clash_diagnostic(issue: &BlockIssue, base: Location) -> Diagnostic {
     let (x, y) = (issue.rect.x, issue.rect.y);
     let (message, suggestion) = match issue.problem {
         BlockProblem::YjkPartialMask => (
-            format!(
+            tr!(
                 "groupe YJK ({x}, {y}) de la scène partiellement couvert : la chrominance des sprites s'y mélangerait à celle du fond"
             ),
-            "aligner les sprites sur des multiples de 4 pixels, avec des groupes entièrement opaques ou transparents",
+            t(
+                "aligner les sprites sur des multiples de 4 pixels, avec des groupes entièrement opaques ou transparents",
+            ),
         ),
         BlockProblem::YjkColors => (
-            format!(
+            tr!(
                 "groupe YJK ({x}, {y}) de la scène : les sprites qui s'y superposent ou s'y touchent n'ont pas de chrominance commune"
             ),
-            "déplacer un sprite ou harmoniser leurs couleurs",
+            t("déplacer un sprite ou harmoniser leurs couleurs"),
         ),
         BlockProblem::LinePalettes { count } => (
-            format!(
+            tr!(
                 "ligne {y} de la scène : les sprites qui s'y trouvent emploient {count} palettes ; le SCB d'une ligne n'en choisit qu'une"
             ),
-            "décaler un sprite verticalement ou faire employer la même palette aux sprites de cette ligne",
+            t(
+                "décaler un sprite verticalement ou faire employer la même palette aux sprites de cette ligne",
+            ),
         ),
         BlockProblem::BrightMix if issue.code.starts_with("sam.") => (
-            format!(
+            tr!(
                 "bloc ({x}, {y}) de la scène : les sprites qui s'y superposent ou s'y touchent mélangent les deux moitiés de la CLUT (index 0–7 et 8–15)"
             ),
-            "déplacer un sprite ou n'utiliser dans ce bloc que des index de la même moitié",
+            t("déplacer un sprite ou n'utiliser dans ce bloc que des index de la même moitié"),
         ),
         _ => (
-            format!(
+            tr!(
                 "color clash dans le bloc ({x}, {y}) de la scène : les sprites qui s'y superposent ou s'y touchent dépassent les couleurs permises"
             ),
-            "déplacer un sprite, harmoniser leurs couleurs ou aligner les sprites sur les blocs",
+            t("déplacer un sprite, harmoniser leurs couleurs ou aligner les sprites sur les blocs"),
         ),
     };
     diag(

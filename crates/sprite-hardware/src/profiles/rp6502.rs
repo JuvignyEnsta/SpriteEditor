@@ -27,6 +27,7 @@
 
 use crate::model::*;
 use sprite_core::{Size, Transparency};
+use sprite_i18n::ts;
 
 /// Palette physique : RGB555 (32 768 couleurs).
 const RGB555: PhysicalPalette = PhysicalPalette::Rgb {
@@ -132,7 +133,9 @@ const LIMITS_UNIFORM: HardwareLimits = HardwareLimits {
     max_per_line: None,
     uniform_size: true,
     or_combine: false,
-    notes: "Aucun nombre fixe : le tableau de sprites est en XRAM (8 octets par sprite) ; la limite est un budget de cycles par ligne (port.html, « Sprite Limits », chiffres publiés pour le RP6502-FPGA seulement), non appliqué par l'émulateur. Taille et profondeur communes à tout le tableau ; le sprite suivant du tableau est devant.",
+    notes: ts!(
+        "Aucun nombre fixe : le tableau de sprites est en XRAM (8 octets par sprite) ; la limite est un budget de cycles par ligne (port.html, « Sprite Limits », chiffres publiés pour le RP6502-FPGA seulement), non appliqué par l'émulateur. Taille et profondeur communes à tout le tableau ; le sprite suivant du tableau est devant."
+    ),
 };
 
 const LIMITS_FREE: HardwareLimits = HardwareLimits {
@@ -140,7 +143,9 @@ const LIMITS_FREE: HardwareLimits = HardwareLimits {
     max_per_line: None,
     uniform_size: false,
     or_combine: false,
-    notes: "Aucun nombre fixe (tableau en XRAM) ; budget de cycles par ligne non appliqué par l'émulateur ; le sprite suivant du tableau est devant.",
+    notes: ts!(
+        "Aucun nombre fixe (tableau en XRAM) ; budget de cycles par ligne non appliqué par l'émulateur ; le sprite suivant du tableau est devant."
+    ),
 };
 
 /// Mode 5 à taille commune pour `bpp` bits par pixel.
@@ -170,7 +175,9 @@ const fn mode5(
         limits: Some(LIMITS_UNIFORM),
         default_palette: palette,
         support: SupportLevel::NativeExport,
-        notes: "Mode 5 du VGA : palette de 2^bpp couleurs 16 bits par sprite (RGB555 et alpha) ; entrée 0 exportée transparente (convention de l'éditeur, comme les palettes intégrées). Palette par défaut : palette intégrée ANSI.",
+        notes: ts!(
+            "Mode 5 du VGA : palette de 2^bpp couleurs 16 bits par sprite (RGB555 et alpha) ; entrée 0 exportée transparente (convention de l'éditeur, comme les palettes intégrées). Palette par défaut : palette intégrée ANSI."
+        ),
         references: &["rp6502-vga"],
     }
 }
@@ -205,7 +212,9 @@ const fn mode5c(
         limits: Some(LIMITS_FREE),
         default_palette: palette,
         support: SupportLevel::NativeExport,
-        notes: "Mode 5 personnalisé du VGA : largeur et hauteur propres à chaque sprite (4 à 64 par pas de 4), miroirs et doublement possibles ; palette de 2^bpp couleurs par sprite, entrée 0 exportée transparente.",
+        notes: ts!(
+            "Mode 5 personnalisé du VGA : largeur et hauteur propres à chaque sprite (4 à 64 par pas de 4), miroirs et doublement possibles ; palette de 2^bpp couleurs par sprite, entrée 0 exportée transparente."
+        ),
         references: &["rp6502-vga"],
     }
 }
@@ -214,59 +223,59 @@ const fn mode5c(
 pub const MODES: &[ModeProfile] = &[
     mode5(
         "hw-m5-8bpp",
-        "Mode 5, sprites 256 couleurs (taille commune, 8 à 256)",
+        ts!("Mode 5, sprites 256 couleurs (taille commune, 8 à 256)"),
         8,
         SQUARES_256,
         &ANSI256,
     ),
     mode5(
         "hw-m5-4bpp",
-        "Mode 5, sprites 16 couleurs (taille commune, 8 à 256)",
+        ts!("Mode 5, sprites 16 couleurs (taille commune, 8 à 256)"),
         4,
         SQUARES_256,
         ANSI16_CODES,
     ),
     mode5(
         "hw-m5-2bpp",
-        "Mode 5, sprites 4 couleurs (taille commune, 8 à 512)",
+        ts!("Mode 5, sprites 4 couleurs (taille commune, 8 à 512)"),
         2,
         SQUARES_512,
         ANSI4_CODES,
     ),
     mode5(
         "hw-m5-1bpp",
-        "Mode 5, sprites 2 couleurs (taille commune, 8 à 512)",
+        ts!("Mode 5, sprites 2 couleurs (taille commune, 8 à 512)"),
         1,
         SQUARES_512,
         &COLOR2,
     ),
     mode5c(
         "hw-m5c-8bpp",
-        "Mode 5 personnalisé, sprites 256 couleurs (4 à 64 par pas de 4)",
+        ts!("Mode 5 personnalisé, sprites 256 couleurs (4 à 64 par pas de 4)"),
         8,
         &ANSI256,
     ),
     mode5c(
         "hw-m5c-4bpp",
-        "Mode 5 personnalisé, sprites 16 couleurs (4 à 64 par pas de 4)",
+        ts!("Mode 5 personnalisé, sprites 16 couleurs (4 à 64 par pas de 4)"),
         4,
         ANSI16_CODES,
     ),
     mode5c(
         "hw-m5c-2bpp",
-        "Mode 5 personnalisé, sprites 4 couleurs (4 à 64 par pas de 4)",
+        ts!("Mode 5 personnalisé, sprites 4 couleurs (4 à 64 par pas de 4)"),
         2,
         ANSI4_CODES,
     ),
     mode5c(
         "hw-m5c-1bpp",
-        "Mode 5 personnalisé, sprites 2 couleurs (4 à 64 par pas de 4)",
+        ts!("Mode 5 personnalisé, sprites 2 couleurs (4 à 64 par pas de 4)"),
         1,
         &COLOR2,
     ),
     ModeProfile {
         id: "hw-m4-16bpp",
-        name: "Mode 4, sprites 16 bits (RGB555, carrés de 1 à 128)",
+        name: ts!("Mode 4, sprites 16 bits (RGB555, carrés de 1 à 128)"),
         kind: SpriteKind::Hardware,
         screen: Some(SCREEN),
         pixel_aspect: PixelAspect::SQUARE,
@@ -284,7 +293,9 @@ pub const MODES: &[ModeProfile] = &[
         limits: Some(LIMITS_FREE),
         default_palette: &[],
         support: SupportLevel::NativeExport,
-        notes: "Mode 4 du VGA : une couleur 16 bits par pixel, le bit d'alpha (bit 5) donné par le masque de l'éditeur ; images carrées 1 << log_size (1 à 128) ; sprites affines possibles (non modélisés : l'export produit des sprites simples).",
+        notes: ts!(
+            "Mode 4 du VGA : une couleur 16 bits par pixel, le bit d'alpha (bit 5) donné par le masque de l'éditeur ; images carrées 1 << log_size (1 à 128) ; sprites affines possibles (non modélisés : l'export produit des sprites simples)."
+        ),
         references: &["rp6502-vga"],
     },
 ];

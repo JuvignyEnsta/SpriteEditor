@@ -8,17 +8,18 @@ use crate::profiles::{
     amiga, apple2, apple2gs, archimedes, atari, c64, cpc, cpcplus, dai, enterprise, msx1, msx2,
     msx2plus, next, oric, pc, planned, ql, rp6502, sam, spectrum, thomson, ti99, vga,
 };
+use sprite_i18n::ts;
 use std::sync::OnceLock;
 
 const IMPLEMENTED: &[MachineProfile] = &[
     MachineProfile {
         id: "pc-modern",
-        name: "PC moderne",
+        name: ts!("PC moderne"),
         family: "PC",
-        models: &["PC actuel"],
+        models: &[ts!("PC actuel")],
         modes: pc::MODES,
         planned: &[],
-        notes: "Profil sans contrainte matérielle, référence du noyau.",
+        notes: ts!("Profil sans contrainte matérielle, référence du noyau."),
     },
     MachineProfile {
         id: "pc-vga",
@@ -27,7 +28,7 @@ const IMPLEMENTED: &[MachineProfile] = &[
         models: &["IBM PS/2 (MCGA)", "VGA"],
         modes: vga::MODES,
         planned: planned::VGA,
-        notes: "Sprites logiciels ; palette DAC 18 bits.",
+        notes: ts!("Sprites logiciels ; palette DAC 18 bits."),
     },
     MachineProfile {
         id: "zx-spectrum",
@@ -36,7 +37,7 @@ const IMPLEMENTED: &[MachineProfile] = &[
         models: &["16K", "48K", "128K", "+2", "+3"],
         modes: spectrum::MODES,
         planned: &[],
-        notes: "Sprites logiciels uniquement.",
+        notes: ts!("Sprites logiciels uniquement."),
     },
     MachineProfile {
         id: "c64",
@@ -69,10 +70,10 @@ const IMPLEMENTED: &[MachineProfile] = &[
         id: "spectrum-next",
         name: "ZX Spectrum Next",
         family: "Sinclair",
-        models: &["ZX Spectrum Next (cœur 3.x)", "N-Go"],
+        models: &[ts!("ZX Spectrum Next (cœur 3.x)"), "N-Go"],
         modes: next::MODES,
         planned: planned::NEXT,
-        notes: "Sprites matériels ; ULA, Layer 2 et tilemap prévus.",
+        notes: ts!("Sprites matériels ; ULA, Layer 2 et tilemap prévus."),
     },
     MachineProfile {
         id: "sinclair-ql",
@@ -81,7 +82,7 @@ const IMPLEMENTED: &[MachineProfile] = &[
         models: &["QL (ZX8301)"],
         modes: ql::MODES,
         planned: planned::QL,
-        notes: "Sprites logiciels en MODE 4 et MODE 8 ; écran de 32 Ko en $20000.",
+        notes: ts!("Sprites logiciels en MODE 4 et MODE 8 ; écran de 32 Ko en $20000."),
     },
     MachineProfile {
         id: "oric",
@@ -90,16 +91,16 @@ const IMPLEMENTED: &[MachineProfile] = &[
         models: &["Oric-1 48K", "Oric Atmos"],
         modes: oric::MODES,
         planned: &[],
-        notes: "Sprites logiciels HIRES ; couleurs par attributs série de la ligne.",
+        notes: ts!("Sprites logiciels HIRES ; couleurs par attributs série de la ligne."),
     },
     MachineProfile {
         id: "thomson-to7",
-        name: "Thomson TO7 et TO7/70",
+        name: ts!("Thomson TO7 et TO7/70"),
         family: "Thomson",
-        models: &["TO7 (8 couleurs)", "TO7/70 (16 couleurs)"],
+        models: &[ts!("TO7 (8 couleurs)"), ts!("TO7/70 (16 couleurs)")],
         modes: thomson::TO7_MODES,
         planned: &[],
-        notes: "Sprites logiciels ; un mode par modèle (palette de 8 ou 16 couleurs).",
+        notes: ts!("Sprites logiciels ; un mode par modèle (palette de 8 ou 16 couleurs)."),
     },
     MachineProfile {
         id: "thomson-mo5",
@@ -108,7 +109,7 @@ const IMPLEMENTED: &[MachineProfile] = &[
         models: &["MO5", "MO5E"],
         modes: thomson::MO5_MODES,
         planned: &[],
-        notes: "Sprites logiciels.",
+        notes: ts!("Sprites logiciels."),
     },
     MachineProfile {
         id: "thomson-to8",
@@ -117,7 +118,7 @@ const IMPLEMENTED: &[MachineProfile] = &[
         models: &["TO8", "TO8D"],
         modes: thomson::TO8_MODES,
         planned: planned::TO8,
-        notes: "Sprites logiciels ; palette EF9369 de 4096 couleurs.",
+        notes: ts!("Sprites logiciels ; palette EF9369 de 4096 couleurs."),
     },
     MachineProfile {
         id: "thomson-to9",
@@ -126,7 +127,7 @@ const IMPLEMENTED: &[MachineProfile] = &[
         models: &["TO9", "TO9+"],
         modes: thomson::TO9_MODES,
         planned: planned::TO9,
-        notes: "Mode attributs et palette EF9369 comme le TO8 ; modes bitmap à établir.",
+        notes: ts!("Mode attributs et palette EF9369 comme le TO8 ; modes bitmap à établir."),
     },
     MachineProfile {
         id: "sam-coupe",
@@ -144,7 +145,7 @@ const IMPLEMENTED: &[MachineProfile] = &[
         models: &["TI-99/4A (TMS9918A/9929A)"],
         modes: ti99::MODES,
         planned: &[],
-        notes: "Même VDP que le MSX1.",
+        notes: ts!("Même VDP que le MSX1."),
     },
     MachineProfile {
         id: "msx2",
@@ -162,7 +163,9 @@ const IMPLEMENTED: &[MachineProfile] = &[
         models: &["MSX2+ (V9958)"],
         modes: msx2plus::MODES,
         planned: &[],
-        notes: "Sprites logiciels en SCREEN 12 (YJK) et SCREEN 10/11 (YJK + palette) ; modes du MSX2 : sprites matériels (mode 2) et SCREEN 5 à 8.",
+        notes: ts!(
+            "Sprites logiciels en SCREEN 12 (YJK) et SCREEN 10/11 (YJK + palette) ; modes du MSX2 : sprites matériels (mode 2) et SCREEN 5 à 8."
+        ),
     },
     MachineProfile {
         id: "msx-turbo-r",
@@ -174,7 +177,9 @@ const IMPLEMENTED: &[MachineProfile] = &[
         // périphériques changent (référence `msx-turbo-r`).
         modes: msx2plus::MODES,
         planned: &[],
-        notes: "Même VDP V9958 que le MSX2+ : sprites logiciels en SCREEN 12 (YJK), SCREEN 10/11 (YJK + palette) et modes du MSX2 (sprites matériels, SCREEN 5 à 8). Le cahier annonçait 512×512 en 256 couleurs : ce mode n'existe pas.",
+        notes: ts!(
+            "Même VDP V9958 que le MSX2+ : sprites logiciels en SCREEN 12 (YJK), SCREEN 10/11 (YJK + palette) et modes du MSX2 (sprites matériels, SCREEN 5 à 8). Le cahier annonçait 512×512 en 256 couleurs : ce mode n'existe pas."
+        ),
     },
     MachineProfile {
         id: "cpc-plus",
@@ -201,7 +206,7 @@ const IMPLEMENTED: &[MachineProfile] = &[
         models: &["A1200", "A4000", "CD32"],
         modes: amiga::aga::MODES,
         planned: planned::AMIGA_AGA,
-        notes: "Sprites matériels larges (FMODE) et palette 24 bits.",
+        notes: ts!("Sprites matériels larges (FMODE) et palette 24 bits."),
     },
     MachineProfile {
         id: "dai",
@@ -210,7 +215,9 @@ const IMPLEMENTED: &[MachineProfile] = &[
         models: &["DAI Personal Computer 48K"],
         modes: dai::MODES,
         planned: planned::DAI,
-        notes: "Sprites logiciels dans les modes graphiques du générateur graphique programmable (liste d'affichage en RAM).",
+        notes: ts!(
+            "Sprites logiciels dans les modes graphiques du générateur graphique programmable (liste d'affichage en RAM)."
+        ),
     },
     MachineProfile {
         id: "enterprise",
@@ -219,7 +226,9 @@ const IMPLEMENTED: &[MachineProfile] = &[
         models: &["Enterprise 64", "Enterprise 128"],
         modes: enterprise::MODES,
         planned: planned::ENTERPRISE,
-        notes: "Sprites logiciels dans le mode PIXEL de Nick (écran de 256 lignes, 80 octets par ligne).",
+        notes: ts!(
+            "Sprites logiciels dans le mode PIXEL de Nick (écran de 256 lignes, 80 octets par ligne)."
+        ),
     },
     MachineProfile {
         id: "archimedes",
@@ -228,7 +237,7 @@ const IMPLEMENTED: &[MachineProfile] = &[
         models: &["A305", "A310", "A410", "A3000 (VIDC1)"],
         modes: archimedes::MODES,
         planned: planned::ARCHIMEDES,
-        notes: "Sprites logiciels sous RISC OS (VIDC1).",
+        notes: ts!("Sprites logiciels sous RISC OS (VIDC1)."),
     },
     MachineProfile {
         id: "atari-st",
@@ -237,7 +246,7 @@ const IMPLEMENTED: &[MachineProfile] = &[
         models: &["520 ST", "520 STF", "1040 STF", "Mega ST"],
         modes: atari::ST_MODES,
         planned: planned::ATARI_ST,
-        notes: "Sprites logiciels uniquement (pas de blitter sur le ST d'origine).",
+        notes: ts!("Sprites logiciels uniquement (pas de blitter sur le ST d'origine)."),
     },
     MachineProfile {
         id: "atari-ste",
@@ -246,7 +255,7 @@ const IMPLEMENTED: &[MachineProfile] = &[
         models: &["520 STE", "1040 STE", "Mega STE"],
         modes: atari::STE_MODES,
         planned: planned::ATARI_STE,
-        notes: "Palette de 4096 couleurs ; le blitter n'est pas utilisé par les exports.",
+        notes: ts!("Palette de 4096 couleurs ; le blitter n'est pas utilisé par les exports."),
     },
     MachineProfile {
         id: "atari-falcon",
@@ -255,16 +264,18 @@ const IMPLEMENTED: &[MachineProfile] = &[
         models: &["Falcon 030 (Videl)"],
         modes: atari::FALCON_MODES,
         planned: planned::ATARI_FALCON,
-        notes: "Sprites logiciels ; 320×240 sur moniteur VGA.",
+        notes: ts!("Sprites logiciels ; 320×240 sur moniteur VGA."),
     },
     MachineProfile {
         id: "apple2e",
         name: "Apple //e",
         family: "Apple",
-        models: &["Apple //e", "Apple //e améliorée"],
+        models: &["Apple //e", ts!("Apple //e améliorée")],
         modes: apple2::MODES,
         planned: &[],
-        notes: "Sprites logiciels en haute résolution (6 couleurs NTSC), basse et double basse résolution (16 couleurs), double haute résolution (16 couleurs, carte 80 colonnes étendue).",
+        notes: ts!(
+            "Sprites logiciels en haute résolution (6 couleurs NTSC), basse et double basse résolution (16 couleurs), double haute résolution (16 couleurs, carte 80 colonnes étendue)."
+        ),
     },
     MachineProfile {
         id: "apple2gs",
@@ -273,7 +284,9 @@ const IMPLEMENTED: &[MachineProfile] = &[
         models: &["Apple IIGS (ROM 01)", "Apple IIGS (ROM 03)"],
         modes: apple2gs::MODES,
         planned: &[],
-        notes: "Sprites logiciels en super haute résolution : 320×200 (palette 0, une palette par ligne, remplissage) et 640×200 (sous-palettes par colonne, répartition de la documentation d'Apple).",
+        notes: ts!(
+            "Sprites logiciels en super haute résolution : 320×200 (palette 0, une palette par ligne, remplissage) et 640×200 (sous-palettes par colonne, répartition de la documentation d'Apple)."
+        ),
     },
     MachineProfile {
         id: "rp6502",
@@ -282,7 +295,9 @@ const IMPLEMENTED: &[MachineProfile] = &[
         models: &["RP6502-PICO", "RP6502-FPGA", "RP6502-EMU"],
         modes: rp6502::MODES,
         planned: &[],
-        notes: "Ordinateur moderne : W65C02S, RIA et VGA sur Raspberry Pi Pico (ou FPGA). Sprites matériels des modes 4 et 5 du VGA, en XRAM ; micrologiciel et documentation v0.44 (2026-11-26).",
+        notes: ts!(
+            "Ordinateur moderne : W65C02S, RIA et VGA sur Raspberry Pi Pico (ou FPGA). Sprites matériels des modes 4 et 5 du VGA, en XRAM ; micrologiciel et documentation v0.44 (2026-11-26)."
+        ),
     },
 ];
 
@@ -301,7 +316,7 @@ pub fn machines() -> &'static [MachineProfile] {
                     models: &[],
                     modes: &[],
                     planned: modes,
-                    notes: "Prévue : non vérifiée, non éditable.",
+                    notes: ts!("Prévue : non vérifiée, non éditable."),
                 }),
         );
         v

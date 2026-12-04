@@ -13,6 +13,7 @@
 
 use sprite_core::{CoreError, Frame, Project, Rgba8, Size, SpriteRef, Transparency};
 use sprite_hardware::{ColorContext, ModeProfile};
+use sprite_i18n::tr;
 
 /// Image RGBA 8 bits, ligne par ligne.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -249,7 +250,7 @@ pub fn render_view(
     let current = animation
         .frames
         .get(frame)
-        .ok_or_else(|| CoreError::BadReference(format!("frame {frame}")))?;
+        .ok_or_else(|| CoreError::BadReference(tr!("frame {frame}")))?;
     let mut img = options.background.image(sprite.size);
     if let Some(onion) = options.onion {
         let n = animation.frames.len() as isize;
@@ -360,7 +361,7 @@ pub fn render_scene(
     let sc = project
         .scenes
         .get(scene)
-        .ok_or_else(|| CoreError::BadReference(format!("scène {scene}")))?;
+        .ok_or_else(|| CoreError::BadReference(tr!("scène {scene}")))?;
     let mut img = background.image(sc.size);
     if mode.limits.is_some_and(|l| l.or_combine) && sc.placements.iter().any(|p| p.combine) {
         draw_or_combined(project, mode, sc, &mut img);

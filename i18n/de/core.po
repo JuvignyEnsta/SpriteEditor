@@ -1,2 +1,158 @@
 # Catalogue « core » (de). Source : textes français du code (msgid).
 # Entrées ajoutées par « cargo run -p sprite-i18n --bin i18n-extract ».
+
+msgid "frame {source}"
+msgstr "Frame {source}"
+
+msgid "déplacement {from}→{to}"
+msgstr "Verschiebung {from}→{to}"
+
+msgid "dimensions incohérentes : attendu {expected:?}, obtenu {actual} éléments"
+msgstr "widersprüchliche Abmessungen: {expected:?} erwartet, {actual} Elemente erhalten"
+
+msgid "taille invalide {size:?} : largeur et hauteur doivent être ≥ 1"
+msgstr "ungültige Größe {size:?}: Breite und Höhe müssen ≥ 1 sein"
+
+msgid "taille {size:?} trop grande (limite {max}×{max})"
+msgstr "Größe {size:?} zu groß (Grenze {max}×{max})"
+
+msgid "référence invalide : {what}"
+msgstr "ungültiger Verweis: {what}"
+
+msgid "opération refusée : {}"
+msgstr "Vorgang abgelehnt: {}"
+
+msgid "projet incohérent : {what}"
+msgstr "inkonsistentes Projekt: {what}"
+
+msgid "masque {:?} ≠ pixels {:?}"
+msgstr "Maske {:?} ≠ Pixel {:?}"
+
+msgid "le masque n'a pas la taille de la frame"
+msgstr "die Maske hat nicht die Größe des Frames"
+
+msgid "pixel {}"
+msgstr "Pixel {}"
+
+msgid "masque {}"
+msgstr "Maske {}"
+
+msgid "palette {palette}:{index}"
+msgstr "Palette {palette}:{index}"
+
+msgid "palette {palette}"
+msgstr "Palette {palette}"
+
+msgid "insertion frame {index}"
+msgstr "Einfügen von Frame {index}"
+
+msgid "frame {index}"
+msgstr "Frame {index}"
+
+msgid "planche {sheet}"
+msgstr "Blatt {sheet}"
+
+msgid "insertion sprite {index}"
+msgstr "Einfügen von Sprite {index}"
+
+msgid "sprite {index}"
+msgstr "Sprite {index}"
+
+msgid "insertion planche {index}"
+msgstr "Einfügen von Blatt {index}"
+
+msgid "planche {index}"
+msgstr "Blatt {index}"
+
+msgid "une animation garde au moins une frame"
+msgstr "eine Animation behält mindestens einen Frame"
+
+msgid "un projet garde au moins une planche"
+msgstr "ein Projekt behält mindestens ein Blatt"
+
+msgid "masque absent"
+msgstr "Maske fehlt"
+
+msgid "dessin"
+msgstr "Zeichnen"
+
+msgid "insertion de frame"
+msgstr "Frame einfügen"
+
+msgid "suppression de frame"
+msgstr "Frame löschen"
+
+msgid "déplacement de frame"
+msgstr "Frame verschieben"
+
+msgid "couleur de palette"
+msgstr "Palettenfarbe"
+
+msgid "palette"
+msgstr "Palette"
+
+msgid "modification du sprite"
+msgstr "Sprite-Änderung"
+
+msgid "ajout de sprite"
+msgstr "Sprite hinzufügen"
+
+msgid "suppression de sprite"
+msgstr "Sprite löschen"
+
+msgid "ajout de planche"
+msgstr "Blatt hinzufügen"
+
+msgid "suppression de planche"
+msgstr "Blatt löschen"
+
+msgid "transformation du projet"
+msgstr "Projektumwandlung"
+
+msgid "sprite « {} » : palette {} inexistante"
+msgstr "Sprite „{}“: Palette {} existiert nicht"
+
+msgid "Planche 1"
+msgstr "Blatt 1"
+
+msgid "aucune palette"
+msgstr "keine Palette"
+
+msgid "aucune planche"
+msgstr "kein Blatt"
+
+msgid "longueur {} incompatible avec {count} pixels ({encoding})"
+msgstr "Länge {} passt nicht zu {count} Pixeln ({encoding})"
+
+msgid "encodage de pixels inconnu « {other} »"
+msgstr "unbekannte Pixelkodierung „{other}“"
+
+msgid "encodage de masque inconnu « {encoding} »"
+msgstr "unbekannte Maskenkodierung „{encoding}“"
+
+msgid "longueur de masque {} incompatible avec {count} pixels"
+msgstr "Maskenlänge {} passt nicht zu {count} Pixeln"
+
+msgid "base64 invalide : {e}"
+msgstr "ungültiges Base64: {e}"
+
+msgid "sprite « {} » : taille {:?} invalide"
+msgstr "Sprite „{}“: ungültige Größe {:?}"
+
+msgid "sprite « {} » sans animation"
+msgstr "Sprite „{}“ ohne Animation"
+
+msgid "animation « {} » du sprite « {} » sans frame"
+msgstr "Animation „{}“ des Sprites „{}“ ohne Frame"
+
+msgid "animation « {} » : FPS {} invalide"
+msgstr "Animation „{}“: ungültige FPS {}"
+
+msgid "sprite « {} », animation « {} », frame {} : taille {:?} ≠ {:?}"
+msgstr "Sprite „{}“, Animation „{}“, Frame {}: Größe {:?} ≠ {:?}"
+
+msgid "frame {frame}"
+msgstr "Frame {frame}"
+
+msgid "scène {scene}"
+msgstr "Szene {scene}"

@@ -16,6 +16,7 @@
 
 use crate::model::*;
 use sprite_core::{Rgba8, Size, Transparency};
+use sprite_i18n::ts;
 
 const fn c(code: u32, name: &'static str, rgb: u32) -> PaletteColor {
     PaletteColor {
@@ -27,22 +28,22 @@ const fn c(code: u32, name: &'static str, rgb: u32) -> PaletteColor {
 
 /// Palette physique du TMS9918A (code 0 = transparent).
 pub const PALETTE: &[PaletteColor] = &[
-    c(0, "transparent", 0x000000),
-    c(1, "noir", 0x000000),
-    c(2, "vert moyen", 0x21C842),
-    c(3, "vert clair", 0x5EDC78),
-    c(4, "bleu foncé", 0x5455ED),
-    c(5, "bleu clair", 0x7D76FC),
-    c(6, "rouge foncé", 0xD4524D),
-    c(7, "cyan", 0x42EBF5),
-    c(8, "rouge moyen", 0xFC5554),
-    c(9, "rouge clair", 0xFF7978),
-    c(10, "jaune foncé", 0xD4C154),
-    c(11, "jaune clair", 0xE6CE80),
-    c(12, "vert foncé", 0x21B03B),
-    c(13, "magenta", 0xC95BBA),
-    c(14, "gris", 0xCCCCCC),
-    c(15, "blanc", 0xFFFFFF),
+    c(0, ts!("transparent"), 0x000000),
+    c(1, ts!("noir"), 0x000000),
+    c(2, ts!("vert moyen"), 0x21C842),
+    c(3, ts!("vert clair"), 0x5EDC78),
+    c(4, ts!("bleu foncé"), 0x5455ED),
+    c(5, ts!("bleu clair"), 0x7D76FC),
+    c(6, ts!("rouge foncé"), 0xD4524D),
+    c(7, ts!("cyan"), 0x42EBF5),
+    c(8, ts!("rouge moyen"), 0xFC5554),
+    c(9, ts!("rouge clair"), 0xFF7978),
+    c(10, ts!("jaune foncé"), 0xD4C154),
+    c(11, ts!("jaune clair"), 0xE6CE80),
+    c(12, ts!("vert foncé"), 0x21B03B),
+    c(13, ts!("magenta"), 0xC95BBA),
+    c(14, ts!("gris"), 0xCCCCCC),
+    c(15, ts!("blanc"), 0xFFFFFF),
 ];
 
 const ROLES: &[SlotRole] = &[SlotRole::Transparent, SlotRole::PerSprite];
@@ -52,7 +53,7 @@ const SIZES: &[Size] = &[Size::new(8, 8), Size::new(16, 16)];
 /// Modes du MSX1.
 pub const MODES: &[ModeProfile] = &[ModeProfile {
     id: "hw-sprite",
-    name: "Sprite matériel monochrome 8×8 / 16×16",
+    name: ts!("Sprite matériel monochrome 8×8 / 16×16"),
     kind: SpriteKind::Hardware,
     screen: Some(Size::new(256, 192)),
     pixel_aspect: PixelAspect::SQUARE,
@@ -71,10 +72,10 @@ pub const MODES: &[ModeProfile] = &[ModeProfile {
         max_per_line: Some(4),
         uniform_size: true,
         or_combine: false,
-        notes: "Taille 8×8 ou 16×16 commune à tous les sprites ; agrandissement ×2 global.",
+        notes: ts!("Taille 8×8 ou 16×16 commune à tous les sprites ; agrandissement ×2 global."),
     }),
     default_palette: &[0, 15],
     support: SupportLevel::NativeExport,
-    notes: "Index 0 = transparent ; index 1 = couleur du sprite (attribut, 1–15).",
+    notes: ts!("Index 0 = transparent ; index 1 = couleur du sprite (attribut, 1–15)."),
     references: &["tms9918"],
 }];

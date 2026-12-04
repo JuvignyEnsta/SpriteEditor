@@ -26,6 +26,7 @@
 
 use crate::model::*;
 use sprite_core::{Rgba8, Size, Transparency};
+use sprite_i18n::ts;
 
 const fn level(c3: u32) -> u8 {
     ((c3 * 255 + 3) / 7) as u8
@@ -38,7 +39,7 @@ const fn sam_colour(code: u32) -> PaletteColor {
     let b = ((code >> 4) & 1) << 2 | (code & 1) << 1 | bright;
     PaletteColor {
         code,
-        name: "couleur SAM",
+        name: ts!("couleur SAM"),
         rgb: Rgba8::rgb(level(r), level(g), level(b)),
     }
 }
@@ -89,7 +90,9 @@ const fn attr_mode(id: &'static str, name: &'static str, block: Size) -> ModePro
         limits: None,
         default_palette: DEFAULT,
         support: SupportLevel::NativeExport,
-        notes: "Index 0–7 : encre/papier avec BRIGHT = 0 ; 8–15 : BRIGHT = 1. Deux couleurs par bloc, de la même moitié de la CLUT. Position par octets (8 pixels).",
+        notes: ts!(
+            "Index 0–7 : encre/papier avec BRIGHT = 0 ; 8–15 : BRIGHT = 1. Deux couleurs par bloc, de la même moitié de la CLUT. Position par octets (8 pixels)."
+        ),
         references: &["sam-tech"],
     }
 }
@@ -105,17 +108,17 @@ const ATTR_8X1: &[Constraint] = &[Constraint::BrightHalves {
 pub const MODES: &[ModeProfile] = &[
     attr_mode(
         "sw-mode1",
-        "Logiciel, MODE 1 (256×192, attributs 8×8 comme le Spectrum)",
+        ts!("Logiciel, MODE 1 (256×192, attributs 8×8 comme le Spectrum)"),
         Size::new(8, 8),
     ),
     attr_mode(
         "sw-mode2",
-        "Logiciel, MODE 2 (256×192, attributs 8×1)",
+        ts!("Logiciel, MODE 2 (256×192, attributs 8×1)"),
         Size::new(8, 1),
     ),
     ModeProfile {
         id: "sw-mode3",
-        name: "Logiciel, MODE 3 (512×192, 4 couleurs parmi 128)",
+        name: ts!("Logiciel, MODE 3 (512×192, 4 couleurs parmi 128)"),
         kind: SpriteKind::Software,
         screen: Some(Size::new(512, 192)),
         pixel_aspect: PixelAspect::TALL,
@@ -135,12 +138,14 @@ pub const MODES: &[ModeProfile] = &[
         limits: None,
         default_palette: &[0, 34, 68, 127],
         support: SupportLevel::NativeExport,
-        notes: "2 bits par pixel (bits 7–6 = pixel de gauche), 4 pixels par octet : largeur multiple de 4. Transparence par masque logiciel.",
+        notes: ts!(
+            "2 bits par pixel (bits 7–6 = pixel de gauche), 4 pixels par octet : largeur multiple de 4. Transparence par masque logiciel."
+        ),
         references: &["sam-tech"],
     },
     ModeProfile {
         id: "sw-mode4",
-        name: "Logiciel, MODE 4 (256×192, 16 couleurs parmi 128)",
+        name: ts!("Logiciel, MODE 4 (256×192, 16 couleurs parmi 128)"),
         kind: SpriteKind::Software,
         screen: Some(Size::new(256, 192)),
         pixel_aspect: PixelAspect::SQUARE,
@@ -160,7 +165,9 @@ pub const MODES: &[ModeProfile] = &[
         limits: None,
         default_palette: DEFAULT,
         support: SupportLevel::NativeExport,
-        notes: "2 pixels par octet (quartet fort à gauche) : largeur paire pour un export aligné. Transparence par masque logiciel.",
+        notes: ts!(
+            "2 pixels par octet (quartet fort à gauche) : largeur paire pour un export aligné. Transparence par masque logiciel."
+        ),
         references: &["sam-tech"],
     },
 ];

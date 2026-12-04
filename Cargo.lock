@@ -3130,7 +3130,6 @@ dependencies = [
  "serde",
  "serde_json",
  "sprite-i18n",
- "thiserror 2.0.21",
 ]
 
 [[package]]

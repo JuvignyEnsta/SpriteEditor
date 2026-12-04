@@ -21,6 +21,7 @@
 
 use crate::model::*;
 use sprite_core::{Rgba8, Size, Transparency};
+use sprite_i18n::ts;
 
 const fn c(code: u32, name: &'static str, r: u8, g: u8, b: u8) -> PaletteColor {
     PaletteColor {
@@ -33,22 +34,22 @@ const fn c(code: u32, name: &'static str, r: u8, g: u8, b: u8) -> PaletteColor {
 /// Palette fixe des MO5 et TO7/70 (valeurs RVB de dcmoto, gamma par
 /// défaut ; MAME publie d'autres valeurs : voir `verification.md`).
 pub static PALETTE16: [PaletteColor; 16] = [
-    c(0, "noir", 0x00, 0x00, 0x00),
-    c(1, "rouge", 0xFF, 0x00, 0x00),
-    c(2, "vert", 0x00, 0xFF, 0x00),
-    c(3, "jaune", 0xFF, 0xFF, 0x00),
-    c(4, "bleu", 0x2B, 0x2B, 0xFF),
-    c(5, "magenta", 0xFF, 0x00, 0xFF),
-    c(6, "cyan", 0x2B, 0xFF, 0xFF),
-    c(7, "blanc", 0xFF, 0xFF, 0xFF),
-    c(8, "gris", 0xAA, 0xAA, 0xAA),
-    c(9, "rose", 0xFF, 0xAA, 0xAA),
-    c(10, "vert clair", 0xAA, 0xFF, 0xAA),
-    c(11, "jaune clair", 0xFF, 0xFF, 0xAA),
-    c(12, "bleu clair", 0x2B, 0xAA, 0xFF),
-    c(13, "rose parme", 0xFF, 0xAA, 0xFF),
-    c(14, "cyan clair", 0xAA, 0xFF, 0xFF),
-    c(15, "orange", 0xFF, 0xAA, 0x2B),
+    c(0, ts!("noir"), 0x00, 0x00, 0x00),
+    c(1, ts!("rouge"), 0xFF, 0x00, 0x00),
+    c(2, ts!("vert"), 0x00, 0xFF, 0x00),
+    c(3, ts!("jaune"), 0xFF, 0xFF, 0x00),
+    c(4, ts!("bleu"), 0x2B, 0x2B, 0xFF),
+    c(5, ts!("magenta"), 0xFF, 0x00, 0xFF),
+    c(6, ts!("cyan"), 0x2B, 0xFF, 0xFF),
+    c(7, ts!("blanc"), 0xFF, 0xFF, 0xFF),
+    c(8, ts!("gris"), 0xAA, 0xAA, 0xAA),
+    c(9, ts!("rose"), 0xFF, 0xAA, 0xAA),
+    c(10, ts!("vert clair"), 0xAA, 0xFF, 0xAA),
+    c(11, ts!("jaune clair"), 0xFF, 0xFF, 0xAA),
+    c(12, ts!("bleu clair"), 0x2B, 0xAA, 0xFF),
+    c(13, ts!("rose parme"), 0xFF, 0xAA, 0xFF),
+    c(14, ts!("cyan clair"), 0xAA, 0xFF, 0xFF),
+    c(15, ts!("orange"), 0xFF, 0xAA, 0x2B),
 ];
 
 /// Niveaux de l'EF9369 tels que rendus par dcmoto (mesurés).
@@ -59,7 +60,7 @@ pub const EF9369_LEVELS: [u8; 16] = [
 const fn ef_colour(code: u32) -> PaletteColor {
     PaletteColor {
         code,
-        name: "couleur EF9369",
+        name: ts!("couleur EF9369"),
         rgb: Rgba8::rgb(
             EF9369_LEVELS[(code & 15) as usize],
             EF9369_LEVELS[(code >> 4 & 15) as usize],
@@ -165,7 +166,7 @@ const fn soft(
 /// MO5 : attributs 8×1, 16 couleurs fixes.
 pub const MO5_MODES: &[ModeProfile] = &[soft(
     "sw-attr8x1",
-    "Logiciel, 320×200, 2 couleurs par groupe de 8×1 (16 couleurs)",
+    ts!("Logiciel, 320×200, 2 couleurs par groupe de 8×1 (16 couleurs)"),
     PhysicalPalette::Fixed(&PALETTE16),
     16,
     PaletteRule::Fixed(&IDENTITY16),
@@ -174,14 +175,16 @@ pub const MO5_MODES: &[ModeProfile] = &[soft(
     8,
     ATTR8X1,
     &IDENTITY16,
-    "Octet couleur : quartet fort = forme, quartet faible = fond. Position par octets (8 pixels).",
+    ts!(
+        "Octet couleur : quartet fort = forme, quartet faible = fond. Position par octets (8 pixels)."
+    ),
 )];
 
 /// TO7 (8 couleurs) et TO7/70 (16 couleurs).
 pub const TO7_MODES: &[ModeProfile] = &[
     soft(
         "sw-attr8x1-to770",
-        "TO7/70 : logiciel, 320×200, 2 couleurs par groupe de 8×1 (16 couleurs)",
+        ts!("TO7/70 : logiciel, 320×200, 2 couleurs par groupe de 8×1 (16 couleurs)"),
         PhysicalPalette::Fixed(&PALETTE16),
         16,
         PaletteRule::Fixed(&IDENTITY16),
@@ -190,11 +193,13 @@ pub const TO7_MODES: &[ModeProfile] = &[
         8,
         ATTR8X1,
         &IDENTITY16,
-        "Octet couleur : b7 = /P fond, b6 = /P forme, b5–b3 = B V R forme, b2–b0 = B V R fond.",
+        ts!(
+            "Octet couleur : b7 = /P fond, b6 = /P forme, b5–b3 = B V R forme, b2–b0 = B V R fond."
+        ),
     ),
     soft(
         "sw-attr8x1-to7",
-        "TO7 : logiciel, 320×200, 2 couleurs par groupe de 8×1 (8 couleurs)",
+        ts!("TO7 : logiciel, 320×200, 2 couleurs par groupe de 8×1 (8 couleurs)"),
         PhysicalPalette::Fixed(PALETTE8),
         8,
         PaletteRule::Fixed(IDENTITY8),
@@ -203,7 +208,7 @@ pub const TO7_MODES: &[ModeProfile] = &[
         8,
         ATTR8X1,
         IDENTITY8,
-        "Mémoire couleur de 6 bits : 8 couleurs saturées (le bit P n'existe pas).",
+        ts!("Mémoire couleur de 6 bits : 8 couleurs saturées (le bit P n'existe pas)."),
     ),
 ];
 
@@ -214,7 +219,7 @@ const IDENTITY8: &[u32] = IDENTITY16.split_at(8).0;
 pub const TO8_MODES: &[ModeProfile] = &[
     soft(
         "sw-attr8x1",
-        "Logiciel, 320×200, 2 couleurs par groupe de 8×1 (16 couleurs parmi 4096)",
+        ts!("Logiciel, 320×200, 2 couleurs par groupe de 8×1 (16 couleurs parmi 4096)"),
         PhysicalPalette::Fixed(&EF9369),
         16,
         PaletteRule::Free,
@@ -223,11 +228,13 @@ pub const TO8_MODES: &[ModeProfile] = &[
         8,
         ATTR8X1,
         &TO8_DEFAULT,
-        "$E7DC = $00 ; octet couleur comme le TO7/70, index logique i → registre de palette i.",
+        ts!(
+            "$E7DC = $00 ; octet couleur comme le TO7/70, index logique i → registre de palette i."
+        ),
     ),
     soft(
         "sw-bitmap4",
-        "Logiciel, bitmap 4 (320×200, 4 couleurs parmi 4096)",
+        ts!("Logiciel, bitmap 4 (320×200, 4 couleurs parmi 4096)"),
         PhysicalPalette::Fixed(&EF9369),
         4,
         PaletteRule::Free,
@@ -236,11 +243,11 @@ pub const TO8_MODES: &[ModeProfile] = &[
         8,
         &[],
         TO8_DEFAULT.split_at(4).0,
-        "$E7DC = $21 ; pixel = bit forme × 2 + bit couleur. Position par octets (8 pixels).",
+        ts!("$E7DC = $21 ; pixel = bit forme × 2 + bit couleur. Position par octets (8 pixels)."),
     ),
     soft(
         "sw-bitmap16",
-        "Logiciel, bitmap 16 (160×200, 16 couleurs parmi 4096)",
+        ts!("Logiciel, bitmap 16 (160×200, 16 couleurs parmi 4096)"),
         PhysicalPalette::Fixed(&EF9369),
         16,
         PaletteRule::Free,
@@ -249,7 +256,9 @@ pub const TO8_MODES: &[ModeProfile] = &[
         4,
         &[],
         &TO8_DEFAULT,
-        "$E7DC = $7B ; 4 pixels par paire d'octets (forme : quartets fort et faible, puis couleur). Position par groupes de 4 pixels.",
+        ts!(
+            "$E7DC = $7B ; 4 pixels par paire d'octets (forme : quartets fort et faible, puis couleur). Position par groupes de 4 pixels."
+        ),
     ),
 ];
 

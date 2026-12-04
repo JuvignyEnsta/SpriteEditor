@@ -44,6 +44,7 @@
 
 use crate::model::*;
 use sprite_core::{Rgba8, Size, Transparency};
+use sprite_i18n::ts;
 
 const fn c(code: u32, name: &'static str, r: u8, g: u8, b: u8) -> PaletteColor {
     PaletteColor {
@@ -57,12 +58,12 @@ const fn c(code: u32, name: &'static str, r: u8, g: u8, b: u8) -> PaletteColor {
 /// MAME : noir, violet « Purple », vert « Light Green », bleu « Medium
 /// Blue », orange, blanc).
 pub const PALETTE: &[PaletteColor] = &[
-    c(0, "noir", 0x00, 0x00, 0x00),
-    c(1, "violet", 0xE6, 0x28, 0xFF),
-    c(2, "vert", 0x19, 0xD7, 0x00),
-    c(3, "bleu", 0x19, 0x90, 0xFF),
-    c(4, "orange", 0xE6, 0x6F, 0x00),
-    c(5, "blanc", 0xFF, 0xFF, 0xFF),
+    c(0, ts!("noir"), 0x00, 0x00, 0x00),
+    c(1, ts!("violet"), 0xE6, 0x28, 0xFF),
+    c(2, ts!("vert"), 0x19, 0xD7, 0x00),
+    c(3, ts!("bleu"), 0x19, 0x90, 0xFF),
+    c(4, ts!("orange"), 0xE6, 0x6F, 0x00),
+    c(5, ts!("blanc"), 0xFF, 0xFF, 0xFF),
 ];
 
 /// Codes des 6 couleurs (index = code).
@@ -97,22 +98,22 @@ pub fn hgr_line_address(y: u32) -> u32 {
 /// Palette de la basse résolution : les 16 couleurs (numéros d'Apple ;
 /// valeurs RVB de MAME, identiques à [`NTSC_PALETTE`]).
 pub const LORES_PALETTE: &[PaletteColor] = &[
-    c(0, "noir", 0x00, 0x00, 0x00),
-    c(1, "rouge foncé", 0xa7, 0x0b, 0x40),
-    c(2, "bleu foncé", 0x40, 0x1c, 0xf7),
-    c(3, "violet", 0xe6, 0x28, 0xff),
-    c(4, "vert foncé", 0x00, 0x74, 0x40),
-    c(5, "gris foncé", 0x80, 0x80, 0x80),
-    c(6, "bleu moyen", 0x19, 0x90, 0xff),
-    c(7, "bleu clair", 0xbf, 0x9c, 0xff),
-    c(8, "brun", 0x40, 0x63, 0x00),
-    c(9, "orange", 0xe6, 0x6f, 0x00),
-    c(10, "gris clair", 0x80, 0x80, 0x80),
-    c(11, "rose", 0xff, 0x8b, 0xbf),
-    c(12, "vert clair", 0x19, 0xd7, 0x00),
-    c(13, "jaune", 0xbf, 0xe3, 0x08),
-    c(14, "aigue-marine", 0x58, 0xf4, 0xbf),
-    c(15, "blanc", 0xff, 0xff, 0xff),
+    c(0, ts!("noir"), 0x00, 0x00, 0x00),
+    c(1, ts!("rouge foncé"), 0xa7, 0x0b, 0x40),
+    c(2, ts!("bleu foncé"), 0x40, 0x1c, 0xf7),
+    c(3, ts!("violet"), 0xe6, 0x28, 0xff),
+    c(4, ts!("vert foncé"), 0x00, 0x74, 0x40),
+    c(5, ts!("gris foncé"), 0x80, 0x80, 0x80),
+    c(6, ts!("bleu moyen"), 0x19, 0x90, 0xff),
+    c(7, ts!("bleu clair"), 0xbf, 0x9c, 0xff),
+    c(8, ts!("brun"), 0x40, 0x63, 0x00),
+    c(9, ts!("orange"), 0xe6, 0x6f, 0x00),
+    c(10, ts!("gris clair"), 0x80, 0x80, 0x80),
+    c(11, ts!("rose"), 0xff, 0x8b, 0xbf),
+    c(12, ts!("vert clair"), 0x19, 0xd7, 0x00),
+    c(13, ts!("jaune"), 0xbf, 0xe3, 0x08),
+    c(14, ts!("aigue-marine"), 0x58, 0xf4, 0xbf),
+    c(15, ts!("blanc"), 0xff, 0xff, 0xff),
 ];
 
 /// Codes des 16 couleurs de la basse résolution (index = numéro d'Apple).
@@ -153,12 +154,16 @@ const fn lores_mode(id: &'static str, name: &'static str, double: bool) -> ModeP
         default_palette: &LORES_CODES,
         support: SupportLevel::NativeExport,
         notes: if double {
-            "Double basse résolution (carte 80 colonnes étendue) : par colonne, bloc de la mémoire auxiliaire \
+            ts!(
+                "Double basse résolution (carte 80 colonnes étendue) : par colonne, bloc de la mémoire auxiliaire \
              (gauche, couleur tournée d'un bit) puis bloc de la mémoire principale ; 16 couleurs, blocs nets ; \
              largeur paire, position à 2 blocs près horizontalement et verticalement. Ratio approché."
+            )
         } else {
-            "Un octet de la page texte = deux blocs superposés (quartet faible en haut) ; 16 couleurs, blocs \
+            ts!(
+                "Un octet de la page texte = deux blocs superposés (quartet faible en haut) ; 16 couleurs, blocs \
              nets ; position verticale à 2 blocs près. Ratio approché."
+            )
         },
         references: &["apple2-lores"],
     }
@@ -168,7 +173,7 @@ const fn lores_mode(id: &'static str, name: &'static str, double: bool) -> ModeP
 pub const MODES: &[ModeProfile] = &[
     ModeProfile {
         id: "sw-hgr",
-        name: "Logiciel, haute résolution (140×192 points logiques, 6 couleurs)",
+        name: ts!("Logiciel, haute résolution (140×192 points logiques, 6 couleurs)"),
         kind: SpriteKind::Software,
         screen: Some(Size::new(140, 192)),
         pixel_aspect: PixelAspect::WIDE,
@@ -188,25 +193,27 @@ pub const MODES: &[ModeProfile] = &[
         limits: None,
         default_palette: &HGR_CODES,
         support: SupportLevel::NativeExport,
-        notes: "Point logique = 2 points de l'écran ; noir, blanc, violet/vert (bit 7 = 0) ou bleu/orange \
+        notes: ts!(
+            "Point logique = 2 points de l'écran ; noir, blanc, violet/vert (bit 7 = 0) ou bleu/orange \
             (bit 7 = 1) ; un seul groupe de couleurs par octet de 7 points ; largeur et position par \
             multiples de 7 points logiques (2 octets). Franges de couleur du NTSC non montrées. Ratio \
-            approché.",
+            approché."
+        ),
         references: &["apple2-hgr"],
     },
     lores_mode(
         "sw-lgr",
-        "Logiciel, basse résolution (40×48, 16 couleurs)",
+        ts!("Logiciel, basse résolution (40×48, 16 couleurs)"),
         false,
     ),
     lores_mode(
         "sw-dlgr",
-        "Logiciel, double basse résolution (80×48, 16 couleurs)",
+        ts!("Logiciel, double basse résolution (80×48, 16 couleurs)"),
         true,
     ),
     ModeProfile {
         id: "sw-dhgr",
-        name: "Logiciel, double haute résolution (140×192, 16 couleurs)",
+        name: ts!("Logiciel, double haute résolution (140×192, 16 couleurs)"),
         kind: SpriteKind::Software,
         screen: Some(Size::new(140, 192)),
         pixel_aspect: PixelAspect::WIDE,
@@ -226,10 +233,12 @@ pub const MODES: &[ModeProfile] = &[
         limits: None,
         default_palette: &LORES_CODES,
         support: SupportLevel::NativeExport,
-        notes: "Double haute résolution (carte 80 colonnes étendue) : point logique = 4 points de l'écran \
+        notes: ts!(
+            "Double haute résolution (carte 80 colonnes étendue) : point logique = 4 points de l'écran \
                 (motif = couleur tournée d'un bit vers la droite), par colonne un octet de la mémoire \
                 auxiliaire puis un de la mémoire principale ; 16 couleurs ; largeur et position par multiples \
-                de 7 points logiques (4 octets). Franges NTSC visibles dans l'aperçu NTSC. Ratio approché.",
+                de 7 points logiques (4 octets). Franges NTSC visibles dans l'aperçu NTSC. Ratio approché."
+        ),
         references: &["apple2-dhgr"],
     },
 ];

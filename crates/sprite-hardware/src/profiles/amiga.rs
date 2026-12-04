@@ -30,6 +30,7 @@
 use crate::ham::HamMode;
 use crate::model::*;
 use sprite_core::{Size, Transparency};
+use sprite_i18n::ts;
 
 const ROLES: &[SlotRole] = &[
     SlotRole::Transparent,
@@ -66,7 +67,7 @@ const ATTACHED_DEFAULT: &[u32] = &[
 pub const MODES: &[ModeProfile] = &[
     ModeProfile {
         id: "hw-sprite",
-        name: "Sprite matériel 16 pixels, 3 couleurs + transparent",
+        name: ts!("Sprite matériel 16 pixels, 3 couleurs + transparent"),
         kind: SpriteKind::Hardware,
         screen: Some(Size::new(320, 256)),
         pixel_aspect: PixelAspect::SQUARE,
@@ -92,16 +93,20 @@ pub const MODES: &[ModeProfile] = &[
             max_per_line: None,
             uniform_size: false,
             or_combine: false,
-            notes: "Les 8 canaux peuvent partager une ligne ; une paire de sprites partage ses 3 couleurs.",
+            notes: ts!(
+                "Les 8 canaux peuvent partager une ligne ; une paire de sprites partage ses 3 couleurs."
+            ),
         }),
         default_palette: &[0x000, 0xE44, 0x000, 0xEEC],
         support: SupportLevel::NativeExport,
-        notes: "Index 0 transparent ; index 1–3 = registres partagés par la paire de sprites (17–19 pour 0/1). Ratio de pixel approché (basse résolution PAL).",
+        notes: ts!(
+            "Index 0 transparent ; index 1–3 = registres partagés par la paire de sprites (17–19 pour 0/1). Ratio de pixel approché (basse résolution PAL)."
+        ),
         references: &["amiga-hrm"],
     },
     ModeProfile {
         id: "hw-sprite-attached",
-        name: "Sprites attachés (paire de canaux) : 16 pixels, 15 couleurs + transparent",
+        name: ts!("Sprites attachés (paire de canaux) : 16 pixels, 15 couleurs + transparent"),
         kind: SpriteKind::Hardware,
         screen: Some(Size::new(320, 256)),
         pixel_aspect: PixelAspect::SQUARE,
@@ -127,16 +132,20 @@ pub const MODES: &[ModeProfile] = &[
             max_per_line: None,
             uniform_size: false,
             or_combine: false,
-            notes: "Chaque sprite attaché occupe deux canaux (pair + impair) : 4 sprites attachés au plus.",
+            notes: ts!(
+                "Chaque sprite attaché occupe deux canaux (pair + impair) : 4 sprites attachés au plus."
+            ),
         }),
         default_palette: ATTACHED_DEFAULT,
         support: SupportLevel::NativeExport,
-        notes: "Index 0 transparent ; index 1–15 = registres 17–31 (paire 0/1). Bits 0–1 dans le sprite pair, bits 2–3 dans le sprite impair (ATTACH).",
+        notes: ts!(
+            "Index 0 transparent ; index 1–15 = registres 17–31 (paire 0/1). Bits 0–1 dans le sprite pair, bits 2–3 dans le sprite impair (ATTACH)."
+        ),
         references: &["amiga-hrm"],
     },
     sw_mode(
         "sw-lores32",
-        "Logiciel, basse résolution (320×256, 5 bitplans, 32 couleurs parmi 4096)",
+        ts!("Logiciel, basse résolution (320×256, 5 bitplans, 32 couleurs parmi 4096)"),
         RGB12,
         32,
         false,
@@ -144,7 +153,7 @@ pub const MODES: &[ModeProfile] = &[
     ),
     sw_mode(
         "sw-lores16",
-        "Logiciel, basse résolution (320×256, 4 bitplans, 16 couleurs parmi 4096)",
+        ts!("Logiciel, basse résolution (320×256, 4 bitplans, 16 couleurs parmi 4096)"),
         RGB12,
         16,
         false,
@@ -152,7 +161,7 @@ pub const MODES: &[ModeProfile] = &[
     ),
     sw_mode(
         "sw-hires16",
-        "Logiciel, haute résolution (640×256, 4 bitplans, 16 couleurs parmi 4096)",
+        ts!("Logiciel, haute résolution (640×256, 4 bitplans, 16 couleurs parmi 4096)"),
         RGB12,
         16,
         true,
@@ -160,23 +169,27 @@ pub const MODES: &[ModeProfile] = &[
     ),
     ModeProfile {
         id: "sw-ehb",
-        name: "Logiciel, Extra Half-Brite (320×256, 6 bitplans, 32 couleurs + 32 demi-teintes)",
+        name: ts!(
+            "Logiciel, Extra Half-Brite (320×256, 6 bitplans, 32 couleurs + 32 demi-teintes)"
+        ),
         color: ColorModel::Indexed {
             physical: RGB12,
             max_entries: 64,
             rule: PaletteRule::HalfBrite,
         },
         default_palette: &EHB_DEFAULT,
-        notes: "6 bitplans sans HAM : index 0–31 = registres COLOR00…31 (libres), index 32–63 = demi-teinte \
+        notes: ts!(
+            "6 bitplans sans HAM : index 0–31 = registres COLOR00…31 (libres), index 32–63 = demi-teinte \
                 du registre n − 32 ((code >> 1) & $777), calculée par Denise. Disposition des données comme \
                 les autres modes logiciels (plans puis masque par ligne, ordre du BODY ILBM). ECS : bit \
-                KILLEHB (BPLCON2, bit 9) laissé à 0. Ratio de pixel approché.",
+                KILLEHB (BPLCON2, bit 9) laissé à 0. Ratio de pixel approché."
+        ),
         references: &["amiga-planar", "amiga-ham-ehb"],
         ..sw_mode("sw-ehb", "", RGB12, 64, false, &EHB_DEFAULT)
     },
     ModeProfile {
         id: "sw-ham6",
-        name: "Logiciel, Hold-And-Modify HAM6 (320×256, 6 bitplans, 4096 couleurs)",
+        name: ts!("Logiciel, Hold-And-Modify HAM6 (320×256, 6 bitplans, 4096 couleurs)"),
         color: ColorModel::Direct {
             r_bits: 4,
             g_bits: 4,
@@ -184,11 +197,13 @@ pub const MODES: &[ModeProfile] = &[
             alpha: false,
         },
         constraints: &[Constraint::HoldAndModify(HamMode::Ham6)],
-        notes: "Couleur directe 12 bits : chaque pixel est un des 16 registres de base (palette du sprite) ou \
+        notes: ts!(
+            "Couleur directe 12 bits : chaque pixel est un des 16 registres de base (palette du sprite) ou \
                 la couleur du pixel de gauche avec une seule composante (R, V ou B) changée. Le premier pixel \
                 opaque de chaque ligne et celui qui suit un pixel transparent doivent être des couleurs de \
                 base (le décor à gauche est inconnu). Un pixel « modifier » du décor juste à droite du sprite \
-                change de couleur : dessiner le décor en couleurs de base. Ratio de pixel approché.",
+                change de couleur : dessiner le décor en couleurs de base. Ratio de pixel approché."
+        ),
         references: &["amiga-planar", "amiga-ham-ehb"],
         ..sw_mode("sw-ham6", "", RGB12, 16, false, LORES16_DEFAULT)
     },
@@ -273,9 +288,11 @@ const fn sw_mode(
         limits: None,
         default_palette,
         support: SupportLevel::NativeExport,
-        notes: "Bitplans non entrelacés (un plan après l'autre), écran PAL 256 lignes ; données exportées \
+        notes: ts!(
+            "Bitplans non entrelacés (un plan après l'autre), écran PAL 256 lignes ; données exportées \
                 ligne par ligne, plans puis masque (ordre du BODY ILBM). Largeur multiple de 16, position \
-                libre au pixel près (la routine 68000 décale les données). Ratio de pixel approché.",
+                libre au pixel près (la routine 68000 décale les données). Ratio de pixel approché."
+        ),
         references: &["amiga-planar"],
     }
 }
@@ -321,6 +338,7 @@ pub mod aga {
     use crate::ham::HamMode;
     use crate::model::*;
     use sprite_core::{Size, Transparency};
+    use sprite_i18n::ts;
 
     const RGB24: PhysicalPalette = PhysicalPalette::Rgb {
         r_bits: 8,
@@ -361,7 +379,9 @@ pub mod aga {
                 max_per_line: None,
                 uniform_size: true,
                 or_combine: false,
-                notes: "8 canaux (4 paires attachées) ; la largeur (FMODE) est commune à tous les sprites.",
+                notes: ts!(
+                    "8 canaux (4 paires attachées) ; la largeur (FMODE) est commune à tous les sprites."
+                ),
             }),
             default_palette: if attached {
                 ATTACHED_DEFAULT
@@ -370,9 +390,13 @@ pub mod aga {
             },
             support: SupportLevel::NativeExport,
             notes: if attached {
-                "Paire attachée : 15 couleurs + transparent, registres OSPRM × 16 + 1…15 (17–31 avec BPLCON4 = $0011). Couleurs 24 bits."
+                ts!(
+                    "Paire attachée : 15 couleurs + transparent, registres OSPRM × 16 + 1…15 (17–31 avec BPLCON4 = $0011). Couleurs 24 bits."
+                )
             } else {
-                "Index 0 transparent ; 1–3 = registres ESPRM/OSPRM × 16 + paire × 4 + 1…3 (17–19 pour la paire 0 avec BPLCON4 = $0011). Couleurs 24 bits."
+                ts!(
+                    "Index 0 transparent ; 1–3 = registres ESPRM/OSPRM × 16 + paire × 4 + 1…3 (17–19 pour la paire 0 avec BPLCON4 = $0011). Couleurs 24 bits."
+                )
             },
             references: &["amiga-aga"],
         }
@@ -382,43 +406,45 @@ pub mod aga {
     pub const MODES: &[ModeProfile] = &[
         mode(
             "hw-sprite-16",
-            "Sprite matériel 16 pixels, 3 couleurs + transparent (24 bits)",
+            ts!("Sprite matériel 16 pixels, 3 couleurs + transparent (24 bits)"),
             16,
             false,
         ),
         mode(
             "hw-sprite-32",
-            "Sprite matériel 32 pixels (FMODE $4), 3 couleurs + transparent",
+            ts!("Sprite matériel 32 pixels (FMODE $4), 3 couleurs + transparent"),
             32,
             false,
         ),
         mode(
             "hw-sprite-64",
-            "Sprite matériel 64 pixels (FMODE $C), 3 couleurs + transparent",
+            ts!("Sprite matériel 64 pixels (FMODE $C), 3 couleurs + transparent"),
             64,
             false,
         ),
         mode(
             "hw-sprite-attached-16",
-            "Sprites attachés 16 pixels, 15 couleurs + transparent",
+            ts!("Sprites attachés 16 pixels, 15 couleurs + transparent"),
             16,
             true,
         ),
         mode(
             "hw-sprite-attached-32",
-            "Sprites attachés 32 pixels (FMODE $4), 15 couleurs + transparent",
+            ts!("Sprites attachés 32 pixels (FMODE $4), 15 couleurs + transparent"),
             32,
             true,
         ),
         mode(
             "hw-sprite-attached-64",
-            "Sprites attachés 64 pixels (FMODE $C), 15 couleurs + transparent",
+            ts!("Sprites attachés 64 pixels (FMODE $C), 15 couleurs + transparent"),
             64,
             true,
         ),
         sw_mode(
             "sw-lores256",
-            "Logiciel, basse résolution (320×256, 8 bitplans, 256 couleurs parmi 16,7 millions)",
+            ts!(
+                "Logiciel, basse résolution (320×256, 8 bitplans, 256 couleurs parmi 16,7 millions)"
+            ),
             RGB24,
             256,
             false,
@@ -426,7 +452,7 @@ pub mod aga {
         ),
         ModeProfile {
             id: "sw-ham8",
-            name: "Logiciel, Hold-And-Modify HAM8 (320×256, 8 bitplans, 262 144 couleurs)",
+            name: ts!("Logiciel, Hold-And-Modify HAM8 (320×256, 8 bitplans, 262 144 couleurs)"),
             color: ColorModel::Direct {
                 r_bits: 8,
                 g_bits: 8,
@@ -434,13 +460,15 @@ pub mod aga {
                 alpha: false,
             },
             constraints: &[Constraint::HoldAndModify(HamMode::Ham8)],
-            notes: "Couleur directe 24 bits : chaque pixel est un des 64 registres de base (palette du sprite, \
+            notes: ts!(
+                "Couleur directe 24 bits : chaque pixel est un des 64 registres de base (palette du sprite, \
                     24 bits) ou la couleur du pixel de gauche dont les 6 bits forts d'une seule composante \
                     (R, V ou B) sont modifiés, ses 2 bits faibles étant conservés. Le premier pixel opaque de \
                     chaque ligne et celui qui suit un pixel transparent doivent être des couleurs de base (le \
                     décor à gauche est inconnu). Un pixel « modifier » du décor juste à droite du sprite change \
                     de couleur : dessiner le décor en couleurs de base. BPLCON0 = $0A10 (HOMOD, BPU3), \
-                    FMODE = 0. Ratio de pixel approché.",
+                    FMODE = 0. Ratio de pixel approché."
+            ),
             references: &["amiga-planar", "amiga-ham-ehb"],
             ..sw_mode("sw-ham8", "", RGB24, 64, false, &HAM8_DEFAULT)
         },

@@ -28,6 +28,7 @@ use crate::repair::repair_frame;
 use crate::validate::{Report, validate_project};
 use sprite_core::tools::transform::{Anchor, resize_canvas};
 use sprite_core::{Frame, HwColor, Ink, Palette, Project, Px, Raster, Rgba8, Size, Transparency};
+use sprite_i18n::{t, tr};
 use std::fmt;
 
 /// Options de conversion.
@@ -43,7 +44,7 @@ pub struct ConversionOptions {
 pub struct Conversion {
     /// Projet converti.
     pub project: Project,
-    /// Pertes et adaptations (français).
+    /// Pertes et adaptations (dans la langue courante).
     pub losses: Vec<String>,
     /// Validation du projet converti.
     pub report: Report,
@@ -63,9 +64,9 @@ pub enum ConvertError {
 impl fmt::Display for ConvertError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            ConvertError::UnknownSource(s) => write!(f, "mode source inconnu : {s}"),
-            ConvertError::BadTarget(s) => write!(f, "mode cible invalide : {s}"),
-            ConvertError::Core(s) => write!(f, "erreur interne : {s}"),
+            ConvertError::UnknownSource(s) => f.write_str(&tr!("mode source inconnu : {s}")),
+            ConvertError::BadTarget(s) => f.write_str(&tr!("mode cible invalide : {s}")),
+            ConvertError::Core(s) => f.write_str(&tr!("erreur interne : {s}")),
         }
     }
 }
@@ -152,8 +153,8 @@ pub fn convert_project(
     if !dst_mode.support.is_editable() {
         return Err(ConvertError::BadTarget(format!(
             "{} / {} : {}",
-            dst_machine.name,
-            dst_mode.name,
+            t(dst_machine.name),
+            t(dst_mode.name),
             dst_mode.support.label()
         )));
     }
@@ -228,8 +229,7 @@ pub fn convert_project(
                     banks,
                     usize::from(bank),
                 );
-                losses.push(format!(
-                    "palette « {} » : {banks} palettes de {bank} couleurs construites à partir des lignes du dessin",
+                losses.push(tr!("palette « {} » : {banks} palettes de {bank} couleurs construites à partir des lignes du dessin",
                     src.palettes[i].name
                 ));
                 Palette::new(&src.palettes[i].name, codes)
@@ -238,8 +238,7 @@ pub fn convert_project(
                 .constraints
                 .contains(&crate::model::Constraint::Shr640Columns) =>
             {
-                losses.push(format!(
-                    "palette « {} » : 4 sous-palettes de 4 couleurs construites colonne par colonne (mode 640)",
+                losses.push(tr!("palette « {} » : 4 sous-palettes de 4 couleurs construites colonne par colonne (mode 640)",
                     src.palettes[i].name
                 ));
                 Palette::new(
@@ -275,7 +274,7 @@ pub fn convert_project(
             }
             let target_size = fit_size(dst_mode.size_rule, sprite.size);
             if target_size != sprite.size {
-                losses.push(format!(
+                losses.push(tr!(
                     "sprite « {} » : taille {}×{} → {}×{}{}",
                     sprite.name,
                     sprite.size.width,
@@ -285,7 +284,7 @@ pub fn convert_project(
                     if target_size.width < sprite.size.width
                         || target_size.height < sprite.size.height
                     {
-                        " (rognage)"
+                        t(" (rognage)")
                     } else {
                         ""
                     }
@@ -317,16 +316,15 @@ pub fn convert_project(
         }
     }
     if recolored > 0 {
-        losses.push(format!(
+        losses.push(tr!(
             "{recolored} pixel(s) ont changé de couleur (couleur cible la plus proche)"
         ));
     }
     if transparency_lost {
-        losses.push("le mode cible n'a pas de transparence : les pixels transparents deviennent la couleur 0".into());
+        losses.push(t("le mode cible n'a pas de transparence : les pixels transparents deviennent la couleur 0").into());
     }
     if aspect_changed {
-        losses.push(format!(
-            "ratio de pixel différent ({}:{} → {}:{}) : l'image paraîtra déformée, aucun rééchantillonnage n'est appliqué",
+        losses.push(tr!("ratio de pixel différent ({}:{} → {}:{}) : l'image paraîtra déformée, aucun rééchantillonnage n'est appliqué",
             src_mode.pixel_aspect.x, src_mode.pixel_aspect.y, dst_mode.pixel_aspect.x, dst_mode.pixel_aspect.y
         ));
     }
@@ -400,7 +398,7 @@ fn build_palette(
                 let uniq = unique_colors(samples.iter().copied());
                 let reduced = median_cut(&uniq, paintable.len());
                 if uniq.len() > paintable.len() {
-                    losses.push(format!(
+                    losses.push(tr!(
                         "palette « {name} » : {} couleurs réduites à {}",
                         uniq.len(),
                         paintable.len()
@@ -422,8 +420,7 @@ fn build_palette(
                         .map(|&c| physical.to_rgba(physical.nearest(c)).unwrap_or(c)),
                 );
                 if uniq.len() > 8 {
-                    losses.push(format!(
-                        "palette « {name} » : {} couleurs réduites à 8 (entrées 8 à 15 : bloc FIXBIAS par défaut)",
+                    losses.push(tr!("palette « {name} » : {} couleurs réduites à 8 (entrées 8 à 15 : bloc FIXBIAS par défaut)",
                         uniq.len()
                     ));
                 }
@@ -446,8 +443,7 @@ fn build_palette(
                         .map(|&c| physical.to_rgba(physical.nearest(c)).unwrap_or(c)),
                 );
                 if uniq.len() > 32 {
-                    losses.push(format!(
-                        "palette « {name} » : {} couleurs réduites à 32 registres (+ 32 demi-teintes)",
+                    losses.push(tr!("palette « {name} » : {} couleurs réduites à 32 registres (+ 32 demi-teintes)",
                         uniq.len()
                     ));
                 }
@@ -480,7 +476,7 @@ fn build_palette(
                 };
                 let room = max_entries - usize::from(transparent.is_some());
                 if uniq.len() > room {
-                    losses.push(format!(
+                    losses.push(tr!(
                         "palette « {name} » : {} couleurs réduites à {room}",
                         uniq.len()
                     ));

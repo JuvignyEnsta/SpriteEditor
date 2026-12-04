@@ -25,6 +25,7 @@
 
 use crate::model::*;
 use sprite_core::{Rgba8, Size, Transparency};
+use sprite_i18n::ts;
 
 const fn c(code: u32, name: &'static str, r: u8, g: u8, b: u8) -> PaletteColor {
     PaletteColor {
@@ -36,14 +37,14 @@ const fn c(code: u32, name: &'static str, r: u8, g: u8, b: u8) -> PaletteColor {
 
 /// Palette physique : les 8 couleurs du QL, code `G × 4 + R × 2 + B`.
 pub const PALETTE: &[PaletteColor] = &[
-    c(0, "noir", 0x00, 0x00, 0x00),
-    c(1, "bleu", 0x00, 0x00, 0xFF),
-    c(2, "rouge", 0xFF, 0x00, 0x00),
-    c(3, "magenta", 0xFF, 0x00, 0xFF),
-    c(4, "vert", 0x00, 0xFF, 0x00),
-    c(5, "cyan", 0x00, 0xFF, 0xFF),
-    c(6, "jaune", 0xFF, 0xFF, 0x00),
-    c(7, "blanc", 0xFF, 0xFF, 0xFF),
+    c(0, ts!("noir"), 0x00, 0x00, 0x00),
+    c(1, ts!("bleu"), 0x00, 0x00, 0xFF),
+    c(2, ts!("rouge"), 0xFF, 0x00, 0x00),
+    c(3, ts!("magenta"), 0xFF, 0x00, 0xFF),
+    c(4, ts!("vert"), 0x00, 0xFF, 0x00),
+    c(5, ts!("cyan"), 0x00, 0xFF, 0xFF),
+    c(6, ts!("jaune"), 0xFF, 0xFF, 0x00),
+    c(7, ts!("blanc"), 0xFF, 0xFF, 0xFF),
 ];
 
 /// Couleurs du MODE 4 (index 0–3) : noir, rouge, vert, blanc.
@@ -82,12 +83,16 @@ const fn mode(id: &'static str, name: &'static str, mode8: bool) -> ModeProfile 
         default_palette: codes,
         support: SupportLevel::NativeExport,
         notes: if mode8 {
-            "4 points par mot : octet pair = (vert, clignotement), octet impair = (rouge, bleu) ; 8 couleurs \
+            ts!(
+                "4 points par mot : octet pair = (vert, clignotement), octet impair = (rouge, bleu) ; 8 couleurs \
              fixes ; le clignotement n'est pas utilisé (écrit à 0) ; position au mot près (4 points). Ratio \
              de pixel approché."
+            )
         } else {
-            "8 points par mot : octet pair = vert, octet impair = rouge ; 4 couleurs fixes (noir, rouge, \
+            ts!(
+                "8 points par mot : octet pair = vert, octet impair = rouge ; 4 couleurs fixes (noir, rouge, \
              vert, blanc) ; position au mot près (8 points). Ratio de pixel approché."
+            )
         },
         references: &["ql-screen"],
     }
@@ -95,8 +100,16 @@ const fn mode(id: &'static str, name: &'static str, mode8: bool) -> ModeProfile 
 
 /// Modes du Sinclair QL.
 pub const MODES: &[ModeProfile] = &[
-    mode("sw-mode4", "Logiciel, MODE 4 (512×256, 4 couleurs)", false),
-    mode("sw-mode8", "Logiciel, MODE 8 (256×256, 8 couleurs)", true),
+    mode(
+        "sw-mode4",
+        ts!("Logiciel, MODE 4 (512×256, 4 couleurs)"),
+        false,
+    ),
+    mode(
+        "sw-mode8",
+        ts!("Logiciel, MODE 8 (256×256, 8 couleurs)"),
+        true,
+    ),
 ];
 
 /// Points par mot de 16 bits (8 en MODE 4, 4 en MODE 8), `None` hors du QL.

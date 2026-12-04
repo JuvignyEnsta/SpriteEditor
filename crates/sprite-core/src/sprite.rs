@@ -6,6 +6,7 @@ use crate::error::CoreError;
 use crate::frame::{Frame, Px};
 use crate::geom::{Point, Size};
 use serde::{Deserialize, Serialize};
+use sprite_i18n::{t, tr};
 use std::collections::BTreeMap;
 
 /// Sprite d'une planche.
@@ -53,7 +54,7 @@ impl Sprite {
             origin: Point::default(),
             palette: 0,
             own_colors: BTreeMap::new(),
-            animations: vec![Animation::new("défaut", Frame::new(size, fill)?)],
+            animations: vec![Animation::new(t("défaut"), Frame::new(size, fill)?)],
         })
     }
 
@@ -63,34 +64,37 @@ impl Sprite {
     /// [`CoreError::Invariant`] décrivant le premier problème trouvé.
     pub fn check(&self) -> Result<(), CoreError> {
         if !self.size.is_valid() {
-            return Err(CoreError::Invariant(format!(
+            return Err(CoreError::Invariant(tr!(
                 "sprite « {} » : taille {:?} invalide",
-                self.name, self.size
+                self.name,
+                self.size
             )));
         }
         if self.animations.is_empty() {
-            return Err(CoreError::Invariant(format!(
+            return Err(CoreError::Invariant(tr!(
                 "sprite « {} » sans animation",
                 self.name
             )));
         }
         for anim in &self.animations {
             if anim.frames.is_empty() {
-                return Err(CoreError::Invariant(format!(
+                return Err(CoreError::Invariant(tr!(
                     "animation « {} » du sprite « {} » sans frame",
-                    anim.name, self.name
+                    anim.name,
+                    self.name
                 )));
             }
             if !(anim.fps.is_finite() && anim.fps > 0.0) {
-                return Err(CoreError::Invariant(format!(
+                return Err(CoreError::Invariant(tr!(
                     "animation « {} » : FPS {} invalide",
-                    anim.name, anim.fps
+                    anim.name,
+                    anim.fps
                 )));
             }
             for (i, f) in anim.frames.iter().enumerate() {
                 f.check()?;
                 if f.size() != self.size {
-                    return Err(CoreError::Invariant(format!(
+                    return Err(CoreError::Invariant(tr!(
                         "sprite « {} », animation « {} », frame {} : taille {:?} ≠ {:?}",
                         self.name,
                         anim.name,

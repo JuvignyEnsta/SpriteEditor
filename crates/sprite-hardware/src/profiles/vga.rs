@@ -14,6 +14,7 @@
 
 use crate::model::*;
 use sprite_core::{Size, Transparency};
+use sprite_i18n::ts;
 
 /// Palette VGA par défaut des 16 premières entrées (couleurs EGA du BIOS),
 /// complétée par une rampe de gris ; codes `r << 12 | g << 6 | b` (6 bits).
@@ -59,7 +60,7 @@ static DEFAULT: [u32; 256] = build();
 /// Modes du PC MCGA / VGA.
 pub const MODES: &[ModeProfile] = &[ModeProfile {
     id: "sw-mode13h",
-    name: "Logiciel, mode 13h (320×200, 256 couleurs parmi 262 144)",
+    name: ts!("Logiciel, mode 13h (320×200, 256 couleurs parmi 262 144)"),
     kind: SpriteKind::Software,
     screen: Some(Size::new(320, 200)),
     pixel_aspect: PixelAspect::SQUARE,
@@ -82,7 +83,9 @@ pub const MODES: &[ModeProfile] = &[ModeProfile {
     limits: None,
     default_palette: &DEFAULT,
     support: SupportLevel::NativeExport,
-    notes: "Un octet par pixel ; masque logiciel ; palette DAC 6 bits par composante. Pixels réels 5:6 sur écran 4:3 (approchés carrés).",
+    notes: ts!(
+        "Un octet par pixel ; masque logiciel ; palette DAC 6 bits par composante. Pixels réels 5:6 sur écran 4:3 (approchés carrés)."
+    ),
     references: &["pc-vga"],
 }];
 

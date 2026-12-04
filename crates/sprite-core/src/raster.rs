@@ -22,6 +22,7 @@ use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD as B64;
 use serde::de::Error as _;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
+use sprite_i18n::tr;
 
 /// Grille 2D d'éléments copiables. Voir la documentation du module.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -193,11 +194,11 @@ impl RasterCodec for u32 {
                 .chunks_exact(4)
                 .map(|c| u32::from_le_bytes([c[0], c[1], c[2], c[3]]))
                 .collect()),
-            "u8" | "u32le" => Err(format!(
+            "u8" | "u32le" => Err(tr!(
                 "longueur {} incompatible avec {count} pixels ({encoding})",
                 bytes.len()
             )),
-            other => Err(format!("encodage de pixels inconnu « {other} »")),
+            other => Err(tr!("encodage de pixels inconnu « {other} »")),
         }
     }
 }
@@ -215,10 +216,10 @@ impl RasterCodec for bool {
 
     fn decode(encoding: &str, bytes: &[u8], count: usize) -> Result<Vec<bool>, String> {
         if encoding != "bits" {
-            return Err(format!("encodage de masque inconnu « {encoding} »"));
+            return Err(tr!("encodage de masque inconnu « {encoding} »"));
         }
         if bytes.len() != count.div_ceil(8) {
-            return Err(format!(
+            return Err(tr!(
                 "longueur de masque {} incompatible avec {count} pixels",
                 bytes.len()
             ));
@@ -257,7 +258,7 @@ impl<'de, T: RasterCodec> Deserialize<'de> for Raster<T> {
         check_size(size).map_err(D::Error::custom)?;
         let bytes = B64
             .decode(repr.data.as_bytes())
-            .map_err(|e| D::Error::custom(format!("base64 invalide : {e}")))?;
+            .map_err(|e| D::Error::custom(tr!("base64 invalide : {e}")))?;
         let data = T::decode(&repr.encoding, &bytes, size.area()).map_err(D::Error::custom)?;
         Raster::from_vec(size, data).map_err(D::Error::custom)
     }

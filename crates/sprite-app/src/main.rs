@@ -39,7 +39,7 @@ fn main() -> eframe::Result<()> {
         viewport: egui::ViewportBuilder::default()
             .with_inner_size([1400.0, 900.0])
             .with_min_inner_size([900.0, 600.0])
-            .with_title("Éditeur de sprites rétro"),
+            .with_title(sprite_i18n::t("Éditeur de sprites rétro")),
         ..Default::default()
     };
     eframe::run_native(

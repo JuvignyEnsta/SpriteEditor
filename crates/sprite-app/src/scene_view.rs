@@ -11,6 +11,7 @@ use eframe::egui::{self, Color32, Pos2, Rect as ERect, RichText, Sense, Stroke, 
 use sprite_core::{Edit, Placement, Point, Scene, Size};
 use sprite_hardware::Severity;
 use sprite_hardware::scene::validate_scene;
+use sprite_i18n::{t, tr};
 use sprite_render::{Background, render_scene};
 use std::collections::hash_map::DefaultHasher;
 use std::hash::{Hash, Hasher};
@@ -65,7 +66,7 @@ impl EditorApp {
         let mut p = self.doc.project.clone();
         let n = p.scenes.len();
         p.scenes
-            .push(Scene::new(format!("Scène {}", n + 1), self.scene_screen()));
+            .push(Scene::new(tr!("Scène {}", n + 1), self.scene_screen()));
         let before = Box::new(self.doc.project.clone());
         if self
             .doc
@@ -105,7 +106,9 @@ impl EditorApp {
             return;
         }
         let mut open = true;
-        egui::Window::new("Scènes et sprites composites")
+        egui::Window::new(t("Scènes et sprites composites"))
+            // Identifiant indépendant de la langue.
+            .id(egui::Id::new("fenetre-scenes"))
             .open(&mut open)
             .default_size([900.0, 560.0])
             .resizable(true)
@@ -115,7 +118,7 @@ impl EditorApp {
 
     fn scene_ui(&mut self, ui: &mut egui::Ui) {
         let Some(mode) = self.doc.mode() else {
-            ui.label("Mode inconnu.");
+            ui.label(t("Mode inconnu."));
             return;
         };
         if self.scenes.zoom == 0 {
@@ -145,11 +148,14 @@ impl EditorApp {
                         }
                     }
                 });
-            if ui.button("+ Scène").clicked() {
+            if ui.button(t("+ Scène")).clicked() {
                 self.add_scene();
             }
             if ui
-                .add_enabled(!names.is_empty(), egui::Button::new("Supprimer la scène"))
+                .add_enabled(
+                    !names.is_empty(),
+                    egui::Button::new(t("Supprimer la scène")),
+                )
                 .clicked()
             {
                 self.remove_scene();
@@ -159,7 +165,7 @@ impl EditorApp {
             ui.add(egui::DragValue::new(&mut self.scenes.zoom).range(1..=8));
         });
         if self.doc.project.scenes.is_empty() {
-            ui.label("Aucune scène. Une scène place des sprites sur l'écran de la machine pour vérifier les limites matérielles en contexte (sprites par ligne, nombre total, color clash entre sprites) ou pour assembler un sprite composite.");
+            ui.label(t("Aucune scène. Une scène place des sprites sur l'écran de la machine pour vérifier les limites matérielles en contexte (sprites par ligne, nombre total, color clash entre sprites) ou pour assembler un sprite composite."));
             return;
         }
         self.scenes.index = self.scenes.index.min(self.doc.project.scenes.len() - 1);
@@ -169,12 +175,14 @@ impl EditorApp {
         };
 
         ui.horizontal(|ui| {
-            ui.label("Nom");
+            ui.label(t("Nom"));
             ui.text_edit_singleline(&mut draft.name);
-            ui.label(format!("Taille {}×{}", draft.size.width, draft.size.height));
+            ui.label(tr!("Taille {}×{}", draft.size.width, draft.size.height));
             if ui
-                .button("+ Placer le sprite courant")
-                .on_hover_text("Ajoute la frame courante au centre de la scène, devant les autres")
+                .button(t("+ Placer le sprite courant"))
+                .on_hover_text(t(
+                    "Ajoute la frame courante au centre de la scène, devant les autres",
+                ))
                 .clicked()
                 && let Some(s) = self.doc.sprite()
             {
@@ -197,13 +205,13 @@ impl EditorApp {
         });
         if let Some(l) = mode.limits {
             ui.label(
-                RichText::new(format!(
+                RichText::new(tr!(
                     "Limites : {}{}{}. Le placement 1 est devant (priorité la plus haute).",
                     l.count_label(),
                     l.max_per_line
-                        .map_or_else(String::new, |n| format!(", {n} par ligne")),
+                        .map_or_else(String::new, |n| tr!(", {n} par ligne")),
                     if l.uniform_size {
-                        ", taille commune"
+                        t(", taille commune")
                     } else {
                         ""
                     }
@@ -212,9 +220,9 @@ impl EditorApp {
             );
         } else if mode.attribute_block().is_some() {
             ui.label(
-                RichText::new(
+                RichText::new(t(
                     "Écran à attributs : le color clash est vérifié sur l'image assemblée.",
-                )
+                ))
                 .weak(),
             );
         }
@@ -259,7 +267,7 @@ impl EditorApp {
                                     let name = sprites
                                         .iter()
                                         .find(|s| s.0 == pl.sprite)
-                                        .map_or("(supprimé)", |s| s.1.as_str());
+                                        .map_or(t("(supprimé)"), |s| s.1.as_str());
                                     egui::ComboBox::from_id_salt(("pl-sprite", i))
                                         .width(110.0)
                                         .selected_text(name)
@@ -274,7 +282,7 @@ impl EditorApp {
                                         .map_or((1, 1), |s| {
                                             (s.2, s.3.get(pl.anim).copied().unwrap_or(1))
                                         });
-                                    ui.label("anim");
+                                    ui.label(t("anim"));
                                     // Affichage à partir de 1, comme les diagnostics.
                                     ui.add(
                                         egui::DragValue::new(&mut pl.anim)
@@ -284,7 +292,7 @@ impl EditorApp {
                                                 t.trim().parse::<f64>().ok().map(|v| v - 1.0)
                                             }),
                                     );
-                                    ui.label("frame");
+                                    ui.label(t("frame"));
                                     ui.add(
                                         egui::DragValue::new(&mut pl.frame)
                                             .range(0..=frames.saturating_sub(1))
@@ -300,15 +308,15 @@ impl EditorApp {
                                     ui.label("y");
                                     ui.add(egui::DragValue::new(&mut pl.at.y).range(-512..=1024));
                                     if ui
-                                        .small_button("Devant")
-                                        .on_hover_text("Plus prioritaire (affiché devant)")
+                                        .small_button(t("Devant"))
+                                        .on_hover_text(t("Plus prioritaire (affiché devant)"))
                                         .clicked()
                                     {
                                         action = Some((i, "up"));
                                     }
                                     if ui
-                                        .small_button("Derrière")
-                                        .on_hover_text("Moins prioritaire (affiché derrière)")
+                                        .small_button(t("Derrière"))
+                                        .on_hover_text(t("Moins prioritaire (affiché derrière)"))
                                         .clicked()
                                     {
                                         action = Some((i, "down"));
@@ -316,13 +324,13 @@ impl EditorApp {
                                     // Visible aussi hors MSX2 quand la marque est restée
                                     // (projet converti) : elle doit pouvoir être retirée.
                                     if or_capable || pl.combine {
-                                        ui.checkbox(&mut pl.combine, "OU").on_hover_text(if or_capable {
-                                            "Combiner par OU avec le sprite plus prioritaire (bit CC du V9938)"
+                                        ui.checkbox(&mut pl.combine, t("OU")).on_hover_text(if or_capable {
+                                            t("Combiner par OU avec le sprite plus prioritaire (bit CC du V9938)")
                                         } else {
-                                            "Cette machine ne combine pas les sprites : décocher pour retirer la marque"
+                                            t("Cette machine ne combine pas les sprites : décocher pour retirer la marque")
                                         });
                                     }
-                                    if ui.small_button("Retirer").clicked() {
+                                    if ui.small_button(t("Retirer")).clicked() {
                                         action = Some((i, "del"));
                                     }
                                 });
@@ -353,7 +361,7 @@ impl EditorApp {
         ui.separator();
         if diags.is_empty() {
             ui.label(
-                RichText::new("Scène conforme aux limites de la machine.")
+                RichText::new(t("Scène conforme aux limites de la machine."))
                     .color(Color32::from_rgb(40, 160, 60)),
             );
         }

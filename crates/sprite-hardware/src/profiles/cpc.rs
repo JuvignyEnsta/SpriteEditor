@@ -19,6 +19,7 @@
 
 use crate::model::*;
 use sprite_core::{Rgba8, Size, Transparency};
+use sprite_i18n::ts;
 
 const fn level(v: u32) -> u32 {
     match v {
@@ -41,33 +42,33 @@ const fn c(code: u32, name: &'static str) -> PaletteColor {
 
 /// Palette physique : 27 couleurs, code = numéro firmware.
 pub const PALETTE: &[PaletteColor] = &[
-    c(0, "noir"),
-    c(1, "bleu"),
-    c(2, "bleu vif"),
-    c(3, "rouge"),
-    c(4, "magenta"),
-    c(5, "mauve"),
-    c(6, "rouge vif"),
-    c(7, "violet"),
-    c(8, "magenta vif"),
-    c(9, "vert"),
-    c(10, "cyan"),
-    c(11, "bleu ciel"),
-    c(12, "jaune"),
-    c(13, "blanc"),
-    c(14, "bleu pastel"),
-    c(15, "orange"),
-    c(16, "rose"),
-    c(17, "magenta pastel"),
-    c(18, "vert vif"),
-    c(19, "vert d'eau"),
-    c(20, "cyan vif"),
-    c(21, "vert citron"),
-    c(22, "vert pastel"),
-    c(23, "cyan pastel"),
-    c(24, "jaune vif"),
-    c(25, "jaune pastel"),
-    c(26, "blanc brillant"),
+    c(0, ts!("noir")),
+    c(1, ts!("bleu")),
+    c(2, ts!("bleu vif")),
+    c(3, ts!("rouge")),
+    c(4, ts!("magenta")),
+    c(5, ts!("mauve")),
+    c(6, ts!("rouge vif")),
+    c(7, ts!("violet")),
+    c(8, ts!("magenta vif")),
+    c(9, ts!("vert")),
+    c(10, ts!("cyan")),
+    c(11, ts!("bleu ciel")),
+    c(12, ts!("jaune")),
+    c(13, ts!("blanc")),
+    c(14, ts!("bleu pastel")),
+    c(15, ts!("orange")),
+    c(16, ts!("rose")),
+    c(17, ts!("magenta pastel")),
+    c(18, ts!("vert vif")),
+    c(19, ts!("vert d'eau")),
+    c(20, ts!("cyan vif")),
+    c(21, ts!("vert citron")),
+    c(22, ts!("vert pastel")),
+    c(23, ts!("cyan pastel")),
+    c(24, ts!("jaune vif")),
+    c(25, ts!("jaune pastel")),
+    c(26, ts!("blanc brillant")),
 ];
 
 /// Numéros matériels du Gate Array (commande `&40 + n`) indexés par numéro
@@ -86,7 +87,7 @@ const DEFAULT_16: &[u32] = &[1, 24, 20, 6, 26, 0, 2, 8, 10, 12, 14, 16, 18, 22, 
 pub const MODES: &[ModeProfile] = &[
     ModeProfile {
         id: "sw-mode0",
-        name: "Logiciel, mode 0 (160×200, 16 encres)",
+        name: ts!("Logiciel, mode 0 (160×200, 16 encres)"),
         kind: SpriteKind::Software,
         screen: Some(Size::new(160, 200)),
         pixel_aspect: PixelAspect::WIDE,
@@ -106,12 +107,12 @@ pub const MODES: &[ModeProfile] = &[
         limits: None,
         default_palette: DEFAULT_16,
         support: SupportLevel::NativeExport,
-        notes: "2 pixels par octet : la largeur doit être paire pour un export aligné.",
+        notes: ts!("2 pixels par octet : la largeur doit être paire pour un export aligné."),
         references: &["cpc-ga"],
     },
     ModeProfile {
         id: "sw-mode1",
-        name: "Logiciel, mode 1 (320×200, 4 encres)",
+        name: ts!("Logiciel, mode 1 (320×200, 4 encres)"),
         kind: SpriteKind::Software,
         screen: Some(Size::new(320, 200)),
         pixel_aspect: PixelAspect::SQUARE,
@@ -131,12 +132,12 @@ pub const MODES: &[ModeProfile] = &[
         limits: None,
         default_palette: &[1, 24, 20, 6],
         support: SupportLevel::NativeExport,
-        notes: "4 pixels par octet : la largeur doit être multiple de 4.",
+        notes: ts!("4 pixels par octet : la largeur doit être multiple de 4."),
         references: &["cpc-ga"],
     },
     ModeProfile {
         id: "sw-mode2",
-        name: "Logiciel, mode 2 (640×200, 2 encres)",
+        name: ts!("Logiciel, mode 2 (640×200, 2 encres)"),
         kind: SpriteKind::Software,
         screen: Some(Size::new(640, 200)),
         pixel_aspect: PixelAspect::TALL,
@@ -156,7 +157,7 @@ pub const MODES: &[ModeProfile] = &[
         limits: None,
         default_palette: &[1, 24],
         support: SupportLevel::NativeExport,
-        notes: "8 pixels par octet : la largeur doit être multiple de 8.",
+        notes: ts!("8 pixels par octet : la largeur doit être multiple de 8."),
         references: &["cpc-ga"],
     },
 ];

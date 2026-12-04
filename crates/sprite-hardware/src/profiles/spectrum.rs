@@ -18,6 +18,7 @@
 
 use crate::model::*;
 use sprite_core::{Rgba8, Size, Transparency};
+use sprite_i18n::ts;
 
 const fn c(code: u32, name: &'static str, rgb: u32) -> PaletteColor {
     PaletteColor {
@@ -29,22 +30,22 @@ const fn c(code: u32, name: &'static str, rgb: u32) -> PaletteColor {
 
 /// Palette physique : codes 0–15 = `BRIGHT × 8 + couleur`.
 pub const PALETTE: &[PaletteColor] = &[
-    c(0, "noir", 0x000000),
-    c(1, "bleu", 0x0000D7),
-    c(2, "rouge", 0xD70000),
-    c(3, "magenta", 0xD700D7),
-    c(4, "vert", 0x00D700),
-    c(5, "cyan", 0x00D7D7),
-    c(6, "jaune", 0xD7D700),
-    c(7, "blanc", 0xD7D7D7),
-    c(8, "noir (brillant)", 0x000000),
-    c(9, "bleu brillant", 0x0000FF),
-    c(10, "rouge brillant", 0xFF0000),
-    c(11, "magenta brillant", 0xFF00FF),
-    c(12, "vert brillant", 0x00FF00),
-    c(13, "cyan brillant", 0x00FFFF),
-    c(14, "jaune brillant", 0xFFFF00),
-    c(15, "blanc brillant", 0xFFFFFF),
+    c(0, ts!("noir"), 0x000000),
+    c(1, ts!("bleu"), 0x0000D7),
+    c(2, ts!("rouge"), 0xD70000),
+    c(3, ts!("magenta"), 0xD700D7),
+    c(4, ts!("vert"), 0x00D700),
+    c(5, ts!("cyan"), 0x00D7D7),
+    c(6, ts!("jaune"), 0xD7D700),
+    c(7, ts!("blanc"), 0xD7D7D7),
+    c(8, ts!("noir (brillant)"), 0x000000),
+    c(9, ts!("bleu brillant"), 0x0000FF),
+    c(10, ts!("rouge brillant"), 0xFF0000),
+    c(11, ts!("magenta brillant"), 0xFF00FF),
+    c(12, ts!("vert brillant"), 0x00FF00),
+    c(13, ts!("cyan brillant"), 0x00FFFF),
+    c(14, ts!("jaune brillant"), 0xFFFF00),
+    c(15, ts!("blanc brillant"), 0xFFFFFF),
 ];
 
 const FIXED: &[u32] = &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15];
@@ -57,7 +58,7 @@ pub fn split_code(code: u32) -> (u8, bool) {
 /// Modes du Spectrum.
 pub const MODES: &[ModeProfile] = &[ModeProfile {
     id: "sw-attr8x8",
-    name: "Logiciel, écran 256×192, attributs 8×8",
+    name: ts!("Logiciel, écran 256×192, attributs 8×8"),
     kind: SpriteKind::Software,
     screen: Some(Size::new(256, 192)),
     pixel_aspect: PixelAspect::SQUARE,
@@ -77,9 +78,11 @@ pub const MODES: &[ModeProfile] = &[ModeProfile {
     limits: None,
     default_palette: FIXED,
     support: SupportLevel::NativeExport,
-    notes: "Sprite supposé aligné sur la grille des attributs (x et y multiples de 8). \
+    notes: ts!(
+        "Sprite supposé aligné sur la grille des attributs (x et y multiples de 8). \
             Couleurs vérifiées sur les pixels opaques ; un bloc entièrement transparent \
-            ne modifie pas les attributs. FLASH non géré (toujours 0).",
+            ne modifie pas les attributs. FLASH non géré (toujours 0)."
+    ),
     references: &["zx-ula"],
 }];
 

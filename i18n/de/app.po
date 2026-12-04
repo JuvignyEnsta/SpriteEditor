@@ -1,2 +1,1199 @@
 # Catalogue « app » (de). Source : textes français du code (msgid).
 # Entrées ajoutées par « cargo run -p sprite-i18n --bin i18n-extract ».
+
+msgid "⚠ Non conforme (mode assisté) : {w}. Voir Diagnostics > Réparer."
+msgstr "⚠ Nicht konform (unterstützter Modus): {w}. Siehe Diagnose > Reparieren."
+
+msgid "⛔ Refusé (mode strict) : {r}"
+msgstr "⛔ Abgelehnt (strikter Modus): {r}"
+
+msgid "Projet ouvert : {}"
+msgstr "Projekt geöffnet: {}"
+
+msgid "Projet ouvert mais machine/mode inconnus ({}/{}) : édition limitée."
+msgstr "Projekt geöffnet, aber Maschine/Modus unbekannt ({}/{}): eingeschränkte Bearbeitung."
+
+msgid "Impossible d'ouvrir {} :\n{e}"
+msgstr "{} kann nicht geöffnet werden:\n{e}"
+
+msgid "Enregistré : {}"
+msgstr "Gespeichert: {}"
+
+msgid "Échec de l'enregistrement :\n{e}"
+msgstr "Speichern fehlgeschlagen:\n{e}"
+
+msgid "Annulé : {l}"
+msgstr "Rückgängig gemacht: {l}"
+
+msgid "Rétabli : {l}"
+msgstr "Wiederholt: {l}"
+
+msgid "Bienvenue : Fichier > Nouveau pour choisir une machine cible."
+msgstr "Willkommen: Datei > Neu, um eine Zielmaschine zu wählen."
+
+msgid "Projet de sprites"
+msgstr "Sprite-Projekt"
+
+msgid "Rien à annuler"
+msgstr "Nichts rückgängig zu machen"
+
+msgid "Rien à rétablir"
+msgstr "Nichts zu wiederholen"
+
+msgid "Aucune sélection (outil Sélection, S)."
+msgstr "Keine Auswahl (Auswahlwerkzeug, S)."
+
+msgid "Sélection coupée"
+msgstr "Auswahl ausgeschnitten"
+
+msgid "Sélection copiée"
+msgstr "Auswahl kopiert"
+
+msgid "Presse-papiers vide"
+msgstr "Zwischenablage leer"
+
+msgid "Fichier"
+msgstr "Datei"
+
+msgid "Nouveau…  (Ctrl+N)"
+msgstr "Neu…  (Ctrl+N)"
+
+msgid "Ouvrir…  (Ctrl+O)"
+msgstr "Öffnen…  (Ctrl+O)"
+
+msgid "Enregistrer  (Ctrl+S)"
+msgstr "Speichern  (Ctrl+S)"
+
+msgid "Enregistrer sous…  (Ctrl+Maj+S)"
+msgstr "Speichern unter…  (Ctrl+Umschalt+S)"
+
+msgid "Importer un PNG…"
+msgstr "PNG importieren…"
+
+msgid "Exporter…"
+msgstr "Exportieren…"
+
+msgid "Préférences…"
+msgstr "Einstellungen…"
+
+msgid "Quitter"
+msgstr "Beenden"
+
+msgid "Édition"
+msgstr "Bearbeiten"
+
+msgid "Annuler  (Ctrl+Z)"
+msgstr "Rückgängig  (Ctrl+Z)"
+
+msgid "Rétablir  (Ctrl+Y)"
+msgstr "Wiederholen  (Ctrl+Y)"
+
+msgid "Copier  (Ctrl+C)"
+msgstr "Kopieren  (Ctrl+C)"
+
+msgid "Couper  (Ctrl+X)"
+msgstr "Ausschneiden  (Ctrl+X)"
+
+msgid "Coller  (Ctrl+V)"
+msgstr "Einfügen  (Ctrl+V)"
+
+msgid "Effacer la sélection  (Suppr)"
+msgstr "Auswahl löschen  (Entf)"
+
+msgid "Mode strict (refuse les opérations non conformes)"
+msgstr "Strikter Modus (lehnt nicht konforme Operationen ab)"
+
+msgid "Mode assisté (avertit et propose une réparation)"
+msgstr "Unterstützter Modus (warnt und schlägt eine Reparatur vor)"
+
+msgid "Mode attributs (la couleur peinte devient l'encre du bloc 8×8)"
+msgstr "Attributmodus (die gemalte Farbe wird zur Tinte des 8×8-Blocks)"
+
+msgid "Image"
+msgstr "Bild"
+
+msgid "Affichage"
+msgstr "Ansicht"
+
+msgid "Grille  (G)"
+msgstr "Raster  (G)"
+
+msgid "Fond en damier"
+msgstr "Schachbrett-Hintergrund"
+
+msgid "Damier des blocs d'attributs  (K)"
+msgstr "Schachbrett der Attributblöcke  (K)"
+
+msgid "Table lumineuse  (O)"
+msgstr "Zwiebelhaut  (O)"
+
+msgid "Encadrer les blocs non conformes"
+msgstr "Nicht konforme Blöcke umrahmen"
+
+msgid "Respecter le ratio des pixels du mode"
+msgstr "Pixelseitenverhältnis des Modus anwenden"
+
+msgid "Zoom +  (+)"
+msgstr "Zoom +  (+)"
+
+msgid "Zoom −  (−)"
+msgstr "Zoom −  (−)"
+
+msgid "Scènes"
+msgstr "Szenen"
+
+msgid "Scènes et sprites composites…  (Ctrl+E)"
+msgstr "Szenen und zusammengesetzte Sprites…  (Ctrl+E)"
+
+msgid "Machine"
+msgstr "Maschine"
+
+msgid "Convertir vers une autre machine/mode…"
+msgstr "In eine andere Maschine/einen anderen Modus konvertieren…"
+
+msgid "Informations sur le mode"
+msgstr "Informationen zum Modus"
+
+msgid "Aide"
+msgstr "Hilfe"
+
+msgid "Raccourcis clavier"
+msgstr "Tastenkürzel"
+
+msgid "À propos"
+msgstr "Über"
+
+msgid "Sans titre"
+msgstr "Unbenannt"
+
+msgid "Palette 1"
+msgstr "Palette 1"
+
+msgid "Machine/mode inconnus de cette version : le projet est conservé tel quel mais ne peut pas être édité. Créez un nouveau projet ou utilisez une version du logiciel qui connaît ce mode."
+msgstr "Maschine/Modus dieser Version unbekannt: Das Projekt bleibt unverändert erhalten, kann aber nicht bearbeitet werden. Erstellen Sie ein neues Projekt oder verwenden Sie eine Programmversion, die diesen Modus kennt."
+
+msgid "Aucun sprite : ajoutez-en un dans le panneau de gauche."
+msgstr "Kein Sprite: Fügen Sie eines im linken Bereich hinzu."
+
+msgid "Lecture mise en pause pour dessiner (Espace : lecture / pause)."
+msgstr "Wiedergabe zum Zeichnen angehalten (Leertaste: Wiedergabe / Pause)."
+
+msgid "{} (prévue)"
+msgstr "{} (geplant)"
+
+msgid "{} pixel(s) modifié(s) :"
+msgstr "{} Pixel geändert:"
+
+msgid "Règle du mode : {rule}"
+msgstr "Regel des Modus: {rule}"
+
+msgid "taille non permise ({rule})"
+msgstr "Größe nicht zulässig ({rule})"
+
+msgid "Langue : {}"
+msgstr "Sprache: {}"
+
+msgid "Langue : {} (configuration non enregistrée : {e})"
+msgstr "Sprache: {} (Konfiguration nicht gespeichert: {e})"
+
+msgid "Version {}"
+msgstr "Version {}"
+
+msgid "Nouveau projet {} / {}"
+msgstr "Neues Projekt {} / {}"
+
+msgid "Source : {} / {}"
+msgstr "Quelle: {} / {}"
+
+msgid "Après conversion : {} erreur(s), {} avertissement(s) de conformité."
+msgstr "Nach der Konvertierung: {} Fehler, {} Konformitätswarnung(en)."
+
+msgid "Statut : {}"
+msgstr "Status: {}"
+
+msgid "{} fichier(s) écrit(s) dans {} :\n{}"
+msgstr "{} Datei(en) geschrieben nach {}:\n{}"
+
+msgid "  {} ({} octets)"
+msgstr "  {} ({} Bytes)"
+
+msgid "Échec d'écriture : {err}"
+msgstr "Schreiben fehlgeschlagen: {err}"
+
+msgid "Échec : {err}"
+msgstr "Fehlgeschlagen: {err}"
+
+msgid "lecture de {} : {e}"
+msgstr "Lesen von {}: {e}"
+
+msgid "Import {}"
+msgstr "Import {}"
+
+msgid "{} frame(s) importée(s). {} {} erreur(s) de conformité."
+msgstr "{} Frame(s) importiert. {} {} Konformitätsfehler."
+
+msgid "Index {index} : {}"
+msgstr "Index {index}: {}"
+
+msgid "Extra Half-Brite : l'entrée {} (demi-teinte) suit automatiquement."
+msgstr "Extra Half-Brite: Eintrag {} (Halbton) folgt automatisch."
+
+msgid "Palette partagée par {shared} sprite(s) : tous seront affectés."
+msgstr "Palette von {shared} Sprite(s) gemeinsam genutzt: Alle sind betroffen."
+
+msgid "entrée de palette {index}"
+msgstr "Paletteneintrag {index}"
+
+msgid "{} / {pages} (codes ${:0digits$X} à ${:0digits$X})"
+msgstr "{} / {pages} (Codes ${:0digits$X} bis ${:0digits$X})"
+
+msgid "sprite {}"
+msgstr "Sprite ({})"
+
+msgid "{max_entries} simultanées parmi {}"
+msgstr "{max_entries} gleichzeitig aus {}"
+
+msgid "directes {r_bits}-{g_bits}-{b_bits}{}"
+msgstr "direkt {r_bits}-{g_bits}-{b_bits}{}"
+
+msgid "index logique {i}"
+msgstr "logischer Index {i}"
+
+msgid "{max} couleurs par bloc {}×{}"
+msgstr "{max} Farben je Block {}×{}"
+
+msgid "une palette de {bank} couleurs par ligne (SCB), dans le sprite comme à l'écran"
+msgstr "eine Palette mit {bank} Farben pro Zeile (SCB), im Sprite wie auf dem Bildschirm"
+
+msgid "masque par bloc {}×{} (entièrement opaque ou transparent)"
+msgstr "Maske je Block {}×{} (vollständig deckend oder transparent)"
+
+msgid "attributs {}×{} (2 couleurs de la même moitié de la CLUT)"
+msgstr "Attribute {}×{} (2 Farben aus derselben Hälfte der CLUT)"
+
+msgid "{max} couleur(s) par ligne de sprite"
+msgstr "{max} Farbe(n) pro Sprite-Zeile"
+
+msgid "{} : {} registres de base ; sinon une seule composante changée par rapport au pixel de gauche"
+msgstr "{}: {} Basisregister; sonst nur eine gegenüber dem linken Pixel geänderte Komponente"
+
+msgid ", {n} par ligne"
+msgstr ", {n} pro Zeile"
+
+msgid "Information"
+msgstr "Information"
+
+msgid "Modifications non enregistrées"
+msgstr "Nicht gespeicherte Änderungen"
+
+msgid "Nouveau projet"
+msgstr "Neues Projekt"
+
+msgid "Convertir vers une autre machine"
+msgstr "In eine andere Maschine konvertieren"
+
+msgid "Exporter"
+msgstr "Exportieren"
+
+msgid "Importer un PNG"
+msgstr "PNG importieren"
+
+msgid "Réparation assistée"
+msgstr "Unterstützte Reparatur"
+
+msgid "Redimensionner"
+msgstr "Größe ändern"
+
+msgid "Décaler"
+msgstr "Verschieben"
+
+msgid "Rotation"
+msgstr "Drehung"
+
+msgid "Couleur de palette"
+msgstr "Palettenfarbe"
+
+msgid "Mode cible"
+msgstr "Zielmodus"
+
+msgid "Préférences"
+msgstr "Einstellungen"
+
+msgid "Aucune frame à réparer."
+msgstr "Kein Frame zu reparieren."
+
+msgid "Rien à réparer automatiquement dans cette frame."
+msgstr "In diesem Frame ist nichts automatisch zu reparieren."
+
+msgid "Décaler de n pixels…"
+msgstr "Um n Pixel verschieben…"
+
+msgid "Miroir horizontal"
+msgstr "Horizontal spiegeln"
+
+msgid "Miroir vertical"
+msgstr "Vertikal spiegeln"
+
+msgid "Rotation 90° horaire"
+msgstr "Um 90° im Uhrzeigersinn drehen"
+
+msgid "Rotation 90° antihoraire"
+msgstr "Um 90° gegen den Uhrzeigersinn drehen"
+
+msgid "Rotation d'un angle…"
+msgstr "Um einen Winkel drehen…"
+
+msgid "Redimensionner le sprite / la planche…"
+msgstr "Sprite / Blatt in der Größe ändern…"
+
+msgid "Flouter (sélection ou frame)"
+msgstr "Weichzeichnen (Auswahl oder Frame)"
+
+msgid "Accentuer (sélection ou frame)"
+msgstr "Schärfen (Auswahl oder Frame)"
+
+msgid "Réparer la frame (mode assisté)…"
+msgstr "Frame reparieren (unterstützter Modus)…"
+
+msgid "Supprimer le masque de la frame"
+msgstr "Maske des Frames entfernen"
+
+msgid "Filtre appliqué puis réindexé dans les couleurs autorisées."
+msgstr "Filter angewendet und anschließend auf die zulässigen Farben neu indiziert."
+
+msgid "Sprite non carré : rotation appliquée à toutes les frames (taille transposée)."
+msgstr "Nicht quadratisches Sprite: Drehung auf alle Frames angewendet (Größe vertauscht)."
+
+msgid "Aucun mode spécifié."
+msgstr "Kein Modus spezifiziert."
+
+msgid "OK"
+msgstr "OK"
+
+msgid "Le projet a des modifications non enregistrées."
+msgstr "Das Projekt enthält nicht gespeicherte Änderungen."
+
+msgid "Enregistrer"
+msgstr "Speichern"
+
+msgid "Abandonner les modifications"
+msgstr "Änderungen verwerfen"
+
+msgid "Annuler"
+msgstr "Abbrechen"
+
+msgid "La réparation est enregistrée comme une étape annulable (Ctrl+Z)."
+msgstr "Die Reparatur wird als rückgängig machbarer Schritt aufgezeichnet (Ctrl+Z)."
+
+msgid "Appliquer"
+msgstr "Anwenden"
+
+msgid "Frame réparée."
+msgstr "Frame repariert."
+
+msgid "Taille"
+msgstr "Größe"
+
+msgid "Agrandir/rogner le canevas"
+msgstr "Leinwand vergrößern/beschneiden"
+
+msgid "Mettre à l'échelle (plus proche voisin)"
+msgstr "Skalieren (nächster Nachbar)"
+
+msgid "Ancre"
+msgstr "Anker"
+
+msgid "haut-gauche"
+msgstr "oben links"
+
+msgid "centre"
+msgstr "Mitte"
+
+msgid "bas-centre"
+msgstr "unten Mitte"
+
+msgid "Appliquer à tous les sprites de la planche (mise à l'échelle : même facteur pour chaque sprite)"
+msgstr "Auf alle Sprites des Blatts anwenden (Skalierung: gleicher Faktor für jedes Sprite)"
+
+msgid "redimensionnement"
+msgstr "Größenänderung"
+
+msgid "Boucler (ce qui sort revient de l'autre côté)"
+msgstr "Umlaufend (was hinausgeschoben wird, kommt auf der anderen Seite zurück)"
+
+msgid "Toutes les frames de l'animation"
+msgstr "Alle Frames der Animation"
+
+msgid "Angle (°, sens horaire)"
+msgstr "Winkel (°, im Uhrzeigersinn)"
+
+msgid "Interpolation au plus proche voisin : aucune couleur hors palette n'est créée."
+msgstr "Nächster-Nachbar-Interpolation: Es entsteht keine Farbe außerhalb der Palette."
+
+msgid "Fermer"
+msgstr "Schließen"
+
+msgid "Nouveau / Ouvrir"
+msgstr "Neu / Öffnen"
+
+msgid "Ctrl+S / Ctrl+Maj+S"
+msgstr "Ctrl+S / Ctrl+Umschalt+S"
+
+msgid "Enregistrer / Enregistrer sous"
+msgstr "Speichern / Speichern unter"
+
+msgid "Ctrl+Z / Ctrl+Y (Ctrl+Maj+Z)"
+msgstr "Ctrl+Z / Ctrl+Y (Ctrl+Umschalt+Z)"
+
+msgid "Annuler / Rétablir"
+msgstr "Rückgängig / Wiederholen"
+
+msgid "Copier / Couper / Coller"
+msgstr "Kopieren / Ausschneiden / Einfügen"
+
+msgid "Ctrl+A / Suppr / Échap"
+msgstr "Ctrl+A / Entf / Esc"
+
+msgid "Tout sélectionner / Effacer / Désélectionner"
+msgstr "Alles auswählen / Löschen / Auswahl aufheben"
+
+msgid "Pinceau, Gomme, Ligne, Rectangle, Cercle, Polygone, Remplissage, Aérographe, Pipette, Sélection"
+msgstr "Pinsel, Radierer, Linie, Rechteck, Kreis, Polygon, Füllen, Sprühdose, Pipette, Auswahl"
+
+msgid "Entrée / double-clic / clic droit"
+msgstr "Eingabe / Doppelklick / Rechtsklick"
+
+msgid "Terminer une ligne brisée ou un polygone"
+msgstr "Linienzug oder Polygon abschließen"
+
+msgid "+ / − / Ctrl+molette"
+msgstr "+ / − / Ctrl+Mausrad"
+
+msgid "Bouton du milieu"
+msgstr "Mittlere Maustaste"
+
+msgid "Défiler le canevas"
+msgstr "Leinwand verschieben"
+
+msgid "Grille / Table lumineuse / Damier des blocs d'attributs"
+msgstr "Raster / Zwiebelhaut / Schachbrett der Attributblöcke"
+
+msgid "Scènes et sprites composites"
+msgstr "Szenen und zusammengesetzte Sprites"
+
+msgid "Espace"
+msgstr "Leertaste"
+
+msgid "Lecture / pause"
+msgstr "Wiedergabe / Pause"
+
+msgid "Frame précédente / suivante"
+msgstr "Vorheriger / nächster Frame"
+
+msgid "Clic gauche / droit"
+msgstr "Links- / Rechtsklick"
+
+msgid "Peindre avec l'encre gauche / droite"
+msgstr "Mit der linken / rechten Tinte malen"
+
+msgid "Langue de l'interface et des textes produits :"
+msgstr "Sprache der Oberfläche und der erzeugten Texte:"
+
+msgid "Éditeur de sprites rétro"
+msgstr "Retro-Sprite-Editor"
+
+msgid "Édition contrainte par les capacités réelles des machines cibles."
+msgstr "Bearbeitung nach den tatsächlichen Fähigkeiten der Zielmaschinen."
+
+msgid "Icônes : planche fournie avec le projet (imgs/icons.png)."
+msgstr "Symbole: mit dem Projekt geliefertes Blatt (imgs/icons.png)."
+
+msgid "Manuels : docs/user-manual et docs/developer-manual (LaTeX/TikZ)."
+msgstr "Handbücher: docs/user-manual und docs/developer-manual (LaTeX/TikZ)."
+
+msgid "Nom"
+msgstr "Name"
+
+msgid "Taille du premier sprite"
+msgstr "Größe des ersten Sprites"
+
+msgid "Taille non permise par ce mode."
+msgstr "Größe in diesem Modus nicht zulässig."
+
+msgid "Créer"
+msgstr "Erstellen"
+
+msgid "Réparer automatiquement les contraintes de bloc (color clash)"
+msgstr "Blockbeschränkungen automatisch reparieren (Color Clash)"
+
+msgid "Prévisualiser les pertes"
+msgstr "Verluste in der Vorschau anzeigen"
+
+msgid "Aucune perte détectée."
+msgstr "Kein Verlust festgestellt."
+
+msgid "Le projet d'origine n'est pas modifié tant que vous n'appliquez pas ; la conversion est annulable."
+msgstr "Das ursprüngliche Projekt wird erst beim Anwenden geändert; die Konvertierung kann rückgängig gemacht werden."
+
+msgid "Projet converti (Ctrl+Z pour revenir)."
+msgstr "Projekt konvertiert (Ctrl+Z zum Zurückkehren)."
+
+msgid "Aucun exporteur pour ce mode."
+msgstr "Kein Exporter für diesen Modus."
+
+msgid "Uniquement le sprite courant"
+msgstr "Nur das aktuelle Sprite"
+
+msgid "Répertoire"
+msgstr "Verzeichnis"
+
+msgid "Le projet n'est pas conforme : l'export natif sera refusé. Corrigez les erreurs (Diagnostics)."
+msgstr "Das Projekt ist nicht konform: Der native Export wird abgelehnt. Beheben Sie die Fehler (Diagnose)."
+
+msgid "Fichier PNG"
+msgstr "PNG-Datei"
+
+msgid "Découper en cellules (une frame par cellule)"
+msgstr "In Zellen aufteilen (ein Frame pro Zelle)"
+
+msgid "Cellule"
+msgstr "Zelle"
+
+msgid "Calculer une nouvelle palette depuis l'image"
+msgstr "Neue Palette aus dem Bild berechnen"
+
+msgid "L'image est ajoutée comme nouveau sprite. Elle peut être non conforme : elle sera signalée et ne pourra pas être exportée nativement avant correction."
+msgstr "Das Bild wird als neues Sprite hinzugefügt. Es kann nicht konform sein: Es wird gemeldet und kann vor der Korrektur nicht nativ exportiert werden."
+
+msgid "Importer"
+msgstr "Importieren"
+
+msgid "mode inconnu"
+msgstr "unbekannter Modus"
+
+msgid "palette absente"
+msgstr "Palette fehlt"
+
+msgid "aucune frame"
+msgstr "kein Frame"
+
+msgid "Registre propre au sprite : la couleur ne concerne que le sprite courant."
+msgstr "Sprite-eigenes Register: Die Farbe betrifft nur das aktuelle Sprite."
+
+msgid "Utiliser la valeur de la palette partagée"
+msgstr "Wert der gemeinsamen Palette verwenden"
+
+msgid "Page :"
+msgstr "Seite:"
+
+msgid "Couleur la plus proche de :"
+msgstr "Nächstliegende Farbe zu:"
+
+msgid "Mode inconnu."
+msgstr "Unbekannter Modus."
+
+msgid "Mode"
+msgstr "Modus"
+
+msgid "Type"
+msgstr "Typ"
+
+msgid "Écran"
+msgstr "Bildschirm"
+
+msgid "libre"
+msgstr "frei"
+
+msgid "Ratio de pixel"
+msgstr "Pixelseitenverhältnis"
+
+msgid "Couleurs"
+msgstr "Farben"
+
+msgid " + alpha"
+msgstr " + Alpha"
+
+msgid "Transparence"
+msgstr "Transparenz"
+
+msgid "aucune"
+msgstr "keine"
+
+msgid "masque 1 bit (optionnel)"
+msgstr "1-Bit-Maske (optional)"
+
+msgid "alpha 8 bits"
+msgstr "8-Bit-Alpha"
+
+msgid "Taille des sprites"
+msgstr "Sprite-Größe"
+
+msgid "Contraintes"
+msgstr "Beschränkungen"
+
+msgid "attributs 8×8 (encre, papier, BRIGHT commun)"
+msgstr "8×8-Attribute (Tinte, Papier, gemeinsames BRIGHT)"
+
+msgid "groupes YJK de 4×1 (chrominance commune, masque par groupe)"
+msgstr "YJK-Gruppen von 4×1 (gemeinsame Chrominanz, Maske je Gruppe)"
+
+msgid "mode 640 : colonne 4n → entrées 8–11, 4n+1 → 12–15, 4n+2 → 0–3, 4n+3 → 4–7"
+msgstr "640er-Modus: Spalte 4n → Einträge 8–11, 4n+1 → 12–15, 4n+2 → 0–3, 4n+3 → 4–7"
+
+msgid "remplissage : l'index 0 répète la couleur du point de gauche ; le premier point de chaque suite a une couleur"
+msgstr "Füllen: Index 0 wiederholt die Farbe des linken Punkts; der erste Punkt jeder Folge hat eine Farbe"
+
+msgid "16 couleurs de palette (masque au pixel près) ou YJK à luminance paire (chrominance commune par groupe de 4×1, groupe opaque)"
+msgstr "16 Palettenfarben (pixelgenaue Maske) oder YJK mit gerader Luminanz (gemeinsame Chrominanz je 4×1-Gruppe, deckende Gruppe)"
+
+msgid "un groupe de couleurs (violet/vert ou bleu/orange) par octet de 7 points"
+msgstr "eine Farbgruppe (Violett/Grün oder Blau/Orange) je Byte mit 7 Punkten"
+
+msgid "Limites matérielles"
+msgstr "Hardware-Grenzen"
+
+msgid "Statut"
+msgstr "Status"
+
+msgid "Références"
+msgstr "Referenzen"
+
+msgid "Modes prévus pour cette machine :"
+msgstr "Für diese Maschine geplante Modi:"
+
+msgid "échec de l'annulation : {e}"
+msgstr "Rückgängigmachen fehlgeschlagen: {e}"
+
+msgid "échec du rétablissement : {e}"
+msgstr "Wiederholen fehlgeschlagen: {e}"
+
+msgid "{}{} — Éditeur de sprites rétro"
+msgstr "{}{} — Retro-Sprite-Editor"
+
+msgid "Mode strict"
+msgstr "Strikter Modus"
+
+msgid "Mode assisté"
+msgstr "Unterstützter Modus"
+
+msgid "Mode attributs (color clash)"
+msgstr "Attributmodus (Color Clash)"
+
+msgid "{} (inconnu)"
+msgstr "{} (unbekannt)"
+
+msgid "Machine : {machine}"
+msgstr "Maschine: {machine}"
+
+msgid "Mode : {mode}"
+msgstr "Modus: {mode}"
+
+msgid "✔ conforme ({warnings} avert.)"
+msgstr "✔ konform ({warnings} Warn.)"
+
+msgid "✖ {errors} erreur(s) de conformité"
+msgstr "✖ {errors} Konformitätsfehler"
+
+msgid " (palette {}, couleur {})"
+msgstr " (Palette {}, Farbe {})"
+
+msgid "index {v}{bank} = {}"
+msgstr "Index {v}{bank} = {}"
+
+msgid "transparent ({desc})"
+msgstr "transparent ({desc})"
+
+msgid "bloc ({}, {})"
+msgstr "Block ({}, {})"
+
+msgid "zoom ×{}"
+msgstr "Zoom ×{}"
+
+msgid "historique {}/{}"
+msgstr "Verlauf {}/{}"
+
+msgid "{e} erreur(s) restante(s)"
+msgstr "{e} Fehler verbleiben"
+
+msgid "▶ {} ({} fr.)"
+msgstr "▶ {} ({} Fr.)"
+
+msgid "Planche {}"
+msgstr "Blatt {}"
+
+msgid "Palette {} : {}/{} entrées ({}) — partagée par {} sprite(s)"
+msgstr "Palette {}: {}/{} Einträge ({}) — gemeinsam genutzt von {} Sprite(s)"
+
+msgid " (colonnes 4n+{k})"
+msgstr " (Spalten 4n+{k})"
+
+msgid "index {i}{bank} — {}{}"
+msgstr "Index {i}{bank} — {}{}"
+
+msgid "Demi-teinte calculée par Denise : modifier l'entrée {}."
+msgstr "Von Denise berechneter Halbton: Eintrag {} ändern."
+
+msgid "{} : {}/{} (palette {})"
+msgstr "{}: {}/{} (Palette {})"
+
+msgid "Taille : {}×{} (Image > Redimensionner)"
+msgstr "Größe: {}×{} (Bild > Größe ändern)"
+
+msgid "Palette {}"
+msgstr "Palette {}"
+
+msgid "{} couleur(s) propre(s) au sprite"
+msgstr "{} Sprite-eigene Farbe(n)"
+
+msgid "{}\n{}\ncode : {}"
+msgstr "{}\n{}\nCode: {}"
+
+msgid "… {} autres"
+msgstr "… {} weitere"
+
+msgid "Frame {}/{}"
+msgstr "Frame {}/{}"
+
+msgid "Registres de base {}"
+msgstr "Basisregister {}"
+
+msgid "entrée {i} — {}"
+msgstr "Eintrag {i} — {}"
+
+msgid "Refuse toute opération qui créerait une erreur de conformité."
+msgstr "Lehnt jede Operation ab, die einen Konformitätsfehler erzeugen würde."
+
+msgid "Accepte l'opération, avertit et propose une réparation annulable."
+msgstr "Akzeptiert die Operation, warnt und schlägt eine rückgängig machbare Reparatur vor."
+
+msgid "Comme sur la machine : la couleur peinte devient l'encre du bloc 8×8 et recolore ses pixels d'encre ; le papier reste."
+msgstr "Wie auf der Maschine: Die gemalte Farbe wird zur Tinte des 8×8-Blocks und färbt dessen Tintenpixel um; das Papier bleibt."
+
+msgid "Importer PNG…"
+msgstr "PNG importieren…"
+
+msgid "Table lumineuse (O)"
+msgstr "Zwiebelhaut (O)"
+
+msgid "Zoom + (clic droit : zoom −)"
+msgstr "Zoom + (Rechtsklick: Zoom −)"
+
+msgid "Encres"
+msgstr "Tinten"
+
+msgid "G"
+msgstr "L"
+
+msgid "D"
+msgstr "R"
+
+msgid "Encre du bouton droit"
+msgstr "Tinte der rechten Maustaste"
+
+msgid "Encre du bouton gauche"
+msgstr "Tinte der linken Maustaste"
+
+msgid "Échanger"
+msgstr "Tauschen"
+
+msgid "Échanger les encres"
+msgstr "Tinten tauschen"
+
+msgid " (remplissage)"
+msgstr " (Füllen)"
+
+msgid "Projet"
+msgstr "Projekt"
+
+msgid "+ Planche"
+msgstr "+ Blatt"
+
+msgid "+ Sprite"
+msgstr "+ Sprite"
+
+msgid "Dupliquer"
+msgstr "Duplizieren"
+
+msgid "Dupliquer le sprite courant"
+msgstr "Aktuelles Sprite duplizieren"
+
+msgid "Supprimer"
+msgstr "Löschen"
+
+msgid "Supprimer le sprite courant"
+msgstr "Aktuelles Sprite löschen"
+
+msgid "+ Animation"
+msgstr "+ Animation"
+
+msgid "− Animation"
+msgstr "− Animation"
+
+msgid "Planche :"
+msgstr "Blatt:"
+
+msgid " (copie)"
+msgstr " (Kopie)"
+
+msgid "Un sprite garde au moins une animation."
+msgstr "Ein Sprite behält mindestens eine Animation."
+
+msgid "Réglages de l'outil"
+msgstr "Werkzeugeinstellungen"
+
+msgid "Sprite"
+msgstr "Sprite"
+
+msgid "Diagnostics"
+msgstr "Diagnose"
+
+msgid "Gauche"
+msgstr "Links"
+
+msgid "Droite"
+msgstr "Rechts"
+
+msgid "transparent"
+msgstr "transparent"
+
+msgid "Les couleurs choisies sont arrondies à la profondeur du mode."
+msgstr "Die gewählten Farben werden auf die Farbtiefe des Modus gerundet."
+
+msgid "imposée par le matériel"
+msgstr "von der Hardware vorgegeben"
+
+msgid "registres matériels"
+msgstr "Hardware-Register"
+
+msgid "libre (0–7) + bloc FIXBIAS (8–15)"
+msgstr "frei (0–7) + FIXBIAS-Block (8–15)"
+
+msgid "libre (0–31) + demi-teintes (32–63)"
+msgstr "frei (0–31) + Halbtöne (32–63)"
+
+msgid "Clic gauche : encre gauche ; clic droit : encre droite ; Maj+clic : éditer l'entrée."
+msgstr "Linksklick: linke Tinte; Rechtsklick: rechte Tinte; Umschalt+Klick: Eintrag bearbeiten."
+
+msgid "Transparent / gomme"
+msgstr "Transparent / Radierer"
+
+msgid " (remplissage : répète le point de gauche)"
+msgstr " (Füllen: wiederholt den linken Punkt)"
+
+msgid "Palette imposée par le matériel : entrée non modifiable."
+msgstr "Von der Hardware vorgegebene Palette: Eintrag nicht änderbar."
+
+msgid "+ entrée"
+msgstr "+ Eintrag"
+
+msgid "− dernière"
+msgstr "− letzter"
+
+msgid "Les pixels utilisant cet index deviendront invalides (signalés)"
+msgstr "Pixel mit diesem Index werden ungültig (gemeldet)"
+
+msgid "Palette imposée par le matériel : non modifiable."
+msgstr "Von der Hardware vorgegebene Palette: nicht änderbar."
+
+msgid "− dernier"
+msgstr "− letztes"
+
+msgid "Épaisseur"
+msgstr "Stärke"
+
+msgid "carrée"
+msgstr "quadratisch"
+
+msgid "ronde"
+msgstr "rund"
+
+msgid "Angles (°, sens horaire)"
+msgstr "Winkel (°, im Uhrzeigersinn)"
+
+msgid "Côtés"
+msgstr "Seiten"
+
+msgid "Rotation °"
+msgstr "Drehung °"
+
+msgid "Plein"
+msgstr "Gefüllt"
+
+msgid "4-connexité"
+msgstr "4er-Nachbarschaft"
+
+msgid "8-connexité (diagonales)"
+msgstr "8er-Nachbarschaft (Diagonalen)"
+
+msgid "Rayon"
+msgstr "Radius"
+
+msgid "Points/seconde"
+msgstr "Punkte/Sekunde"
+
+msgid "Graine"
+msgstr "Startwert"
+
+msgid "Glisser pour sélectionner ; glisser dans la sélection pour la déplacer. Ctrl+C/X/V, Suppr."
+msgstr "Ziehen zum Auswählen; in der Auswahl ziehen, um sie zu verschieben. Ctrl+C/X/V, Entf."
+
+msgid "Origine"
+msgstr "Ursprung"
+
+msgid "Palette"
+msgstr "Palette"
+
+msgid "+ palette"
+msgstr "+ Palette"
+
+msgid "Nouvelle palette (copie de la courante) pour ce sprite"
+msgstr "Neue Palette (Kopie der aktuellen) für dieses Sprite"
+
+msgid "Grille"
+msgstr "Raster"
+
+msgid "Pas"
+msgstr "Schrittweite"
+
+msgid "défaut"
+msgstr "Standard"
+
+msgid "Damier"
+msgstr "Schachbrett"
+
+msgid "Case du damier"
+msgstr "Schachbrettfeld"
+
+msgid "auto"
+msgstr "auto"
+
+msgid "Taille des blocs d'attributs du mode (8×8 sur Spectrum)"
+msgstr "Größe der Attributblöcke des Modus (8×8 beim Spectrum)"
+
+msgid "Damier des blocs d'attributs (K)"
+msgstr "Schachbrett der Attributblöcke (K)"
+
+msgid "Voile alterné sur les blocs : chaque case ne peut contenir qu'une encre et un papier."
+msgstr "Abwechselnder Schleier über den Blöcken: Jedes Feld kann nur eine Tinte und ein Papier enthalten."
+
+msgid "Fond"
+msgstr "Hintergrund"
+
+msgid "Ratio des pixels du mode"
+msgstr "Pixelseitenverhältnis des Modus"
+
+msgid "Aperçu NTSC (franges du moniteur couleur)"
+msgstr "NTSC-Vorschau (Farbsäume des Farbmonitors)"
+
+msgid "Couleurs calculées comme par un moniteur couleur (algorithme de MAME) : franges aux transitions de couleur. Le dessin reste dans les couleurs du mode ; points transparents comptés noirs."
+msgstr "Farben wie von einem Farbmonitor berechnet (Algorithmus von MAME): Farbsäume an Farbübergängen. Die Zeichnung bleibt in den Farben des Modus; transparente Punkte zählen als schwarz."
+
+msgid "Table lumineuse"
+msgstr "Zwiebelhaut"
+
+msgid "Avant"
+msgstr "Davor"
+
+msgid "Après"
+msgstr "Danach"
+
+msgid "opacité"
+msgstr "Deckkraft"
+
+msgid "Teinter (rouge avant, bleu après)"
+msgstr "Einfärben (rot davor, blau danach)"
+
+msgid "Boucler aux extrémités"
+msgstr "An den Enden umlaufen"
+
+msgid "Aucun problème : le projet respecte la machine cible."
+msgstr "Kein Problem: Das Projekt entspricht der Zielmaschine."
+
+msgid "Réparer la frame…"
+msgstr "Frame reparieren…"
+
+msgid "Aperçu de la réparation assistée, annulable"
+msgstr "Vorschau der unterstützten Reparatur, rückgängig machbar"
+
+msgid "Aucune animation."
+msgstr "Keine Animation."
+
+msgid "Image précédente ( , )"
+msgstr "Vorheriger Frame ( , )"
+
+msgid "Lecture / pause (Espace)"
+msgstr "Wiedergabe / Pause (Leertaste)"
+
+msgid "Arrêt (retour au début)"
+msgstr "Stopp (zurück zum Anfang)"
+
+msgid "Image suivante ( . )"
+msgstr "Nächster Frame ( . )"
+
+msgid "Animation"
+msgstr "Animation"
+
+msgid "Boucle"
+msgstr "Schleife"
+
+msgid "Ping-pong"
+msgstr "Ping-Pong"
+
+msgid "Une fois"
+msgstr "Einmal"
+
+msgid "Sens inverse"
+msgstr "Rückwärts"
+
+msgid "Nouvelle frame : copie de la frame courante, insérée après"
+msgstr "Neuer Frame: Kopie des aktuellen Frames, danach eingefügt"
+
+msgid "Insérer une copie avant la frame courante"
+msgstr "Kopie vor dem aktuellen Frame einfügen"
+
+msgid "Insérer une frame vide au début"
+msgstr "Leeren Frame am Anfang einfügen"
+
+msgid "Ajouter une frame vide à la fin"
+msgstr "Leeren Frame am Ende anfügen"
+
+msgid "Déplacer la frame vers la gauche"
+msgstr "Frame nach links verschieben"
+
+msgid "Déplacer la frame vers la droite"
+msgstr "Frame nach rechts verschieben"
+
+msgid "Supprimer la frame courante"
+msgstr "Aktuellen Frame löschen"
+
+msgid "Palette SCREEN 10/11"
+msgstr "Palette von SCREEN 10/11"
+
+msgid "Une couleur de base est permise partout ; ailleurs, une seule composante peut changer par rapport au pixel de gauche. Maj+clic : éditer le registre."
+msgstr "Eine Basisfarbe ist überall erlaubt; sonst darf sich gegenüber dem linken Pixel nur eine Komponente ändern. Umschalt+Klick: Register bearbeiten."
+
+msgid "Une couleur de la palette est permise partout (masquage au pixel près) ; les autres couleurs sont en YJK (luminance paire, chrominance commune par groupe de 4, groupe entièrement opaque). Maj+clic : éditer l'entrée ; les pixels de cette couleur la suivent."
+msgstr "Eine Palettenfarbe ist überall erlaubt (pixelgenaue Maskierung); die anderen Farben sind in YJK (gerade Luminanz, gemeinsame Chrominanz je 4er-Gruppe, vollständig deckende Gruppe). Umschalt+Klick: Eintrag bearbeiten; die Pixel dieser Farbe folgen ihm."
+
+msgid "+ registre"
+msgstr "+ Register"
+
+msgid "Les pixels qui utilisaient ce registre peuvent devenir inaccessibles (signalés)"
+msgstr "Pixel, die dieses Register nutzten, können unerreichbar werden (gemeldet)"
+
+msgid "Les pixels de cette couleur ne sont plus des pixels de palette (signalés s'ils ne sont pas exprimables en YJK)"
+msgstr "Pixel dieser Farbe sind keine Palettenpixel mehr (gemeldet, wenn sie nicht in YJK darstellbar sind)"
+
+msgid "Scène {}"
+msgstr "Szene {}"
+
+msgid "Taille {}×{}"
+msgstr "Größe {}×{}"
+
+msgid "Limites : {}{}{}. Le placement 1 est devant (priorité la plus haute)."
+msgstr "Grenzen: {}{}{}. Platzierung 1 liegt vorn (höchste Priorität)."
+
+msgid "+ Scène"
+msgstr "+ Szene"
+
+msgid "Supprimer la scène"
+msgstr "Szene löschen"
+
+msgid "Aucune scène. Une scène place des sprites sur l'écran de la machine pour vérifier les limites matérielles en contexte (sprites par ligne, nombre total, color clash entre sprites) ou pour assembler un sprite composite."
+msgstr "Keine Szene. Eine Szene platziert Sprites auf dem Bildschirm der Maschine, um die Hardware-Grenzen im Zusammenhang zu prüfen (Sprites pro Zeile, Gesamtzahl, Color Clash zwischen Sprites) oder um ein zusammengesetztes Sprite zu bilden."
+
+msgid "+ Placer le sprite courant"
+msgstr "+ Aktuelles Sprite platzieren"
+
+msgid "Ajoute la frame courante au centre de la scène, devant les autres"
+msgstr "Fügt den aktuellen Frame in der Mitte der Szene vor den anderen hinzu"
+
+msgid ", taille commune"
+msgstr ", gemeinsame Größe"
+
+msgid "Écran à attributs : le color clash est vérifié sur l'image assemblée."
+msgstr "Attributbildschirm: Der Color Clash wird am zusammengesetzten Bild geprüft."
+
+msgid "(supprimé)"
+msgstr "(gelöscht)"
+
+msgid "anim"
+msgstr "Anim"
+
+msgid "frame"
+msgstr "Frame"
+
+msgid "Devant"
+msgstr "Vor"
+
+msgid "Plus prioritaire (affiché devant)"
+msgstr "Höhere Priorität (vorn angezeigt)"
+
+msgid "Derrière"
+msgstr "Zurück"
+
+msgid "Moins prioritaire (affiché derrière)"
+msgstr "Niedrigere Priorität (hinten angezeigt)"
+
+msgid "OU"
+msgstr "ODER"
+
+msgid "Combiner par OU avec le sprite plus prioritaire (bit CC du V9938)"
+msgstr "Per ODER mit dem höher priorisierten Sprite kombinieren (CC-Bit des V9938)"
+
+msgid "Cette machine ne combine pas les sprites : décocher pour retirer la marque"
+msgstr "Diese Maschine kombiniert keine Sprites: Häkchen entfernen, um die Markierung zu löschen"
+
+msgid "Retirer"
+msgstr "Entfernen"
+
+msgid "Scène conforme aux limites de la machine."
+msgstr "Szene entspricht den Grenzen der Maschine."
+
+msgid "Pinceau (B)"
+msgstr "Pinsel (B)"
+
+msgid "Gomme (E)"
+msgstr "Radierer (E)"
+
+msgid "Ligne droite (L)"
+msgstr "Gerade Linie (L)"
+
+msgid "Ligne brisée (clic par sommet, double-clic/Entrée pour finir)"
+msgstr "Linienzug (ein Klick je Eckpunkt, Doppelklick/Eingabe zum Beenden)"
+
+msgid "Rectangle (R)"
+msgstr "Rechteck (R)"
+
+msgid "Rectangle plein"
+msgstr "Gefülltes Rechteck"
+
+msgid "Ellipse"
+msgstr "Ellipse"
+
+msgid "Ellipse pleine"
+msgstr "Gefüllte Ellipse"
+
+msgid "Cercle (C) : centre puis rayon"
+msgstr "Kreis (C): Mittelpunkt, dann Radius"
+
+msgid "Arc de cercle : centre puis rayon"
+msgstr "Kreisbogen: Mittelpunkt, dann Radius"
+
+msgid "Polygone (P) : clic par sommet, double-clic/Entrée pour fermer"
+msgstr "Polygon (P): ein Klick je Eckpunkt, Doppelklick/Eingabe zum Schließen"
+
+msgid "Polygone régulier : centre puis rayon"
+msgstr "Regelmäßiges Polygon: Mittelpunkt, dann Radius"
+
+msgid "Remplissage (F)"
+msgstr "Füllen (F)"
+
+msgid "Aérographe (A)"
+msgstr "Sprühdose (A)"
+
+msgid "Pipette (I)"
+msgstr "Pipette (I)"
+
+msgid "Sélection / déplacement (S)"
+msgstr "Auswahl / Verschieben (S)"

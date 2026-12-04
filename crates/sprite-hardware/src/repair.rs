@@ -44,6 +44,7 @@ use crate::model::{ColorModel, Constraint, ModeProfile};
 use crate::profiles::spectrum;
 use crate::validate::block_issues;
 use sprite_core::{Frame, HwColor, Ink, Px, Rgba8, color::nearest_index};
+use sprite_i18n::tr;
 use std::collections::BTreeMap;
 
 /// Résultat d'une réparation.
@@ -53,7 +54,7 @@ pub struct RepairOutcome {
     pub frame: Frame,
     /// Nombre de pixels modifiés.
     pub changed: usize,
-    /// Actions effectuées (français).
+    /// Actions effectuées (dans la langue courante).
     pub actions: Vec<String>,
 }
 
@@ -77,7 +78,7 @@ pub fn repair_frame(
                 }
             }
             if count > 0 {
-                actions.push(format!(
+                actions.push(tr!(
                     "{count} index hors palette remplacés par l'index {fallback}"
                 ));
             }
@@ -116,12 +117,12 @@ pub fn repair_frame(
                 out.pixels.set(p, s.to_u32());
             }
             if snapped > 0 {
-                actions.push(format!(
+                actions.push(tr!(
                     "{snapped} couleur(s) arrondie(s) en {r_bits}-{g_bits}-{b_bits} bits"
                 ));
             }
             if thresholded > 0 {
-                actions.push(format!(
+                actions.push(tr!(
                     "{thresholded} pixel(s) d'alpha partiel convertis en transparence binaire"
                 ));
             }
@@ -155,8 +156,7 @@ pub fn repair_frame(
                     pixels += 1;
                 }
             }
-            actions.push(format!(
-                "{pixels} point(s) ramenés à la couleur la plus proche de la sous-palette de leur colonne (mode 640)"
+            actions.push(tr!("{pixels} point(s) ramenés à la couleur la plus proche de la sous-palette de leur colonne (mode 640)"
             ));
             continue;
         }
@@ -170,8 +170,7 @@ pub fn repair_frame(
                     pixels += 1;
                 }
             }
-            actions.push(format!(
-                "{pixels} point(s) de remplissage en début de suite remplacés par la couleur de leur aplat"
+            actions.push(tr!("{pixels} point(s) de remplissage en début de suite remplacés par la couleur de leur aplat"
             ));
             continue;
         }
@@ -206,8 +205,7 @@ pub fn repair_frame(
                 }
             }
         }
-        actions.push(format!(
-            "{blocks} bloc(s) réduits à leurs couleurs majoritaires ({recolored} pixel(s) recolorés)"
+        actions.push(tr!("{blocks} bloc(s) réduits à leurs couleurs majoritaires ({recolored} pixel(s) recolorés)"
         ));
     }
     let changed = count_changes(frame, &out);
@@ -242,7 +240,7 @@ fn repair_hgr(
         }
         changed += repair_hgr_once(frame, &again, ctx, mode);
     }
-    format!(
+    tr!(
         "{} octet(s) ramenés à un seul groupe de couleurs ({changed} point(s) recolorés)",
         issues.len()
     )
@@ -324,7 +322,7 @@ fn repair_ham(
             approximate_frame_row(ham, frame, issue.rect.y, mode.transparency, &base).len()
         })
         .sum();
-    format!(
+    tr!(
         "{} ligne(s) approximée(s) en {} ({changed} pixel(s) recolorés vers la couleur accessible la plus proche)",
         issues.len(),
         ham.label()
@@ -369,7 +367,7 @@ fn repair_uniform_mask(
             erased += 1;
         }
     }
-    format!("masque uniformisé : {filled} bloc(s) rendus opaques, {erased} effacé(s)")
+    tr!("masque uniformisé : {filled} bloc(s) rendus opaques, {erased} effacé(s)")
 }
 
 /// Entrée de la sous-palette de la colonne `x` (mode 640) la plus proche de
@@ -422,7 +420,7 @@ fn repair_line_palette(
             }
         }
     }
-    format!(
+    tr!(
         "{} ligne(s) ramenée(s) à une seule palette ({pixels} pixel(s) recolorés)",
         issues.len()
     )
@@ -457,7 +455,7 @@ fn repair_yae(
             }
         }
     }
-    format!(
+    tr!(
         "{} groupe(s) SCREEN 10/11 rendus conformes ({pixels} pixel(s) recolorés : couleurs de palette ou chrominance YJK commune à luminance paire)",
         issues.len()
     )
@@ -524,7 +522,7 @@ fn repair_yjk(
         }
         quantized += 1;
     }
-    format!("{masks} groupe(s) YJK au masque uniformisé, {quantized} groupe(s) quantifiés en YJK")
+    tr!("{masks} groupe(s) YJK au masque uniformisé, {quantized} groupe(s) quantifiés en YJK")
 }
 
 /// Choisit les index conservés dans un bloc.

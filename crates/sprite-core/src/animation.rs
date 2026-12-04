@@ -3,6 +3,7 @@
 use crate::error::CoreError;
 use crate::frame::Frame;
 use serde::{Deserialize, Serialize};
+use sprite_i18n::tr;
 
 /// Mode de répétition d'une animation (exigence du cahier : cyclique,
 /// ping-pong, sans répétition).
@@ -80,7 +81,7 @@ impl Animation {
             .frames
             .get(source)
             .cloned()
-            .ok_or_else(|| CoreError::BadReference(format!("frame {source}")))?;
+            .ok_or_else(|| CoreError::BadReference(tr!("frame {source}")))?;
         self.frames.insert(source + 1, copy);
         Ok(source + 1)
     }
@@ -91,7 +92,7 @@ impl Animation {
     /// Indices hors limites.
     pub fn move_frame(&mut self, from: usize, to: usize) -> Result<(), CoreError> {
         if from >= self.frames.len() || to >= self.frames.len() {
-            return Err(CoreError::BadReference(format!("déplacement {from}→{to}")));
+            return Err(CoreError::BadReference(tr!("déplacement {from}→{to}")));
         }
         let f = self.frames.remove(from);
         self.frames.insert(to, f);

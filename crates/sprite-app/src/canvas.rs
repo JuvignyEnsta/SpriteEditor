@@ -14,6 +14,7 @@ use sprite_core::tools::clipboard::Clip;
 use sprite_core::tools::fill::flood_region;
 use sprite_core::tools::paint_points;
 use sprite_core::{Ink, Point, Rect, Rgba8, Size};
+use sprite_i18n::t;
 use sprite_render::{Background, ViewOptions, render_view};
 use std::collections::hash_map::DefaultHasher;
 use std::hash::{Hash, Hasher};
@@ -142,13 +143,13 @@ impl EditorApp {
     pub fn canvas_panel(&mut self, ui: &mut egui::Ui) {
         if self.doc.mode().is_none() {
             ui.centered_and_justified(|ui| {
-                ui.label("Machine/mode inconnus de cette version : le projet est conservé tel quel mais ne peut pas être édité. Créez un nouveau projet ou utilisez une version du logiciel qui connaît ce mode.");
+                ui.label(t("Machine/mode inconnus de cette version : le projet est conservé tel quel mais ne peut pas être édité. Créez un nouveau projet ou utilisez une version du logiciel qui connaît ce mode."));
             });
             return;
         }
         let Some(size) = self.doc.sprite().map(|s| s.size) else {
             ui.centered_and_justified(|ui| {
-                ui.label("Aucun sprite : ajoutez-en un dans le panneau de gauche.");
+                ui.label(t("Aucun sprite : ajoutez-en un dans le panneau de gauche."));
             });
             return;
         };
@@ -423,7 +424,9 @@ impl EditorApp {
                 .any(|b| pointer.button_pressed(b) && response.hovered());
             if clicked {
                 self.toggle_play();
-                self.notify("Lecture mise en pause pour dessiner (Espace : lecture / pause).");
+                self.notify(t(
+                    "Lecture mise en pause pour dessiner (Espace : lecture / pause).",
+                ));
             }
             return;
         }

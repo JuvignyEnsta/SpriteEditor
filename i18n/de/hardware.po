@@ -1,2 +1,1496 @@
 # Catalogue « hardware » (de). Source : textes français du code (msgid).
 # Entrées ajoutées par « cargo run -p sprite-i18n --bin i18n-extract ».
+
+msgid "PC moderne"
+msgstr "Moderner PC"
+
+msgid "PC actuel"
+msgstr "Aktueller PC"
+
+msgid "Profil sans contrainte matérielle, référence du noyau."
+msgstr "Profil ohne Hardware-Einschränkung, Referenz des Kerns."
+
+msgid "Sprites logiciels ; palette DAC 18 bits."
+msgstr "Software-Sprites; DAC-Palette mit 18 Bit."
+
+msgid "Sprites logiciels uniquement."
+msgstr "Nur Software-Sprites."
+
+msgid "ZX Spectrum Next (cœur 3.x)"
+msgstr "ZX Spectrum Next (Core 3.x)"
+
+msgid "Sprites matériels ; ULA, Layer 2 et tilemap prévus."
+msgstr "Hardware-Sprites; ULA, Layer 2 und Tilemap geplant."
+
+msgid "Sprites logiciels en MODE 4 et MODE 8 ; écran de 32 Ko en $20000."
+msgstr "Software-Sprites in MODE 4 und MODE 8; Bildschirm von 32 KB ab $20000."
+
+msgid "Sprites logiciels HIRES ; couleurs par attributs série de la ligne."
+msgstr "HIRES-Software-Sprites; Farben durch serielle Attribute der Zeile."
+
+msgid "Thomson TO7 et TO7/70"
+msgstr "Thomson TO7 und TO7/70"
+
+msgid "TO7 (8 couleurs)"
+msgstr "TO7 (8 Farben)"
+
+msgid "TO7/70 (16 couleurs)"
+msgstr "TO7/70 (16 Farben)"
+
+msgid "Sprites logiciels ; un mode par modèle (palette de 8 ou 16 couleurs)."
+msgstr "Software-Sprites; ein Modus je Modell (Palette mit 8 oder 16 Farben)."
+
+msgid "Sprites logiciels."
+msgstr "Software-Sprites."
+
+msgid "Sprites logiciels ; palette EF9369 de 4096 couleurs."
+msgstr "Software-Sprites; EF9369-Palette mit 4096 Farben."
+
+msgid "Mode attributs et palette EF9369 comme le TO8 ; modes bitmap à établir."
+msgstr "Attributmodus und EF9369-Palette wie beim TO8; Bitmap-Modi noch zu klären."
+
+msgid "Même VDP que le MSX1."
+msgstr "Derselbe VDP wie beim MSX1."
+
+msgid "Sprites logiciels en SCREEN 12 (YJK) et SCREEN 10/11 (YJK + palette) ; modes du MSX2 : sprites matériels (mode 2) et SCREEN 5 à 8."
+msgstr "Software-Sprites in SCREEN 12 (YJK) und SCREEN 10/11 (YJK + Palette); Modi des MSX2: Hardware-Sprites (Modus 2) und SCREEN 5 bis 8."
+
+msgid "Même VDP V9958 que le MSX2+ : sprites logiciels en SCREEN 12 (YJK), SCREEN 10/11 (YJK + palette) et modes du MSX2 (sprites matériels, SCREEN 5 à 8). Le cahier annonçait 512×512 en 256 couleurs : ce mode n'existe pas."
+msgstr "Derselbe VDP V9958 wie beim MSX2+: Software-Sprites in SCREEN 12 (YJK), SCREEN 10/11 (YJK + Palette) und Modi des MSX2 (Hardware-Sprites, SCREEN 5 bis 8). Das Pflichtenheft nannte 512×512 in 256 Farben: Diesen Modus gibt es nicht."
+
+msgid "Sprites matériels larges (FMODE) et palette 24 bits."
+msgstr "Breite Hardware-Sprites (FMODE) und 24-Bit-Palette."
+
+msgid "Sprites logiciels dans les modes graphiques du générateur graphique programmable (liste d'affichage en RAM)."
+msgstr "Software-Sprites in den Grafikmodi des programmierbaren Grafikgenerators (Anzeigeliste im RAM)."
+
+msgid "Sprites logiciels dans le mode PIXEL de Nick (écran de 256 lignes, 80 octets par ligne)."
+msgstr "Software-Sprites im PIXEL-Modus von Nick (Bildschirm mit 256 Zeilen, 80 Bytes pro Zeile)."
+
+msgid "Sprites logiciels sous RISC OS (VIDC1)."
+msgstr "Software-Sprites unter RISC OS (VIDC1)."
+
+msgid "Sprites logiciels uniquement (pas de blitter sur le ST d'origine)."
+msgstr "Nur Software-Sprites (kein Blitter im ursprünglichen ST)."
+
+msgid "Palette de 4096 couleurs ; le blitter n'est pas utilisé par les exports."
+msgstr "Palette mit 4096 Farben; der Blitter wird von den Exporten nicht benutzt."
+
+msgid "Sprites logiciels ; 320×240 sur moniteur VGA."
+msgstr "Software-Sprites; 320×240 auf VGA-Monitor."
+
+msgid "Apple //e améliorée"
+msgstr "Apple //e Enhanced"
+
+msgid "Sprites logiciels en haute résolution (6 couleurs NTSC), basse et double basse résolution (16 couleurs), double haute résolution (16 couleurs, carte 80 colonnes étendue)."
+msgstr "Software-Sprites in hoher Auflösung (6 NTSC-Farben), niedriger und doppelt niedriger Auflösung (16 Farben), doppelt hoher Auflösung (16 Farben, erweiterte 80-Zeichen-Karte)."
+
+msgid "Sprites logiciels en super haute résolution : 320×200 (palette 0, une palette par ligne, remplissage) et 640×200 (sous-palettes par colonne, répartition de la documentation d'Apple)."
+msgstr "Software-Sprites in Super-High-Resolution: 320×200 (Palette 0, eine Palette pro Zeile, Füllmodus) und 640×200 (Teilpaletten je Spalte, Aufteilung nach Apples Dokumentation)."
+
+msgid "Ordinateur moderne : W65C02S, RIA et VGA sur Raspberry Pi Pico (ou FPGA). Sprites matériels des modes 4 et 5 du VGA, en XRAM ; micrologiciel et documentation v0.44 (2026-11-26)."
+msgstr "Moderner Computer: W65C02S, RIA und VGA auf Raspberry Pi Pico (oder FPGA). Hardware-Sprites der VGA-Modi 4 und 5, im XRAM; Firmware und Dokumentation v0.44 (2026-11-26)."
+
+msgid "Prévue : non vérifiée, non éditable."
+msgstr "Geplant: nicht verifiziert, nicht bearbeitbar."
+
+msgid "mode source inconnu : {s}"
+msgstr "unbekannter Quellmodus: {s}"
+
+msgid "mode cible invalide : {s}"
+msgstr "ungültiger Zielmodus: {s}"
+
+msgid "erreur interne : {s}"
+msgstr "interner Fehler: {s}"
+
+msgid "palette « {} » : {banks} palettes de {bank} couleurs construites à partir des lignes du dessin"
+msgstr "Palette „{}“: {banks} Paletten mit {bank} Farben aus den Zeilen der Zeichnung gebildet"
+
+msgid "palette « {} » : 4 sous-palettes de 4 couleurs construites colonne par colonne (mode 640)"
+msgstr "Palette „{}“: 4 Teilpaletten mit 4 Farben spaltenweise gebildet (Modus 640)"
+
+msgid "sprite « {} » : taille {}×{} → {}×{}{}"
+msgstr "Sprite „{}“: Größe {}×{} → {}×{}{}"
+
+msgid "{recolored} pixel(s) ont changé de couleur (couleur cible la plus proche)"
+msgstr "{recolored} Pixel haben die Farbe gewechselt (nächstliegende Zielfarbe)"
+
+msgid "ratio de pixel différent ({}:{} → {}:{}) : l'image paraîtra déformée, aucun rééchantillonnage n'est appliqué"
+msgstr "anderes Pixelverhältnis ({}:{} → {}:{}): Das Bild wirkt verzerrt, es erfolgt keine Neuabtastung"
+
+msgid "palette « {name} » : {} couleurs réduites à {}"
+msgstr "Palette „{name}“: {} Farben auf {} reduziert"
+
+msgid "palette « {name} » : {} couleurs réduites à 8 (entrées 8 à 15 : bloc FIXBIAS par défaut)"
+msgstr "Palette „{name}“: {} Farben auf 8 reduziert (Einträge 8 bis 15: Standard-FIXBIAS-Block)"
+
+msgid "palette « {name} » : {} couleurs réduites à 32 registres (+ 32 demi-teintes)"
+msgstr "Palette „{name}“: {} Farben auf 32 Register reduziert (+ 32 Halbhell-Farben)"
+
+msgid "palette « {name} » : {} couleurs réduites à {room}"
+msgstr "Palette „{name}“: {} Farben auf {room} reduziert"
+
+msgid " (rognage)"
+msgstr " (beschnitten)"
+
+msgid "le mode cible n'a pas de transparence : les pixels transparents deviennent la couleur 0"
+msgstr "der Zielmodus hat keine Transparenz: Transparente Pixel werden zu Farbe 0"
+
+msgid "code {} inconnu"
+msgstr "Code {} unbekannt"
+
+msgid "n° {} {}"
+msgstr "Nr. {} {}"
+
+msgid "{}×{} imposé"
+msgstr "{}×{} fest vorgegeben"
+
+msgid "largeur multiple de {width_multiple}, max {}×{}"
+msgstr "Breite Vielfaches von {width_multiple}, max. {}×{}"
+
+msgid "libre, max {}×{}"
+msgstr "frei, max. {}×{}"
+
+msgid "largeur et hauteur de {min} à {max} par pas de {step}"
+msgstr "Breite und Höhe von {min} bis {max} in Schritten von {step}"
+
+msgid "{n} sprites"
+msgstr "{n} Sprites"
+
+msgid "prévue"
+msgstr "geplant"
+
+msgid "spécifiée"
+msgstr "spezifiziert"
+
+msgid "édition fonctionnelle"
+msgstr "Bearbeitung möglich"
+
+msgid "export natif testé"
+msgstr "nativer Export getestet"
+
+msgid "matériel"
+msgstr "Hardware"
+
+msgid "logiciel"
+msgstr "Software"
+
+msgid "générique"
+msgstr "generisch"
+
+msgid "partagée"
+msgstr "gemeinsam"
+
+msgid "propre au sprite"
+msgstr "Sprite-eigen"
+
+msgid " ou "
+msgstr " oder "
+
+msgid "nombre de sprites non fixé"
+msgstr "Anzahl der Sprites nicht festgelegt"
+
+msgid "Sprite matériel 16 pixels, 3 couleurs + transparent"
+msgstr "Hardware-Sprite 16 Pixel, 3 Farben + transparent"
+
+msgid "Les 8 canaux peuvent partager une ligne ; une paire de sprites partage ses 3 couleurs."
+msgstr "Alle 8 Kanäle können sich eine Zeile teilen; ein Sprite-Paar teilt sich seine 3 Farben."
+
+msgid "Index 0 transparent ; index 1–3 = registres partagés par la paire de sprites (17–19 pour 0/1). Ratio de pixel approché (basse résolution PAL)."
+msgstr "Index 0 transparent; Index 1–3 = vom Sprite-Paar geteilte Register (17–19 für 0/1). Pixelverhältnis angenähert (niedrige PAL-Auflösung)."
+
+msgid "Sprites attachés (paire de canaux) : 16 pixels, 15 couleurs + transparent"
+msgstr "Attached-Sprites (Kanalpaar): 16 Pixel, 15 Farben + transparent"
+
+msgid "Chaque sprite attaché occupe deux canaux (pair + impair) : 4 sprites attachés au plus."
+msgstr "Jeder Attached-Sprite belegt zwei Kanäle (gerade + ungerade): höchstens 4 Attached-Sprites."
+
+msgid "Index 0 transparent ; index 1–15 = registres 17–31 (paire 0/1). Bits 0–1 dans le sprite pair, bits 2–3 dans le sprite impair (ATTACH)."
+msgstr "Index 0 transparent; Index 1–15 = Register 17–31 (Paar 0/1). Bits 0–1 im geraden Sprite, Bits 2–3 im ungeraden Sprite (ATTACH)."
+
+msgid "Logiciel, basse résolution (320×256, 5 bitplans, 32 couleurs parmi 4096)"
+msgstr "Software, niedrige Auflösung (320×256, 5 Bitplanes, 32 Farben aus 4096)"
+
+msgid "Logiciel, basse résolution (320×256, 4 bitplans, 16 couleurs parmi 4096)"
+msgstr "Software, niedrige Auflösung (320×256, 4 Bitplanes, 16 Farben aus 4096)"
+
+msgid "Logiciel, haute résolution (640×256, 4 bitplans, 16 couleurs parmi 4096)"
+msgstr "Software, hohe Auflösung (640×256, 4 Bitplanes, 16 Farben aus 4096)"
+
+msgid "Logiciel, Extra Half-Brite (320×256, 6 bitplans, 32 couleurs + 32 demi-teintes)"
+msgstr "Software, Extra Half-Brite (320×256, 6 Bitplanes, 32 Farben + 32 Halbhell-Farben)"
+
+msgid "6 bitplans sans HAM : index 0–31 = registres COLOR00…31 (libres), index 32–63 = demi-teinte du registre n − 32 ((code >> 1) & $777), calculée par Denise. Disposition des données comme les autres modes logiciels (plans puis masque par ligne, ordre du BODY ILBM). ECS : bit KILLEHB (BPLCON2, bit 9) laissé à 0. Ratio de pixel approché."
+msgstr "6 Bitplanes ohne HAM: Index 0–31 = Register COLOR00…31 (frei), Index 32–63 = Halbhell-Farbe des Registers n − 32 ((code >> 1) & $777), von Denise berechnet. Datenanordnung wie bei den anderen Software-Modi (Planes, dann Maske je Zeile, Reihenfolge des ILBM-BODY). ECS: Bit KILLEHB (BPLCON2, Bit 9) bleibt 0. Pixelverhältnis angenähert."
+
+msgid "Logiciel, Hold-And-Modify HAM6 (320×256, 6 bitplans, 4096 couleurs)"
+msgstr "Software, Hold-And-Modify HAM6 (320×256, 6 Bitplanes, 4096 Farben)"
+
+msgid "Couleur directe 12 bits : chaque pixel est un des 16 registres de base (palette du sprite) ou la couleur du pixel de gauche avec une seule composante (R, V ou B) changée. Le premier pixel opaque de chaque ligne et celui qui suit un pixel transparent doivent être des couleurs de base (le décor à gauche est inconnu). Un pixel « modifier » du décor juste à droite du sprite change de couleur : dessiner le décor en couleurs de base. Ratio de pixel approché."
+msgstr "Direktfarbe mit 12 Bit: Jedes Pixel ist eines der 16 Basisregister (Palette des Sprites) oder die Farbe des linken Nachbarpixels mit einer einzigen geänderten Komponente (R, G oder B). Das erste deckende Pixel jeder Zeile und das Pixel nach einem transparenten Pixel müssen Basisfarben sein (der Hintergrund links ist unbekannt). Ein „Modify“-Pixel des Hintergrunds direkt rechts vom Sprite ändert seine Farbe: den Hintergrund in Basisfarben zeichnen. Pixelverhältnis angenähert."
+
+msgid "Bitplans non entrelacés (un plan après l'autre), écran PAL 256 lignes ; données exportées ligne par ligne, plans puis masque (ordre du BODY ILBM). Largeur multiple de 16, position libre au pixel près (la routine 68000 décale les données). Ratio de pixel approché."
+msgstr "Nicht verschachtelte Bitplanes (eine Plane nach der anderen), PAL-Bildschirm mit 256 Zeilen; Daten zeilenweise exportiert, Planes, dann Maske (Reihenfolge des ILBM-BODY). Breite Vielfaches von 16, Position pixelgenau frei (die 68000-Routine verschiebt die Daten). Pixelverhältnis angenähert."
+
+msgid "8 canaux (4 paires attachées) ; la largeur (FMODE) est commune à tous les sprites."
+msgstr "8 Kanäle (4 Attached-Paare); die Breite (FMODE) gilt für alle Sprites."
+
+msgid "Paire attachée : 15 couleurs + transparent, registres OSPRM × 16 + 1…15 (17–31 avec BPLCON4 = $0011). Couleurs 24 bits."
+msgstr "Attached-Paar: 15 Farben + transparent, Register OSPRM × 16 + 1…15 (17–31 mit BPLCON4 = $0011). 24-Bit-Farben."
+
+msgid "Index 0 transparent ; 1–3 = registres ESPRM/OSPRM × 16 + paire × 4 + 1…3 (17–19 pour la paire 0 avec BPLCON4 = $0011). Couleurs 24 bits."
+msgstr "Index 0 transparent; 1–3 = Register ESPRM/OSPRM × 16 + Paar × 4 + 1…3 (17–19 für Paar 0 mit BPLCON4 = $0011). 24-Bit-Farben."
+
+msgid "Sprite matériel 16 pixels, 3 couleurs + transparent (24 bits)"
+msgstr "Hardware-Sprite 16 Pixel, 3 Farben + transparent (24 Bit)"
+
+msgid "Sprite matériel 32 pixels (FMODE $4), 3 couleurs + transparent"
+msgstr "Hardware-Sprite 32 Pixel (FMODE $4), 3 Farben + transparent"
+
+msgid "Sprite matériel 64 pixels (FMODE $C), 3 couleurs + transparent"
+msgstr "Hardware-Sprite 64 Pixel (FMODE $C), 3 Farben + transparent"
+
+msgid "Sprites attachés 16 pixels, 15 couleurs + transparent"
+msgstr "Attached-Sprites 16 Pixel, 15 Farben + transparent"
+
+msgid "Sprites attachés 32 pixels (FMODE $4), 15 couleurs + transparent"
+msgstr "Attached-Sprites 32 Pixel (FMODE $4), 15 Farben + transparent"
+
+msgid "Sprites attachés 64 pixels (FMODE $C), 15 couleurs + transparent"
+msgstr "Attached-Sprites 64 Pixel (FMODE $C), 15 Farben + transparent"
+
+msgid "Logiciel, basse résolution (320×256, 8 bitplans, 256 couleurs parmi 16,7 millions)"
+msgstr "Software, niedrige Auflösung (320×256, 8 Bitplanes, 256 Farben aus 16,7 Millionen)"
+
+msgid "Logiciel, Hold-And-Modify HAM8 (320×256, 8 bitplans, 262 144 couleurs)"
+msgstr "Software, Hold-And-Modify HAM8 (320×256, 8 Bitplanes, 262 144 Farben)"
+
+msgid "Couleur directe 24 bits : chaque pixel est un des 64 registres de base (palette du sprite, 24 bits) ou la couleur du pixel de gauche dont les 6 bits forts d'une seule composante (R, V ou B) sont modifiés, ses 2 bits faibles étant conservés. Le premier pixel opaque de chaque ligne et celui qui suit un pixel transparent doivent être des couleurs de base (le décor à gauche est inconnu). Un pixel « modifier » du décor juste à droite du sprite change de couleur : dessiner le décor en couleurs de base. BPLCON0 = $0A10 (HOMOD, BPU3), FMODE = 0. Ratio de pixel approché."
+msgstr "Direktfarbe mit 24 Bit: Jedes Pixel ist eines der 64 Basisregister (Palette des Sprites, 24 Bit) oder die Farbe des linken Nachbarpixels, bei der die 6 oberen Bits einer einzigen Komponente (R, G oder B) geändert werden; ihre 2 unteren Bits bleiben erhalten. Das erste deckende Pixel jeder Zeile und das Pixel nach einem transparenten Pixel müssen Basisfarben sein (der Hintergrund links ist unbekannt). Ein „Modify“-Pixel des Hintergrunds direkt rechts vom Sprite ändert seine Farbe: den Hintergrund in Basisfarben zeichnen. BPLCON0 = $0A10 (HOMOD, BPU3), FMODE = 0. Pixelverhältnis angenähert."
+
+msgid "noir"
+msgstr "Schwarz"
+
+msgid "violet"
+msgstr "Violett"
+
+msgid "vert"
+msgstr "Grün"
+
+msgid "bleu"
+msgstr "Blau"
+
+msgid "orange"
+msgstr "Orange"
+
+msgid "blanc"
+msgstr "Weiß"
+
+msgid "rouge foncé"
+msgstr "Dunkelrot"
+
+msgid "bleu foncé"
+msgstr "Dunkelblau"
+
+msgid "vert foncé"
+msgstr "Dunkelgrün"
+
+msgid "gris foncé"
+msgstr "Dunkelgrau"
+
+msgid "bleu moyen"
+msgstr "Mittelblau"
+
+msgid "bleu clair"
+msgstr "Hellblau"
+
+msgid "brun"
+msgstr "Braun"
+
+msgid "gris clair"
+msgstr "Hellgrau"
+
+msgid "rose"
+msgstr "Rosa"
+
+msgid "vert clair"
+msgstr "Hellgrün"
+
+msgid "jaune"
+msgstr "Gelb"
+
+msgid "Double basse résolution (carte 80 colonnes étendue) : par colonne, bloc de la mémoire auxiliaire (gauche, couleur tournée d'un bit) puis bloc de la mémoire principale ; 16 couleurs, blocs nets ; largeur paire, position à 2 blocs près horizontalement et verticalement. Ratio approché."
+msgstr "Doppelt niedrige Auflösung (erweiterte 80-Zeichen-Karte): je Spalte ein Block aus dem Hilfsspeicher (links, Farbe um ein Bit rotiert), dann ein Block aus dem Hauptspeicher; 16 Farben, scharfe Blöcke; gerade Breite, Position horizontal und vertikal auf 2 Blöcke genau. Verhältnis angenähert."
+
+msgid "Un octet de la page texte = deux blocs superposés (quartet faible en haut) ; 16 couleurs, blocs nets ; position verticale à 2 blocs près. Ratio approché."
+msgstr "Ein Byte der Textseite = zwei übereinanderliegende Blöcke (unteres Nibble oben); 16 Farben, scharfe Blöcke; vertikale Position auf 2 Blöcke genau. Verhältnis angenähert."
+
+msgid "Logiciel, haute résolution (140×192 points logiques, 6 couleurs)"
+msgstr "Software, hohe Auflösung (140×192 logische Punkte, 6 Farben)"
+
+msgid "Point logique = 2 points de l'écran ; noir, blanc, violet/vert (bit 7 = 0) ou bleu/orange (bit 7 = 1) ; un seul groupe de couleurs par octet de 7 points ; largeur et position par multiples de 7 points logiques (2 octets). Franges de couleur du NTSC non montrées. Ratio approché."
+msgstr "Logischer Punkt = 2 Bildschirmpunkte; Schwarz, Weiß, Violett/Grün (Bit 7 = 0) oder Blau/Orange (Bit 7 = 1); nur eine Farbgruppe je Byte mit 7 Punkten; Breite und Position in Vielfachen von 7 logischen Punkten (2 Bytes). NTSC-Farbsäume werden nicht gezeigt. Verhältnis angenähert."
+
+msgid "Logiciel, basse résolution (40×48, 16 couleurs)"
+msgstr "Software, niedrige Auflösung (40×48, 16 Farben)"
+
+msgid "Logiciel, double basse résolution (80×48, 16 couleurs)"
+msgstr "Software, doppelt niedrige Auflösung (80×48, 16 Farben)"
+
+msgid "Logiciel, double haute résolution (140×192, 16 couleurs)"
+msgstr "Software, doppelt hohe Auflösung (140×192, 16 Farben)"
+
+msgid "Double haute résolution (carte 80 colonnes étendue) : point logique = 4 points de l'écran (motif = couleur tournée d'un bit vers la droite), par colonne un octet de la mémoire auxiliaire puis un de la mémoire principale ; 16 couleurs ; largeur et position par multiples de 7 points logiques (4 octets). Franges NTSC visibles dans l'aperçu NTSC. Ratio approché."
+msgstr "Doppelt hohe Auflösung (erweiterte 80-Zeichen-Karte): logischer Punkt = 4 Bildschirmpunkte (Muster = Farbe um ein Bit nach rechts rotiert), je Spalte ein Byte aus dem Hilfsspeicher, dann eines aus dem Hauptspeicher; 16 Farben; Breite und Position in Vielfachen von 7 logischen Punkten (4 Bytes). NTSC-Farbsäume in der NTSC-Vorschau sichtbar. Verhältnis angenähert."
+
+msgid "Logiciel, super haute résolution 320×200, mode remplissage (index 0 = point de gauche)"
+msgstr "Software, Super-High-Resolution 320×200, Füllmodus (Index 0 = linker Punkt)"
+
+msgid "Mode remplissage (SCB bit 5) : un point d'index 0 affiche la couleur du point de gauche, les aplats ne coûtent que leur bord gauche ; l'entrée 0 de la palette n'est jamais affichée. Le premier point opaque de chaque suite doit avoir une couleur (1 à 15). L'export écrit SCB = $20 (remplissage, palette 0) sur les lignes du sprite : le décor de ces lignes passe aussi en remplissage. 2 points par octet, 160 octets par ligne en $E1:2000. Ratio de pixel approché."
+msgstr "Füllmodus (SCB Bit 5): Ein Punkt mit Index 0 zeigt die Farbe des linken Punkts, Farbflächen kosten nur ihren linken Rand; Eintrag 0 der Palette wird nie angezeigt. Der erste deckende Punkt jeder Folge muss eine Farbe haben (1 bis 15). Der Export schreibt SCB = $20 (Füllmodus, Palette 0) in den Zeilen des Sprites: Der Hintergrund dieser Zeilen wechselt ebenfalls in den Füllmodus. 2 Punkte pro Byte, 160 Bytes pro Zeile ab $E1:2000. Pixelverhältnis angenähert."
+
+msgid "Logiciel, super haute résolution 320×200, une palette par ligne (16 palettes, 256 couleurs)"
+msgstr "Software, Super-High-Resolution 320×200, eine Palette pro Zeile (16 Paletten, 256 Farben)"
+
+msgid "Entrée = palette × 16 + couleur ; une seule palette par ligne (SCB en $E1:9D00 + ligne), dans le sprite comme à l'écran. 2 points par octet, 160 octets par ligne en $E1:2000 ; 16 palettes de 16 mots $0RGB en $E1:9E00. L'export écrit le SCB des lignes non vides du sprite. Position à l'octet près (2 points). Ratio de pixel approché."
+msgstr "Eintrag = Palette × 16 + Farbe; nur eine Palette pro Zeile (SCB in $E1:9D00 + Zeile), im Sprite wie auf dem Bildschirm. 2 Punkte pro Byte, 160 Bytes pro Zeile ab $E1:2000; 16 Paletten mit 16 Wörtern $0RGB ab $E1:9E00. Der Export schreibt das SCB der nicht leeren Zeilen des Sprites. Position bytegenau (2 Punkte). Pixelverhältnis angenähert."
+
+msgid "Logiciel, super haute résolution 320×200 (16 couleurs parmi 4096)"
+msgstr "Software, Super-High-Resolution 320×200 (16 Farben aus 4096)"
+
+msgid "2 points par octet (quartet fort = gauche), 160 octets par ligne en $E1:2000 ; palette 0 ($E1:9E00, mots $0RGB) pour toutes les lignes (SCB à 0) ; position à l'octet près (2 points). Ratio de pixel approché."
+msgstr "2 Punkte pro Byte (oberes Nibble = links), 160 Bytes pro Zeile ab $E1:2000; Palette 0 ($E1:9E00, Wörter $0RGB) für alle Zeilen (SCB auf 0); Position bytegenau (2 Punkte). Pixelverhältnis angenähert."
+
+msgid "Logiciel, super haute résolution 640×200 (4 couleurs par colonne, sous-palettes)"
+msgstr "Software, Super-High-Resolution 640×200 (4 Farben je Spalte, Teilpaletten)"
+
+msgid "Mode 640 (SCB bit 7) : 4 points par octet (bits 7–6 = gauche), 160 octets par ligne en $E1:2000 ; le point de la colonne x emploie la sous-palette de sa position dans l'octet : x mod 4 = 0 → entrées 8–11, 1 → 12–15, 2 → 0–3, 3 → 4–7 (documentation d'Apple ; MAME attribue 0–3, 4–7, 8–11, 12–15) ; la couleur d'un point doit figurer dans la sous-palette de sa colonne (avec la palette standard, noir et blanc partout, bleu et jaune en colonnes paires, rouge et vert en impaires). Largeur et position multiples de 4 points. L'export écrit SCB = $80 sur les lignes du sprite. Ratio de pixel approché (1:2)."
+msgstr "Modus 640 (SCB Bit 7): 4 Punkte pro Byte (Bits 7–6 = links), 160 Bytes pro Zeile ab $E1:2000; der Punkt der Spalte x benutzt die Teilpalette seiner Position im Byte: x mod 4 = 0 → Einträge 8–11, 1 → 12–15, 2 → 0–3, 3 → 4–7 (Apples Dokumentation; MAME ordnet 0–3, 4–7, 8–11, 12–15 zu); die Farbe eines Punkts muss in der Teilpalette seiner Spalte vorkommen (mit der Standardpalette: Schwarz und Weiß überall, Blau und Gelb in geraden Spalten, Rot und Grün in ungeraden). Breite und Position Vielfache von 4 Punkten. Der Export schreibt SCB = $80 in den Zeilen des Sprites. Pixelverhältnis angenähert (1:2)."
+
+msgid "couleur 256 (palette par défaut)"
+msgstr "Farbe 256 (Standardpalette)"
+
+msgid "4 bits par pixel, quartet faible = pixel de gauche (largeur paire) ; palette de 16 couleurs parmi 4096 réglée par VDU 19."
+msgstr "4 Bit pro Pixel, unteres Nibble = linkes Pixel (gerade Breite); Palette mit 16 Farben aus 4096, über VDU 19 eingestellt."
+
+msgid "Logiciel, mode 9 (320×256, 16 couleurs parmi 4096)"
+msgstr "Software, Modus 9 (320×256, 16 Farben aus 4096)"
+
+msgid "Logiciel, mode 12 (640×256, 16 couleurs parmi 4096)"
+msgstr "Software, Modus 12 (640×256, 16 Farben aus 4096)"
+
+msgid "Logiciel, mode 13 (320×256, 256 couleurs, palette par défaut)"
+msgstr "Software, Modus 13 (320×256, 256 Farben, Standardpalette)"
+
+msgid "Un octet par pixel ; palette fixe par défaut de RISC OS (les 16 registres « teinte » ne sont pas modifiés)."
+msgstr "Ein Byte pro Pixel; feste Standardpalette von RISC OS (die 16 „Tint“-Register werden nicht verändert)."
+
+msgid "Bitplans entrelacés par groupes de 16 pixels : largeur multiple de 16 (export aligné), position libre au pixel près (la routine décale les données). Transparence par masque logiciel."
+msgstr "Bitplanes in Gruppen von 16 Pixeln verschachtelt: Breite Vielfaches von 16 (ausgerichteter Export), Position pixelgenau frei (die Routine verschiebt die Daten). Transparenz durch Software-Maske."
+
+msgid "Logiciel, basse résolution (320×200, 16 couleurs parmi 512)"
+msgstr "Software, niedrige Auflösung (320×200, 16 Farben aus 512)"
+
+msgid "Logiciel, moyenne résolution (640×200, 4 couleurs parmi 512)"
+msgstr "Software, mittlere Auflösung (640×200, 4 Farben aus 512)"
+
+msgid "Logiciel, basse résolution (320×200, 16 couleurs parmi 4096)"
+msgstr "Software, niedrige Auflösung (320×200, 16 Farben aus 4096)"
+
+msgid "Logiciel, moyenne résolution (640×200, 4 couleurs parmi 4096)"
+msgstr "Software, mittlere Auflösung (640×200, 4 Farben aus 4096)"
+
+msgid "Logiciel, 320×240, 256 couleurs parmi 262 144 (8 bitplans)"
+msgstr "Software, 320×240, 256 Farben aus 262 144 (8 Bitplanes)"
+
+msgid "8 bitplans entrelacés par groupes de 16 pixels (largeur multiple de 16), palette VsetRGB 6 bits par composante."
+msgstr "8 Bitplanes, in Gruppen von 16 Pixeln verschachtelt (Breite Vielfaches von 16), VsetRGB-Palette mit 6 Bit pro Komponente."
+
+msgid "Logiciel, 320×240, couleur vraie 16 bits (RGB 565)"
+msgstr "Software, 320×240, True Color mit 16 Bit (RGB 565)"
+
+msgid "Un mot gros-boutiste RGB 565 par pixel, masque logiciel."
+msgstr "Ein Big-Endian-Wort RGB 565 pro Pixel, Software-Maske."
+
+msgid "rouge"
+msgstr "Rot"
+
+msgid "cyan"
+msgstr "Cyan"
+
+msgid "marron"
+msgstr "Braun"
+
+msgid "rouge clair"
+msgstr "Hellrot"
+
+msgid "gris moyen"
+msgstr "Mittelgrau"
+
+msgid "Les 8 sprites peuvent partager une même ligne ; au-delà, multiplexage logiciel. Agrandissement ×2 horizontal/vertical indépendant ($D01D/$D017)."
+msgstr "Alle 8 Sprites können sich eine Zeile teilen; darüber hinaus Software-Multiplexing. Unabhängige ×2-Vergrößerung horizontal/vertikal ($D01D/$D017)."
+
+msgid "Sprite matériel haute résolution 24×21"
+msgstr "Hochauflösender Hardware-Sprite 24×21"
+
+msgid "Index 0 = transparent (bit 0) ; index 1 = couleur propre du sprite ($D027+n)."
+msgstr "Index 0 = transparent (Bit 0); Index 1 = eigene Farbe des Sprites ($D027+n)."
+
+msgid "Sprite matériel multicolore 12×21 (pixels doubles)"
+msgstr "Mehrfarbiger Hardware-Sprite 12×21 (doppelt breite Pixel)"
+
+msgid "Index = paire de bits : 0 transparent, 1 = $D025 (partagé), 2 = $D027+n (propre au sprite), 3 = $D026 (partagé)."
+msgstr "Index = Bitpaar: 0 transparent, 1 = $D025 (gemeinsam), 2 = $D027+n (Sprite-eigen), 3 = $D026 (gemeinsam)."
+
+msgid "bleu vif"
+msgstr "Leuchtendblau"
+
+msgid "magenta"
+msgstr "Magenta"
+
+msgid "mauve"
+msgstr "Mauve"
+
+msgid "rouge vif"
+msgstr "Leuchtendrot"
+
+msgid "magenta vif"
+msgstr "Leuchtendmagenta"
+
+msgid "bleu ciel"
+msgstr "Himmelblau"
+
+msgid "bleu pastel"
+msgstr "Pastellblau"
+
+msgid "magenta pastel"
+msgstr "Pastellmagenta"
+
+msgid "vert vif"
+msgstr "Leuchtendgrün"
+
+msgid "vert d'eau"
+msgstr "Seegrün"
+
+msgid "cyan vif"
+msgstr "Leuchtendcyan"
+
+msgid "vert citron"
+msgstr "Limonengrün"
+
+msgid "vert pastel"
+msgstr "Pastellgrün"
+
+msgid "cyan pastel"
+msgstr "Pastellcyan"
+
+msgid "jaune vif"
+msgstr "Leuchtendgelb"
+
+msgid "jaune pastel"
+msgstr "Pastellgelb"
+
+msgid "blanc brillant"
+msgstr "Hellweiß"
+
+msgid "Logiciel, mode 0 (160×200, 16 encres)"
+msgstr "Software, Modus 0 (160×200, 16 Tinten)"
+
+msgid "2 pixels par octet : la largeur doit être paire pour un export aligné."
+msgstr "2 Pixel pro Byte: Für einen ausgerichteten Export muss die Breite gerade sein."
+
+msgid "Logiciel, mode 1 (320×200, 4 encres)"
+msgstr "Software, Modus 1 (320×200, 4 Tinten)"
+
+msgid "4 pixels par octet : la largeur doit être multiple de 4."
+msgstr "4 Pixel pro Byte: Die Breite muss ein Vielfaches von 4 sein."
+
+msgid "Logiciel, mode 2 (640×200, 2 encres)"
+msgstr "Software, Modus 2 (640×200, 2 Tinten)"
+
+msgid "8 pixels par octet : la largeur doit être multiple de 8."
+msgstr "8 Pixel pro Byte: Die Breite muss ein Vielfaches von 8 sein."
+
+msgid "Aucune limite par ligne documentée (spécification Arnold V) ; agrandissement ×1/×2/×4 par axe et par sprite."
+msgstr "Keine dokumentierte Grenze pro Zeile (Spezifikation Arnold V); Vergrößerung ×1/×2/×4 je Achse und je Sprite."
+
+msgid "Sprite ASIC 16×16, agrandissement ×1 (pixel « mode 2 »)"
+msgstr "ASIC-Sprite 16×16, Vergrößerung ×1 (Pixel wie „Modus 2“)"
+
+msgid "Index 0 transparent, 15 couleurs partagées par les 16 sprites. Registre d'agrandissement : &05."
+msgstr "Index 0 transparent, 15 Farben für alle 16 Sprites gemeinsam. Vergrößerungsregister: &05."
+
+msgid "Sprite ASIC 16×16, agrandissement ×2 (pixel « mode 1 »)"
+msgstr "ASIC-Sprite 16×16, Vergrößerung ×2 (Pixel wie „Modus 1“)"
+
+msgid "Index 0 transparent, 15 couleurs partagées par les 16 sprites. Registre d'agrandissement : &09."
+msgstr "Index 0 transparent, 15 Farben für alle 16 Sprites gemeinsam. Vergrößerungsregister: &09."
+
+msgid "Sprite ASIC 16×16, agrandissement ×4 (pixel « mode 0 »)"
+msgstr "ASIC-Sprite 16×16, Vergrößerung ×4 (Pixel wie „Modus 0“)"
+
+msgid "Index 0 transparent, 15 couleurs partagées par les 16 sprites. Registre d'agrandissement : &0D."
+msgstr "Index 0 transparent, 15 Farben für alle 16 Sprites gemeinsam. Vergrößerungsregister: &0D."
+
+msgid "Logiciel, mode 0 (160×200, 16 encres parmi 4096)"
+msgstr "Software, Modus 0 (160×200, 16 Tinten aus 4096)"
+
+msgid "Octets du mode 0 du CPC (2 pixels par octet : largeur paire) ; encres de l'ASIC en &6400."
+msgstr "Bytes des CPC-Modus 0 (2 Pixel pro Byte: gerade Breite); ASIC-Tinten ab &6400."
+
+msgid "Logiciel, mode 1 (320×200, 4 encres parmi 4096)"
+msgstr "Software, Modus 1 (320×200, 4 Tinten aus 4096)"
+
+msgid "Octets du mode 1 du CPC (4 pixels par octet : largeur multiple de 4) ; encres de l'ASIC en &6400."
+msgstr "Bytes des CPC-Modus 1 (4 Pixel pro Byte: Breite Vielfaches von 4); ASIC-Tinten ab &6400."
+
+msgid "Logiciel, mode 2 (640×200, 2 encres parmi 4096)"
+msgstr "Software, Modus 2 (640×200, 2 Tinten aus 4096)"
+
+msgid "Octets du mode 2 du CPC (8 pixels par octet : largeur multiple de 8) ; encres de l'ASIC en &6400."
+msgstr "Bytes des CPC-Modus 2 (8 Pixel pro Byte: Breite Vielfaches von 8); ASIC-Tinten ab &6400."
+
+msgid "rouge pourpre"
+msgstr "Purpurrot"
+
+msgid "brun pourpre"
+msgstr "Purpurbraun"
+
+msgid "vert émeraude"
+msgstr "Smaragdgrün"
+
+msgid "brun kaki"
+msgstr "Khakibraun"
+
+msgid "brun moutarde"
+msgstr "Senfbraun"
+
+msgid "gris"
+msgstr "Grau"
+
+msgid "jaune clair"
+msgstr "Hellgelb"
+
+msgid "Champs de 8×1 points : 2 couleurs (avant-plan, fond) parmi 16, masque par champ entier."
+msgstr "Felder von 8×1 Punkten: 2 Farben (Vordergrund, Hintergrund) aus 16, Maske je ganzes Feld."
+
+msgid "2 bits par point : 4 registres de couleur parmi 16 pour l'écran ; masque au point près."
+msgstr "2 Bit pro Punkt: 4 Farbregister aus 16 für den Bildschirm; Maske punktgenau."
+
+msgid "Logiciel, 528×240 en 16 couleurs (2 par champ 8×1)"
+msgstr "Software, 528×240 in 16 Farben (2 je 8×1-Feld)"
+
+msgid "Logiciel, 528×240 en 4 couleurs parmi 16"
+msgstr "Software, 528×240 in 4 Farben aus 16"
+
+msgid "Logiciel, 352×260 en 16 couleurs (2 par champ 8×1)"
+msgstr "Software, 352×260 in 16 Farben (2 je 8×1-Feld)"
+
+msgid "Logiciel, 352×260 en 4 couleurs parmi 16"
+msgstr "Software, 352×260 in 4 Farben aus 16"
+
+msgid "Logiciel, 176×130 en 16 couleurs (2 par champ 8×1)"
+msgstr "Software, 176×130 in 16 Farben (2 je 8×1-Feld)"
+
+msgid "Logiciel, 176×130 en 4 couleurs parmi 16"
+msgstr "Software, 176×130 in 4 Farben aus 16"
+
+msgid "Logiciel, 88×65 en 16 couleurs (2 par champ 8×1)"
+msgstr "Software, 88×65 in 16 Farben (2 je 8×1-Feld)"
+
+msgid "Logiciel, 88×65 en 4 couleurs parmi 16"
+msgstr "Software, 88×65 in 4 Farben aus 16"
+
+msgid "Logiciel, PIXEL 2 couleurs (640×256)"
+msgstr "Software, PIXEL 2 Farben (640×256)"
+
+msgid "8 pixels par octet (bit 7 = gauche), 80 octets par ligne ; couleurs COL0 et COL1 de la LPT."
+msgstr "8 Pixel pro Byte (Bit 7 = links), 80 Bytes pro Zeile; Farben COL0 und COL1 der LPT."
+
+msgid "Logiciel, PIXEL 4 couleurs (320×256)"
+msgstr "Software, PIXEL 4 Farben (320×256)"
+
+msgid "4 pixels par octet, bits entrelacés (pixel i : bits 3−i et 7−i), 80 octets par ligne ; COL0 à COL3."
+msgstr "4 Pixel pro Byte, verschachtelte Bits (Pixel i: Bits 3−i und 7−i), 80 Bytes pro Zeile; COL0 bis COL3."
+
+msgid "Logiciel, PIXEL 16 couleurs (160×256)"
+msgstr "Software, PIXEL 16 Farben (160×256)"
+
+msgid "2 pixels par octet, bits entrelacés ; couleurs 0–7 libres, 8–15 = bloc FIXBIAS commun à l'écran."
+msgstr "2 Pixel pro Byte, verschachtelte Bits; Farben 0–7 frei, 8–15 = FIXBIAS-Block, für den ganzen Bildschirm gemeinsam."
+
+msgid "Logiciel, PIXEL 256 couleurs (80×256)"
+msgstr "Software, PIXEL 256 Farben (80×256)"
+
+msgid "Un octet de couleur Nick par pixel (G0 R0 B0 G1 R1 B1 G2 R2), 80 octets par ligne."
+msgstr "Ein Nick-Farbbyte pro Pixel (G0 R0 B0 G1 R1 B1 G2 R2), 80 Bytes pro Zeile."
+
+msgid "Logiciel, LPIXEL 2 couleurs (320×256)"
+msgstr "Software, LPIXEL 2 Farben (320×256)"
+
+msgid "LPIXEL : pixels deux fois plus larges qu'en PIXEL, 8 pixels par octet (bit 7 = gauche), 40 octets par ligne ; COL0 et COL1 de la LPT."
+msgstr "LPIXEL: Pixel doppelt so breit wie in PIXEL, 8 Pixel pro Byte (Bit 7 = links), 40 Bytes pro Zeile; COL0 und COL1 der LPT."
+
+msgid "Logiciel, LPIXEL 4 couleurs (160×256)"
+msgstr "Software, LPIXEL 4 Farben (160×256)"
+
+msgid "LPIXEL : 4 pixels par octet, bits entrelacés comme en PIXEL, 40 octets par ligne ; COL0 à COL3."
+msgstr "LPIXEL: 4 Pixel pro Byte, verschachtelte Bits wie in PIXEL, 40 Bytes pro Zeile; COL0 bis COL3."
+
+msgid "Logiciel, LPIXEL 16 couleurs (80×256)"
+msgstr "Software, LPIXEL 16 Farben (80×256)"
+
+msgid "LPIXEL : 2 pixels par octet, 40 octets par ligne ; couleurs 0–7 libres, 8–15 = bloc FIXBIAS commun à l'écran."
+msgstr "LPIXEL: 2 Pixel pro Byte, 40 Bytes pro Zeile; Farben 0–7 frei, 8–15 = FIXBIAS-Block, für den ganzen Bildschirm gemeinsam."
+
+msgid "Logiciel, LPIXEL 256 couleurs (40×256)"
+msgstr "Software, LPIXEL 256 Farben (40×256)"
+
+msgid "LPIXEL : un octet de couleur Nick par pixel, 40 octets par ligne."
+msgstr "LPIXEL: ein Nick-Farbbyte pro Pixel, 40 Bytes pro Zeile."
+
+msgid "Logiciel, ATTRIBUTE (320×256, 16 couleurs, 2 par cellule 8×1)"
+msgstr "Software, ATTRIBUTE (320×256, 16 Farben, 2 je 8×1-Zelle)"
+
+msgid "Par cellule de 8 points × 1 ligne : un octet de motif (bit 7 = gauche, 1 = avant-plan) et un octet d'attribut (quartet fort = fond, quartet faible = avant-plan) : 2 couleurs par cellule parmi 16 (0–7 libres, 8–15 = bloc FIXBIAS). Le sprite remplace des cellules entières (attribut compris) : chaque cellule est entièrement opaque ou transparente, et le sprite se place à 8 points près. Une entrée de LPT par ligne (cellules 8×1)."
+msgstr "Je Zelle von 8 Punkten × 1 Zeile: ein Musterbyte (Bit 7 = links, 1 = Vordergrund) und ein Attributbyte (oberes Nibble = Hintergrund, unteres Nibble = Vordergrund): 2 Farben je Zelle aus 16 (0–7 frei, 8–15 = FIXBIAS-Block). Der Sprite ersetzt ganze Zellen (samt Attribut): Jede Zelle ist vollständig deckend oder transparent, und der Sprite wird auf 8 Punkte genau platziert. Ein LPT-Eintrag pro Zeile (8×1-Zellen)."
+
+msgid "vert moyen"
+msgstr "Mittelgrün"
+
+msgid "rouge moyen"
+msgstr "Mittelrot"
+
+msgid "jaune foncé"
+msgstr "Dunkelgelb"
+
+msgid "Sprite matériel monochrome 8×8 / 16×16"
+msgstr "Einfarbiger Hardware-Sprite 8×8 / 16×16"
+
+msgid "Taille 8×8 ou 16×16 commune à tous les sprites ; agrandissement ×2 global."
+msgstr "Größe 8×8 oder 16×16 für alle Sprites gemeinsam; globale ×2-Vergrößerung."
+
+msgid "Index 0 = transparent ; index 1 = couleur du sprite (attribut, 1–15)."
+msgstr "Index 0 = transparent; Index 1 = Farbe des Sprites (Attribut, 1–15)."
+
+msgid "Sprite matériel mode 2 (une couleur par ligne)"
+msgstr "Hardware-Sprite Modus 2 (eine Farbe pro Zeile)"
+
+msgid "Taille et agrandissement communs. Combinaison OU (CC) non gérée."
+msgstr "Größe und Vergrößerung gemeinsam. ODER-Kombination (CC) nicht unterstützt."
+
+msgid "Index 0 = transparent ; chaque ligne du sprite n'utilise qu'une entrée de palette (1–15)."
+msgstr "Index 0 = transparent; jede Zeile des Sprites benutzt nur einen Paletteneintrag (1–15)."
+
+msgid "Logiciel, SCREEN 5 (256×212, 16 couleurs parmi 512)"
+msgstr "Software, SCREEN 5 (256×212, 16 Farben aus 512)"
+
+msgid "Graphic 4 : 2 pixels par octet (largeur paire), 128 octets par ligne ; masque logiciel."
+msgstr "Graphic 4: 2 Pixel pro Byte (gerade Breite), 128 Bytes pro Zeile; Software-Maske."
+
+msgid "Logiciel, SCREEN 6 (512×212, 4 couleurs parmi 512)"
+msgstr "Software, SCREEN 6 (512×212, 4 Farben aus 512)"
+
+msgid "Graphic 5 : 4 pixels par octet (largeur multiple de 4), 128 octets par ligne ; masque logiciel."
+msgstr "Graphic 5: 4 Pixel pro Byte (Breite Vielfaches von 4), 128 Bytes pro Zeile; Software-Maske."
+
+msgid "Logiciel, SCREEN 7 (512×212, 16 couleurs parmi 512)"
+msgstr "Software, SCREEN 7 (512×212, 16 Farben aus 512)"
+
+msgid "Graphic 6 : 2 pixels par octet (largeur paire), 256 octets par ligne ; 128 Kio de VRAM ; masque logiciel."
+msgstr "Graphic 6: 2 Pixel pro Byte (gerade Breite), 256 Bytes pro Zeile; 128 KiB VRAM; Software-Maske."
+
+msgid "Logiciel, SCREEN 8 (256×212, 256 couleurs fixes)"
+msgstr "Software, SCREEN 8 (256×212, 256 feste Farben)"
+
+msgid "Graphic 7 : un octet GGGRRRBB par pixel, 256 octets par ligne ; 128 Kio de VRAM ; masque logiciel."
+msgstr "Graphic 7: ein Byte GGGRRRBB pro Pixel, 256 Bytes pro Zeile; 128 KiB VRAM; Software-Maske."
+
+msgid "Logiciel, SCREEN 12 (256×212, YJK, 19 268 couleurs)"
+msgstr "Software, SCREEN 12 (256×212, YJK, 19 268 Farben)"
+
+msgid "Groupes de 4 pixels à chrominance (J, K) commune : couleurs exprimables en YJK, masque par groupe entier. Position par groupes de 4 pixels."
+msgstr "Gruppen von 4 Pixeln mit gemeinsamer Chrominanz (J, K): in YJK darstellbare Farben, Maske je ganze Gruppe. Position in Gruppen von 4 Pixeln."
+
+msgid "Logiciel, SCREEN 10/11 (256×212, YJK + 16 couleurs de palette)"
+msgstr "Software, SCREEN 10/11 (256×212, YJK + 16 Palettenfarben)"
+
+msgid "Chaque pixel : une des 16 couleurs de la palette (512 couleurs) ou une couleur YJK à luminance paire (12 499 couleurs). Les pixels YJK d'un groupe de 4 partagent leur chrominance et rendent le groupe entièrement opaque ; un groupe de pixels de palette se masque pixel par pixel. Position par groupes de 4 pixels."
+msgstr "Jedes Pixel: eine der 16 Palettenfarben (512 Farben) oder eine YJK-Farbe mit gerader Luminanz (12 499 Farben). Die YJK-Pixel einer Vierergruppe teilen ihre Chrominanz und machen die Gruppe vollständig deckend; eine Gruppe aus Palettenpixeln wird pixelweise maskiert. Position in Gruppen von 4 Pixeln."
+
+msgid "128 sprites ; au moins 100 sprites non agrandis par ligne (budget de cycles, davantage selon la synchronisation vidéo) ; le sprite 127 est devant par défaut."
+msgstr "128 Sprites; mindestens 100 nicht vergrößerte Sprites pro Zeile (Zyklenbudget, je nach Videotiming mehr); Sprite 127 liegt standardmäßig vorn."
+
+msgid "Sprite matériel 16×16, 256 couleurs parmi 512"
+msgstr "Hardware-Sprite 16×16, 256 Farben aus 512"
+
+msgid "Un octet par pixel ; index transparent $E3 (registre $4B par défaut). Palette par défaut : identité RGB332."
+msgstr "Ein Byte pro Pixel; transparenter Index $E3 (Register $4B, Standardwert). Standardpalette: RGB332-Identität."
+
+msgid "Sprite matériel 16×16, 16 couleurs parmi 512"
+msgstr "Hardware-Sprite 16×16, 16 Farben aus 512"
+
+msgid "Deux pixels par octet (quartet fort à gauche) ; quartet transparent 3 (quartet bas de $4B = $E3). Les 16 couleurs occupent une tranche de 16 entrées de la palette des sprites (offset choisi au placement)."
+msgstr "Zwei Pixel pro Byte (oberes Nibble links); transparentes Nibble 3 (unteres Nibble von $4B = $E3). Die 16 Farben belegen einen Abschnitt von 16 Einträgen der Sprite-Palette (Offset bei der Platzierung gewählt)."
+
+msgid "Logiciel, HIRES 240×200 (encre/papier de la ligne, cellules de 6 pixels)"
+msgstr "Software, HIRES 240×200 (Tinte/Papier der Zeile, Zellen von 6 Pixeln)"
+
+msgid "Index 0 = papier, 1 = encre (couleurs d'aperçu : celles des attributs de la ligne à l'affichage). Position par cellules de 6 pixels ; le bit 6 de chaque octet exporté est à 1 (jamais un attribut)."
+msgstr "Index 0 = Papier, 1 = Tinte (Vorschaufarben: die der Zeilenattribute bei der Anzeige). Position in Zellen von 6 Pixeln; Bit 6 jedes exportierten Bytes ist 1 (nie ein Attribut)."
+
+msgid "RGBA 32 bits (alpha 8 bits)"
+msgstr "RGBA 32 Bit (Alpha 8 Bit)"
+
+msgid "Couleurs 24 bits et alpha gradué. Aucune limite hors ressources."
+msgstr "24-Bit-Farben und abgestuftes Alpha. Keine Grenze außer den Ressourcen."
+
+msgid "RGB 24 bits + masque 1 bit"
+msgstr "RGB 24 Bit + 1-Bit-Maske"
+
+msgid "16,7 millions de couleurs, transparence binaire par masque."
+msgstr "16,7 Millionen Farben, binäre Transparenz über Maske."
+
+msgid "RGB 16 bits (5-6-5) + masque"
+msgstr "RGB 16 Bit (5-6-5) + Maske"
+
+msgid "65 536 couleurs : chaque composante doit être représentable sur 5/6/5 bits."
+msgstr "65 536 Farben: Jede Komponente muss mit 5/6/5 Bit darstellbar sein."
+
+msgid "Indexé 256 couleurs (palette 24 bits) + masque"
+msgstr "Indiziert, 256 Farben (24-Bit-Palette) + Maske"
+
+msgid "Jusqu'à 256 entrées choisies parmi 16,7 millions de couleurs."
+msgstr "Bis zu 256 Einträge, aus 16,7 Millionen Farben gewählt."
+
+msgid "Sprites logiciels (modes bitmap/caractères)"
+msgstr "Software-Sprites (Bitmap-/Zeichenmodi)"
+
+msgid "Pas de limite de taille ; choisir le mode écran et sa palette ; masque possible."
+msgstr "Keine Größenbegrenzung; Bildschirmmodus und Palette wählen; Maske möglich."
+
+msgid "Modes hires/multicolores bitmap avec contraintes par bloc 8×8 / 4×8 à spécifier."
+msgstr "Hires-/Multicolor-Bitmap-Modi mit Einschränkungen je Block 8×8 / 4×8, noch zu spezifizieren."
+
+msgid "Overscan (CRTC reprogrammé)"
+msgstr "Overscan (umprogrammierter CRTC)"
+
+msgid "Modes 160×256, 320×256, 640×256."
+msgstr "Modi 160×256, 320×256, 640×256."
+
+msgid "256 lignes = écran étendu par reprogrammation du CRTC, non standard."
+msgstr "256 Zeilen = durch Umprogrammieren des CRTC erweiterter Bildschirm, kein Standard."
+
+msgid "Logiciel SCREEN 2 (256×192, 2 couleurs par 8×1)"
+msgstr "Software SCREEN 2 (256×192, 2 Farben je 8×1)"
+
+msgid "256×192, 16 couleurs avec deux couleurs par paquet de 8 pixels ou mêmes contraintes que Spectrum."
+msgstr "256×192, 16 Farben mit zwei Farben je Gruppe von 8 Pixeln oder dieselben Einschränkungen wie beim Spectrum."
+
+msgid "Correction : pas de mode « contraintes Spectrum 8×8 » sur MSX1 ; SCREEN 2 = 2 couleurs par 8×1."
+msgstr "Korrektur: kein Modus mit „Spectrum-Einschränkungen 8×8“ auf dem MSX1; SCREEN 2 = 2 Farben je 8×1."
+
+msgid "Idem CPC, palette 4096 couleurs."
+msgstr "Wie CPC, Palette mit 4096 Farben."
+
+msgid "Les modes 0, 1, 2 à 200 lignes sont éditables ; 256 lignes = écran étendu par reprogrammation du CRTC, non standard."
+msgstr "Die Modi 0, 1, 2 mit 200 Zeilen sind bearbeitbar; 256 Zeilen = durch Umprogrammieren des CRTC erweiterter Bildschirm, kein Standard."
+
+msgid "Logiciel SCREEN 2 à 4 (modes du MSX1)"
+msgstr "Software SCREEN 2 bis 4 (Modi des MSX1)"
+
+msgid "MSX1 + 256×212 16c, 512×212 4c, 512×212 16c, 256×212 256c ; palette 512."
+msgstr "MSX1 + 256×212 16 F., 512×212 4 F., 512×212 16 F., 256×212 256 F.; Palette mit 512."
+
+msgid "SCREEN 5–8 éditables ; les modes à motifs hérités du MSX1 restent prévus."
+msgstr "SCREEN 5–8 bearbeitbar; die vom MSX1 geerbten Mustermodi bleiben geplant."
+
+msgid "Entrelacé, 2 et 8 couleurs, superhires"
+msgstr "Interlaced, 2 und 8 Farben, Superhires"
+
+msgid "Écrans entrelacés ; modes à 1–3 bitplans et superhires ECS."
+msgstr "Interlaced-Bildschirme; Modi mit 1–3 Bitplanes und ECS-Superhires."
+
+msgid "EHB, HAM6 et la routine blitter (cookie-cut) sont éditables et vérifiés."
+msgstr "EHB, HAM6 und die Blitter-Routine (Cookie-Cut) sind bearbeitbar und verifiziert."
+
+msgid "ULA amélioré"
+msgstr "Erweiterte ULA"
+
+msgid "Basse/haute résolution avec contrainte 8×8 ou 8×1."
+msgstr "Niedrige/hohe Auflösung mit Einschränkung 8×8 oder 8×1."
+
+msgid "Layer 2"
+msgstr "Layer 2"
+
+msgid "256×192 / 320×256 en 256 couleurs, 640×256 en 16 couleurs."
+msgstr "256×192 / 320×256 in 256 Farben, 640×256 in 16 Farben."
+
+msgid "640×200, 2 couleurs"
+msgstr "640×200, 2 Farben"
+
+msgid "$E7DC = $2A."
+msgstr "$E7DC = $2A."
+
+msgid "Disposition non vérifiée en émulateur."
+msgstr "Anordnung nicht im Emulator verifiziert."
+
+msgid "Pages superposées"
+msgstr "Überlagerte Seiten"
+
+msgid "320×200 2 pages (3 couleurs), 160×200 4 pages (5 couleurs)."
+msgstr "320×200 2 Seiten (3 Farben), 160×200 4 Seiten (5 Farben)."
+
+msgid "$E7DC = $26 et $3F."
+msgstr "$E7DC = $26 und $3F."
+
+msgid "Logiciel : haute résolution 256 couleurs"
+msgstr "Software: hohe Auflösung, 256 Farben"
+
+msgid "640×256 en 8 bitplans (FMODE requis)."
+msgstr "640×256 in 8 Bitplanes (FMODE erforderlich)."
+
+msgid "HAM8 (sw-ham8) est éditable et vérifié."
+msgstr "HAM8 (sw-ham8) ist bearbeitbar und verifiziert."
+
+msgid "Sprites haute résolution"
+msgstr "Hochauflösende Sprites"
+
+msgid "SPRES (BPLCON3) : pixels de sprite de 70 ou 35 ns ; doublement de ligne SSCAN2."
+msgstr "SPRES (BPLCON3): Sprite-Pixel von 70 oder 35 ns; Zeilenverdopplung SSCAN2."
+
+msgid "VGA 12h"
+msgstr "VGA 12h"
+
+msgid "640×480 en 16 couleurs (4 plans)."
+msgstr "640×480 in 16 Farben (4 Planes)."
+
+msgid "Mode X"
+msgstr "Mode X"
+
+msgid "320×240 256 couleurs, mémoire non chaînée (4 plans)."
+msgstr "320×240 256 Farben, Unchained-Speicher (4 Planes)."
+
+msgid "Bitmap 4 et bitmap 16"
+msgstr "Bitmap 4 und Bitmap 16"
+
+msgid "320×200 4 couleurs, 160×200 16 couleurs."
+msgstr "320×200 4 Farben, 160×200 16 Farben."
+
+msgid "Avec $E7DC = $21 / $7B (valeurs du TO8), dcmoto affiche un autre mode sur TO9 : codes à établir."
+msgstr "Mit $E7DC = $21 / $7B (Werte des TO8) zeigt dcmoto auf dem TO9 einen anderen Modus: Codes noch zu klären."
+
+msgid "Autres résolutions"
+msgstr "Andere Auflösungen"
+
+msgid "640×480 (VGA), modes RGB/TV, 2/4/16 couleurs, overscan."
+msgstr "640×480 (VGA), RGB-/TV-Modi, 2/4/16 Farben, Overscan."
+
+msgid "Mêmes formats de pixels ; seuls 320×240 en 256 couleurs et en couleur vraie sont éditables."
+msgstr "Gleiche Pixelformate; nur 320×240 in 256 Farben und in True Color sind bearbeitbar."
+
+msgid "Second écran et clignotement"
+msgstr "Zweiter Bildschirm und Blinken"
+
+msgid "Écran 2 en $28000 (bit 7 de MC_STAT) ; bit de clignotement du MODE 8."
+msgstr "Bildschirm 2 ab $28000 (Bit 7 von MC_STAT); Blinkbit des MODE 8."
+
+msgid "Le second écran recouvre les variables système de QDOS ; le clignotement change la suite de la ligne."
+msgstr "Der zweite Bildschirm überdeckt die Systemvariablen von QDOS; das Blinken verändert den Rest der Zeile."
+
+msgid "Mode 15 et 256 couleurs à palette modifiée"
+msgstr "Modus 15 und 256 Farben mit geänderter Palette"
+
+msgid "640×256 en 256 couleurs ; registres « teinte » reprogrammés."
+msgstr "640×256 in 256 Farben; umprogrammierte „Tint“-Register."
+
+msgid "Mode 15 refusé par l'A310 émulé (mémoire écran) ; format natif Sprite RISC OS à étudier."
+msgstr "Modus 15 vom emulierten A310 abgelehnt (Bildschirmspeicher); natives Sprite-Format von RISC OS noch zu untersuchen."
+
+msgid "Modes 640×512"
+msgstr "Modi 640×512"
+
+msgid "Moniteur multisync (modes 18 à 21)."
+msgstr "Multisync-Monitor (Modi 18 bis 21)."
+
+msgid "Logiciel, haute résolution"
+msgstr "Software, hohe Auflösung"
+
+msgid "640×400 monochrome (moniteur SM124)."
+msgstr "640×400 monochrom (Monitor SM124)."
+
+msgid "1 bitplan, 80 octets par ligne."
+msgstr "1 Bitplane, 80 Bytes pro Zeile."
+
+msgid "640×400 monochrome."
+msgstr "640×400 monochrom."
+
+msgid "Blitter"
+msgstr "Blitter"
+
+msgid "Copie masquée par le blitter du STE."
+msgstr "Maskierte Kopie durch den Blitter des STE."
+
+msgid "Registres $FF8A00–$FF8A3C."
+msgstr "Register $FF8A00–$FF8A3C."
+
+msgid "Entrelacé 640×512"
+msgstr "Interlaced 640×512"
+
+msgid "640×512 en 2 couleurs."
+msgstr "640×512 in 2 Farben."
+
+msgid "L'entrelacé n'est pas émulé par MAME. ATTRIBUTE (cellules 8×1, correction du cahier) et LPIXEL sont éditables."
+msgstr "Interlace wird von MAME nicht emuliert. ATTRIBUTE (8×1-Zellen, Korrektur des Pflichtenhefts) und LPIXEL sind bearbeitbar."
+
+msgid "Palettes par bande de lignes"
+msgstr "Paletten je Zeilenband"
+
+msgid "Chaque entrée de LPT porte ses 8 couleurs : palette changeable par bande, voire par ligne."
+msgstr "Jeder LPT-Eintrag trägt seine 8 Farben: Die Palette lässt sich je Band oder sogar je Zeile wechseln."
+
+msgid "Modes caractères"
+msgstr "Zeichenmodi"
+
+msgid "66 caractères par ligne (528 points), 4 ou 16 couleurs."
+msgstr "66 Zeichen pro Zeile (528 Punkte), 4 oder 16 Farben."
+
+msgid "Les modes graphiques 528 points (528×240, pixels 2:3) sont éditables."
+msgstr "Die Grafikmodi mit 528 Punkten (528×240, Pixel 2:3) sind bearbeitbar."
+
+msgid "4 couleurs avec changement de registre par ligne"
+msgstr "4 Farben mit Registerwechsel pro Zeile"
+
+msgid "4 couleurs par ligne (une change par ligne)."
+msgstr "4 Farben pro Zeile (eine wechselt pro Zeile)."
+
+msgid "Un seul des 4 registres peut changer au début de chaque ligne : palette variable par ligne."
+msgstr "Nur eines der 4 Register kann sich am Anfang jeder Zeile ändern: je Zeile veränderliche Palette."
+
+msgid "4 points par mot : octet pair = (vert, clignotement), octet impair = (rouge, bleu) ; 8 couleurs fixes ; le clignotement n'est pas utilisé (écrit à 0) ; position au mot près (4 points). Ratio de pixel approché."
+msgstr "4 Punkte pro Wort: gerades Byte = (Grün, Blinken), ungerades Byte = (Rot, Blau); 8 feste Farben; das Blinken wird nicht benutzt (als 0 geschrieben); Position wortgenau (4 Punkte). Pixelverhältnis angenähert."
+
+msgid "8 points par mot : octet pair = vert, octet impair = rouge ; 4 couleurs fixes (noir, rouge, vert, blanc) ; position au mot près (8 points). Ratio de pixel approché."
+msgstr "8 Punkte pro Wort: gerades Byte = Grün, ungerades Byte = Rot; 4 feste Farben (Schwarz, Rot, Grün, Weiß); Position wortgenau (8 Punkte). Pixelverhältnis angenähert."
+
+msgid "Logiciel, MODE 4 (512×256, 4 couleurs)"
+msgstr "Software, MODE 4 (512×256, 4 Farben)"
+
+msgid "Logiciel, MODE 8 (256×256, 8 couleurs)"
+msgstr "Software, MODE 8 (256×256, 8 Farben)"
+
+msgid "Aucun nombre fixe : le tableau de sprites est en XRAM (8 octets par sprite) ; la limite est un budget de cycles par ligne (port.html, « Sprite Limits », chiffres publiés pour le RP6502-FPGA seulement), non appliqué par l'émulateur. Taille et profondeur communes à tout le tableau ; le sprite suivant du tableau est devant."
+msgstr "Keine feste Anzahl: Das Sprite-Array liegt im XRAM (8 Bytes pro Sprite); die Grenze ist ein Zyklenbudget pro Zeile (port.html, „Sprite Limits“, Zahlen nur für den RP6502-FPGA veröffentlicht), das der Emulator nicht anwendet. Größe und Farbtiefe gelten für das ganze Array; der nächste Sprite im Array liegt vorn."
+
+msgid "Aucun nombre fixe (tableau en XRAM) ; budget de cycles par ligne non appliqué par l'émulateur ; le sprite suivant du tableau est devant."
+msgstr "Keine feste Anzahl (Array im XRAM); Zyklenbudget pro Zeile vom Emulator nicht angewendet; der nächste Sprite im Array liegt vorn."
+
+msgid "Mode 5 du VGA : palette de 2^bpp couleurs 16 bits par sprite (RGB555 et alpha) ; entrée 0 exportée transparente (convention de l'éditeur, comme les palettes intégrées). Palette par défaut : palette intégrée ANSI."
+msgstr "VGA-Modus 5: Palette mit 2^bpp 16-Bit-Farben pro Sprite (RGB555 und Alpha); Eintrag 0 wird transparent exportiert (Konvention des Editors, wie bei den eingebauten Paletten). Standardpalette: eingebaute ANSI-Palette."
+
+msgid "Mode 5 personnalisé du VGA : largeur et hauteur propres à chaque sprite (4 à 64 par pas de 4), miroirs et doublement possibles ; palette de 2^bpp couleurs par sprite, entrée 0 exportée transparente."
+msgstr "Benutzerdefinierter VGA-Modus 5: Breite und Höhe je Sprite eigen (4 bis 64 in Schritten von 4), Spiegelung und Verdopplung möglich; Palette mit 2^bpp Farben pro Sprite, Eintrag 0 wird transparent exportiert."
+
+msgid "Mode 5, sprites 256 couleurs (taille commune, 8 à 256)"
+msgstr "Modus 5, Sprites mit 256 Farben (gemeinsame Größe, 8 bis 256)"
+
+msgid "Mode 5, sprites 16 couleurs (taille commune, 8 à 256)"
+msgstr "Modus 5, Sprites mit 16 Farben (gemeinsame Größe, 8 bis 256)"
+
+msgid "Mode 5, sprites 4 couleurs (taille commune, 8 à 512)"
+msgstr "Modus 5, Sprites mit 4 Farben (gemeinsame Größe, 8 bis 512)"
+
+msgid "Mode 5, sprites 2 couleurs (taille commune, 8 à 512)"
+msgstr "Modus 5, Sprites mit 2 Farben (gemeinsame Größe, 8 bis 512)"
+
+msgid "Mode 5 personnalisé, sprites 256 couleurs (4 à 64 par pas de 4)"
+msgstr "Benutzerdefinierter Modus 5, Sprites mit 256 Farben (4 bis 64 in Schritten von 4)"
+
+msgid "Mode 5 personnalisé, sprites 16 couleurs (4 à 64 par pas de 4)"
+msgstr "Benutzerdefinierter Modus 5, Sprites mit 16 Farben (4 bis 64 in Schritten von 4)"
+
+msgid "Mode 5 personnalisé, sprites 4 couleurs (4 à 64 par pas de 4)"
+msgstr "Benutzerdefinierter Modus 5, Sprites mit 4 Farben (4 bis 64 in Schritten von 4)"
+
+msgid "Mode 5 personnalisé, sprites 2 couleurs (4 à 64 par pas de 4)"
+msgstr "Benutzerdefinierter Modus 5, Sprites mit 2 Farben (4 bis 64 in Schritten von 4)"
+
+msgid "Mode 4, sprites 16 bits (RGB555, carrés de 1 à 128)"
+msgstr "Modus 4, 16-Bit-Sprites (RGB555, Quadrate von 1 bis 128)"
+
+msgid "Mode 4 du VGA : une couleur 16 bits par pixel, le bit d'alpha (bit 5) donné par le masque de l'éditeur ; images carrées 1 << log_size (1 à 128) ; sprites affines possibles (non modélisés : l'export produit des sprites simples)."
+msgstr "VGA-Modus 4: eine 16-Bit-Farbe pro Pixel, das Alpha-Bit (Bit 5) stammt aus der Maske des Editors; quadratische Bilder 1 << log_size (1 bis 128); affine Sprites möglich (nicht modelliert: Der Export erzeugt einfache Sprites)."
+
+msgid "couleur SAM"
+msgstr "SAM-Farbe"
+
+msgid "Index 0–7 : encre/papier avec BRIGHT = 0 ; 8–15 : BRIGHT = 1. Deux couleurs par bloc, de la même moitié de la CLUT. Position par octets (8 pixels)."
+msgstr "Index 0–7: Tinte/Papier mit BRIGHT = 0; 8–15: BRIGHT = 1. Zwei Farben je Block, aus derselben Hälfte der CLUT. Position byteweise (8 Pixel)."
+
+msgid "Logiciel, MODE 1 (256×192, attributs 8×8 comme le Spectrum)"
+msgstr "Software, MODE 1 (256×192, 8×8-Attribute wie beim Spectrum)"
+
+msgid "Logiciel, MODE 2 (256×192, attributs 8×1)"
+msgstr "Software, MODE 2 (256×192, 8×1-Attribute)"
+
+msgid "Logiciel, MODE 3 (512×192, 4 couleurs parmi 128)"
+msgstr "Software, MODE 3 (512×192, 4 Farben aus 128)"
+
+msgid "2 bits par pixel (bits 7–6 = pixel de gauche), 4 pixels par octet : largeur multiple de 4. Transparence par masque logiciel."
+msgstr "2 Bit pro Pixel (Bits 7–6 = linkes Pixel), 4 Pixel pro Byte: Breite Vielfaches von 4. Transparenz durch Software-Maske."
+
+msgid "Logiciel, MODE 4 (256×192, 16 couleurs parmi 128)"
+msgstr "Software, MODE 4 (256×192, 16 Farben aus 128)"
+
+msgid "2 pixels par octet (quartet fort à gauche) : largeur paire pour un export aligné. Transparence par masque logiciel."
+msgstr "2 Pixel pro Byte (oberes Nibble links): gerade Breite für einen ausgerichteten Export. Transparenz durch Software-Maske."
+
+msgid "noir (brillant)"
+msgstr "Schwarz (hell)"
+
+msgid "bleu brillant"
+msgstr "Blau hell"
+
+msgid "rouge brillant"
+msgstr "Rot hell"
+
+msgid "magenta brillant"
+msgstr "Magenta hell"
+
+msgid "vert brillant"
+msgstr "Grün hell"
+
+msgid "cyan brillant"
+msgstr "Cyan hell"
+
+msgid "jaune brillant"
+msgstr "Gelb hell"
+
+msgid "Logiciel, écran 256×192, attributs 8×8"
+msgstr "Software, Bildschirm 256×192, 8×8-Attribute"
+
+msgid "Sprite supposé aligné sur la grille des attributs (x et y multiples de 8). Couleurs vérifiées sur les pixels opaques ; un bloc entièrement transparent ne modifie pas les attributs. FLASH non géré (toujours 0)."
+msgstr "Der Sprite wird als am Attributraster ausgerichtet angenommen (x und y Vielfache von 8). Farben werden an den deckenden Pixeln geprüft; ein vollständig transparenter Block ändert die Attribute nicht. FLASH nicht unterstützt (immer 0)."
+
+msgid "rose parme"
+msgstr "Fliederrosa"
+
+msgid "cyan clair"
+msgstr "Hellcyan"
+
+msgid "couleur EF9369"
+msgstr "EF9369-Farbe"
+
+msgid "Logiciel, 320×200, 2 couleurs par groupe de 8×1 (16 couleurs)"
+msgstr "Software, 320×200, 2 Farben je 8×1-Gruppe (16 Farben)"
+
+msgid "Octet couleur : quartet fort = forme, quartet faible = fond. Position par octets (8 pixels)."
+msgstr "Farbbyte: oberes Nibble = Vordergrund, unteres Nibble = Hintergrund. Position byteweise (8 Pixel)."
+
+msgid "TO7/70 : logiciel, 320×200, 2 couleurs par groupe de 8×1 (16 couleurs)"
+msgstr "TO7/70: Software, 320×200, 2 Farben je 8×1-Gruppe (16 Farben)"
+
+msgid "Octet couleur : b7 = /P fond, b6 = /P forme, b5–b3 = B V R forme, b2–b0 = B V R fond."
+msgstr "Farbbyte: b7 = /P Hintergrund, b6 = /P Vordergrund, b5–b3 = B G R Vordergrund, b2–b0 = B G R Hintergrund."
+
+msgid "TO7 : logiciel, 320×200, 2 couleurs par groupe de 8×1 (8 couleurs)"
+msgstr "TO7: Software, 320×200, 2 Farben je 8×1-Gruppe (8 Farben)"
+
+msgid "Mémoire couleur de 6 bits : 8 couleurs saturées (le bit P n'existe pas)."
+msgstr "Farbspeicher mit 6 Bit: 8 gesättigte Farben (das P-Bit gibt es nicht)."
+
+msgid "Logiciel, 320×200, 2 couleurs par groupe de 8×1 (16 couleurs parmi 4096)"
+msgstr "Software, 320×200, 2 Farben je 8×1-Gruppe (16 Farben aus 4096)"
+
+msgid "$E7DC = $00 ; octet couleur comme le TO7/70, index logique i → registre de palette i."
+msgstr "$E7DC = $00; Farbbyte wie beim TO7/70, logischer Index i → Palettenregister i."
+
+msgid "Logiciel, bitmap 4 (320×200, 4 couleurs parmi 4096)"
+msgstr "Software, Bitmap 4 (320×200, 4 Farben aus 4096)"
+
+msgid "$E7DC = $21 ; pixel = bit forme × 2 + bit couleur. Position par octets (8 pixels)."
+msgstr "$E7DC = $21; Pixel = Formbit × 2 + Farbbit. Position byteweise (8 Pixel)."
+
+msgid "Logiciel, bitmap 16 (160×200, 16 couleurs parmi 4096)"
+msgstr "Software, Bitmap 16 (160×200, 16 Farben aus 4096)"
+
+msgid "$E7DC = $7B ; 4 pixels par paire d'octets (forme : quartets fort et faible, puis couleur). Position par groupes de 4 pixels."
+msgstr "$E7DC = $7B; 4 Pixel je Bytepaar (Form: oberes und unteres Nibble, dann Farbe). Position in Gruppen von 4 Pixeln."
+
+msgid "Logiciel, mode 13h (320×200, 256 couleurs parmi 262 144)"
+msgstr "Software, Modus 13h (320×200, 256 Farben aus 262 144)"
+
+msgid "Un octet par pixel ; masque logiciel ; palette DAC 6 bits par composante. Pixels réels 5:6 sur écran 4:3 (approchés carrés)."
+msgstr "Ein Byte pro Pixel; Software-Maske; DAC-Palette mit 6 Bit pro Komponente. Reale Pixel 5:6 auf 4:3-Bildschirm (als quadratisch angenähert)."
+
+msgid "{count} index hors palette remplacés par l'index {fallback}"
+msgstr "{count} Indizes außerhalb der Palette durch Index {fallback} ersetzt"
+
+msgid "{snapped} couleur(s) arrondie(s) en {r_bits}-{g_bits}-{b_bits} bits"
+msgstr "{snapped} Farbe(n) auf {r_bits}-{g_bits}-{b_bits} Bit gerundet"
+
+msgid "{thresholded} pixel(s) d'alpha partiel convertis en transparence binaire"
+msgstr "{thresholded} Pixel mit Teil-Alpha in binäre Transparenz umgewandelt"
+
+msgid "{pixels} point(s) ramenés à la couleur la plus proche de la sous-palette de leur colonne (mode 640)"
+msgstr "{pixels} Punkt(e) auf die nächstliegende Farbe der Teilpalette ihrer Spalte gesetzt (Modus 640)"
+
+msgid "{pixels} point(s) de remplissage en début de suite remplacés par la couleur de leur aplat"
+msgstr "{pixels} Füllpunkt(e) am Anfang einer Folge durch die Farbe ihrer Farbfläche ersetzt"
+
+msgid "{blocks} bloc(s) réduits à leurs couleurs majoritaires ({recolored} pixel(s) recolorés)"
+msgstr "{blocks} Block/Blöcke auf die vorherrschenden Farben reduziert ({recolored} Pixel umgefärbt)"
+
+msgid "{} octet(s) ramenés à un seul groupe de couleurs ({changed} point(s) recolorés)"
+msgstr "{} Byte(s) auf eine einzige Farbgruppe gebracht ({changed} Punkt(e) umgefärbt)"
+
+msgid "{} ligne(s) approximée(s) en {} ({changed} pixel(s) recolorés vers la couleur accessible la plus proche)"
+msgstr "{} Zeile(n) in {} angenähert ({changed} Pixel auf die nächstliegende erreichbare Farbe umgefärbt)"
+
+msgid "masque uniformisé : {filled} bloc(s) rendus opaques, {erased} effacé(s)"
+msgstr "Maske vereinheitlicht: {filled} Block/Blöcke deckend gemacht, {erased} gelöscht"
+
+msgid "{} ligne(s) ramenée(s) à une seule palette ({pixels} pixel(s) recolorés)"
+msgstr "{} Zeile(n) auf eine einzige Palette gebracht ({pixels} Pixel umgefärbt)"
+
+msgid "{} groupe(s) SCREEN 10/11 rendus conformes ({pixels} pixel(s) recolorés : couleurs de palette ou chrominance YJK commune à luminance paire)"
+msgstr "{} SCREEN-10/11-Gruppe(n) regelkonform gemacht ({pixels} Pixel umgefärbt: Palettenfarben oder gemeinsame YJK-Chrominanz mit gerader Luminanz)"
+
+msgid "{masks} groupe(s) YJK au masque uniformisé, {quantized} groupe(s) quantifiés en YJK"
+msgstr "{masks} YJK-Gruppe(n) mit vereinheitlichter Maske, {quantized} Gruppe(n) in YJK quantisiert"
+
+msgid "le sprite n° {} n'existe plus"
+msgstr "Sprite Nr. {} existiert nicht mehr"
+
+msgid "« {} » : animation {} / frame {} inexistante"
+msgstr "„{}“: Animation {} / Frame {} existiert nicht"
+
+msgid "{} sprites visibles pour {max_sprites} sprites matériels"
+msgstr "{} sichtbare Sprites bei {max_sprites} Hardware-Sprites"
+
+msgid "« {} » ({}×{}) et « {} » ({}×{}) : la taille des sprites est un réglage global"
+msgstr "„{}“ ({}×{}) und „{}“ ({}×{}): Die Sprite-Größe ist eine globale Einstellung"
+
+msgid "« {} » en ({}, {}) n'est pas aligné sur les blocs {}×{} : ses couleurs débordent sur les blocs voisins"
+msgstr "„{}“ bei ({}, {}) ist nicht an den Blöcken {}×{} ausgerichtet: Seine Farben greifen auf die Nachbarblöcke über"
+
+msgid "{worst} sprites sur les lignes {start}–{} (maximum {max} par ligne) : les sprites de plus faible priorité ne seront pas affichés"
+msgstr "{worst} Sprites auf den Rasterzeilen {start}–{} (höchstens {max} pro Zeile): Die Sprites mit der niedrigsten Priorität werden nicht angezeigt"
+
+msgid "groupe YJK ({x}, {y}) de la scène partiellement couvert : la chrominance des sprites s'y mélangerait à celle du fond"
+msgstr "YJK-Gruppe ({x}, {y}) der Szene nur teilweise bedeckt: Die Chrominanz der Sprites würde sich dort mit der des Hintergrunds mischen"
+
+msgid "groupe YJK ({x}, {y}) de la scène : les sprites qui s'y superposent ou s'y touchent n'ont pas de chrominance commune"
+msgstr "YJK-Gruppe ({x}, {y}) der Szene: Die Sprites, die sich dort überlagern oder berühren, haben keine gemeinsame Chrominanz"
+
+msgid "ligne {y} de la scène : les sprites qui s'y trouvent emploient {count} palettes ; le SCB d'une ligne n'en choisit qu'une"
+msgstr "Zeile {y} der Szene: Die Sprites darauf benutzen {count} Paletten; das SCB einer Zeile wählt nur eine"
+
+msgid "bloc ({x}, {y}) de la scène : les sprites qui s'y superposent ou s'y touchent mélangent les deux moitiés de la CLUT (index 0–7 et 8–15)"
+msgstr "Block ({x}, {y}) der Szene: Die Sprites, die sich dort überlagern oder berühren, mischen die beiden Hälften der CLUT (Index 0–7 und 8–15)"
+
+msgid "color clash dans le bloc ({x}, {y}) de la scène : les sprites qui s'y superposent ou s'y touchent dépassent les couleurs permises"
+msgstr "Color Clash im Block ({x}, {y}) der Szene: Die Sprites, die sich dort überlagern oder berühren, überschreiten die erlaubten Farben"
+
+msgid "supprimer ce placement ou choisir un autre sprite"
+msgstr "diese Platzierung löschen oder einen anderen Sprite wählen"
+
+msgid "choisir une frame existante"
+msgstr "einen vorhandenen Frame wählen"
+
+msgid "combinaison OU demandée mais cette machine ne combine pas les couleurs des sprites : ignorée"
+msgstr "ODER-Kombination angefordert, aber diese Maschine kombiniert die Farben der Sprites nicht: ignoriert"
+
+msgid "décocher la case « OU » du placement"
+msgstr "das Kästchen „ODER“ der Platzierung abwählen"
+
+msgid "le placement le plus prioritaire ne peut pas être combiné : aucun sprite plus prioritaire"
+msgstr "die Platzierung mit der höchsten Priorität kann nicht kombiniert werden: kein Sprite mit höherer Priorität"
+
+msgid "placer d'abord le sprite non combiné, puis le sprite combiné juste derrière"
+msgstr "zuerst den nicht kombinierten Sprite platzieren, dann den kombinierten direkt dahinter"
+
+msgid "réduire le nombre de sprites ou prévoir un multiplexage logiciel"
+msgstr "die Anzahl der Sprites verringern oder Software-Multiplexing vorsehen"
+
+msgid "utiliser la même taille pour tous les sprites de la scène"
+msgstr "für alle Sprites der Szene dieselbe Größe verwenden"
+
+msgid "placer le sprite sur une coordonnée multiple de la taille des blocs"
+msgstr "den Sprite auf eine Koordinate setzen, die ein Vielfaches der Blockgröße ist"
+
+msgid "décaler verticalement des sprites ou réduire leur nombre sur ces lignes"
+msgstr "Sprites vertikal verschieben oder ihre Anzahl auf diesen Zeilen verringern"
+
+msgid "aligner les sprites sur des multiples de 4 pixels, avec des groupes entièrement opaques ou transparents"
+msgstr "die Sprites an Vielfachen von 4 Pixeln ausrichten, mit vollständig deckenden oder transparenten Gruppen"
+
+msgid "déplacer un sprite ou harmoniser leurs couleurs"
+msgstr "einen Sprite verschieben oder ihre Farben angleichen"
+
+msgid "décaler un sprite verticalement ou faire employer la même palette aux sprites de cette ligne"
+msgstr "einen Sprite vertikal verschieben oder die Sprites dieser Zeile dieselbe Palette benutzen lassen"
+
+msgid "déplacer un sprite ou n'utiliser dans ce bloc que des index de la même moitié"
+msgstr "einen Sprite verschieben oder in diesem Block nur Indizes derselben Hälfte verwenden"
+
+msgid "déplacer un sprite, harmoniser leurs couleurs ou aligner les sprites sur les blocs"
+msgstr "einen Sprite verschieben, ihre Farben angleichen oder die Sprites an den Blöcken ausrichten"
+
+msgid "scène « {} »"
+msgstr "Szene „{}“"
+
+msgid "scène #{}"
+msgstr "Szene #{}"
+
+msgid "placement {}"
+msgstr "Platzierung {}"
+
+msgid "sprite « {} »"
+msgstr "Sprite „{}“"
+
+msgid "sprite #{}"
+msgstr "Sprite #{}"
+
+msgid "animation « {} »"
+msgstr "Animation „{}“"
+
+msgid "animation #{a}"
+msgstr "Animation #{a}"
+
+msgid "frame {}"
+msgstr "Frame {}"
+
+msgid "pixel ({}, {})"
+msgstr "Pixel ({}, {})"
+
+msgid "zone ({}, {})–({}, {})"
+msgstr "Bereich ({}, {})–({}, {})"
+
+msgid "palette {}"
+msgstr "Palette {}"
+
+msgid "entrée {e}"
+msgstr "Eintrag {e}"
+
+msgid "machine/mode inconnus : {}/{}"
+msgstr "Maschine/Modus unbekannt: {}/{}"
+
+msgid "le mode {} / {} est au statut « {} »"
+msgstr "der Modus {} / {} hat den Status „{}“"
+
+msgid "{} palettes logiques utilisées alors que le circuit vidéo n'a qu'un jeu de registres de couleur"
+msgstr "{} logische Paletten werden benutzt, obwohl der Videochip nur einen Satz Farbregister hat"
+
+msgid "tous les sprites doivent avoir la même taille sur ce matériel (réglage global) ; le premier mesure {}×{}"
+msgstr "alle Sprites müssen auf dieser Hardware dieselbe Größe haben (globale Einstellung); der erste misst {}×{}"
+
+msgid "{} entrées pour {} couleurs simultanées au maximum"
+msgstr "{} Einträge bei höchstens {} gleichzeitigen Farben"
+
+msgid "le code couleur {} n'existe pas sur cette machine"
+msgstr "der Farbcode {} existiert auf dieser Maschine nicht"
+
+msgid "l'entrée {e} utilise la couleur « transparent » du circuit : ces pixels seront invisibles"
+msgstr "Eintrag {e} benutzt die Farbe „transparent“ des Chips: Diese Pixel bleiben unsichtbar"
+
+msgid "ce mode attend exactement {} entrées ({})"
+msgstr "dieser Modus erwartet genau {} Einträge ({})"
+
+msgid "{} entrées : au-delà de 8, les entrées 8 à 15 doivent toutes exister et former un bloc FIXBIAS (8 couleurs consécutives, 8 × FIXBIAS à 8 × FIXBIAS + 7 en octets de couleur, communes à tout l'écran)"
+msgstr "{} Einträge: Über 8 hinaus müssen die Einträge 8 bis 15 alle vorhanden sein und einen FIXBIAS-Block bilden (8 aufeinanderfolgende Farben, 8 × FIXBIAS bis 8 × FIXBIAS + 7 als Farbbytes, für den ganzen Bildschirm gemeinsam)"
+
+msgid "l'entrée {e} ({}) n'est pas la demi-teinte de l'entrée {} ({} → {}) : en Extra Half-Brite, Denise calcule les index 32–63 en divisant par deux chaque composante des registres 0–31, sans registre propre"
+msgstr "Eintrag {e} ({}) ist nicht die Halbhell-Farbe von Eintrag {} ({} → {}): In Extra Half-Brite berechnet Denise die Indizes 32–63, indem jede Komponente der Register 0–31 halbiert wird, ohne eigenes Register"
+
+msgid "l'index transparent {t} n'existe pas dans la palette"
+msgstr "der transparente Index {t} existiert in der Palette nicht"
+
+msgid "{} registres de base pour {} en {} (COLOR00–{:02})"
+msgstr "{} Basisregister bei {} in {} (COLOR00–{:02})"
+
+msgid "aucun registre de base : en {}, le premier pixel opaque de chaque segment doit être une couleur de base"
+msgstr "kein Basisregister: In {} muss das erste deckende Pixel jedes Abschnitts eine Basisfarbe sein"
+
+msgid "taille {}×{} non permise ({})"
+msgstr "Größe {}×{} nicht erlaubt ({})"
+
+msgid "couleur propre définie pour l'index {slot}, qui n'est pas un registre individuel"
+msgstr "eigene Farbe für Index {slot} festgelegt, der kein Sprite-eigenes Register ist"
+
+msgid "couleur propre {} inexistante sur cette machine"
+msgstr "eigene Farbe {} existiert auf dieser Maschine nicht"
+
+msgid "{count} pixel(s) utilisent un index absent de la palette ({n} entrées)"
+msgstr "{count} Pixel benutzen einen Index, der in der Palette fehlt ({n} Einträge)"
+
+msgid "{count} pixel(s) ne sont pas représentables en {r_bits}-{g_bits}-{b_bits} bits"
+msgstr "{count} Pixel sind in {r_bits}-{g_bits}-{b_bits} Bit nicht darstellbar"
+
+msgid "{count} pixel(s) ont un alpha partiel alors que ce mode n'a pas de canal alpha"
+msgstr "{count} Pixel haben Teil-Alpha, obwohl dieser Modus keinen Alphakanal hat"
+
+msgid "{} index distincts dans une cellule de {}×{} (maximum {max}) : {}"
+msgstr "{} verschiedene Indizes in einer Zelle von {}×{} (höchstens {max}): {}"
+
+msgid "index {i} ({})"
+msgstr "Index {i} ({})"
+
+msgid "index {i}"
+msgstr "Index {i}"
+
+msgid "{} couleurs dans un bloc de {}×{} (maximum {max}) : {}"
+msgstr "{} Farben in einem Block von {}×{} (höchstens {max}): {}"
+
+msgid "couleurs de luminosités (BRIGHT) différentes dans un bloc d'attributs de {}×{} : {}"
+msgstr "Farben unterschiedlicher Helligkeit (BRIGHT) in einem Attributblock von {}×{}: {}"
+
+msgid "bloc de {}×{} ({}, {}) partiellement transparent"
+msgstr "Block von {}×{} ({}, {}) teilweise transparent"
+
+msgid "groupe YJK de 4 pixels ({}, {}) partiellement transparent"
+msgstr "YJK-Gruppe von 4 Pixeln ({}, {}) teilweise transparent"
+
+msgid "couleurs du groupe YJK ({}, {}) sans chrominance commune : {}"
+msgstr "Farben der YJK-Gruppe ({}, {}) ohne gemeinsame Chrominanz: {}"
+
+msgid "ligne {} : {pixels} point(s) dont la couleur manque à la sous-palette de leur colonne (mode 640 : colonnes 4n → entrées 8–11, 4n+1 → 12–15, 4n+2 → 0–3, 4n+3 → 4–7)"
+msgstr "Zeile {}: {pixels} Punkt(e), deren Farbe in der Teilpalette ihrer Spalte fehlt (Modus 640: Spalten 4n → Einträge 8–11, 4n+1 → 12–15, 4n+2 → 0–3, 4n+3 → 4–7)"
+
+msgid "ligne {} : {pixels} point(s) de remplissage (index 0) au début d'une suite ; leur couleur serait celle du décor à gauche du sprite"
+msgstr "Zeile {}: {pixels} Füllpunkt(e) (Index 0) am Anfang einer Folge; ihre Farbe wäre die des Hintergrunds links vom Sprite"
+
+msgid "ligne {} : {count} palettes ({}) ; un seul SCB par ligne, donc une seule palette"
+msgstr "Zeile {}: {count} Paletten ({}); nur ein SCB pro Zeile, also nur eine Palette"
+
+msgid "groupe de 4 pixels ({}, {}) : une couleur YJK (hors palette) à côté d'un pixel transparent"
+msgstr "Gruppe von 4 Pixeln ({}, {}): eine YJK-Farbe (außerhalb der Palette) neben einem transparenten Pixel"
+
+msgid "couleurs YJK du groupe ({}, {}) sans chrominance commune à luminance paire : {}"
+msgstr "YJK-Farben der Gruppe ({}, {}) ohne gemeinsame Chrominanz mit gerader Luminanz: {}"
+
+msgid "ligne {}, octet {byte} de la ligne (points {} à {}) : violet ou vert et bleu ou orange dans le même octet ; le bit 7 de l'octet choisit un seul groupe (violet/vert ou bleu/orange)"
+msgstr "Zeile {}, Byte {byte} der Zeile (Punkte {} bis {}): Violett oder Grün und Blau oder Orange im selben Byte; Bit 7 des Bytes wählt nur eine Gruppe (Violett/Grün oder Blau/Orange)"
+
+msgid "ligne {} : {pixels} pixel(s) Hold-And-Modify inaccessibles à partir de x = {} (ni couleur de base, ni une seule composante R, V ou B changée par rapport au pixel de gauche — en HAM8, seuls ses 6 bits forts changent, les 2 bits faibles restent ceux du pixel de gauche ; après un pixel transparent ou en début de ligne, seule une couleur de base est permise)"
+msgstr "Zeile {}: {pixels} nicht erreichbare Hold-And-Modify-Pixel ab x = {} (weder Basisfarbe noch eine einzige gegenüber dem linken Pixel geänderte Komponente R, G oder B — in HAM8 ändern sich nur ihre 6 oberen Bits, die 2 unteren Bits bleiben die des linken Pixels; nach einem transparenten Pixel oder am Zeilenanfang ist nur eine Basisfarbe erlaubt)"
+
+msgid "info"
+msgstr "Info"
+
+msgid "avertissement"
+msgstr "Warnung"
+
+msgid "erreur"
+msgstr "Fehler"
+
+msgid "choisir un mode du catalogue (commande « profiles » de la CLI)"
+msgstr "einen Modus aus dem Katalog wählen (CLI-Befehl „profiles“)"
+
+msgid "utiliser une seule palette ; les exports n'écrivent que celle du premier sprite"
+msgstr "nur eine Palette verwenden; die Exporte schreiben nur die des ersten Sprites"
+
+msgid "redimensionner les sprites à une taille commune"
+msgstr "die Sprites auf eine gemeinsame Größe bringen"
+
+msgid "supprimer des entrées ou convertir les pixels (mode assisté)"
+msgstr "Einträge entfernen oder die Pixel umwandeln (unterstützter Modus)"
+
+msgid "choisir une couleur de la palette physique"
+msgstr "eine Farbe aus der physischen Palette wählen"
+
+msgid "la palette de ce mode est imposée par le matériel et a été modifiée"
+msgstr "die Palette dieses Modus ist von der Hardware vorgegeben und wurde verändert"
+
+msgid "rétablir la palette par défaut du mode"
+msgstr "die Standardpalette des Modus wiederherstellen"
+
+msgid "choisir une couleur visible (1–15)"
+msgstr "eine sichtbare Farbe wählen (1–15)"
+
+msgid "les entrées 8 à 15 ne forment pas un bloc FIXBIAS : en 16 couleurs, Nick les prend dans 8 couleurs consécutives (8 × FIXBIAS à 8 × FIXBIAS + 7, octets de couleur), communes à tout l'écran"
+msgstr "die Einträge 8 bis 15 bilden keinen FIXBIAS-Block: In 16 Farben nimmt Nick sie aus 8 aufeinanderfolgenden Farben (8 × FIXBIAS bis 8 × FIXBIAS + 7, Farbbytes), die für den ganzen Bildschirm gelten"
+
+msgid "choisir pour l'entrée 8 la couleur de base du bloc, puis ses 7 variantes (bits de poids fort de R, V, B), ou rétablir la palette par défaut"
+msgstr "für Eintrag 8 die Basisfarbe des Blocks wählen, dann ihre 7 Varianten (höchstwertige Bits von R, G, B), oder die Standardpalette wiederherstellen"
+
+msgid "modifier l'entrée de base (0–31) : l'éditeur recalcule sa demi-teinte ; ou rétablir la palette par défaut"
+msgstr "den Basiseintrag (0–31) ändern: Der Editor berechnet seine Halbhell-Farbe neu; oder die Standardpalette wiederherstellen"
+
+msgid "supprimer des entrées de la palette"
+msgstr "Einträge aus der Palette entfernen"
+
+msgid "redimensionner le sprite"
+msgstr "die Größe des Sprites ändern"
+
+msgid "supprimer cette couleur propre (elle est ignorée)"
+msgstr "diese eigene Farbe entfernen (sie wird ignoriert)"
+
+msgid "la couleur propre du sprite est la couleur « transparent » du circuit : le sprite sera invisible"
+msgstr "die eigene Farbe des Sprites ist die Farbe „transparent“ des Chips: Der Sprite bleibt unsichtbar"
+
+msgid "couleurs propres définies alors que ce mode n'a pas de registre individuel"
+msgstr "eigene Farben sind festgelegt, obwohl dieser Modus kein Sprite-eigenes Register hat"
+
+msgid "supprimer ces couleurs propres (elles sont ignorées)"
+msgstr "diese eigenen Farben entfernen (sie werden ignoriert)"
+
+msgid "la frame possède un masque mais ce mode n'utilise pas de masque : il sera ignoré"
+msgstr "der Frame hat eine Maske, aber dieser Modus benutzt keine Maske: Sie wird ignoriert"
+
+msgid "supprimer le masque"
+msgstr "die Maske entfernen"
+
+msgid "réparer : remplacer par l'index 0 ou agrandir la palette"
+msgstr "reparieren: durch Index 0 ersetzen oder die Palette vergrößern"
+
+msgid "réparer : arrondir les couleurs"
+msgstr "reparieren: die Farben runden"
+
+msgid "réparer : convertir l'alpha en masque binaire (seuil 50 %)"
+msgstr "reparieren: das Alpha in eine binäre Maske umwandeln (Schwelle 50 %)"
+
+msgid "garder deux index de la moitié la plus utilisée (réparation assistée)"
+msgstr "zwei Indizes der meistbenutzten Hälfte behalten (unterstützte Reparatur)"
+
+msgid "réduire le bloc à ses couleurs majoritaires (réparation assistée)"
+msgstr "den Block auf seine vorherrschenden Farben reduzieren (unterstützte Reparatur)"
+
+msgid "utiliser deux couleurs de la même moitié de la CLUT (index 0–7 ou 8–15)"
+msgstr "zwei Farben aus derselben Hälfte der CLUT verwenden (Index 0–7 oder 8–15)"
+
+msgid "utiliser une seule luminosité par bloc 8×8 (le noir est neutre)"
+msgstr "nur eine Helligkeit je 8×8-Block verwenden (Schwarz ist neutral)"
+
+msgid "rendre le bloc entièrement opaque ou entièrement transparent (réparation assistée)"
+msgstr "den Block vollständig deckend oder vollständig transparent machen (unterstützte Reparatur)"
+
+msgid "rendre le groupe entièrement opaque ou entièrement transparent"
+msgstr "die Gruppe vollständig deckend oder vollständig transparent machen"
+
+msgid "quantifier le groupe en YJK (réparation assistée)"
+msgstr "die Gruppe in YJK quantisieren (unterstützte Reparatur)"
+
+msgid "employer une couleur de la sous-palette de la colonne, ou l'y ajouter (réparation assistée : couleur la plus proche de la sous-palette)"
+msgstr "eine Farbe aus der Teilpalette der Spalte verwenden oder sie dort hinzufügen (unterstützte Reparatur: nächstliegende Farbe der Teilpalette)"
+
+msgid "donner une couleur (index 1 à 15) au premier point de chaque suite (réparation assistée : couleur de l'aplat)"
+msgstr "dem ersten Punkt jeder Folge eine Farbe geben (Index 1 bis 15) (unterstützte Reparatur: Farbe der Farbfläche)"
+
+msgid "n'employer sur la ligne que les entrées d'une palette (réparation assistée : palette majoritaire, couleurs les plus proches)"
+msgstr "auf der Zeile nur die Einträge einer Palette verwenden (unterstützte Reparatur: vorherrschende Palette, nächstliegende Farben)"
+
+msgid "n'utiliser que des couleurs de la palette dans ce groupe, ou le rendre entièrement opaque (réparation assistée : couleurs de palette les plus proches)"
+msgstr "in dieser Gruppe nur Palettenfarben verwenden oder sie vollständig deckend machen (unterstützte Reparatur: nächstliegende Palettenfarben)"
+
+msgid "employer des couleurs de la palette ou une chrominance commune (réparation assistée)"
+msgstr "Palettenfarben oder eine gemeinsame Chrominanz verwenden (unterstützte Reparatur)"
+
+msgid "n'utiliser qu'un groupe dans ces points, ou du noir et du blanc ; réparation assistée : le groupe le plus représenté est gardé (violet/vert en cas d'égalité), les autres points prennent la couleur la plus proche parmi noir, blanc et ce groupe"
+msgstr "in diesen Punkten nur eine Gruppe verwenden, oder Schwarz und Weiß; unterstützte Reparatur: Die am stärksten vertretene Gruppe bleibt (bei Gleichstand Violett/Grün), die übrigen Punkte erhalten die nächstliegende Farbe aus Schwarz, Weiß und dieser Gruppe"
+
+msgid "choisir une couleur de base ou ne changer qu'une composante à la fois ; réparation assistée : approximation HAM gloutonne"
+msgstr "eine Basisfarbe wählen oder jeweils nur eine Komponente ändern; unterstützte Reparatur: gierige HAM-Näherung"
+
+msgid "aigue-marine"
+msgstr "Aquamarin"

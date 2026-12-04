@@ -38,6 +38,7 @@
 
 use crate::model::*;
 use sprite_core::{Size, Transparency};
+use sprite_i18n::ts;
 
 /// Palette physique : 256 couleurs, rouge et vert sur 3 bits, bleu sur 2.
 const RGB332: PhysicalPalette = PhysicalPalette::Rgb {
@@ -137,69 +138,81 @@ const fn pixel_mode(
 pub const MODES: &[ModeProfile] = &[
     pixel_mode(
         "sw-pixel2",
-        "Logiciel, PIXEL 2 couleurs (640×256)",
+        ts!("Logiciel, PIXEL 2 couleurs (640×256)"),
         8,
         80,
         PaletteRule::Free,
-        "8 pixels par octet (bit 7 = gauche), 80 octets par ligne ; couleurs COL0 et COL1 de la LPT.",
+        ts!(
+            "8 pixels par octet (bit 7 = gauche), 80 octets par ligne ; couleurs COL0 et COL1 de la LPT."
+        ),
     ),
     pixel_mode(
         "sw-pixel4",
-        "Logiciel, PIXEL 4 couleurs (320×256)",
+        ts!("Logiciel, PIXEL 4 couleurs (320×256)"),
         4,
         80,
         PaletteRule::Free,
-        "4 pixels par octet, bits entrelacés (pixel i : bits 3−i et 7−i), 80 octets par ligne ; COL0 à COL3.",
+        ts!(
+            "4 pixels par octet, bits entrelacés (pixel i : bits 3−i et 7−i), 80 octets par ligne ; COL0 à COL3."
+        ),
     ),
     pixel_mode(
         "sw-pixel16",
-        "Logiciel, PIXEL 16 couleurs (160×256)",
+        ts!("Logiciel, PIXEL 16 couleurs (160×256)"),
         2,
         80,
         PaletteRule::NickFixBias,
-        "2 pixels par octet, bits entrelacés ; couleurs 0–7 libres, 8–15 = bloc FIXBIAS commun à l'écran.",
+        ts!(
+            "2 pixels par octet, bits entrelacés ; couleurs 0–7 libres, 8–15 = bloc FIXBIAS commun à l'écran."
+        ),
     ),
     direct_mode(
         "sw-pixel256",
-        "Logiciel, PIXEL 256 couleurs (80×256)",
+        ts!("Logiciel, PIXEL 256 couleurs (80×256)"),
         80,
-        "Un octet de couleur Nick par pixel (G0 R0 B0 G1 R1 B1 G2 R2), 80 octets par ligne.",
+        ts!("Un octet de couleur Nick par pixel (G0 R0 B0 G1 R1 B1 G2 R2), 80 octets par ligne."),
     ),
     pixel_mode(
         "sw-lpixel2",
-        "Logiciel, LPIXEL 2 couleurs (320×256)",
+        ts!("Logiciel, LPIXEL 2 couleurs (320×256)"),
         8,
         40,
         PaletteRule::Free,
-        "LPIXEL : pixels deux fois plus larges qu'en PIXEL, 8 pixels par octet (bit 7 = gauche), 40 octets par \
-         ligne ; COL0 et COL1 de la LPT.",
+        ts!(
+            "LPIXEL : pixels deux fois plus larges qu'en PIXEL, 8 pixels par octet (bit 7 = gauche), 40 octets par \
+         ligne ; COL0 et COL1 de la LPT."
+        ),
     ),
     pixel_mode(
         "sw-lpixel4",
-        "Logiciel, LPIXEL 4 couleurs (160×256)",
+        ts!("Logiciel, LPIXEL 4 couleurs (160×256)"),
         4,
         40,
         PaletteRule::Free,
-        "LPIXEL : 4 pixels par octet, bits entrelacés comme en PIXEL, 40 octets par ligne ; COL0 à COL3.",
+        ts!(
+            "LPIXEL : 4 pixels par octet, bits entrelacés comme en PIXEL, 40 octets par ligne ; COL0 à COL3."
+        ),
     ),
     pixel_mode(
         "sw-lpixel16",
-        "Logiciel, LPIXEL 16 couleurs (80×256)",
+        ts!("Logiciel, LPIXEL 16 couleurs (80×256)"),
         2,
         40,
         PaletteRule::NickFixBias,
-        "LPIXEL : 2 pixels par octet, 40 octets par ligne ; couleurs 0–7 libres, 8–15 = bloc FIXBIAS commun à \
-         l'écran.",
+        ts!(
+            "LPIXEL : 2 pixels par octet, 40 octets par ligne ; couleurs 0–7 libres, 8–15 = bloc FIXBIAS commun à \
+         l'écran."
+        ),
     ),
     direct_mode(
         "sw-lpixel256",
-        "Logiciel, LPIXEL 256 couleurs (40×256)",
+        ts!("Logiciel, LPIXEL 256 couleurs (40×256)"),
         40,
-        "LPIXEL : un octet de couleur Nick par pixel, 40 octets par ligne.",
+        ts!("LPIXEL : un octet de couleur Nick par pixel, 40 octets par ligne."),
     ),
     ModeProfile {
         id: "sw-attr",
-        name: "Logiciel, ATTRIBUTE (320×256, 16 couleurs, 2 par cellule 8×1)",
+        name: ts!("Logiciel, ATTRIBUTE (320×256, 16 couleurs, 2 par cellule 8×1)"),
         kind: SpriteKind::Software,
         screen: Some(Size::new(320, 256)),
         pixel_aspect: PixelAspect::SQUARE,
@@ -227,11 +240,13 @@ pub const MODES: &[ModeProfile] = &[
         limits: None,
         default_palette: DEFAULT_16,
         support: SupportLevel::NativeExport,
-        notes: "Par cellule de 8 points × 1 ligne : un octet de motif (bit 7 = gauche, 1 = avant-plan) et un octet \
+        notes: ts!(
+            "Par cellule de 8 points × 1 ligne : un octet de motif (bit 7 = gauche, 1 = avant-plan) et un octet \
                 d'attribut (quartet fort = fond, quartet faible = avant-plan) : 2 couleurs par cellule parmi 16 \
                 (0–7 libres, 8–15 = bloc FIXBIAS). Le sprite remplace des cellules entières (attribut compris) : \
                 chaque cellule est entièrement opaque ou transparente, et le sprite se place à 8 points près. Une \
-                entrée de LPT par ligne (cellules 8×1).",
+                entrée de LPT par ligne (cellules 8×1)."
+        ),
         references: &["enterprise-nick"],
     },
 ];

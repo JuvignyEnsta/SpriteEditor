@@ -1,2 +1,158 @@
 # Catalogue « core » (es). Source : textes français du code (msgid).
 # Entrées ajoutées par « cargo run -p sprite-i18n --bin i18n-extract ».
+
+msgid "frame {source}"
+msgstr "fotograma {source}"
+
+msgid "déplacement {from}→{to}"
+msgstr "desplazamiento {from}→{to}"
+
+msgid "dimensions incohérentes : attendu {expected:?}, obtenu {actual} éléments"
+msgstr "dimensiones incoherentes: se esperaba {expected:?}, se obtuvieron {actual} elementos"
+
+msgid "taille invalide {size:?} : largeur et hauteur doivent être ≥ 1"
+msgstr "tamaño no válido {size:?}: la anchura y la altura deben ser ≥ 1"
+
+msgid "taille {size:?} trop grande (limite {max}×{max})"
+msgstr "tamaño {size:?} demasiado grande (límite {max}×{max})"
+
+msgid "référence invalide : {what}"
+msgstr "referencia no válida: {what}"
+
+msgid "opération refusée : {}"
+msgstr "operación rechazada: {}"
+
+msgid "projet incohérent : {what}"
+msgstr "proyecto incoherente: {what}"
+
+msgid "masque {:?} ≠ pixels {:?}"
+msgstr "máscara {:?} ≠ píxeles {:?}"
+
+msgid "le masque n'a pas la taille de la frame"
+msgstr "la máscara no tiene el tamaño del fotograma"
+
+msgid "pixel {}"
+msgstr "píxel {}"
+
+msgid "masque {}"
+msgstr "máscara {}"
+
+msgid "palette {palette}:{index}"
+msgstr "paleta {palette}:{index}"
+
+msgid "palette {palette}"
+msgstr "paleta {palette}"
+
+msgid "insertion frame {index}"
+msgstr "inserción de fotograma {index}"
+
+msgid "frame {index}"
+msgstr "fotograma {index}"
+
+msgid "planche {sheet}"
+msgstr "hoja {sheet}"
+
+msgid "insertion sprite {index}"
+msgstr "inserción de sprite {index}"
+
+msgid "sprite {index}"
+msgstr "sprite {index}"
+
+msgid "insertion planche {index}"
+msgstr "inserción de hoja {index}"
+
+msgid "planche {index}"
+msgstr "hoja {index}"
+
+msgid "une animation garde au moins une frame"
+msgstr "una animación conserva al menos un fotograma"
+
+msgid "un projet garde au moins une planche"
+msgstr "un proyecto conserva al menos una hoja"
+
+msgid "masque absent"
+msgstr "falta la máscara"
+
+msgid "dessin"
+msgstr "dibujo"
+
+msgid "insertion de frame"
+msgstr "inserción de fotograma"
+
+msgid "suppression de frame"
+msgstr "eliminación de fotograma"
+
+msgid "déplacement de frame"
+msgstr "desplazamiento de fotograma"
+
+msgid "couleur de palette"
+msgstr "color de paleta"
+
+msgid "palette"
+msgstr "paleta"
+
+msgid "modification du sprite"
+msgstr "modificación del sprite"
+
+msgid "ajout de sprite"
+msgstr "adición de sprite"
+
+msgid "suppression de sprite"
+msgstr "eliminación de sprite"
+
+msgid "ajout de planche"
+msgstr "adición de hoja"
+
+msgid "suppression de planche"
+msgstr "eliminación de hoja"
+
+msgid "transformation du projet"
+msgstr "transformación del proyecto"
+
+msgid "sprite « {} » : palette {} inexistante"
+msgstr "sprite «{}»: la paleta {} no existe"
+
+msgid "Planche 1"
+msgstr "Hoja 1"
+
+msgid "aucune palette"
+msgstr "ninguna paleta"
+
+msgid "aucune planche"
+msgstr "ninguna hoja"
+
+msgid "longueur {} incompatible avec {count} pixels ({encoding})"
+msgstr "longitud {} incompatible con {count} píxeles ({encoding})"
+
+msgid "encodage de pixels inconnu « {other} »"
+msgstr "codificación de píxeles desconocida «{other}»"
+
+msgid "encodage de masque inconnu « {encoding} »"
+msgstr "codificación de máscara desconocida «{encoding}»"
+
+msgid "longueur de masque {} incompatible avec {count} pixels"
+msgstr "longitud de máscara {} incompatible con {count} píxeles"
+
+msgid "base64 invalide : {e}"
+msgstr "base64 no válido: {e}"
+
+msgid "sprite « {} » : taille {:?} invalide"
+msgstr "sprite «{}»: tamaño {:?} no válido"
+
+msgid "sprite « {} » sans animation"
+msgstr "sprite «{}» sin animación"
+
+msgid "animation « {} » du sprite « {} » sans frame"
+msgstr "animación «{}» del sprite «{}» sin fotograma"
+
+msgid "animation « {} » : FPS {} invalide"
+msgstr "animación «{}»: FPS {} no válido"
+
+msgid "sprite « {} », animation « {} », frame {} : taille {:?} ≠ {:?}"
+msgstr "sprite «{}», animación «{}», fotograma {}: tamaño {:?} ≠ {:?}"
+
+msgid "frame {frame}"
+msgstr "fotograma {frame}"
+
+msgid "scène {scene}"
+msgstr "escena {scene}"

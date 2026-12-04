@@ -15,6 +15,7 @@
 //!   au total et par ligne de balayage — elles ne concernent qu'une *scène*.
 
 use sprite_core::{HwColor, Rgba8, Size, Transparency};
+use sprite_i18n::{t, tr};
 
 /// Niveau de prise en charge d'un mode (progression honnête, cf. cahier).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -32,13 +33,13 @@ pub enum SupportLevel {
 }
 
 impl SupportLevel {
-    /// Libellé français.
+    /// Libellé, traduit dans la langue courante (`sprite_i18n`).
     pub fn label(self) -> &'static str {
         match self {
-            SupportLevel::Planned => "prévue",
-            SupportLevel::Specified => "spécifiée",
-            SupportLevel::Editable => "édition fonctionnelle",
-            SupportLevel::NativeExport => "export natif testé",
+            SupportLevel::Planned => t("prévue"),
+            SupportLevel::Specified => t("spécifiée"),
+            SupportLevel::Editable => t("édition fonctionnelle"),
+            SupportLevel::NativeExport => t("export natif testé"),
         }
     }
 
@@ -61,12 +62,12 @@ pub enum SpriteKind {
 }
 
 impl SpriteKind {
-    /// Libellé français.
+    /// Libellé, traduit dans la langue courante (`sprite_i18n`).
     pub fn label(self) -> &'static str {
         match self {
-            SpriteKind::Hardware => "matériel",
-            SpriteKind::Software => "logiciel",
-            SpriteKind::Generic => "générique",
+            SpriteKind::Hardware => t("matériel"),
+            SpriteKind::Software => t("logiciel"),
+            SpriteKind::Generic => t("générique"),
         }
     }
 }
@@ -76,7 +77,7 @@ impl SpriteKind {
 pub struct PaletteColor {
     /// Code matériel (voir la documentation de la palette concernée).
     pub code: u32,
-    /// Nom français.
+    /// Nom français (clé de traduction : afficher `sprite_i18n::t(name)`).
     pub name: &'static str,
     /// Couleur d'affichage approchée (les vraies machines produisent un
     /// signal analogique ; les valeurs RGB sont des approximations
@@ -204,8 +205,8 @@ impl PhysicalPalette {
     pub fn describe(&self, c: HwColor) -> String {
         match self {
             PhysicalPalette::Fixed(colors) => colors.iter().find(|p| p.code == c.0).map_or_else(
-                || format!("code {} inconnu", c.0),
-                |p| format!("n° {} {}", p.code, p.name),
+                || tr!("code {} inconnu", c.0),
+                |p| tr!("n° {} {}", p.code, t(p.name)),
             ),
             PhysicalPalette::Rgb {
                 r_bits,
@@ -233,12 +234,12 @@ pub enum SlotRole {
 }
 
 impl SlotRole {
-    /// Libellé français.
+    /// Libellé, traduit dans la langue courante (`sprite_i18n`).
     pub fn label(self) -> &'static str {
         match self {
-            SlotRole::Transparent => "transparent",
-            SlotRole::Shared => "partagée",
-            SlotRole::PerSprite => "propre au sprite",
+            SlotRole::Transparent => t("transparent"),
+            SlotRole::Shared => t("partagée"),
+            SlotRole::PerSprite => t("propre au sprite"),
         }
     }
 }
@@ -382,25 +383,26 @@ impl SizeRule {
         }
     }
 
-    /// Description française de la règle.
+    /// Description de la règle, traduite dans la langue courante.
     pub fn describe(&self) -> String {
         match *self {
-            SizeRule::Fixed(s) => format!("{}×{} imposé", s.width, s.height),
+            SizeRule::Fixed(s) => tr!("{}×{} imposé", s.width, s.height),
             SizeRule::OneOf(list) => list
                 .iter()
                 .map(|s| format!("{}×{}", s.width, s.height))
                 .collect::<Vec<_>>()
-                .join(" ou "),
+                .join(t(" ou ")),
             SizeRule::Aligned {
                 width_multiple,
                 max,
-            } => format!(
+            } => tr!(
                 "largeur multiple de {width_multiple}, max {}×{}",
-                max.width, max.height
+                max.width,
+                max.height
             ),
-            SizeRule::Any { max } => format!("libre, max {}×{}", max.width, max.height),
+            SizeRule::Any { max } => tr!("libre, max {}×{}", max.width, max.height),
             SizeRule::Grid { step, min, max } => {
-                format!("largeur et hauteur de {min} à {max} par pas de {step}")
+                tr!("largeur et hauteur de {min} à {max} par pas de {step}")
             }
         }
     }
@@ -520,8 +522,8 @@ impl HardwareLimits {
     /// sprites non fixé » quand le matériel n'en fixe aucun.
     pub fn count_label(&self) -> String {
         self.max_sprites.map_or_else(
-            || "nombre de sprites non fixé".to_owned(),
-            |n| format!("{n} sprites"),
+            || t("nombre de sprites non fixé").to_owned(),
+            |n| tr!("{n} sprites"),
         )
     }
 }
@@ -549,7 +551,7 @@ impl PixelAspect {
 pub struct ModeProfile {
     /// Identifiant stable (unique dans la machine).
     pub id: &'static str,
-    /// Nom français.
+    /// Nom français (clé de traduction : afficher `sprite_i18n::t(name)`).
     pub name: &'static str,
     /// Nature des sprites.
     pub kind: SpriteKind,
@@ -575,7 +577,8 @@ pub struct ModeProfile {
     pub default_palette: &'static [u32],
     /// Niveau de prise en charge.
     pub support: SupportLevel,
-    /// Remarques et hypothèses (français).
+    /// Remarques et hypothèses (français, clé de traduction : afficher
+    /// `sprite_i18n::t(notes)`).
     pub notes: &'static str,
     /// Clés de références (voir `docs/hardware/verification.md`).
     pub references: &'static [&'static str],
@@ -726,7 +729,7 @@ pub fn default_fill(mode: &ModeProfile) -> sprite_core::Px {
 /// Construit une palette logique par défaut d'un mode.
 pub fn default_palette(mode: &ModeProfile) -> sprite_core::Palette {
     sprite_core::Palette::new(
-        "Palette 1",
+        t("Palette 1"),
         mode.default_palette.iter().map(|&c| HwColor(c)).collect(),
     )
 }

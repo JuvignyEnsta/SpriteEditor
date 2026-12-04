@@ -33,6 +33,7 @@
 
 use crate::model::*;
 use sprite_core::{Rgba8, Size, Transparency};
+use sprite_i18n::ts;
 
 const fn c(code: u32, name: &'static str, r: u8, g: u8, b: u8) -> PaletteColor {
     PaletteColor {
@@ -45,22 +46,22 @@ const fn c(code: u32, name: &'static str, r: u8, g: u8, b: u8) -> PaletteColor {
 /// Palette physique : les 16 couleurs du DAI (noms du PCRM ch. 3, valeurs RVB
 /// de MAME `dai_v.cpp`, `s_palette`).
 pub const PALETTE: &[PaletteColor] = &[
-    c(0, "noir", 0x00, 0x00, 0x00),
-    c(1, "bleu foncé", 0x00, 0x00, 0x8B),
-    c(2, "rouge pourpre", 0xB1, 0x00, 0x95),
-    c(3, "rouge", 0xFF, 0x00, 0x00),
-    c(4, "brun pourpre", 0x75, 0x2E, 0x50),
-    c(5, "vert émeraude", 0x00, 0xB2, 0x38),
-    c(6, "brun kaki", 0x98, 0x62, 0x00),
-    c(7, "brun moutarde", 0xAE, 0x7A, 0x00),
-    c(8, "gris", 0x89, 0x89, 0x89),
-    c(9, "bleu moyen", 0xA1, 0x6F, 0xFF),
-    c(10, "orange", 0xFF, 0xA5, 0x00),
-    c(11, "rose", 0xFF, 0x99, 0xFF),
-    c(12, "bleu clair", 0x9E, 0xF4, 0xFF),
-    c(13, "vert clair", 0xB3, 0xFF, 0xBB),
-    c(14, "jaune clair", 0xFF, 0xFF, 0x28),
-    c(15, "blanc", 0xFF, 0xFF, 0xFF),
+    c(0, ts!("noir"), 0x00, 0x00, 0x00),
+    c(1, ts!("bleu foncé"), 0x00, 0x00, 0x8B),
+    c(2, ts!("rouge pourpre"), 0xB1, 0x00, 0x95),
+    c(3, ts!("rouge"), 0xFF, 0x00, 0x00),
+    c(4, ts!("brun pourpre"), 0x75, 0x2E, 0x50),
+    c(5, ts!("vert émeraude"), 0x00, 0xB2, 0x38),
+    c(6, ts!("brun kaki"), 0x98, 0x62, 0x00),
+    c(7, ts!("brun moutarde"), 0xAE, 0x7A, 0x00),
+    c(8, ts!("gris"), 0x89, 0x89, 0x89),
+    c(9, ts!("bleu moyen"), 0xA1, 0x6F, 0xFF),
+    c(10, ts!("orange"), 0xFF, 0xA5, 0x00),
+    c(11, ts!("rose"), 0xFF, 0x99, 0xFF),
+    c(12, ts!("bleu clair"), 0x9E, 0xF4, 0xFF),
+    c(13, ts!("vert clair"), 0xB3, 0xFF, 0xBB),
+    c(14, ts!("jaune clair"), 0xFF, 0xFF, 0x28),
+    c(15, ts!("blanc"), 0xFF, 0xFF, 0xFF),
 ];
 
 const IDENTITY16: [u32; 16] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15];
@@ -118,9 +119,13 @@ const fn mode(id: &'static str, name: &'static str, width: u32, sixteen: bool) -
         },
         support: SupportLevel::NativeExport,
         notes: if sixteen {
-            "Champs de 8×1 points : 2 couleurs (avant-plan, fond) parmi 16, masque par champ entier."
+            ts!(
+                "Champs de 8×1 points : 2 couleurs (avant-plan, fond) parmi 16, masque par champ entier."
+            )
         } else {
-            "2 bits par point : 4 registres de couleur parmi 16 pour l'écran ; masque au point près."
+            ts!(
+                "2 bits par point : 4 registres de couleur parmi 16 pour l'écran ; masque au point près."
+            )
         },
         references: &["dai-pgg"],
     }
@@ -130,49 +135,49 @@ const fn mode(id: &'static str, name: &'static str, width: u32, sixteen: bool) -
 pub const MODES: &[ModeProfile] = &[
     mode(
         "sw-528-16",
-        "Logiciel, 528×240 en 16 couleurs (2 par champ 8×1)",
+        ts!("Logiciel, 528×240 en 16 couleurs (2 par champ 8×1)"),
         528,
         true,
     ),
     mode(
         "sw-528-4",
-        "Logiciel, 528×240 en 4 couleurs parmi 16",
+        ts!("Logiciel, 528×240 en 4 couleurs parmi 16"),
         528,
         false,
     ),
     mode(
         "sw-352-16",
-        "Logiciel, 352×260 en 16 couleurs (2 par champ 8×1)",
+        ts!("Logiciel, 352×260 en 16 couleurs (2 par champ 8×1)"),
         352,
         true,
     ),
     mode(
         "sw-352-4",
-        "Logiciel, 352×260 en 4 couleurs parmi 16",
+        ts!("Logiciel, 352×260 en 4 couleurs parmi 16"),
         352,
         false,
     ),
     mode(
         "sw-176-16",
-        "Logiciel, 176×130 en 16 couleurs (2 par champ 8×1)",
+        ts!("Logiciel, 176×130 en 16 couleurs (2 par champ 8×1)"),
         176,
         true,
     ),
     mode(
         "sw-176-4",
-        "Logiciel, 176×130 en 4 couleurs parmi 16",
+        ts!("Logiciel, 176×130 en 4 couleurs parmi 16"),
         176,
         false,
     ),
     mode(
         "sw-88-16",
-        "Logiciel, 88×65 en 16 couleurs (2 par champ 8×1)",
+        ts!("Logiciel, 88×65 en 16 couleurs (2 par champ 8×1)"),
         88,
         true,
     ),
     mode(
         "sw-88-4",
-        "Logiciel, 88×65 en 4 couleurs parmi 16",
+        ts!("Logiciel, 88×65 en 4 couleurs parmi 16"),
         88,
         false,
     ),

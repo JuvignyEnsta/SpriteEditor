@@ -22,6 +22,7 @@
 
 use crate::model::*;
 use sprite_core::{Size, Transparency};
+use sprite_i18n::ts;
 
 /// Modes du MSX2+ (et du MSX turbo R, même VDP) : SCREEN 12, puis les
 /// sprites matériels et les modes bitmap SCREEN 5 à 8 du MSX2.
@@ -38,7 +39,7 @@ pub const MODES: &[ModeProfile] = &[
 /// SCREEN 12 (YJK), mode propre au V9958.
 const SW_YJK: ModeProfile = ModeProfile {
     id: "sw-yjk",
-    name: "Logiciel, SCREEN 12 (256×212, YJK, 19 268 couleurs)",
+    name: ts!("Logiciel, SCREEN 12 (256×212, YJK, 19 268 couleurs)"),
     kind: SpriteKind::Software,
     screen: Some(Size::new(256, 212)),
     pixel_aspect: PixelAspect::SQUARE,
@@ -59,7 +60,9 @@ const SW_YJK: ModeProfile = ModeProfile {
     limits: None,
     default_palette: &[],
     support: SupportLevel::NativeExport,
-    notes: "Groupes de 4 pixels à chrominance (J, K) commune : couleurs exprimables en YJK, masque par groupe entier. Position par groupes de 4 pixels.",
+    notes: ts!(
+        "Groupes de 4 pixels à chrominance (J, K) commune : couleurs exprimables en YJK, masque par groupe entier. Position par groupes de 4 pixels."
+    ),
     references: &["msx2plus-yjk"],
 };
 
@@ -68,10 +71,12 @@ const SW_YJK: ModeProfile = ModeProfile {
 /// couleurs de palette (codes `r << 6 | g << 3 | b`, comme le MSX2).
 const SW_YAE: ModeProfile = ModeProfile {
     id: "sw-yae",
-    name: "Logiciel, SCREEN 10/11 (256×212, YJK + 16 couleurs de palette)",
+    name: ts!("Logiciel, SCREEN 10/11 (256×212, YJK + 16 couleurs de palette)"),
     constraints: &[Constraint::YjkPalette],
     default_palette: super::msx2::DEFAULT_PALETTE,
-    notes: "Chaque pixel : une des 16 couleurs de la palette (512 couleurs) ou une couleur YJK à luminance paire (12 499 couleurs). Les pixels YJK d'un groupe de 4 partagent leur chrominance et rendent le groupe entièrement opaque ; un groupe de pixels de palette se masque pixel par pixel. Position par groupes de 4 pixels.",
+    notes: ts!(
+        "Chaque pixel : une des 16 couleurs de la palette (512 couleurs) ou une couleur YJK à luminance paire (12 499 couleurs). Les pixels YJK d'un groupe de 4 partagent leur chrominance et rendent le groupe entièrement opaque ; un groupe de pixels de palette se masque pixel par pixel. Position par groupes de 4 pixels."
+    ),
     references: &["msx2plus-yae", "msx2plus-yjk"],
     ..SW_YJK
 };

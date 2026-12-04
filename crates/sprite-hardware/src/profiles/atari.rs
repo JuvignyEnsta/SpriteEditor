@@ -19,6 +19,7 @@
 
 use crate::model::*;
 use sprite_core::{Size, Transparency};
+use sprite_i18n::ts;
 
 /// Palette par défaut de TOS en basse résolution (valeurs ST sur 3 bits).
 const ST_LOW_DEFAULT_RGB: [(u32, u32, u32); 16] = [
@@ -120,8 +121,10 @@ const fn mode(
         limits: None,
         default_palette,
         support: SupportLevel::NativeExport,
-        notes: "Bitplans entrelacés par groupes de 16 pixels : largeur multiple de 16 (export aligné), \
-                position libre au pixel près (la routine décale les données). Transparence par masque logiciel.",
+        notes: ts!(
+            "Bitplans entrelacés par groupes de 16 pixels : largeur multiple de 16 (export aligné), \
+                position libre au pixel près (la routine décale les données). Transparence par masque logiciel."
+        ),
         references: &["atari-st"],
     }
 }
@@ -130,7 +133,7 @@ const fn mode(
 pub const ST_MODES: &[ModeProfile] = &[
     mode(
         "sw-low",
-        "Logiciel, basse résolution (320×200, 16 couleurs parmi 512)",
+        ts!("Logiciel, basse résolution (320×200, 16 couleurs parmi 512)"),
         ST_RGB,
         16,
         Size::new(320, 200),
@@ -139,7 +142,7 @@ pub const ST_MODES: &[ModeProfile] = &[
     ),
     mode(
         "sw-med",
-        "Logiciel, moyenne résolution (640×200, 4 couleurs parmi 512)",
+        ts!("Logiciel, moyenne résolution (640×200, 4 couleurs parmi 512)"),
         ST_RGB,
         4,
         Size::new(640, 200),
@@ -152,7 +155,7 @@ pub const ST_MODES: &[ModeProfile] = &[
 pub const STE_MODES: &[ModeProfile] = &[
     mode(
         "sw-low",
-        "Logiciel, basse résolution (320×200, 16 couleurs parmi 4096)",
+        ts!("Logiciel, basse résolution (320×200, 16 couleurs parmi 4096)"),
         STE_RGB,
         16,
         Size::new(320, 200),
@@ -161,7 +164,7 @@ pub const STE_MODES: &[ModeProfile] = &[
     ),
     mode(
         "sw-med",
-        "Logiciel, moyenne résolution (640×200, 4 couleurs parmi 4096)",
+        ts!("Logiciel, moyenne résolution (640×200, 4 couleurs parmi 4096)"),
         STE_RGB,
         4,
         Size::new(640, 200),
@@ -202,7 +205,7 @@ static FALCON_DEFAULT: [u32; 256] = build_falcon();
 pub const FALCON_MODES: &[ModeProfile] = &[
     ModeProfile {
         id: "sw-256",
-        name: "Logiciel, 320×240, 256 couleurs parmi 262 144 (8 bitplans)",
+        name: ts!("Logiciel, 320×240, 256 couleurs parmi 262 144 (8 bitplans)"),
         kind: SpriteKind::Software,
         screen: Some(Size::new(320, 240)),
         pixel_aspect: PixelAspect::SQUARE,
@@ -226,12 +229,14 @@ pub const FALCON_MODES: &[ModeProfile] = &[
         limits: None,
         default_palette: &FALCON_DEFAULT,
         support: SupportLevel::NativeExport,
-        notes: "8 bitplans entrelacés par groupes de 16 pixels (largeur multiple de 16), palette VsetRGB 6 bits par composante.",
+        notes: ts!(
+            "8 bitplans entrelacés par groupes de 16 pixels (largeur multiple de 16), palette VsetRGB 6 bits par composante."
+        ),
         references: &["atari-falcon"],
     },
     ModeProfile {
         id: "sw-tc",
-        name: "Logiciel, 320×240, couleur vraie 16 bits (RGB 565)",
+        name: ts!("Logiciel, 320×240, couleur vraie 16 bits (RGB 565)"),
         kind: SpriteKind::Software,
         screen: Some(Size::new(320, 240)),
         pixel_aspect: PixelAspect::SQUARE,
@@ -251,7 +256,7 @@ pub const FALCON_MODES: &[ModeProfile] = &[
         limits: None,
         default_palette: &[],
         support: SupportLevel::NativeExport,
-        notes: "Un mot gros-boutiste RGB 565 par pixel, masque logiciel.",
+        notes: ts!("Un mot gros-boutiste RGB 565 par pixel, masque logiciel."),
         references: &["atari-falcon"],
     },
 ];

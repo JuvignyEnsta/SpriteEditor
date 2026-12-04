@@ -12,6 +12,7 @@ use crate::error::CoreError;
 use crate::geom::{Point, Size};
 use crate::raster::Raster;
 use serde::{Deserialize, Serialize};
+use sprite_i18n::{t, tr};
 
 /// Valeur de pixel stockée : index de palette logique (mode indexé) ou
 /// `0xRRGGBBAA` (mode direct). Voir la documentation du crate.
@@ -83,7 +84,7 @@ impl Frame {
         if let Some(m) = &mask
             && m.size() != pixels.size()
         {
-            return Err(CoreError::Invariant(format!(
+            return Err(CoreError::Invariant(tr!(
                 "masque {:?} ≠ pixels {:?}",
                 m.size(),
                 pixels.size()
@@ -109,7 +110,7 @@ impl Frame {
     pub fn check(&self) -> Result<(), CoreError> {
         match &self.mask {
             Some(m) if m.size() != self.pixels.size() => Err(CoreError::Invariant(
-                "le masque n'a pas la taille de la frame".into(),
+                t("le masque n'a pas la taille de la frame").into(),
             )),
             _ => Ok(()),
         }

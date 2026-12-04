@@ -43,6 +43,7 @@
 
 use crate::model::*;
 use sprite_core::{Size, Transparency};
+use sprite_i18n::ts;
 
 /// Palette physique : 12 bits, code `r << 8 | g << 4 | b` (valeur du mot de
 /// palette `$0RGB`).
@@ -78,14 +79,18 @@ pub const MODES: &[ModeProfile] = &[SHR320, SHR320_SCB, SHR320_FILL, SHR640];
 /// Super haute résolution 320×200 en mode remplissage (palette 0).
 const SHR320_FILL: ModeProfile = ModeProfile {
     id: "sw-shr320-fill",
-    name: "Logiciel, super haute résolution 320×200, mode remplissage (index 0 = point de gauche)",
+    name: ts!(
+        "Logiciel, super haute résolution 320×200, mode remplissage (index 0 = point de gauche)"
+    ),
     constraints: &[Constraint::FillMode],
-    notes: "Mode remplissage (SCB bit 5) : un point d'index 0 affiche la couleur du point de gauche, \
+    notes: ts!(
+        "Mode remplissage (SCB bit 5) : un point d'index 0 affiche la couleur du point de gauche, \
             les aplats ne coûtent que leur bord gauche ; l'entrée 0 de la palette n'est jamais \
             affichée. Le premier point opaque de chaque suite doit avoir une couleur (1 à 15). \
             L'export écrit SCB = $20 (remplissage, palette 0) sur les lignes du sprite : le décor de \
             ces lignes passe aussi en remplissage. 2 points par octet, 160 octets par ligne en \
-            $E1:2000. Ratio de pixel approché.",
+            $E1:2000. Ratio de pixel approché."
+    ),
     references: &["iigs-fill", "iigs-shr"],
     ..SHR320
 };
@@ -93,7 +98,9 @@ const SHR320_FILL: ModeProfile = ModeProfile {
 /// Super haute résolution 320×200, une palette par ligne (SCB).
 const SHR320_SCB: ModeProfile = ModeProfile {
     id: "sw-shr320-scb",
-    name: "Logiciel, super haute résolution 320×200, une palette par ligne (16 palettes, 256 couleurs)",
+    name: ts!(
+        "Logiciel, super haute résolution 320×200, une palette par ligne (16 palettes, 256 couleurs)"
+    ),
     color: ColorModel::Indexed {
         physical: RGB12,
         max_entries: 256,
@@ -101,10 +108,12 @@ const SHR320_SCB: ModeProfile = ModeProfile {
     },
     constraints: &[Constraint::LinePalette { bank: 16 }],
     default_palette: &SHR320_SCB_DEFAULT,
-    notes: "Entrée = palette × 16 + couleur ; une seule palette par ligne (SCB en $E1:9D00 + ligne), \
+    notes: ts!(
+        "Entrée = palette × 16 + couleur ; une seule palette par ligne (SCB en $E1:9D00 + ligne), \
             dans le sprite comme à l'écran. 2 points par octet, 160 octets par ligne en $E1:2000 ; \
             16 palettes de 16 mots $0RGB en $E1:9E00. L'export écrit le SCB des lignes non vides du \
-            sprite. Position à l'octet près (2 points). Ratio de pixel approché.",
+            sprite. Position à l'octet près (2 points). Ratio de pixel approché."
+    ),
     references: &["iigs-scb", "iigs-shr"],
     ..SHR320
 };
@@ -112,7 +121,7 @@ const SHR320_SCB: ModeProfile = ModeProfile {
 /// Super haute résolution 320×200, palette 0 pour toutes les lignes.
 const SHR320: ModeProfile = ModeProfile {
     id: "sw-shr320",
-    name: "Logiciel, super haute résolution 320×200 (16 couleurs parmi 4096)",
+    name: ts!("Logiciel, super haute résolution 320×200 (16 couleurs parmi 4096)"),
     kind: SpriteKind::Software,
     screen: Some(Size::new(320, 200)),
     pixel_aspect: PixelAspect::SQUARE,
@@ -132,9 +141,11 @@ const SHR320: ModeProfile = ModeProfile {
     limits: None,
     default_palette: &SHR320_DEFAULT,
     support: SupportLevel::NativeExport,
-    notes: "2 points par octet (quartet fort = gauche), 160 octets par ligne en $E1:2000 ; palette 0 \
+    notes: ts!(
+        "2 points par octet (quartet fort = gauche), 160 octets par ligne en $E1:2000 ; palette 0 \
             ($E1:9E00, mots $0RGB) pour toutes les lignes (SCB à 0) ; position à l'octet près \
-            (2 points). Ratio de pixel approché.",
+            (2 points). Ratio de pixel approché."
+    ),
     references: &["iigs-shr"],
 };
 
@@ -194,7 +205,7 @@ const SHR640_DEFAULT: [u32; 16] = [
 /// Super haute résolution 640×200 (SCB bit 7), palette 0.
 const SHR640: ModeProfile = ModeProfile {
     id: "sw-shr640",
-    name: "Logiciel, super haute résolution 640×200 (4 couleurs par colonne, sous-palettes)",
+    name: ts!("Logiciel, super haute résolution 640×200 (4 couleurs par colonne, sous-palettes)"),
     screen: Some(Size::new(640, 200)),
     pixel_aspect: PixelAspect::TALL,
     size_rule: SizeRule::Aligned {
@@ -204,14 +215,16 @@ const SHR640: ModeProfile = ModeProfile {
     grid: Size::new(4, 8),
     constraints: &[Constraint::Shr640Columns],
     default_palette: &SHR640_DEFAULT,
-    notes: "Mode 640 (SCB bit 7) : 4 points par octet (bits 7–6 = gauche), 160 octets par ligne en \
+    notes: ts!(
+        "Mode 640 (SCB bit 7) : 4 points par octet (bits 7–6 = gauche), 160 octets par ligne en \
             $E1:2000 ; le point de la colonne x emploie la sous-palette de sa position dans l'octet : \
             x mod 4 = 0 → entrées 8–11, 1 → 12–15, 2 → 0–3, 3 → 4–7 (documentation d'Apple ; MAME \
             attribue 0–3, 4–7, 8–11, 12–15) ; la couleur d'un point doit figurer dans la \
             sous-palette de sa colonne (avec la palette standard, noir et blanc partout, bleu et \
             jaune en colonnes paires, rouge et vert en impaires). Largeur et position multiples \
             de 4 points. L'export \
-            écrit SCB = $80 sur les lignes du sprite. Ratio de pixel approché (1:2).",
+            écrit SCB = $80 sur les lignes du sprite. Ratio de pixel approché (1:2)."
+    ),
     references: &["iigs-640", "iigs-shr"],
     ..SHR320
 };

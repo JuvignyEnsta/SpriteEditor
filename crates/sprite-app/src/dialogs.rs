@@ -17,6 +17,7 @@ use sprite_hardware::model::{
 use sprite_hardware::repair::{RepairOutcome, repair_frame};
 use sprite_hardware::validate::validate_project;
 use sprite_hardware::{Severity, machines};
+use sprite_i18n::{t, tr};
 use std::path::PathBuf;
 
 /// État du dialogue « nouveau projet ».
@@ -131,7 +132,7 @@ impl Dialog {
     /// Dialogue « nouveau projet ».
     pub fn new_project() -> Self {
         Dialog::NewProject(NewProjectState {
-            name: "Nouveau projet".into(),
+            name: t("Nouveau projet").into(),
             machine: 0,
             mode: 0,
             width: 32,
@@ -183,18 +184,18 @@ impl Dialog {
         let (Some(mode), Some(ctx), Some(frame)) =
             (app.doc.mode(), app.doc.color_context(), app.doc.frame())
         else {
-            return Dialog::Message("Aucune frame à réparer.".into());
+            return Dialog::Message(t("Aucune frame à réparer.").into());
         };
         match repair_frame(mode, &ctx, frame) {
             Some(outcome) => Dialog::Repair { at, outcome },
-            None => Dialog::Message("Rien à réparer automatiquement dans cette frame.".into()),
+            None => Dialog::Message(t("Rien à réparer automatiquement dans cette frame.").into()),
         }
     }
 }
 
 /// Menu « Image ».
 pub fn image_menu(app: &mut EditorApp, ui: &mut egui::Ui) {
-    if ui.button("Décaler de n pixels…").clicked() {
+    if ui.button(t("Décaler de n pixels…")).clicked() {
         app.dialog = Some(Dialog::Shift {
             dx: 1,
             dy: 0,
@@ -203,23 +204,23 @@ pub fn image_menu(app: &mut EditorApp, ui: &mut egui::Ui) {
         });
         ui.close();
     }
-    if ui.button("Miroir horizontal").clicked() {
+    if ui.button(t("Miroir horizontal")).clicked() {
         apply_frame_op(app, false, |f, _| transform::flip_horizontal(f));
         ui.close();
     }
-    if ui.button("Miroir vertical").clicked() {
+    if ui.button(t("Miroir vertical")).clicked() {
         apply_frame_op(app, false, |f, _| transform::flip_vertical(f));
         ui.close();
     }
-    if ui.button("Rotation 90° horaire").clicked() {
+    if ui.button(t("Rotation 90° horaire")).clicked() {
         rotate_quarter(app, true);
         ui.close();
     }
-    if ui.button("Rotation 90° antihoraire").clicked() {
+    if ui.button(t("Rotation 90° antihoraire")).clicked() {
         rotate_quarter(app, false);
         ui.close();
     }
-    if ui.button("Rotation d'un angle…").clicked() {
+    if ui.button(t("Rotation d'un angle…")).clicked() {
         app.dialog = Some(Dialog::Rotate {
             angle: 15.0,
             all: false,
@@ -228,7 +229,7 @@ pub fn image_menu(app: &mut EditorApp, ui: &mut egui::Ui) {
     }
     ui.separator();
     if ui
-        .button("Redimensionner le sprite / la planche…")
+        .button(t("Redimensionner le sprite / la planche…"))
         .clicked()
     {
         let size = app.doc.sprite().map_or(Size::new(16, 16), |s| s.size);
@@ -243,20 +244,20 @@ pub fn image_menu(app: &mut EditorApp, ui: &mut egui::Ui) {
         ui.close();
     }
     ui.separator();
-    if ui.button("Flouter (sélection ou frame)").clicked() {
+    if ui.button(t("Flouter (sélection ou frame)")).clicked() {
         filter(app, FilterKind::Blur);
         ui.close();
     }
-    if ui.button("Accentuer (sélection ou frame)").clicked() {
+    if ui.button(t("Accentuer (sélection ou frame)")).clicked() {
         filter(app, FilterKind::Sharpen);
         ui.close();
     }
     ui.separator();
-    if ui.button("Réparer la frame (mode assisté)…").clicked() {
+    if ui.button(t("Réparer la frame (mode assisté)…")).clicked() {
         app.dialog = Some(Dialog::repair(app));
         ui.close();
     }
-    if ui.button("Supprimer le masque de la frame").clicked() {
+    if ui.button(t("Supprimer le masque de la frame")).clicked() {
         let at = app.doc.cursor.frame_ref();
         if let Some(mut f) = app.doc.frame().cloned() {
             f.mask = None;
@@ -285,7 +286,9 @@ fn filter(app: &mut EditorApp, kind: FilterKind) {
     let at = app.doc.cursor.frame_ref();
     let o = app.doc.replace_frame(at, out, app.edit_mode);
     app.report_outcome(o);
-    app.notify("Filtre appliqué puis réindexé dans les couleurs autorisées.");
+    app.notify(t(
+        "Filtre appliqué puis réindexé dans les couleurs autorisées.",
+    ));
 }
 
 /// Applique une opération à la frame courante ou à toutes les frames de
@@ -374,7 +377,9 @@ fn rotate_quarter(app: &mut EditorApp, cw: bool) {
     s.size = Size::new(s.size.height, s.size.width);
     let r = app.doc.cursor.sprite;
     commit_sprite(app, r, s);
-    app.notify("Sprite non carré : rotation appliquée à toutes les frames (taille transposée).");
+    app.notify(t(
+        "Sprite non carré : rotation appliquée à toutes les frames (taille transposée).",
+    ));
 }
 
 fn resize_sprite(
@@ -416,14 +421,14 @@ fn machine_mode_picker(ui: &mut egui::Ui, id: &str, machine: &mut usize, mode: &
     *machine = (*machine).min(ms.len().saturating_sub(1));
     egui::ComboBox::from_id_salt((id, "machine"))
         .width(260.0)
-        .selected_text(ms[*machine].name)
+        .selected_text(t(ms[*machine].name))
         .show_ui(ui, |ui| {
             for (i, m) in ms.iter().enumerate() {
                 let editable = m.modes.iter().any(|md| md.support.is_editable());
                 let label = if editable {
-                    m.name.to_string()
+                    t(m.name).to_string()
                 } else {
-                    format!("{} (prévue)", m.name)
+                    tr!("{} (prévue)", t(m.name))
                 };
                 if ui
                     .add_enabled(editable, egui::Button::selectable(*machine == i, label))
@@ -436,16 +441,16 @@ fn machine_mode_picker(ui: &mut egui::Ui, id: &str, machine: &mut usize, mode: &
         });
     let m = &ms[*machine];
     if m.modes.is_empty() {
-        ui.label("Aucun mode spécifié.");
+        ui.label(t("Aucun mode spécifié."));
         return;
     }
     *mode = (*mode).min(m.modes.len() - 1);
     egui::ComboBox::from_id_salt((id, "mode"))
         .width(360.0)
-        .selected_text(m.modes[*mode].name)
+        .selected_text(t(m.modes[*mode].name))
         .show_ui(ui, |ui| {
             for (i, md) in m.modes.iter().enumerate() {
-                let label = format!("{} — {}", md.name, md.support.label());
+                let label = format!("{} — {}", t(md.name), md.support.label());
                 if ui
                     .add_enabled(
                         md.support.is_editable(),
@@ -466,24 +471,27 @@ pub fn show(app: &mut EditorApp, ctx: &egui::Context) {
     };
     let mut open = true;
     let mut close = false;
+    // Le texte français sert d'identifiant stable de la fenêtre : elle ne
+    // change pas d'identité quand la langue change.
     let title = match &dialog {
-        Dialog::Message(_) => "Information",
-        Dialog::ConfirmDiscard(_) => "Modifications non enregistrées",
-        Dialog::NewProject(_) => "Nouveau projet",
-        Dialog::Convert(_) => "Convertir vers une autre machine",
-        Dialog::Export(_) => "Exporter",
-        Dialog::Import(_) => "Importer un PNG",
-        Dialog::Repair { .. } => "Réparation assistée",
-        Dialog::Resize(_) => "Redimensionner",
-        Dialog::Shift { .. } => "Décaler",
-        Dialog::Rotate { .. } => "Rotation",
-        Dialog::PaletteEntry { .. } => "Couleur de palette",
-        Dialog::ModeInfo => "Mode cible",
-        Dialog::Shortcuts => "Raccourcis clavier",
-        Dialog::About => "À propos",
-        Dialog::Preferences(_) => "Préférences",
+        Dialog::Message(_) => sprite_i18n::ts!("Information"),
+        Dialog::ConfirmDiscard(_) => sprite_i18n::ts!("Modifications non enregistrées"),
+        Dialog::NewProject(_) => sprite_i18n::ts!("Nouveau projet"),
+        Dialog::Convert(_) => sprite_i18n::ts!("Convertir vers une autre machine"),
+        Dialog::Export(_) => sprite_i18n::ts!("Exporter"),
+        Dialog::Import(_) => sprite_i18n::ts!("Importer un PNG"),
+        Dialog::Repair { .. } => sprite_i18n::ts!("Réparation assistée"),
+        Dialog::Resize(_) => sprite_i18n::ts!("Redimensionner"),
+        Dialog::Shift { .. } => sprite_i18n::ts!("Décaler"),
+        Dialog::Rotate { .. } => sprite_i18n::ts!("Rotation"),
+        Dialog::PaletteEntry { .. } => sprite_i18n::ts!("Couleur de palette"),
+        Dialog::ModeInfo => sprite_i18n::ts!("Mode cible"),
+        Dialog::Shortcuts => sprite_i18n::ts!("Raccourcis clavier"),
+        Dialog::About => sprite_i18n::ts!("À propos"),
+        Dialog::Preferences(_) => sprite_i18n::ts!("Préférences"),
     };
-    egui::Window::new(title)
+    egui::Window::new(t(title))
+        .id(egui::Id::new(title))
         .open(&mut open)
         .collapsible(false)
         .resizable(true)
@@ -506,13 +514,13 @@ fn dialog_body(app: &mut EditorApp, ui: &mut egui::Ui, dialog: &mut Dialog) -> b
     match dialog {
         Dialog::Message(m) => {
             ui.label(m.as_str());
-            ui.button("OK").clicked()
+            ui.button(t("OK")).clicked()
         }
         Dialog::ConfirmDiscard(action) => {
-            ui.label("Le projet a des modifications non enregistrées.");
+            ui.label(t("Le projet a des modifications non enregistrées."));
             let mut close = false;
             ui.horizontal(|ui| {
-                if ui.button("Enregistrer").clicked() {
+                if ui.button(t("Enregistrer")).clicked() {
                     app.save(false);
                     if !app.doc.history.is_dirty() {
                         let a = action.clone();
@@ -520,12 +528,12 @@ fn dialog_body(app: &mut EditorApp, ui: &mut egui::Ui, dialog: &mut Dialog) -> b
                     }
                     close = true;
                 }
-                if ui.button("Abandonner les modifications").clicked() {
+                if ui.button(t("Abandonner les modifications")).clicked() {
                     let a = action.clone();
                     app.perform(a);
                     close = true;
                 }
-                if ui.button("Annuler").clicked() {
+                if ui.button(t("Annuler")).clicked() {
                     close = true;
                 }
             });
@@ -536,25 +544,27 @@ fn dialog_body(app: &mut EditorApp, ui: &mut egui::Ui, dialog: &mut Dialog) -> b
         Dialog::Export(st) => export_body(app, ui, st),
         Dialog::Import(st) => import_body(app, ui, st),
         Dialog::Repair { at, outcome } => {
-            ui.label(format!("{} pixel(s) modifié(s) :", outcome.changed));
+            ui.label(tr!("{} pixel(s) modifié(s) :", outcome.changed));
             for a in &outcome.actions {
                 ui.label(format!("• {a}"));
             }
             ui.label(
-                RichText::new("La réparation est enregistrée comme une étape annulable (Ctrl+Z).")
-                    .weak(),
+                RichText::new(t(
+                    "La réparation est enregistrée comme une étape annulable (Ctrl+Z).",
+                ))
+                .weak(),
             );
             let mut close = false;
             ui.horizontal(|ui| {
-                if ui.button("Appliquer").clicked() {
+                if ui.button(t("Appliquer")).clicked() {
                     let o = app
                         .doc
                         .replace_frame(*at, outcome.frame.clone(), EditMode::Assisted);
                     app.report_outcome(o);
-                    app.notify("Frame réparée.");
+                    app.notify(t("Frame réparée."));
                     close = true;
                 }
-                if ui.button("Annuler").clicked() {
+                if ui.button(t("Annuler")).clicked() {
                     close = true;
                 }
             });
@@ -566,39 +576,39 @@ fn dialog_body(app: &mut EditorApp, ui: &mut egui::Ui, dialog: &mut Dialog) -> b
                 .mode()
                 .map(|m| m.size_rule.describe())
                 .unwrap_or_default();
-            ui.label(format!("Règle du mode : {rule}"));
+            ui.label(tr!("Règle du mode : {rule}"));
             ui.horizontal(|ui| {
-                ui.label("Taille");
+                ui.label(t("Taille"));
                 ui.add(egui::DragValue::new(&mut st.width).range(1..=4096));
                 ui.label("×");
                 ui.add(egui::DragValue::new(&mut st.height).range(1..=4096));
             });
-            ui.radio_value(&mut st.scale, false, "Agrandir/rogner le canevas");
+            ui.radio_value(&mut st.scale, false, t("Agrandir/rogner le canevas"));
             ui.radio_value(
                 &mut st.scale,
                 true,
-                "Mettre à l'échelle (plus proche voisin)",
+                t("Mettre à l'échelle (plus proche voisin)"),
             );
             if !st.scale {
                 ui.horizontal(|ui| {
-                    ui.label("Ancre");
-                    ui.radio_value(&mut st.anchor, Anchor::TopLeft, "haut-gauche");
-                    ui.radio_value(&mut st.anchor, Anchor::Center, "centre");
-                    ui.radio_value(&mut st.anchor, Anchor::BottomCenter, "bas-centre");
+                    ui.label(t("Ancre"));
+                    ui.radio_value(&mut st.anchor, Anchor::TopLeft, t("haut-gauche"));
+                    ui.radio_value(&mut st.anchor, Anchor::Center, t("centre"));
+                    ui.radio_value(&mut st.anchor, Anchor::BottomCenter, t("bas-centre"));
                 });
             }
             ui.checkbox(
                 &mut st.whole_sheet,
-                "Appliquer à tous les sprites de la planche (mise à l'échelle : même facteur pour chaque sprite)",
+                t("Appliquer à tous les sprites de la planche (mise à l'échelle : même facteur pour chaque sprite)"),
             );
             let mut close = false;
             ui.horizontal(|ui| {
-                if ui.button("Appliquer").clicked() {
+                if ui.button(t("Appliquer")).clicked() {
                     close = true;
                     let Some(mode) = app.doc.mode() else { return };
                     let size = Size::new(st.width, st.height);
                     if !mode.size_rule.accepts(size) && app.edit_mode == EditMode::Strict {
-                        app.report_outcome(StrokeOutcome::Rejected(format!(
+                        app.report_outcome(StrokeOutcome::Rejected(tr!(
                             "taille non permise ({rule})"
                         )));
                         return;
@@ -634,13 +644,13 @@ fn dialog_body(app: &mut EditorApp, ui: &mut egui::Ui, dialog: &mut Dialog) -> b
                         }
                     }
                     if let Err(e) = app.doc.execute(Edit::Batch {
-                        label: "redimensionnement".into(),
+                        label: t("redimensionnement").into(),
                         edits,
                     }) {
                         app.notify(e);
                     }
                 }
-                if ui.button("Annuler").clicked() {
+                if ui.button(t("Annuler")).clicked() {
                     close = true;
                 }
             });
@@ -653,16 +663,16 @@ fn dialog_body(app: &mut EditorApp, ui: &mut egui::Ui, dialog: &mut Dialog) -> b
                 ui.label("Δy");
                 ui.add(egui::DragValue::new(dy).range(-4096..=4096));
             });
-            ui.checkbox(wrap, "Boucler (ce qui sort revient de l'autre côté)");
-            ui.checkbox(all, "Toutes les frames de l'animation");
+            ui.checkbox(wrap, t("Boucler (ce qui sort revient de l'autre côté)"));
+            ui.checkbox(all, t("Toutes les frames de l'animation"));
             let mut close = false;
             ui.horizontal(|ui| {
-                if ui.button("Appliquer").clicked() {
+                if ui.button(t("Appliquer")).clicked() {
                     let (dx, dy, wrap) = (*dx, *dy, *wrap);
                     apply_frame_op(app, *all, move |f, t| transform::shift(f, dx, dy, wrap, t));
                     close = true;
                 }
-                if ui.button("Annuler").clicked() {
+                if ui.button(t("Annuler")).clicked() {
                     close = true;
                 }
             });
@@ -670,19 +680,19 @@ fn dialog_body(app: &mut EditorApp, ui: &mut egui::Ui, dialog: &mut Dialog) -> b
         }
         Dialog::Rotate { angle, all } => {
             ui.horizontal(|ui| {
-                ui.label("Angle (°, sens horaire)");
+                ui.label(t("Angle (°, sens horaire)"));
                 ui.add(egui::DragValue::new(angle).range(-360.0..=360.0));
             });
-            ui.label(RichText::new("Interpolation au plus proche voisin : aucune couleur hors palette n'est créée.").weak());
-            ui.checkbox(all, "Toutes les frames de l'animation");
+            ui.label(RichText::new(t("Interpolation au plus proche voisin : aucune couleur hors palette n'est créée.")).weak());
+            ui.checkbox(all, t("Toutes les frames de l'animation"));
             let mut close = false;
             ui.horizontal(|ui| {
-                if ui.button("Appliquer").clicked() {
+                if ui.button(t("Appliquer")).clicked() {
                     let a = *angle;
                     apply_frame_op(app, *all, move |f, t| transform::rotate(f, a, t));
                     close = true;
                 }
-                if ui.button("Annuler").clicked() {
+                if ui.button(t("Annuler")).clicked() {
                     close = true;
                 }
             });
@@ -695,32 +705,32 @@ fn dialog_body(app: &mut EditorApp, ui: &mut egui::Ui, dialog: &mut Dialog) -> b
         } => palette_entry_body(app, ui, *index, *per_sprite, page),
         Dialog::ModeInfo => {
             mode_info(app, ui);
-            ui.button("Fermer").clicked()
+            ui.button(t("Fermer")).clicked()
         }
         Dialog::Shortcuts => {
             egui::Grid::new("raccourcis").striped(true).show(ui, |ui| {
                 for (k, v) in [
-                    ("Ctrl+N / Ctrl+O", "Nouveau / Ouvrir"),
-                    ("Ctrl+S / Ctrl+Maj+S", "Enregistrer / Enregistrer sous"),
-                    ("Ctrl+Z / Ctrl+Y (Ctrl+Maj+Z)", "Annuler / Rétablir"),
-                    ("Ctrl+C / Ctrl+X / Ctrl+V", "Copier / Couper / Coller"),
-                    ("Ctrl+A / Suppr / Échap", "Tout sélectionner / Effacer / Désélectionner"),
-                    ("B E L R C P F A I S", "Pinceau, Gomme, Ligne, Rectangle, Cercle, Polygone, Remplissage, Aérographe, Pipette, Sélection"),
-                    ("Entrée / double-clic / clic droit", "Terminer une ligne brisée ou un polygone"),
-                    ("+ / − / Ctrl+molette", "Zoom"),
-                    ("Bouton du milieu", "Défiler le canevas"),
-                    ("G / O / K", "Grille / Table lumineuse / Damier des blocs d'attributs"),
-                    ("Ctrl+E", "Scènes et sprites composites"),
-                    ("Espace", "Lecture / pause"),
-                    (", / .", "Frame précédente / suivante"),
-                    ("Clic gauche / droit", "Peindre avec l'encre gauche / droite"),
+                    ("Ctrl+N / Ctrl+O", t("Nouveau / Ouvrir")),
+                    (t("Ctrl+S / Ctrl+Maj+S"), t("Enregistrer / Enregistrer sous")),
+                    (t("Ctrl+Z / Ctrl+Y (Ctrl+Maj+Z)"), t("Annuler / Rétablir")),
+                    ("Ctrl+C / Ctrl+X / Ctrl+V", t("Copier / Couper / Coller")),
+                    (t("Ctrl+A / Suppr / Échap"), t("Tout sélectionner / Effacer / Désélectionner")),
+                    ("B E L R C P F A I S", t("Pinceau, Gomme, Ligne, Rectangle, Cercle, Polygone, Remplissage, Aérographe, Pipette, Sélection")),
+                    (t("Entrée / double-clic / clic droit"), t("Terminer une ligne brisée ou un polygone")),
+                    (t("+ / − / Ctrl+molette"), "Zoom"),
+                    (t("Bouton du milieu"), t("Défiler le canevas")),
+                    ("G / O / K", t("Grille / Table lumineuse / Damier des blocs d'attributs")),
+                    ("Ctrl+E", t("Scènes et sprites composites")),
+                    (t("Espace"), t("Lecture / pause")),
+                    (", / .", t("Frame précédente / suivante")),
+                    (t("Clic gauche / droit"), t("Peindre avec l'encre gauche / droite")),
                 ] {
                     ui.label(RichText::new(k).monospace());
                     ui.label(v);
                     ui.end_row();
                 }
             });
-            ui.button("Fermer").clicked()
+            ui.button(t("Fermer")).clicked()
         }
         Dialog::Preferences(choice) => {
             ui.label(sprite_i18n::t(
@@ -732,7 +742,7 @@ fn dialog_body(app: &mut EditorApp, ui: &mut egui::Ui, dialog: &mut Dialog) -> b
             ui.separator();
             let mut close = false;
             ui.horizontal(|ui| {
-                if ui.button("OK").clicked() {
+                if ui.button(t("OK")).clicked() {
                     sprite_i18n::set_lang(*choice);
                     let config = crate::config::Config { language: *choice };
                     app.status = match config.save() {
@@ -751,26 +761,32 @@ fn dialog_body(app: &mut EditorApp, ui: &mut egui::Ui, dialog: &mut Dialog) -> b
             close
         }
         Dialog::About => {
-            ui.label(RichText::new("Éditeur de sprites rétro").heading());
-            ui.label(format!("Version {}", env!("CARGO_PKG_VERSION")));
-            ui.label("Édition contrainte par les capacités réelles des machines cibles.");
-            ui.label("Icônes : planche fournie avec le projet (imgs/icons.png).");
-            ui.label("Manuels : docs/user-manual et docs/developer-manual (LaTeX/TikZ).");
-            ui.button("Fermer").clicked()
+            ui.label(RichText::new(t("Éditeur de sprites rétro")).heading());
+            ui.label(tr!("Version {}", env!("CARGO_PKG_VERSION")));
+            ui.label(t(
+                "Édition contrainte par les capacités réelles des machines cibles.",
+            ));
+            ui.label(t(
+                "Icônes : planche fournie avec le projet (imgs/icons.png).",
+            ));
+            ui.label(t(
+                "Manuels : docs/user-manual et docs/developer-manual (LaTeX/TikZ).",
+            ));
+            ui.button(t("Fermer")).clicked()
         }
     }
 }
 
 fn new_project_body(app: &mut EditorApp, ui: &mut egui::Ui, st: &mut NewProjectState) -> bool {
     ui.horizontal(|ui| {
-        ui.label("Nom");
+        ui.label(t("Nom"));
         ui.text_edit_singleline(&mut st.name);
     });
     let before = (st.machine, st.mode);
     machine_mode_picker(ui, "nouveau", &mut st.machine, &mut st.mode);
     let m = &machines()[st.machine];
     let Some(mode) = m.modes.get(st.mode) else {
-        return ui.button("Annuler").clicked();
+        return ui.button(t("Annuler")).clicked();
     };
     if before != (st.machine, st.mode)
         || (st.width, st.height) == (32, 32) && !mode.size_rule.accepts(Size::new(32, 32))
@@ -778,9 +794,9 @@ fn new_project_body(app: &mut EditorApp, ui: &mut egui::Ui, st: &mut NewProjectS
         st.width = mode.default_size.width;
         st.height = mode.default_size.height;
     }
-    ui.label(RichText::new(mode.notes).weak());
+    ui.label(RichText::new(t(mode.notes)).weak());
     ui.horizontal(|ui| {
-        ui.label("Taille du premier sprite");
+        ui.label(t("Taille du premier sprite"));
         ui.add(egui::DragValue::new(&mut st.width).range(1..=4096));
         ui.label("×");
         ui.add(egui::DragValue::new(&mut st.height).range(1..=4096));
@@ -791,12 +807,12 @@ fn new_project_body(app: &mut EditorApp, ui: &mut egui::Ui, st: &mut NewProjectS
     if !mode.size_rule.accepts(size) {
         ui.colored_label(
             Color32::from_rgb(220, 50, 40),
-            "Taille non permise par ce mode.",
+            t("Taille non permise par ce mode."),
         );
     }
     let mut close = false;
     ui.horizontal(|ui| {
-        if ui.add_enabled(ok, egui::Button::new("Créer")).clicked() {
+        if ui.add_enabled(ok, egui::Button::new(t("Créer"))).clicked() {
             match Project::new(
                 st.name.clone(),
                 m.id,
@@ -807,13 +823,13 @@ fn new_project_body(app: &mut EditorApp, ui: &mut egui::Ui, st: &mut NewProjectS
             ) {
                 Ok(p) => {
                     app.set_document(Document::new(p, None));
-                    app.notify(format!("Nouveau projet {} / {}", m.name, mode.name));
+                    app.notify(tr!("Nouveau projet {} / {}", t(m.name), t(mode.name)));
                 }
                 Err(e) => app.notify(e.to_string()),
             }
             close = true;
         }
-        if ui.button("Annuler").clicked() {
+        if ui.button(t("Annuler")).clicked() {
             close = true;
         }
     });
@@ -821,22 +837,23 @@ fn new_project_body(app: &mut EditorApp, ui: &mut egui::Ui, st: &mut NewProjectS
 }
 
 fn convert_body(app: &mut EditorApp, ui: &mut egui::Ui, st: &mut ConvertState) -> bool {
-    ui.label(format!(
+    ui.label(tr!(
         "Source : {} / {}",
-        app.doc.project.machine, app.doc.project.mode
+        app.doc.project.machine,
+        app.doc.project.mode
     ));
     let before = (st.machine, st.mode, st.repair);
     machine_mode_picker(ui, "conversion", &mut st.machine, &mut st.mode);
     ui.checkbox(
         &mut st.repair,
-        "Réparer automatiquement les contraintes de bloc (color clash)",
+        t("Réparer automatiquement les contraintes de bloc (color clash)"),
     );
     if before != (st.machine, st.mode, st.repair) {
         st.preview = None;
     }
     let m = &machines()[st.machine];
     let mut close = false;
-    if ui.button("Prévisualiser les pertes").clicked()
+    if ui.button(t("Prévisualiser les pertes")).clicked()
         && let Some(mode) = m.modes.get(st.mode)
     {
         match convert_project(
@@ -860,21 +877,21 @@ fn convert_body(app: &mut EditorApp, ui: &mut egui::Ui, st: &mut ConvertState) -
     if let Some(c) = &st.preview {
         ui.separator();
         if c.losses.is_empty() {
-            ui.label("Aucune perte détectée.");
+            ui.label(t("Aucune perte détectée."));
         }
         for l in &c.losses {
             ui.label(format!("• {l}"));
         }
-        ui.label(format!(
+        ui.label(tr!(
             "Après conversion : {} erreur(s), {} avertissement(s) de conformité.",
             c.report.error_count(),
             c.report.count(Severity::Warning)
         ));
-        ui.label(RichText::new("Le projet d'origine n'est pas modifié tant que vous n'appliquez pas ; la conversion est annulable.").weak());
+        ui.label(RichText::new(t("Le projet d'origine n'est pas modifié tant que vous n'appliquez pas ; la conversion est annulable.")).weak());
     }
     ui.horizontal(|ui| {
         if ui
-            .add_enabled(st.preview.is_some(), egui::Button::new("Appliquer"))
+            .add_enabled(st.preview.is_some(), egui::Button::new(t("Appliquer")))
             .clicked()
         {
             if let Some(c) = st.preview.take() {
@@ -888,14 +905,14 @@ fn convert_body(app: &mut EditorApp, ui: &mut egui::Ui, st: &mut ConvertState) -
                         app.thumbs.clear();
                         app.adapt_to_mode();
                         app.reset_inks();
-                        app.notify("Projet converti (Ctrl+Z pour revenir).");
+                        app.notify(t("Projet converti (Ctrl+Z pour revenir)."));
                     }
                     Err(e) => app.notify(e),
                 }
             }
             close = true;
         }
-        if ui.button("Annuler").clicked() {
+        if ui.button(t("Annuler")).clicked() {
             close = true;
         }
     });
@@ -905,8 +922,8 @@ fn convert_body(app: &mut EditorApp, ui: &mut egui::Ui, st: &mut ConvertState) -
 fn export_body(app: &mut EditorApp, ui: &mut egui::Ui, st: &mut ExportState) -> bool {
     let list = exporters_for(&app.doc.project);
     if list.is_empty() {
-        ui.label("Aucun exporteur pour ce mode.");
-        return ui.button("Fermer").clicked();
+        ui.label(t("Aucun exporteur pour ce mode."));
+        return ui.button(t("Fermer")).clicked();
     }
     st.exporter = st.exporter.min(list.len() - 1);
     let (machine, mode) = (
@@ -915,28 +932,26 @@ fn export_body(app: &mut EditorApp, ui: &mut egui::Ui, st: &mut ExportState) -> 
     );
     egui::ComboBox::from_id_salt("exporteur")
         .width(420.0)
-        .selected_text(list[st.exporter].name())
+        .selected_text(t(list[st.exporter].name()))
         .show_ui(ui, |ui| {
             for (i, e) in list.iter().enumerate() {
                 ui.selectable_value(
                     &mut st.exporter,
                     i,
-                    format!("{} — {}", e.name(), e.status_for(&machine, &mode).label()),
+                    format!(
+                        "{} — {}",
+                        t(e.name()),
+                        t(e.status_for(&machine, &mode).label())
+                    ),
                 );
             }
         });
     let e = list[st.exporter];
-    ui.label(
-        RichText::new(format!(
-            "Statut : {}",
-            e.status_for(&machine, &mode).label()
-        ))
-        .strong(),
-    );
-    ui.label(RichText::new(e.description()).weak());
-    ui.checkbox(&mut st.current_sprite, "Uniquement le sprite courant");
+    ui.label(RichText::new(tr!("Statut : {}", t(e.status_for(&machine, &mode).label()))).strong());
+    ui.label(RichText::new(t(e.description())).weak());
+    ui.checkbox(&mut st.current_sprite, t("Uniquement le sprite courant"));
     ui.horizontal(|ui| {
-        ui.label("Répertoire");
+        ui.label(t("Répertoire"));
         ui.text_edit_singleline(&mut st.dir);
         if ui.button("…").clicked()
             && let Some(d) = rfd::FileDialog::new().pick_folder()
@@ -945,7 +960,7 @@ fn export_body(app: &mut EditorApp, ui: &mut egui::Ui, st: &mut ExportState) -> 
         }
     });
     if e.is_native() && app.doc.report().data_errors().next().is_some() {
-        ui.colored_label(Color32::from_rgb(220, 50, 40), "Le projet n'est pas conforme : l'export natif sera refusé. Corrigez les erreurs (Diagnostics).");
+        ui.colored_label(Color32::from_rgb(220, 50, 40), t("Le projet n'est pas conforme : l'export natif sera refusé. Corrigez les erreurs (Diagnostics)."));
     }
     if let Some(r) = &st.result {
         ui.separator();
@@ -953,7 +968,7 @@ fn export_body(app: &mut EditorApp, ui: &mut egui::Ui, st: &mut ExportState) -> 
     }
     let mut close = false;
     ui.horizontal(|ui| {
-        if ui.button("Exporter").clicked() {
+        if ui.button(t("Exporter")).clicked() {
             let scope = if st.current_sprite {
                 ExportScope::Sprite(app.doc.cursor.sprite)
             } else {
@@ -963,23 +978,23 @@ fn export_body(app: &mut EditorApp, ui: &mut egui::Ui, st: &mut ExportState) -> 
                 Ok(files) => {
                     let dir = PathBuf::from(&st.dir);
                     match write_outputs(&dir, &files) {
-                        Ok(()) => format!(
+                        Ok(()) => tr!(
                             "{} fichier(s) écrit(s) dans {} :\n{}",
                             files.len(),
                             dir.display(),
                             files
                                 .iter()
-                                .map(|f| format!("  {} ({} octets)", f.name, f.bytes.len()))
+                                .map(|f| tr!("  {} ({} octets)", f.name, f.bytes.len()))
                                 .collect::<Vec<_>>()
                                 .join("\n")
                         ),
-                        Err(err) => format!("Échec d'écriture : {err}"),
+                        Err(err) => tr!("Échec d'écriture : {err}"),
                     }
                 }
-                Err(err) => format!("Échec : {err}"),
+                Err(err) => tr!("Échec : {err}"),
             });
         }
-        if ui.button("Fermer").clicked() {
+        if ui.button(t("Fermer")).clicked() {
             close = true;
         }
     });
@@ -988,7 +1003,7 @@ fn export_body(app: &mut EditorApp, ui: &mut egui::Ui, st: &mut ExportState) -> 
 
 fn import_body(app: &mut EditorApp, ui: &mut egui::Ui, st: &mut ImportState) -> bool {
     ui.horizontal(|ui| {
-        ui.label("Fichier PNG");
+        ui.label(t("Fichier PNG"));
         ui.text_edit_singleline(&mut st.path);
         if ui.button("…").clicked()
             && let Some(p) = rfd::FileDialog::new()
@@ -1000,11 +1015,11 @@ fn import_body(app: &mut EditorApp, ui: &mut egui::Ui, st: &mut ImportState) -> 
     });
     ui.checkbox(
         &mut st.slice,
-        "Découper en cellules (une frame par cellule)",
+        t("Découper en cellules (une frame par cellule)"),
     );
     if st.slice {
         ui.horizontal(|ui| {
-            ui.label("Cellule");
+            ui.label(t("Cellule"));
             ui.add(egui::DragValue::new(&mut st.cell_w).range(1..=4096));
             ui.label("×");
             ui.add(egui::DragValue::new(&mut st.cell_h).range(1..=4096));
@@ -1026,16 +1041,16 @@ fn import_body(app: &mut EditorApp, ui: &mut egui::Ui, st: &mut ImportState) -> 
         free,
         egui::Checkbox::new(
             &mut st.rebuild,
-            "Calculer une nouvelle palette depuis l'image",
+            t("Calculer une nouvelle palette depuis l'image"),
         ),
     );
-    ui.label(RichText::new("L'image est ajoutée comme nouveau sprite. Elle peut être non conforme : elle sera signalée et ne pourra pas être exportée nativement avant correction.").weak());
+    ui.label(RichText::new(t("L'image est ajoutée comme nouveau sprite. Elle peut être non conforme : elle sera signalée et ne pourra pas être exportée nativement avant correction.")).weak());
     if let Some(r) = &st.result {
         ui.label(r.as_str());
     }
     let mut close = false;
     ui.horizontal(|ui| {
-        if ui.button("Importer").clicked() {
+        if ui.button(t("Importer")).clicked() {
             match do_import(app, st) {
                 Ok(msg) => {
                     app.notify(msg);
@@ -1044,7 +1059,7 @@ fn import_body(app: &mut EditorApp, ui: &mut egui::Ui, st: &mut ImportState) -> 
                 Err(e) => st.result = Some(e),
             }
         }
-        if ui.button("Annuler").clicked() {
+        if ui.button(t("Annuler")).clicked() {
             close = true;
         }
     });
@@ -1052,8 +1067,8 @@ fn import_body(app: &mut EditorApp, ui: &mut egui::Ui, st: &mut ImportState) -> 
 }
 
 fn do_import(app: &mut EditorApp, st: &ImportState) -> Result<String, String> {
-    let mode = app.doc.mode().ok_or("mode inconnu")?;
-    let bytes = std::fs::read(&st.path).map_err(|e| format!("lecture de {} : {e}", st.path))?;
+    let mode = app.doc.mode().ok_or(t("mode inconnu"))?;
+    let bytes = std::fs::read(&st.path).map_err(|e| tr!("lecture de {} : {e}", st.path))?;
     let pal_idx = app.doc.sprite().map_or(0, |s| s.palette);
     let current = app
         .doc
@@ -1061,7 +1076,7 @@ fn do_import(app: &mut EditorApp, st: &ImportState) -> Result<String, String> {
         .palettes
         .get(pal_idx)
         .cloned()
-        .ok_or("palette absente")?;
+        .ok_or(t("palette absente"))?;
     let opts = ImportOptions {
         cell: st.slice.then_some(Size::new(st.cell_w, st.cell_h)),
         palette: if st.rebuild {
@@ -1072,7 +1087,7 @@ fn do_import(app: &mut EditorApp, st: &ImportState) -> Result<String, String> {
         ..ImportOptions::default()
     };
     let r = import_png(&bytes, mode, &current, None, &opts).map_err(|e| e.to_string())?;
-    let first = r.frames.first().ok_or("aucune frame")?;
+    let first = r.frames.first().ok_or(t("aucune frame"))?;
     let name = PathBuf::from(&st.path)
         .file_stem()
         .and_then(|s| s.to_str())
@@ -1083,7 +1098,7 @@ fn do_import(app: &mut EditorApp, st: &ImportState) -> Result<String, String> {
     let mut p = app.doc.project.clone();
     sprite.palette = if st.rebuild {
         p.palettes.push(sprite_core::Palette::new(
-            format!("Import {}", p.palettes.len() + 1),
+            tr!("Import {}", p.palettes.len() + 1),
             r.palette.entries.clone(),
         ));
         p.palettes.len() - 1
@@ -1107,7 +1122,7 @@ fn do_import(app: &mut EditorApp, st: &ImportState) -> Result<String, String> {
     app.doc.cursor.frame = 0;
     app.doc.clamp_cursor();
     let errors = app.doc.report().error_count();
-    Ok(format!(
+    Ok(tr!(
         "{} frame(s) importée(s). {} {} erreur(s) de conformité.",
         r.frames.len(),
         r.notes.join(" ; "),
@@ -1155,17 +1170,19 @@ fn palette_entry_body(
         .color_context()
         .and_then(|c| c.codes.get(index).or(c.base.get(index)).copied())
         .unwrap_or(HwColor(0));
-    ui.label(format!("Index {index} : {}", physical.describe(current)));
+    ui.label(tr!("Index {index} : {}", physical.describe(current)));
     if half_brite && index < 32 {
-        ui.label(format!(
+        ui.label(tr!(
             "Extra Half-Brite : l'entrée {} (demi-teinte) suit automatiquement.",
             index + 32
         ));
     }
     if per_sprite {
-        ui.label("Registre propre au sprite : la couleur ne concerne que le sprite courant.");
+        ui.label(t(
+            "Registre propre au sprite : la couleur ne concerne que le sprite courant.",
+        ));
     } else {
-        ui.label(format!(
+        ui.label(tr!(
             "Palette partagée par {shared} sprite(s) : tous seront affectés."
         ));
     }
@@ -1231,7 +1248,7 @@ fn palette_entry_body(
                 }
             }
             if let Err(e) = app.doc.execute(Edit::Batch {
-                label: format!("entrée de palette {index}"),
+                label: tr!("entrée de palette {index}"),
                 edits,
             }) {
                 app.notify(e);
@@ -1256,7 +1273,7 @@ fn palette_entry_body(
     ui.horizontal(|ui| {
         if per_sprite
             && ui
-                .button("Utiliser la valeur de la palette partagée")
+                .button(t("Utiliser la valeur de la palette partagée"))
                 .clicked()
         {
             let r = app.doc.cursor.sprite;
@@ -1267,7 +1284,7 @@ fn palette_entry_body(
                 }
             }
         }
-        if ui.button("Fermer").clicked() {
+        if ui.button(t("Fermer")).clicked() {
             close = true;
         }
     });
@@ -1301,7 +1318,7 @@ fn physical_color_grid(
         let end = (start + PALETTE_PAGE).min(list.len());
         let digits = format!("{:X}", physical.len().saturating_sub(1)).len();
         ui.horizontal(|ui| {
-            ui.label("Page :");
+            ui.label(t("Page :"));
             if ui.add_enabled(*p > 0, egui::Button::new("◀")).clicked() {
                 *p -= 1;
             }
@@ -1312,7 +1329,7 @@ fn physical_color_grid(
             {
                 *p += 1;
             }
-            ui.label(format!(
+            ui.label(tr!(
                 "{} / {pages} (codes ${:0digits$X} à ${:0digits$X})",
                 *p + 1,
                 list[start].0.0,
@@ -1320,7 +1337,7 @@ fn physical_color_grid(
             ));
         });
         ui.horizontal(|ui| {
-            ui.label("Couleur la plus proche de :");
+            ui.label(t("Couleur la plus proche de :"));
             if let Some(code) = nearest_color_picker(ui, physical, current) {
                 if let Some(i) = position(code) {
                     *page = Some(i / PALETTE_PAGE);
@@ -1368,7 +1385,7 @@ fn mode_info(app: &EditorApp, ui: &mut egui::Ui) {
     let Some((m, mode)) =
         sprite_hardware::find_mode(&app.doc.project.machine, &app.doc.project.mode)
     else {
-        ui.label("Mode inconnu.");
+        ui.label(t("Mode inconnu."));
         return;
     };
     egui::Grid::new("infos-mode").striped(true).show(ui, |ui| {
@@ -1377,89 +1394,89 @@ fn mode_info(app: &EditorApp, ui: &mut egui::Ui) {
             ui.label(v);
             ui.end_row();
         };
-        row("Machine", format!("{} ({})", m.name, m.models.join(", ")));
-        row("Mode", format!("{} [{}]", mode.name, mode.id));
-        row("Type", format!("sprite {}", mode.kind.label()));
+        row(t("Machine"), format!("{} ({})", t(m.name), m.models.join(", ")));
+        row(t("Mode"), format!("{} [{}]", t(mode.name), mode.id));
+        row(t("Type"), tr!("sprite {}", mode.kind.label()));
         row(
-            "Écran",
+            t("Écran"),
             mode.screen
-                .map_or_else(|| "libre".into(), |s| format!("{}×{}", s.width, s.height)),
+                .map_or_else(|| t("libre").into(), |s| format!("{}×{}", s.width, s.height)),
         );
         row(
-            "Ratio de pixel",
+            t("Ratio de pixel"),
             format!("{}:{}", mode.pixel_aspect.x, mode.pixel_aspect.y),
         );
         row(
-            "Couleurs",
+            t("Couleurs"),
             match mode.color {
                 ColorModel::Indexed {
                     physical,
                     max_entries,
                     ..
-                } => format!("{max_entries} simultanées parmi {}", physical.len()),
+                } => tr!("{max_entries} simultanées parmi {}", physical.len()),
                 ColorModel::Direct {
                     r_bits,
                     g_bits,
                     b_bits,
                     alpha,
-                } => format!(
+                } => tr!(
                     "directes {r_bits}-{g_bits}-{b_bits}{}",
-                    if alpha { " + alpha" } else { "" }
+                    if alpha { t(" + alpha") } else { "" }
                 ),
             },
         );
         row(
-            "Transparence",
+            t("Transparence"),
             match mode.transparency {
-                sprite_core::Transparency::None => "aucune".into(),
-                sprite_core::Transparency::Index(i) => format!("index logique {i}"),
-                sprite_core::Transparency::Mask => "masque 1 bit (optionnel)".into(),
-                sprite_core::Transparency::Alpha => "alpha 8 bits".into(),
+                sprite_core::Transparency::None => t("aucune").into(),
+                sprite_core::Transparency::Index(i) => tr!("index logique {i}"),
+                sprite_core::Transparency::Mask => t("masque 1 bit (optionnel)").into(),
+                sprite_core::Transparency::Alpha => t("alpha 8 bits").into(),
             },
         );
-        row("Taille des sprites", mode.size_rule.describe());
+        row(t("Taille des sprites"), mode.size_rule.describe());
         row(
-            "Contraintes",
+            t("Contraintes"),
             mode.constraints
                 .iter()
                 .map(|c| match c {
                     Constraint::ColorsPerBlock { block, max } => {
-                        format!("{max} couleurs par bloc {}×{}", block.width, block.height)
+                        tr!("{max} couleurs par bloc {}×{}", block.width, block.height)
                     }
                     Constraint::SpectrumAttributes => {
-                        "attributs 8×8 (encre, papier, BRIGHT commun)".into()
+                        t("attributs 8×8 (encre, papier, BRIGHT commun)").into()
                     }
                     Constraint::YjkGroups => {
-                        "groupes YJK de 4×1 (chrominance commune, masque par groupe)".into()
+                        t("groupes YJK de 4×1 (chrominance commune, masque par groupe)").into()
                     }
                     Constraint::Shr640Columns => {
-                        "mode 640 : colonne 4n → entrées 8–11, 4n+1 → 12–15, 4n+2 → 0–3, 4n+3 → 4–7".into()
+                        t("mode 640 : colonne 4n → entrées 8–11, 4n+1 → 12–15, 4n+2 → 0–3, 4n+3 → 4–7").into()
                     }
                     Constraint::FillMode => {
-                        "remplissage : l'index 0 répète la couleur du point de gauche ; le premier point de chaque suite a une couleur".into()
+                        t("remplissage : l'index 0 répète la couleur du point de gauche ; le premier point de chaque suite a une couleur").into()
                     }
-                    Constraint::LinePalette { bank } => format!(
+                    Constraint::LinePalette { bank } => tr!(
                         "une palette de {bank} couleurs par ligne (SCB), dans le sprite comme à l'écran"
                     ),
                     Constraint::YjkPalette => {
-                        "16 couleurs de palette (masque au pixel près) ou YJK à luminance paire (chrominance commune par groupe de 4×1, groupe opaque)".into()
+                        t("16 couleurs de palette (masque au pixel près) ou YJK à luminance paire (chrominance commune par groupe de 4×1, groupe opaque)").into()
                     }
-                    Constraint::UniformBlockMask { block } => format!(
+                    Constraint::UniformBlockMask { block } => tr!(
                         "masque par bloc {}×{} (entièrement opaque ou transparent)",
                         block.width, block.height
                     ),
-                    Constraint::BrightHalves { block } => format!(
+                    Constraint::BrightHalves { block } => tr!(
                         "attributs {}×{} (2 couleurs de la même moitié de la CLUT)",
                         block.width, block.height
                     ),
                     Constraint::ColorsPerSpriteLine { max } => {
-                        format!("{max} couleur(s) par ligne de sprite")
+                        tr!("{max} couleur(s) par ligne de sprite")
                     }
                     Constraint::AppleHgrGroups => {
-                        "un groupe de couleurs (violet/vert ou bleu/orange) par octet de 7 points"
+                        t("un groupe de couleurs (violet/vert ou bleu/orange) par octet de 7 points")
                             .to_owned()
                     }
-                    Constraint::HoldAndModify(ham) => format!(
+                    Constraint::HoldAndModify(ham) => tr!(
                         "{} : {} registres de base ; sinon une seule composante changée par rapport au pixel de gauche",
                         ham.label(),
                         ham.base_entries()
@@ -1469,7 +1486,7 @@ fn mode_info(app: &EditorApp, ui: &mut egui::Ui) {
                 .join(", "),
         );
         row(
-            "Limites matérielles",
+            t("Limites matérielles"),
             mode.limits.map_or_else(
                 || "—".into(),
                 |l| {
@@ -1477,21 +1494,21 @@ fn mode_info(app: &EditorApp, ui: &mut egui::Ui) {
                         "{}{} — {}",
                         l.count_label(),
                         l.max_per_line
-                            .map_or_else(String::new, |n| format!(", {n} par ligne")),
-                        l.notes
+                            .map_or_else(String::new, |n| tr!(", {n} par ligne")),
+                        t(l.notes)
                     )
                 },
             ),
         );
-        row("Statut", mode.support.label().into());
-        row("Références", mode.references.join(", "));
+        row(t("Statut"), mode.support.label().into());
+        row(t("Références"), mode.references.join(", "));
     });
-    ui.label(RichText::new(mode.notes).weak());
+    ui.label(RichText::new(t(mode.notes)).weak());
     if !m.planned.is_empty() {
         ui.separator();
-        ui.label("Modes prévus pour cette machine :");
+        ui.label(t("Modes prévus pour cette machine :"));
         for p in m.planned {
-            ui.label(format!("• {} — {}", p.name, p.remark));
+            ui.label(format!("• {} — {}", t(p.name), t(p.remark)));
         }
     }
 }

@@ -6,6 +6,7 @@
 
 use crate::model::*;
 use sprite_core::{Size, Transparency};
+use sprite_i18n::ts;
 
 const MAX: Size = Size::new(4096, 4096);
 
@@ -19,7 +20,7 @@ const DEFAULT_INDEXED: &[u32] = &[
 pub const MODES: &[ModeProfile] = &[
     ModeProfile {
         id: "rgba32",
-        name: "RGBA 32 bits (alpha 8 bits)",
+        name: ts!("RGBA 32 bits (alpha 8 bits)"),
         kind: SpriteKind::Generic,
         screen: None,
         pixel_aspect: PixelAspect::SQUARE,
@@ -37,12 +38,12 @@ pub const MODES: &[ModeProfile] = &[
         limits: None,
         default_palette: &[],
         support: SupportLevel::NativeExport,
-        notes: "Couleurs 24 bits et alpha gradué. Aucune limite hors ressources.",
+        notes: ts!("Couleurs 24 bits et alpha gradué. Aucune limite hors ressources."),
         references: &["pc-modern"],
     },
     ModeProfile {
         id: "rgb24",
-        name: "RGB 24 bits + masque 1 bit",
+        name: ts!("RGB 24 bits + masque 1 bit"),
         kind: SpriteKind::Generic,
         screen: None,
         pixel_aspect: PixelAspect::SQUARE,
@@ -60,12 +61,12 @@ pub const MODES: &[ModeProfile] = &[
         limits: None,
         default_palette: &[],
         support: SupportLevel::NativeExport,
-        notes: "16,7 millions de couleurs, transparence binaire par masque.",
+        notes: ts!("16,7 millions de couleurs, transparence binaire par masque."),
         references: &["pc-modern"],
     },
     ModeProfile {
         id: "rgb565",
-        name: "RGB 16 bits (5-6-5) + masque",
+        name: ts!("RGB 16 bits (5-6-5) + masque"),
         kind: SpriteKind::Generic,
         screen: None,
         pixel_aspect: PixelAspect::SQUARE,
@@ -83,12 +84,12 @@ pub const MODES: &[ModeProfile] = &[
         limits: None,
         default_palette: &[],
         support: SupportLevel::NativeExport,
-        notes: "65 536 couleurs : chaque composante doit être représentable sur 5/6/5 bits.",
+        notes: ts!("65 536 couleurs : chaque composante doit être représentable sur 5/6/5 bits."),
         references: &["pc-modern"],
     },
     ModeProfile {
         id: "indexed8",
-        name: "Indexé 256 couleurs (palette 24 bits) + masque",
+        name: ts!("Indexé 256 couleurs (palette 24 bits) + masque"),
         kind: SpriteKind::Generic,
         screen: None,
         pixel_aspect: PixelAspect::SQUARE,
@@ -109,7 +110,7 @@ pub const MODES: &[ModeProfile] = &[
         limits: None,
         default_palette: DEFAULT_INDEXED,
         support: SupportLevel::NativeExport,
-        notes: "Jusqu'à 256 entrées choisies parmi 16,7 millions de couleurs.",
+        notes: ts!("Jusqu'à 256 entrées choisies parmi 16,7 millions de couleurs."),
         references: &["pc-modern"],
     },
 ];

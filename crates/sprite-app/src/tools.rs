@@ -6,6 +6,7 @@ use sprite_core::tools::brush::{Brush, BrushShape};
 use sprite_core::tools::fill::Connectivity;
 use sprite_core::tools::shapes;
 use sprite_core::tools::spray::Spray;
+use sprite_i18n::t;
 
 /// Outil actif.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -68,22 +69,22 @@ impl Tool {
     /// Libellé et raccourci.
     pub fn label(self) -> &'static str {
         match self {
-            Tool::Brush => "Pinceau (B)",
-            Tool::Eraser => "Gomme (E)",
-            Tool::Line => "Ligne droite (L)",
-            Tool::Polyline => "Ligne brisée (clic par sommet, double-clic/Entrée pour finir)",
-            Tool::Rect => "Rectangle (R)",
-            Tool::RectFilled => "Rectangle plein",
-            Tool::Ellipse => "Ellipse",
-            Tool::EllipseFilled => "Ellipse pleine",
-            Tool::Circle => "Cercle (C) : centre puis rayon",
-            Tool::Arc => "Arc de cercle : centre puis rayon",
-            Tool::Polygon => "Polygone (P) : clic par sommet, double-clic/Entrée pour fermer",
-            Tool::RegularPolygon => "Polygone régulier : centre puis rayon",
-            Tool::Fill => "Remplissage (F)",
-            Tool::Spray => "Aérographe (A)",
-            Tool::Picker => "Pipette (I)",
-            Tool::Select => "Sélection / déplacement (S)",
+            Tool::Brush => t("Pinceau (B)"),
+            Tool::Eraser => t("Gomme (E)"),
+            Tool::Line => t("Ligne droite (L)"),
+            Tool::Polyline => t("Ligne brisée (clic par sommet, double-clic/Entrée pour finir)"),
+            Tool::Rect => t("Rectangle (R)"),
+            Tool::RectFilled => t("Rectangle plein"),
+            Tool::Ellipse => t("Ellipse"),
+            Tool::EllipseFilled => t("Ellipse pleine"),
+            Tool::Circle => t("Cercle (C) : centre puis rayon"),
+            Tool::Arc => t("Arc de cercle : centre puis rayon"),
+            Tool::Polygon => t("Polygone (P) : clic par sommet, double-clic/Entrée pour fermer"),
+            Tool::RegularPolygon => t("Polygone régulier : centre puis rayon"),
+            Tool::Fill => t("Remplissage (F)"),
+            Tool::Spray => t("Aérographe (A)"),
+            Tool::Picker => t("Pipette (I)"),
+            Tool::Select => t("Sélection / déplacement (S)"),
         }
     }
 

@@ -13,6 +13,7 @@ use sprite_core::{
 use sprite_hardware::clash::{resolve_attribute_clash, supports_clash};
 use sprite_hardware::validate::{Location, Report, new_errors, validate_frame, validate_project};
 use sprite_hardware::{ColorContext, ModeProfile, find_mode};
+use sprite_i18n::{t, tr};
 use std::path::PathBuf;
 
 /// Mode d'édition vis-à-vis des contraintes matérielles.
@@ -32,9 +33,9 @@ impl EditMode {
     /// Libellé court pour l'interface.
     pub fn label(self) -> &'static str {
         match self {
-            EditMode::Strict => "Mode strict",
-            EditMode::Assisted => "Mode assisté",
-            EditMode::Clash => "Mode attributs (color clash)",
+            EditMode::Strict => t("Mode strict"),
+            EditMode::Assisted => t("Mode assisté"),
+            EditMode::Clash => t("Mode attributs (color clash)"),
         }
     }
 }
@@ -196,7 +197,7 @@ impl Document {
         let r = match self.history.undo(&mut self.project) {
             Ok(label) => label,
             // Incohérence historique/projet : on la signale plutôt que de l'ignorer.
-            Err(e) => Some(format!("échec de l'annulation : {e}")),
+            Err(e) => Some(tr!("échec de l'annulation : {e}")),
         };
         self.touched();
         self.clamp_cursor();
@@ -208,7 +209,7 @@ impl Document {
         self.cancel_stroke();
         let r = match self.history.redo(&mut self.project) {
             Ok(label) => label,
-            Err(e) => Some(format!("échec du rétablissement : {e}")),
+            Err(e) => Some(tr!("échec du rétablissement : {e}")),
         };
         self.touched();
         self.clamp_cursor();
@@ -389,7 +390,7 @@ impl Document {
             || self.project.name.clone(),
             |n| n.to_string_lossy().into_owned(),
         );
-        format!(
+        tr!(
             "{}{} — Éditeur de sprites rétro",
             if self.history.is_dirty() { "• " } else { "" },
             name

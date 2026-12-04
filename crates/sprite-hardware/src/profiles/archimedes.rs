@@ -21,6 +21,7 @@
 
 use crate::model::*;
 use sprite_core::{Rgba8, Size, Transparency};
+use sprite_i18n::ts;
 
 /// Couleur (R, V, B sur 4 bits) affichée par l'octet `p` en mode 256
 /// couleurs avec la palette par défaut de RISC OS.
@@ -35,7 +36,7 @@ const fn mode13_colour(p: u32) -> PaletteColor {
     let (r, g, b) = mode13_rgb4(p);
     PaletteColor {
         code: p,
-        name: "couleur 256 (palette par défaut)",
+        name: ts!("couleur 256 (palette par défaut)"),
         rgb: Rgba8::rgb((r * 17) as u8, (g * 17) as u8, (b * 17) as u8),
     }
 }
@@ -105,7 +106,9 @@ const fn mode16(
         limits: None,
         default_palette: &DEFAULT16,
         support: SupportLevel::NativeExport,
-        notes: "4 bits par pixel, quartet faible = pixel de gauche (largeur paire) ; palette de 16 couleurs parmi 4096 réglée par VDU 19.",
+        notes: ts!(
+            "4 bits par pixel, quartet faible = pixel de gauche (largeur paire) ; palette de 16 couleurs parmi 4096 réglée par VDU 19."
+        ),
         references: &["archimedes-vidc"],
     }
 }
@@ -114,19 +117,19 @@ const fn mode16(
 pub const MODES: &[ModeProfile] = &[
     mode16(
         "sw-mode9",
-        "Logiciel, mode 9 (320×256, 16 couleurs parmi 4096)",
+        ts!("Logiciel, mode 9 (320×256, 16 couleurs parmi 4096)"),
         Size::new(320, 256),
         PixelAspect::SQUARE,
     ),
     mode16(
         "sw-mode12",
-        "Logiciel, mode 12 (640×256, 16 couleurs parmi 4096)",
+        ts!("Logiciel, mode 12 (640×256, 16 couleurs parmi 4096)"),
         Size::new(640, 256),
         PixelAspect::TALL,
     ),
     ModeProfile {
         id: "sw-mode13",
-        name: "Logiciel, mode 13 (320×256, 256 couleurs, palette par défaut)",
+        name: ts!("Logiciel, mode 13 (320×256, 256 couleurs, palette par défaut)"),
         kind: SpriteKind::Software,
         screen: Some(Size::new(320, 256)),
         pixel_aspect: PixelAspect::SQUARE,
@@ -145,7 +148,9 @@ pub const MODES: &[ModeProfile] = &[
         limits: None,
         default_palette: &IDENTITY256,
         support: SupportLevel::NativeExport,
-        notes: "Un octet par pixel ; palette fixe par défaut de RISC OS (les 16 registres « teinte » ne sont pas modifiés).",
+        notes: ts!(
+            "Un octet par pixel ; palette fixe par défaut de RISC OS (les 16 registres « teinte » ne sont pas modifiés)."
+        ),
         references: &["archimedes-vidc"],
     },
 ];

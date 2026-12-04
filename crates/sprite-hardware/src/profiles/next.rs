@@ -17,6 +17,7 @@
 
 use crate::model::*;
 use sprite_core::{Size, Transparency};
+use sprite_i18n::ts;
 
 /// Code 9 bits (`r << 6 | g << 3 | b`) de l'entrée `i` de la palette par
 /// défaut (identité RGB332, 3ᵉ bit bleu = B1 OU B0).
@@ -72,14 +73,16 @@ const LIMITS: HardwareLimits = HardwareLimits {
     max_per_line: Some(100),
     uniform_size: true,
     or_combine: false,
-    notes: "128 sprites ; au moins 100 sprites non agrandis par ligne (budget de cycles, davantage selon la synchronisation vidéo) ; le sprite 127 est devant par défaut.",
+    notes: ts!(
+        "128 sprites ; au moins 100 sprites non agrandis par ligne (budget de cycles, davantage selon la synchronisation vidéo) ; le sprite 127 est devant par défaut."
+    ),
 };
 
 /// Modes du Spectrum Next.
 pub const MODES: &[ModeProfile] = &[
     ModeProfile {
         id: "hw-sprite-8bit",
-        name: "Sprite matériel 16×16, 256 couleurs parmi 512",
+        name: ts!("Sprite matériel 16×16, 256 couleurs parmi 512"),
         kind: SpriteKind::Hardware,
         screen: Some(Size::new(256, 192)),
         pixel_aspect: PixelAspect::SQUARE,
@@ -96,12 +99,14 @@ pub const MODES: &[ModeProfile] = &[
         limits: Some(LIMITS),
         default_palette: &DEFAULT_8BIT,
         support: SupportLevel::NativeExport,
-        notes: "Un octet par pixel ; index transparent $E3 (registre $4B par défaut). Palette par défaut : identité RGB332.",
+        notes: ts!(
+            "Un octet par pixel ; index transparent $E3 (registre $4B par défaut). Palette par défaut : identité RGB332."
+        ),
         references: &["next-sprites"],
     },
     ModeProfile {
         id: "hw-sprite-4bit",
-        name: "Sprite matériel 16×16, 16 couleurs parmi 512",
+        name: ts!("Sprite matériel 16×16, 16 couleurs parmi 512"),
         kind: SpriteKind::Hardware,
         screen: Some(Size::new(256, 192)),
         pixel_aspect: PixelAspect::SQUARE,
@@ -118,7 +123,9 @@ pub const MODES: &[ModeProfile] = &[
         limits: Some(LIMITS),
         default_palette: &DEFAULT_4BIT,
         support: SupportLevel::NativeExport,
-        notes: "Deux pixels par octet (quartet fort à gauche) ; quartet transparent 3 (quartet bas de $4B = $E3). Les 16 couleurs occupent une tranche de 16 entrées de la palette des sprites (offset choisi au placement).",
+        notes: ts!(
+            "Deux pixels par octet (quartet fort à gauche) ; quartet transparent 3 (quartet bas de $4B = $E3). Les 16 couleurs occupent une tranche de 16 entrées de la palette des sprites (offset choisi au placement)."
+        ),
         references: &["next-sprites"],
     },
 ];

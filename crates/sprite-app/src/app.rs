@@ -13,6 +13,7 @@ use sprite_core::{Ink, Point, Project, Rect, Rgba8};
 use sprite_formats::{load_project, save_project};
 use sprite_hardware::find_mode;
 use sprite_hardware::model::{default_fill, default_palette};
+use sprite_i18n::{t, tr};
 use sprite_render::OnionSkin;
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -186,7 +187,7 @@ impl EditorApp {
             canvas: CanvasState::default(),
             player: Player::new(Default::default(), Default::default()),
             clipboard: None,
-            status: "Bienvenue : Fichier > Nouveau pour choisir une machine cible.".into(),
+            status: t("Bienvenue : Fichier > Nouveau pour choisir une machine cible.").into(),
             dialog: None,
             thumbs: HashMap::new(),
             selected_diag: None,
@@ -261,12 +262,12 @@ impl EditorApp {
             StrokeOutcome::Unchanged => {}
             StrokeOutcome::Committed(None) => {}
             StrokeOutcome::Committed(Some(w)) => {
-                self.notify(format!(
+                self.notify(tr!(
                     "⚠ Non conforme (mode assisté) : {w}. Voir Diagnostics > Réparer."
                 ));
             }
             StrokeOutcome::Rejected(r) => {
-                self.notify(format!("⛔ Refusé (mode strict) : {r}"));
+                self.notify(tr!("⛔ Refusé (mode strict) : {r}"));
             }
         }
     }
@@ -275,19 +276,20 @@ impl EditorApp {
     pub fn open_path(&mut self, path: PathBuf) {
         match load_project(&path) {
             Ok(p) => {
-                let msg = format!("Projet ouvert : {}", path.display());
+                let msg = tr!("Projet ouvert : {}", path.display());
                 self.set_document(Document::new(p, Some(path)));
                 if self.doc.mode().is_none() {
-                    self.notify(format!(
+                    self.notify(tr!(
                         "Projet ouvert mais machine/mode inconnus ({}/{}) : édition limitée.",
-                        self.doc.project.machine, self.doc.project.mode
+                        self.doc.project.machine,
+                        self.doc.project.mode
                     ));
                 } else {
                     self.notify(msg);
                 }
             }
             Err(e) => {
-                self.dialog = Some(Dialog::Message(format!(
+                self.dialog = Some(Dialog::Message(tr!(
                     "Impossible d'ouvrir {} :\n{e}",
                     path.display()
                 )));
@@ -301,7 +303,7 @@ impl EditorApp {
             (Some(p), false) => Some(p.clone()),
             _ => rfd::FileDialog::new()
                 .add_filter(
-                    "Projet de sprites",
+                    t("Projet de sprites"),
                     &[sprite_formats::project_file::EXTENSION],
                 )
                 .set_file_name(format!(
@@ -318,12 +320,10 @@ impl EditorApp {
         match save_project(&path, &self.doc.project) {
             Ok(()) => {
                 self.doc.history.mark_saved();
-                self.notify(format!("Enregistré : {}", path.display()));
+                self.notify(tr!("Enregistré : {}", path.display()));
                 self.doc.path = Some(path);
             }
-            Err(e) => {
-                self.dialog = Some(Dialog::Message(format!("Échec de l'enregistrement :\n{e}")))
-            }
+            Err(e) => self.dialog = Some(Dialog::Message(tr!("Échec de l'enregistrement :\n{e}"))),
         }
     }
 
@@ -343,7 +343,7 @@ impl EditorApp {
             PendingAction::Open => {
                 if let Some(p) = rfd::FileDialog::new()
                     .add_filter(
-                        "Projet de sprites",
+                        t("Projet de sprites"),
                         &[sprite_formats::project_file::EXTENSION, "json"],
                     )
                     .pick_file()
@@ -456,7 +456,7 @@ impl EditorApp {
         let msg = self
             .doc
             .undo()
-            .map_or_else(|| "Rien à annuler".into(), |l| format!("Annulé : {l}"));
+            .map_or_else(|| t("Rien à annuler").into(), |l| tr!("Annulé : {l}"));
         self.notify(msg);
     }
 
@@ -465,14 +465,14 @@ impl EditorApp {
         let msg = self
             .doc
             .redo()
-            .map_or_else(|| "Rien à rétablir".into(), |l| format!("Rétabli : {l}"));
+            .map_or_else(|| t("Rien à rétablir").into(), |l| tr!("Rétabli : {l}"));
         self.notify(msg);
     }
 
     /// Copie (ou coupe) la sélection.
     pub fn copy(&mut self, cut: bool) {
         let Some(sel) = self.canvas.selection else {
-            self.notify("Aucune sélection (outil Sélection, S).");
+            self.notify(t("Aucune sélection (outil Sélection, S)."));
             return;
         };
         let Some(mode) = self.doc.mode() else { return };
@@ -489,16 +489,16 @@ impl EditorApp {
             self.report_outcome(o);
         }
         self.notify(if cut {
-            "Sélection coupée"
+            t("Sélection coupée")
         } else {
-            "Sélection copiée"
+            t("Sélection copiée")
         });
     }
 
     /// Colle le presse-papiers (au coin de la sélection, sinon en (0, 0)).
     pub fn paste(&mut self) {
         let Some(clip) = self.clipboard.clone() else {
-            self.notify("Presse-papiers vide");
+            self.notify(t("Presse-papiers vide"));
             return;
         };
         let Some(mode) = self.doc.mode() else { return };
@@ -565,29 +565,29 @@ impl EditorApp {
 
     fn menus(&mut self, ui: &mut egui::Ui) {
         egui::MenuBar::new().ui(ui, |ui| {
-            ui.menu_button("Fichier", |ui| {
-                if ui.button("Nouveau…  (Ctrl+N)").clicked() {
+            ui.menu_button(t("Fichier"), |ui| {
+                if ui.button(t("Nouveau…  (Ctrl+N)")).clicked() {
                     self.request(PendingAction::New);
                     ui.close();
                 }
-                if ui.button("Ouvrir…  (Ctrl+O)").clicked() {
+                if ui.button(t("Ouvrir…  (Ctrl+O)")).clicked() {
                     self.request(PendingAction::Open);
                     ui.close();
                 }
-                if ui.button("Enregistrer  (Ctrl+S)").clicked() {
+                if ui.button(t("Enregistrer  (Ctrl+S)")).clicked() {
                     self.save(false);
                     ui.close();
                 }
-                if ui.button("Enregistrer sous…  (Ctrl+Maj+S)").clicked() {
+                if ui.button(t("Enregistrer sous…  (Ctrl+Maj+S)")).clicked() {
                     self.save(true);
                     ui.close();
                 }
                 ui.separator();
-                if ui.button("Importer un PNG…").clicked() {
+                if ui.button(t("Importer un PNG…")).clicked() {
                     self.dialog = Some(Dialog::import(self));
                     ui.close();
                 }
-                if ui.button("Exporter…").clicked() {
+                if ui.button(t("Exporter…")).clicked() {
                     self.dialog = Some(Dialog::export(self));
                     ui.close();
                 }
@@ -597,34 +597,34 @@ impl EditorApp {
                     ui.close();
                 }
                 ui.separator();
-                if ui.button("Quitter").clicked() {
+                if ui.button(t("Quitter")).clicked() {
                     self.request(PendingAction::Quit);
                     ui.close();
                 }
             });
-            ui.menu_button("Édition", |ui| {
-                if ui.button("Annuler  (Ctrl+Z)").clicked() {
+            ui.menu_button(t("Édition"), |ui| {
+                if ui.button(t("Annuler  (Ctrl+Z)")).clicked() {
                     self.undo();
                     ui.close();
                 }
-                if ui.button("Rétablir  (Ctrl+Y)").clicked() {
+                if ui.button(t("Rétablir  (Ctrl+Y)")).clicked() {
                     self.redo();
                     ui.close();
                 }
                 ui.separator();
-                if ui.button("Copier  (Ctrl+C)").clicked() {
+                if ui.button(t("Copier  (Ctrl+C)")).clicked() {
                     self.copy(false);
                     ui.close();
                 }
-                if ui.button("Couper  (Ctrl+X)").clicked() {
+                if ui.button(t("Couper  (Ctrl+X)")).clicked() {
                     self.copy(true);
                     ui.close();
                 }
-                if ui.button("Coller  (Ctrl+V)").clicked() {
+                if ui.button(t("Coller  (Ctrl+V)")).clicked() {
                     self.paste();
                     ui.close();
                 }
-                if ui.button("Effacer la sélection  (Suppr)").clicked() {
+                if ui.button(t("Effacer la sélection  (Suppr)")).clicked() {
                     self.clear_selection();
                     ui.close();
                 }
@@ -632,75 +632,75 @@ impl EditorApp {
                 ui.radio_value(
                     &mut self.edit_mode,
                     EditMode::Strict,
-                    "Mode strict (refuse les opérations non conformes)",
+                    t("Mode strict (refuse les opérations non conformes)"),
                 );
                 ui.radio_value(
                     &mut self.edit_mode,
                     EditMode::Assisted,
-                    "Mode assisté (avertit et propose une réparation)",
+                    t("Mode assisté (avertit et propose une réparation)"),
                 );
                 let clash = self.doc.supports_clash();
                 ui.add_enabled_ui(clash, |ui| {
                     ui.radio_value(
                         &mut self.edit_mode,
                         EditMode::Clash,
-                        "Mode attributs (la couleur peinte devient l'encre du bloc 8×8)",
+                        t("Mode attributs (la couleur peinte devient l'encre du bloc 8×8)"),
                     );
                 });
             });
-            ui.menu_button("Image", |ui| crate::dialogs::image_menu(self, ui));
-            ui.menu_button("Affichage", |ui| {
-                ui.checkbox(&mut self.view.show_grid, "Grille  (G)");
-                ui.checkbox(&mut self.view.checker, "Fond en damier");
+            ui.menu_button(t("Image"), |ui| crate::dialogs::image_menu(self, ui));
+            ui.menu_button(t("Affichage"), |ui| {
+                ui.checkbox(&mut self.view.show_grid, t("Grille  (G)"));
+                ui.checkbox(&mut self.view.checker, t("Fond en damier"));
                 ui.checkbox(
                     &mut self.view.block_overlay,
-                    "Damier des blocs d'attributs  (K)",
+                    t("Damier des blocs d'attributs  (K)"),
                 );
-                ui.checkbox(&mut self.view.onion_enabled, "Table lumineuse  (O)");
+                ui.checkbox(&mut self.view.onion_enabled, t("Table lumineuse  (O)"));
                 ui.checkbox(
                     &mut self.view.show_clash,
-                    "Encadrer les blocs non conformes",
+                    t("Encadrer les blocs non conformes"),
                 );
                 ui.checkbox(
                     &mut self.view.apply_aspect,
-                    "Respecter le ratio des pixels du mode",
+                    t("Respecter le ratio des pixels du mode"),
                 );
                 ui.separator();
-                if ui.button("Zoom +  (+)").clicked() {
+                if ui.button(t("Zoom +  (+)")).clicked() {
                     self.view.zoom = (self.view.zoom + 1).min(64);
                 }
-                if ui.button("Zoom −  (−)").clicked() {
+                if ui.button(t("Zoom −  (−)")).clicked() {
                     self.view.zoom = self.view.zoom.saturating_sub(1).max(1);
                 }
             });
-            ui.menu_button("Scènes", |ui| {
+            ui.menu_button(t("Scènes"), |ui| {
                 if ui
-                    .button("Scènes et sprites composites…  (Ctrl+E)")
+                    .button(t("Scènes et sprites composites…  (Ctrl+E)"))
                     .clicked()
                 {
                     self.scenes.open = true;
                     ui.close();
                 }
             });
-            ui.menu_button("Machine", |ui| {
+            ui.menu_button(t("Machine"), |ui| {
                 if ui
-                    .button("Convertir vers une autre machine/mode…")
+                    .button(t("Convertir vers une autre machine/mode…"))
                     .clicked()
                 {
                     self.dialog = Some(Dialog::convert(self));
                     ui.close();
                 }
-                if ui.button("Informations sur le mode").clicked() {
+                if ui.button(t("Informations sur le mode")).clicked() {
                     self.dialog = Some(Dialog::ModeInfo);
                     ui.close();
                 }
             });
-            ui.menu_button("Aide", |ui| {
-                if ui.button("Raccourcis clavier").clicked() {
+            ui.menu_button(t("Aide"), |ui| {
+                if ui.button(t("Raccourcis clavier")).clicked() {
                     self.dialog = Some(Dialog::Shortcuts);
                     ui.close();
                 }
-                if ui.button("À propos").clicked() {
+                if ui.button(t("À propos")).clicked() {
                     self.dialog = Some(Dialog::About);
                     ui.close();
                 }
@@ -713,17 +713,17 @@ impl EditorApp {
 pub fn default_project() -> Project {
     let fallback = || {
         Project::new(
-            "Sans titre",
+            t("Sans titre"),
             "pc-modern",
             "rgba32",
-            sprite_core::Palette::new("Palette 1", Vec::new()),
+            sprite_core::Palette::new(t("Palette 1"), Vec::new()),
             sprite_core::Size::new(32, 32),
             0,
         )
     };
     let built = find_mode("pc-modern", "rgba32").map(|(_, mode)| {
         Project::new(
-            "Sans titre",
+            t("Sans titre"),
             "pc-modern",
             "rgba32",
             default_palette(mode),
@@ -801,5 +801,103 @@ impl eframe::App for EditorApp {
 
         self.scene_window(ctx);
         crate::dialogs::show(self, ctx);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::document::EditMode;
+    use crate::tools::Tool;
+    use sprite_i18n::{Lang, t_in};
+
+    /// Quelques textes clés de l'interface dans chaque langue (sans toucher
+    /// à la langue courante, globale au processus).
+    #[test]
+    fn interface_texts_are_translated() {
+        // (texte source, anglais, allemand, espagnol)
+        let expected = [
+            ("Fichier", "File", "Datei", "Archivo"),
+            ("Édition", "Edit", "Bearbeiten", "Edición"),
+            ("Enregistrer", "Save", "Speichern", "Guardar"),
+            ("Annuler", "Cancel", "Abbrechen", "Cancelar"),
+            ("Fermer", "Close", "Schließen", "Cerrar"),
+            (
+                "Annuler / Rétablir",
+                "Undo / Redo",
+                "Rückgängig / Wiederholen",
+                "Deshacer / Rehacer",
+            ),
+            (
+                "Table lumineuse",
+                "Onion skin",
+                "Zwiebelhaut",
+                "Papel cebolla",
+            ),
+            ("Damier", "Checkerboard", "Schachbrett", "Damero"),
+            (
+                "Mode strict",
+                "Strict mode",
+                "Strikter Modus",
+                "Modo estricto",
+            ),
+            (
+                "Mode assisté",
+                "Assisted mode",
+                "Unterstützter Modus",
+                "Modo asistido",
+            ),
+            ("+ Planche", "+ Sheet", "+ Blatt", "+ Hoja"),
+            (
+                "Couleur de palette",
+                "Palette color",
+                "Palettenfarbe",
+                "Color de paleta",
+            ),
+            (
+                "Préférences",
+                "Preferences",
+                "Einstellungen",
+                "Preferencias",
+            ),
+            ("Pinceau (B)", "Brush (B)", "Pinsel (B)", "Pincel (B)"),
+            (
+                "Éditeur de sprites rétro",
+                "Retro sprite editor",
+                "Retro-Sprite-Editor",
+                "Editor de sprites retro",
+            ),
+        ];
+        for (fr, en, de, es) in expected {
+            assert_eq!(t_in(Lang::Fr, fr), fr);
+            assert_eq!(t_in(Lang::En, fr), en);
+            assert_eq!(t_in(Lang::De, fr), de);
+            assert_eq!(t_in(Lang::Es, fr), es);
+        }
+    }
+
+    /// Les libellés des outils et des modes d'édition (textes source tant
+    /// que la langue n'est pas fixée) ont une traduction dans chaque langue :
+    /// le raccourci entre parenthèses est conservé.
+    #[test]
+    fn tool_and_mode_labels_are_translated() {
+        for lang in [Lang::En, Lang::De, Lang::Es] {
+            for tool in Tool::ALL {
+                let fr = tool.label();
+                let tr = t_in(lang, fr);
+                assert!(!tr.is_empty());
+                if let Some(i) = fr.find(" (")
+                    && fr[i..].len() == 4
+                {
+                    assert!(tr.ends_with(&fr[i..]), "{lang:?} : {fr} → {tr}");
+                }
+            }
+            for mode in [EditMode::Strict, EditMode::Assisted, EditMode::Clash] {
+                assert_ne!(t_in(lang, mode.label()), mode.label(), "{lang:?}");
+            }
+            // Outils dont le nom diffère dans les trois langues.
+            for tool in [Tool::Brush, Tool::Eraser, Tool::Fill, Tool::Select] {
+                assert_ne!(t_in(lang, tool.label()), tool.label(), "{lang:?}");
+            }
+        }
     }
 }

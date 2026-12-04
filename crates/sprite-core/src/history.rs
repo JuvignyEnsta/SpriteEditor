@@ -19,6 +19,7 @@ use crate::frame::{Frame, Px};
 use crate::palette::Palette;
 use crate::project::{AnimRef, FrameRef, Project, Sheet, SpriteRef};
 use crate::sprite::Sprite;
+use sprite_i18n::{t, tr, ts};
 use std::collections::VecDeque;
 
 /// Changement d'un pixel (index linéaire, avant, après).
@@ -123,19 +124,19 @@ impl FrameDelta {
                 for c in pixels {
                     let slot = data
                         .get_mut(c.index as usize)
-                        .ok_or_else(|| CoreError::BadReference(format!("pixel {}", c.index)))?;
+                        .ok_or_else(|| CoreError::BadReference(tr!("pixel {}", c.index)))?;
                     *slot = if forward { c.after } else { c.before };
                 }
                 if !mask.is_empty() {
                     let m = frame
                         .mask
                         .as_mut()
-                        .ok_or_else(|| CoreError::Invariant("masque absent".into()))?;
+                        .ok_or_else(|| CoreError::Invariant(t("masque absent").into()))?;
                     let data = m.data_mut();
                     for c in mask {
-                        let slot = data.get_mut(c.index as usize).ok_or_else(|| {
-                            CoreError::BadReference(format!("masque {}", c.index))
-                        })?;
+                        let slot = data
+                            .get_mut(c.index as usize)
+                            .ok_or_else(|| CoreError::BadReference(tr!("masque {}", c.index)))?;
                         *slot = if forward { c.after } else { c.before };
                     }
                 }
@@ -263,21 +264,21 @@ pub enum Edit {
 }
 
 impl Edit {
-    /// Libellé court (français) pour l'interface.
+    /// Libellé court pour l'interface (traduit dans la langue courante).
     pub fn label(&self) -> String {
         match self {
-            Edit::Frame { .. } => "dessin".into(),
-            Edit::InsertFrame { .. } => "insertion de frame".into(),
-            Edit::RemoveFrame { .. } => "suppression de frame".into(),
-            Edit::MoveFrame { .. } => "déplacement de frame".into(),
-            Edit::PaletteEntry { .. } => "couleur de palette".into(),
-            Edit::Palette { .. } => "palette".into(),
-            Edit::Sprite { .. } => "modification du sprite".into(),
-            Edit::InsertSprite { .. } => "ajout de sprite".into(),
-            Edit::RemoveSprite { .. } => "suppression de sprite".into(),
-            Edit::InsertSheet { .. } => "ajout de planche".into(),
-            Edit::RemoveSheet { .. } => "suppression de planche".into(),
-            Edit::Project { .. } => "transformation du projet".into(),
+            Edit::Frame { .. } => t("dessin").into(),
+            Edit::InsertFrame { .. } => t("insertion de frame").into(),
+            Edit::RemoveFrame { .. } => t("suppression de frame").into(),
+            Edit::MoveFrame { .. } => t("déplacement de frame").into(),
+            Edit::PaletteEntry { .. } => t("couleur de palette").into(),
+            Edit::Palette { .. } => t("palette").into(),
+            Edit::Sprite { .. } => t("modification du sprite").into(),
+            Edit::InsertSprite { .. } => t("ajout de sprite").into(),
+            Edit::RemoveSprite { .. } => t("suppression de sprite").into(),
+            Edit::InsertSheet { .. } => t("ajout de planche").into(),
+            Edit::RemoveSheet { .. } => t("suppression de planche").into(),
+            Edit::Project { .. } => t("transformation du projet").into(),
             Edit::Batch { label, .. } => label.clone(),
         }
     }
@@ -310,7 +311,7 @@ impl Edit {
                     .palettes
                     .get_mut(*palette)
                     .and_then(|p| p.entries.get_mut(*index))
-                    .ok_or_else(|| CoreError::BadReference(format!("palette {palette}:{index}")))?;
+                    .ok_or_else(|| CoreError::BadReference(tr!("palette {palette}:{index}")))?;
                 *slot = if forward { *after } else { *before };
                 Ok(())
             }
@@ -322,7 +323,7 @@ impl Edit {
                 let slot = project
                     .palettes
                     .get_mut(*palette)
-                    .ok_or_else(|| CoreError::BadReference(format!("palette {palette}")))?;
+                    .ok_or_else(|| CoreError::BadReference(tr!("palette {palette}")))?;
                 *slot = if forward { after } else { before }.clone();
                 Ok(())
             }
@@ -382,17 +383,17 @@ fn insert_or_remove_frame(
     let a = project.animation_mut(anim)?;
     if insert {
         if index > a.frames.len() {
-            return Err(CoreError::BadReference(format!("insertion frame {index}")));
+            return Err(CoreError::BadReference(tr!("insertion frame {index}")));
         }
         a.frames.insert(index, frame.clone());
     } else {
         if index >= a.frames.len() {
-            return Err(CoreError::BadReference(format!("frame {index}")));
+            return Err(CoreError::BadReference(tr!("frame {index}")));
         }
         if a.frames.len() == 1 {
-            return Err(CoreError::WouldBeEmpty(
-                "une animation garde au moins une frame",
-            ));
+            return Err(CoreError::WouldBeEmpty(ts!(
+                "une animation garde au moins une frame"
+            )));
         }
         a.frames.remove(index);
     }
@@ -409,15 +410,15 @@ fn insert_or_remove_sprite(
     let sh = project
         .sheets
         .get_mut(sheet)
-        .ok_or_else(|| CoreError::BadReference(format!("planche {sheet}")))?;
+        .ok_or_else(|| CoreError::BadReference(tr!("planche {sheet}")))?;
     if insert {
         if index > sh.sprites.len() {
-            return Err(CoreError::BadReference(format!("insertion sprite {index}")));
+            return Err(CoreError::BadReference(tr!("insertion sprite {index}")));
         }
         sh.sprites.insert(index, sprite.clone());
     } else {
         if index >= sh.sprites.len() {
-            return Err(CoreError::BadReference(format!("sprite {index}")));
+            return Err(CoreError::BadReference(tr!("sprite {index}")));
         }
         sh.sprites.remove(index);
     }
@@ -432,19 +433,17 @@ fn insert_or_remove_sheet(
 ) -> Result<(), CoreError> {
     if insert {
         if index > project.sheets.len() {
-            return Err(CoreError::BadReference(format!(
-                "insertion planche {index}"
-            )));
+            return Err(CoreError::BadReference(tr!("insertion planche {index}")));
         }
         project.sheets.insert(index, sheet.clone());
     } else {
         if index >= project.sheets.len() {
-            return Err(CoreError::BadReference(format!("planche {index}")));
+            return Err(CoreError::BadReference(tr!("planche {index}")));
         }
         if project.sheets.len() == 1 {
-            return Err(CoreError::WouldBeEmpty(
-                "un projet garde au moins une planche",
-            ));
+            return Err(CoreError::WouldBeEmpty(ts!(
+                "un projet garde au moins une planche"
+            )));
         }
         project.sheets.remove(index);
     }
