@@ -217,6 +217,89 @@ de départ ajoutée aux registres de base, ne produit aucun diagnostic
 base, l'interface teste \code{ham\_base\_index} et propose d'ajouter la
 couleur de départ (\code{Edit::Palette}).
 
+\subsection{Sélecteur de couleur « roue » (ADR-054)}
+\label{sec:roue-dev}
+
+Pour les palettes physiques \code{PhysicalPalette::Rgb} d'au moins
+\code{WHEEL\_MIN\_COLORS} = 512 couleurs (MSX2, Atari ST/STE, Spectrum
+Next, CPC Plus, Amiga OCS/ECS et AGA, Archimedes, Apple IIGS, PC VGA,
+Falcon, Picocomputer 6502, PC indexé, registres de base HAM, palette de
+SCREEN~10/11), le dialogue \enquote{\texttt{Couleur de palette}} s'ouvre sur
+une roue TSV : anneau de teinte et carré saturation/valeur. Comme pour les
+outils de palette, la logique est séparée de l'interface :
+
+\begin{description}[style=nextline]
+  \item[\fichier{crates/sprite-hardware/src/color\_wheel.rs}]
+    géométrie pure dans un repère normalisé (figure~\ref{fig:roue-dev}) :
+    \code{WheelPoint \{ x, y \}} (centre $(0,0)$, rayon extérieur~1, $y$
+    vers le bas comme à l'écran) ; \code{zone(p) -> WheelZone}
+    (\code{Ring}, \code{Square}, \code{Outside} ; le carré compte
+    \code{SQUARE\_HIT\_MARGIN} de plus pour viser ses bords) ;
+    \code{hue\_at}/\code{hue\_point} (0\,° à droite, sens trigonométrique) ;
+    \code{sv\_at}/\code{sv\_point} (saturation de gauche à droite, valeur
+    de bas en haut, positions ramenées sur le bord) ;
+    \code{apply(hsv, zone, p)} (la zone est celle où le geste a commencé) ;
+    \code{snap(physical, hsv)} et \code{snapped\_rgba} (aimantation par
+    \code{PhysicalPalette::nearest}) ; \code{marker}/\code{marker\_of}
+    (position de la couleur obtenue ; la teinte d'un gris et la saturation
+    du noir, indéfinies, sont reprises de la demande) ;
+    \code{wheel\_supported} et \code{posterized} (aplats tant que chaque
+    composante tient sur \code{POSTERIZE\_MAX\_BITS} = 5~bits).
+  \item[\fichier{crates/sprite-hardware/src/model.rs}]
+    \code{PhysicalPalette::rgb\_bits}, \code{levels(code)} et
+    \code{from\_levels([r, g, b])} : niveaux natifs d'un code (0 à~15 sur
+    l'Amiga), \code{None} pour une palette fixe ou un niveau hors bornes.
+  \item[\fichier{crates/sprite-app/src/color\_wheel.rs}]
+    \code{hsv\_wheel(ui, size, \&mut wanted, marker, paint, posterized)
+    -> WheelInput \{ changed, active \}} dessine un \code{egui::Mesh}
+    (180 segments d'anneau et $32 \times 32$ cases, quatre sommets chacun,
+    $\approx 4\,800$ sommets reconstruits à chaque image visible, sans
+    texture) ; \code{paint} donne la couleur affichée d'une demande, en
+    pratique la couleur aimantée : la roue ne montre que des couleurs
+    disponibles. \code{physical\_wheel(ui, physical, current, size)} ajoute
+    la pastille, le code (\code{PhysicalPalette::describe}) et les curseurs
+    de niveaux, et garde en mémoire temporaire d'egui la demande continue
+    et le code \emph{en attente} : pendant un glissement (\code{active}),
+    rien n'est retourné ; au relâchement, le code est retourné une fois,
+    donc une seule \code{Edit} par geste. \code{view\_toggle} (bascule
+    \code{PickerView::\{Wheel, List\}}, \code{Wheel} par défaut) est
+    mémorisé pour la session.
+\end{description}
+
+\begin{figure}[htbp]
+  \centering
+  \resizebox{\linewidth}{!}{\input{figures/fig-color-wheel.tex}}
+  \caption{Repère normalisé de la roue et flux d'un clic : la position du
+    pointeur devient une couleur TSV demandée, aimantée sur un code
+    physique exact, dont la position donne les marques.}
+  \label{fig:roue-dev}
+\end{figure}
+
+La roue sert aussi dans l'onglet TSV des outils de palette (liée aux
+curseurs \code{hsv}, aimantée par \code{PaletteScope::physical}) et pour la
+case sélectionnée de la palette temporaire (couleurs arrondies par
+\code{snap\_scratch}, aplats selon la profondeur du mode direct). La
+couleur de fond de l'affichage et les encres d'un mode direct ne sont pas
+des couleurs d'une palette physique : elles gardent le nuancier d'egui.
+
+Toute couleur d'une palette RGB est atteignable : la conversion TSV d'une
+couleur 8~bits revient exactement à cette couleur, et
+\code{every\_amiga\_colour\_is\_reachable} vérifie les 4096 couleurs de
+l'Amiga en passant par les positions de l'anneau et du carré, y compris
+arrondies au pixel d'une roue de 200~points. Au-delà de 5~bits par
+composante, un pixel couvre plusieurs niveaux : les curseurs de niveaux
+restent le moyen exact.
+
+\begin{lstlisting}[language=Rust,caption={[Aimantation de la roue]Doctest de
+  \code{color\_wheel::snap} (\fichier{crates/sprite-hardware/src/color\_wheel.rs}).},label={lst:wheel-snap}]
+use sprite_core::HwColor;
+use sprite_core::color::Hsv;
+use sprite_hardware::color_wheel::snap;
+use sprite_hardware::model::PhysicalPalette;
+let amiga = PhysicalPalette::Rgb { r_bits: 4, g_bits: 4, b_bits: 4 };
+assert_eq!(snap(&amiga, Hsv { h: 30.0, s: 1.0, v: 1.0 }), HwColor(0xF80));
+\end{lstlisting}
+
 \subsection{La pile \code{History}}
 
 \begin{itemize}

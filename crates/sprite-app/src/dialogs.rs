@@ -3,6 +3,7 @@
 //! édition de palette, informations et aide.
 
 use crate::app::{EditorApp, PendingAction};
+use crate::color_wheel::{self, PickerView};
 use crate::document::{Document, EditMode, StrokeOutcome};
 use eframe::egui::{self, Color32, RichText, Sense, Stroke, StrokeKind, Vec2};
 use sprite_core::tools::filter::{FilterKind, apply_filter};
@@ -10,6 +11,7 @@ use sprite_core::tools::transform::{self, Anchor};
 use sprite_core::{CoreError, Edit, Frame, FrameRef, HwColor, Project, Rgba8, Size, SpriteRef};
 use sprite_formats::export::{ExportScope, exporters_for, run_export, write_outputs};
 use sprite_formats::import::{ImportOptions, PaletteStrategy, import_png};
+use sprite_hardware::color_wheel::wheel_supported;
 use sprite_hardware::convert::{Conversion, ConversionOptions, convert_project};
 use sprite_hardware::model::{
     ColorModel, Constraint, PaletteRule, PhysicalPalette, default_fill, default_palette,
@@ -1184,9 +1186,21 @@ fn palette_entry_body(
             "Palette partagée par {shared} sprite(s) : tous seront affectés."
         ));
     }
-    let chosen = match physical.enumerate(4096) {
-        Some(list) => physical_color_grid(ui, &physical, &list, current, page),
-        None => nearest_color_picker(ui, &physical, current),
+    // Grandes palettes RGB (512 couleurs et plus : Amiga, Atari STE,
+    // CPC Plus, MSX2…) : roue aimantée par défaut, liste sur demande.
+    let view = if wheel_supported(&physical) {
+        color_wheel::view_toggle(ui)
+    } else {
+        PickerView::List
+    };
+    let chosen = match view {
+        PickerView::Wheel => {
+            color_wheel::physical_wheel(ui, &physical, current, color_wheel::DIALOG_WHEEL_SIZE)
+        }
+        PickerView::List => match physical.enumerate(4096) {
+            Some(list) => physical_color_grid(ui, &physical, &list, current, page),
+            None => nearest_color_picker(ui, &physical, current),
+        },
     };
     if let Some(code) = chosen {
         // Règles du mode (registre propre, demi-teinte qui suit, pixels de
@@ -1524,6 +1538,9 @@ mod tests {
                 )
                 .unwrap();
                 let ctx = egui::Context::default();
+                // Vue « Liste » (la roue est la vue par défaut des palettes
+                // RGB : voir `wheel_is_the_default_and_fits_on_screen`).
+                color_wheel::set_picker_view(&ctx, PickerView::List);
                 let mut app = EditorApp::with_context(&ctx, None);
                 app.set_document(Document::new(project, None));
                 app.dialog = Some(Dialog::PaletteEntry {
@@ -1555,5 +1572,69 @@ mod tests {
             }
         }
         assert!(tested >= 2, "au moins Amiga OCS et Thomson EF9369");
+    }
+
+    /// Palettes RGB d'au moins 512 couleurs (palette logique d'un mode
+    /// indexé, registres de base HAM, palette de SCREEN 10/11) : la roue
+    /// est affichée par défaut (aucune page de liste), et le dialogue tient
+    /// sur un écran de 1024×600 sans modifier le projet.
+    #[test]
+    fn wheel_is_the_default_and_fits_on_screen() {
+        let mut tested = Vec::new();
+        for machine in machines() {
+            for mode in machine.modes {
+                let physical = mode
+                    .base_palette()
+                    .map_or(mode.color.physical(), |(p, _)| p);
+                if (!mode.color.is_indexed() && mode.base_palette().is_none())
+                    || !wheel_supported(&physical)
+                {
+                    continue;
+                }
+                let project = Project::new(
+                    "t",
+                    machine.id,
+                    mode.id,
+                    default_palette(mode),
+                    mode.default_size,
+                    default_fill(mode),
+                )
+                .unwrap();
+                let ctx = egui::Context::default();
+                let mut app = EditorApp::with_context(&ctx, None);
+                app.set_document(Document::new(project, None));
+                app.dialog = Some(Dialog::PaletteEntry {
+                    index: 1,
+                    per_sprite: false,
+                    page: None,
+                });
+                let (w, h) = (1024.0, 600.0);
+                let rect = dialog_rect(&mut app, &ctx, w, h);
+                assert!(
+                    rect.min.y >= 0.0 && rect.max.y <= h && rect.max.x <= w,
+                    "{}/{} : fenêtre {rect:?} hors de l'écran {w}×{h}",
+                    machine.id,
+                    mode.id
+                );
+                assert!(
+                    matches!(app.dialog, Some(Dialog::PaletteEntry { page: None, .. })),
+                    "{}/{} : la liste paginée ne doit pas être affichée",
+                    machine.id,
+                    mode.id
+                );
+                assert_eq!(color_wheel::picker_view(&ctx), PickerView::Wheel);
+                assert!(!app.doc.history.is_dirty(), "{}/{}", machine.id, mode.id);
+                tested.push(machine.id);
+            }
+        }
+        for id in [
+            "amiga-ocs",
+            "atari-ste",
+            "cpc-plus",
+            "msx2",
+            "spectrum-next",
+        ] {
+            assert!(tested.contains(&id), "{id} : {tested:?}");
+        }
     }
 }

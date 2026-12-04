@@ -1,0 +1,158 @@
+% Sélecteur « roue » d'une palette physique RGB (Amiga OCS, 4096 couleurs).
+% Schéma : 24 segments d'anneau et 8 x 8 cases (l'application en dessine
+% 180 et 32 x 32). Couleurs RÉELLES, calculées comme l'application
+% (Hsv::to_rgba puis PhysicalPalette::nearest, 4 bits par composante) :
+%   - anneau : teinte au milieu du segment, saturation = valeur = 1 ;
+%   - carré  : teinte demandée 30°, saturation et valeur au centre de la case ;
+%   - marques : demande (30°, 75 %, 80 %) -> $C83 = (204, 136, 51),
+%     soit (33,3°, 75 %, 80 %) : test color_wheel::tests::manual_figure_vector.
+\begin{tikzpicture}[font=\footnotesize\sffamily,x=1cm,y=1cm]
+  \def\R{2.6}
+  \pgfmathsetmacro{\Ri}{0.8*\R}
+  \pgfmathsetmacro{\Rm}{0.9*\R}
+  \pgfmathsetmacro{\Sh}{0.54*\R}
+  \pgfmathsetmacro{\cs}{2*\Sh/8}
+  % Segment d'anneau #1 (15° chacun), couleur #2 #3 #4.
+  \newcommand{\ringseg}[4]{%
+    \definecolor{cc}{RGB}{#2,#3,#4}%
+    \fill[cc] ({15*#1}:\Ri) arc[start angle={15*#1}, end angle={15*#1+15}, radius=\Ri]
+      -- ({15*#1+15}:\R) arc[start angle={15*#1+15}, end angle={15*#1}, radius=\R] -- cycle;
+  }
+  % Case (#1 = colonne de saturation, #2 = ligne depuis le haut), couleur #3 #4 #5.
+  \newcommand{\svcell}[5]{%
+    \definecolor{cc}{RGB}{#3,#4,#5}%
+    \fill[cc] ({-\Sh+#1*\cs},{\Sh-#2*\cs}) rectangle ++(\cs,-\cs);
+  }
+  % --- anneau de teinte ---
+  \ringseg{0}{255}{34}{0}
+  \ringseg{1}{255}{102}{0}
+  \ringseg{2}{255}{153}{0}
+  \ringseg{3}{255}{221}{0}
+  \ringseg{4}{221}{255}{0}
+  \ringseg{5}{153}{255}{0}
+  \ringseg{6}{102}{255}{0}
+  \ringseg{7}{34}{255}{0}
+  \ringseg{8}{0}{255}{34}
+  \ringseg{9}{0}{255}{102}
+  \ringseg{10}{0}{255}{153}
+  \ringseg{11}{0}{255}{221}
+  \ringseg{12}{0}{221}{255}
+  \ringseg{13}{0}{153}{255}
+  \ringseg{14}{0}{102}{255}
+  \ringseg{15}{0}{34}{255}
+  \ringseg{16}{34}{0}{255}
+  \ringseg{17}{102}{0}{255}
+  \ringseg{18}{153}{0}{255}
+  \ringseg{19}{221}{0}{255}
+  \ringseg{20}{255}{0}{221}
+  \ringseg{21}{255}{0}{153}
+  \ringseg{22}{255}{0}{102}
+  \ringseg{23}{255}{0}{34}
+  \draw[gray] (0,0) circle (\R) (0,0) circle (\Ri);
+  % --- carré saturation/valeur (teinte 30°) ---
+  \svcell{0}{0}{238}{238}{221}
+  \svcell{0}{1}{204}{204}{187}
+  \svcell{0}{2}{170}{170}{170}
+  \svcell{0}{3}{136}{136}{136}
+  \svcell{0}{4}{119}{102}{102}
+  \svcell{0}{5}{85}{85}{68}
+  \svcell{0}{6}{51}{51}{51}
+  \svcell{0}{7}{17}{17}{17}
+  \svcell{1}{0}{238}{221}{187}
+  \svcell{1}{1}{204}{187}{170}
+  \svcell{1}{2}{170}{153}{136}
+  \svcell{1}{3}{136}{136}{119}
+  \svcell{1}{4}{119}{102}{85}
+  \svcell{1}{5}{85}{68}{68}
+  \svcell{1}{6}{51}{51}{34}
+  \svcell{1}{7}{17}{17}{17}
+  \svcell{2}{0}{238}{204}{170}
+  \svcell{2}{1}{204}{170}{136}
+  \svcell{2}{2}{170}{153}{119}
+  \svcell{2}{3}{136}{119}{102}
+  \svcell{2}{4}{119}{102}{85}
+  \svcell{2}{5}{85}{68}{51}
+  \svcell{2}{6}{51}{34}{34}
+  \svcell{2}{7}{17}{17}{17}
+  \svcell{3}{0}{238}{187}{136}
+  \svcell{3}{1}{204}{170}{119}
+  \svcell{3}{2}{170}{136}{102}
+  \svcell{3}{3}{136}{119}{85}
+  \svcell{3}{4}{119}{85}{68}
+  \svcell{3}{5}{85}{68}{51}
+  \svcell{3}{6}{51}{34}{34}
+  \svcell{3}{7}{17}{17}{17}
+  \svcell{4}{0}{238}{170}{102}
+  \svcell{4}{1}{204}{153}{85}
+  \svcell{4}{2}{170}{119}{85}
+  \svcell{4}{3}{136}{102}{68}
+  \svcell{4}{4}{119}{85}{51}
+  \svcell{4}{5}{85}{51}{34}
+  \svcell{4}{6}{51}{34}{17}
+  \svcell{4}{7}{17}{17}{0}
+  \svcell{5}{0}{238}{153}{68}
+  \svcell{5}{1}{204}{136}{68}
+  \svcell{5}{2}{170}{119}{51}
+  \svcell{5}{3}{136}{102}{51}
+  \svcell{5}{4}{119}{68}{34}
+  \svcell{5}{5}{85}{51}{17}
+  \svcell{5}{6}{51}{34}{17}
+  \svcell{5}{7}{17}{17}{0}
+  \svcell{6}{0}{238}{136}{51}
+  \svcell{6}{1}{204}{119}{34}
+  \svcell{6}{2}{170}{102}{34}
+  \svcell{6}{3}{136}{85}{34}
+  \svcell{6}{4}{119}{68}{17}
+  \svcell{6}{5}{85}{51}{17}
+  \svcell{6}{6}{51}{34}{17}
+  \svcell{6}{7}{17}{17}{0}
+  \svcell{7}{0}{238}{119}{17}
+  \svcell{7}{1}{204}{102}{17}
+  \svcell{7}{2}{170}{85}{17}
+  \svcell{7}{3}{136}{68}{17}
+  \svcell{7}{4}{119}{51}{0}
+  \svcell{7}{5}{85}{34}{0}
+  \svcell{7}{6}{51}{17}{0}
+  \svcell{7}{7}{17}{0}{0}
+  \draw[gray] (-\Sh,-\Sh) rectangle (\Sh,\Sh);
+  % --- marques (couleur obtenue $C83) ---
+  \foreach \w/\c in {2.2pt/black,1pt/white} {
+    \draw[line width=\w,\c] (33.33:\Rm) circle (0.11*\R);
+    \draw[line width=\w,\c] ({-\Sh+2*\Sh*0.75},{-\Sh+2*\Sh*0.8}) circle (0.07);
+  }
+  % --- repères de teinte ---
+  \foreach \a/\t in {0/0\,° rouge, 120/120\,° vert, 240/240\,° bleu} {
+    \draw[gray] (\a:\R) -- (\a:{\R+0.25});
+    \node at (\a:{\R+0.75}) {\t};
+  }
+  \draw[-{Latex},thick] (50:{\R+0.35}) arc[start angle=50, end angle=85, radius={\R+0.35}];
+  \node[anchor=south west] at (68:{\R+0.4}) {teinte};
+  % --- axes du carré ---
+  \draw[-{Latex}] (-\Sh,{-\Sh-0.25}) -- (\Sh,{-\Sh-0.25})
+    node[midway,below=-1pt,font=\scriptsize] {saturation};
+  \draw[-{Latex}] ({-\Sh-0.25},-\Sh) -- ({-\Sh-0.25},\Sh)
+    node[midway,above,sloped,font=\scriptsize] {valeur};
+
+  % --- partie droite de la fenêtre ---
+  \begin{scope}[xshift=4.6cm]
+    % Bascule Roue / Liste (au-dessus de la roue dans l'application).
+    \node[draw,fill=blue!15,minimum width=1.2cm,anchor=west] (roue) at (0,2.6) {Roue};
+    \node[draw,minimum width=1.2cm,anchor=west] at (roue.east) {Liste};
+    \definecolor{obt}{RGB}{204,136,51}
+    \fill[obt] (0,1.2) rectangle (1.7,1.9);
+    \draw (0,1.2) rectangle (1.7,1.9);
+    \node[anchor=west,font=\small\ttfamily\bfseries] at (1.9,1.55) {\$C83};
+    \foreach \y/\n/\v/\m in {0.6/Rouge/12/15, 0/Vert/8/15, -0.6/Bleu/3/15} {
+      \node[anchor=west] at (0,\y) {\n};
+      \node[draw,inner sep=1.5pt,font=\scriptsize] at (1.25,\y) {$-$};
+      \draw[gray!60,line width=2pt] (1.55,\y) -- (3.05,\y);
+      \fill[gray!70!black] ({1.55+1.5*\v/\m},\y) circle (0.07);
+      \node[anchor=west,font=\scriptsize] at (3.1,\y) {\v};
+      \node[draw,inner sep=1.5pt,font=\scriptsize] at (3.95,\y) {$+$};
+    }
+    \node[anchor=north west,align=left,text width=4.4cm,font=\scriptsize] at (0,-1.1)
+      {Demande : 30\,°, 75\,\%, 80\,\%\\
+       aimantée sur \texttt{\$C83} (niveaux 12, 8, 3 sur 15),\\
+       marques à 33\,°, 75\,\%, 80\,\%};
+  \end{scope}
+\end{tikzpicture}

@@ -1,0 +1,54 @@
+% Repère normalisé et flux du sélecteur « roue »
+% (crates/sprite-hardware/src/color_wheel.rs ; widget dans
+% crates/sprite-app/src/color_wheel.rs). Constantes réelles :
+% RING_INNER = 0,8 ; SQUARE_HALF = 0,54 ; SQUARE_HIT_MARGIN = 0,02.
+\begin{tikzpicture}[font=\footnotesize\sffamily,x=1cm,y=1cm,
+  box/.style={draw,rounded corners=2pt,fill=gray!8,align=center,inner sep=4pt,minimum height=0.9cm},
+  arr/.style={-{Latex},thick}]
+  % --- Repère (y vers le bas : les ordonnées affichées sont celles du code) ---
+  \def\R{2.5}
+  \begin{scope}
+    \fill[gray!15,even odd rule] (0,0) circle (\R) (0,0) circle ({0.8*\R});
+    \draw (0,0) circle (\R) (0,0) circle ({0.8*\R});
+    \draw[fill=white] ({-0.54*\R},{-0.54*\R}) rectangle ({0.54*\R},{0.54*\R});
+    \draw[densely dashed,gray] ({-0.56*\R},{-0.56*\R}) rectangle ({0.56*\R},{0.56*\R});
+    \draw[-{Latex}] (0,0) -- ({\R+0.6},0) node[right] {$x$};
+    \draw[-{Latex}] (0,0) -- (0,{-\R-0.6}) node[right] {$y$ (vers le bas)};
+    \node[anchor=north east,inner sep=2pt,font=\scriptsize] at (0,0) {$(0,0)$};
+    % Teinte : 0° à droite, sens trigonométrique.
+    \draw[-{Latex},thick] (0:{0.9*\R}) arc[start angle=0,end angle=60,radius={0.9*\R}];
+    \node at (30:{\R+0.55}) {teinte $h$};
+    \node at (-8:{0.9*\R}) {\scriptsize 0\,°};
+    \node at (90:{0.9*\R}) {\scriptsize 90\,°};
+    \node at (180:{0.9*\R}) {\scriptsize 180\,°};
+    \node at (270:{0.9*\R}) {\scriptsize 270\,°};
+    % Zones.
+    \node[align=center,font=\scriptsize] at ({-0.27*\R},{0.27*\R})
+      {\code{Square}\\$s$ : $\to$\\$v$ : $\uparrow$};
+    \node[font=\scriptsize] (ring) at ({-1.3*\R},{0.95*\R}) {\code{Ring}};
+    \draw[-{Latex},gray!60!black] (ring) -- (140:{0.9*\R});
+    \node[font=\scriptsize] (out) at ({1.3*\R},{0.95*\R}) {\code{Outside}};
+    \draw[-{Latex},gray!60!black] (out) -- (25:{0.7*\R});
+    % Cotes.
+    \draw[|-|] ({-\R-0.3},0) -- ({-\R-0.3},\R) node[midway,left] {1};
+    \draw[|-|] ({-0.54*\R},{\R+0.3}) -- ({0.54*\R},{\R+0.3})
+      node[midway,above] {$2 \times \code{SQUARE\_HALF} = 1{,}08$};
+    \node[anchor=north,font=\scriptsize,align=center] at (0,{-\R-1.1})
+      {anneau : rayons $0{,}8$ à $1$ ; tirets : marge de clic $0{,}02$};
+  \end{scope}
+  % --- Flux ---
+  \begin{scope}[xshift=7.2cm,yshift=2.4cm]
+    \node[box] (ptr) at (0,0) {pointeur egui (points)\\$\to$ \code{WheelPoint}};
+    \node[box] (zone) at (0,-1.5) {\code{zone(p)} au clic\\ou au début du glissement};
+    \node[box] (apply) at (0,-3) {\code{apply(hsv, zone, p)}\\$\to$ \code{Hsv} demandée};
+    \node[box] (snap) at (0,-4.5) {\code{snap(physical, hsv)}\\$=$ \code{nearest(hsv.to\_rgba(255))}};
+    \node[box] (code) at (0,-6) {\code{HwColor} exact\\(appliqué au relâchement)};
+    \node[box] (mark) at (4.1,-4.5) {\code{marker(physical,}\\\code{code, hsv)}\\$\to$ marques};
+    \draw[arr] (ptr) -- (zone);
+    \draw[arr] (zone) -- (apply);
+    \draw[arr] (apply) -- (snap);
+    \draw[arr] (snap) -- (code);
+    \draw[arr] (code.east) -| (mark.south);
+    \draw[arr,dashed] (mark.north) |- node[pos=0.75,above,font=\scriptsize] {image suivante} (ptr.east);
+  \end{scope}
+\end{tikzpicture}

@@ -219,6 +219,56 @@ impl PhysicalPalette {
             }
         }
     }
+
+    /// Profondeur `[rouge, vert, bleu]` en bits d'une palette
+    /// [`PhysicalPalette::Rgb`] ; `None` pour une palette fixe (dont les
+    /// couleurs ne se décomposent pas en niveaux indépendants).
+    pub fn rgb_bits(&self) -> Option<[u8; 3]> {
+        match *self {
+            PhysicalPalette::Fixed(_) => None,
+            PhysicalPalette::Rgb {
+                r_bits,
+                g_bits,
+                b_bits,
+            } => Some([r_bits, g_bits, b_bits]),
+        }
+    }
+
+    /// Niveaux **natifs** `[r, g, b]` du code `c` (chacun de 0 à
+    /// `2^bits − 1`, par exemple 0 à 15 sur l'Amiga OCS) ; `None` pour une
+    /// palette fixe ou un code hors de la palette.
+    ///
+    /// ```
+    /// use sprite_core::HwColor;
+    /// use sprite_hardware::model::PhysicalPalette;
+    /// let amiga = PhysicalPalette::Rgb { r_bits: 4, g_bits: 4, b_bits: 4 };
+    /// assert_eq!(amiga.levels(HwColor(0xF80)), Some([15, 8, 0]));
+    /// assert_eq!(amiga.from_levels([15, 8, 0]), Some(HwColor(0xF80)));
+    /// ```
+    pub fn levels(&self, c: HwColor) -> Option<[u32; 3]> {
+        let [r_bits, g_bits, b_bits] = self.rgb_bits()?;
+        if u64::from(c.0) >= self.len() {
+            return None;
+        }
+        let mask = |bits: u8| (1u32 << bits) - 1;
+        Some([
+            (c.0 >> (g_bits + b_bits)) & mask(r_bits),
+            (c.0 >> b_bits) & mask(g_bits),
+            c.0 & mask(b_bits),
+        ])
+    }
+
+    /// Code de la couleur de niveaux natifs `[r, g, b]` (inverse de
+    /// [`PhysicalPalette::levels`]) ; `None` pour une palette fixe ou un
+    /// niveau qui dépasse la profondeur de sa composante.
+    pub fn from_levels(&self, levels: [u32; 3]) -> Option<HwColor> {
+        let bits = self.rgb_bits()?;
+        if levels.iter().zip(bits).any(|(&v, b)| v >= 1u32 << b) {
+            return None;
+        }
+        let [r, g, b] = levels;
+        Some(HwColor(r << (bits[1] + bits[2]) | g << bits[2] | b))
+    }
 }
 
 /// Rôle d'une entrée de palette logique.
@@ -754,6 +804,27 @@ mod tests {
             let rgb = p.to_rgba(HwColor(c)).unwrap();
             assert_eq!(p.nearest(rgb), HwColor(c));
         }
+    }
+
+    #[test]
+    fn native_levels_roundtrip_and_bounds() {
+        let p = PhysicalPalette::Rgb {
+            r_bits: 3,
+            g_bits: 3,
+            b_bits: 2,
+        };
+        for c in 0..p.len() as u32 {
+            let l = p.levels(HwColor(c)).unwrap();
+            assert_eq!(p.from_levels(l), Some(HwColor(c)));
+        }
+        assert_eq!(p.levels(HwColor(0xE3)), Some([7, 0, 3]));
+        assert_eq!(p.levels(HwColor(256)), None);
+        assert_eq!(p.from_levels([8, 0, 0]), None);
+        assert_eq!(p.from_levels([0, 0, 4]), None);
+        let fixed = PhysicalPalette::Fixed(&[]);
+        assert_eq!(fixed.rgb_bits(), None);
+        assert_eq!(fixed.levels(HwColor(0)), None);
+        assert_eq!(fixed.from_levels([0, 0, 0]), None);
     }
 
     #[test]

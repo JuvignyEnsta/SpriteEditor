@@ -1383,3 +1383,21 @@ msgstr "Hardwareregister: Ein spriteeigenes Register ändert nur das aktuelle Sp
 
 msgid "SCREEN 10/11 : les pixels de palette suivent leur entrée."
 msgstr "SCREEN 10/11: Palettenpixel folgen ihrem Eintrag."
+
+msgid "Roue"
+msgstr "Rad"
+
+msgid "Liste"
+msgstr "Liste"
+
+msgid "Anneau : teinte. Carré : saturation (de gauche à droite) et valeur (de bas en haut). La couleur est aimantée sur la couleur disponible la plus proche."
+msgstr "Ring: Farbton. Quadrat: Sättigung (von links nach rechts) und Hellwert (von unten nach oben). Die Farbe rastet auf der nächstgelegenen verfügbaren Farbe ein."
+
+msgid "Rouge"
+msgstr "Rot"
+
+msgid "Vert"
+msgstr "Grün"
+
+msgid "Bleu"
+msgstr "Blau"

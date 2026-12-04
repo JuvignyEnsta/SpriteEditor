@@ -7,12 +7,14 @@
 //! et exécuter l'édition retournée (une seule étape d'annulation).
 
 use crate::app::EditorApp;
+use crate::color_wheel::{PANEL_WHEEL_SIZE, hsv_wheel};
 use crate::panels::checker_swatch;
 use eframe::egui::{self, Color32, RichText, Sense, Stroke, StrokeKind, Vec2};
 use sprite_core::color::Hsv;
 use sprite_core::palette::SCRATCH_MAX;
 use sprite_core::{Edit, HwColor, Ink, Rgba8};
 use sprite_hardware::ColorContext;
+use sprite_hardware::color_wheel;
 use sprite_hardware::model::PaletteRule;
 use sprite_hardware::palette_tools::{
     EntryAccess, GradientSpace, PaletteScope, describe_scratch, ham_base_index, scratch_extend,
@@ -140,8 +142,18 @@ fn hsv_of(v: [f32; 3]) -> Hsv {
 }
 
 fn sliders_of(c: Rgba8) -> [f32; 3] {
-    let h = c.to_hsv();
+    sliders_of_hsv(c.to_hsv())
+}
+
+/// Valeurs des curseurs TSV (degrés, %, %) d'une couleur TSV.
+fn sliders_of_hsv(h: Hsv) -> [f32; 3] {
     [h.h, h.s * 100.0, h.v * 100.0]
+}
+
+/// Diamètre de la roue dans le panneau latéral : la largeur disponible,
+/// sans dépasser [`PANEL_WHEEL_SIZE`].
+fn panel_wheel_size(ui: &egui::Ui) -> f32 {
+    ui.available_width().clamp(100.0, PANEL_WHEEL_SIZE)
 }
 
 /// Case de couleur (damier sous les couleurs translucides).
@@ -255,6 +267,25 @@ impl EditorApp {
                 if st.hsv_source != Some((scope.palette, index, code)) {
                     st.hsv = sliders_of(original);
                     st.hsv_source = Some((scope.palette, index, code));
+                }
+                if color_wheel::wheel_supported(&scope.physical) {
+                    let mut wanted = hsv_of(st.hsv);
+                    let code = color_wheel::snap(&scope.physical, wanted);
+                    let marker =
+                        color_wheel::marker(&scope.physical, code, wanted).unwrap_or(wanted);
+                    let paint = |h: Hsv| color_wheel::snapped_rgba(&scope.physical, h);
+                    if hsv_wheel(
+                        ui,
+                        panel_wheel_size(ui),
+                        &mut wanted,
+                        marker,
+                        &paint,
+                        color_wheel::posterized(&scope.physical),
+                    )
+                    .changed
+                    {
+                        st.hsv = sliders_of_hsv(wanted);
+                    }
                 }
                 hsv_sliders(ui, &mut st.hsv);
                 let wanted = hsv_of(st.hsv).to_rgba(255);
@@ -489,6 +520,24 @@ impl EditorApp {
             if st.scratch_source != Some((pal_idx, i, c)) {
                 st.scratch_hsv = sliders_of(c);
                 st.scratch_source = Some((pal_idx, i, c));
+            }
+            let physical = mode.color.physical();
+            if color_wheel::wheel_supported(&physical) {
+                let mut hsv = hsv_of(st.scratch_hsv);
+                let marker = color_wheel::marker_of(snap_scratch(ctx, hsv.to_rgba(255)), hsv);
+                let paint = |h: Hsv| snap_scratch(ctx, h.to_rgba(255));
+                if hsv_wheel(
+                    ui,
+                    panel_wheel_size(ui),
+                    &mut hsv,
+                    marker,
+                    &paint,
+                    color_wheel::posterized(&physical),
+                )
+                .changed
+                {
+                    st.scratch_hsv = sliders_of_hsv(hsv);
+                }
             }
             let mut wanted = hsv_of(st.scratch_hsv).to_rgba(c.a);
             ui.horizontal(|ui| {

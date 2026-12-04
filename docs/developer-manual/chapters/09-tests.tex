@@ -816,6 +816,49 @@ Ajoutés avec les outils de construction de palette et la palette temporaire
 L'interface elle-même n'a pas été vue à l'écran : ces tests vérifient
 qu'elle s'affiche sans erreur, pas sa mise en page.
 
+\section{Tests du sélecteur « roue » (ADR-054)}
+\label{sec:tests-roue}
+
+Ajoutés avec la roue des couleurs (4~décembre 2026) :
+
+\begin{description}[style=nextline]
+  \item[\fichier{sprite-hardware/src/color\_wheel.rs}]
+    \code{every\_amiga\_colour\_is\_reachable} (les 4096 couleurs, par les
+    positions de l'anneau et du carré, exactes puis arrondies au pixel
+    d'une roue de 200~points),
+    \code{every\_colour\_of\_smaller\_rgb\_palettes\_is\_reachable} (MSX2
+    3-3-3, Enterprise 3-3-2), \code{snapping\_always\_returns\_an\_enumerated\_colour},
+    \code{zones\_centre\_and\_edges} (centre, bords, marge de clic, coins
+    entre carré et anneau), \code{hue\_orientation\_and\_roundtrip},
+    \code{square\_roundtrip\_and\_clamping},
+    \code{apply\_follows\_the\_starting\_zone},
+    \code{marker\_keeps\_undefined\_components} (gris, noir, aller-retour
+    sur les 4096 codes), \code{manual\_figure\_vector} (valeurs de la figure
+    du manuel utilisateur), \code{supported\_palettes},
+    \code{catalogue\_palettes\_with\_a\_wheel} ; doctests de \code{zone},
+    \code{snap} et \code{marker\_of}.
+  \item[\fichier{sprite-hardware/src/model.rs}]
+    \code{native\_levels\_roundtrip\_and\_bounds} ; doctest de
+    \code{PhysicalPalette::levels}.
+  \item[\fichier{sprite-app/src/color\_wheel.rs}]
+    \code{clicks\_on\_ring\_and\_square} (événements de pointeur simulés :
+    orientation de la teinte, coin du carré, clic sans effet entre carré et
+    anneau), \code{physical\_wheel\_click\_returns\_an\_exact\_code},
+    \code{physical\_wheel\_drag\_applies\_once\_on\_release} (un seul code
+    retourné par glissement), \code{toggle\_defaults\_to\_wheel\_and\_is\_remembered},
+    \code{mesh\_size\_is\_bounded} (taille du maillage, cases peintes de
+    couleurs disponibles).
+  \item[\fichier{sprite-app/src/dialogs.rs}]
+    \code{wheel\_is\_the\_default\_and\_fits\_on\_screen} (tous les modes à
+    palette RGB d'au moins 512 couleurs : roue par défaut, fenêtre dans un
+    écran de $1024 \times 600$, projet inchangé) ;
+    \code{large\_physical\_palettes\_fit\_on\_screen} vérifie désormais la vue
+    \enquote{Liste}.
+\end{description}
+
+Comme pour les outils de palette, la roue n'a pas été vue à l'écran : les
+tests simulent les événements de pointeur sans fenêtre.
+
 \section{Vecteurs de référence}
 
 Un vecteur de référence est une entrée minimale et la sortie binaire attendue,

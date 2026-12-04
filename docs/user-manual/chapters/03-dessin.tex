@@ -150,7 +150,15 @@ section~\ref{sec:nick-octets}), et \enquote{n° $c$ couleur
 EF9369} pour le TO8 et le TO9, section~\ref{sec:memoire-video}) ;
 un clic choisit la nouvelle couleur, l'entrée courante est entourée de rouge.
 
-Au-delà de 256 couleurs (512 ou 4096), la grille est \textbf{paginée} par
+Pour les palettes physiques \textbf{RGB d'au moins 512 couleurs} (MSX2,
+Atari ST, Spectrum Next, CPC Plus, Amiga, Atari STE, Archimedes, Apple IIGS,
+PC VGA, Falcon, Picocomputer 6502, PC indexé\ldots), la fenêtre s'ouvre
+désormais sur la \textbf{roue des couleurs} (section~\ref{sec:roue}) ; la
+bascule \ui{Roue}~/ \ui{Liste} en haut de la fenêtre ramène la grille
+décrite ici. Les palettes fixes, même grandes (EF9369 du TO8 et du TO9,
+4096 couleurs aux niveaux non linéaires), gardent la grille.
+
+En vue \ui{Liste}, au-delà de 256 couleurs (512 ou 4096), la grille est \textbf{paginée} par
 blocs de 256 (16×16) pour que la fenêtre tienne à l'écran : la ligne
 \ui{Page} (boutons fléchés et curseur) indique la page, par exemple
 \enquote{3 / 16 (codes \$200 à \$2FF)}, et la fenêtre s'ouvre sur la page de
@@ -158,7 +166,7 @@ la couleur actuelle. Le bouton \ui{Couleur la plus proche de} ouvre un
 nuancier libre : la couleur physique la plus proche de celle choisie est
 appliquée et sa page affichée.
 
-Au-delà de 4096 couleurs physiques, la fenêtre n'affiche \textbf{ni grille
+Au-delà de 4096 couleurs physiques, la vue \ui{Liste} n'affiche \textbf{ni grille
 ni pages} : sous la ligne \enquote{Index N : \ldots}, un unique bouton de
 couleur ouvre le nuancier, et la couleur choisie est remplacée par la couleur
 physique la plus proche. C'est le cas du PC indexé et de l'Amiga AGA
@@ -178,6 +186,76 @@ eux aussi en couleur directe, n'ont pour palette que leurs registres de base,
 et SCREEN~10/11 du MSX2+ et du turbo~R ses 16 couleurs de palette
 (section~\ref{sec:couleurs}). Si l'écran est trop petit, le contenu
 des fenêtres de dialogue défile et les boutons restent accessibles.
+
+\subsubsection{La roue des couleurs}
+\label{sec:roue}
+
+La roue (figure~\ref{fig:roue}) remplace la longue liste des 512 à 4096
+couleurs (et plus) par un choix direct en teinte, saturation et valeur
+(TSV, HSV en anglais) :
+\begin{itemize}
+  \item l'\textbf{anneau} choisit la \ui{Teinte} : 0\,° (rouge) à droite,
+    puis dans le sens inverse des aiguilles d'une montre, 120\,° (vert) en
+    haut à gauche et 240\,° (bleu) en bas à gauche ;
+  \item le \textbf{carré} central choisit la saturation (de gauche à droite :
+    du gris à la couleur pure) et la valeur (de bas en haut : du noir à la
+    pleine luminosité), pour la teinte de l'anneau ;
+  \item un clic ou un glissement sur l'un ou l'autre suffit ; un glissement
+    commencé dans le carré peut en sortir (la couleur reste sur le bord du
+    carré), un glissement commencé sur l'anneau ne change que la teinte.
+\end{itemize}
+
+Le choix est \textbf{toujours aimanté} sur une couleur physique exacte :
+la couleur demandée est remplacée par la couleur de la palette la plus
+proche, et c'est elle qui est appliquée à l'entrée. Les marques de
+l'anneau et du carré se placent sur la couleur \emph{obtenue}, si bien
+qu'elles avancent par crans quand on glisse. Pendant un glissement (sur la
+roue ou sur un curseur), la pastille et le code montrent la couleur
+obtenue sans l'appliquer : elle est appliquée au \textbf{relâchement} du
+bouton, en une seule étape d'annulation (\kbd{Ctrl+Z}) par geste. Pour les palettes d'au plus 5~bits par composante
+(512 à 32\,768 couleurs), la roue est peinte en \textbf{aplats} : chaque
+case montre la couleur aimantée, donc une couleur réellement disponible ;
+au-delà (PC VGA, Falcon, PC indexé, Amiga AGA), un dégradé continu.
+
+À droite de la roue :
+\begin{itemize}
+  \item une grande pastille montre la couleur obtenue, avec son
+    \textbf{code exact} dans la notation de la machine (\texttt{\$C83} sur
+    l'Amiga, l'Atari STE ou le CPC Plus, \texttt{\$1A5} sur le MSX2,
+    \texttt{\$3FFFF} (blanc) sur le PC VGA\ldots) ;
+  \item trois curseurs \ui{Rouge}, \ui{Vert} et \ui{Bleu} règlent les
+    \textbf{niveaux natifs} de la machine (0 à 15 pour 4~bits sur l'Amiga,
+    0 à 7 pour 3~bits sur le MSX2, 0 à 63 pour 6~bits en VGA), avec des
+    boutons $-$ et $+$ d'un niveau : c'est le moyen exact de viser une
+    couleur précise, en particulier sur les palettes de plus de 4096
+    couleurs, où un pixel de la roue couvre plusieurs couleurs voisines.
+\end{itemize}
+
+\begin{figure}[htbp]
+  \centering
+  \resizebox{\linewidth}{!}{\input{figures/roue-couleurs}}
+  \caption{La roue des couleurs d'une palette de 4096 couleurs (Amiga
+    OCS), schématisée (l'application dessine 180 segments et
+    32$\times$32 cases). Couleurs réelles de la palette : l'anneau aux
+    teintes pures, le carré à la teinte demandée 30\,°, chaque case peinte
+    de sa couleur aimantée. La demande (30\,°, 75\,\%, 80\,\%) est
+    aimantée sur \texttt{\$C83}, dont les marques se placent à 33\,°,
+    75\,\%, 80\,\%.}
+  \label{fig:roue}
+\end{figure}
+
+La vue choisie (\ui{Roue} ou \ui{Liste}) est gardée pendant toute la
+session. Chaque couleur de la palette reste atteignable par la roue (sur
+l'Amiga, en visant au pixel près une roue de 200~points) ; les
+registres de base HAM et la palette de SCREEN~10/11 (512 couleurs) s'y
+choisissent de la même façon. La même roue apparaît dans l'onglet
+\ui{TSV} des outils de palette et pour la case sélectionnée de la palette
+temporaire (section~\ref{sec:outils-palette}). La couleur du \ui{Fond}
+de l'affichage et les encres \ui{Gauche} et \ui{Droite} d'un mode en
+couleur directe gardent le nuancier d'egui : ce ne sont pas des couleurs
+d'une palette physique.
+
+\subsubsection{Entrées partagées et registres propres}
 
 \begin{itemize}
   \item Pour une \textbf{entrée partagée} ou une palette libre, la fenêtre
@@ -294,7 +372,9 @@ section~\ref{sec:sam-demi-clut}).
 \subsection{Retoucher une couleur en teinte, saturation, valeur}
 
 Onglet \ui{TSV} (HSV en anglais) : choisissez l'\ui{Index} ; trois curseurs
-repartent de sa couleur :
+repartent de sa couleur (pour une palette physique RGB d'au moins
+512 couleurs, la roue de la section~\ref{sec:roue} les précède et les
+déplace : anneau pour la teinte, carré pour la saturation et la valeur) :
 \begin{itemize}
   \item \ui{Teinte} de 0 à 360\,° (0 = rouge, 120 = vert, 240 = bleu) ;
   \item \ui{Saturation} de 0 à 100\,\% (0 = gris) ;
@@ -397,8 +477,9 @@ projet, jamais exportées}).
   \item \ui{+ encre gauche} et \ui{+ encre droite} ajoutent l'encre
     courante, \ui{− case} retire la case sélectionnée, \ui{Vider} vide la
     palette temporaire. Chaque geste s'annule par \kbd{Ctrl+Z}.
-  \item La case sélectionnée se retouche au \ui{Sélecteur} ou par les
-    curseurs TSV ; \ui{Appliquer à la case $n$} enregistre la couleur
+  \item La case sélectionnée se retouche à la roue
+    (section~\ref{sec:roue}, peinte des couleurs arrondies au mode), au
+    \ui{Sélecteur} ou par les curseurs TSV ; \ui{Appliquer à la case $n$} enregistre la couleur
     arrondie au mode (pastille \ui{Couleur arrondie au mode}).
 \end{itemize}
 

@@ -1383,3 +1383,21 @@ msgstr "Hardware registers: a sprite-specific register only changes the current 
 
 msgid "SCREEN 10/11 : les pixels de palette suivent leur entrée."
 msgstr "SCREEN 10/11: palette pixels follow their entry."
+
+msgid "Roue"
+msgstr "Wheel"
+
+msgid "Liste"
+msgstr "List"
+
+msgid "Anneau : teinte. Carré : saturation (de gauche à droite) et valeur (de bas en haut). La couleur est aimantée sur la couleur disponible la plus proche."
+msgstr "Ring: hue. Square: saturation (left to right) and value (bottom to top). The color snaps to the nearest available color."
+
+msgid "Rouge"
+msgstr "Red"
+
+msgid "Vert"
+msgstr "Green"
+
+msgid "Bleu"
+msgstr "Blue"

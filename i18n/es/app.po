@@ -1383,3 +1383,21 @@ msgstr "Registros de hardware: un registro propio del sprite solo cambia el spri
 
 msgid "SCREEN 10/11 : les pixels de palette suivent leur entrée."
 msgstr "SCREEN 10/11: los píxeles de paleta siguen a su entrada."
+
+msgid "Roue"
+msgstr "Rueda"
+
+msgid "Liste"
+msgstr "Lista"
+
+msgid "Anneau : teinte. Carré : saturation (de gauche à droite) et valeur (de bas en haut). La couleur est aimantée sur la couleur disponible la plus proche."
+msgstr "Anillo: tono. Cuadrado: saturación (de izquierda a derecha) y valor (de abajo arriba). El color se ajusta al color disponible más cercano."
+
+msgid "Rouge"
+msgstr "Rojo"
+
+msgid "Vert"
+msgstr "Verde"
+
+msgid "Bleu"
+msgstr "Azul"

@@ -15,6 +15,7 @@
 
 mod app;
 mod canvas;
+mod color_wheel;
 mod dialogs;
 mod document;
 mod icons;
