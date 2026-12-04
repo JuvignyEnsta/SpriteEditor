@@ -19,6 +19,7 @@ mod color_wheel;
 mod dialogs;
 mod document;
 mod icons;
+mod layers_ui;
 mod palette_ui;
 mod panels;
 mod scene_view;

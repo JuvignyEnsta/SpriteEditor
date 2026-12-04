@@ -84,6 +84,7 @@ pub const MODES: &[ModeProfile] = &[ModeProfile {
             ne modifie pas les attributs. FLASH non géré (toujours 0)."
     ),
     references: &["zx-ula"],
+    composition: None,
 }];
 
 #[cfg(test)]

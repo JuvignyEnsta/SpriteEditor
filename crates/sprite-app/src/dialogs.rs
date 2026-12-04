@@ -17,7 +17,7 @@ use sprite_hardware::model::{
     ColorModel, Constraint, PaletteRule, PhysicalPalette, default_fill, default_palette,
 };
 use sprite_hardware::palette_tools::PaletteScope;
-use sprite_hardware::repair::{RepairOutcome, repair_frame};
+use sprite_hardware::repair::{RepairOutcome, repair_sprite_frame};
 use sprite_hardware::validate::validate_project;
 use sprite_hardware::{Severity, machines};
 use sprite_i18n::{t, tr};
@@ -129,6 +129,9 @@ pub enum Dialog {
     About,
     /// Préférences (langue) ; l'état est la langue choisie.
     Preferences(sprite_i18n::Lang),
+    /// Couches d'un sprite composé : création d'un sprite composé ou
+    /// conversion du sprite courant.
+    Layers(crate::layers_ui::LayersState),
 }
 
 impl Dialog {
@@ -184,12 +187,15 @@ impl Dialog {
     /// Dialogue de réparation de la frame courante (message si rien à faire).
     pub fn repair(app: &EditorApp) -> Self {
         let at = app.doc.cursor.frame_ref();
-        let (Some(mode), Some(ctx), Some(frame)) =
-            (app.doc.mode(), app.doc.color_context(), app.doc.frame())
-        else {
+        let (Some(mode), Some(ctx), Some(sprite), Some(frame)) = (
+            app.doc.mode(),
+            app.doc.color_context(),
+            app.doc.sprite(),
+            app.doc.frame(),
+        ) else {
             return Dialog::Message(t("Aucune frame à réparer.").into());
         };
-        match repair_frame(mode, &ctx, frame) {
+        match repair_sprite_frame(mode, &ctx, sprite, frame) {
             Some(outcome) => Dialog::Repair { at, outcome },
             None => Dialog::Message(t("Rien à réparer automatiquement dans cette frame.").into()),
         }
@@ -492,6 +498,7 @@ pub fn show(app: &mut EditorApp, ctx: &egui::Context) {
         Dialog::Shortcuts => sprite_i18n::ts!("Raccourcis clavier"),
         Dialog::About => sprite_i18n::ts!("À propos"),
         Dialog::Preferences(_) => sprite_i18n::ts!("Préférences"),
+        Dialog::Layers(_) => sprite_i18n::ts!("Couches du sprite composé"),
     };
     egui::Window::new(t(title))
         .id(egui::Id::new(title))
@@ -543,6 +550,7 @@ fn dialog_body(app: &mut EditorApp, ui: &mut egui::Ui, dialog: &mut Dialog) -> b
             close
         }
         Dialog::NewProject(st) => new_project_body(app, ui, st),
+        Dialog::Layers(st) => crate::layers_ui::layers_body(app, ui, st),
         Dialog::Convert(st) => convert_body(app, ui, st),
         Dialog::Export(st) => export_body(app, ui, st),
         Dialog::Import(st) => import_body(app, ui, st),

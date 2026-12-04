@@ -38,7 +38,9 @@ section~\ref{sec:sprite-verify}) :
 
 \begin{itemize}
   \item \code{zx-linear}, \code{zx-asm} : Fuse 1.6.0 (jalon~2) ;
-  \item \code{c64-raw} : VICE 3.7.1, haute résolution et multicolore (jalon~2) ;
+  \item \code{c64-raw} : VICE 3.7.1, haute résolution et multicolore (jalon~2),
+    sprites composés \code{hw-composite} (4~décembre 2026, cible
+    \code{c64-composite}) ;
   \item \code{cpc-linear}, \code{cpc-asm} : cpcec 20241224, modes 0, 1 et 2
     du CPC et, au jalon~5, du CPC Plus (cpcec \code{-m3}, encres de l'ASIC,
     section~\ref{sec:exp-cpcplus-sw}) ;
@@ -345,7 +347,7 @@ compatible (section~\ref{sec:codegen}).
   \code{zx-asm} & \code{zx-spectrum/sw-attr8x8} & \code{zx\_draw.asm} (routine), \code{base\_<sprite>.zxs} \emph{toujours masqué} par sprite, \code{exemple.asm} ; \code{EmulatorVerified} (section~\ref{sec:asm}) \\
   \code{zx-basic} & \code{zx-spectrum/sw-attr8x8} (28~novembre 2026) & \code{base.bas} (Sinclair BASIC : \code{CLEAR}, chargeur des \code{DATA}, \code{POKE B+6..B+10} (sprite, $x$, $y$, frame, tampon de fond) puis \code{RANDOMIZE USR B}, \code{RANDOMIZE USR B+3} pour restaurer le fond, exemple), \code{base.tap} (programme tokenisé, en-tête \code{SPRITES}, lancé à la première ligne) ; options (tableau~\ref{tab:zx-basic-options}) ; \code{EmulatorVerified} (section~\ref{sec:basic-zx-program}) \\
   \code{zx-boriel} & idem & \code{base.bas} (source Boriel ZX Basic : \code{SUB SpriteShow}, \code{SpriteShowSave} et \code{SpriteRestore} avec des tampons, bloc \code{ASM}, à compiler par \code{zxbc -f tap -B -a}) ; options \code{exemple}, \code{frames}, \code{fonds} ; \code{EmulatorVerified} (section~\ref{sec:basic-zx-boriel}) \\
-  \code{c64-raw} & \code{c64/hw-hires}, \code{hw-multicolor} & \code{base.spr} (64 octets par frame) ; \code{EmulatorVerified} \\
+  \code{c64-raw} & \code{c64/hw-hires}, \code{hw-multicolor}, \code{hw-composite} & \code{base.spr} (64 octets par frame, par couche en mode composé, section~\ref{sec:compose-dev}) ; \code{EmulatorVerified} \\
   \code{c64-basic-}\allowbreak\code{sprites} & idem (28~novembre 2026) & \code{base.bas} (BASIC~V2, texte petcat en minuscules : \code{POKE 52/56}, chargeur des \code{DATA} vers les blocs du haut de \code{\$2000}--\code{\$3FFF}, registres communs, sous-programme d'affichage \code{GOSUB}, exemple), \code{base.prg} (tokenisé, chargé en \code{\$0801}) ; options (tableau~\ref{tab:c64-basic-options}) ; \code{EmulatorVerified} (section~\ref{sec:basic-c64-archi}) \\
   \code{c64-basic} & idem (28~novembre 2026) & mêmes fichiers ; routine \code{c64b} et sa table chargées en \code{\$C000}, \code{POKE 49155..49160} puis \code{SYS 49152} ; \code{EmulatorVerified} (section~\ref{sec:basic-c64-routine}) \\
   \code{cpc-linear} & \code{cpc/sw-mode0..2} ; \code{cpc-plus/sw-mode0..2} (jalon~5) & \code{base\_<sprite>.cpcs} par sprite ; CPC : \code{base\_palette.bas}, \code{base\_palette.txt} ; CPC Plus : \code{base.pal} (encres de l'ASIC, 2 octets chacune), \code{base\_palette.txt} ; \code{EmulatorVerified} (section~\ref{sec:exp-cpcplus-sw} pour le CPC Plus) \\

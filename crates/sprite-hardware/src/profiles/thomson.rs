@@ -160,6 +160,7 @@ const fn soft(
         support: SupportLevel::NativeExport,
         notes,
         references: &["thomson-video"],
+        composition: None,
     }
 }
 

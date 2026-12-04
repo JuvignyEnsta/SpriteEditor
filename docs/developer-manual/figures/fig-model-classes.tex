@@ -47,7 +47,8 @@
     + origin : Point\\
     + palette : usize\\
     + own\_colors : BTreeMap<u32, HwColor>\\
-    + animations : Vec<Animation>\nodepart{third}%
+    + animations : Vec<Animation>\\
+    + layers : Option<LayerStack>\quad{\tiny// sprite composé (v4)}\nodepart{third}%
     + new(name, size, fill: Px) -> Result\\
     + check() -> Result<(), CoreError>\\
     + frame\_count() -> usize};

@@ -179,6 +179,7 @@ const fn mode5(
             "Mode 5 du VGA : palette de 2^bpp couleurs 16 bits par sprite (RGB555 et alpha) ; entrée 0 exportée transparente (convention de l'éditeur, comme les palettes intégrées). Palette par défaut : palette intégrée ANSI."
         ),
         references: &["rp6502-vga"],
+        composition: None,
     }
 }
 
@@ -216,6 +217,7 @@ const fn mode5c(
             "Mode 5 personnalisé du VGA : largeur et hauteur propres à chaque sprite (4 à 64 par pas de 4), miroirs et doublement possibles ; palette de 2^bpp couleurs par sprite, entrée 0 exportée transparente."
         ),
         references: &["rp6502-vga"],
+        composition: None,
     }
 }
 
@@ -297,6 +299,7 @@ pub const MODES: &[ModeProfile] = &[
             "Mode 4 du VGA : une couleur 16 bits par pixel, le bit d'alpha (bit 5) donné par le masque de l'éditeur ; images carrées 1 << log_size (1 à 128) ; sprites affines possibles (non modélisés : l'export produit des sprites simples)."
         ),
         references: &["rp6502-vga"],
+        composition: None,
     },
 ];
 

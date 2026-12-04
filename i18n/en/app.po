@@ -1401,3 +1401,90 @@ msgstr "Green"
 
 msgid "Bleu"
 msgstr "Blue"
+
+msgid "Couches du sprite composé"
+msgstr "Layers of the composite sprite"
+
+msgid "{k} sprite(s) matériel(s) sur {max} ; {} objet(s) de ce type au plus sur une ligne sans multiplexage"
+msgstr "{k} hardware sprite(s) out of {max}; at most {} object(s) of this kind on one line without multiplexing"
+
+msgid "Couches du sprite « {} »"
+msgstr "Layers of sprite “{}”"
+
+msgid "sprite n+{r}"
+msgstr "sprite n+{r}"
+
+msgid "{orphans} pixel(s) appartiennent à des couches retirées : ils seront effacés."
+msgstr "{orphans} pixel(s) belong to removed layers: they will be erased."
+
+msgid "Couches modifiées ; {erased} pixel(s) de couches retirées effacés."
+msgstr "Layers changed; {erased} pixel(s) of removed layers erased."
+
+msgid "composé{}"
+msgstr "composite{}"
+
+msgid "Sprite composé de {} couche(s) créé."
+msgstr "Composite sprite with {} layer(s) created."
+
+msgid "{} — sprite n+{r}"
+msgstr "{} — sprite n+{r}"
+
+msgid "sprite n+{r} : {}"
+msgstr "sprite n+{r}: {}"
+
+msgid "Nouveau sprite composé"
+msgstr "New composite sprite"
+
+msgid "La couche du haut est devant : elle reçoit le plus petit numéro de sprite matériel. Une couche haute résolution placée derrière la couche multicolore n'est visible que là où celle-ci est transparente."
+msgstr "The top layer is in front: it gets the lowest hardware sprite number. A high-resolution layer placed behind the multicolour layer is only visible where the latter is transparent."
+
+msgid "Couche multicolore (3 couleurs, pixels doubles en largeur)"
+msgstr "Multicolour layer (3 colours, double-width pixels)"
+
+msgid "+ Couche haute résolution"
+msgstr "+ High-resolution layer"
+
+msgid "Placer devant"
+msgstr "Move to front"
+
+msgid "Placer derrière"
+msgstr "Move to back"
+
+msgid "Retirer la couche"
+msgstr "Remove layer"
+
+msgid "L'opération est enregistrée comme une étape annulable (Ctrl+Z)."
+msgstr "The operation is recorded as one undoable step (Ctrl+Z)."
+
+msgid "Couches modifiées."
+msgstr "Layers changed."
+
+msgid "Impossible de créer le sprite."
+msgstr "Unable to create the sprite."
+
+msgid "Sans couche (non affichés)"
+msgstr "No layer (not displayed)"
+
+msgid "Afficher la couche (affichage seulement : les données ne changent pas)"
+msgstr "Show the layer (display only: the data do not change)"
+
+msgid "Aperçu matériel (couches décomposées, écarts surlignés)"
+msgstr "Hardware preview (decomposed layers, differences highlighted)"
+
+msgid "Montre ce que le VIC-II affichera ; un pixel surligné en magenta ne peut pas être représenté (voir les diagnostics)."
+msgstr "Shows what the VIC-II will display; a pixel highlighted in magenta cannot be represented (see the diagnostics)."
+
+msgid "Tout afficher"
+msgstr "Show all"
+
+msgid "Couches…"
+msgstr "Layers…"
+
+msgid "+ Sprite composé…"
+msgstr "+ Composite sprite…"
+
+msgid "Nouveau sprite fait de plusieurs sprites matériels superposés (couches)"
+msgstr "New sprite made of several overlaid hardware sprites (layers)"
+
+msgid "Couches"
+msgstr "Layers"

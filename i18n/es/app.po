@@ -1401,3 +1401,90 @@ msgstr "Verde"
 
 msgid "Bleu"
 msgstr "Azul"
+
+msgid "Couches du sprite composé"
+msgstr "Capas del sprite compuesto"
+
+msgid "{k} sprite(s) matériel(s) sur {max} ; {} objet(s) de ce type au plus sur une ligne sans multiplexage"
+msgstr "{k} sprite(s) de hardware de {max}; como mucho {} objeto(s) de este tipo en una línea sin multiplexación"
+
+msgid "Couches du sprite « {} »"
+msgstr "Capas del sprite «{}»"
+
+msgid "sprite n+{r}"
+msgstr "sprite n+{r}"
+
+msgid "{orphans} pixel(s) appartiennent à des couches retirées : ils seront effacés."
+msgstr "{orphans} píxel(es) pertenecen a capas eliminadas: se borrarán."
+
+msgid "Couches modifiées ; {erased} pixel(s) de couches retirées effacés."
+msgstr "Capas modificadas; {erased} píxel(es) de capas eliminadas borrados."
+
+msgid "composé{}"
+msgstr "compuesto{}"
+
+msgid "Sprite composé de {} couche(s) créé."
+msgstr "Sprite compuesto de {} capa(s) creado."
+
+msgid "{} — sprite n+{r}"
+msgstr "{} — sprite n+{r}"
+
+msgid "sprite n+{r} : {}"
+msgstr "sprite n+{r}: {}"
+
+msgid "Nouveau sprite composé"
+msgstr "Nuevo sprite compuesto"
+
+msgid "La couche du haut est devant : elle reçoit le plus petit numéro de sprite matériel. Une couche haute résolution placée derrière la couche multicolore n'est visible que là où celle-ci est transparente."
+msgstr "La capa superior está delante: recibe el número de sprite de hardware más bajo. Una capa de alta resolución colocada detrás de la capa multicolor solo se ve donde esta es transparente."
+
+msgid "Couche multicolore (3 couleurs, pixels doubles en largeur)"
+msgstr "Capa multicolor (3 colores, píxeles de doble anchura)"
+
+msgid "+ Couche haute résolution"
+msgstr "+ Capa de alta resolución"
+
+msgid "Placer devant"
+msgstr "Poner delante"
+
+msgid "Placer derrière"
+msgstr "Poner detrás"
+
+msgid "Retirer la couche"
+msgstr "Quitar la capa"
+
+msgid "L'opération est enregistrée comme une étape annulable (Ctrl+Z)."
+msgstr "La operación se registra como un paso que se puede deshacer (Ctrl+Z)."
+
+msgid "Couches modifiées."
+msgstr "Capas modificadas."
+
+msgid "Impossible de créer le sprite."
+msgstr "No se puede crear el sprite."
+
+msgid "Sans couche (non affichés)"
+msgstr "Sin capa (no se muestran)"
+
+msgid "Afficher la couche (affichage seulement : les données ne changent pas)"
+msgstr "Mostrar la capa (solo visualización: los datos no cambian)"
+
+msgid "Aperçu matériel (couches décomposées, écarts surlignés)"
+msgstr "Vista previa de hardware (capas descompuestas, diferencias resaltadas)"
+
+msgid "Montre ce que le VIC-II affichera ; un pixel surligné en magenta ne peut pas être représenté (voir les diagnostics)."
+msgstr "Muestra lo que mostrará el VIC-II; un píxel resaltado en magenta no se puede representar (ver los diagnósticos)."
+
+msgid "Tout afficher"
+msgstr "Mostrar todo"
+
+msgid "Couches…"
+msgstr "Capas…"
+
+msgid "+ Sprite composé…"
+msgstr "+ Sprite compuesto…"
+
+msgid "Nouveau sprite fait de plusieurs sprites matériels superposés (couches)"
+msgstr "Nuevo sprite formado por varios sprites de hardware superpuestos (capas)"
+
+msgid "Couches"
+msgstr "Capas"

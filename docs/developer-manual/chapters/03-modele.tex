@@ -31,7 +31,8 @@ La racine est \code{Project} (\fichier{project.rs}) :
   \item[\code{Sprite}] identifiant stable \code{id} (\code{u64}, 0 = non
     attribué), nom, taille, point d'ancrage \code{origin}, index de palette
     \code{palette}, couleurs propres \code{own\_colors}, animations (au moins
-    une) ;
+    une) et, pour un sprite composé, pile de couches \code{layers}
+    (section~\ref{sec:compose-dev}) ;
   \item[\code{Animation}] frames dans l'ordre de lecture, cadence \code{fps}
     (> 0, 8 par défaut), \code{LoopMode} et \code{PlayDirection} ;
   \item[\code{Frame}] pixels (\code{Raster<Px>}), masque optionnel

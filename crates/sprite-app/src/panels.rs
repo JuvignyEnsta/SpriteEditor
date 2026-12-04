@@ -262,6 +262,18 @@ impl EditorApp {
                 self.add_sprite();
             }
         });
+        if let Some(rule) = self.doc.mode().and_then(|m| m.composition)
+            && ui
+                .button(t("+ Sprite composé…"))
+                .on_hover_text(t(
+                    "Nouveau sprite fait de plusieurs sprites matériels superposés (couches)",
+                ))
+                .clicked()
+        {
+            self.dialog = Some(crate::dialogs::Dialog::Layers(
+                crate::layers_ui::LayersState::for_new(rule),
+            ));
+        }
         ui.horizontal(|ui| {
             if ui
                 .button(t("Dupliquer"))
@@ -359,7 +371,7 @@ impl EditorApp {
         }
     }
 
-    fn new_sprite_for_mode(&self, name: String) -> Option<Sprite> {
+    pub(crate) fn new_sprite_for_mode(&self, name: String) -> Option<Sprite> {
         let mode = self.doc.mode()?;
         let size = self.doc.sprite().map_or(mode.default_size, |s| s.size);
         let size = if mode.size_rule.accepts(size) {
@@ -487,6 +499,12 @@ impl EditorApp {
                 .id_salt("proprietes-sprite")
                 .default_open(true)
                 .show(ui, |ui| self.sprite_props_ui(ui));
+            if self.doc.mode().is_some_and(|m| m.composition.is_some()) {
+                egui::CollapsingHeader::new(t("Couches"))
+                    .id_salt("couches")
+                    .default_open(true)
+                    .show(ui, |ui| self.layers_panel(ui));
+            }
             egui::CollapsingHeader::new(t("Affichage"))
                 .id_salt("affichage")
                 .default_open(false)
@@ -586,106 +604,122 @@ impl EditorApp {
                 ));
                 ui.label(RichText::new(t("Clic gauche : encre gauche ; clic droit : encre droite ; Maj+clic : éditer l'entrée.")).weak());
                 let mut edit_entry: Option<usize> = None;
-                ui.horizontal_wrapped(|ui| {
-                    let (rect, resp) = ui.allocate_exact_size(Vec2::splat(26.0), Sense::click());
-                    checker_swatch(ui, rect);
-                    if resp.on_hover_text(t("Transparent / gomme")).clicked() {
-                        self.primary = Ink::Erase;
+                // Mode composé : entrées groupées par couche (en-tête par
+                // couche) ; sinon un seul groupe sans en-tête.
+                let groups =
+                    crate::layers_ui::palette_groups(mode, self.doc.sprite(), ctx.colors.len());
+                for (gi, (header, indices)) in groups.iter().enumerate() {
+                    if let Some(h) = header {
+                        ui.label(RichText::new(h.as_str()).strong());
                     }
-                    for (i, c) in ctx.colors.iter().enumerate() {
-                        let role = match rule {
-                            PaletteRule::Roles(r) => r.get(i).copied(),
-                            // Index transparent d'une palette libre (ex. MSX2).
-                            _ if mode.transparency
-                                == sprite_core::Transparency::Index(i as u32) =>
-                            {
-                                Some(SlotRole::Transparent)
-                            }
-                            _ => None,
-                        };
-                        let (rect, resp) =
-                            ui.allocate_exact_size(Vec2::splat(26.0), Sense::click());
-                        if role == Some(SlotRole::Transparent) {
+                    ui.horizontal_wrapped(|ui| {
+                        if gi == 0 {
+                            let (rect, resp) =
+                                ui.allocate_exact_size(Vec2::splat(26.0), Sense::click());
                             checker_swatch(ui, rect);
-                        } else {
-                            ui.painter()
-                                .rect_filled(rect, 0.0, Color32::from_rgb(c.r, c.g, c.b));
-                        }
-                        let selected = self.primary == Ink::Color(i as u32);
-                        ui.painter().rect_stroke(
-                            rect,
-                            0.0,
-                            Stroke::new(
-                                if selected { 3.0 } else { 1.0 },
-                                if selected {
-                                    Color32::from_rgb(230, 60, 40)
-                                } else {
-                                    Color32::BLACK
-                                },
-                            ),
-                            StrokeKind::Inside,
-                        );
-                        let code = ctx.codes[i];
-                        // Palettes par ligne (IIGS) : palette et couleur.
-                        let bank = mode.line_palette().map_or_else(String::new, |b| {
-                            tr!(
-                                " (palette {}, couleur {})",
-                                i / usize::from(b),
-                                i % usize::from(b)
-                            )
-                        });
-                        // Mode remplissage : l'index 0 n'affiche pas sa couleur.
-                        let bank = if mode.fill_mode() && i == 0 {
-                            t(" (remplissage : répète le point de gauche)").to_owned()
-                        } else {
-                            bank
-                        };
-                        // Mode 640 : colonnes qui emploient cette entrée.
-                        let bank = if mode
-                            .constraints
-                            .contains(&sprite_hardware::model::Constraint::Shr640Columns)
-                        {
-                            let k = [2, 3, 0, 1][(i / 4) % 4];
-                            tr!(" (colonnes 4n+{k})")
-                        } else {
-                            bank
-                        };
-                        let tip = tr!(
-                            "index {i}{bank} — {}{}",
-                            physical.describe(code),
-                            role.map_or_else(String::new, |r| format!(" — {}", r.label()))
-                        );
-                        let resp = resp.on_hover_text(tip);
-                        let shift = ui.input(|inp| inp.modifiers.shift);
-                        let fixed = matches!(rule, PaletteRule::Fixed(_));
-                        let derived = rule == PaletteRule::HalfBrite && i >= 32;
-                        if resp.clicked() {
-                            if shift && fixed {
-                                self.notify(t(
-                                    "Palette imposée par le matériel : entrée non modifiable.",
-                                ));
-                            } else if shift && derived {
-                                self.notify(tr!(
-                                    "Demi-teinte calculée par Denise : modifier l'entrée {}.",
-                                    i - 32
-                                ));
-                            } else if shift {
-                                edit_entry = Some(i)
-                            } else if role != Some(SlotRole::Transparent) {
-                                self.primary = Ink::Color(i as u32)
-                            } else {
-                                self.primary = Ink::Erase
+                            if resp.on_hover_text(t("Transparent / gomme")).clicked() {
+                                self.primary = Ink::Erase;
                             }
                         }
-                        if resp.secondary_clicked() {
-                            self.secondary = if role == Some(SlotRole::Transparent) {
-                                Ink::Erase
-                            } else {
-                                Ink::Color(i as u32)
+                        for &i in indices {
+                            let Some(c) = ctx.colors.get(i) else { continue };
+                            let role = match rule {
+                                PaletteRule::Roles(r) => r.get(i).copied(),
+                                // Index transparent d'une palette libre (ex. MSX2).
+                                _ if mode.transparency
+                                    == sprite_core::Transparency::Index(i as u32) =>
+                                {
+                                    Some(SlotRole::Transparent)
+                                }
+                                _ => None,
                             };
+                            let (rect, resp) =
+                                ui.allocate_exact_size(Vec2::splat(26.0), Sense::click());
+                            if role == Some(SlotRole::Transparent) {
+                                checker_swatch(ui, rect);
+                            } else {
+                                ui.painter().rect_filled(
+                                    rect,
+                                    0.0,
+                                    Color32::from_rgb(c.r, c.g, c.b),
+                                );
+                            }
+                            let selected = self.primary == Ink::Color(i as u32);
+                            ui.painter().rect_stroke(
+                                rect,
+                                0.0,
+                                Stroke::new(
+                                    if selected { 3.0 } else { 1.0 },
+                                    if selected {
+                                        Color32::from_rgb(230, 60, 40)
+                                    } else {
+                                        Color32::BLACK
+                                    },
+                                ),
+                                StrokeKind::Inside,
+                            );
+                            let code = ctx.codes[i];
+                            // Palettes par ligne (IIGS) : palette et couleur.
+                            let bank = mode.line_palette().map_or_else(String::new, |b| {
+                                tr!(
+                                    " (palette {}, couleur {})",
+                                    i / usize::from(b),
+                                    i % usize::from(b)
+                                )
+                            });
+                            // Mode remplissage : l'index 0 n'affiche pas sa couleur.
+                            let bank = if mode.fill_mode() && i == 0 {
+                                t(" (remplissage : répète le point de gauche)").to_owned()
+                            } else {
+                                bank
+                            };
+                            // Mode 640 : colonnes qui emploient cette entrée.
+                            let bank = if mode
+                                .constraints
+                                .contains(&sprite_hardware::model::Constraint::Shr640Columns)
+                            {
+                                let k = [2, 3, 0, 1][(i / 4) % 4];
+                                tr!(" (colonnes 4n+{k})")
+                            } else {
+                                bank
+                            };
+                            let tip = tr!(
+                                "index {i}{bank} — {}{}",
+                                physical.describe(code),
+                                role.map_or_else(String::new, |r| format!(" — {}", r.label()))
+                            );
+                            let resp = resp.on_hover_text(tip);
+                            let shift = ui.input(|inp| inp.modifiers.shift);
+                            let fixed = matches!(rule, PaletteRule::Fixed(_));
+                            let derived = rule == PaletteRule::HalfBrite && i >= 32;
+                            if resp.clicked() {
+                                if shift && fixed {
+                                    self.notify(t(
+                                        "Palette imposée par le matériel : entrée non modifiable.",
+                                    ));
+                                } else if shift && derived {
+                                    self.notify(tr!(
+                                        "Demi-teinte calculée par Denise : modifier l'entrée {}.",
+                                        i - 32
+                                    ));
+                                } else if shift {
+                                    edit_entry = Some(i)
+                                } else if role != Some(SlotRole::Transparent) {
+                                    self.primary = Ink::Color(i as u32)
+                                } else {
+                                    self.primary = Ink::Erase
+                                }
+                            }
+                            if resp.secondary_clicked() {
+                                self.secondary = if role == Some(SlotRole::Transparent) {
+                                    Ink::Erase
+                                } else {
+                                    Ink::Color(i as u32)
+                                };
+                            }
                         }
-                    }
-                });
+                    });
+                }
                 if let Some(i) = edit_entry {
                     self.dialog = Some(Dialog::PaletteEntry {
                         index: i,

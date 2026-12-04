@@ -128,6 +128,7 @@ const fn mode(id: &'static str, name: &'static str, width: u32, sixteen: bool) -
             )
         },
         references: &["dai-pgg"],
+        composition: None,
     }
 }
 

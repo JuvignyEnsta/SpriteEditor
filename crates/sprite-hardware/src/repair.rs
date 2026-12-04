@@ -36,7 +36,12 @@
 //!   → groupe majoritaire de l'octet, passes répétées jusqu'à conformité ;
 //! - pixels Hold-And-Modify inaccessibles (`HoldAndModify`) → approximation
 //!   gloutonne de chaque ligne fautive (`ham::approximate_row`) : couleur
-//!   accessible la plus proche (registre de base ou une composante changée).
+//!   accessible la plus proche (registre de base ou une composante changée) ;
+//! - sprite composé (mode doté d'une règle de composition, voir
+//!   [`crate::compose::repair`]) → la frame devient ce que le circuit
+//!   affichera : paire multicolore uniformisée (pixel de gauche), pixel
+//!   masqué remplacé par la couleur affichée, index sans couche effacé ;
+//!   [`repair_sprite_frame`] l'enchaîne après les réparations ci-dessus.
 
 use crate::context::{ColorContext, snap_direct};
 use crate::ham::{HamMode, approximate_frame_row, base_codes};
@@ -56,6 +61,33 @@ pub struct RepairOutcome {
     pub changed: usize,
     /// Actions effectuées (dans la langue courante).
     pub actions: Vec<String>,
+}
+
+/// Réparation d'une frame **d'un sprite** : [`repair_frame`], puis, dans un
+/// mode composé, [`crate::compose::repair`] avec la pile de couches du
+/// sprite. `None` si rien n'est à réparer.
+pub fn repair_sprite_frame(
+    mode: &ModeProfile,
+    ctx: &ColorContext,
+    sprite: &sprite_core::Sprite,
+    frame: &Frame,
+) -> Option<RepairOutcome> {
+    let first = repair_frame(mode, ctx, frame);
+    let Some(rule) = mode.composition else {
+        return first;
+    };
+    let stack = crate::compose::effective_stack(rule, sprite);
+    let base = first.as_ref().map_or(frame, |o| &o.frame);
+    match (crate::compose::repair(rule, &stack, base), first) {
+        (None, first) => first,
+        (Some(second), None) => Some(second),
+        (Some(second), Some(mut first)) => {
+            first.actions.extend(second.actions);
+            first.changed = count_changes(frame, &second.frame);
+            first.frame = second.frame;
+            Some(first)
+        }
+    }
 }
 
 /// Calcule la réparation d'une frame ; `None` si rien n'est à réparer.

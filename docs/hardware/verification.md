@@ -87,9 +87,40 @@ Sources : <https://www.c64-wiki.com/wiki/Sprite>, <https://www.c64-wiki.com/wiki
 2. « Multicouleur (en regroupant les sprites par paire) » : **inexact**. Le
    mode multicolore est un réglage **par sprite**. La superposition de deux
    sprites pour obtenir plus de couleurs est une technique distincte
-   (sprite composite, prévue en phase 3).
+   (sprite composite, prévue en phase 3 ; réalisée pour le C64 par le mode
+   `hw-composite`, ci-dessous).
 
 Palette d'affichage : valeurs « Pepto » (approximation du signal VIC-II).
+
+#### Mode `c64/hw-composite` — sprites composés (2026-12-04, ADR-055)
+
+Un objet affiché par **plusieurs sprites matériels superposés** : au plus
+une couche multicolore et des couches haute résolution, 8 sprites au plus
+(proposition `docs/requirements/proposition-composition-sprites.md`, § 2.2).
+
+| Point | Valeur retenue | Source | Confiance |
+|---|---|---|---|
+| Priorité entre sprites | le sprite de plus petit numéro est devant : « Sprite 0 has the highest and sprite 7 the lowest priority » ; la couche de rang `r` (0 = devant) est destinée au sprite `n + r` | vic-ii.txt (C. Bauer) § 3.8.2 ; C64-Wiki *Sprite* | haute ; **validé par émulateur** |
+| Coût | une couche = un sprite matériel ; 8 sprites par ligne au plus ; une scène compte toutes les couches de chaque placement | vic-ii.txt § 3.8.1 | haute |
+| Couleurs | `$D025` (index 1) et `$D026` (index 3) partagés par **tous** les sprites multicolores ; `$D027+n` propre à chaque couche (index 2 pour le multicolore, 3 + k pour la couche haute résolution k) | C64-Wiki *Sprite* | haute ; partage contrôlé dans les scènes (`scene.c64-mc-shared`) |
+| Paires multicolores | les deux pixels haute résolution d'une paire (x pair, x + 1) de la couche multicolore ont la même valeur ; une couche haute résolution placée **derrière** n'est visible que là où la paire est transparente | format des blocs (`c64-raw`, ci-dessus) | haute ; diagnostics `compose.c64-mc-pair`, `compose.c64-hidden` |
+| (a) Unité de la coordonnée X | **pixel haute résolution** pour les deux types de sprite : à X impair, le corps multicolore reste aligné sur les couches haute résolution | vic-ii.txt § 3.4 et 3.8 (implicite) ; **`sprite-verify c64-composite`** à X = 160 et X = 161 | **validé par émulateur** (VICE 3.7.1) ; non vérifié sur matériel |
+| (b) `$D01B` différent entre couches | effet non vérifié (bizarrerie connue du VIC-II) : **évité**, le manifeste de l'export impose le même bit `$D01B` à toutes les couches | — | **non vérifié** |
+
+Décision : mode `hw-composite` à 11 index (0 transparent ; 1–3 couche
+multicolore ; 3 + k couche haute résolution k, k = 1…7). Le rang d'une
+couche fixe sa priorité, pas son index. Une image composée par frame,
+décomposée de façon déterministe par `sprite_hardware::compose`, chaque
+couche étant encodée par l'encodeur du mode simple correspondant. Variante
+écartée (proposition, § 2.2) : deux couches multicolores superposées.
+
+Vérification (2026-12-04) : `sprite-verify c64-composite` (VICE 3.7.1,
+`x64sc`, palette Pepto, filtre désactivé) : sprite de trois couches
+(contour haute résolution devant = sprite 0, corps multicolore = sprite 1,
+couche haute résolution derrière = sprite 2), blocs de l'export `c64-raw`,
+registres du manifeste ; capture comparée pixel par pixel à l'image
+composée éditée (et non à la décomposition) : **0 écart** à X = 160 et à
+X = 161.
 
 ### [cpc-ga] Amstrad CPC 464/664/6128 — Gate Array
 
@@ -1868,7 +1899,7 @@ positions de la routine `sam_draw_masked` sont des colonnes d'octets
 ## Vérifications en émulateur (jalons 2 à 5)
 
 L'outil `sprite-verify` (`cargo run -p sprite-verify -- <cible>`, cibles
-`spectrum`, `c64`, `cpc`, `cpcplus`, `msx1`, `msx2`, `msx2-or`, `msx2plus`, `turbor`, `sam`,
+`spectrum`, `c64`, `c64-composite`, `cpc`, `cpcplus`, `msx1`, `msx2`, `msx2-or`, `msx2plus`, `turbor`, `sam`,
 `amiga`, `aga`, `amiga-sw`, `archimedes`, `atari`, `next`, `oric`, `thomson`, `vga` ou `all`) exécute les exports dans de vrais émulateurs et compare
 l'écran pixel par pixel (ou octet par octet) à un modèle indépendant de
 l'écran attendu. Chaque vérification contrôle aussi que les données
@@ -1879,6 +1910,7 @@ rapport : `target/verify/<cible>/`. Résultats du **2026-11-22** :
 |---|---|---|---|
 | `zx-linear` + routine `zx_draw_masked` (`zx-asm`) | Fuse 1.6.0 (`fuse-sdl`, machine 48K, ROM libre OpenSE) | programme Z80 assemblé par sjasmplus 1.21 en `.sna`, fond rayé, sprite 24×16 masqué en (ligne 16, colonne 2) et (ligne 101, colonne 20) ; capture de la fenêtre X11 ; comparaison des 256×192 pixels | **0 pixel différent** |
 | `c64-raw` (haute résolution et multicolore) | VICE 3.7.1 (`x64sc`, palette externe Pepto, filtre CRT désactivé) | `.prg` : `SYS 2061`, chargeur 6502 assemblé à la main, bloc en `$2000` ; `-autostartprgmode 1 -limitcycles -exitscreenshot` | **0 écart** dans les deux modes |
+| `c64-raw`, mode composé `hw-composite` (`sprite-verify c64-composite`, 2026-12-04) | VICE 3.7.1 (`x64sc`, palette Pepto) | `.prg` : chargeur 6502, trois blocs en `$2000`–`$20BF` (pointeurs 128–130), contour haute résolution devant, corps multicolore (`$D01C` = `%010`), couche haute résolution derrière, même X/Y ; X = 160 puis X = 161 | **0 écart** aux deux abscisses (point (a) du § 2.2 confirmé dans VICE) |
 | `a2-basic` (famille A) et `a2-basic-ext` (famille B), HGR, LGR, DLGR (2026-11-28) | MAME 0.264 (apple2e, slots 4 et 6 vides) | programme saisi touche par touche par le clavier naturel : chargement des `DATA`, `CALL 24576` ou `&`, fond, frames 0 et 1, appels hors écran (zones témoins), sauvegarde et restauration du fond ; capture 560×192 | **0 point différent** dans les six cas |
 | `thomson-basic` (famille A), MO5, TO8 (attributs, bitmap 4, bitmap 16), TO9 (2026-11-28) | dcmoto 2026.01.14 (wine, Xephyr) | programme tapé par la simulation du clavier (presse-papiers) : chargement des `DATA`, `EXEC`, fond plein écran, frames 0 et 1, appels hors écran et hors table, sauvegarde et restauration du fond ; capture comparée au modèle | **0 pixel différent** dans les six cas ; TO7/70 non vérifié |
 | `dai-basic` (famille A), modes 88, 176 et 352 points en 16 et 4 couleurs (2026-11-29) | MAME 0.264 (dai, sans fenêtre) | programme tapé par `natkeyboard` (Lua, attente après chaque retour chariot) : chargement des `DATA` en mode texte, `MODE`, `CALLM`, sauvegarde et restauration du fond, appels hors image et hors table ; mémoire vidée, champs de la liste d'affichage comparés au modèle | **0 champ différent** dans les sept cas ; exemple sans erreur |

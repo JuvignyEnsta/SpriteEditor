@@ -4383,3 +4383,42 @@ msgstr "blocks"
 
 msgid "projet v2 : objet attendu"
 msgstr "v2 project: object expected"
+
+msgid "Mode composé : chaque frame donne un bloc de 64 octets par couche, de la couche de devant (plus petit numéro de sprite, prioritaire sur le VIC-II) à celle de derrière ; chaque couche est encodée comme un sprite simple (haute résolution ou multicolore)."
+msgstr "Composite mode: each frame gives one 64-byte block per layer, from the front layer (lowest sprite number, which has priority on the VIC-II) to the back one; each layer is encoded as a simple sprite (high resolution or multicolour)."
+
+msgid "  frame #{i:<3} {:<32} décalage {offset:>6} (0x{offset:04X}), {n} octets ({} bloc(s))"
+msgstr "  frame #{i:<3} {:<32} offset {offset:>6} (0x{offset:04X}), {n} bytes ({} block(s))"
+
+msgid "sprite « {} » : {} couche(s) = sprites matériels n à n+{} (n = premier sprite utilisé, 0 à {}) ; chaque frame = {} bloc(s) de 64 octets consécutifs, couche de devant d'abord."
+msgstr "sprite “{}”: {} layer(s) = hardware sprites n to n+{} (n = first sprite used, 0 to {}); each frame = {} consecutive 64-byte block(s), front layer first."
+
+msgid "  couche {r} → sprite n+{r} : {} ({kind}) ; $D027+n+{r} = {}"
+msgstr "  layer {r} → sprite n+{r}: {} ({kind}); $D027+n+{r} = {}"
+
+msgid "  $D025 = {} et $D026 = {} (partagés par tous les sprites multicolores)"
+msgstr "  $D025 = {} and $D026 = {} (shared by all multicolour sprites)"
+
+msgid "  avec n = 0 : $D01C = %{d01c:08b} (${d01c:02X}) ; décalage de chaque couche (0, 0) : même X ($D000+2k, bit 8 dans $D010), même Y ($D001+2k), même agrandissement ($D017, $D01D) et même priorité sur le décor ($D01B) pour toutes les couches."
+msgstr "  with n = 0: $D01C = %{d01c:08b} (${d01c:02X}); offset of each layer (0, 0): same X ($D000+2k, bit 8 in $D010), same Y ($D001+2k), same expansion ($D017, $D01D) and same background priority ($D01B) for all layers."
+
+msgid "Disposition des index du mode composé : 0 transparent ; 1, 2, 3 = couche multicolore ($D025, $D027+n, $D026) ; 3 + k = couche haute résolution k ($D027+n)."
+msgstr "Index layout of the composite mode: 0 transparent; 1, 2, 3 = multicolour layer ($D025, $D027+n, $D026); 3 + k = high-resolution layer k ($D027+n)."
+
+msgid "sprite « {} » : les sprites exportés mélangent multicolore et haute résolution ; l'export BASIC règle ce choix pour tout le programme"
+msgstr "sprite “{}”: the exported sprites mix multicolour and high resolution; the BASIC export sets this choice for the whole program"
+
+msgid "sprite « {} » : sprite composé de {} couches ; l'export BASIC des sprites composés n'est pas encore disponible (tranche 6 de la proposition) : utiliser c64-raw, qui produit un bloc par couche et décrit les registres dans le manifeste"
+msgstr "sprite “{}”: composite sprite with {} layers; BASIC export of composite sprites is not available yet (slice 6 of the proposal): use c64-raw, which produces one block per layer and describes the registers in the manifest"
+
+msgid "frame sans couche"
+msgstr "frame without a layer"
+
+msgid "multicolore, bit de $D01C à 1"
+msgstr "multicolour, $D01C bit set to 1"
+
+msgid "haute résolution, bit de $D01C à 0"
+msgstr "high resolution, $D01C bit set to 0"
+
+msgid "projet v3 : objet attendu"
+msgstr "v3 project: object expected"

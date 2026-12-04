@@ -103,6 +103,7 @@ pub const MODES: &[ModeProfile] = &[
             "Index 0 transparent ; index 1–3 = registres partagés par la paire de sprites (17–19 pour 0/1). Ratio de pixel approché (basse résolution PAL)."
         ),
         references: &["amiga-hrm"],
+        composition: None,
     },
     ModeProfile {
         id: "hw-sprite-attached",
@@ -142,6 +143,7 @@ pub const MODES: &[ModeProfile] = &[
             "Index 0 transparent ; index 1–15 = registres 17–31 (paire 0/1). Bits 0–1 dans le sprite pair, bits 2–3 dans le sprite impair (ATTACH)."
         ),
         references: &["amiga-hrm"],
+        composition: None,
     },
     sw_mode(
         "sw-lores32",
@@ -185,6 +187,7 @@ pub const MODES: &[ModeProfile] = &[
                 KILLEHB (BPLCON2, bit 9) laissé à 0. Ratio de pixel approché."
         ),
         references: &["amiga-planar", "amiga-ham-ehb"],
+        composition: None,
         ..sw_mode("sw-ehb", "", RGB12, 64, false, &EHB_DEFAULT)
     },
     ModeProfile {
@@ -205,6 +208,7 @@ pub const MODES: &[ModeProfile] = &[
                 change de couleur : dessiner le décor en couleurs de base. Ratio de pixel approché."
         ),
         references: &["amiga-planar", "amiga-ham-ehb"],
+        composition: None,
         ..sw_mode("sw-ham6", "", RGB12, 16, false, LORES16_DEFAULT)
     },
 ];
@@ -294,6 +298,7 @@ const fn sw_mode(
                 libre au pixel près (la routine 68000 décale les données). Ratio de pixel approché."
         ),
         references: &["amiga-planar"],
+        composition: None,
     }
 }
 
@@ -399,6 +404,7 @@ pub mod aga {
                 )
             },
             references: &["amiga-aga"],
+            composition: None,
         }
     }
 
@@ -470,6 +476,7 @@ pub mod aga {
                     FMODE = 0. Ratio de pixel approché."
             ),
             references: &["amiga-planar", "amiga-ham-ehb"],
+            composition: None,
             ..sw_mode("sw-ham8", "", RGB24, 64, false, &HAM8_DEFAULT)
         },
     ];

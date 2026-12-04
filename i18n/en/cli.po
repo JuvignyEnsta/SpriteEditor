@@ -231,3 +231,33 @@ msgstr "(planned)"
 
 msgid "aucune frame importée"
 msgstr "no frame imported"
+
+msgid "couches (de l'avant vers l'arrière) : {}"
+msgstr "layers (front to back): {}"
+
+msgid "le mode {}/{} n'a pas de sprites composés (convertir vers c64/hw-composite)"
+msgstr "mode {}/{} has no composite sprites (convert to c64/hw-composite)"
+
+msgid "{} : couches modifiées, {erased} pixel(s) effacé(s)"
+msgstr "{}: layers changed, {erased} pixel(s) erased"
+
+msgid "« {} » : {} couche(s) ({}), de l'avant vers l'arrière"
+msgstr "“{}”: {} layer(s) ({}), front to back"
+
+msgid "sprite n+{i} : {}"
+msgstr "sprite n+{i}: {}"
+
+msgid "Affiche ou modifie les couches d'un sprite composé (mode composé)."
+msgstr "Shows or changes the layers of a composite sprite (composite mode)."
+
+msgid "Projet de sortie (avec --set)."
+msgstr "Output project (with --set)."
+
+msgid "Sprite « planche:index » (à partir de 0)."
+msgstr "Sprite “sheet:index” (from 0)."
+
+msgid "Nouvelles couches, de l'avant vers l'arrière : mc (multicolore) et hires1 à hires7, séparées par des virgules ; les pixels des couches retirées sont effacés."
+msgstr "New layers, front to back: mc (multicolour) and hires1 to hires7, separated by commas; pixels of removed layers are erased."
+
+msgid "--set demande un projet de sortie"
+msgstr "--set requires an output project"

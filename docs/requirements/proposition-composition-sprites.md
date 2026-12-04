@@ -1,9 +1,11 @@
 # Proposition — composition d'un sprite en plusieurs sprites matériels
 
-> Statut : **proposition validée** (2026-12-04, décisions au § 8), rien
-> n'est encore implémenté. Les points marqués « non vérifié » seront
-> confirmés par une documentation ou un émulateur avant d'être codés, comme
-> l'exige `CLAUDE.md`.
+> Statut : **proposition validée** (2026-12-04, décisions au § 8).
+> **Tranche 1 (C64) implémentée** le 2026-12-04 : mode `c64/hw-composite`,
+> ADR-055, exigence F39 de `traceability.md`. Les tranches 2 à 7 ne sont
+> pas implémentées. Les points marqués « non vérifié » seront confirmés par
+> une documentation ou un émulateur avant d'être codés, comme l'exige
+> `CLAUDE.md`.
 
 ## 0. Demande
 
@@ -92,7 +94,10 @@ couleurs ; **taille** = elle n'agrandit que l'objet.
   en pixels haute résolution) ont la même valeur. La priorité sur le décor
   (`$D01B`) est réglée par sprite et doit être la même pour toutes les
   couches.
-- **Non vérifié.** (a) L'unité de la coordonnée X : pixel haute résolution
+- **Non vérifié** (à la rédaction ; le point (a) est depuis **confirmé dans
+  VICE** par `sprite-verify c64-composite`, X = 160 et 161 ; le point (b)
+  reste non vérifié et évité, voir `docs/hardware/verification.md`).
+  (a) L'unité de la coordonnée X : pixel haute résolution
   pour les deux types de sprite. C'est ce que donne vic-ii.txt (§ 3.4 et
   3.8, X sur 9 bits à la précision du pixel), mais ce n'est pas écrit
   explicitement pour le multicolore : à vérifier dans VICE. (b) L'effet de

@@ -859,6 +859,67 @@ Ajoutés avec la roue des couleurs (4~décembre 2026) :
 Comme pour les outils de palette, la roue n'a pas été vue à l'écran : les
 tests simulent les événements de pointeur sans fenêtre.
 
+\section{Tests des sprites composés (ADR-055)}
+\label{sec:tests-compose}
+
+Ajoutés avec les sprites composés du C64 (4~décembre 2026) :
+
+\begin{description}[style=nextline]
+  \item[\fichier{sprite-core/src/layers.rs}]
+    \code{indices\_are\_tied\_to\_the\_kind\_not\_the\_rank},
+    \code{check\_refuses\_empty\_and\_duplicate\_stacks},
+    \code{serde\_roundtrip\_and\_compact\_names}.
+  \item[\fichier{sprite-hardware/src/compose.rs}]
+    un test positif et un test négatif par règle :
+    \code{front\_outline\_over\_multicolor\_body} (contour devant une paire),
+    \code{multicolor\_pair\_must\_be\_uniform}, \code{hires\_behind\_is\_hidden\_by\_multicolor},
+    \code{index\_without\_layer\_is\_reported}, \code{stack\_rules} (9 couches
+    refusées, 8 acceptées, emplacement hors de 1 à 7 ; pile vide et index
+    revendiqué deux fois : \code{LayerStack::check}),
+    \code{diagnostics\_are\_grouped\_by\_row}, \code{hidden\_layers\_are\_not\_shown},
+    \code{snapping\_keeps\_pairs\_representable}, \code{repair\_gives\_the\_hardware\_image},
+    \code{decompose\_builds\_simple\_mode\_layers\_with\_effective\_colors}
+    (couleurs propres comprises), \code{channels\_count\_layers},
+    \code{manual\_figure\_vector} (figure du manuel utilisateur) et la
+    propriété \code{hardware\_image\_equals\_valid\_composed\_image} ;
+    doctest de \code{decompose\_frame}.
+  \item[\fichier{sprite-hardware/src/scene.rs}]
+    \code{c64\_composite\_counts\_one\_channel\_per\_layer},
+    \code{c64\_shared\_multicolor\_registers}.
+  \item[\fichier{sprite-hardware/src/convert.rs}]
+    \code{c64\_multicolor\_to\_composite\_is\_lossless\_and\_back},
+    \code{c64\_hires\_to\_composite\_and\_back\_keeps\_the\_own\_colour},
+    \code{c64\_composite\_to\_multicolor\_reports\_lost\_layers},
+    \code{rgba\_to\_composite\_forms\_representable\_pairs}.
+  \item[\fichier{sprite-render/src/lib.rs}]
+    \code{hidden\_layers\_and\_hardware\_preview\_never\_change\_the\_data},
+    \code{hardware\_preview\_highlights\_unrepresentable\_pixels}.
+  \item[\fichier{sprite-formats/src/project\_file.rs}]
+    aller-retour, migration v3 $\to$ v4 (fichier dérivé et fichier figé),
+    passage v1 $\to$ v4, pile corrompue (section~\ref{sec:migration-v4}).
+  \item[\fichier{sprite-formats/src/export.rs}]
+    \code{c64\_composite\_raw\_reference\_vector} (vecteur octet par octet,
+    \code{\$D01C} du manifeste, statut),
+    \code{c64\_composite\_raw\_refuses\_an\_unrepresentable\_pair},
+    \code{c64\_basic\_composite\_single\_layer\_only} (programme identique à
+    celui du sprite simple équivalent, refus des sprites de plusieurs
+    couches et du mélange multicolore/haute résolution).
+  \item[\fichier{sprite-app/src/layers\_ui.rs}]
+    \code{palette\_is\_grouped\_by\_layer},
+    \code{converting\_a\_sprite\_is\_one\_undo\_step\_and\_erases\_orphans},
+    \code{creating\_a\_composite\_sprite\_and\_panel\_render} (affichage sans
+    fenêtre des panneaux et du dialogue), \code{strokes\_snap\_multicolor\_pairs}
+    (mode strict), \code{strict\_mode\_rejects\_a\_hidden\_pixel} (puis
+    réparation).
+  \item[\fichier{sprite-verify/src/c64\_composite.rs}]
+    \code{test\_project\_is\_compliant\_and\_uses\_every\_layer},
+    \code{prg\_layout} ; la cible \code{c64-composite} elle-même
+    (section~\ref{sec:verif-c64-composite}).
+\end{description}
+
+L'interface n'a pas été vue à l'écran : les tests vérifient qu'elle
+s'affiche et agit sans erreur, pas sa mise en page.
+
 \section{Vecteurs de référence}
 
 Un vecteur de référence est une entrée minimale et la sortie binaire attendue,
@@ -1016,6 +1077,7 @@ positions, repères ou ligne d'étalonnage.
 \begin{lstlisting}[language=bash,caption={Lancement de la vérification en émulateur.},label={lst:verify-run}]
 cargo run -p sprite-verify -- spectrum   # Fuse
 cargo run -p sprite-verify -- c64        # VICE (multicolore puis haute résolution)
+cargo run -p sprite-verify -- c64-composite # VICE, sprite composé de 3 couches, X = 160 et 161
 cargo run -p sprite-verify -- cpc        # cpcec, modes 0, 1, 2
 cargo run -p sprite-verify -- cpc-basic  # cpcec, disquette BASIC, familles A et B, modes 0, 1, 2
 cargo run -p sprite-verify -- zx-basic   # ZXSEC (ROM 48K), cassette Sinclair BASIC, famille A
@@ -1691,6 +1753,30 @@ matériel en $(X, Y)$ apparaît en $(X - 24, Y - 50)$. La procédure
 détaillée est section~\ref{sec:basic-c64-verif}. Résultat consigné le
 28~novembre 2026 dans \fichier{verification.md} (VICE 3.7.1, palette
 Pepto) : \textbf{0~pixel différent} dans les cinq cas.
+
+\subsection{Sprite composé du C64 dans VICE (ADR-055)}
+\label{sec:verif-c64-composite}
+
+\fichier{c64\_composite.rs} (cible \code{c64-composite}, 4~décembre 2026)
+vérifie \code{c64-raw} en mode \code{c64/hw-composite}. Le projet de test
+superpose un contour haute résolution \emph{devant} (sprite~0, index~4,
+blanc), un corps multicolore (sprite~1, \code{\$D025} rouge,
+\code{\$D028} vert, \code{\$D026} jaune, \code{\$D01C} = \code{\%010})
+et une couche haute résolution \emph{derrière} (sprite~2, index~5, cyan) ;
+le motif, valide par construction, emploie les six index et a un pixel
+opaque en $(0, 0)$ pour le repérage. Les trois blocs de l'export (192
+octets, \code{\$D01C} lu dans le manifeste) sont placés en
+\hex{\$2000}--\hex{\$20BF} (pointeurs 128 à 130) par un chargeur 6502
+assemblé à la main comme pour la cible \code{c64} ; les trois sprites ont
+les mêmes X et Y. Deux exécutions : X = 160 puis X = 161. La capture
+(\code{-exitscreenshot}) est comparée pixel par pixel à l'image composée
+\emph{éditée}, rendue par les codes de \code{ColorContext} --- et non à la
+décomposition, pour que le test juge aussi \code{decompose}. Résultat du
+4~décembre 2026 (VICE 3.7.1, palette Pepto) : \textbf{0~écart} aux deux
+abscisses ; la seconde confirme dans l'émulateur que la coordonnée X d'un
+sprite multicolore est en pixels haute résolution (point~(a) du §~2.2 de
+la proposition). L'effet d'un \code{\$D01B} différent entre couches n'est
+pas testé (point~(b), non vérifié).
 
 \subsection{Programmes SuperBASIC du Sinclair QL dans sQLux (hors cahier)}
 \label{sec:verif-ql-basic}

@@ -103,6 +103,7 @@ pub const MODES: &[ModeProfile] = &[
             "Un octet par pixel ; index transparent $E3 (registre $4B par défaut). Palette par défaut : identité RGB332."
         ),
         references: &["next-sprites"],
+        composition: None,
     },
     ModeProfile {
         id: "hw-sprite-4bit",
@@ -127,6 +128,7 @@ pub const MODES: &[ModeProfile] = &[
             "Deux pixels par octet (quartet fort à gauche) ; quartet transparent 3 (quartet bas de $4B = $E3). Les 16 couleurs occupent une tranche de 16 entrées de la palette des sprites (offset choisi au placement)."
         ),
         references: &["next-sprites"],
+        composition: None,
     },
 ];
 

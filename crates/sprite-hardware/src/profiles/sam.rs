@@ -94,6 +94,7 @@ const fn attr_mode(id: &'static str, name: &'static str, block: Size) -> ModePro
             "Index 0–7 : encre/papier avec BRIGHT = 0 ; 8–15 : BRIGHT = 1. Deux couleurs par bloc, de la même moitié de la CLUT. Position par octets (8 pixels)."
         ),
         references: &["sam-tech"],
+        composition: None,
     }
 }
 
@@ -142,6 +143,7 @@ pub const MODES: &[ModeProfile] = &[
             "2 bits par pixel (bits 7–6 = pixel de gauche), 4 pixels par octet : largeur multiple de 4. Transparence par masque logiciel."
         ),
         references: &["sam-tech"],
+        composition: None,
     },
     ModeProfile {
         id: "sw-mode4",
@@ -169,6 +171,7 @@ pub const MODES: &[ModeProfile] = &[
             "2 pixels par octet (quartet fort à gauche) : largeur paire pour un export aligné. Transparence par masque logiciel."
         ),
         references: &["sam-tech"],
+        composition: None,
     },
 ];
 

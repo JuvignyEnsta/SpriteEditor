@@ -10,6 +10,12 @@
 //!
 //! Le rendu ne modifie **jamais** le projet : la table lumineuse et le fond
 //! sont des aides visuelles absentes des exports.
+//!
+//! Sprites composés ([`LayerView`]) : la vue d'édition peut masquer des
+//! couches, ou montrer l'**aperçu matériel** — couches décomposées par
+//! `sprite_hardware::compose`, empilées selon la priorité du circuit — avec
+//! les pixels qui diffèrent de l'image éditée surlignés en magenta (ce qui
+//! n'arrive que sur une frame non représentable).
 
 use sprite_core::{CoreError, Frame, Project, Rgba8, Size, SpriteRef, Transparency};
 use sprite_hardware::{ColorContext, ModeProfile};
@@ -165,6 +171,35 @@ impl Default for OnionSkin {
     }
 }
 
+/// Affichage des couches d'un sprite composé (aide visuelle, sans effet sur
+/// les données ni sur les exports ; ignoré hors d'un mode composé).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+pub struct LayerView {
+    /// Couches masquées : le bit `r` masque la couche de rang `r` (0 =
+    /// devant).
+    pub hidden: u32,
+    /// Aperçu matériel : rendu des couches décomposées, empilées selon la
+    /// priorité du circuit ; les pixels qui diffèrent de l'image éditée sont
+    /// surlignés.
+    pub hardware: bool,
+}
+
+impl LayerView {
+    /// Vrai si la couche de rang `rank` est affichée.
+    pub fn is_visible(&self, rank: usize) -> bool {
+        rank >= 32 || self.hidden & (1 << rank) == 0
+    }
+
+    /// Vrai si l'affichage est celui de l'image éditée, sans filtre.
+    pub fn is_plain(&self) -> bool {
+        self.hidden == 0 && !self.hardware
+    }
+}
+
+/// Couleur de surlignage des pixels de l'aperçu matériel qui diffèrent de
+/// l'image éditée.
+pub const MISMATCH_COLOR: Rgba8 = Rgba8::rgb(255, 0, 255);
+
 /// Options de la vue d'édition.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct ViewOptions {
@@ -178,6 +213,8 @@ pub struct ViewOptions {
     /// (algorithme de MAME), en **4 colonnes par point logique** ; ignoré
     /// dans les autres modes.
     pub ntsc: bool,
+    /// Couches d'un sprite composé (visibilité, aperçu matériel).
+    pub layers: LayerView,
 }
 
 impl Default for ViewOptions {
@@ -186,8 +223,48 @@ impl Default for ViewOptions {
             background: Background::CHECKER,
             onion: None,
             ntsc: false,
+            layers: LayerView::default(),
         }
     }
+}
+
+/// Frame affichée d'un sprite composé selon `view`, et les pixels à
+/// surligner (aperçu matériel) ; `None` hors d'un mode composé ou sans
+/// filtre.
+fn layered_frame(
+    mode: &ModeProfile,
+    sprite: &sprite_core::Sprite,
+    frame: &Frame,
+    view: LayerView,
+) -> Option<(Frame, Vec<sprite_core::Point>)> {
+    let rule = mode.composition?;
+    if view.is_plain() {
+        return None;
+    }
+    let stack = sprite_hardware::compose::effective_stack(rule, sprite);
+    let mut shown = frame.clone();
+    let mut mismatches = Vec::new();
+    if view.hardware {
+        let d = sprite_hardware::compose::decompose_frame(rule, &stack, frame);
+        shown.pixels =
+            sprite_hardware::compose::hardware_indices(&d, frame, |r| view.is_visible(r));
+        // Écarts entre le circuit (toutes couches) et l'image éditée.
+        let all = sprite_hardware::compose::hardware_indices(&d, frame, |_| true);
+        mismatches = frame
+            .size()
+            .rect()
+            .points()
+            .filter(|&p| all.get(p) != frame.pixels.get(p))
+            .collect();
+    } else {
+        for p in frame.size().rect().points() {
+            let v = frame.pixels.get(p).unwrap_or(0);
+            if stack.layer_of(v).is_some_and(|r| !view.is_visible(r)) {
+                shown.pixels.set(p, 0);
+            }
+        }
+    }
+    Some((shown, mismatches))
 }
 
 /// Rend une frame : couleurs du contexte, pixels transparents à alpha 0.
@@ -286,7 +363,17 @@ pub fn render_view(
             img.draw(&ghost, 0, 0, fade);
         }
     }
-    img.draw(&render_frame(current, &ctx, mode.transparency), 0, 0, 1.0);
+    match layered_frame(mode, sprite, current, options.layers) {
+        Some((shown, mismatches)) => {
+            img.draw(&render_frame(&shown, &ctx, mode.transparency), 0, 0, 1.0);
+            for p in mismatches {
+                if let Some(c) = img.get(p.x as u32, p.y as u32) {
+                    img.set(p.x as u32, p.y as u32, c.blend(MISMATCH_COLOR, 0.6));
+                }
+            }
+        }
+        None => img.draw(&render_frame(current, &ctx, mode.transparency), 0, 0, 1.0),
+    }
     if options.ntsc
         && let Some(kind) = sprite_hardware::profiles::apple2::ntsc_preview(mode.id)
     {
@@ -512,6 +599,7 @@ mod tests {
             background: Background::Solid(Rgba8::BLACK),
             onion: Some(OnionSkin::default()),
             ntsc: false,
+            layers: LayerView::default(),
         };
         let img = render_view(&p, mode, SpriteRef::new(0, 0), 0, 1, &opts).unwrap();
         assert_eq!(p, before);
@@ -654,6 +742,7 @@ mod tests {
             background: Background::Solid(Rgba8::rgb(1, 2, 3)),
             onion: None,
             ntsc: true,
+            layers: LayerView::default(),
         };
         let img = render_view(&p, mode, SpriteRef::new(0, 0), 0, 0, &opts).unwrap();
         assert_eq!(img.size, Size::new(56, 1));
@@ -672,5 +761,120 @@ mod tests {
                 .size,
             Size::new(14, 1)
         );
+    }
+
+    fn composite() -> (Project, &'static ModeProfile) {
+        use sprite_core::{LayerKind, LayerStack};
+        let (_, mode) = find_mode("c64", "hw-composite").unwrap();
+        let mut p = Project::new(
+            "t",
+            "c64",
+            "hw-composite",
+            default_palette(mode),
+            Size::new(24, 21),
+            0,
+        )
+        .unwrap();
+        p.sheets[0].sprites[0].layers = Some(LayerStack::new([
+            LayerKind::C64Hires { slot: 1 },
+            LayerKind::C64Multicolor,
+        ]));
+        let f = &mut p.sheets[0].sprites[0].animations[0].frames[0];
+        // Contour (index 4) sur la paire (0,1), corps 2 dessous.
+        f.pixels.set(Point::new(0, 0), 4);
+        f.pixels.set(Point::new(1, 0), 2);
+        (p, mode)
+    }
+
+    fn view(p: &Project, mode: &'static ModeProfile, layers: LayerView) -> Image {
+        let opts = ViewOptions {
+            background: Background::Solid(Rgba8::BLACK),
+            layers,
+            ..ViewOptions::default()
+        };
+        render_view(p, mode, SpriteRef::new(0, 0), 0, 0, &opts).unwrap()
+    }
+
+    #[test]
+    fn hidden_layers_and_hardware_preview_never_change_the_data() {
+        let (p, mode) = composite();
+        let before = p.clone();
+        let ctx = ColorContext::for_sprite(mode, &p, &p.sheets[0].sprites[0]);
+        let (outline, body) = (ctx.rgba(4), ctx.rgba(2));
+        let plain = view(&p, mode, LayerView::default());
+        assert_eq!(plain.get(0, 0), Some(outline));
+        assert_eq!(plain.get(1, 0), Some(body));
+        // Contour masqué (édition) : le pixel devient transparent (fond).
+        let no_outline = view(
+            &p,
+            mode,
+            LayerView {
+                hidden: 1,
+                hardware: false,
+            },
+        );
+        assert_eq!(no_outline.get(0, 0), Some(Rgba8::BLACK));
+        // Aperçu matériel sans le contour : la paire multicolore réapparaît.
+        let hw = view(
+            &p,
+            mode,
+            LayerView {
+                hidden: 1,
+                hardware: true,
+            },
+        );
+        assert_eq!(hw.get(0, 0), Some(body));
+        // Aperçu matériel complet : identique à l'image éditée (frame valide).
+        assert_eq!(
+            view(
+                &p,
+                mode,
+                LayerView {
+                    hidden: 0,
+                    hardware: true
+                }
+            ),
+            plain
+        );
+        assert_eq!(p, before);
+    }
+
+    #[test]
+    fn hardware_preview_highlights_unrepresentable_pixels() {
+        let (mut p, mode) = composite();
+        // Demi-paire multicolore : le circuit afficherait aussi le pixel 3.
+        p.sheets[0].sprites[0].animations[0].frames[0]
+            .pixels
+            .set(Point::new(2, 0), 1);
+        let ctx = ColorContext::for_sprite(mode, &p, &p.sheets[0].sprites[0]);
+        let hw = view(
+            &p,
+            mode,
+            LayerView {
+                hidden: 0,
+                hardware: true,
+            },
+        );
+        assert_eq!(hw.get(2, 0), Some(ctx.rgba(1)));
+        assert_eq!(hw.get(3, 0), Some(ctx.rgba(1).blend(MISMATCH_COLOR, 0.6)));
+        // Hors d'un mode composé, le réglage est ignoré.
+        let (q, cpc) = project();
+        let a = render_view(&q, cpc, SpriteRef::new(0, 0), 0, 0, &ViewOptions::default()).unwrap();
+        let b = render_view(
+            &q,
+            cpc,
+            SpriteRef::new(0, 0),
+            0,
+            0,
+            &ViewOptions {
+                layers: LayerView {
+                    hidden: 3,
+                    hardware: true,
+                },
+                ..ViewOptions::default()
+            },
+        )
+        .unwrap();
+        assert_eq!(a, b);
     }
 }

@@ -1165,9 +1165,6 @@ msgstr "sprite no. {} no longer exists"
 msgid "« {} » : animation {} / frame {} inexistante"
 msgstr "\"{}\": animation {} / frame {} does not exist"
 
-msgid "{} sprites visibles pour {max_sprites} sprites matériels"
-msgstr "{} visible sprites for {max_sprites} hardware sprites"
-
 msgid "« {} » ({}×{}) et « {} » ({}×{}) : la taille des sprites est un réglage global"
 msgstr "\"{}\" ({}×{}) and \"{}\" ({}×{}): the sprite size is a global setting"
 
@@ -1521,3 +1518,111 @@ msgstr "palette imposed by the hardware: no entry can be changed"
 
 msgid "aucune entrée modifiable strictement entre les deux extrémités"
 msgstr "no editable entry strictly between the two ends"
+
+msgid "Haute résolution {slot}"
+msgstr "High resolution {slot}"
+
+msgid "couche « {w} » inconnue (attendu : mc ou hires1 à hires7)"
+msgstr "unknown layer “{w}” (expected: mc or hires1 to hires7)"
+
+msgid "le mode {} n'a pas de sprites composés"
+msgstr "mode {} has no composite sprites"
+
+msgid "mode simple {id} introuvable"
+msgstr "simple mode {id} not found"
+
+msgid "{} couches pour {max_sprites} sprites matériels : chaque couche est un sprite du VIC-II"
+msgstr "{} layers for {max_sprites} hardware sprites: each layer is a VIC-II sprite"
+
+msgid "rang de couche haute résolution {slot} hors de 1 à {}"
+msgstr "high-resolution layer slot {slot} outside 1 to {}"
+
+msgid "{count} pixel(s) utilisent l'index {index}, qui n'appartient à aucune couche du sprite"
+msgstr "{count} pixel(s) use index {index}, which belongs to no layer of the sprite"
+
+msgid "ligne {} : {count} paire(s) multicolore(s) incohérente(s) ; première : pixels {} et {} (index {left} et {right}) — un sprite multicolore affiche ses pixels deux par deux"
+msgstr "line {}: {count} inconsistent multicolour pair(s); first: pixels {} and {} (indices {left} and {right}) — a multicolour sprite displays its pixels two by two"
+
+msgid "ligne {} : {count} pixel(s) d'une couche haute résolution placée derrière sont masqués par la couche multicolore ; premier : pixel {} (index {index} sous l'index {by})"
+msgstr "line {}: {count} pixel(s) of a high-resolution layer placed behind are hidden by the multicolour layer; first: pixel {} (index {index} under index {by})"
+
+msgid "{pairs} paire(s) multicolore(s) uniformisée(s)"
+msgstr "{pairs} multicolour pair(s) made uniform"
+
+msgid "{hidden} pixel(s) masqués remplacés par la couleur multicolore affichée"
+msgstr "{hidden} hidden pixel(s) replaced by the displayed multicolour colour"
+
+msgid "{orphans} pixel(s) sans couche rendus transparents"
+msgstr "{orphans} pixel(s) without a layer made transparent"
+
+msgid "Multicolore"
+msgstr "Multicolour"
+
+msgid "sprite composé sans couche"
+msgstr "composite sprite without a layer"
+
+msgid "ajouter une couche (dialogue « Couches… »)"
+msgstr "add a layer (“Layers…” dialog)"
+
+msgid "retirer des couches"
+msgstr "remove layers"
+
+msgid "recréer la couche dans le dialogue « Couches… »"
+msgstr "recreate the layer in the “Layers…” dialog"
+
+msgid "ajouter la couche correspondante (dialogue « Couches… ») ou repeindre ces pixels"
+msgstr "add the corresponding layer (“Layers…” dialog) or repaint these pixels"
+
+msgid "peindre les deux pixels de la paire du même index multicolore, ou mettre un pixel d'une couche haute résolution placée devant ; réparation : uniformiser la paire"
+msgstr "paint both pixels of the pair with the same multicolour index, or put a pixel of a high-resolution layer placed in front; repair: make the pair uniform"
+
+msgid "placer cette couche devant la couche multicolore, ou rendre la paire multicolore transparente"
+msgstr "place this layer in front of the multicolour layer, or make the multicolour pair transparent"
+
+msgid "le sprite a des couches, mais ce mode n'a pas de sprites composés : elles sont ignorées"
+msgstr "the sprite has layers, but this mode has no composite sprites: they are ignored"
+
+msgid "convertir le projet vers un mode composé, ou supprimer les couches"
+msgstr "convert the project to a composite mode, or delete the layers"
+
+msgid "{flattened} sprite(s) composé(s) aplati(s) : le mode cible n'a pas de couches matérielles"
+msgstr "{flattened} composite sprite(s) flattened: the target mode has no hardware layers"
+
+msgid "{pairs_fixed} pixel(s) modifiés pour former des paires multicolores (pixels doubles en largeur)"
+msgstr "{pairs_fixed} pixel(s) changed to form multicolour pairs (double-width pixels)"
+
+msgid "{dropped} couche(s) haute résolution perdue(s) : le mode multicolore n'a qu'un sprite par objet"
+msgstr "{dropped} high-resolution layer(s) lost: the multicolour mode has only one sprite per object"
+
+msgid "{merged} sprite(s) de plusieurs couches réduit(s) à une seule couleur (haute résolution : une couleur propre par sprite)"
+msgstr "{merged} multi-layer sprite(s) reduced to a single colour (high resolution: one own colour per sprite)"
+
+msgid "{fixed} frame(s) non représentables converties d'après l'aperçu matériel"
+msgstr "{fixed} unrepresentable frame(s) converted from the hardware preview"
+
+msgid "conversion sans perte : chaque sprite devient une couche multicolore, ses pixels doubles sont recopiés sur deux pixels haute résolution"
+msgstr "lossless conversion: each sprite becomes a multicolour layer, its double pixels are copied onto two high-resolution pixels"
+
+msgid "conversion sans perte : chaque sprite devient une couche haute résolution (index 1 → index 4)"
+msgstr "lossless conversion: each sprite becomes a high-resolution layer (index 1 → index 4)"
+
+msgid "conversion sans perte"
+msgstr "lossless conversion"
+
+msgid "Sprites matériels composés (multicolore + couches haute résolution)"
+msgstr "Composite hardware sprites (multicolour + high-resolution layers)"
+
+msgid "Image en pixels haute résolution 24×21. Index 0 transparent ; 1, 2, 3 = couche multicolore ($D025 partagé, $D027+n propre, $D026 partagé), dont les deux pixels d'une paire ont la même valeur ; 3 + k = couche haute résolution k ($D027+n propre). Chaque couche est un sprite matériel (8 au plus), le plus petit numéro devant ; même position et même agrandissement pour toutes les couches."
+msgstr "Image in 24×21 high-resolution pixels. Index 0 transparent; 1, 2, 3 = multicolour layer ($D025 shared, $D027+n own, $D026 shared), whose two pixels of a pair have the same value; 3 + k = high-resolution layer k ($D027+n own). Each layer is a hardware sprite (8 at most), lowest number in front; same position and same expansion for all layers."
+
+msgid "{used} sprites visibles pour {max_sprites} sprites matériels"
+msgstr "{used} visible sprites for {max_sprites} hardware sprites"
+
+msgid "{used} sprites matériels nécessaires ({} placements, couches des sprites composés comprises) pour {max_sprites}"
+msgstr "{used} hardware sprites needed ({} placements, layers of composite sprites included) for {max_sprites}"
+
+msgid "« {} » demande $D025 = {} et $D026 = {}, mais « {} » demande {} et {} : ces registres sont communs à tous les sprites multicolores"
+msgstr "“{}” requires $D025 = {} and $D026 = {}, but “{}” requires {} and {}: these registers are common to all multicolour sprites"
+
+msgid "donner les mêmes couleurs partagées (entrées 1 et 3) aux sprites multicolores de la scène"
+msgstr "give the same shared colours (entries 1 and 3) to the multicolour sprites of the scene"

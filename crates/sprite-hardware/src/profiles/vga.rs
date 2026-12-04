@@ -87,6 +87,7 @@ pub const MODES: &[ModeProfile] = &[ModeProfile {
         "Un octet par pixel ; masque logiciel ; palette DAC 6 bits par composante. Pixels réels 5:6 sur écran 4:3 (approchés carrés)."
     ),
     references: &["pc-vga"],
+    composition: None,
 }];
 
 /// Les trois octets DAC (R, V, B, 0–63) d'un code `r << 12 | g << 6 | b`.

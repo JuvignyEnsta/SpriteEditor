@@ -92,6 +92,7 @@ const SHR320_FILL: ModeProfile = ModeProfile {
             $E1:2000. Ratio de pixel approché."
     ),
     references: &["iigs-fill", "iigs-shr"],
+    composition: None,
     ..SHR320
 };
 
@@ -115,6 +116,7 @@ const SHR320_SCB: ModeProfile = ModeProfile {
             sprite. Position à l'octet près (2 points). Ratio de pixel approché."
     ),
     references: &["iigs-scb", "iigs-shr"],
+    composition: None,
     ..SHR320
 };
 
@@ -147,6 +149,7 @@ const SHR320: ModeProfile = ModeProfile {
             (2 points). Ratio de pixel approché."
     ),
     references: &["iigs-shr"],
+    composition: None,
 };
 
 /// Première entrée de la sous-palette d'un point du mode 640 selon sa
@@ -226,6 +229,7 @@ const SHR640: ModeProfile = ModeProfile {
             écrit SCB = $80 sur les lignes du sprite. Ratio de pixel approché (1:2)."
     ),
     references: &["iigs-640", "iigs-shr"],
+    composition: None,
     ..SHR320
 };
 

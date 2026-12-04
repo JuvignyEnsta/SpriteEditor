@@ -23,7 +23,8 @@ pub struct ColorContext {
     pub colors: Vec<Rgba8>,
     /// Code matériel effectif de chaque index logique.
     pub codes: Vec<HwColor>,
-    /// Index logiques utilisables pour peindre (hors entrées transparentes).
+    /// Index logiques utilisables pour peindre (hors entrées transparentes ;
+    /// dans un mode composé, seulement les index des couches du sprite).
     pub paintable: Vec<Px>,
     /// Entrées de la palette du sprite en mode **direct** ; seul le mode
     /// Hold-And-Modify s'en sert, comme registres de base (`COLOR00…15` en
@@ -66,6 +67,12 @@ impl ColorContext {
                     .iter()
                     .map(|&c| physical.to_rgba(c).unwrap_or(INVALID_COLOR))
                     .collect();
+                // Mode composé : seuls les index des couches du sprite se
+                // peignent (un index sans couche ne serait pas affiché).
+                let stack = mode
+                    .composition
+                    .zip(sprite)
+                    .map(|(rule, s)| crate::compose::effective_stack(rule, s).into_owned());
                 let paintable = (0..codes.len() as Px)
                     .filter(|&i| match rule {
                         PaletteRule::Roles(roles) => {
@@ -73,6 +80,7 @@ impl ColorContext {
                         }
                         _ => true,
                     })
+                    .filter(|&i| stack.as_ref().is_none_or(|s| s.layer_of(i).is_some()))
                     .collect();
                 Self {
                     mode,

@@ -632,6 +632,38 @@ pub struct ModeProfile {
     pub notes: &'static str,
     /// Clés de références (voir `docs/hardware/verification.md`).
     pub references: &'static [&'static str],
+    /// Règle de composition des **sprites composés** (plusieurs sprites
+    /// matériels superposés, décrits par `sprite_core::Sprite::layers`) ;
+    /// `None` : le mode n'a que des sprites simples. Voir [`crate::compose`].
+    pub composition: Option<CompositionRule>,
+}
+
+/// Technique de composition d'un sprite en plusieurs sprites matériels.
+///
+/// Elle fixe les types de couches admis, leur nombre et le sens des index
+/// de la palette logique ; la décomposition est faite par
+/// [`crate::compose::decompose`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum CompositionRule {
+    /// Commodore 64 (VIC-II) : au plus une couche multicolore
+    /// (`sprite_core::LayerKind::C64Multicolor`) et des couches haute
+    /// résolution (`C64Hires`), superposées à la même position et avec le
+    /// même agrandissement, `max_sprites` sprites matériels au plus en
+    /// tout. Chaque couche est un sprite matériel ; le plus petit numéro
+    /// est devant (vic-ii.txt de C. Bauer, § 3.8.2 ; C64-Wiki, *Sprite*).
+    C64MulticolorHires {
+        /// Nombre maximal de couches (sprites matériels) : 8 sur le VIC-II.
+        max_sprites: u8,
+    },
+}
+
+impl CompositionRule {
+    /// Nombre maximal de couches d'un sprite composé.
+    pub fn max_layers(self) -> usize {
+        match self {
+            CompositionRule::C64MulticolorHires { max_sprites } => usize::from(max_sprites),
+        }
+    }
 }
 
 impl ModeProfile {

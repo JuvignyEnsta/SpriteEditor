@@ -632,6 +632,8 @@ pub fn validate_sprite(
             out.extend(validate_frame(mode, &ctx, frame, loc));
         }
     }
+    // Sprites composés : pile de couches et pixels non représentables.
+    out.extend(crate::compose::sprite_diagnostics(mode, project, sref));
     out
 }
 

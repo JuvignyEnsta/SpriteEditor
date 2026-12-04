@@ -113,6 +113,7 @@ const fn bitmap_mode(
         support: SupportLevel::NativeExport,
         notes,
         references: &["v9938-bitmap", "v9938"],
+        composition: None,
     }
 }
 
@@ -151,6 +152,7 @@ pub const HW_SPRITE_M2: ModeProfile = ModeProfile {
         "Index 0 = transparent ; chaque ligne du sprite n'utilise qu'une entrée de palette (1–15)."
     ),
     references: &["v9938"],
+    composition: None,
 };
 
 /// Modes du MSX2 : sprites matériels, puis modes bitmap logiciels.
@@ -218,6 +220,7 @@ pub const SCREEN8: ModeProfile = ModeProfile {
         "Graphic 7 : un octet GGGRRRBB par pixel, 256 octets par ligne ; 128 Kio de VRAM ; masque logiciel."
     ),
     references: &["v9938-bitmap", "v9938"],
+    composition: None,
 };
 
 /// Géométrie VRAM d'un mode bitmap : (pixels par octet, octets par ligne,

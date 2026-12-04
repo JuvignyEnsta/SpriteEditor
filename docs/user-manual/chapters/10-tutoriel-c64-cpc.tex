@@ -2,7 +2,8 @@
 \label{chap:tuto-c64-cpc}
 
 Deux exemples courts sur des machines dont les règles diffèrent : registres
-de couleurs du VIC-II pour le Commodore~64, encres du Gate Array et octets
+de couleurs du VIC-II pour le Commodore~64 (sprite simple, puis sprite
+composé de plusieurs sprites matériels), encres du Gate Array et octets
 écran pour l'Amstrad CPC.
 
 \section{Commodore 64 : sprite multicolore}
@@ -122,6 +123,209 @@ produisent un programme complet, avec son \fichier{.prg} prêt à lancer
 dans VICE (section~\ref{sec:basic-c64}, qui part du projet
 multicolore \fichier{examples/c64-multicolore.rsprite} fourni avec
 l'éditeur).
+
+\section{Commodore 64 : sprite composé de plusieurs sprites matériels}
+\label{sec:c64-compose}
+
+Un sprite multicolore n'a que trois couleurs, dont deux partagées par tous
+les sprites multicolores, et ses pixels sont deux fois plus larges. Les jeux
+du C64 superposent donc souvent plusieurs sprites matériels \textbf{au même
+endroit} : un corps multicolore et un ou plusieurs sprites haute résolution,
+qui apportent chacun une couleur de plus et la pleine résolution horizontale
+(un contour, par exemple) \cite{c64wiki-sprite}. Le mode \ui{Sprites
+matériels composés (multicolore + couches haute résolution)}
+(\id{c64/hw-composite}) permet de dessiner un tel objet comme une seule
+image : l'éditeur la répartit lui-même en \textbf{couches}, une par sprite
+matériel.
+
+\begin{figure}[htbp]
+  \centering
+  \input{figures/c64-compose}
+  \caption[Sprite C64 composé : couches et image composée]{Un sprite composé
+    de trois couches (extrait de 12×5 pixels). On dessine l'image de droite ;
+    l'éditeur en déduit les trois sprites matériels de gauche. La couche
+    multicolore a des pixels doubles ; un pixel du contour, placé devant,
+    peut recouvrir la moitié d'une paire. Le cyan, placé derrière, ne se
+    voit que là où la couche multicolore est transparente.}
+  \label{fig:c64-compose}
+\end{figure}
+
+\subsection{Les règles du VIC-II}
+
+\begin{itemize}
+  \item Chaque couche est un sprite matériel : un objet de $N$ couches
+    utilise $N$ des 8 sprites du VIC-II, sur chacune de ses lignes. Avec deux
+    couches, quatre objets tiennent sur une même ligne sans multiplexage.
+  \item Toutes les couches ont la même position et le même agrandissement.
+  \item Le sprite de plus petit numéro est \textbf{devant}
+    \cite{c64wiki-sprite,vic-ii-bauer}. La couche du haut de la liste reçoit le premier
+    numéro ($n$), la suivante $n+1$, etc.
+  \item Une couche \textbf{multicolore} au plus : elle garde ses trois
+    couleurs (\texttt{\$D025} et \texttt{\$D026} partagées par tous les
+    sprites multicolores, \texttt{\$D027+n} propre). Les couches
+    \textbf{haute résolution} (jusqu'à 7) ont chacune une couleur propre.
+    Un objet peut n'avoir que des couches haute résolution.
+  \item Dans la couche multicolore, les deux pixels d'une paire ont la même
+    valeur. Une couche haute résolution placée \textbf{devant} peut
+    recouvrir n'importe quel pixel ; placée \textbf{derrière}, elle n'est
+    visible que sur les paires multicolores transparentes.
+\end{itemize}
+
+L'image composée a 11 index, dont le rôle est fixé :
+\begin{center}
+\begin{tabular}{@{}lll@{}}
+  \toprule
+  Index & Couche & Registre \\
+  \midrule
+  0 & --- & transparent \\
+  1, 2, 3 & multicolore & \texttt{\$D025} (partagé), \texttt{\$D027+n} (propre), \texttt{\$D026} (partagé) \\
+  4 à 10 & haute résolution 1 à 7 (index $3 + k$) & \texttt{\$D027+n} (propre) \\
+  \bottomrule
+\end{tabular}
+\end{center}
+Le numéro d'une couche haute résolution fixe son index, \textbf{pas} sa
+place dans la pile : la couche haute résolution~2 peut être devant ou
+derrière la couche multicolore.
+
+\subsection{Créer le projet et le sprite}
+
+\begin{enumerate}
+  \item \menu{Fichier}{Nouveau…}, machine \ui{Commodore 64}, mode
+    \ui{Sprites matériels composés (multicolore + couches haute
+    résolution)}. La taille est imposée : 24×21 pixels haute résolution. Le
+    premier sprite n'a qu'une couche multicolore (il se comporte comme un
+    sprite multicolore dessiné en pixels haute résolution).
+  \item Dans le panneau \ui{Projet}, \ui{+ Sprite composé…} ouvre la
+    fenêtre \ui{Nouveau sprite composé}. La liste des couches va de
+    l'avant vers l'arrière (\enquote{sprite n+0}, \enquote{sprite n+1}…).
+    Par défaut : une couche haute résolution devant une couche
+    multicolore. \ui{+ Couche haute résolution} en ajoute une ;
+    \ui{Placer devant}, \ui{Placer derrière} et \ui{Retirer la couche}
+    (boutons ↑, ↓, ✕) changent la pile ; la case \ui{Couche multicolore (3
+    couleurs, pixels doubles en largeur)} ajoute ou retire le corps
+    multicolore. La fenêtre affiche le coût (\enquote{3 sprite(s)
+    matériel(s) sur 8 ; 2 objet(s) de ce type au plus sur une ligne sans
+    multiplexage}) ; une pile impossible (aucune couche, par exemple) est
+    expliquée en rouge et grise le bouton. \ui{Créer} ajoute le sprite à la
+    fin de la planche, nommé d'après sa position (\enquote{composé2} pour
+    le deuxième sprite).
+  \item Pour un sprite existant, le bouton \ui{Couches…} du panneau
+    \ui{Couches} ouvre la même fenêtre (\ui{Couches du sprite « … »}). Si
+    une couche retirée contient des pixels, la fenêtre l'annonce
+    (\enquote{N pixel(s) appartiennent à des couches retirées : ils seront
+    effacés.}) ; \ui{Appliquer} est \textbf{une} étape annulable
+    (\kbd{Ctrl+Z}).
+\end{enumerate}
+
+Un projet multicolore ou haute résolution existant se convertit sans perte
+vers ce mode (\menu{Machine}{Convertir vers une autre machine/mode…},
+chapitre~\ref{chap:conversion}) : chaque sprite multicolore devient une
+couche multicolore (ses pixels doubles recopiés sur deux pixels), chaque
+sprite haute résolution une couche haute résolution~1 (index 1 → 4, couleur
+propre conservée). La conversion inverse vers le multicolore garde la couche
+multicolore et signale les couches haute résolution perdues.
+
+\subsection{Couleurs et couches}
+
+La section \ui{Couleurs} groupe les entrées par couche, sous un titre
+\enquote{Multicolore — sprite n+1}, \enquote{Haute résolution 1 — sprite
+n+0}\ldots{} ; seules les couches du sprite courant sont proposées. Comme
+pour un sprite multicolore, \kbd{Maj}+clic sur une pastille choisit la
+couleur parmi les 16 du VIC-II : les couleurs propres (\texttt{\$D027+n})
+sont enregistrées pour le sprite, les couleurs partagées dans la palette.
+Pour reproduire la figure~\ref{fig:c64-compose} : index~1 rouge (n°~2),
+2 vert (n°~5), 3 jaune (n°~7), 4 noir (n°~0), 5 cyan (n°~3).
+
+Le panneau \ui{Couches} (côté droit) liste les couches avec leur couleur
+propre. Sa case à cocher masque ou affiche une couche (\enquote{affichage
+seulement : les données ne changent pas}) ; \ui{Tout afficher} les rétablit.
+\ui{Aperçu matériel (couches décomposées, écarts surlignés)} montre ce que
+le VIC-II affichera : un pixel que le matériel ne peut pas reproduire est
+surligné en magenta. Ces réglages ne sont pas enregistrés dans le projet.
+
+\subsection{Dessiner}
+
+On dessine l'image composée avec les index de toutes les couches. Après
+chaque trait, la paire multicolore suit : peindre un pixel d'un index
+multicolore donne la même valeur à l'autre pixel de la paire (sauf s'il
+appartient à une couche placée devant, qui reste visible), et effacer un
+pixel multicolore efface sa paire. Restent deux cas non représentables,
+signalés dans \ui{Diagnostics} :
+\begin{itemize}
+  \item \id{compose.c64-mc-pair} : une paire mélange deux index
+    multicolores, ou un index multicolore et le transparent
+    (\enquote{ligne $y$ : $N$ paire(s) multicolore(s) incohérente(s)\ldots}) ;
+  \item \id{compose.c64-hidden} : un pixel d'une couche haute résolution
+    placée derrière tombe sur une paire multicolore opaque ; il serait
+    masqué.
+\end{itemize}
+En mode strict, un trait qui crée l'une de ces erreurs est refusé ; en mode
+assisté, il est gardé, et \ui{Réparer la frame…} (section~\ref{sec:reparation})
+remplace la frame par l'image que le VIC-II afficherait (paires
+uniformisées, pixels masqués remplacés par la couleur multicolore visible).
+Un index qui n'appartient à aucune couche du sprite (après le retrait d'une
+couche, par exemple) donne \id{compose.no-layer} ; la réparation le rend
+transparent.
+
+\subsection{Scènes}
+
+Dans une scène (chapitre~\ref{chap:scenes}), un sprite composé compte
+autant de sprites matériels que de couches, pour la limite de 8 sprites et
+pour chaque ligne. Comme \texttt{\$D025} et \texttt{\$D026} sont communs à
+tous les sprites multicolores, la scène signale \id{scene.c64-mc-shared}
+quand deux sprites multicolores (simples ou composés) demandent des couleurs
+partagées différentes.
+
+\subsection{Exporter}
+
+L'export \ui{C64 : blocs de sprites VIC-II (64 octets) --- validé par
+émulateur} produit, pour chaque frame, \textbf{un bloc de 64 octets par
+couche}, de la couche de devant à celle de derrière ; chaque bloc est
+encodé comme un sprite simple (haute résolution ou multicolore). Le
+manifeste indique les numéros de sprite, les couleurs et \texttt{\$D01C}.
+Pour un sprite \texttt{hires1,mc,hires2} (sortie réelle, couleurs par
+défaut) :
+\begin{lstlisting}
+  frame #0   sprite1/défaut/0                 décalage      0 (0x0000), 192 octets (3 bloc(s))
+sprite « sprite1 » : 3 couche(s) = sprites matériels n à n+2 (n = premier sprite utilisé, 0 à 5) ; [...]
+  couche 0 → sprite n+0 : Haute résolution 1 (haute résolution, bit de $D01C à 0) ; $D027+n+0 = n° 0 noir
+  couche 1 → sprite n+1 : Multicolore (multicolore, bit de $D01C à 1) ; $D027+n+1 = n° 1 blanc
+  couche 2 → sprite n+2 : Haute résolution 2 (haute résolution, bit de $D01C à 0) ; $D027+n+2 = n° 1 blanc
+  $D025 = n° 11 gris foncé et $D026 = n° 12 gris moyen (partagés par tous les sprites multicolores)
+  avec n = 0 : $D01C = %00000010 ($02) ; [...] même X, même Y, même agrandissement
+  et même priorité sur le décor ($D01B) pour toutes les couches.
+\end{lstlisting}
+Côté programme : les blocs d'une frame sont consécutifs ; pointez le sprite
+$n+r$ sur le bloc de la couche $r$, donnez à tous les sprites les mêmes X,
+Y, agrandissements et priorité sur le décor (\texttt{\$D01B}), écrivez les
+couleurs indiquées et le masque \texttt{\$D01C} (décalé de $n$ bits si
+$n \neq 0$). Une frame non représentable fait échouer l'export avec le
+premier diagnostic.
+
+Les exports BASIC \id{c64-basic-sprites} et \id{c64-basic}
+(section~\ref{sec:basic-c64}) acceptent les sprites d'\textbf{une} couche
+(le programme est alors celui d'un sprite simple, statut \enquote{validé par
+tests}) et refusent un sprite de plusieurs couches en renvoyant vers
+\id{c64-raw}. En ligne de commande, \lstinline{sprite-cli layers} affiche ou
+modifie les couches (chapitre~\ref{chap:cli}).
+
+\begin{verif}
+\id{c64-raw} en mode composé est \textbf{validé par émulateur} :
+\lstinline{sprite-verify c64-composite} affiche dans VICE~3.7.1 un sprite
+de trois couches (contour haute résolution devant, corps multicolore,
+couche haute résolution derrière), à une abscisse paire puis impaire, et
+compare la capture pixel par pixel à l'image composée : 0 écart. Non
+vérifié : l'effet de priorités sur le décor (\texttt{\$D01B}) différentes
+entre couches ; le manifeste demande donc la même pour toutes.
+\end{verif}
+
+\begin{attention}[Limites]
+Une seule couche multicolore par sprite (deux couches multicolores
+partageraient \texttt{\$D025}/\texttt{\$D026}) ; pas de décalage entre
+couches ; pas d'export BASIC des sprites de plusieurs couches. Les autres
+machines (Amiga, MSX, Spectrum Next\ldots) n'ont pas encore de sprites
+composés : utilisez une scène (section~\ref{sec:composites}).
+\end{attention}
 
 \section{Amstrad CPC : sprite logiciel en mode 0}
 

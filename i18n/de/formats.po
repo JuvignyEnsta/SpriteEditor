@@ -4383,3 +4383,42 @@ msgstr "bloecke"
 
 msgid "projet v2 : objet attendu"
 msgstr "Projekt v2: Objekt erwartet"
+
+msgid "Mode composé : chaque frame donne un bloc de 64 octets par couche, de la couche de devant (plus petit numéro de sprite, prioritaire sur le VIC-II) à celle de derrière ; chaque couche est encodée comme un sprite simple (haute résolution ou multicolore)."
+msgstr "Zusammengesetzter Modus: Jedes Frame ergibt einen 64-Byte-Block pro Ebene, von der vorderen Ebene (kleinste Sprite-Nummer, beim VIC-II vorrangig) bis zur hinteren; jede Ebene wird wie ein einfaches Sprite kodiert (hochauflösend oder mehrfarbig)."
+
+msgid "  frame #{i:<3} {:<32} décalage {offset:>6} (0x{offset:04X}), {n} octets ({} bloc(s))"
+msgstr "  Frame #{i:<3} {:<32} Versatz {offset:>6} (0x{offset:04X}), {n} Bytes ({} Block/Blöcke)"
+
+msgid "sprite « {} » : {} couche(s) = sprites matériels n à n+{} (n = premier sprite utilisé, 0 à {}) ; chaque frame = {} bloc(s) de 64 octets consécutifs, couche de devant d'abord."
+msgstr "Sprite „{}“: {} Ebene(n) = Hardware-Sprites n bis n+{} (n = erstes verwendetes Sprite, 0 bis {}); jedes Frame = {} aufeinanderfolgende 64-Byte-Block/Blöcke, vordere Ebene zuerst."
+
+msgid "  couche {r} → sprite n+{r} : {} ({kind}) ; $D027+n+{r} = {}"
+msgstr "  Ebene {r} → Sprite n+{r}: {} ({kind}); $D027+n+{r} = {}"
+
+msgid "  $D025 = {} et $D026 = {} (partagés par tous les sprites multicolores)"
+msgstr "  $D025 = {} und $D026 = {} (von allen Mehrfarben-Sprites geteilt)"
+
+msgid "  avec n = 0 : $D01C = %{d01c:08b} (${d01c:02X}) ; décalage de chaque couche (0, 0) : même X ($D000+2k, bit 8 dans $D010), même Y ($D001+2k), même agrandissement ($D017, $D01D) et même priorité sur le décor ($D01B) pour toutes les couches."
+msgstr "  mit n = 0: $D01C = %{d01c:08b} (${d01c:02X}); Versatz jeder Ebene (0, 0): gleiches X ($D000+2k, Bit 8 in $D010), gleiches Y ($D001+2k), gleiche Vergrößerung ($D017, $D01D) und gleiche Priorität gegenüber dem Hintergrund ($D01B) für alle Ebenen."
+
+msgid "Disposition des index du mode composé : 0 transparent ; 1, 2, 3 = couche multicolore ($D025, $D027+n, $D026) ; 3 + k = couche haute résolution k ($D027+n)."
+msgstr "Indexbelegung des zusammengesetzten Modus: 0 transparent; 1, 2, 3 = Mehrfarbenebene ($D025, $D027+n, $D026); 3 + k = hochauflösende Ebene k ($D027+n)."
+
+msgid "sprite « {} » : les sprites exportés mélangent multicolore et haute résolution ; l'export BASIC règle ce choix pour tout le programme"
+msgstr "Sprite „{}“: Die exportierten Sprites mischen mehrfarbig und hochauflösend; der BASIC-Export legt diese Wahl für das ganze Programm fest"
+
+msgid "sprite « {} » : sprite composé de {} couches ; l'export BASIC des sprites composés n'est pas encore disponible (tranche 6 de la proposition) : utiliser c64-raw, qui produit un bloc par couche et décrit les registres dans le manifeste"
+msgstr "Sprite „{}“: zusammengesetztes Sprite mit {} Ebenen; der BASIC-Export zusammengesetzter Sprites ist noch nicht verfügbar (Abschnitt 6 des Vorschlags): c64-raw verwenden, das einen Block pro Ebene erzeugt und die Register im Manifest beschreibt"
+
+msgid "frame sans couche"
+msgstr "Frame ohne Ebene"
+
+msgid "multicolore, bit de $D01C à 1"
+msgstr "mehrfarbig, Bit in $D01C auf 1"
+
+msgid "haute résolution, bit de $D01C à 0"
+msgstr "hochauflösend, Bit in $D01C auf 0"
+
+msgid "projet v3 : objet attendu"
+msgstr "Projekt v3: Objekt erwartet"

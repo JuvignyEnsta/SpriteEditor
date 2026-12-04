@@ -109,6 +109,7 @@ pub const MODES: &[ModeProfile] = &[
         support: SupportLevel::NativeExport,
         notes: ts!("2 pixels par octet : la largeur doit être paire pour un export aligné."),
         references: &["cpc-ga"],
+        composition: None,
     },
     ModeProfile {
         id: "sw-mode1",
@@ -134,6 +135,7 @@ pub const MODES: &[ModeProfile] = &[
         support: SupportLevel::NativeExport,
         notes: ts!("4 pixels par octet : la largeur doit être multiple de 4."),
         references: &["cpc-ga"],
+        composition: None,
     },
     ModeProfile {
         id: "sw-mode2",
@@ -159,5 +161,6 @@ pub const MODES: &[ModeProfile] = &[
         support: SupportLevel::NativeExport,
         notes: ts!("8 pixels par octet : la largeur doit être multiple de 8."),
         references: &["cpc-ga"],
+        composition: None,
     },
 ];

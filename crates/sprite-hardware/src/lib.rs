@@ -15,6 +15,8 @@
 //! - [`clash`] : gestion du color clash comme sur la machine (mode attributs) ;
 //! - [`quantize`] : réduction de couleurs (median cut) ;
 //! - [`convert`] : conversion entre machines/modes avec rapport de pertes ;
+//! - [`compose`] : sprites composés (plusieurs sprites matériels
+//!   superposés) : décomposition déterministe, diagnostics, réparation ;
 //! - [`color_wheel`] : géométrie du sélecteur « roue » (anneau de teinte,
 //!   carré saturation/valeur) et aimantation sur la palette physique ;
 //! - [`palette_tools`] : outils de construction de palette (copie, TSV,
@@ -28,6 +30,7 @@
 pub mod catalog;
 pub mod clash;
 pub mod color_wheel;
+pub mod compose;
 pub mod context;
 pub mod convert;
 pub mod fill;

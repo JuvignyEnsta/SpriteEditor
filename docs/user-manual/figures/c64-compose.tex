@@ -1,0 +1,88 @@
+% Sprite composé C64 (mode hw-composite) : trois couches et l'image composée.
+% Extrait de 12×5 pixels haute résolution. Données vérifiées par le test
+% sprite_hardware::compose::tests::manual_figure_vector.
+% Couleurs (palette « Pepto ») : index 1 = rouge n° 2 ($D025), 2 = vert n° 5
+% ($D027+n du multicolore), 3 = jaune n° 7 ($D026), 4 = noir n° 0 (haute
+% résolution 1), 5 = cyan n° 3 (haute résolution 2).
+\definecolor{cbrouge}{HTML}{68372B}
+\definecolor{cbvert}{HTML}{588D43}
+\definecolor{cbjaune}{HTML}{B8C76F}
+\definecolor{cbnoir}{HTML}{000000}
+\definecolor{cbcyan}{HTML}{70A4B2}
+\begin{tikzpicture}[font=\footnotesize\sffamily,x=0.36cm,y=0.36cm]
+  % Case transparente : damier clair.
+  \newcommand{\cbvide}[2]{%
+    \fill[gray!12] (#1,#2) rectangle ++(1,1);
+    \fill[gray!30] (#1,#2) rectangle ++(0.5,0.5) (#1+0.5,#2+0.5) rectangle ++(0.5,0.5);}
+  % Pixel d'index #3 en (#1, #2), largeur #4.
+  \newcommand{\cbpix}[4]{%
+    \ifcase#3
+      \cbvide{#1}{#2}\ifnum#4>1 \cbvide{#1+1}{#2}\fi
+    \or \fill[cbrouge] (#1,#2) rectangle ++(#4,1);
+    \or \fill[cbvert] (#1,#2) rectangle ++(#4,1);
+    \or \fill[cbjaune] (#1,#2) rectangle ++(#4,1);
+    \or \fill[cbnoir] (#1,#2) rectangle ++(#4,1);
+    \or \fill[cbcyan] (#1,#2) rectangle ++(#4,1);
+    \fi
+    \draw[gray!60,line width=0.2pt] (#1,#2) rectangle ++(#4,1);}
+  % --- Couche 0 : haute résolution 1, devant (sprite n+0), index 4.
+  \begin{scope}[shift={(0,14)}]
+    \foreach \row [count=\y from 0] in {
+        {0,0,4,4,4,4,4,4,4,4,0,0},
+        {0,4,0,0,0,0,0,0,0,0,4,0},
+        {0,4,0,0,4,0,0,4,0,0,4,0},
+        {0,4,0,0,0,0,0,0,0,0,4,0},
+        {0,0,4,4,0,0,0,0,4,4,0,0}} {
+      \foreach \v [count=\x from 0] in \row { \cbpix{\x}{-\y}{\v}{1} }
+    }
+    \node[anchor=south west,align=left] at (0,1.2)
+      {\textbf{sprite $n+0$} : haute résolution~1\\(devant), \texttt{\$D027+n} = noir};
+  \end{scope}
+  % --- Couche 1 : multicolore (sprite n+1), paires de pixels.
+  \begin{scope}[shift={(0,5)}]
+    \foreach \row [count=\y from 0] in {
+        {0,0,0,0,0,0},
+        {0,1,2,2,1,0},
+        {0,1,3,3,1,0},
+        {0,2,2,2,2,0},
+        {0,0,0,0,0,0}} {
+      \foreach \v [count=\x from 0] in \row { \cbpix{2*\x}{-\y}{\v}{2} }
+    }
+    \node[anchor=south west,align=left] at (0,1.2)
+      {\textbf{sprite $n+1$} : multicolore (pixels doubles)\\
+       rouge \texttt{\$D025}, vert \texttt{\$D027+n}, jaune \texttt{\$D026}};
+  \end{scope}
+  % --- Couche 2 : haute résolution 2, derrière (sprite n+2), index 5.
+  \begin{scope}[shift={(0,-4)}]
+    \foreach \row [count=\y from 0] in {
+        {0,0,0,0,0,0,0,0,0,0,0,0},
+        {0,0,0,0,0,0,0,0,0,0,0,0},
+        {5,0,0,0,0,0,0,0,0,0,0,5},
+        {0,0,0,0,0,0,0,0,0,0,0,0},
+        {0,0,0,0,0,5,5,0,0,0,0,0}} {
+      \foreach \v [count=\x from 0] in \row { \cbpix{\x}{-\y}{\v}{1} }
+    }
+    \node[anchor=south west,align=left] at (0,1.2)
+      {\textbf{sprite $n+2$} : haute résolution~2\\(derrière), \texttt{\$D027+n} = cyan};
+  \end{scope}
+  % --- Image composée (ce que l'on dessine).
+  \begin{scope}[shift={(22,7)}]
+    \foreach \row [count=\y from 0] in {
+        {0,0,4,4,4,4,4,4,4,4,0,0},
+        {0,4,1,1,2,2,2,2,1,1,4,0},
+        {5,4,1,1,4,3,3,4,1,1,4,5},
+        {0,4,2,2,2,2,2,2,2,2,4,0},
+        {0,0,4,4,0,5,5,0,4,4,0,0}} {
+      \foreach \v [count=\x from 0] in \row { \cbpix{\x}{-\y}{\v}{1} }
+    }
+    \node[align=center] at (6,-5.8)
+      {\textbf{image composée}\\(une seule frame éditée,\\index 0 à 5)};
+  \end{scope}
+  \draw[-{Latex[length=2.5mm]},thick] (19.9,5.5) -- (21.5,5.5);
+  \draw[decorate,decoration={brace,amplitude=5pt,mirror},thick]
+    (19,-8.2) -- (19,15.2);
+  \node[anchor=north west,align=left,font=\scriptsize\sffamily] at (0,-8.8)
+    {Le plus petit numéro de sprite est devant (VIC-II). Le contour noir recouvre
+     la moitié de deux paires jaunes (troisième ligne) ;\\le cyan de la couche de derrière
+     n'apparaît que sur des paires multicolores transparentes. Damier : transparent.};
+\end{tikzpicture}

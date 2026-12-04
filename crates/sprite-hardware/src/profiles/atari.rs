@@ -126,6 +126,7 @@ const fn mode(
                 position libre au pixel près (la routine décale les données). Transparence par masque logiciel."
         ),
         references: &["atari-st"],
+        composition: None,
     }
 }
 
@@ -233,6 +234,7 @@ pub const FALCON_MODES: &[ModeProfile] = &[
             "8 bitplans entrelacés par groupes de 16 pixels (largeur multiple de 16), palette VsetRGB 6 bits par composante."
         ),
         references: &["atari-falcon"],
+        composition: None,
     },
     ModeProfile {
         id: "sw-tc",
@@ -258,6 +260,7 @@ pub const FALCON_MODES: &[ModeProfile] = &[
         support: SupportLevel::NativeExport,
         notes: ts!("Un mot gros-boutiste RGB 565 par pixel, masque logiciel."),
         references: &["atari-falcon"],
+        composition: None,
     },
 ];
 

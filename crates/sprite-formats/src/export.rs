@@ -916,9 +916,12 @@ impl Exporter for C64Raw {
         )
     }
     fn supports(&self, machine: &str, mode: &str) -> bool {
-        machine == "c64" && (mode == "hw-hires" || mode == "hw-multicolor")
+        machine == "c64" && matches!(mode, "hw-hires" | "hw-multicolor" | "hw-composite")
     }
     fn export(&self, ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatError> {
+        if ctx.mode.composition.is_some() {
+            return c64_composite_raw(ctx);
+        }
         let multicolor = ctx.mode.id == "hw-multicolor";
         let frames = scoped_frames(ctx.project, &ctx.sprites);
         let mut bytes = Vec::with_capacity(frames.len() * c64::BLOCK_SIZE);
@@ -949,6 +952,126 @@ impl Exporter for C64Raw {
             )],
         })
     }
+}
+
+/// `c64-raw` en mode composé (`c64/hw-composite`, ADR-055) : chaque frame
+/// est décomposée par `sprite_hardware::compose::decompose` et chaque couche
+/// est encodée par [`c64::encode_sprite`] dans son mode simple (haute
+/// résolution ou multicolore), sans autre transformation. Disposition : pour
+/// chaque frame (ordre planche → sprite → animation → frame), un bloc de 64
+/// octets par couche, **de la couche de devant à celle de derrière** ; la
+/// couche de rang `r` est destinée au sprite matériel `n + r` (`n` = premier
+/// sprite utilisé), car le sprite de plus petit numéro est devant
+/// (vic-ii.txt § 3.8.2).
+fn c64_composite_raw(ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatError> {
+    use sprite_core::LayerKind;
+    use sprite_hardware::compose::{decompose, effective_stack, layer_label};
+    use sprite_hardware::validate::Location;
+    let Some(rule) = ctx.mode.composition else {
+        return Err(FormatError::Unsupported(tr!(
+            "le mode {} n'a pas de sprites composés",
+            ctx.mode.id
+        )));
+    };
+    let frames = scoped_frames(ctx.project, &ctx.sprites);
+    let mut bytes = Vec::new();
+    let mut sizes = Vec::with_capacity(frames.len());
+    for f in &frames {
+        let loc = Location {
+            sprite: Some(f.sprite_ref),
+            anim: Some(f.anim),
+            frame: Some(f.frame_index),
+            ..Location::default()
+        };
+        let layers = decompose(ctx.mode, ctx.project, f.sprite, f.frame, loc).map_err(|d| {
+            FormatError::NotCompliant {
+                count: d.len(),
+                first: d
+                    .first()
+                    .map(|x| format!("{} ({})", x.message, x.location.describe(Some(ctx.project))))
+                    .unwrap_or_default(),
+            }
+        })?;
+        for l in &layers {
+            bytes.extend(c64::encode_sprite(
+                &l.frame,
+                l.kind == LayerKind::C64Multicolor,
+            )?);
+        }
+        sizes.push(layers.len() * c64::BLOCK_SIZE);
+    }
+    // La description de l'exporteur (commune aux modes simples, inchangée)
+    // est complétée ici pour le mode composé.
+    let mut manifest = vec![tr!(
+        "Mode composé : chaque frame donne un bloc de 64 octets par couche, de la couche de devant (plus petit numéro de sprite, prioritaire sur le VIC-II) à celle de derrière ; chaque couche est encodée comme un sprite simple (haute résolution ou multicolore)."
+    )];
+    let mut offset = 0;
+    for (i, (f, n)) in frames.iter().zip(&sizes).enumerate() {
+        manifest.push(tr!(
+            "  frame #{i:<3} {:<32} décalage {offset:>6} (0x{offset:04X}), {n} octets ({} bloc(s))",
+            f.label(),
+            n / c64::BLOCK_SIZE
+        ));
+        offset += n;
+    }
+    let phys = ctx.mode.color.physical();
+    for &sref in &ctx.sprites {
+        let sprite = ctx.project.sprite(sref)?;
+        let stack = effective_stack(rule, sprite);
+        let cc = ColorContext::for_sprite(ctx.mode, ctx.project, sprite);
+        let code = |i: u32| cc.codes.get(i as usize).copied().unwrap_or(HwColor(0));
+        manifest.push(tr!(
+            "sprite « {} » : {} couche(s) = sprites matériels n à n+{} (n = premier sprite utilisé, 0 à {}) ; chaque frame = {} bloc(s) de 64 octets consécutifs, couche de devant d'abord.",
+            sprite.name,
+            stack.len(),
+            stack.len() - 1,
+            8 - stack.len(),
+            stack.len()
+        ));
+        let mut d01c = 0u8;
+        for (r, layer) in stack.layers.iter().enumerate() {
+            let (kind, own) = match layer.kind {
+                LayerKind::C64Multicolor => {
+                    d01c |= 1 << r;
+                    (t("multicolore, bit de $D01C à 1"), code(2))
+                }
+                LayerKind::C64Hires { slot } => (
+                    t("haute résolution, bit de $D01C à 0"),
+                    code(LayerKind::C64_HIRES_BASE + u32::from(slot)),
+                ),
+            };
+            manifest.push(tr!(
+                "  couche {r} → sprite n+{r} : {} ({kind}) ; $D027+n+{r} = {}",
+                layer_label(layer.kind, &layer.name),
+                phys.describe(own)
+            ));
+        }
+        if stack
+            .layers
+            .iter()
+            .any(|l| l.kind == LayerKind::C64Multicolor)
+        {
+            manifest.push(tr!(
+                "  $D025 = {} et $D026 = {} (partagés par tous les sprites multicolores)",
+                phys.describe(code(1)),
+                phys.describe(code(3))
+            ));
+        }
+        manifest.push(tr!(
+            "  avec n = 0 : $D01C = %{d01c:08b} (${d01c:02X}) ; décalage de chaque couche (0, 0) : même X ($D000+2k, bit 8 dans $D010), même Y ($D001+2k), même agrandissement ($D017, $D01D) et même priorité sur le décor ($D01B) pour toutes les couches."
+        ));
+    }
+    manifest.push(tr!(
+        "Disposition des index du mode composé : 0 transparent ; 1, 2, 3 = couche multicolore ($D025, $D027+n, $D026) ; 3 + k = couche haute résolution k ($D027+n)."
+    ));
+    Ok(ExportOutput {
+        files: vec![OutputFile {
+            name: format!("{}.spr", ctx.base),
+            bytes,
+        }],
+        manifest,
+        records: vec![(format!("{}.spr", ctx.base), offsets(sizes))],
+    })
 }
 
 // ---------------------------------------------------------------------------
@@ -6524,7 +6647,11 @@ fn c64_basic_export(
     family: crate::basic::c64::Family,
 ) -> Result<ExportOutput, FormatError> {
     use crate::basic::c64::{Example, Family, Params, SpriteData, program};
-    let multicolor = ctx.mode.id == "hw-multicolor";
+    // Mode composé : seuls les sprites d'une couche (sprites simples) sont
+    // pris en charge ; le programme est multicolore ou haute résolution
+    // selon cette couche (réglage commun du générateur).
+    let mut multicolor = ctx.mode.id == "hw-multicolor";
+    let mut program_kind: Option<bool> = None;
     let range = frame_range(ctx.options)?;
     let mut sprites = Vec::new();
     let mut shared: Option<(u8, u8)> = None;
@@ -6532,6 +6659,18 @@ fn c64_basic_export(
         let sprite = ctx.project.sprite(sref)?;
         let cc = ColorContext::for_sprite(ctx.mode, ctx.project, sprite);
         let code = |i: usize| cc.codes.get(i).map_or(0, |c| c.0 as u8);
+        // Couche unique d'un sprite du mode composé : (multicolore, index
+        // de la couleur propre).
+        let single = composite_single_layer(ctx, sprite)?;
+        if let Some((mc, _)) = single {
+            if *program_kind.get_or_insert(mc) != mc {
+                return Err(FormatError::Unsupported(tr!(
+                    "sprite « {} » : les sprites exportés mélangent multicolore et haute résolution ; l'export BASIC règle ce choix pour tout le programme",
+                    sprite.name
+                )));
+            }
+            multicolor = mc;
+        }
         if multicolor {
             let pair = (code(1), code(3));
             if *shared.get_or_insert(pair) != pair {
@@ -6553,13 +6692,25 @@ fn c64_basic_export(
                 sprite.name
             )));
         }
-        sprites.push(SpriteData {
-            name: crate::basic::c64::c64_text(&sprite.name, 30),
-            frames: frames
+        let blocks = match single {
+            // Sprite simple du mode composé : sa couche unique, décomposée.
+            Some(_) => frames
+                .iter()
+                .map(|f| composite_layer_block(ctx, f))
+                .collect::<Result<_, _>>()?,
+            None => frames
                 .iter()
                 .map(|f| c64::encode_sprite(f.frame, multicolor))
                 .collect::<Result<_, _>>()?,
-            color: code(if multicolor { 2 } else { 1 }),
+        };
+        sprites.push(SpriteData {
+            name: crate::basic::c64::c64_text(&sprite.name, 30),
+            frames: blocks,
+            color: code(match single {
+                Some((_, own)) => own as usize,
+                None if multicolor => 2,
+                None => 1,
+            }),
         });
     }
     let first = ctx
@@ -6650,6 +6801,74 @@ fn c64_basic_export(
     })
 }
 
+/// Sprite du mode composé exporté en BASIC : `Some((multicolore, index de
+/// la couleur propre))` pour un sprite d'**une** couche, `None` hors du mode
+/// composé.
+///
+/// # Erreurs
+/// Sprite de plusieurs couches : l'export BASIC des sprites composés n'est
+/// pas encore disponible (tranche 6 de la proposition).
+fn composite_single_layer(
+    ctx: &ExportContext<'_>,
+    sprite: &sprite_core::Sprite,
+) -> Result<Option<(bool, u32)>, FormatError> {
+    use sprite_core::LayerKind;
+    let Some(rule) = ctx.mode.composition else {
+        return Ok(None);
+    };
+    let stack = sprite_hardware::compose::effective_stack(rule, sprite);
+    match stack.layers.as_slice() {
+        [layer] => Ok(Some(match layer.kind {
+            LayerKind::C64Multicolor => (true, 2),
+            LayerKind::C64Hires { slot } => (false, LayerKind::C64_HIRES_BASE + u32::from(slot)),
+        })),
+        layers => Err(FormatError::Unsupported(tr!(
+            "sprite « {} » : sprite composé de {} couches ; l'export BASIC des sprites composés n'est pas encore disponible (tranche 6 de la proposition) : utiliser c64-raw, qui produit un bloc par couche et décrit les registres dans le manifeste",
+            sprite.name,
+            layers.len()
+        ))),
+    }
+}
+
+/// Bloc de 64 octets de la couche unique d'une frame du mode composé.
+///
+/// # Erreurs
+/// Frame non représentable (diagnostics de décomposition).
+fn composite_layer_block(
+    ctx: &ExportContext<'_>,
+    f: &ScopedFrame<'_>,
+) -> Result<[u8; c64::BLOCK_SIZE], FormatError> {
+    let loc = sprite_hardware::validate::Location {
+        sprite: Some(f.sprite_ref),
+        anim: Some(f.anim),
+        frame: Some(f.frame_index),
+        ..Default::default()
+    };
+    let layers = sprite_hardware::compose::decompose(ctx.mode, ctx.project, f.sprite, f.frame, loc)
+        .map_err(|d| FormatError::NotCompliant {
+            count: d.len(),
+            first: d.first().map(|x| x.message.clone()).unwrap_or_default(),
+        })?;
+    let layer = layers
+        .first()
+        .ok_or_else(|| FormatError::Unsupported(tr!("frame sans couche")))?;
+    c64::encode_sprite(
+        &layer.frame,
+        layer.kind == sprite_core::LayerKind::C64Multicolor,
+    )
+}
+
+/// Statut des exports BASIC C64 selon le mode : un sprite composé d'une
+/// seule couche produit le même programme qu'un sprite simple, mais ce
+/// chemin n'a été comparé qu'aux vecteurs de test (pas dans VICE).
+fn c64_basic_status(mode: &str) -> ExportStatus {
+    if mode == "hw-composite" {
+        ExportStatus::TestedByVectors
+    } else {
+        ExportStatus::EmulatorVerified
+    }
+}
+
 /// C64, BASIC famille D : registres du VIC-II pilotés en BASIC V2.
 pub struct C64BasicSprites;
 
@@ -6659,6 +6878,9 @@ impl Exporter for C64BasicSprites {
     }
     fn id(&self) -> &'static str {
         "c64-basic-sprites"
+    }
+    fn status_for(&self, _machine: &str, mode: &str) -> ExportStatus {
+        c64_basic_status(mode)
     }
     fn name(&self) -> &'static str {
         t("Commodore 64 : programme BASIC V2 pilotant les sprites du VIC-II (POKE, GOSUB)")
@@ -6677,7 +6899,7 @@ impl Exporter for C64BasicSprites {
         )
     }
     fn supports(&self, machine: &str, mode: &str) -> bool {
-        machine == "c64" && matches!(mode, "hw-hires" | "hw-multicolor")
+        machine == "c64" && matches!(mode, "hw-hires" | "hw-multicolor" | "hw-composite")
     }
     fn options(&self) -> &'static [ExportOption] {
         C64_BASIC_OPTIONS
@@ -6696,6 +6918,9 @@ impl Exporter for C64Basic {
     }
     fn id(&self) -> &'static str {
         "c64-basic"
+    }
+    fn status_for(&self, _machine: &str, mode: &str) -> ExportStatus {
+        c64_basic_status(mode)
     }
     fn name(&self) -> &'static str {
         t("Commodore 64 : programme BASIC V2 avec routine en DATA (SYS 49152)")
@@ -11067,5 +11292,120 @@ mod tests {
         let spr = files.iter().find(|f| f.name.ends_with(".spr")).unwrap();
         assert_eq!(spr.bytes.len(), 128);
         assert_eq!(spr.name, "sprite1.spr");
+    }
+
+    /// Projet `c64/hw-composite` d'un sprite de trois couches (haute
+    /// résolution 1 devant, multicolore, haute résolution 2 derrière) et
+    /// d'une frame dont la ligne 0 porte les pixels donnés.
+    fn composite_project(row0: &[(i32, u32)]) -> Project {
+        use sprite_core::{LayerKind, LayerStack};
+        let (_, m) = find_mode("c64", "hw-composite").unwrap();
+        let mut p = Project::new(
+            "compose",
+            "c64",
+            "hw-composite",
+            default_palette(m),
+            m.default_size,
+            0,
+        )
+        .unwrap();
+        let s = &mut p.sheets[0].sprites[0];
+        s.layers = Some(LayerStack::new([
+            LayerKind::C64Hires { slot: 1 },
+            LayerKind::C64Multicolor,
+            LayerKind::C64Hires { slot: 2 },
+        ]));
+        let f = &mut s.animations[0].frames[0];
+        for &(x, v) in row0 {
+            f.pixels.set(Point::new(x, 0), v);
+        }
+        p
+    }
+
+    /// Vecteur de référence du mode composé : un bloc de 64 octets par
+    /// couche, de la couche de devant à celle de derrière, chaque couche
+    /// encodée comme un sprite simple ; $D01C dans le manifeste.
+    #[test]
+    fn c64_composite_raw_reference_vector() {
+        // x0 = 4 (haute résolution 1, devant), paire (2,3) = 1 ($D025),
+        // x4 = 5 (haute résolution 2, derrière une paire transparente),
+        // paire (6,7) = 2 ($D027+n de la couche multicolore).
+        let p = composite_project(&[(0, 4), (2, 1), (3, 1), (4, 5), (6, 2), (7, 2)]);
+        let files = run_export(&p, "c64-raw", &ExportScope::Project).unwrap();
+        let spr = files.iter().find(|f| f.name.ends_with(".spr")).unwrap();
+        let mut want = vec![0u8; 3 * c64::BLOCK_SIZE];
+        want[0] = 0x80; // couche 0 : bit 7 = pixel 0
+        want[64] = 0b00_01_00_10; // couche 1 : paires 0 à 3 = 00 01 00 10
+        want[128] = 0x08; // couche 2 : pixel 4 = bit 3
+        assert_eq!(spr.bytes, want);
+        let manifest = files
+            .iter()
+            .find(|f| f.name.ends_with(".manifest.txt"))
+            .map(|f| String::from_utf8_lossy(&f.bytes).into_owned())
+            .unwrap();
+        assert!(manifest.contains("$D01C = %00000010 ($02)"), "{manifest}");
+        assert!(manifest.contains("192 octets (3 bloc(s))"), "{manifest}");
+        // Statut : vérifié dans VICE (sprite-verify c64-composite).
+        let e = find_exporter("c64-raw").unwrap();
+        assert_eq!(
+            e.status_for("c64", "hw-composite"),
+            ExportStatus::EmulatorVerified
+        );
+    }
+
+    /// Une paire multicolore incohérente (1 puis 2) n'est pas représentable :
+    /// l'export natif échoue proprement.
+    #[test]
+    fn c64_composite_raw_refuses_an_unrepresentable_pair() {
+        let p = composite_project(&[(0, 1), (1, 2)]);
+        let err = run_export(&p, "c64-raw", &ExportScope::Project).unwrap_err();
+        assert!(matches!(err, FormatError::NotCompliant { .. }), "{err}");
+    }
+
+    /// Exports BASIC du mode composé : sprite d'une couche accepté (même
+    /// programme qu'un sprite simple), plusieurs couches refusées.
+    #[test]
+    fn c64_basic_composite_single_layer_only() {
+        use sprite_core::{LayerKind, LayerStack};
+        let mut p = composite_project(&[(4, 5)]);
+        let err = run_export(&p, "c64-basic-sprites", &ExportScope::Project).unwrap_err();
+        assert!(err.to_string().contains("c64-raw"), "{err}");
+        // Une seule couche haute résolution (emplacement 2, index 5).
+        p.sheets[0].sprites[0].layers = Some(LayerStack::new([LayerKind::C64Hires { slot: 2 }]));
+        for id in ["c64-basic-sprites", "c64-basic"] {
+            let files = run_export(&p, id, &ExportScope::Project).unwrap();
+            let text = String::from_utf8_lossy(&files[0].bytes).into_owned();
+            assert!(!text.contains("poke v+28,255"), "{id} : haute résolution");
+            assert_eq!(
+                find_exporter(id).unwrap().status_for("c64", "hw-composite"),
+                ExportStatus::TestedByVectors
+            );
+        }
+        // Même octets que le sprite simple haute résolution équivalent.
+        let mut h = project("c64", "hw-hires");
+        h.sheets[0].sprites[0].animations[0].frames.truncate(1);
+        h.sheets[0].sprites[0].animations[0].frames[0]
+            .pixels
+            .set(Point::new(4, 0), 1);
+        h.name = p.name.clone();
+        h.sheets[0].sprites[0].name = p.sheets[0].sprites[0].name.clone();
+        h.palettes[0].entries[1] = p.palettes[0].entries[5];
+        for id in ["c64-basic-sprites", "c64-basic"] {
+            let a = run_export(&p, id, &ExportScope::Project).unwrap();
+            let b = run_export(&h, id, &ExportScope::Project).unwrap();
+            assert_eq!(a[0].bytes, b[0].bytes, "{id}");
+            assert_eq!(a[1].bytes, b[1].bytes, "{id} (.prg)");
+        }
+        // Un second sprite multicolore mélangé à la couche haute résolution
+        // est refusé (réglage commun du programme).
+        let mut mixed = p.clone();
+        let mut b2 = mixed.sheets[0].sprites[0].clone();
+        b2.id = mixed.next_sprite_id();
+        b2.name = "corps".into();
+        b2.layers = None; // couche multicolore seule
+        b2.animations[0].frames[0].pixels.set(Point::new(4, 0), 0);
+        mixed.sheets[0].sprites.push(b2);
+        let err = run_export(&mixed, "c64-basic", &ExportScope::Project).unwrap_err();
+        assert!(err.to_string().contains("mélangent"), "{err}");
     }
 }

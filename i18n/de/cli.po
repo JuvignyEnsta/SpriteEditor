@@ -231,3 +231,33 @@ msgstr "(geplant)"
 
 msgid "aucune frame importée"
 msgstr "kein Frame importiert"
+
+msgid "couches (de l'avant vers l'arrière) : {}"
+msgstr "Ebenen (von vorn nach hinten): {}"
+
+msgid "le mode {}/{} n'a pas de sprites composés (convertir vers c64/hw-composite)"
+msgstr "Modus {}/{} hat keine zusammengesetzten Sprites (nach c64/hw-composite konvertieren)"
+
+msgid "{} : couches modifiées, {erased} pixel(s) effacé(s)"
+msgstr "{}: Ebenen geändert, {erased} Pixel gelöscht"
+
+msgid "« {} » : {} couche(s) ({}), de l'avant vers l'arrière"
+msgstr "„{}“: {} Ebene(n) ({}), von vorn nach hinten"
+
+msgid "sprite n+{i} : {}"
+msgstr "Sprite n+{i}: {}"
+
+msgid "Affiche ou modifie les couches d'un sprite composé (mode composé)."
+msgstr "Zeigt oder ändert die Ebenen eines zusammengesetzten Sprites (zusammengesetzter Modus)."
+
+msgid "Projet de sortie (avec --set)."
+msgstr "Ausgabeprojekt (mit --set)."
+
+msgid "Sprite « planche:index » (à partir de 0)."
+msgstr "Sprite „Blatt:Index“ (ab 0)."
+
+msgid "Nouvelles couches, de l'avant vers l'arrière : mc (multicolore) et hires1 à hires7, séparées par des virgules ; les pixels des couches retirées sont effacés."
+msgstr "Neue Ebenen, von vorn nach hinten: mc (mehrfarbig) und hires1 bis hires7, durch Kommas getrennt; Pixel entfernter Ebenen werden gelöscht."
+
+msgid "--set demande un projet de sortie"
+msgstr "--set erfordert ein Ausgabeprojekt"

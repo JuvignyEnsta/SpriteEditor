@@ -231,3 +231,33 @@ msgstr "(previsto)"
 
 msgid "aucune frame importée"
 msgstr "ningún fotograma importado"
+
+msgid "couches (de l'avant vers l'arrière) : {}"
+msgstr "capas (de delante hacia atrás): {}"
+
+msgid "le mode {}/{} n'a pas de sprites composés (convertir vers c64/hw-composite)"
+msgstr "el modo {}/{} no tiene sprites compuestos (convertir a c64/hw-composite)"
+
+msgid "{} : couches modifiées, {erased} pixel(s) effacé(s)"
+msgstr "{}: capas modificadas, {erased} píxel(es) borrado(s)"
+
+msgid "« {} » : {} couche(s) ({}), de l'avant vers l'arrière"
+msgstr "«{}»: {} capa(s) ({}), de delante hacia atrás"
+
+msgid "sprite n+{i} : {}"
+msgstr "sprite n+{i}: {}"
+
+msgid "Affiche ou modifie les couches d'un sprite composé (mode composé)."
+msgstr "Muestra o modifica las capas de un sprite compuesto (modo compuesto)."
+
+msgid "Projet de sortie (avec --set)."
+msgstr "Proyecto de salida (con --set)."
+
+msgid "Sprite « planche:index » (à partir de 0)."
+msgstr "Sprite «hoja:índice» (desde 0)."
+
+msgid "Nouvelles couches, de l'avant vers l'arrière : mc (multicolore) et hires1 à hires7, séparées par des virgules ; les pixels des couches retirées sont effacés."
+msgstr "Nuevas capas, de delante hacia atrás: mc (multicolor) e hires1 a hires7, separadas por comas; los píxeles de las capas eliminadas se borran."
+
+msgid "--set demande un projet de sortie"
+msgstr "--set requiere un proyecto de salida"

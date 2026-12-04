@@ -1,13 +1,13 @@
 //! Format de projet natif (niveau A).
 //!
-//! ## Spécification (version 3)
+//! ## Spécification (version 4)
 //!
 //! Fichier JSON UTF-8, extension conseillée `.rsprite` :
 //!
 //! ```json
 //! {
 //!   "format": "retro-sprite-editor/projet",
-//!   "version": 3,
+//!   "version": 4,
 //!   "generator": "sprite-formats 0.1.0",
 //!   "project": { "name": …, "machine": …, "mode": …, "palettes": […], "sheets": […] }
 //! }
@@ -22,6 +22,14 @@
 //! `sprite_core::Palette::scratch`), omise quand elle est vide. Elle ne
 //! sert qu'à l'édition : aucun export ne la lit. Les fichiers de version 2
 //! reçoivent une palette temporaire vide.
+//!
+//! Version 4 : un sprite peut porter une **pile de couches** `layers`
+//! (sprite composé, voir `sprite_core::LayerStack`), omise quand le sprite
+//! est simple. Exemple : `"layers": {"layers": [{"kind": {"C64Hires":
+//! {"slot": 1}}}, {"kind": "C64Multicolor"}]}` (de l'avant vers l'arrière).
+//! La migration 3 → 4 est l'identité (aucun sprite d'un fichier de version
+//! 3 n'a de couches) ; un logiciel antérieur refuse un fichier de version 4
+//! au lieu d'en perdre les couches en silence.
 //!
 //! Les pixels sont encodés en base64 (voir `sprite_core::raster`). Le contenu
 //! de `project` est la sérialisation serde de `sprite_core::Project`.
@@ -51,7 +59,7 @@ use std::path::Path;
 /// Identifiant du format.
 pub const FORMAT_ID: &str = "retro-sprite-editor/projet";
 /// Version courante du format.
-pub const CURRENT_VERSION: u64 = 3;
+pub const CURRENT_VERSION: u64 = 4;
 /// Extension conseillée.
 pub const EXTENSION: &str = "rsprite";
 
@@ -132,6 +140,7 @@ pub fn migrate(mut project: Value, from: u64) -> Result<Value, FormatError> {
         project = match version {
             1 => migrate_v1_to_v2(project)?,
             2 => migrate_v2_to_v3(project)?,
+            3 => migrate_v3_to_v4(project)?,
             v => {
                 return Err(FormatError::Corrupt(tr!(
                     "aucune migration depuis la version {v}"
@@ -182,6 +191,17 @@ fn migrate_v2_to_v3(mut project: Value) -> Result<Value, FormatError> {
                     .or_insert_with(|| Value::Array(Vec::new()));
             }
         }
+    }
+    Ok(project)
+}
+
+/// Version 3 → 4 : **identité**. La version 4 ajoute le champ facultatif
+/// `layers` des sprites composés ; un fichier de version 3 n'en a pas, et
+/// un champ absent se lit `None`. L'étape vérifie seulement que le projet
+/// est un objet JSON.
+fn migrate_v3_to_v4(project: Value) -> Result<Value, FormatError> {
+    if !project.is_object() {
+        return Err(FormatError::Corrupt(tr!("projet v3 : objet attendu")));
     }
     Ok(project)
 }
@@ -273,7 +293,7 @@ mod tests {
         assert_eq!(ids, vec![1, 2]);
         assert!(p.scenes.is_empty());
         // Réenregistré au format courant.
-        assert!(to_json(&p).unwrap().contains("\"version\": 3"));
+        assert!(to_json(&p).unwrap().contains("\"version\": 4"));
     }
 
     #[test]
@@ -307,7 +327,7 @@ mod tests {
         // L'étape de migration ajoute explicitement le champ.
         let migrated = migrate(v["project"].clone(), 2).unwrap();
         assert_eq!(migrated["palettes"][0]["scratch"], Value::Array(Vec::new()));
-        assert!(to_json(&p).unwrap().contains("\"version\": 3"));
+        assert!(to_json(&p).unwrap().contains("\"version\": 4"));
     }
 
     /// Fichier de format 2 **figé** (écrit par `sprite-cli new` avant la
@@ -341,6 +361,115 @@ mod tests {
         assert_eq!(back, p);
     }
 
+    /// Fichier de version 3 **figé**, écrit par `sprite-cli new --machine c64
+    /// --mode hw-multicolor --name v3` avant le passage en version 4
+    /// (commit f527680 ; mise en forme compactée, valeurs inchangées).
+    const FROZEN_V3: &str = r#"{
+  "format": "retro-sprite-editor/projet",
+  "generator": "sprite-formats 0.1.0",
+  "project": {
+    "machine": "c64",
+    "mode": "hw-multicolor",
+    "name": "v3",
+    "palettes": [ { "entries": [ 0, 11, 1, 12 ], "name": "Palette 1" } ],
+    "sheets": [ { "name": "Planche 1", "sprites": [ {
+      "animations": [ { "direction": "Forward", "fps": 8.0,
+        "frames": [ { "pixels": { "data": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA", "encoding": "u8", "height": 21, "width": 12 } } ],
+        "loop_mode": "Loop", "name": "défaut" } ],
+      "id": 1, "name": "sprite1", "origin": { "x": 0, "y": 0 }, "palette": 0,
+      "size": { "height": 21, "width": 12 } } ] } ]
+  },
+  "version": 3
+}"#;
+
+    #[test]
+    fn frozen_version_3_fixture_is_migrated() {
+        let p = from_json(FROZEN_V3).unwrap();
+        assert_eq!(p.mode, "hw-multicolor");
+        assert!(p.sheets[0].sprites[0].layers.is_none());
+        assert_eq!(p.sheets[0].sprites[0].size, Size::new(12, 21));
+        let json = to_json(&p).unwrap();
+        assert!(json.contains("\"version\": 4"));
+        assert!(
+            !json.contains("layers"),
+            "sprite simple : pas de champ layers"
+        );
+        assert_eq!(from_json(&json).unwrap(), p);
+    }
+
+    /// Projet avec un sprite composé (couches) pour les tests du format 4.
+    fn composite_sample() -> Project {
+        use sprite_core::{LayerKind, LayerStack};
+        let mut p = sample();
+        let mut stack = LayerStack::new([
+            LayerKind::C64Hires { slot: 1 },
+            LayerKind::C64Multicolor,
+            LayerKind::C64Hires { slot: 2 },
+        ]);
+        stack.layers[0].name = "contour".into();
+        p.sheets[0].sprites[0].layers = Some(stack);
+        p
+    }
+
+    #[test]
+    fn roundtrip_keeps_the_layers_of_a_composite_sprite() {
+        let p = composite_sample();
+        let json = to_json(&p).unwrap();
+        assert!(json.contains("\"version\": 4"));
+        assert!(json.contains("\"layers\""));
+        assert!(json.contains("C64Multicolor"));
+        assert_eq!(from_json(&json).unwrap(), p);
+        // Sprite simple : champ omis.
+        assert!(!to_json(&sample()).unwrap().contains("\"layers\""));
+    }
+
+    #[test]
+    fn version_3_file_is_migrated_identically() {
+        let mut v: Value = serde_json::from_str(&to_json(&sample()).unwrap()).unwrap();
+        v["version"] = Value::from(3);
+        let raw = v["project"].clone();
+        assert_eq!(migrate(raw.clone(), 3).unwrap(), raw);
+        let p = from_json(&v.to_string()).unwrap();
+        assert_eq!(p, sample());
+        assert!(p.sprites().all(|(_, s)| s.layers.is_none()));
+        assert!(to_json(&p).unwrap().contains("\"version\": 4"));
+    }
+
+    #[test]
+    fn version_1_file_goes_through_every_step_up_to_4() {
+        let mut v: Value = serde_json::from_str(&to_json(&sample()).unwrap()).unwrap();
+        v["version"] = Value::from(1);
+        let project = v["project"].as_object_mut().unwrap();
+        project.remove("scenes");
+        for s in project["sheets"][0]["sprites"].as_array_mut().unwrap() {
+            s.as_object_mut().unwrap().remove("id");
+        }
+        project["palettes"][0]
+            .as_object_mut()
+            .unwrap()
+            .remove("scratch");
+        let p = from_json(&v.to_string()).unwrap();
+        let mut expected = sample();
+        expected.palettes[0].scratch.clear();
+        assert_eq!(p, expected);
+        assert!(to_json(&p).unwrap().contains("\"version\": 4"));
+    }
+
+    #[test]
+    fn invalid_layer_stack_is_corrupt() {
+        let mut v: Value = serde_json::from_str(&to_json(&composite_sample()).unwrap()).unwrap();
+        v["project"]["sheets"][0]["sprites"][0]["layers"]["layers"] = Value::Array(Vec::new());
+        assert!(matches!(
+            from_json(&v.to_string()),
+            Err(FormatError::Corrupt(_))
+        ));
+        // Une version 3 qui contiendrait des couches (fichier édité à la
+        // main) est lue telle quelle : la migration est l'identité.
+        let mut w: Value = serde_json::from_str(&to_json(&composite_sample()).unwrap()).unwrap();
+        w["version"] = Value::from(3);
+        assert_eq!(from_json(&w.to_string()).unwrap(), composite_sample());
+    }
+
     #[test]
     fn scratch_palette_over_256_colors_is_corrupt() {
         let mut v: Value = serde_json::from_str(&to_json(&sample()).unwrap()).unwrap();
@@ -356,11 +485,11 @@ mod tests {
     fn future_version_is_refused_explicitly() {
         let json = to_json(&sample())
             .unwrap()
-            .replace("\"version\": 3", "\"version\": 7");
+            .replace("\"version\": 4", "\"version\": 7");
         match from_json(&json) {
             Err(FormatError::FutureVersion {
                 found: 7,
-                supported: 3,
+                supported: 4,
             }) => {}
             other => panic!("{other:?}"),
         }

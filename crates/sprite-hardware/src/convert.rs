@@ -19,6 +19,30 @@
 //!
 //! Le ratio des pixels n'est pas rééchantillonné : une différence est
 //! signalée dans les pertes.
+//!
+//! ## Sprites composés (ADR-055)
+//!
+//! Les conversions entre modes du C64 qui touchent le mode composé
+//! `hw-composite` sont des **remaniements d'index**, pas des rendus :
+//!
+//! - `hw-multicolor` → `hw-composite` : sans perte ; chaque pixel double est
+//!   recopié sur deux pixels haute résolution, le sprite garde une seule
+//!   couche multicolore (`layers` absent), les index 1 à 3 gardent leur
+//!   sens ;
+//! - `hw-hires` → `hw-composite` : sans perte ; une couche haute résolution
+//!   de rang 1, l'index 1 devient l'index 4 (couleur propre comprise) ;
+//! - `hw-composite` → `hw-multicolor` : la couche multicolore est gardée
+//!   telle que le circuit l'affiche ; les couches haute résolution sont
+//!   perdues (signalé) ;
+//! - `hw-composite` → `hw-hires` : un sprite d'une seule couche haute
+//!   résolution est converti sans perte ; sinon tous les pixels affichés
+//!   prennent l'unique couleur du sprite (signalé).
+//!
+//! Vers un autre mode composé depuis une autre machine, la conversion
+//! générique produit une couche multicolore, dont les paires sont ensuite
+//! uniformisées ([`crate::compose::repair`], signalé) ; depuis un mode
+//! composé vers un mode sans composition, l'image composée est convertie et
+//! les couches sont abandonnées (signalé).
 
 use crate::catalog::find_mode;
 use crate::context::ColorContext;
@@ -158,6 +182,9 @@ pub fn convert_project(
             dst_mode.support.label()
         )));
     }
+    if let Some(done) = convert_c64_layers(src, src_mode, dst_machine.id, dst_mode)? {
+        return Ok(done);
+    }
     let mut losses = Vec::new();
     let mut out = src.clone();
     out.machine = machine.to_owned();
@@ -272,11 +299,16 @@ pub fn convert_project(
     let aspect_changed = src_mode.pixel_aspect != dst_mode.pixel_aspect;
     let mut transparency_lost = false;
     let mut recolored = 0usize;
+    let mut flattened = 0usize;
+    let mut pairs_fixed = 0usize;
     let mut global = 0;
     for sheet in &mut out.sheets {
         for sprite in &mut sheet.sprites {
             let anims = &rendered[global];
             global += 1;
+            if dst_mode.composition.is_none() && sprite.layers.take().is_some() {
+                flattened += 1;
+            }
             if !matches!(
                 dst_mode.color,
                 ColorModel::Indexed {
@@ -328,6 +360,16 @@ pub fn convert_project(
                     {
                         *frame = rep.frame;
                     }
+                    // Mode composé : paires multicolores rendues
+                    // représentables (la quantification travaille pixel par
+                    // pixel, en pleine résolution).
+                    if let Some(rule) = dst_mode.composition {
+                        let stack = crate::compose::default_stack(rule);
+                        if let Some(rep) = crate::compose::repair(rule, &stack, frame) {
+                            pairs_fixed += rep.changed;
+                            *frame = rep.frame;
+                        }
+                    }
                 }
             }
             sprite.size = target_size;
@@ -336,6 +378,16 @@ pub fn convert_project(
     if recolored > 0 {
         losses.push(tr!(
             "{recolored} pixel(s) ont changé de couleur (couleur cible la plus proche)"
+        ));
+    }
+    if flattened > 0 {
+        losses.push(tr!(
+            "{flattened} sprite(s) composé(s) aplati(s) : le mode cible n'a pas de couches matérielles"
+        ));
+    }
+    if pairs_fixed > 0 {
+        losses.push(tr!(
+            "{pairs_fixed} pixel(s) modifiés pour former des paires multicolores (pixels doubles en largeur)"
         ));
     }
     if transparency_lost {
@@ -352,6 +404,202 @@ pub fn convert_project(
         losses,
         report,
     })
+}
+
+/// Conversions entre modes du C64 qui touchent le mode composé (voir la
+/// documentation du module) ; `None` pour les autres conversions.
+fn convert_c64_layers(
+    src: &Project,
+    src_mode: &'static ModeProfile,
+    machine: &str,
+    dst_mode: &'static ModeProfile,
+) -> Result<Option<Conversion>, ConvertError> {
+    use sprite_core::{LayerKind, LayerStack, Point};
+    if src.machine != "c64" || machine != "c64" || src_mode.id == dst_mode.id {
+        return Ok(None);
+    }
+    let composite = |m: &ModeProfile| m.composition.is_some();
+    if !composite(src_mode) && !composite(dst_mode) {
+        return Ok(None);
+    }
+    let mut out = src.clone();
+    out.machine = machine.to_owned();
+    out.mode = dst_mode.id.to_owned();
+    let mut losses = Vec::new();
+    let defaults = dst_mode.default_palette;
+    let code = |pal: &Palette, i: usize| {
+        pal.get(i)
+            .unwrap_or(HwColor(defaults.get(i).copied().unwrap_or(0)))
+    };
+    match (src_mode.id, dst_mode.id) {
+        ("hw-multicolor" | "hw-hires", "hw-composite") => {
+            let multi = src_mode.id == "hw-multicolor";
+            for pal in &mut out.palettes {
+                let old = pal.clone();
+                pal.entries = (0..defaults.len())
+                    .map(|i| match (multi, i) {
+                        (true, 0..=3) | (false, 0) => code(&old, i),
+                        (false, 4) => code(&old, 1),
+                        _ => HwColor(defaults[i]),
+                    })
+                    .collect();
+            }
+            for sheet in &mut out.sheets {
+                for sprite in &mut sheet.sprites {
+                    sprite.size = Size::new(24, 21);
+                    if !multi {
+                        sprite.layers = Some(LayerStack::new([LayerKind::C64Hires { slot: 1 }]));
+                        sprite.own_colors = std::mem::take(&mut sprite.own_colors)
+                            .into_iter()
+                            .map(|(k, c)| (if k == 1 { 4 } else { k }, c))
+                            .collect();
+                    }
+                    for anim in &mut sprite.animations {
+                        for frame in &mut anim.frames {
+                            let old = frame.clone();
+                            let pixels = Raster::from_fn(Size::new(24, 21), |p| {
+                                let v = if multi {
+                                    old.pixels.get(Point::new(p.x / 2, p.y))
+                                } else {
+                                    old.pixels.get(p)
+                                }
+                                .unwrap_or(0);
+                                match (multi, v) {
+                                    (false, 1) => 4,
+                                    (false, _) => 0,
+                                    (true, v) => v,
+                                }
+                            })?;
+                            frame.pixels = pixels;
+                            frame.mask = None;
+                        }
+                    }
+                }
+            }
+            losses.push(if multi {
+                t("conversion sans perte : chaque sprite devient une couche multicolore, ses pixels doubles sont recopiés sur deux pixels haute résolution").to_owned()
+            } else {
+                t("conversion sans perte : chaque sprite devient une couche haute résolution (index 1 → index 4)").to_owned()
+            });
+        }
+        ("hw-composite", "hw-multicolor" | "hw-hires") => {
+            let Some(rule) = src_mode.composition else {
+                return Ok(None);
+            };
+            let multi = dst_mode.id == "hw-multicolor";
+            // Palette : index 0 à 3 (multicolore) ; haute résolution : la
+            // couleur de la première couche haute résolution du premier
+            // sprite qui en a une, à défaut l'index 4.
+            let first_slot = src
+                .sprites()
+                .find_map(|(_, s)| effective_slots(rule, s).first().copied())
+                .unwrap_or(1);
+            for pal in &mut out.palettes {
+                let old = pal.clone();
+                pal.entries = if multi {
+                    (0..4).map(|i| code(&old, i)).collect()
+                } else {
+                    vec![code(&old, 0), code(&old, 3 + usize::from(first_slot))]
+                };
+            }
+            let mut dropped = 0usize;
+            let mut merged = 0usize;
+            let mut fixed = 0usize;
+            for sheet in &mut out.sheets {
+                for sprite in &mut sheet.sprites {
+                    let stack = crate::compose::effective_stack(rule, sprite).into_owned();
+                    let slots = effective_slots(rule, sprite);
+                    let lossless_hires = !multi && stack.len() == 1 && slots.len() == 1;
+                    if multi {
+                        dropped += slots.len();
+                    } else if !lossless_hires {
+                        merged += 1;
+                    }
+                    let own_slot = slots.first().copied();
+                    sprite.own_colors = std::mem::take(&mut sprite.own_colors)
+                        .into_iter()
+                        .filter_map(|(k, c)| match (multi, own_slot) {
+                            (true, _) if k <= 3 => Some((k, c)),
+                            (false, Some(s)) if k == 3 + u32::from(s) => Some((1, c)),
+                            _ => None,
+                        })
+                        .collect();
+                    sprite.layers = None;
+                    let size = Size::new(if multi { 12 } else { 24 }, 21);
+                    sprite.size = size;
+                    for anim in &mut sprite.animations {
+                        for frame in &mut anim.frames {
+                            let d = crate::compose::decompose_frame(rule, &stack, frame);
+                            if !d.issues.is_empty() {
+                                fixed += 1;
+                            }
+                            let shown = crate::compose::hardware_indices(&d, frame, |_| true);
+                            let mc = d.layers.iter().find(|l| l.kind == LayerKind::C64Multicolor);
+                            let pixels = Raster::from_fn(size, |p| {
+                                if multi {
+                                    mc.and_then(|l| l.frame.pixels.get(p)).unwrap_or(0)
+                                } else {
+                                    Px::from(shown.get(p).unwrap_or(0) != 0)
+                                }
+                            })?;
+                            frame.pixels = pixels;
+                            frame.mask = None;
+                        }
+                    }
+                }
+            }
+            if dropped > 0 {
+                losses.push(tr!(
+                    "{dropped} couche(s) haute résolution perdue(s) : le mode multicolore n'a qu'un sprite par objet"
+                ));
+            }
+            if merged > 0 {
+                losses.push(tr!(
+                    "{merged} sprite(s) de plusieurs couches réduit(s) à une seule couleur (haute résolution : une couleur propre par sprite)"
+                ));
+            }
+            if fixed > 0 {
+                losses.push(tr!(
+                    "{fixed} frame(s) non représentables converties d'après l'aperçu matériel"
+                ));
+            }
+            if losses.is_empty() {
+                losses.push(t("conversion sans perte").to_owned());
+            }
+        }
+        _ => return Ok(None),
+    }
+    // Scènes : le mode multicolore compte en pixels doubles (écran de 160
+    // pixels de large), le mode composé en pixels haute résolution.
+    let factor = |m: &ModeProfile| if m.id == "hw-multicolor" { 2 } else { 1 };
+    let (from, to) = (factor(src_mode), factor(dst_mode));
+    if from != to {
+        for scene in &mut out.scenes {
+            scene.size.width = scene.size.width * from / to;
+            for pl in &mut scene.placements {
+                pl.at.x = pl.at.x * from as i32 / to as i32;
+            }
+        }
+    }
+    let report = validate_project(&out);
+    Ok(Some(Conversion {
+        project: out,
+        losses,
+        report,
+    }))
+}
+
+/// Rangs des couches haute résolution d'un sprite d'un mode composé C64,
+/// dans l'ordre de la pile.
+fn effective_slots(rule: crate::model::CompositionRule, sprite: &sprite_core::Sprite) -> Vec<u8> {
+    crate::compose::effective_stack(rule, sprite)
+        .layers
+        .iter()
+        .filter_map(|l| match l.kind {
+            sprite_core::LayerKind::C64Hires { slot } => Some(slot),
+            sprite_core::LayerKind::C64Multicolor => None,
+        })
+        .collect()
 }
 
 fn build_palette(
@@ -1029,6 +1277,137 @@ mod tests {
         )
         .unwrap();
         assert!(!fixed.report.has_errors(), "{:?}", fixed.report.diagnostics);
+    }
+
+    fn c64_project(mode_id: &str) -> Project {
+        let (_, mode) = find_mode("c64", mode_id).unwrap();
+        Project::new(
+            "t",
+            "c64",
+            mode_id,
+            default_palette(mode),
+            mode.default_size,
+            0,
+        )
+        .unwrap()
+    }
+
+    #[test]
+    fn c64_multicolor_to_composite_is_lossless_and_back() {
+        let mut p = c64_project("hw-multicolor");
+        p.sheets[0].sprites[0].own_colors.insert(2, HwColor(7));
+        let f = p.frame_mut(fr()).unwrap();
+        f.pixels.set(sprite_core::Point::new(0, 0), 1);
+        f.pixels.set(sprite_core::Point::new(5, 3), 2);
+        f.pixels.set(sprite_core::Point::new(11, 20), 3);
+        let mut sc = sprite_core::Scene::new("s", Size::new(160, 200));
+        sc.placements.push(sprite_core::Placement {
+            sprite: 1,
+            anim: 0,
+            frame: 0,
+            at: sprite_core::Point::new(10, 5),
+            combine: false,
+        });
+        p.scenes.push(sc);
+        let c = convert_project(&p, "c64", "hw-composite", ConversionOptions::default()).unwrap();
+        assert!(!c.report.has_errors(), "{:?}", c.report);
+        let q = &c.project;
+        let g = q.frame(fr()).unwrap();
+        assert_eq!(g.size(), Size::new(24, 21));
+        assert_eq!(g.pixels.get(sprite_core::Point::new(10, 3)), Some(2));
+        assert_eq!(g.pixels.get(sprite_core::Point::new(11, 3)), Some(2));
+        assert_eq!(q.sheets[0].sprites[0].layers, None);
+        assert_eq!(q.palettes[0].entries.len(), 11);
+        assert_eq!(&q.palettes[0].entries[..4], &p.palettes[0].entries[..]);
+        assert_eq!(q.scenes[0].size.width, 320);
+        assert_eq!(q.scenes[0].placements[0].at.x, 20);
+        // Retour : identique à l'original.
+        let back =
+            convert_project(q, "c64", "hw-multicolor", ConversionOptions::default()).unwrap();
+        assert_eq!(back.project, p);
+    }
+
+    #[test]
+    fn c64_hires_to_composite_and_back_keeps_the_own_colour() {
+        let mut p = c64_project("hw-hires");
+        p.sheets[0].sprites[0].own_colors.insert(1, HwColor(13));
+        p.frame_mut(fr())
+            .unwrap()
+            .pixels
+            .set(sprite_core::Point::new(23, 0), 1);
+        let c = convert_project(&p, "c64", "hw-composite", ConversionOptions::default()).unwrap();
+        assert!(!c.report.has_errors(), "{:?}", c.report);
+        let s = &c.project.sheets[0].sprites[0];
+        assert_eq!(s.own_colors.get(&4), Some(&HwColor(13)));
+        assert_eq!(
+            c.project
+                .frame(fr())
+                .unwrap()
+                .pixels
+                .get(sprite_core::Point::new(23, 0)),
+            Some(4)
+        );
+        let back =
+            convert_project(&c.project, "c64", "hw-hires", ConversionOptions::default()).unwrap();
+        assert_eq!(back.project, p);
+    }
+
+    #[test]
+    fn c64_composite_to_multicolor_reports_lost_layers() {
+        use sprite_core::{LayerKind, LayerStack, Point};
+        let mut p = c64_project("hw-composite");
+        p.sheets[0].sprites[0].layers = Some(LayerStack::new([
+            LayerKind::C64Hires { slot: 1 },
+            LayerKind::C64Multicolor,
+        ]));
+        let f = p.frame_mut(fr()).unwrap();
+        f.pixels.set(Point::new(0, 0), 4);
+        f.pixels.set(Point::new(1, 0), 3);
+        let c = convert_project(&p, "c64", "hw-multicolor", ConversionOptions::default()).unwrap();
+        assert!(
+            c.losses.iter().any(|l| l.contains("1 couche(s)")),
+            "{:?}",
+            c.losses
+        );
+        // La paire garde la valeur multicolore affichée sous le contour.
+        assert_eq!(
+            c.project.frame(fr()).unwrap().pixels.get(Point::new(0, 0)),
+            Some(3)
+        );
+        let h = convert_project(&p, "c64", "hw-hires", ConversionOptions::default()).unwrap();
+        assert!(
+            h.losses.iter().any(|l| l.contains("une seule couleur")),
+            "{:?}",
+            h.losses
+        );
+        assert!(!h.report.has_errors());
+    }
+
+    #[test]
+    fn rgba_to_composite_forms_representable_pairs() {
+        let p = gradient_project();
+        let c = convert_project(&p, "c64", "hw-composite", ConversionOptions::default()).unwrap();
+        assert!(
+            !c.report
+                .diagnostics
+                .iter()
+                .any(|d| d.code.starts_with("compose.")),
+            "{:?}",
+            c.report
+        );
+        // Et depuis un sprite composé vers le PC : couches abandonnées.
+        let mut q = c.project.clone();
+        q.sheets[0].sprites[0].layers = Some(sprite_core::LayerStack::new([
+            sprite_core::LayerKind::C64Multicolor,
+        ]));
+        let back =
+            convert_project(&q, "pc-modern", "rgba32", ConversionOptions::default()).unwrap();
+        assert!(back.project.sheets[0].sprites[0].layers.is_none());
+        assert!(
+            back.losses.iter().any(|l| l.contains("aplati")),
+            "{:?}",
+            back.losses
+        );
     }
 
     #[test]

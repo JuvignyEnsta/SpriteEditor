@@ -1401,3 +1401,90 @@ msgstr "Grün"
 
 msgid "Bleu"
 msgstr "Blau"
+
+msgid "Couches du sprite composé"
+msgstr "Ebenen des zusammengesetzten Sprites"
+
+msgid "{k} sprite(s) matériel(s) sur {max} ; {} objet(s) de ce type au plus sur une ligne sans multiplexage"
+msgstr "{k} Hardware-Sprite(s) von {max}; höchstens {} Objekt(e) dieser Art auf einer Zeile ohne Multiplexing"
+
+msgid "Couches du sprite « {} »"
+msgstr "Ebenen des Sprites „{}“"
+
+msgid "sprite n+{r}"
+msgstr "Sprite n+{r}"
+
+msgid "{orphans} pixel(s) appartiennent à des couches retirées : ils seront effacés."
+msgstr "{orphans} Pixel gehören zu entfernten Ebenen: Sie werden gelöscht."
+
+msgid "Couches modifiées ; {erased} pixel(s) de couches retirées effacés."
+msgstr "Ebenen geändert; {erased} Pixel entfernter Ebenen gelöscht."
+
+msgid "composé{}"
+msgstr "zusammengesetzt{}"
+
+msgid "Sprite composé de {} couche(s) créé."
+msgstr "Zusammengesetztes Sprite mit {} Ebene(n) erstellt."
+
+msgid "{} — sprite n+{r}"
+msgstr "{} — Sprite n+{r}"
+
+msgid "sprite n+{r} : {}"
+msgstr "Sprite n+{r}: {}"
+
+msgid "Nouveau sprite composé"
+msgstr "Neues zusammengesetztes Sprite"
+
+msgid "La couche du haut est devant : elle reçoit le plus petit numéro de sprite matériel. Une couche haute résolution placée derrière la couche multicolore n'est visible que là où celle-ci est transparente."
+msgstr "Die oberste Ebene liegt vorn: Sie erhält die kleinste Hardware-Sprite-Nummer. Eine hochauflösende Ebene hinter der Mehrfarbenebene ist nur dort sichtbar, wo diese transparent ist."
+
+msgid "Couche multicolore (3 couleurs, pixels doubles en largeur)"
+msgstr "Mehrfarbenebene (3 Farben, Pixel doppelt breit)"
+
+msgid "+ Couche haute résolution"
+msgstr "+ Hochauflösende Ebene"
+
+msgid "Placer devant"
+msgstr "Nach vorn"
+
+msgid "Placer derrière"
+msgstr "Nach hinten"
+
+msgid "Retirer la couche"
+msgstr "Ebene entfernen"
+
+msgid "L'opération est enregistrée comme une étape annulable (Ctrl+Z)."
+msgstr "Der Vorgang wird als ein rückgängig machbarer Schritt gespeichert (Strg+Z)."
+
+msgid "Couches modifiées."
+msgstr "Ebenen geändert."
+
+msgid "Impossible de créer le sprite."
+msgstr "Sprite kann nicht erstellt werden."
+
+msgid "Sans couche (non affichés)"
+msgstr "Ohne Ebene (nicht angezeigt)"
+
+msgid "Afficher la couche (affichage seulement : les données ne changent pas)"
+msgstr "Ebene anzeigen (nur Anzeige: Die Daten ändern sich nicht)"
+
+msgid "Aperçu matériel (couches décomposées, écarts surlignés)"
+msgstr "Hardware-Vorschau (zerlegte Ebenen, Abweichungen hervorgehoben)"
+
+msgid "Montre ce que le VIC-II affichera ; un pixel surligné en magenta ne peut pas être représenté (voir les diagnostics)."
+msgstr "Zeigt, was der VIC-II darstellen wird; ein magenta hervorgehobenes Pixel ist nicht darstellbar (siehe Diagnosen)."
+
+msgid "Tout afficher"
+msgstr "Alle anzeigen"
+
+msgid "Couches…"
+msgstr "Ebenen…"
+
+msgid "+ Sprite composé…"
+msgstr "+ Zusammengesetztes Sprite…"
+
+msgid "Nouveau sprite fait de plusieurs sprites matériels superposés (couches)"
+msgstr "Neues Sprite aus mehreren überlagerten Hardware-Sprites (Ebenen)"
+
+msgid "Couches"
+msgstr "Ebenen"

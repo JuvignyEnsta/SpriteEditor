@@ -88,6 +88,10 @@ impl EditorApp {
             },
             onion: (self.view.onion_enabled && !self.player.playing).then_some(self.view.onion),
             ntsc: self.view.ntsc_preview,
+            layers: sprite_render::LayerView {
+                hidden: self.view.hidden_layers,
+                hardware: self.view.hardware_preview,
+            },
         }
     }
 
@@ -493,7 +497,7 @@ impl EditorApp {
                 if let Some(f) = self.doc.stroke_frame() {
                     paint_points(f, pts, ink, t);
                 }
-                self.doc.apply_clash(self.edit_mode);
+                self.doc.apply_live_rules(self.edit_mode);
                 self.canvas.last = Some(p);
                 self.canvas.action = Some((button, p));
             }
@@ -579,7 +583,7 @@ impl EditorApp {
                     if let Some(f) = self.doc.stroke_frame() {
                         paint_points(f, pts, ink, t);
                     }
-                    self.doc.apply_clash(self.edit_mode);
+                    self.doc.apply_live_rules(self.edit_mode);
                     self.canvas.last = Some(p);
                 }
             }
@@ -595,7 +599,7 @@ impl EditorApp {
                 {
                     paint_points(f, pts, ink, t);
                 }
-                self.doc.apply_clash(self.edit_mode);
+                self.doc.apply_live_rules(self.edit_mode);
             }
             _ => {}
         }

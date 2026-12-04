@@ -48,6 +48,12 @@ pub struct ViewState {
     /// Aperçu NTSC de la haute résolution Apple II (couleurs et franges d'un
     /// moniteur couleur) ; sans effet dans les autres modes.
     pub ntsc_preview: bool,
+    /// Couches masquées d'un sprite composé (bit `r` = couche de rang `r`) :
+    /// affichage seulement, jamais enregistré ni exporté.
+    pub hidden_layers: u32,
+    /// Aperçu matériel d'un sprite composé (couches décomposées, priorité
+    /// du circuit, écarts surlignés).
+    pub hardware_preview: bool,
 }
 
 impl Default for ViewState {
@@ -65,6 +71,8 @@ impl Default for ViewState {
             show_clash: true,
             apply_aspect: true,
             ntsc_preview: false,
+            hidden_layers: 0,
+            hardware_preview: false,
         }
     }
 }
@@ -242,6 +250,8 @@ impl EditorApp {
             // Le pas de grille par défaut est lu dans le mode à l'affichage.
             self.view.grid_override = None;
             self.view.checker_cell = None;
+            self.view.hidden_layers = 0;
+            self.view.hardware_preview = false;
         }
         self.adapt_to_mode();
         self.reset_inks();

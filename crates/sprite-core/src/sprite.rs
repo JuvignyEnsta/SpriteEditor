@@ -5,6 +5,7 @@ use crate::color::HwColor;
 use crate::error::CoreError;
 use crate::frame::{Frame, Px};
 use crate::geom::{Point, Size};
+use crate::layers::LayerStack;
 use serde::{Deserialize, Serialize};
 use sprite_i18n::{t, tr};
 use std::collections::BTreeMap;
@@ -38,6 +39,13 @@ pub struct Sprite {
     pub own_colors: BTreeMap<u32, HwColor>,
     /// Animations (au moins une).
     pub animations: Vec<Animation>,
+    /// Couches matérielles d'un **sprite composé** (`None` : sprite simple).
+    /// Seuls les modes dotés d'une règle de composition
+    /// (`sprite_hardware::model::CompositionRule`) les lisent ; le projet
+    /// garde l'image composée, les exports produisent les couches. Absent
+    /// des fichiers de format 1 à 3 ; omis quand il vaut `None`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub layers: Option<LayerStack>,
 }
 
 impl Sprite {
@@ -55,14 +63,26 @@ impl Sprite {
             palette: 0,
             own_colors: BTreeMap::new(),
             animations: vec![Animation::new(t("défaut"), Frame::new(size, fill)?)],
+            layers: None,
         })
     }
 
-    /// Vérifie les invariants du sprite.
+    /// Vérifie les invariants du sprite (y compris ceux de sa pile de
+    /// couches, voir [`LayerStack::check`]).
     ///
     /// # Erreurs
     /// [`CoreError::Invariant`] décrivant le premier problème trouvé.
     pub fn check(&self) -> Result<(), CoreError> {
+        if let Some(Err(e)) = self.layers.as_ref().map(LayerStack::check) {
+            let what = match e {
+                CoreError::Invariant(what) => what,
+                other => other.to_string(),
+            };
+            return Err(CoreError::Invariant(tr!(
+                "sprite « {} » : {what}",
+                self.name
+            )));
+        }
         if !self.size.is_valid() {
             return Err(CoreError::Invariant(tr!(
                 "sprite « {} » : taille {:?} invalide",

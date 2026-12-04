@@ -5,10 +5,17 @@
 //!
 //! - références des placements (sprite, animation, frame existants) ;
 //! - nombre de sprites matériels simultanés (`HardwareLimits::max_sprites`) ;
+//!   un sprite composé (mode doté d'une règle de composition) occupe
+//!   **autant de canaux que de couches** (`compose::channels`) ;
 //! - sprites par ligne de balayage (`HardwareLimits::max_per_line`) : le
 //!   matériel compte un sprite sur toutes les lignes de sa hauteur, pixels
 //!   transparents compris ; au-delà de la limite, les sprites de plus faible
-//!   priorité (placements de numéro élevé) ne sont pas affichés ;
+//!   priorité (placements de numéro élevé) ne sont pas affichés ; les
+//!   couches d'un sprite composé comptent chacune ;
+//! - C64 : les registres `$D025` et `$D026` sont communs à tous les sprites
+//!   multicolores (vic-ii.txt § 3.8) ; deux placements multicolores qui en
+//!   demandent des valeurs différentes sont une erreur
+//!   (`scene.c64-mc-shared`) ;
 //! - taille commune (`HardwareLimits::uniform_size`) ;
 //! - écrans à attributs : le color clash est vérifié sur l'**image assemblée**
 //!   (pixels opaques de tous les sprites, le premier placement devant), avec
@@ -36,6 +43,8 @@ struct Resolved<'a> {
     sprite: &'a sprite_core::Sprite,
     frame: &'a Frame,
     rect: Rect,
+    /// Sprites matériels occupés (couches d'un sprite composé, sinon 1).
+    channels: usize,
 }
 
 /// Valide la scène `index` du projet.
@@ -94,6 +103,7 @@ pub fn validate_scene(project: &Project, index: usize) -> Vec<Diagnostic> {
                 sprite,
                 frame,
                 rect,
+                channels: crate::compose::channels(mode, sprite),
             });
         }
     }
@@ -129,16 +139,21 @@ pub fn validate_scene(project: &Project, index: usize) -> Vec<Diagnostic> {
 
     // 2. Limites des sprites matériels.
     if let Some(limits) = mode.limits {
+        let used: usize = placed.iter().map(|p| p.channels).sum();
         if let Some(max_sprites) = limits.max_sprites
-            && placed.len() as u32 > max_sprites
+            && used as u32 > max_sprites
         {
             out.push(diag(
                 Severity::Error,
                 "scene.too-many-sprites",
-                tr!(
-                    "{} sprites visibles pour {max_sprites} sprites matériels",
-                    placed.len(),
-                ),
+                if used == placed.len() {
+                    tr!("{used} sprites visibles pour {max_sprites} sprites matériels")
+                } else {
+                    tr!(
+                        "{used} sprites matériels nécessaires ({} placements, couches des sprites composés comprises) pour {max_sprites}",
+                        placed.len()
+                    )
+                },
                 Some(t(
                     "réduire le nombre de sprites ou prévoir un multiplexage logiciel",
                 )),
@@ -172,6 +187,11 @@ pub fn validate_scene(project: &Project, index: usize) -> Vec<Diagnostic> {
         }
     }
 
+    // C64 : $D025/$D026 communs à tous les sprites multicolores.
+    if project.machine == "c64" {
+        out.extend(c64_shared_multicolor(project, mode, &placed, base));
+    }
+
     // 3. Écrans à attributs : clash sur l'image assemblée.
     if let Some(block) = mode.attribute_block() {
         for p in &placed {
@@ -202,6 +222,58 @@ pub fn validate_scene(project: &Project, index: usize) -> Vec<Diagnostic> {
     out
 }
 
+/// Vrai si le sprite a une couche multicolore C64 (mode `hw-multicolor`, ou
+/// couche `C64Multicolor` dans un mode composé).
+fn has_c64_multicolor(mode: &crate::model::ModeProfile, sprite: &sprite_core::Sprite) -> bool {
+    match mode.composition {
+        Some(rule) => crate::compose::effective_stack(rule, sprite)
+            .layers
+            .iter()
+            .any(|l| l.kind == sprite_core::LayerKind::C64Multicolor),
+        None => mode.id == "hw-multicolor",
+    }
+}
+
+/// `scene.c64-mc-shared` : les placements multicolores doivent demander les
+/// mêmes `$D025` (index 1) et `$D026` (index 3), registres communs du VIC-II.
+fn c64_shared_multicolor(
+    project: &Project,
+    mode: &'static crate::model::ModeProfile,
+    placed: &[Resolved<'_>],
+    base: Location,
+) -> Vec<Diagnostic> {
+    let mut first: Option<(&Resolved<'_>, HwColor, HwColor)> = None;
+    let mut out = Vec::new();
+    for p in placed.iter().filter(|p| has_c64_multicolor(mode, p.sprite)) {
+        let ctx = ColorContext::for_sprite(mode, project, p.sprite);
+        let code = |i: usize| ctx.codes.get(i).copied().unwrap_or(HwColor(0));
+        let (a, b) = (code(1), code(3));
+        match first {
+            None => first = Some((p, a, b)),
+            Some((f, fa, fb)) if (fa, fb) != (a, b) => out.push(diag(
+                Severity::Error,
+                "scene.c64-mc-shared",
+                tr!(
+                    "« {} » demande $D025 = {} et $D026 = {}, mais « {} » demande {} et {} : ces registres sont communs à tous les sprites multicolores",
+                    p.sprite.name,
+                    a.0,
+                    b.0,
+                    f.sprite.name,
+                    fa.0,
+                    fb.0
+                ),
+                Some(t("donner les mêmes couleurs partagées (entrées 1 et 3) aux sprites multicolores de la scène")),
+                Location {
+                    placement: Some(p.index),
+                    ..base
+                },
+            )),
+            Some(_) => {}
+        }
+    }
+    out
+}
+
 fn per_line(size: Size, placed: &[Resolved<'_>], max: u32, base: Location) -> Vec<Diagnostic> {
     let mut out = Vec::new();
     let mut run: Option<(i32, usize)> = None; // (première ligne, maximum atteint)
@@ -220,10 +292,11 @@ fn per_line(size: Size, placed: &[Resolved<'_>], max: u32, base: Location) -> Ve
         ));
     };
     for y in 0..size.height as i32 {
-        let n = placed
+        let n: usize = placed
             .iter()
             .filter(|p| y >= p.rect.y && y < p.rect.bottom())
-            .count();
+            .map(|p| p.channels)
+            .sum();
         match (n > max as usize, run) {
             (true, None) => run = Some((y, n)),
             (true, Some((s, w))) => run = Some((s, w.max(n))),
@@ -457,6 +530,81 @@ mod tests {
         // Les 5 sprites 16×16 se chevauchent sur les lignes 20 à 25.
         assert_eq!(line.location.region, Some(Rect::new(0, 20, 256, 6)));
         assert_eq!(line.location.scene, Some(0));
+    }
+
+    #[test]
+    fn c64_composite_counts_one_channel_per_layer() {
+        use sprite_core::{LayerKind, LayerStack};
+        let mut p = project("c64", "hw-composite", 3);
+        // Trois couches pour le premier sprite, deux pour le second.
+        p.sheets[0].sprites[0].layers = Some(LayerStack::new([
+            LayerKind::C64Hires { slot: 1 },
+            LayerKind::C64Multicolor,
+            LayerKind::C64Hires { slot: 2 },
+        ]));
+        p.sheets[0].sprites[1].layers = Some(LayerStack::new([
+            LayerKind::C64Hires { slot: 1 },
+            LayerKind::C64Multicolor,
+        ]));
+        // 3 + 2 + 1 + 2 = 8 canaux : accepté.
+        place(&mut p, &[(1, 0, 0), (2, 30, 0), (3, 60, 0), (2, 90, 0)]);
+        assert!(
+            !validate_scene(&p, 0)
+                .iter()
+                .any(|d| d.code == "scene.too-many-sprites")
+        );
+        // Un sprite de 3 couches de plus : 11 canaux pour 8.
+        place(
+            &mut p,
+            &[(1, 0, 0), (2, 30, 0), (3, 60, 0), (2, 90, 0), (1, 120, 0)],
+        );
+        let d = validate_scene(&p, 0);
+        let too_many = d
+            .iter()
+            .find(|d| d.code == "scene.too-many-sprites")
+            .unwrap();
+        assert!(too_many.message.contains("11"), "{}", too_many.message);
+    }
+
+    #[test]
+    fn c64_shared_multicolor_registers() {
+        let mut p = project("c64", "hw-composite", 2);
+        place(&mut p, &[(1, 0, 0), (2, 40, 0)]);
+        assert!(
+            !validate_scene(&p, 0)
+                .iter()
+                .any(|d| d.code == "scene.c64-mc-shared")
+        );
+        // Second sprite sur une autre palette dont $D026 diffère.
+        let mut other = p.palettes[0].clone();
+        other.entries[3] = HwColor(5);
+        p.palettes.push(other);
+        p.sheets[0].sprites[1].palette = 1;
+        let d = validate_scene(&p, 0);
+        let shared = d.iter().find(|d| d.code == "scene.c64-mc-shared").unwrap();
+        assert_eq!(shared.location.placement, Some(1));
+        // Un sprite composé de couches haute résolution seules n'est pas
+        // multicolore : pas de conflit.
+        p.sheets[0].sprites[1].layers = Some(sprite_core::LayerStack::new([
+            sprite_core::LayerKind::C64Hires { slot: 1 },
+        ]));
+        assert!(
+            !validate_scene(&p, 0)
+                .iter()
+                .any(|d| d.code == "scene.c64-mc-shared")
+        );
+        // Même règle dans le mode multicolore simple.
+        let mut m = project("c64", "hw-multicolor", 2);
+        let mut other = m.palettes[0].clone();
+        other.entries[1] = HwColor(2);
+        m.palettes.push(other);
+        m.sheets[0].sprites[1].palette = 1;
+        place(&mut m, &[(1, 0, 0), (2, 40, 0)]);
+        assert!(
+            validate_scene(&m, 0)
+                .iter()
+                .any(|d| d.code == "scene.c64-mc-shared")
+        );
     }
 
     #[test]

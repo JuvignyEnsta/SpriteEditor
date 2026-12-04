@@ -1154,6 +1154,11 @@ la fenêtre des scènes (\kbd{Ctrl+E}).
   \id{line.palettes} & erreur & Apple IIGS en palette par ligne (\id{sw-shr320-scb}) : les points opaques d'une ligne emploient plusieurs palettes (index $\lfloor i/16 \rfloor$ différents), alors qu'un seul SCB par ligne n'en désigne qu'une ; message \enquote{ligne $y$ : $N$ palettes ($p$, $q$) ; un seul SCB par ligne, donc une seule palette} ; section~\ref{sec:line-palettes}. \\
   \id{fill.start} & erreur & Apple IIGS en mode remplissage (\id{sw-shr320-fill}) : un point de remplissage (index~0) commence une suite de points opaques (bord gauche du sprite ou après un point transparent) ; sa couleur serait celle du décor ; message \enquote{ligne $y$ : $N$ point(s) de remplissage (index 0) au début d'une suite ; \ldots} ; section~\ref{sec:fill-start}. \\
   \id{shr640.column} & erreur & Apple IIGS en mode 640 (\id{sw-shr640}) : la couleur d'un point (code de son entrée) manque à la sous-palette de sa colonne (colonnes $4n$ → entrées 8--11, $4n+1$ → 12--15, $4n+2$ → 0--3, $4n+3$ → 4--7) ; message \enquote{ligne $y$ : $N$ point(s) dont la couleur manque à la sous-palette de leur colonne (mode 640 : \ldots)} ; section~\ref{sec:shr640-column}. \\
+  \id{compose.c64-mc-pair} & erreur & sprite composé du C64 (\id{hw-composite}) : paire de la couche multicolore incohérente (deux index multicolores, ou un index multicolore et le transparent) ; une erreur par ligne ; réparation : paire uniformisée ; section~\ref{sec:c64-compose}. \\
+  \id{compose.c64-hidden} & erreur & sprite composé du C64 : pixel d'une couche haute résolution placée derrière la couche multicolore, sur une paire opaque (il serait masqué) ; une erreur par ligne ; réparation : couleur multicolore visible. \\
+  \id{compose.no-layer} & erreur & sprite composé : pixels d'un index qui n'appartient à aucune couche du sprite ; réparation : pixels rendus transparents. \\
+  \id{compose.stack} & erreur & sprite composé : pile de couches impossible sur la machine (plus de 8 couches au C64, couche haute résolution hors de 1 à 7\ldots). \\
+  \id{sprite.layers-ignored} & avert. & le sprite a des couches mais le mode n'a pas de sprites composés : elles sont ignorées. \\
   \id{scene.*} & --- & diagnostics des scènes (tableau~\ref{tab:diag-scenes}). \\
   \bottomrule
 \end{longtable}

@@ -171,7 +171,13 @@ entièrement hors de l'écran est ignoré par les règles de limites.
   \id{scene.too-many-sprites} & erreur & plus de sprites visibles que de
     sprites matériels : 8 (C64, Amiga), 4 (Amiga, sprites attachés : deux
     canaux par sprite), 16 (CPC Plus), 32 (MSX1, TI-99/4A, MSX2), 128
-    (Spectrum Next). \\
+    (Spectrum Next). Un sprite composé du C64 compte autant de sprites que
+    de couches, ici comme pour \id{scene.per-line}
+    (section~\ref{sec:c64-compose}). \\
+  \id{scene.c64-mc-shared} & erreur & C64 : deux sprites multicolores
+    (simples ou composés) de la scène demandent des couleurs partagées
+    \texttt{\$D025}/\texttt{\$D026} différentes, alors que ces registres
+    sont communs à tous les sprites multicolores. \\
   \id{scene.per-line} & erreur & trop de sprites sur une même ligne de
     balayage : plus de 4 (MSX1, TI-99/4A), de 8 (MSX2) ou de 100
     (Spectrum Next). Une erreur par groupe de lignes consécutives, avec le
@@ -470,6 +476,11 @@ Deux combinaisons propres à un circuit sont prises en charge :
 \end{itemize}
 Pour toutes les autres machines, l'aperçu superpose simplement les pixels
 opaques selon la priorité.
+
+Sur Commodore~64, le mode \id{hw-composite} va plus loin : un sprite du
+projet y est lui-même fait de plusieurs sprites matériels superposés (une
+couche multicolore et des couches haute résolution), dessinés comme une
+seule image et exportés couche par couche (section~\ref{sec:c64-compose}).
 
 \section{Tutoriel : vérifier une scène MSX1}
 

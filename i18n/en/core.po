@@ -165,3 +165,15 @@ msgstr "scratch palette"
 
 msgid "palette « {} » : palette temporaire de {} couleurs (au plus {})"
 msgstr "palette \"{}\": scratch palette of {} colors (at most {})"
+
+msgid "pile de couches vide"
+msgstr "empty layer stack"
+
+msgid "{} couches (au plus {MAX_LAYERS})"
+msgstr "{} layers (at most {MAX_LAYERS})"
+
+msgid "deux couches revendiquent l'index {px}"
+msgstr "two layers claim index {px}"
+
+msgid "sprite « {} » : {what}"
+msgstr "sprite “{}”: {what}"

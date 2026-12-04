@@ -64,6 +64,7 @@ const SW_YJK: ModeProfile = ModeProfile {
         "Groupes de 4 pixels à chrominance (J, K) commune : couleurs exprimables en YJK, masque par groupe entier. Position par groupes de 4 pixels."
     ),
     references: &["msx2plus-yjk"],
+    composition: None,
 };
 
 /// SCREEN 10/11 (YJK + YAE) : couleur directe 5-5-5 limitée par la
@@ -78,5 +79,6 @@ const SW_YAE: ModeProfile = ModeProfile {
         "Chaque pixel : une des 16 couleurs de la palette (512 couleurs) ou une couleur YJK à luminance paire (12 499 couleurs). Les pixels YJK d'un groupe de 4 partagent leur chrominance et rendent le groupe entièrement opaque ; un groupe de pixels de palette se masque pixel par pixel. Position par groupes de 4 pixels."
     ),
     references: &["msx2plus-yae", "msx2plus-yjk"],
+    composition: None,
     ..SW_YJK
 };

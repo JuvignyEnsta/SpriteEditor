@@ -96,6 +96,7 @@ const fn mode(
         support: SupportLevel::NativeExport,
         notes,
         references: &["cpc-asic"],
+        composition: None,
     }
 }
 
@@ -154,6 +155,7 @@ const fn sw_mode(
         support: SupportLevel::NativeExport,
         notes,
         references: &["cpc-asic", "cpc-ga"],
+        composition: None,
     }
 }
 

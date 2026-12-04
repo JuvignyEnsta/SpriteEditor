@@ -40,6 +40,7 @@ pub const MODES: &[ModeProfile] = &[
         support: SupportLevel::NativeExport,
         notes: ts!("Couleurs 24 bits et alpha gradué. Aucune limite hors ressources."),
         references: &["pc-modern"],
+        composition: None,
     },
     ModeProfile {
         id: "rgb24",
@@ -63,6 +64,7 @@ pub const MODES: &[ModeProfile] = &[
         support: SupportLevel::NativeExport,
         notes: ts!("16,7 millions de couleurs, transparence binaire par masque."),
         references: &["pc-modern"],
+        composition: None,
     },
     ModeProfile {
         id: "rgb565",
@@ -86,6 +88,7 @@ pub const MODES: &[ModeProfile] = &[
         support: SupportLevel::NativeExport,
         notes: ts!("65 536 couleurs : chaque composante doit être représentable sur 5/6/5 bits."),
         references: &["pc-modern"],
+        composition: None,
     },
     ModeProfile {
         id: "indexed8",
@@ -112,5 +115,6 @@ pub const MODES: &[ModeProfile] = &[
         support: SupportLevel::NativeExport,
         notes: ts!("Jusqu'à 256 entrées choisies parmi 16,7 millions de couleurs."),
         references: &["pc-modern"],
+        composition: None,
     },
 ];

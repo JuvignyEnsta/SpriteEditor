@@ -130,6 +130,7 @@ const fn pixel_mode(
         support: SupportLevel::NativeExport,
         notes,
         references: &["enterprise-nick"],
+        composition: None,
     }
 }
 
@@ -248,6 +249,7 @@ pub const MODES: &[ModeProfile] = &[
                 entrée de LPT par ligne (cellules 8×1)."
         ),
         references: &["enterprise-nick"],
+        composition: None,
     },
 ];
 
@@ -283,6 +285,7 @@ const fn direct_mode(
         support: SupportLevel::NativeExport,
         notes,
         references: &["enterprise-nick"],
+        composition: None,
     }
 }
 

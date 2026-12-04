@@ -373,13 +373,15 @@ sections~\ref{sec:sauv-vga} à~\ref{sec:sauv-to9}.
     entrelacé puis 768 octets d'attributs, à charger en 16384) ; frame placée
     en haut à gauche, blocs non couverts à l'attribut \texttt{0x38}, pixels
     transparents en papier. \\
-  \id{c64-raw} & C64 (2 modes) &
+  \id{c64-raw} & C64 (3 modes) &
     \fichier{<nom>.spr} : un bloc de 64 octets par frame (21 lignes × 3
     octets + 1 octet \texttt{00}), à placer à une adresse multiple de 64 de la
     banque VIC (pointeur = adresse / 64). Haute résolution : 1 bit par pixel ;
     multicolore : paires de bits (figure~\ref{fig:c64mc}) et bit du sprite à 1
     dans \texttt{\$D01C}. Les couleurs à écrire dans les registres sont
-    listées dans le manifeste. \\
+    listées dans le manifeste. Sprite composé (\id{hw-composite}) : un bloc
+    par couche et par frame, de l'avant vers l'arrière
+    (section~\ref{sec:c64-compose}). \\
   \id{cpc-linear} & CPC (3 modes), CPC Plus (3 modes logiciels) &
     un fichier \fichier{<nom>\_<sprite>.cpcs} par sprite : lignes
     consécutives d'octets codés comme la mémoire écran du mode
@@ -4633,7 +4635,7 @@ Du moins au plus sûr :
   \midrule\endhead
   \id{png-atlas} & générique & toutes machines \\
   \id{zx-linear}, \id{zx-asm} & validé par émulateur & Fuse 1.6.0 (48K, ROM libre OpenSE), via la routine \id{zx\_draw\_masked} \\
-  \id{c64-raw} & validé par émulateur & VICE 3.7.1, haute résolution et multicolore \\
+  \id{c64-raw} & validé par émulateur & VICE 3.7.1, haute résolution, multicolore et sprites composés (\id{hw-composite}) \\
   \id{cpc-linear}, \id{cpc-asm} & validé par émulateur & cpcec 20241224, modes 0, 1 et 2, via la routine \id{cpc\_draw\_masked} ; sur CPC Plus (cpcec \texttt{-m3}, 23 novembre 2026), modes logiciels 0, 1 et 2 avec des encres de 12~bits hors des 27 couleurs du CPC, cartouche \fichier{exemple.cpr} \\
   \id{cpc-basic}, \id{cpc-basic-ext} & validé par émulateur & cpcec 20241224 (28 novembre 2026), modes 0, 1 et 2, familles A (\texttt{CALL}) et B (RSX \texttt{|SPRITE}) : programme exporté placé sur une disquette \fichier{.dsk} lancée par cpcec, frames 0 et 1 en deux positions sur un fond à motif et appel hors de l'écran ; 0 pixel différent dans les six cas (chapitre~\ref{chap:basic}) \\
   \id{zx-basic}, \id{zx-boriel} & validé par émulateur & ZXSEC 20241224 avec la ROM 48K de Sinclair (28 novembre 2026), familles A (\texttt{RANDOMIZE USR}) et C (Boriel ZX Basic 1.18.7) : cassette \fichier{.tap} lancée seule, frames 0 et 1 en deux positions sur un fond à motif et appel hors de l'écran ; 0 point différent dans les deux cas (section~\ref{sec:basic-zx}) \\
@@ -4726,6 +4728,7 @@ encodeurs, ou à reproduire les résultats annoncés.
 \begin{lstlisting}[language=bash]
 cargo run -p sprite-verify -- spectrum   # zx-linear + zx_draw_masked dans Fuse
 cargo run -p sprite-verify -- c64        # c64-raw dans VICE
+cargo run -p sprite-verify -- c64-composite # c64-raw, sprite composé de 3 couches, dans VICE
 cargo run -p sprite-verify -- c64-basic  # c64-basic-sprites + c64-basic (.prg) dans VICE (x64sc)
 cargo run -p sprite-verify -- cpc        # cpc-linear + cpc-asm dans cpcec (modes 0, 1, 2)
 cargo run -p sprite-verify -- cpc-basic  # cpc-basic + cpc-basic-ext (disquette .dsk) dans cpcec (modes 0, 1, 2)

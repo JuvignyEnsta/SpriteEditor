@@ -78,4 +78,5 @@ pub const MODES: &[ModeProfile] = &[ModeProfile {
     support: SupportLevel::NativeExport,
     notes: ts!("Index 0 = transparent ; index 1 = couleur du sprite (attribut, 1–15)."),
     references: &["tms9918"],
+    composition: None,
 }];

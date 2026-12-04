@@ -4800,6 +4800,21 @@ la première animation du premier sprite (8 à défaut). Comme tout export
 natif, l'exporteur n'est atteint qu'avec un projet conforme
 (section~\ref{sec:run-export}).
 
+\paragraph{Mode composé (ADR-055).} En \code{c64/hw-composite},
+\code{composite\_single\_layer} accepte un sprite d'\textbf{une} couche :
+le programme est réglé en multicolore ou en haute résolution selon cette
+couche (couleur propre : index~2, ou $3 + k$ pour la couche haute
+résolution~$k$), et chaque frame est décomposée
+(\code{composite\_layer\_block}, qui appelle \code{compose::decompose}) avant
+\code{c64::encode\_sprite}. Le programme est alors identique, octet pour
+octet, à celui du sprite simple équivalent (test
+\code{c64\_basic\_composite\_single\_layer\_only}). Un sprite de plusieurs
+couches est refusé (\code{Unsupported}, message qui renvoie vers
+\code{c64-raw}), de même qu'un mélange de sprites multicolores et haute
+résolution, puisque le générateur règle ce choix pour tout le programme.
+\code{status\_for} rend \code{TestedByVectors} pour ce mode : le chemin n'a
+pas été exécuté dans VICE.
+
 Le manifeste donne : le texte et sa convention (petcat, minuscules), la
 syntaxe d'appel de la famille (\enquote{\code{h=sprite matériel, b=bloc,
 c=couleur, x, y puis GOSUB n}} ou les adresses des \code{POKE} et

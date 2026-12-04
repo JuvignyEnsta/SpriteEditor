@@ -4,13 +4,17 @@
 //! Toute modification passe par ce module, qui garantit :
 //! - l'enregistrement dans l'historique (annuler/rétablir) ;
 //! - la règle du **mode strict** (un trait qui ajoute une erreur de
-//!   conformité est annulé) ;
+//!   conformité est annulé ; dans un mode composé, les erreurs de
+//!   décomposition du sprite comptent aussi) ;
+//! - la **peinture par paires** de la couche multicolore d'un sprite composé
+//!   (`sprite_hardware::compose::snap_pairs`), appliquée pendant le trait ;
 //! - l'invalidation des caches (rendu, validation) via `revision`.
 
 use sprite_core::{
     AnimRef, Edit, Frame, FrameDelta, FrameRef, History, Project, Sprite, SpriteRef,
 };
 use sprite_hardware::clash::{resolve_attribute_clash, supports_clash};
+use sprite_hardware::compose::frame_diagnostics;
 use sprite_hardware::validate::{Location, Report, new_errors, validate_frame, validate_project};
 use sprite_hardware::{ColorContext, ModeProfile, find_mode};
 use sprite_i18n::{t, tr};
@@ -249,7 +253,7 @@ impl Document {
 
     /// Termine le trait : enregistre le delta ou le refuse en mode strict.
     pub fn end_stroke(&mut self, mode: EditMode) -> StrokeOutcome {
-        self.apply_clash(mode);
+        self.apply_live_rules(mode);
         let Some(s) = self.stroke.take() else {
             return StrokeOutcome::Unchanged;
         };
@@ -323,23 +327,35 @@ impl Document {
         self.mode().is_some_and(|m| supports_clash(m.constraints))
     }
 
-    /// En mode [`EditMode::Clash`], applique la règle du color clash au trait
-    /// en cours (aperçu immédiat pendant le dessin ; idempotent). Retourne le
-    /// nombre de pixels recolorés.
-    pub fn apply_clash(&mut self, mode: EditMode) -> usize {
-        if mode != EditMode::Clash {
-            return 0;
-        }
+    /// Règles appliquées au trait en cours, pendant le dessin (aperçu
+    /// immédiat ; idempotent) : en mode [`EditMode::Clash`], la règle du
+    /// color clash ; dans un mode composé, quel que soit le mode d'édition,
+    /// la peinture par paires de la couche multicolore. Retourne le nombre
+    /// de pixels modifiés en plus du trait.
+    pub fn apply_live_rules(&mut self, mode: EditMode) -> usize {
         let Some(ctx) = self.color_context() else {
             return 0;
         };
+        let composition = self.mode().and_then(|m| m.composition);
+        let stack = composition.zip(self.sprite()).map(|(rule, s)| {
+            (
+                rule,
+                sprite_hardware::compose::effective_stack(rule, s).into_owned(),
+            )
+        });
         let Some(stroke) = self.stroke.as_ref() else {
             return 0;
         };
         let Ok(frame) = self.project.frame_mut(stroke.at) else {
             return 0;
         };
-        let n = resolve_attribute_clash(&ctx, &stroke.before, frame);
+        let mut n = 0;
+        if mode == EditMode::Clash {
+            n += resolve_attribute_clash(&ctx, &stroke.before, frame);
+        }
+        if let Some((rule, stack)) = stack {
+            n += sprite_hardware::compose::snap_pairs(rule, &stack, &stroke.before, frame);
+        }
         if n > 0 {
             self.revision += 1;
         }
@@ -367,8 +383,13 @@ impl Document {
     fn new_errors(&self, before: &Frame, after: &Frame) -> Option<String> {
         let mode = self.mode()?;
         let ctx = self.color_context()?;
-        let b = validate_frame(mode, &ctx, before, Location::default());
-        let a = validate_frame(mode, &ctx, after, Location::default());
+        let sprite = self.sprite()?;
+        let check = |f: &Frame| {
+            let mut d = validate_frame(mode, &ctx, f, Location::default());
+            d.extend(frame_diagnostics(mode, sprite, f, Location::default()));
+            d
+        };
+        let (b, a) = (check(before), check(after));
         new_errors(&b, &a)
             .first()
             .map(|d| format!("{} ({})", d.message, d.location.describe(None)))

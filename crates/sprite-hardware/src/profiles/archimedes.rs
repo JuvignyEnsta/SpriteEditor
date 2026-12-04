@@ -110,6 +110,7 @@ const fn mode16(
             "4 bits par pixel, quartet faible = pixel de gauche (largeur paire) ; palette de 16 couleurs parmi 4096 réglée par VDU 19."
         ),
         references: &["archimedes-vidc"],
+        composition: None,
     }
 }
 
@@ -152,6 +153,7 @@ pub const MODES: &[ModeProfile] = &[
             "Un octet par pixel ; palette fixe par défaut de RISC OS (les 16 registres « teinte » ne sont pas modifiés)."
         ),
         references: &["archimedes-vidc"],
+        composition: None,
     },
 ];
 

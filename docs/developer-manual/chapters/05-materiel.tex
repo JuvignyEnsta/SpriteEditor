@@ -425,6 +425,7 @@ par le validateur avec \code{project.unknown-mode} (test
     \code{zx-spectrum/sw-attr8x8} & 16 \code{Fixed} & \code{Mask} & \code{Aligned} 8, 256×192 & \code{SpectrumAttributes} ; grille 8×8 \\
     \code{c64/hw-hires} & 2 \code{Roles} / 16 & \code{Index(0)} & \code{Fixed} 24×21 & 8 sprites ; grille 8×21 \\
     \code{c64/hw-multicolor} & 4 \code{Roles} / 16 & \code{Index(0)} & \code{Fixed} 12×21 & pixel 2:1 ; grille 4×21 \\
+    \code{c64/hw-composite} & 11 \code{Roles} / 16 & \code{Index(0)} & \code{Fixed} 24×21 & sprites composés (\code{composition}, section~\ref{sec:compose-dev}) ; grille 2×21 \\
     \code{cpc/sw-mode0} & 16 \code{Free} / 27 & \code{Mask} & \code{Aligned} 2, 160×200 & pixel 2:1 \\
     \code{cpc/sw-mode1} & 4 \code{Free} / 27 & \code{Mask} & \code{Aligned} 4, 320×200 & --- \\
     \code{cpc/sw-mode2} & 2 \code{Free} / 27 & \code{Mask} & \code{Aligned} 8, 640×200 & pixel 1:2 \\
@@ -4870,6 +4871,170 @@ ses 16 octets de couleur}}). C'est exactement ce que fait
 \code{sprite-verify msx2-or} avant d'assembler la cartouche (\code{c | 0x40}
 sur les 16 octets du plan). Non géré : bit EC (décalage de 32~pixels) et bit IC
 (collisions).
+
+\section{Sprites composés (\fichier{compose.rs}, ADR-055)}
+\label{sec:compose-dev}
+
+Un \emph{sprite composé} est un sprite du projet affiché par plusieurs
+sprites matériels superposés, ses \emph{couches}. La première tranche
+(proposition \fichier{docs/requirements/proposition-composition-sprites.md})
+couvre le Commodore~64 : une couche multicolore au plus et des couches haute
+résolution, 8 couches en tout. Références : C.~Bauer, \emph{vic-ii.txt}
+\cite{vic-ii-bauer}, §~3.8 (priorité : « Sprite 0 has the highest and
+sprite 7 the lowest priority ») et C64-Wiki \cite{c64wiki-sprite} ; clé \code{c64-vic} de
+\fichier{docs/hardware/verification.md}.
+
+\begin{figure}[htbp]
+  \centering
+  \resizebox{\linewidth}{!}{\input{figures/fig-compose.tex}}
+  \caption[Sprites composés : types et flux]{Sprites composés : types du
+    noyau et du profil (en haut) ; flux de \fichier{compose.rs} (en bas). Une
+    seule décomposition déterministe alimente l'aperçu, la validation, la
+    réparation et l'export.}
+  \label{fig:compose}
+\end{figure}
+
+\subsection{Modèle : une image composée par frame}
+
+Option~C de la proposition : chaque frame reste \textbf{une} image d'index
+(on dessine l'objet tel qu'il apparaît) ; chaque index appartient à une
+couche. Les types sont dans \fichier{crates/sprite-core/src/layers.rs} :
+\code{LayerKind} (\code{C64Multicolor} : index 1, 2, 3 ;
+\code{C64Hires \{ slot \}} : index $3 + \mathit{slot}$, constante
+\code{C64\_HIRES\_BASE} = 3), \code{Layer \{ kind, name \}} et
+\code{LayerStack \{ layers \}}, ordonnée de l'avant vers l'arrière.
+\code{LayerStack::check} impose 1 à \code{MAX\_LAYERS} = 16 couches et
+qu'aucun index ne soit revendiqué par deux couches ; \code{Sprite::check}
+l'appelle. Le champ \code{Sprite::layers : Option<LayerStack>} vaut
+\code{None} pour un sprite simple ; dans un mode composé, \code{None}
+signifie la pile par défaut (\code{compose::default\_stack} : une couche
+multicolore), si bien que \code{effective\_stack} renvoie toujours une pile.
+
+Côté profil, \code{ModeProfile::composition : Option<CompositionRule>}
+(\code{None} pour les 53 autres modes) porte la règle
+\code{CompositionRule::C64MulticolorHires \{ max\_sprites: 8 \}}. Le mode
+\code{c64/hw-composite} a 11 entrées à rôles fixes
+(\code{COMPOSITE\_ROLES} : transparent, partagé, propre, partagé, puis 7
+registres propres) et la palette par défaut
+\code{[0, 11, 1, 12, 0, 1, 7, 2, 5, 6, 4]}. L'emplacement d'une couche haute
+résolution fixe son index, \textbf{pas} sa priorité : le rang dans la pile
+la fixe (rang $r$ → sprite $n + r$).
+
+\subsection{Décomposition}
+
+\code{decompose\_frame(rule, stack, frame) -> Decomposition} est pure et
+déterministe (règles détaillées dans la documentation du module) :
+\begin{enumerate}
+  \item un pixel d'index $3 + k$ va dans la couche haute résolution $k$
+    (bit~1) ;
+  \item la paire $(2i, 2i+1)$ de la couche multicolore prend l'index
+    multicolore commun de ses pixels ;
+  \item si la paire vaut $v \neq 0$, chacun de ses pixels doit valoir $v$ ou
+    appartenir à une couche haute résolution \emph{placée devant} ; sinon
+    \code{ComposeProblem::McPair} (pixel transparent ou autre index
+    multicolore, code \code{compose.c64-mc-pair}) ou \code{Hidden} (couche
+    placée derrière, \code{compose.c64-hidden}) ;
+  \item un index sans couche donne \code{NoLayer} (\code{compose.no-layer}).
+\end{enumerate}
+En cas de conflit, la décomposition continue « au mieux » (pixel de gauche),
+ce qui sert l'aperçu matériel et la réparation. \code{hardware\_indices}
+réempile les couches visibles selon la priorité et exprime le résultat en
+index de l'image composée. Propriété testée (proptest
+\code{hardware\_image\_equals\_valid\_composed\_image}) : pour toute frame
+sans problème, l'image matérielle est l'image éditée.
+
+\code{decompose(mode, project, sprite, frame, loc)} est la version stricte
+des exports : diagnostics s'il y a un problème, sinon un
+\code{Vec<LayerFrame>} dont chaque élément porte une frame et une palette
+du mode \textbf{simple} correspondant (\code{hw-multicolor} 12×21 avec
+$[c_0, c_1, c_2, c_3]$, ou \code{hw-hires} avec $[c_0, c_{3+k}]$, couleurs
+effectives tirées de \code{ColorContext}, couleurs propres comprises). Les
+encodeurs existants sont donc réutilisés sans modification. Exemple
+(doctest de \code{decompose\_frame}) :
+
+\begin{lstlisting}[language=Rust,caption={[Décomposition d'une frame composée]Doctest
+  de \code{decompose\_frame} (\fichier{crates/sprite-hardware/src/compose.rs}).},label={lst:decompose}]
+use sprite_core::{Frame, LayerKind, LayerStack, Point, Size};
+use sprite_hardware::compose::decompose_frame;
+use sprite_hardware::model::CompositionRule;
+let rule = CompositionRule::C64MulticolorHires { max_sprites: 8 };
+// Contour haute résolution (index 4) devant un corps multicolore.
+let stack = LayerStack::new([LayerKind::C64Hires { slot: 1 }, LayerKind::C64Multicolor]);
+let mut f = Frame::new(Size::new(24, 21), 0).unwrap();
+f.pixels.set(Point::new(2, 0), 2);
+f.pixels.set(Point::new(3, 0), 2);
+f.pixels.set(Point::new(4, 0), 4);
+let d = decompose_frame(rule, &stack, &f);
+assert!(d.issues.is_empty());
+assert_eq!(d.layers[0].frame.pixels.get(Point::new(4, 0)), Some(1));
+assert_eq!(d.layers[1].frame.pixels.get(Point::new(1, 0)), Some(2));
+\end{lstlisting}
+
+\subsection{Diagnostics, édition et réparation}
+
+\code{validate\_sprite} ajoute \code{compose::sprite\_diagnostics} :
+\code{compose.stack} (pile impossible pour la machine), les problèmes de
+chaque frame (\code{frame\_diagnostics}) et l'avertissement
+\code{sprite.layers-ignored} (couches dans un mode non composé). Les
+problèmes sont regroupés par ligne (paires, pixels masqués) ou par index
+(index sans couche), avec une région stable, pour que le mode strict de
+l'application puisse comparer les erreurs avant et après un trait
+(\code{Document::new\_errors} ajoute \code{frame\_diagnostics} à
+\code{validate\_frame}). Après chaque trait,
+\code{Document::apply\_live\_rules} appelle \code{snap\_pairs}, qui aligne le
+second pixel d'une paire dont un seul pixel a changé ; c'est ce qui rend le
+mode strict utilisable. \code{repair::repair\_sprite\_frame} enchaîne
+\code{repair\_frame} et \code{compose::repair}, qui remplace la frame par son
+image matérielle (paires uniformisées, pixels masqués, pixels sans couche
+rendus transparents). \code{compose::set\_layers} change la pile d'un sprite,
+efface les pixels des couches retirées et stocke \code{None} pour la pile par
+défaut ; l'application l'enregistre comme une seule édition
+(\code{Document::replace\_sprite}). \code{ColorContext} ne propose à la
+peinture que les index des couches du sprite.
+
+\subsection{Rendu, scènes, conversion}
+
+\code{sprite\_render::LayerView \{ hidden, hardware \}} (champ
+\code{ViewOptions::layers}) masque des couches à l'affichage ou montre
+l'image matérielle ; les pixels qui diffèrent de l'image éditée sont teintés
+de \code{MISMATCH\_COLOR} (magenta). Cet état n'est pas sérialisé (écart
+assumé avec \code{visible\_in\_editor} de la proposition, ADR-055). Dans
+\fichier{scene.rs}, un placement compte \code{compose::channels} canaux pour
+les limites globale et par ligne, et \code{scene.c64-mc-shared} signale deux
+sprites multicolores aux \code{\$D025}/\code{\$D026} différents.
+\code{convert::convert\_c64\_layers} traite les conversions entre modes C64
+(multicolore et haute résolution vers le mode composé sans perte, retour avec
+pertes signalées) ; ailleurs, l'image composée est aplatie ou ses paires
+réparées, pertes comprises dans le rapport.
+
+\subsection{Export et vérification}
+
+\code{c64-raw} délègue à \code{c64\_composite\_raw} quand
+\code{mode.composition} est présent : pour chaque frame, un bloc de 64~octets
+par couche (\code{c64::encode\_sprite} de chaque \code{LayerFrame}), de
+l'avant vers l'arrière ; le manifeste ajoute la correspondance couche →
+sprite $n + r$, \code{\$D027+n+r}, \code{\$D025}/\code{\$D026}, \code{\$D01C}
+et l'égalité des X, Y, agrandissements et \code{\$D01B}. Vecteur de référence :
+\code{export::tests::c64\_composite\_raw\_reference\_vector} (octets \hex{80},
+\hex{12}, \hex{08} en tête des trois blocs). La description de l'exporteur
+n'a pas changé, pour garder identiques les manifestes des modes existants.
+\code{sprite-verify c64-composite} (section~\ref{sec:verif-c64-composite}) charge les
+trois blocs dans VICE et compare la capture à l'image composée, à X = 160 et
+161. Les exports BASIC n'acceptent que les sprites d'une couche
+(\code{composite\_single\_layer}).
+
+\subsection{Ajouter une règle de composition}
+
+Pour une autre machine (tranches 2 à 7 de la proposition) : ajouter une
+variante à \code{CompositionRule} et, si besoin, à \code{LayerKind} (index
+de la couche) ; traiter la variante dans \code{default\_stack},
+\code{stack\_diagnostics}, \code{decompose\_frame} et \code{decompose}
+(mode simple et palette de chaque couche) ; déclarer \code{composition} dans
+le profil ; étendre l'exporteur natif ; écrire un test positif et un test
+négatif par règle, un vecteur de référence et une vérification en émulateur ;
+mettre à jour \fichier{verification.md}, la matrice de support et les
+manuels. Les \code{match} sur ces énumérations sont exhaustifs : le
+compilateur signale chaque endroit à compléter.
 
 \section{Réparations du mode assisté}
 \label{sec:repair}

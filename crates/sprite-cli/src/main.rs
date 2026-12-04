@@ -9,6 +9,7 @@
 //! sprite-cli export heros.rsprite --format zx-linear --out build/
 //! sprite-cli convert heros.rsprite --machine cpc --mode sw-mode0 heros-cpc.rsprite
 //! sprite-cli import-png perso.png --machine c64 --mode hw-multicolor --cell 12x21 perso.rsprite
+//! sprite-cli layers heros-c64.rsprite --sprite 0:0 --set hires1,mc heros-compose.rsprite
 //! sprite-cli matrix --format markdown --output docs/hardware/support-matrix.md
 //! sprite-cli --lang fr --help
 //! ```
@@ -164,6 +165,20 @@ enum Command {
         cell: Option<String>,
         #[arg(long, help = t("Reconstruit la palette depuis l'image (palettes libres)."))]
         rebuild_palette: bool,
+    },
+    #[command(about = t("Affiche ou modifie les couches d'un sprite composé (mode composé)."))]
+    Layers {
+        #[arg(help = t("Projet."))]
+        project: PathBuf,
+        #[arg(help = t("Projet de sortie (avec --set)."))]
+        output: Option<PathBuf>,
+        #[arg(long, help = t("Sprite « planche:index » (à partir de 0)."))]
+        sprite: String,
+        #[arg(
+            long,
+            help = t("Nouvelles couches, de l'avant vers l'arrière : mc (multicolore) et hires1 à hires7, séparées par des virgules ; les pixels des couches retirées sont effacés.")
+        )]
+        set: Option<String>,
     },
     #[command(about = t("Génère la matrice de support."))]
     Matrix {
@@ -439,6 +454,15 @@ fn run(cli: Cli) -> Result<ExitCode, String> {
                         frames = s.frame_count()
                     )
                 );
+                if let Some(stack) = &s.layers {
+                    println!(
+                        "      {}",
+                        tr!(
+                            "couches (de l'avant vers l'arrière) : {}",
+                            sprite_hardware::compose::stack_spec(stack)
+                        )
+                    );
+                }
                 for a in &s.animations {
                     println!(
                         "      {}",
@@ -501,6 +525,69 @@ fn run(cli: Cli) -> Result<ExitCode, String> {
             for f in &files {
                 let (path, bytes) = (out.join(&f.name), f.bytes.len());
                 println!("{}", tr!("{} ({bytes} octets)", path.display()));
+            }
+            Ok(ExitCode::SUCCESS)
+        }
+        Command::Layers {
+            project,
+            output,
+            sprite,
+            set,
+        } => {
+            let mut p = load_project(&project).map_err(|e| e.to_string())?;
+            let (_, mode) = find_mode(&p.machine, &p.mode)
+                .ok_or_else(|| tr!("mode {}/{} inconnu", p.machine, p.mode))?;
+            let rule = mode.composition.ok_or_else(|| {
+                tr!(
+                    "le mode {}/{} n'a pas de sprites composés (convertir vers c64/hw-composite)",
+                    p.machine,
+                    p.mode
+                )
+            })?;
+            let r = parse_sprite(&sprite)?;
+            let target = p.sprite_mut(r).map_err(|e| e.to_string())?;
+            if let Some(spec) = set {
+                let stack = sprite_hardware::compose::parse_stack(&spec)?;
+                stack.check().map_err(|e| e.to_string())?;
+                let problems = sprite_hardware::compose::stack_diagnostics(
+                    rule,
+                    &stack,
+                    sprite_hardware::validate::Location::default(),
+                );
+                if let Some(d) = problems.first() {
+                    return Err(d.message.clone());
+                }
+                let erased = sprite_hardware::compose::set_layers(rule, target, stack);
+                let out =
+                    output.ok_or_else(|| t("--set demande un projet de sortie").to_owned())?;
+                save_project(&out, &p).map_err(|e| e.to_string())?;
+                println!(
+                    "{}",
+                    tr!(
+                        "{} : couches modifiées, {erased} pixel(s) effacé(s)",
+                        out.display()
+                    )
+                );
+                return Ok(ExitCode::SUCCESS);
+            }
+            let stack = sprite_hardware::compose::effective_stack(rule, target);
+            println!(
+                "{}",
+                tr!(
+                    "« {} » : {} couche(s) ({}), de l'avant vers l'arrière",
+                    target.name,
+                    stack.len(),
+                    sprite_hardware::compose::stack_spec(&stack)
+                )
+            );
+            for (i, l) in stack.layers.iter().enumerate() {
+                println!(
+                    "  {}",
+                    tr!(
+                        "sprite n+{i} : {}",
+                        sprite_hardware::compose::layer_label(l.kind, &l.name)
+                    )
+                );
             }
             Ok(ExitCode::SUCCESS)
         }

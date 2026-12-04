@@ -69,6 +69,7 @@ pub const MODES: &[ModeProfile] = &[ModeProfile {
         "Index 0 = papier, 1 = encre (couleurs d'aperçu : celles des attributs de la ligne à l'affichage). Position par cellules de 6 pixels ; le bit 6 de chaque octet exporté est à 1 (jamais un attribut)."
     ),
     references: &["oric-hires"],
+    composition: None,
 }];
 
 /// Décode une cellule (octet) d'une ligne HIRES : met à jour `(encre,

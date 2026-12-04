@@ -10,6 +10,8 @@
 //! - [`frame`] : une image d'animation (pixels + masque optionnel) ;
 //! - [`palette`], [`sprite`], [`animation`], [`project`] : la hiérarchie
 //!   projet → planches → sprites → animations → frames ;
+//! - [`layers`] : pile de couches matérielles d'un sprite composé (format de
+//!   projet 4) ;
 //! - [`tools`] : algorithmes de tracé (lignes, cercles, polygones, remplissage,
 //!   aérographe, transformations, filtres) ;
 //! - [`playback`] : séquencement des animations (boucle, ping-pong, une fois,
@@ -35,6 +37,7 @@ pub mod error;
 pub mod frame;
 pub mod geom;
 pub mod history;
+pub mod layers;
 pub mod palette;
 pub mod playback;
 pub mod project;
@@ -49,6 +52,7 @@ pub use error::CoreError;
 pub use frame::{Frame, Ink, Px, Transparency};
 pub use geom::{Point, Rect, Size};
 pub use history::{Edit, FrameDelta, History};
+pub use layers::{Layer, LayerKind, LayerStack};
 pub use palette::Palette;
 pub use project::{AnimRef, FrameRef, Project, Sheet, SpriteRef};
 pub use raster::Raster;

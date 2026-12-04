@@ -7,6 +7,8 @@
 //!
 //! - `spectrum` : `zx-linear` + `zx_draw_masked`, Fuse (`fuse-sdl`) ;
 //! - `c64` : `c64-raw`, VICE (`x64sc`, `-exitscreenshot`) ;
+//! - `c64-composite` : `c64-raw` en mode composé (contour haute résolution
+//!   devant, corps multicolore, couche derrière ; X pair et impair), VICE ;
 //! - `cpc`, `cpcplus` : `cpc-linear`/`cpc-asm`, `cpcplus-asic`/`cpcplus-cpr`,
 //!   cpcec ;
 //! - `msx1`, `msx2`, `msx2-or` : exports MSX dans msxec **et** openMSX
@@ -76,6 +78,7 @@ mod archimedes;
 mod atari;
 mod c64;
 mod c64_basic;
+mod c64_composite;
 mod capture;
 mod cpc;
 mod cpc_basic;
@@ -431,10 +434,17 @@ fn main() -> ExitCode {
             details: vec![format!("erreur : {e}")],
         }));
     }
+    if what == "c64-composite" || what == "all" {
+        results.push(c64_composite::run().unwrap_or_else(|e| Outcome {
+            name: "c64-composite",
+            ok: false,
+            details: vec![format!("erreur : {e}")],
+        }));
+    }
     capture::shutdown();
     if results.is_empty() {
         eprintln!(
-            "usage : sprite-verify [spectrum|zx-basic|zx-boriel|c64|c64-basic|cpc|cpc-basic|cpcplus|msx1|msx-basic|msx-basic-bitmap|msx2|msx2-or|msx2-sw|msx2plus|turbor|sam|sam-basic|amiga|aga|amiga-sw|apple2|a2-basic|apple2gs|archimedes|dai|dai-basic|enterprise|ep-basic|rp6502|rp6502-basic|atari|next|oric|oric-basic|ql|ql-basic|thomson|thomson-basic|vga|all]"
+            "usage : sprite-verify [spectrum|zx-basic|zx-boriel|c64|c64-composite|c64-basic|cpc|cpc-basic|cpcplus|msx1|msx-basic|msx-basic-bitmap|msx2|msx2-or|msx2-sw|msx2plus|turbor|sam|sam-basic|amiga|aga|amiga-sw|apple2|a2-basic|apple2gs|archimedes|dai|dai-basic|enterprise|ep-basic|rp6502|rp6502-basic|atari|next|oric|oric-basic|ql|ql-basic|thomson|thomson-basic|vga|all]"
         );
         return ExitCode::from(2);
     }

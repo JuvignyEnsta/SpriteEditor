@@ -95,6 +95,7 @@ const fn mode(id: &'static str, name: &'static str, mode8: bool) -> ModeProfile 
             )
         },
         references: &["ql-screen"],
+        composition: None,
     }
 }
 

@@ -166,6 +166,7 @@ const fn lores_mode(id: &'static str, name: &'static str, double: bool) -> ModeP
             )
         },
         references: &["apple2-lores"],
+        composition: None,
     }
 }
 
@@ -200,6 +201,7 @@ pub const MODES: &[ModeProfile] = &[
             approché."
         ),
         references: &["apple2-hgr"],
+        composition: None,
     },
     lores_mode(
         "sw-lgr",
@@ -240,6 +242,7 @@ pub const MODES: &[ModeProfile] = &[
                 de 7 points logiques (4 octets). Franges NTSC visibles dans l'aperçu NTSC. Ratio approché."
         ),
         references: &["apple2-dhgr"],
+        composition: None,
     },
 ];
 

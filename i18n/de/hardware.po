@@ -1165,9 +1165,6 @@ msgstr "Sprite Nr. {} existiert nicht mehr"
 msgid "« {} » : animation {} / frame {} inexistante"
 msgstr "„{}“: Animation {} / Frame {} existiert nicht"
 
-msgid "{} sprites visibles pour {max_sprites} sprites matériels"
-msgstr "{} sichtbare Sprites bei {max_sprites} Hardware-Sprites"
-
 msgid "« {} » ({}×{}) et « {} » ({}×{}) : la taille des sprites est un réglage global"
 msgstr "„{}“ ({}×{}) und „{}“ ({}×{}): Die Sprite-Größe ist eine globale Einstellung"
 
@@ -1521,3 +1518,111 @@ msgstr "von der Hardware vorgegebene Palette: kein Eintrag ist änderbar"
 
 msgid "aucune entrée modifiable strictement entre les deux extrémités"
 msgstr "kein änderbarer Eintrag echt zwischen den beiden Enden"
+
+msgid "Haute résolution {slot}"
+msgstr "Hochauflösend {slot}"
+
+msgid "couche « {w} » inconnue (attendu : mc ou hires1 à hires7)"
+msgstr "unbekannte Ebene „{w}“ (erwartet: mc oder hires1 bis hires7)"
+
+msgid "le mode {} n'a pas de sprites composés"
+msgstr "Modus {} hat keine zusammengesetzten Sprites"
+
+msgid "mode simple {id} introuvable"
+msgstr "einfacher Modus {id} nicht gefunden"
+
+msgid "{} couches pour {max_sprites} sprites matériels : chaque couche est un sprite du VIC-II"
+msgstr "{} Ebenen für {max_sprites} Hardware-Sprites: Jede Ebene ist ein Sprite des VIC-II"
+
+msgid "rang de couche haute résolution {slot} hors de 1 à {}"
+msgstr "Platz {slot} der hochauflösenden Ebene außerhalb von 1 bis {}"
+
+msgid "{count} pixel(s) utilisent l'index {index}, qui n'appartient à aucune couche du sprite"
+msgstr "{count} Pixel verwenden den Index {index}, der zu keiner Ebene des Sprites gehört"
+
+msgid "ligne {} : {count} paire(s) multicolore(s) incohérente(s) ; première : pixels {} et {} (index {left} et {right}) — un sprite multicolore affiche ses pixels deux par deux"
+msgstr "Zeile {}: {count} inkonsistente(s) Mehrfarbenpaar(e); erstes: Pixel {} und {} (Index {left} und {right}) — ein Mehrfarben-Sprite zeigt seine Pixel paarweise an"
+
+msgid "ligne {} : {count} pixel(s) d'une couche haute résolution placée derrière sont masqués par la couche multicolore ; premier : pixel {} (index {index} sous l'index {by})"
+msgstr "Zeile {}: {count} Pixel einer dahinter liegenden hochauflösenden Ebene werden von der Mehrfarbenebene verdeckt; erstes: Pixel {} (Index {index} unter Index {by})"
+
+msgid "{pairs} paire(s) multicolore(s) uniformisée(s)"
+msgstr "{pairs} Mehrfarbenpaar(e) vereinheitlicht"
+
+msgid "{hidden} pixel(s) masqués remplacés par la couleur multicolore affichée"
+msgstr "{hidden} verdeckte Pixel durch die angezeigte Mehrfarbenfarbe ersetzt"
+
+msgid "{orphans} pixel(s) sans couche rendus transparents"
+msgstr "{orphans} Pixel ohne Ebene transparent gemacht"
+
+msgid "Multicolore"
+msgstr "Mehrfarbig"
+
+msgid "sprite composé sans couche"
+msgstr "zusammengesetztes Sprite ohne Ebene"
+
+msgid "ajouter une couche (dialogue « Couches… »)"
+msgstr "eine Ebene hinzufügen (Dialog „Ebenen…“)"
+
+msgid "retirer des couches"
+msgstr "Ebenen entfernen"
+
+msgid "recréer la couche dans le dialogue « Couches… »"
+msgstr "die Ebene im Dialog „Ebenen…“ neu anlegen"
+
+msgid "ajouter la couche correspondante (dialogue « Couches… ») ou repeindre ces pixels"
+msgstr "die entsprechende Ebene hinzufügen (Dialog „Ebenen…“) oder diese Pixel neu malen"
+
+msgid "peindre les deux pixels de la paire du même index multicolore, ou mettre un pixel d'une couche haute résolution placée devant ; réparation : uniformiser la paire"
+msgstr "beide Pixel des Paares mit demselben Mehrfarbenindex malen oder ein Pixel einer davor liegenden hochauflösenden Ebene setzen; Reparatur: Paar vereinheitlichen"
+
+msgid "placer cette couche devant la couche multicolore, ou rendre la paire multicolore transparente"
+msgstr "diese Ebene vor die Mehrfarbenebene legen oder das Mehrfarbenpaar transparent machen"
+
+msgid "le sprite a des couches, mais ce mode n'a pas de sprites composés : elles sont ignorées"
+msgstr "das Sprite hat Ebenen, aber dieser Modus hat keine zusammengesetzten Sprites: Sie werden ignoriert"
+
+msgid "convertir le projet vers un mode composé, ou supprimer les couches"
+msgstr "das Projekt in einen zusammengesetzten Modus konvertieren oder die Ebenen löschen"
+
+msgid "{flattened} sprite(s) composé(s) aplati(s) : le mode cible n'a pas de couches matérielles"
+msgstr "{flattened} zusammengesetzte(s) Sprite(s) reduziert: Der Zielmodus hat keine Hardware-Ebenen"
+
+msgid "{pairs_fixed} pixel(s) modifiés pour former des paires multicolores (pixels doubles en largeur)"
+msgstr "{pairs_fixed} Pixel geändert, um Mehrfarbenpaare zu bilden (doppelt breite Pixel)"
+
+msgid "{dropped} couche(s) haute résolution perdue(s) : le mode multicolore n'a qu'un sprite par objet"
+msgstr "{dropped} hochauflösende Ebene(n) verloren: Der Mehrfarbenmodus hat nur ein Sprite pro Objekt"
+
+msgid "{merged} sprite(s) de plusieurs couches réduit(s) à une seule couleur (haute résolution : une couleur propre par sprite)"
+msgstr "{merged} mehrlagige(s) Sprite(s) auf eine einzige Farbe reduziert (hochauflösend: eine eigene Farbe pro Sprite)"
+
+msgid "{fixed} frame(s) non représentables converties d'après l'aperçu matériel"
+msgstr "{fixed} nicht darstellbare(s) Frame(s) anhand der Hardware-Vorschau konvertiert"
+
+msgid "conversion sans perte : chaque sprite devient une couche multicolore, ses pixels doubles sont recopiés sur deux pixels haute résolution"
+msgstr "verlustfreie Konvertierung: Jedes Sprite wird zu einer Mehrfarbenebene, seine doppelten Pixel werden auf zwei hochauflösende Pixel kopiert"
+
+msgid "conversion sans perte : chaque sprite devient une couche haute résolution (index 1 → index 4)"
+msgstr "verlustfreie Konvertierung: Jedes Sprite wird zu einer hochauflösenden Ebene (Index 1 → Index 4)"
+
+msgid "conversion sans perte"
+msgstr "verlustfreie Konvertierung"
+
+msgid "Sprites matériels composés (multicolore + couches haute résolution)"
+msgstr "Zusammengesetzte Hardware-Sprites (mehrfarbig + hochauflösende Ebenen)"
+
+msgid "Image en pixels haute résolution 24×21. Index 0 transparent ; 1, 2, 3 = couche multicolore ($D025 partagé, $D027+n propre, $D026 partagé), dont les deux pixels d'une paire ont la même valeur ; 3 + k = couche haute résolution k ($D027+n propre). Chaque couche est un sprite matériel (8 au plus), le plus petit numéro devant ; même position et même agrandissement pour toutes les couches."
+msgstr "Bild in hochauflösenden Pixeln 24×21. Index 0 transparent; 1, 2, 3 = Mehrfarbenebene ($D025 geteilt, $D027+n eigen, $D026 geteilt), deren zwei Pixel eines Paares denselben Wert haben; 3 + k = hochauflösende Ebene k ($D027+n eigen). Jede Ebene ist ein Hardware-Sprite (höchstens 8), die kleinste Nummer vorn; gleiche Position und gleiche Vergrößerung für alle Ebenen."
+
+msgid "{used} sprites visibles pour {max_sprites} sprites matériels"
+msgstr "{used} sichtbare Sprites für {max_sprites} Hardware-Sprites"
+
+msgid "{used} sprites matériels nécessaires ({} placements, couches des sprites composés comprises) pour {max_sprites}"
+msgstr "{used} Hardware-Sprites erforderlich ({} Platzierungen, Ebenen zusammengesetzter Sprites eingeschlossen) für {max_sprites}"
+
+msgid "« {} » demande $D025 = {} et $D026 = {}, mais « {} » demande {} et {} : ces registres sont communs à tous les sprites multicolores"
+msgstr "„{}“ verlangt $D025 = {} und $D026 = {}, aber „{}“ verlangt {} und {}: Diese Register sind allen Mehrfarben-Sprites gemeinsam"
+
+msgid "donner les mêmes couleurs partagées (entrées 1 et 3) aux sprites multicolores de la scène"
+msgstr "den Mehrfarben-Sprites der Szene dieselben geteilten Farben geben (Einträge 1 und 3)"

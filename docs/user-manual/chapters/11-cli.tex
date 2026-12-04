@@ -764,6 +764,29 @@ palettes: 1
   [0:0] sprite1 16×16 palette 0 — 1 animation(s), 1 frame(s)
       « défaut » : 1 frame(s), 8 fps, boucle
 \end{lstlisting}
+\begin{lstlisting}
+sprite-cli layers <projet.rsprite> --sprite P:I [--set COUCHES <sortie.rsprite>]
+\end{lstlisting}
+\id{layers} affiche les couches d'un sprite composé (mode
+\id{c64/hw-composite}, section~\ref{sec:c64-compose}), de l'avant vers
+l'arrière, ou les remplace avec \lstinline{--set} : \texttt{mc} pour la
+couche multicolore, \texttt{hires1} à \texttt{hires7} pour les couches haute
+résolution, séparés par des virgules. Les pixels des couches retirées sont
+effacés (leur nombre est affiché). Sorties réelles :
+\begin{lstlisting}
+$ sprite-cli new --machine c64 --mode hw-composite --name heros heros.rsprite
+projet créé : heros.rsprite
+$ sprite-cli layers heros.rsprite --sprite 0:0
+« sprite1 » : 1 couche(s) (mc), de l'avant vers l'arrière
+  sprite n+0 : Multicolore
+$ sprite-cli layers heros.rsprite --sprite 0:0 --set hires1,mc,hires2 heros.rsprite
+heros.rsprite : couches modifiées, 0 pixel(s) effacé(s)
+$ sprite-cli layers heros.rsprite --sprite 0:0 --set hires1,hires1 x.rsprite
+erreur : projet incohérent : deux couches revendiquent l'index 4
+\end{lstlisting}
+\id{info} affiche alors la ligne \texttt{couches (de l'avant vers
+l'arrière) : hires1,mc,hires2} sous le sprite.
+
 Dans la sortie de \id{info}, \texttt{[0:0]} est la référence
 \enquote{planche:index} du sprite (à partir de 0) utilisée par
 \lstinline{export --sprite} ; le mode de répétition est affiché en clair (\texttt{boucle},
