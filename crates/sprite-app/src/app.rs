@@ -14,6 +14,7 @@ use sprite_formats::{load_project, save_project};
 use sprite_hardware::find_mode;
 use sprite_hardware::model::{default_fill, default_palette};
 use sprite_i18n::{t, tr};
+use sprite_render::Background;
 use sprite_render::OnionSkin;
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -109,6 +110,10 @@ pub struct CanvasState {
     pub spray_count: u64,
 }
 
+/// Vignette en cache : révision du projet et fond avec lesquels elle a été
+/// calculée, et sa texture.
+pub type Thumbnail = (u64, Background, egui::TextureHandle);
+
 /// Application.
 pub struct EditorApp {
     /// Document ouvert.
@@ -143,8 +148,8 @@ pub struct EditorApp {
     pub status: String,
     /// Dialogue ouvert.
     pub dialog: Option<Dialog>,
-    /// Miniatures (clé : frame, valeur : révision et texture).
-    pub thumbs: HashMap<(usize, usize, usize, usize), (u64, egui::TextureHandle)>,
+    /// Miniatures (clé : feuille, sprite, animation, frame).
+    pub thumbs: HashMap<(usize, usize, usize, usize), Thumbnail>,
     /// Diagnostic sélectionné dans la liste.
     pub selected_diag: Option<usize>,
     /// Fermeture confirmée.

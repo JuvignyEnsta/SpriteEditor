@@ -16,7 +16,7 @@ use sprite_hardware::ham::HamMode;
 use sprite_hardware::model::{ColorModel, PaletteRule, SlotRole, default_fill};
 use sprite_hardware::{Severity, find_mode};
 use sprite_i18n::{t, tr};
-use sprite_render::{Image, render_frame};
+use sprite_render::{Background, Image, render_frame};
 
 fn checker_swatch(ui: &mut egui::Ui, rect: egui::Rect) {
     let p = ui.painter();
@@ -1146,15 +1146,24 @@ impl EditorApp {
         key: (usize, usize, usize, usize),
         frame: &Frame,
     ) -> Option<egui::TextureHandle> {
-        if let Some((rev, t)) = self.thumbs.get(&key)
+        // Fond des vignettes : celui du canevas (damier ou couleur unie
+        // choisie dans Affichage) ; il fait partie de la clé du cache.
+        let background = if self.view.checker {
+            self.checker_background()
+        } else {
+            let [r, g, b] = self.view.bg_color;
+            Background::Solid(Rgba8::rgb(r, g, b))
+        };
+        if let Some((rev, bg, t)) = self.thumbs.get(&key)
             && *rev == self.doc.revision
+            && *bg == background
         {
             return Some(t.clone());
         }
         let mode = self.doc.mode()?;
         let cctx = self.doc.color_context()?;
         let img = render_frame(frame, &cctx, mode.transparency);
-        let mut bg = self.checker_background().image(img.size);
+        let mut bg = background.image(img.size);
         bg.draw(&img, 0, 0, 1.0);
         let Image { size, .. } = bg;
         let color = egui::ColorImage::from_rgba_unmultiplied(
@@ -1166,7 +1175,8 @@ impl EditorApp {
             color,
             egui::TextureOptions::NEAREST,
         );
-        self.thumbs.insert(key, (self.doc.revision, tex.clone()));
+        self.thumbs
+            .insert(key, (self.doc.revision, background, tex.clone()));
         Some(tex)
     }
 
@@ -1396,7 +1406,14 @@ impl EditorApp {
                 self.notify(e);
             }
             ui.separator();
-            // Vignettes.
+            // Vignettes : l'animation est relue ici, car les boutons
+            // ci-dessus (déplacer, supprimer, insérer) ont pu la modifier
+            // depuis la copie faite en tête de fonction ; sinon les vignettes
+            // seraient calculées sur l'ancien ordre et mises en cache avec la
+            // nouvelle révision (affichage en retard d'une modification).
+            let Ok(anim) = self.doc.project.animation(aref).cloned() else {
+                return;
+            };
             let aspect = self
                 .doc
                 .mode()
