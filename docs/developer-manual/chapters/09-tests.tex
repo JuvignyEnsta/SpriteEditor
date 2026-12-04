@@ -16,32 +16,34 @@ doctests (exemples de la documentation rustdoc exécutés par
 \begin{table}[htbp]
   \centering
   \caption{Résultat de \code{cargo test --workspace} lors de la dernière
-    mise à jour (4 décembre 2026, \code{rustc 1.93.0}, commit \code{8ef1d20} :
-    jalon~5 complet, Picocomputer 6502, traduction en anglais, allemand et
-    espagnol). Les chiffres de la rédaction initiale (29 novembre 2026,
-    406 tests) sont détaillés dans le texte.}
+    mise à jour (4 décembre 2026, \code{rustc 1.93.0}, commit \code{2a74a96}
+    complété de l'export \code{cpcplus-basic} : sprites composés de toutes
+    les tranches, 660~tests). Les chiffres de la rédaction initiale
+    (29 novembre 2026, 406 tests) et de la traduction (commit \code{8ef1d20},
+    428 tests) sont détaillés dans le texte.}
   \label{tab:test-counts}
   \begin{tabular}{@{}lrr@{}}
     \toprule
     Cible & Tests & Résultat \\
     \midrule
-    \crate{sprite-core} (unitaires) & 57 & ok \\
-    \crate{sprite-hardware} (unitaires) & 107 & ok \\
+    \crate{sprite-core} (unitaires) & 69 & ok \\
+    \crate{sprite-hardware} (unitaires) & 207 & ok \\
     \crate{sprite-hardware} (intégration \fichier{i18n.rs}) & 4 & ok \\
-    \crate{sprite-render} (unitaires) & 7 & ok \\
-    \crate{sprite-formats} (unitaires) & 183 & ok \\
+    \crate{sprite-render} (unitaires) & 14 & ok \\
+    \crate{sprite-formats} (unitaires) & 228 & ok \\
     \crate{sprite-formats} (intégration \fichier{workflow.rs}) & 3 & ok \\
     \crate{sprite-formats} (intégration \fichier{i18n\_exports.rs}) & 1 & ok \\
     \crate{sprite-i18n} (unitaires) & 7 & ok \\
-    \crate{sprite-app} (binaire \code{sprite-editor}) & 9 & ok \\
-    \crate{sprite-cli} (intégration \fichier{lang.rs}) & 3 & ok \\
-    \crate{sprite-verify} (binaire, sans émulateur) & 38 & ok \\
-    doctests \crate{sprite-core} & 4 & ok \\
-    doctests \crate{sprite-formats} & 3 & ok \\
+    \crate{sprite-app} (binaire \code{sprite-editor}) & 34 & ok \\
+    \crate{sprite-cli} (intégration \fichier{lang.rs}, \fichier{layers\_next.rs}, \fichier{layers\_tiles.rs}) & 9 & ok \\
+    \crate{sprite-verify} (binaire, sans émulateur) & 49 & ok \\
+    doctests \crate{sprite-core} & 10 & ok \\
+    doctests \crate{sprite-formats} & 5 & ok \\
+    doctests \crate{sprite-hardware} & 18 & ok \\
     doctests \crate{sprite-i18n} & 2 & ok \\
-    doctests \crate{sprite-hardware}, \crate{sprite-render} & 0 & --- \\
+    doctests \crate{sprite-render} & 0 & --- \\
     \midrule
-    Total & 428 & 0 échec \\
+    Total & 660 & 0 échec \\
     \bottomrule
   \end{tabular}
 \end{table}
@@ -1425,6 +1427,7 @@ cargo run -p sprite-verify -- ep-basic   # MAME (ep128 + cartouche IS-BASIC 2.1)
 cargo run -p sprite-verify -- rp6502     # RP6502-EMU v0.44 sans fenêtre, ROM .rp6502, modes 4 et 5 (hors cahier)
 cargo run -p sprite-verify -- rp6502-basic # RP6502-EMU + Microsoft BASIC v0.1, RUN ":….bas", sans fenêtre
 cargo run -p sprite-verify -- cpcplus    # cpcec -m3, ×1, ×2, ×4, modes 0, 1, 2
+cargo run -p sprite-verify -- cpcplus-basic # cpcec -m3 + cartouche système, Locomotive BASIC 1.1 (ADR-062)
 cargo run -p sprite-verify -- msx1       # msxec et openMSX
 cargo run -p sprite-verify -- msx2       # msxec et openMSX
 cargo run -p sprite-verify -- msx2-or    # combinaison OU (bit CC)
@@ -1461,7 +1464,9 @@ amiga-sw, msx2plus, turbor, msx2-or, sam, amiga, aga, archimedes, atari,
 next, sam-basic, oric-basic, oric, rp6502, rp6502-basic, ep-basic,
 dai-basic, thomson-basic, thomson, apple2, apple2gs, ql, vga, c64,
 c64-composite, msx1-composite (quarante-deux cibles, les deux dernières
-depuis le 4~décembre 2026,
+depuis le 4~décembre 2026 ; \code{cpcplus-basic}, ajoutée le même jour,
+s'exécute entre \code{a2-basic} et \code{cpc-basic}, comme les autres
+cibles de sprites composés du même jour, non reprises dans cette liste,
 \code{ql}, \code{apple2} et \code{apple2gs} depuis le 26~novembre 2026,
 \code{cpc-basic}, \code{zx-basic}, \code{zx-boriel}, \code{msx-basic},
 \code{msx-basic-bitmap}, \code{c64-basic}, \code{ql-basic},
@@ -1488,7 +1493,7 @@ une erreur devenant un \code{Outcome} en échec (détail préfixé par
 \code{msx-basic-bitmap}, \code{c64-basic}, \code{ql-basic},
 \code{a2-basic}, \code{oric-basic}, \code{sam-basic},
 \code{thomson-basic}, \code{dai-basic}, \code{ep-basic},
-\code{rp6502} et \code{rp6502-basic}, dont le
+\code{rp6502}, \code{rp6502-basic} et \code{cpcplus-basic}, dont le
 message est repris tel quel). Le rapport est affiché
 (\enquote{RÉUSSI} / \enquote{ÉCHEC}) et écrit dans \fichier{rapport.txt} ; le
 code de sortie vaut 0 si toutes les vérifications demandées réussissent, 1
@@ -1499,7 +1504,7 @@ quarante cibles et \code{all}, \code{msx2-sw}, \code{dai},
 \code{msx-basic-bitmap}, \code{c64-basic}, \code{ql-basic},
 \code{a2-basic}, \code{oric-basic}, \code{sam-basic},
 \code{thomson-basic}, \code{dai-basic}, \code{ep-basic},
-\code{rp6502} et \code{rp6502-basic} compris).
+\code{rp6502}, \code{rp6502-basic} et \code{cpcplus-basic} compris).
 Conséquence : sans les ROM système d'un turbo~R,
 \code{cargo run -p sprite-verify} (\code{all}) se termine avec le
 code~1, la cible \code{turbor} échouant avant de lancer openMSX
@@ -2574,6 +2579,23 @@ depuis le disque de RP6502-EMU dans le Microsoft BASIC officiel
 par pixel au modèle de la cible \code{rp6502} et un programme avec
 exemple ; procédure et résultat (0~pixel différent dans les quatre cas)
 section~\ref{sec:basic-rp6502-verif}.
+
+\subsection{Programmes Locomotive BASIC~1.1 du CPC Plus dans cpcec}
+\label{sec:verif-cpcplus-basic}
+
+\fichier{cpcplus\_basic.rs} (cible \code{cpcplus-basic}, 4~décembre
+2026, ADR-062) exporte sans exemple six projets de test (sprite simple
+$\times 2$, méta-sprites 32×32, 48×32 $\times 4$ avec tuile omise, 64×64
+sur 16 sprites de l'ASIC, animation de deux frames, puis le programme
+d'exemple livré), leur ajoute une ligne~30000 (appels \emph{afficher},
+octet témoin \hex{\&A5} en \hex{\&4000} relu après le retrait de la
+page), place le tout sur une disquette et la fait lancer par cpcec
+\code{-m3} avec la cartouche système ; l'écran entier est comparé au
+modèle : 0~pixel différent dans les six cas, octet témoin intact dans les cinq qui l'emploient. Le
+temps d'attente vaut $20 + 3k$~secondes pour $k$ sprites de l'ASIC
+($22 + 2k$ s'était révélé trop court pour 16). Procédure détaillée
+section~\ref{sec:basic-cpcplus-verif}. Prérequis : \fichier{cpcplus.rom}
+à côté de cpcec, sinon la cible échoue avec un message qui le dit.
 
 \subsection{MSX1, MSX2 et combinaison OU : msxec et openMSX (jalon~3)}
 \label{sec:verify-msx}
@@ -4477,6 +4499,7 @@ le matériel réel (RP6502-PICO ou RP6502-FPGA).
     \code{a2-dhgr} + \code{a2\_dhgr\_draw} (\code{a2-asm}), double haute résolution (26~novembre 2026) & même installation ; pages haute résolution des deux mémoires remplies (\hex{\$D5}/\hex{\$2A}), sprite 14×16 des 16~couleurs en trois positions ; capture 560×192 comparée au modèle rendu par l'algorithme de MAME (80~colonnes) & 0 colonne différente ; 159/576 points dans la couleur de l'éditeur (information) \\
     \code{rp6502-xram} + \code{rp6502-asm} (ROM \code{.rp6502}), modes 4 et~5 (29~novembre 2026, hors cahier) & RP6502-EMU v0.44 \cite{rp6502-fw}, sans fenêtre (SDL \code{dummy}) ; ROM écrite par l'éditeur, \code{-{}-memfill 00 -{}-phi2 0}, \code{-{}-screenshot} après 100 et 400~images ; deux sprites, deux frames, deux palettes ; couleurs par réplication des bits & 0 pixel différent (huit modes × deux frames) \\
     \code{rp6502-basic} (29~novembre 2026) & même émulateur + Microsoft BASIC v0.1 ; \code{-{}-install}, \code{RUN ":….bas"} par script, capture \code{shot} & 0 pixel différent (quatre cas) ; exemple sans erreur \\
+    \code{cpcplus-basic} (4~décembre 2026) & cpcec 20241224 \code{-m3} + cartouche système \fichier{cpcplus.rom} ; disquette \code{.dsk} lancée seule, ligne~30000 ajoutée, octet témoin en \hex{\&4000} & 0 pixel différent sur 640×200 (six cas, dont 16 sprites de l'ASIC et l'exemple livré) \\
   \bottomrule
 \end{longtable}
 }

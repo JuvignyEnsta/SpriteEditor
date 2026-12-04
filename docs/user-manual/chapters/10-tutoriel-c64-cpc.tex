@@ -1188,8 +1188,13 @@ Y~=~96 (extrait réel de \fichier{exemple.asm}) :
         ld (0x600C), a          ; agrandissement, écrit en dernier
 \end{lstlisting}
 L'agrandissement de chaque sprite est écrit en dernier, comme pour un
-sprite simple. Le Locomotive BASIC ne connaît pas les sprites de l'ASIC :
-il n'y a pas d'export BASIC pour le CPC Plus (limite connue).
+sprite simple. Le Locomotive BASIC n'a pas d'instruction pour les sprites
+de l'ASIC, mais un programme peut écrire leurs registres par
+\texttt{POKE} : l'export \id{cpcplus-basic} (4 décembre 2026, validé par
+émulateur) produit un programme Locomotive BASIC~1.1 qui charge toutes
+les tuiles de toutes les frames dans les 16 sprites de l'ASIC et les place
+aux mêmes décalages, $X + 16 \times \mathrm{agrandissement} \times c$ et
+$Y + 16 \times l$ (section~\ref{sec:basic-cpcplus}).
 
 \paragraph{Picocomputer~6502.} Les exports \id{rp6502-xram},
 \id{rp6502-asm} et \id{rp6502-basic} écrivent \textbf{une entrée du tableau

@@ -130,13 +130,15 @@ Ces raccourcis sont rappelés par \menu{Aide}{Raccourcis clavier} ;
   \item[CPC Plus : \id{cpcplus-asic} n'est pas proposé, ou \id{cpc-linear}
     n'est pas proposé]
     Les exporteurs dépendent du mode : sprites matériels
-    (\id{hw-sprite-x1/x2/x4}) → \id{cpcplus-asic}, \id{cpcplus-cpr} ; modes
+    (\id{hw-sprite-x1/x2/x4}, \id{hw-composite-x1/x2/x4}) →
+    \id{cpcplus-asic}, \id{cpcplus-cpr}, \id{cpcplus-basic} ; modes
     logiciels (\id{sw-mode0/1/2}) → \id{cpc-linear}, \id{cpc-asm}. Changez de
     mode par \menu{Machine}{Convertir…}.
   \item[\id{cpc-basic} ou \id{cpc-basic-ext} n'est pas proposé]
     Les programmes BASIC ne sont disponibles que pour les projets Amstrad
-    CPC (\id{cpc}) en mode 0, 1 ou~2 ; pas encore pour le CPC Plus, même en
-    mode logiciel (chapitre~\ref{chap:basic}).
+    CPC (\id{cpc}) en mode 0, 1 ou~2 ; pas pour les modes logiciels du CPC
+    Plus. Pour les sprites de l'ASIC du CPC Plus, employez
+    \id{cpcplus-basic} (section~\ref{sec:basic-cpcplus}).
   \item[\id{ql-basic} ou \id{ql-basic-ext} n'est pas proposé]
     Les programmes SuperBASIC ne sont proposés que pour les projets
     Sinclair QL (\id{sinclair-ql}) en \id{sw-mode4} ou \id{sw-mode8}

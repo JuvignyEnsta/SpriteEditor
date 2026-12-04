@@ -1,0 +1,64 @@
+% CPC Plus : mémoire vue par le Z80 pendant un programme cpcplus-basic
+% (crates/sprite-formats/src/basic/cpcplus.rs, ADR-062,
+% docs/hardware/verification.md, sections [cpc-asic] et [cpcplus-basic]).
+%
+% Valeurs : MEMORY &3FFF (première instruction du programme), RMR2 = &A0
+% (page retirée, état au démarrage) ou &B8 (page des registres de l'ASIC
+% connectée en &4000-&7FFF, ROM basse = page 0 de la cartouche) ;
+% registres : motifs &4000 + &100·n (16 × 256 octets, &4000-&4FFF),
+% positions et agrandissement &6000 + 8n (&6000-&607F), encres de l'écran
+% &6400-&641F, bordure &6420, palette des sprites &6422-&643F.
+% Hauteurs non proportionnelles.
+\begin{tikzpicture}[font=\footnotesize\sffamily,x=1cm,y=1cm]
+  % Zone : #1 abscisse, #2 bas, #3 haut, #4 couleur, #5 texte.
+  \newcommand{\zone}[5]{%
+    \fill[#4] (#1,#2) rectangle ({#1+4.4},#3);
+    \draw[gray!70!black] (#1,#2) rectangle ({#1+4.4},#3);
+    \node[align=center,font=\scriptsize\sffamily,text width=4.1cm]
+      at ({#1+2.2},{(#2+#3)/2}) {#5};
+  }
+  \newcommand{\adr}[2]{%
+    \node[anchor=east,font=\scriptsize\ttfamily] at (-0.1,#1) {#2};
+  }
+  \node[anchor=south,font=\small\bfseries,align=center] at (2.2,9.1)
+    {Page retirée\\\texttt{OUT \&7F00,\&A0}};
+  \node[anchor=south,font=\small\bfseries,align=center] at (7.4,9.1)
+    {Page connectée\\\texttt{OUT \&7F00,\&B8}};
+  % --- page retirée --------------------------------------------------------
+  \zone{0}{0.0}{0.5}{gray!25}{firmware (RAM basse)}
+  \zone{0}{0.5}{2.0}{blue!15}{programme BASIC (\texttt{\&0170}),
+    variables, tableaux}
+  \zone{0}{2.0}{3.0}{blue!6}{chaînes (depuis \texttt{HIMEM} = \texttt{\&3FFF},
+    vers le bas)}
+  \zone{0}{3.0}{5.0}{white}{RAM libre\\(non utilisée par le BASIC)}
+  \zone{0}{5.0}{7.0}{white}{RAM, firmware, AMSDOS}
+  \zone{0}{7.0}{8.9}{gray!15}{écran (\texttt{\&C000})}
+  % --- page connectée ------------------------------------------------------
+  \zone{5.2}{0.0}{0.5}{gray!25}{firmware (RAM basse)}
+  \zone{5.2}{0.5}{2.0}{blue!15}{programme BASIC, variables, tableaux}
+  \zone{5.2}{2.0}{3.0}{blue!6}{chaînes}
+  \fill[orange!20] (5.2,3.0) rectangle (9.6,5.0);
+  \draw[gray!70!black] (5.2,3.0) rectangle (9.6,5.0);
+  \draw[gray!70!black] (5.2,3.7) -- (9.6,3.7) (5.2,4.3) -- (9.6,4.3);
+  \node[font=\scriptsize,align=center] at (7.4,3.35)
+    {motifs : \texttt{\&4000+\&100·n}};
+  \node[font=\scriptsize,align=center] at (7.4,4.0)
+    {X, Y, agrandi : \texttt{\&6000+8n}};
+  \node[font=\scriptsize,align=center] at (7.4,4.65)
+    {palette des sprites : \texttt{\&6422}};
+  \zone{5.2}{5.0}{7.0}{white}{RAM, firmware, AMSDOS}
+  \zone{5.2}{7.0}{8.9}{gray!15}{écran (\texttt{\&C000})}
+  % --- adresses ------------------------------------------------------------
+  \adr{0.0}{\&0000}
+  \adr{3.0}{\&4000}
+  \adr{5.0}{\&8000}
+  \adr{7.0}{\&C000}
+  \adr{8.9}{\&FFFF}
+  \draw[densely dashed,red!70!black,thick] (-0.05,3.0) -- (9.75,3.0);
+  \node[anchor=north west,font=\scriptsize,text width=3.6cm,red!70!black]
+    at (9.8,2.9) {\texttt{MEMORY \&3FFF} : tout le BASIC reste sous cette
+    limite};
+  \node[anchor=west,font=\scriptsize,text width=3.6cm]
+    at (9.8,4.1) {registres de l'ASIC à la place de la RAM (lectures et
+    écritures) ; seulement après le déverrouillage (17~\texttt{OUT \&BC00})};
+\end{tikzpicture}

@@ -48,6 +48,10 @@ section~\ref{sec:sprite-verify}) :
     agrandissements ×1, ×2, ×4 ; méta-sprites \code{hw-composite-x}$n$
     (4~décembre 2026, ADR-060, cible \code{cpcplus-composite}) : tuiles
     juxtaposées, tuile omise, 16~sprites sur les mêmes lignes ;
+  \item \code{cpcplus-basic} : cpcec 20241224 \code{-m3} avec la cartouche
+    système (4~décembre 2026, ADR-062, cible \code{cpcplus-basic}) :
+    sprites simples et méta-sprites, 16 sprites de l'ASIC, animation,
+    exemple livré (section~\ref{sec:basic-cpcplus-verif}) ;
   \item \code{msx1-patterns}, \code{msx1-rom}, \code{msx2-sprites},
     \code{msx2-rom} : msxec 20241224 \emph{et} openMSX 19.1 (C-BIOS), y compris
     la combinaison OU et, pour \code{msx1-patterns} et \code{msx1-rom}, les
@@ -189,6 +193,10 @@ section~\ref{sec:sprite-verify}) :
     \code{hw-composite-}$b$\code{bpp} (4~décembre 2026, ADR-060, cible
     \code{rp6502-composite}), ROM et programme BASIC.
 \end{itemize}
+\noindent (Ajout du 4~décembre 2026 : \code{cpcplus-basic}, programme
+Locomotive BASIC~1.1 des sprites de l'ASIC, est lui aussi
+\code{EmulatorVerified}, cpcec \code{-m3} avec la cartouche système,
+section~\ref{sec:basic-cpcplus-verif}.)
 
 Aucun n'est \code{HardwareVerified}. Un même format peut être vérifié en
 émulateur sur une machine et pas sur une autre : depuis le jalon~3, le trait
@@ -419,6 +427,7 @@ compatible (section~\ref{sec:codegen}).
   \code{rp6502-basic} & idem (29~novembre 2026) & \code{base.bas} (Microsoft BASIC en texte, majuscules : \code{DATA} chargées en XRAM par \code{POKE 65508}, \code{xreg} par \code{POKE 65516}, \code{POKE 65519,1} et \code{WAIT 65522,128,128}, sous-programmes \emph{position} et \emph{image}, exemple) ; options \code{ligne}, \code{pas}, \code{exemple}, \code{data} ; \code{EmulatorVerified} (section~\ref{sec:basic-rp6502-archi}) \\
   \code{cpcplus-asic} & \code{cpc-plus/hw-sprite-x1}, \code{x2}, \code{x4}, \code{hw-composite-x1}, \code{x2}, \code{x4} & \code{base.asp} (256 octets par frame ; méta-sprite : 256 octets par tuile, tuiles de chaque frame à la suite, section~\ref{sec:compose-tiles}), \code{base.pal} (30 octets : couleurs 1 à 15 du premier sprite) ; \code{EmulatorVerified} \\
   \code{cpcplus-cpr} & idem & \code{base.asp} (première frame), \code{base.pal}, \code{exemple.asm} (→ \code{exemple.cpr} ; méta-sprite : un sprite de l'ASIC par tuile) ; \code{EmulatorVerified} (jalon~3 ; ADR-060) \\
+  \code{cpcplus-basic} & idem (4~décembre 2026) & \code{base.bas} (Locomotive BASIC~1.1 en texte, CR LF : \code{MEMORY \&3FFF}, déverrouillage par 17~\code{OUT \&BC00}, page de l'ASIC connectée par \code{OUT \&7F00,\&B8} et retirée par \code{\&A0}, palette en \hex{\&6422}, motifs de toutes les frames en \hex{\&4000} + \hex{\&100}·$n$, un chiffre hexadécimal par point ; sous-programmes \emph{afficher} et \emph{cacher}, exemple), \code{base.dsk} (\fichier{SPRITES.BAS}) ; 16 sprites de l'ASIC au plus pour toutes les frames ; \code{EmulatorVerified} (ADR-062, section~\ref{sec:basic-cpcplus-archi}) \\
   \code{amiga-sprite} & \code{amiga-ocs/hw-sprite}, \code{hw-sprite-attached}, \code{hw-composite} (paires attachées juxtaposées, ADR-061) & \code{base.spr} (une structure DMA par frame, ou une paire pair + impair en mode attaché ; \code{hw-composite} : une paire par colonne, colonnes de chaque frame à la suite, section~\ref{sec:amiga-attached}) ; \code{EmulatorVerified} (colonnes : cible \code{amiga-composite}) \\
   \code{amiga-aga-}\allowbreak\code{sprite} & \code{amiga-aga/*} (six modes, \code{aga::layout}) & \code{base.spr} (structures de $w$~pixels), \code{base.pal} (deux mots par entrée, premier sprite) ; \code{EmulatorVerified} (jalon~4, section~\ref{sec:aga-format}) \\
   \code{code-c} & tout mode ayant un exporteur natif & un en-tête \code{.h} par fichier binaire de l'exporteur natif de base ; fichiers texte recopiés (section~\ref{sec:codegen}) ; \code{TestedByVectors} \\

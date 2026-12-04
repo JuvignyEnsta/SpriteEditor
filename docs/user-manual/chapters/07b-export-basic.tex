@@ -14,14 +14,20 @@ mémoire de son circuit vidéo) : on peut le
 charger tel quel dans un émulateur ou sur la machine, le recopier au
 clavier, ou y ajouter son propre programme.
 
-\begin{verif}[État au 29 novembre 2026]
-Douze machines sont traitées pour l'instant, avec vingt exporteurs
+\begin{verif}[État au 4 décembre 2026]
+Treize machines sont traitées pour l'instant, avec vingt et un exporteurs
 \textbf{validés par émulateur} (l'un d'eux restant \enquote{expérimental}
 sur le TO7/70 ; section~\ref{sec:basic-verif}) :
 \begin{itemize}
   \item l'\textbf{Amstrad CPC} (464, 664 et 6128, modes 0, 1 et~2) :
     \id{cpc-basic} et \id{cpc-basic-ext} (cpcec,
     section~\ref{sec:basic-cpc}) ;
+  \item le \textbf{CPC Plus} (sprites de l'ASIC, simples et composés,
+    agrandis 1, 2 ou 4~fois), en Locomotive BASIC~1.1 de la cartouche
+    système (4 décembre 2026) : \id{cpcplus-basic}, qui déverrouille
+    l'ASIC et écrit motifs, palette et positions dans ses registres par
+    \texttt{POKE}, sans code machine (famille~D ; cpcec,
+    section~\ref{sec:basic-cpcplus}) ;
   \item le \textbf{ZX Spectrum} (48K, et 128K en mode~48) :
     \id{zx-basic} pour le Sinclair BASIC de la machine et
     \id{zx-boriel} pour le compilateur Boriel ZX Basic (ZXSEC,
@@ -93,8 +99,8 @@ logiciels (CPC, Spectrum, modes bitmap du MSX, QL, Apple~//e)
 \textbf{sauvegardent et restaurent le fond} que recouvre un sprite
 (option \id{fonds}, section~\ref{sec:basic-fond}), elle aussi validée par
 émulateur ; leurs programmes d'exemple n'effacent plus la frame précédente
-par un rectangle uni. Le CPC Plus et la double haute résolution de
-l'Apple~//e ne sont pas proposés. Les autres machines décrites
+par un rectangle uni. La double haute résolution de l'Apple~//e
+n'est pas proposée. Les autres machines décrites
 ci-dessous sont \textbf{prévues}, pas disponibles.
 \end{verif}
 
@@ -141,9 +147,11 @@ de quatre façons, appelées \emph{familles} dans la suite
     \textbf{D.} Instructions natives & aucune routine : le BASIC
       d'origine sait déjà afficher les sprites matériels (MSX :
       \texttt{PUT SPRITE}, TI-99/4A : \texttt{CALL SPRITE}, C64 : registres
-      du VIC-II par \texttt{POKE}, Picocomputer 6502 : XRAM et
+      du VIC-II par \texttt{POKE}, CPC Plus : registres de l'ASIC par
+      \texttt{POKE}, Picocomputer 6502 : XRAM et
       \texttt{xreg} par \texttt{POKE}\ldots) & MSX :
       \id{msx-basic-sprites} ; C64 : \id{c64-basic-sprites} ;
+      CPC Plus : \id{cpcplus-basic} ;
       Picocomputer 6502 : \id{rp6502-basic} ; validés
       par émulateur ; TI-99/4A prévu \\
     \bottomrule
@@ -154,9 +162,11 @@ Le MSX et le Commodore~64 sont faits, en familles~D et~A, le Sinclair QL,
 l'Apple~//e, l'Oric Atmos et le SAM Coupé en familles~A et~B, les Thomson
 et le DAI en famille~A seulement (leur BASIC~1.0 n'a pas de mécanisme
 d'extension, le BASIC~V1.1 du DAI pas de point d'extension documenté),
-l'Enterprise aussi, pour l'instant, et le Picocomputer 6502 en
+l'Enterprise aussi, pour l'instant, le Picocomputer 6502 en
 famille~D seulement (son Microsoft BASIC n'a ni \texttt{USR} ni
-\texttt{CALL}). Les autres machines de l'éditeur sont
+\texttt{CALL}), et le CPC Plus en famille~D aussi (ses sprites de
+l'ASIC sont des registres en mémoire, qu'un \texttt{POKE} suffit à
+écrire). Les autres machines de l'éditeur sont
 envisagées plus tard ; rien de cela n'est disponible dans cette
 version.
 
@@ -170,7 +180,7 @@ Tous les exports BASIC suivent les mêmes principes :
     son statut et son manifeste comme les autres exports ;
   \item deux fichiers : le programme en \textbf{texte ASCII} lisible
     (\fichier{.bas}) et une version \textbf{chargeable directement}
-    (disquette \fichier{.dsk} pour le CPC et le MSX, cassette
+    (disquette \fichier{.dsk} pour le CPC, le CPC Plus et le MSX, cassette
     \fichier{.tap} pour le Spectrum, programme tokenisé \fichier{.prg}
     pour le C64, cassette \fichier{.tap} pour l'Oric, disquette
     \fichier{.mgt} pour le SAM Coupé) ; la famille~C ne produit que le
@@ -187,7 +197,9 @@ Tous les exports BASIC suivent les mêmes principes :
     de frame (sur C64, la famille~A demande en plus le numéro du sprite
     matériel, 0 à~7) ; la famille~D emploie les instructions ou les
     registres de la machine, avec leurs propres paramètres (plan, position,
-    motif sur MSX ; sprite matériel, bloc, couleur, position sur C64) ;
+    motif sur MSX ; sprite matériel, bloc, couleur, position sur C64 ;
+    sprite, frame et position par variables, puis \texttt{GOSUB}, sur
+    CPC Plus) ;
   \item pour les familles A, B et~D, des lignes \texttt{DATA} vérifiées par
     une \textbf{somme de contrôle par ligne}, en hexadécimal ou en décimal
     selon ce qui donne le programme le plus court
@@ -198,7 +210,9 @@ Tous les exports BASIC suivent les mêmes principes :
     MSX, \texttt{POKE 52} et \texttt{POKE 56} sur C64, \texttt{RESPR} sur
     QL, \texttt{HIMEM:} sur Apple~//e, \texttt{HIMEM} sur Oric,
     \texttt{CLEAR} sur SAM Coupé, \texttt{CLEAR 300,\ldots} sur
-    Thomson, \texttt{ALLOCATE} sur Enterprise ; rien de tel sur le
+    Thomson, \texttt{ALLOCATE} sur Enterprise ; sur CPC Plus,
+    \texttt{MEMORY \&3FFF} garde tout le BASIC sous la page des
+    registres de l'ASIC ; rien de tel sur le
     Picocomputer 6502, dont les données vont dans la XRAM, hors de la
     mémoire du BASIC), et un refus clair si le bloc ou
     le programme ne tient pas (sur QL, c'est
@@ -1001,6 +1015,370 @@ la famille~B), en gardant la ligne qui remet les indicateurs des tampons
 à~0 (\texttt{FOR i=0 TO 0:POKE \&A486+i*261,0:NEXT}). Ce procédé n'est
 pas produit par l'export ni vérifié par \id{sprite-verify}.
 \end{astuce}
+
+\section{Amstrad CPC Plus : sprites de l'ASIC, \id{cpcplus-basic}}
+\label{sec:basic-cpcplus}
+
+Le CPC Plus a 16 \textbf{sprites matériels} de 16×16~points, affichés par
+son circuit ASIC d'après des \textbf{registres en mémoire}
+(sections~\ref{sec:cpcplus} et~\ref{sec:sauv-cpcplus}). Son BASIC est le
+\textbf{Locomotive BASIC~1.1} de la cartouche système, le même que celui
+du CPC~6128 : il n'a aucune instruction pour les sprites. Mais l'ASIC se
+programme sans code machine : une fois l'ASIC
+\textbf{déverrouillé}, ses registres apparaissent à la place de la mémoire
+vive en \texttt{\&4000}--\texttt{\&7FFF}, et un \texttt{POKE} y écrit
+directement \cite{cpcplus-arnold,cpcwiki-unlock-asic,roudoudou-sprites-hard}.
+Les faits dont dépend l'export ont été \textbf{relevés dans cpcec}
+(mode~\texttt{-m3}, avec la vraie cartouche système ;
+\texttt{docs/hardware/verification.md}, section~[cpcplus-basic]) :
+\begin{itemize}
+  \item la séquence de \textbf{déverrouillage} (17~octets envoyés au
+    port \texttt{\&BC00} du CRTC, lus en \texttt{DATA} :
+    \texttt{255,0,255,119,179,81,168,212,98,57,156,70,43,21,138,205,238})
+    fonctionne depuis le BASIC ;
+  \item \texttt{OUT \&7F00,\&B8} (registre \textbf{RMR2}) connecte la page
+    des registres de l'ASIC en \texttt{\&4000} ; \texttt{OUT
+    \&7F00,\&A0} la retire : un octet écrit en mémoire vive en
+    \texttt{\&4000} avant la connexion est relu intact après le retrait ;
+  \item le firmware ne remet pas RMR2 à zéro de lui-même : la page reste
+    connectée pendant tout un chargement (jusqu'à 4\,096~\texttt{POKE},
+    interruptions actives) ; le programme la retire quand même dès qu'il
+    n'en a plus besoin ;
+  \item tant que la page est connectée, la mémoire vive de
+    \texttt{\&4000}--\texttt{\&7FFF} est cachée : le BASIC doit tenir
+    \textbf{entièrement en dessous}, programme, variables, tableaux et
+    chaînes compris, d'où le \texttt{MEMORY \&3FFF} du début
+    (figure~\ref{fig:basic-cpcplus}).
+\end{itemize}
+
+\begin{figure}[htbp]
+  \centering
+  \resizebox{\linewidth}{!}{\input{figures/basic-cpcplus.tex}}
+  \caption{Mémoire du CPC Plus pendant un programme \id{cpcplus-basic} :
+    page des registres de l'ASIC retirée (à gauche) ou connectée (à
+    droite) ; hauteurs non proportionnelles}
+  \label{fig:basic-cpcplus}
+\end{figure}
+
+L'éditeur propose donc un exporteur de la \textbf{famille~D}
+(instructions natives, section~\ref{sec:basic-familles}), comme ceux des
+sprites du MSX, du C64 et du Picocomputer 6502, \textbf{sans aucun code
+machine} :
+\begin{description}
+  \item[\id{cpcplus-basic} (famille D)] le programme déverrouille l'ASIC,
+    écrit la palette des sprites et les motifs de \textbf{toutes les
+    frames} dans les 16 sprites de l'ASIC par \texttt{POKE}, puis offre
+    deux sous-programmes : \textbf{afficher}
+    (\texttt{s=sprite:f=frame:x=\ldots:y=\ldots:GOSUB}) et
+    \textbf{cacher} (\texttt{s=sprite:GOSUB}).
+\end{description}
+L'exporteur est proposé, depuis la fenêtre d'export comme depuis
+\id{sprite-cli}, pour les six modes de sprites de l'ASIC du profil
+\id{cpc-plus} : sprites simples (\id{hw-sprite-x1}, \id{hw-sprite-x2},
+\id{hw-sprite-x4}) et méta-sprites (\id{hw-composite-x1},
+\id{hw-composite-x2}, \id{hw-composite-x4},
+section~\ref{sec:meta-sprites}). C'est un export natif : un projet non
+conforme est refusé. Les motifs et la palette sont ceux de
+\id{cpcplus-asic} (section~\ref{sec:sauv-cpcplus}), octet pour octet.
+Les sprites étant matériels, l'écran n'est jamais modifié : il n'y a
+\textbf{pas de tampon de fond} (section~\ref{sec:basic-fond}) et pas
+d'option \id{fonds}. Le livrable est un texte \fichier{.bas} et une
+disquette \fichier{.dsk}. La fenêtre d'export emploie les options par
+défaut ; pour les changer, utilisez \lstinline{sprite-cli export --opt}
+(section~\ref{sec:basic-cpcplus-options}).
+
+\begin{verif}[Vérifié dans cpcec]
+L'exporteur est \textbf{validé par émulateur} (cpcec 20241224 en
+\texttt{-m3} avec la cartouche système \fichier{cpcplus.rom}, sans
+fenêtre, 4 décembre 2026 ; disquette lue par AMSDOS, écran entier comparé
+au modèle : 0~pixel différent pour un sprite simple agrandi deux fois, un
+méta-sprite de 32×32 points, un méta-sprite de 48×32 points agrandi
+quatre fois avec une tuile vide omise, un méta-sprite de 64×64 points
+occupant les 16 sprites de l'ASIC, une animation de deux frames et le
+programme d'exemple ; section~\ref{sec:basic-verif}). Ni la saisie au
+clavier, ni le matériel réel n'ont été essayés.
+\end{verif}
+
+\subsection{Pas à pas}
+\label{sec:basic-cpcplus-pas}
+
+L'exemple est une fusée de 32×32~points en méta-sprite agrandi deux fois
+en largeur (\id{hw-composite-x2}), avec deux frames (la flamme change),
+créée par \lstinline{sprite-cli import-png --cell 32x32 --rebuild-palette}
+à partir d'une image de 64×32 points. Toutes les sorties sont réelles.
+
+\paragraph{1. Ouvrir le projet.}
+\begin{lstlisting}
+$ sprite-cli info fusee.rsprite
+projet  : fusee
+cible   : cpc-plus/hw-composite-x2
+palettes: 1
+  [0:0] fusee 32×32 palette 0 — 1 animation(s), 2 frame(s)
+      « défaut » : 2 frame(s), 8 fps, boucle
+\end{lstlisting}
+
+\paragraph{2. Choisir l'exporteur.} \id{cpcplus-basic} figure dans la
+liste des exporteurs compatibles :
+\begin{lstlisting}
+$ sprite-cli exporters fusee.rsprite
+png-atlas      Planche PNG + métadonnées TXT/JSON                           générique
+cpcplus-asic   CPC Plus : sprites ASIC (256 octets) et palette des sprites  validé par émulateur
+cpcplus-cpr    CPC Plus : cartouche d'exemple (.cpr, sjasmplus) affichant le sprite ASIC 0 validé par émulateur
+cpcplus-basic  CPC Plus : programme Locomotive BASIC 1.1 (sprites de l'ASIC par POKE, sans code machine) validé par émulateur
+code-c         Code C/C++ : données natives + fonction d'accès (en-tête .h) validé par tests (vecteurs)
+code-rust      Code Rust : données natives + fonction d'accès (module .rs)  validé par tests (vecteurs)
+code-python    Code Python : données natives + fonction d'accès (module .py) validé par tests (vecteurs)
+\end{lstlisting}
+
+\paragraph{3. Exporter.} Dans la fenêtre d'export, choisissez
+\ui{CPC Plus : programme Locomotive BASIC 1.1 (sprites de l'ASIC par POKE,
+sans code machine)}, ou :
+\begin{lstlisting}
+$ sprite-cli export fusee.rsprite --format cpcplus-basic --out b
+b/fusee.bas (4769 octets)
+b/fusee.dsk (194816 octets)
+b/fusee.manifest.txt (2261 octets)
+\end{lstlisting}
+\begin{description}
+  \item[\fichier{fusee.bas}] le programme, en texte ASCII sans accents,
+    fins de ligne CR~LF, 63~lignes, aucune de plus de 255~caractères ;
+  \item[\fichier{fusee.dsk}] une disquette au format DATA qui le contient
+    sous le nom \fichier{SPRITES.BAS} ;
+  \item[\fichier{fusee.manifest.txt}] le manifeste
+    (section~\ref{sec:basic-cpcplus-manifeste}).
+\end{description}
+
+\paragraph{4. Lancer.} Sur un CPC Plus (ou un émulateur réglé en
+CPC~6128 Plus, avec la cartouche système), insérez la disquette et tapez
+\texttt{RUN"SPRITES}. Le chargement est \textbf{lent} : 256~\texttt{POKE}
+par sprite de l'ASIC, lus un chiffre à la fois. Dans les essais de
+\id{sprite-verify}, l'écran attendu était en place 23~secondes après le
+lancement de cpcec pour un seul sprite de l'ASIC, 35~secondes pour cinq,
+et le chargement de seize s'achevait un peu avant 54~secondes, démarrage
+de l'émulateur et lecture de la disquette compris. Puis la fusée traverse
+l'écran, d'un bord à l'autre, en alternant ses deux frames. L'exemple de
+la fusée n'a pas été lancé dans cpcec lui-même ; un exemple de même forme,
+celui d'un méta-sprite de deux frames, l'a été
+(section~\ref{sec:basic-verif}).
+
+\subsection{Le programme produit}
+\label{sec:basic-cpcplus-programme}
+
+Voici le début de \fichier{fusee.bas} (les 31~lignes de motifs qui
+suivent la ligne~320 ont la même forme) :
+\begin{lstlisting}
+10 ' fusee - CPC Plus hw-composite-x2 - sprites de l'ASIC par POKE, sans code machine
+20 ' Editeur de sprites retro : 8 sprite(s) de l'ASIC sur 16 ; a lancer depuis le BASIC 1.1 de la cartouche systeme du CPC Plus
+30 ' Afficher : s=sprite:f=frame:x=..:y=..:GOSUB 60 (x en pixels du mode 2, y = ligne) ; cacher : s=..:GOSUB 90
+40 ' Registres de l'ASIC en &4000-&7FFF : OUT &7F00,&B8 les connecte, OUT &7F00,&A0 les retire ; MEMORY &3FFF garde le BASIC dessous
+50 GOTO 130
+60 OUT &7F00,&B8:FOR n=b(s,f) TO b(s,f)+t(s,f)-1:p=x+u(n):q=y+o(n):a=&6000+8*n:POKE a,p AND 255:POKE a+1,INT(p/256) AND 255:POKE a+2,q AND 255:POKE a+3,INT(q/256) AND 255:NEXT
+70 IF w(s)<>f THEN GOSUB 100:FOR n=b(s,f) TO b(s,f)+t(s,f)-1:POKE &6004+8*n,m:NEXT:w(s)=f
+80 OUT &7F00,&A0:RETURN
+90 OUT &7F00,&B8:GOSUB 100:w(s)=-1:OUT &7F00,&A0:RETURN
+100 IF w(s)>=0 THEN FOR n=b(s,w(s)) TO b(s,w(s))+t(s,w(s))-1:POKE &6004+8*n,0:NEXT
+110 RETURN
+120 OUT &7F00,&A0:PRINT"Erreur dans la ligne DATA";310+l*10:END
+130 MEMORY &3FFF:DEFINT a-z:RESTORE
+140 FOR i=1 TO 17:READ v:OUT &BC00,v:NEXT:' deverrouille l'ASIC (17 octets vers le CRTC)
+150 READ m,k,h,r:DIM w(h-1),e(h-1),b(h-1,r-1),t(h-1,r-1),u(15),o(15)
+160 n=0:FOR s=0 TO h-1:w(s)=-1:READ e(s):FOR f=0 TO e(s)-1:READ t(s,f):b(s,f)=n:n=n+t(s,f):NEXT:NEXT
+170 FOR n=0 TO k-1:READ u(n),o(n):NEXT
+180 OUT &7F00,&B8:FOR n=0 TO 15:POKE &6004+8*n,0:NEXT:' registres connectes, 16 sprites caches
+190 READ d$,c:z=0:FOR i=0 TO 29:v=VAL("&"+MID$(d$,2*i+1,2)):POKE &6422+i,v:z=z+v:NEXT:l=0:IF z<>c THEN GOSUB 120
+200 FOR n=0 TO k-1:a=&4000+256*n:FOR j=0 TO 3:READ d$,c:z=0
+210 FOR i=1 TO 64:v=ASC(MID$(d$,i,1))-48:v=v+7*(v>9):POKE a,v:a=a+1:z=z+v:NEXT
+220 l=1+4*n+j:IF z<>c THEN GOSUB 120
+230 NEXT:NEXT:OUT &7F00,&A0:' registres retires ; sprites caches jusqu'au premier affichage
+240 MODE 1:BORDER 0:INK 0,0:s=0:f=0:x=288:y=84:d=4
+250 GOSUB 60:f=(f+1) MOD e(0):x=x+d:IF x<0 OR x>576 THEN d=-d:x=x+2*d
+260 t!=TIME+38:WHILE TIME<t!:WEND:GOTO 250
+270 DATA 255,0,255,119,179,81,168,212,98,57,156,70,43,21,138,205,238
+280 DATA 9,8,1,2
+290 DATA 2,4,4
+300 DATA 0,0,32,0,0,16,32,16,0,0,32,0,0,16,32,16
+310 DATA "0F00F000F008F00FFF0F0F0FF00FFF0F7707070070000007F007770FFA0C",2478
+320 DATA "0000000000000000000000000000000000000000000000220000000000000022",8
+\end{lstlisting}
+\begin{description}
+  \item[Lignes 10 à 40] des commentaires (\texttt{'}, abréviation de
+    \texttt{REM}) : titre, nombre de sprites de l'ASIC employés, appels
+    des deux sous-programmes, rôle de RMR2. Ils sont traduits dans la
+    langue de l'éditeur ; les données et les numéros de ligne, eux, ne
+    changent pas.
+  \item[Lignes 60 à 110] les sous-programmes
+    (section~\ref{sec:basic-cpcplus-appel}).
+  \item[Ligne 120] la sortie en cas de \texttt{DATA} fautive : la page
+    est retirée avant le message, qui donne le numéro de la ligne.
+  \item[Ligne 130] \texttt{MEMORY \&3FFF} place \texttt{HIMEM} sous
+    \texttt{\&4000} : les chaînes, qui descendent de \texttt{HIMEM}, ne
+    peuvent plus aller sous la page des registres
+    (figure~\ref{fig:basic-cpcplus}). \texttt{DEFINT a-z} rend les
+    variables entières, plus rapides.
+  \item[Ligne 140] le déverrouillage de l'ASIC (ligne~270).
+  \item[Lignes 150 à 170] la table des sprites (lignes 280 à~300) :
+    \texttt{m}, la valeur du registre d'agrandissement (9 = \%1001 :
+    deux fois en largeur, une fois en hauteur, pour
+    \id{hw-composite-x2}) ; \texttt{k}, le nombre de sprites de l'ASIC
+    employés (8) ; \texttt{h}, le nombre de sprites du projet (1) ;
+    \texttt{r}, le plus grand nombre de frames (2) ; puis, par sprite, le
+    nombre de frames et le nombre de tuiles de chaque frame
+    (\texttt{2,4,4}), et le décalage de chaque tuile (ligne~300 : $X$ en
+    points du mode~2, $Y$ en lignes ; 32 = 16~points agrandis deux fois).
+    \texttt{b(s,f)} est le premier sprite de l'ASIC de la frame \texttt{f}
+    du sprite \texttt{s}, \texttt{t(s,f)} son nombre de tuiles,
+    \texttt{w(s)} la frame affichée (\texttt{-1} : caché).
+  \item[Ligne 180] la page est connectée et les 16 sprites cachés
+    (agrandissement~0).
+  \item[Ligne 190] la palette des sprites (ligne~310) : 30~octets en
+    hexadécimal, deux par encre (\texttt{\&RB} puis \texttt{\&0G}, 4~bits
+    par composante, encres 1 à~15 ; l'encre~0 d'un sprite est
+    transparente), écrits en \texttt{\&6422}.
+  \item[Lignes 200 à 230] les motifs : pour chaque sprite de l'ASIC, 4
+    lignes de 64~points, \textbf{un chiffre hexadécimal par point}
+    (l'ASIC range un point par octet, 4~bits utiles), écrits en
+    \texttt{\&4000 + \&100}·$n$. \texttt{v+7*(v>9)} ramène les lettres A
+    à~F à 10 à~15 (une comparaison vraie vaut $-1$ en Locomotive BASIC).
+    Chaque ligne se termine par la somme de ses points. Puis la page est
+    retirée.
+  \item[Lignes 240 à 260] l'exemple
+    (section~\ref{sec:basic-cpcplus-exemple}).
+\end{description}
+
+\subsection{Afficher, animer et cacher : les sous-programmes}
+\label{sec:basic-cpcplus-appel}
+
+\begin{center}
+\small
+\begin{tabular}{@{}lll@{}}
+  \toprule
+  Opération & Variables & Appel (fusée ci-dessus) \\
+  \midrule
+  Montrer la frame $f$ du sprite $s$ en $(x, y)$
+    & \texttt{s}, \texttt{f}, \texttt{x}, \texttt{y}
+    & \texttt{s=0:f=1:x=100:y=50:GOSUB 60} \\
+  Cacher le sprite $s$ & \texttt{s} & \texttt{s=0:GOSUB 90} \\
+  \bottomrule
+\end{tabular}
+\end{center}
+Les numéros de ligne dépendent de l'export (option \id{ligne} et
+\id{pas}) : ils sont rappelés dans les commentaires du début et dans le
+manifeste.
+\begin{itemize}
+  \item $x$ est en \textbf{points du mode~2} (0 à 639 pour la largeur de
+    l'écran), $y$ en \textbf{lignes} (0 à 199), depuis le coin supérieur
+    gauche de la zone d'affichage ; c'est la convention de l'ASIC, quel
+    que soit le mode de l'écran. Pour chaque tuile, le sous-programme
+    ajoute son décalage et écrit $X$ et $Y$ sur deux octets
+    (\texttt{\&6000 + 8n} à \texttt{\&6003 + 8n}, poids faible
+    d'abord). Les positions négatives ou qui sortent en partie de
+    l'écran n'ont pas été essayées par \id{sprite-verify}.
+  \item Toutes les frames étant déjà chargées, changer de frame ne
+    réécrit aucun motif : le sous-programme met à~0 l'agrandissement des
+    tuiles de l'ancienne frame (ligne~100, ce qui les cache) et donne
+    l'agrandissement \texttt{m} à celles de la nouvelle. Montrer la même
+    frame à un autre endroit ne fait que déplacer ses tuiles.
+  \item Chaque sous-programme connecte la page au début et la retire à la
+    fin : entre deux appels, la mémoire de \texttt{\&4000} est de nouveau
+    de la mémoire vive.
+  \item Plusieurs sprites du projet sont indépendants : chacun a ses
+    propres sprites de l'ASIC (manifeste). Sur l'écran, l'ASIC place le
+    sprite de numéro le plus bas devant les autres.
+\end{itemize}
+
+\subsection{Le programme d'exemple}
+\label{sec:basic-cpcplus-exemple}
+
+Les lignes 240 à~260 passent en \texttt{MODE 1}, fond et bordure noirs,
+puis affichent le premier sprite au milieu de l'écran (\texttt{x=288} :
+$(640 - 32 \times 2) / 2$ ; \texttt{y=84} : $(200 - 32) / 2$), changent
+de frame à chaque passage et déplacent le sprite de 4~points du mode~2,
+en repartant dans l'autre sens au bord (576 = $640 - 64$). La pause
+\texttt{t!=TIME+38} suit la vitesse de l'animation du projet
+(\texttt{TIME} compte des 300\textsuperscript{e} de seconde ; $300 / 8
+\approx 38$ pour 8~images par seconde). L'option
+\lstinline{--opt exemple=non} le retire : le programme s'arrête alors
+après le chargement (\texttt{END} implicite), les sprites cachés, prêt
+pour vos propres lignes.
+
+\subsection{Ajouter son propre programme}
+
+Exportez avec \lstinline{--opt exemple=non} et ajoutez vos lignes après
+le chargement, en appelant les deux sous-programmes ; par exemple, pour
+faire descendre la fusée en alternant ses frames :
+\begin{lstlisting}
+1000 MODE 1:s=0:x=300
+1010 FOR y=0 TO 160 STEP 2:f=(y\2) MOD 2:GOSUB 60:NEXT
+1020 GOSUB 90
+\end{lstlisting}
+(\texttt{GOSUB 60} et \texttt{GOSUB 90} pour l'export par défaut ; les
+numéros sont ceux du manifeste). Trois précautions :
+\begin{itemize}
+  \item ne baissez pas \texttt{HIMEM} et ne réservez pas de mémoire
+    au-dessus de \texttt{\&3FFF} pour vos chaînes : le programme suppose
+    que tout le BASIC reste sous \texttt{\&4000} ;
+  \item un \texttt{ESC} pendant un sous-programme peut laisser la page
+    connectée : tapez alors \texttt{OUT \&7F00,\&A0} ;
+  \item le programme suppose qu'il est seul à employer les sprites de
+    l'ASIC (il les cache tous au chargement).
+\end{itemize}
+Ces lignes illustrent l'usage et n'ont pas été exécutées.
+
+\subsection{Frames, méta-sprites et limite de 16 sprites}
+\label{sec:basic-cpcplus-limite}
+
+Chaque frame d'un sprite simple occupe un sprite de l'ASIC ; chaque frame
+d'un méta-sprite en occupe autant que sa grille a de tuiles (les cases
+omises, section~\ref{sec:meta-sprites}, n'en occupent pas, comme pour
+\id{cpcplus-asic}). La
+somme, pour tous les sprites exportés et toutes leurs frames, ne peut
+pas dépasser \textbf{16} : au-delà, l'export est refusé avec le compte,
+et l'indication de réduire les frames exportées par
+\lstinline{--opt frames=a-b} (par exemple \texttt{frames=0-1}). La
+fusée en emploie~8 (2~frames de 4~tuiles). La palette des sprites étant
+\textbf{commune} aux 16 sprites de l'ASIC, les sprites exportés ensemble
+doivent avoir les mêmes encres 1 à~15, sinon l'export est refusé
+(\enquote{une seule palette}). Le programme est enfin limité à
+13\,968~caractères (mémoire entre \texttt{\&0170} et \texttt{\&3FFF},
+moins une réserve pour les variables et les chaînes) : un export plus
+long est refusé ; 16 sprites de l'ASIC tiennent largement (un peu plus
+de 7\,100~caractères dans les tests).
+
+\subsection{Options de \id{cpcplus-basic}}
+\label{sec:basic-cpcplus-options}
+
+\begin{center}
+\small
+\begin{tabularx}{\linewidth}{@{}l l X@{}}
+  \toprule
+  Option & Défaut & Effet \\
+  \midrule
+  \id{ligne} & 10 & premier numéro de ligne \\
+  \id{pas} & 10 & pas de numérotation \\
+  \id{exemple} & \texttt{oui} & ajouter le programme d'exemple
+    (\texttt{oui}/\texttt{non}) \\
+  \id{frames} & \texttt{toutes} & frames exportées de chaque sprite,
+    \enquote{\texttt{a-b}} (numéros à partir de~0) \\
+  \bottomrule
+\end{tabularx}
+\end{center}
+Il n'y a ni adresse (aucun code machine, adresses fixées par l'ASIC), ni
+forme des \texttt{DATA} (toujours un chiffre hexadécimal par point), ni
+tampons de fond. Avec \texttt{exemple=non} et \texttt{frames=1-1}, la
+table de la fusée devient \texttt{DATA 9,4,1,1} : 4~sprites de l'ASIC,
+une frame.
+
+\subsection{Le manifeste}
+\label{sec:basic-cpcplus-manifeste}
+
+La partie \enquote{Contenu} du manifeste de la fusée (sortie réelle) :
+\begin{lstlisting}
+fusee.bas : Locomotive BASIC 1.1 du CPC Plus (cartouche système), sans code machine ; 8 sprite(s) de l'ASIC sur 16, registre d'agrandissement &09 ; s=sprite:f=frame:x=..:y=..:GOSUB 60 affiche (x en pixels du mode 2, y = ligne), s=..:GOSUB 90 cache ; 4706 caractères (au plus 13968).
+mémoire : MEMORY &3FFF garde programme, variables et chaînes sous &4000 ; OUT &7F00,&B8 (RMR2) connecte les registres de l'ASIC en &4000-&7FFF, OUT &7F00,&A0 les retire (les sous-programmes ne les connectent que le temps de leurs POKE).
+sprite 0 : « fusee », 32×32 pixels, 2 frame(s), sprites 0 à 7 de l'ASIC (4/4 par frame)
+fusee.dsk : disquette au format DATA contenant SPRITES.BAS (ASCII) ; RUN"SPRITES depuis le BASIC de la cartouche système (cpcec -m3 le lance seul).
+exemple à partir de la ligne 240 : MODE 1, fond noir, frames du premier sprite enchaînées, déplacement de gauche à droite et retour.
+\end{lstlisting}
 
 \section{ZX Spectrum : \id{zx-basic} et \id{zx-boriel}}
 \label{sec:basic-zx}
@@ -8779,6 +9157,31 @@ Rien n'a été essayé sur un CPC réel.
 \end{verif}
 
 \begin{verif}
+\id{cpcplus-basic} est \textbf{validé par émulateur} (4 décembre 2026,
+cpcec 20241224 en \texttt{-m3}, cartouche système \fichier{cpcplus.rom},
+disquette lue par AMSDOS). La commande
+\lstinline{cargo run -p sprite-verify -- cpcplus-basic} exporte sans
+exemple six projets de test et ajoute au programme une ligne~30000 :
+\texttt{MODE 1:BORDER 0:INK 0,0}, un octet témoin \texttt{\&A5} écrit en
+mémoire vive en \texttt{\&4000}, les appels \texttt{s=0:f=\ldots:x=\ldots
+:y=\ldots:GOSUB}, puis la relecture de l'octet témoin (page bien
+retirée). La disquette est lancée seule par cpcec, sans fenêtre, et
+l'\textbf{écran entier} (640×200) est comparé au modèle calculé depuis le
+projet : \textbf{0 pixel différent dans les six cas}, à savoir un sprite
+simple agrandi deux fois (\id{hw-sprite-x2}), un méta-sprite de 32×32
+points (\id{hw-composite-x1}, 4~tuiles), un méta-sprite de 48×32 points
+agrandi quatre fois avec la tuile (2,~1) omise (\id{hw-composite-x4},
+5~tuiles), un méta-sprite de 64×64 points qui occupe les 16 sprites de
+l'ASIC, une animation de deux frames montrée en deux endroits (frame~0
+puis frame~1 au même endroit, puis frame~1 déplacée : la frame~0 ne doit
+plus apparaître), et le programme d'exemple tel qu'il est livré (sprite
+retrouvé par son premier point non noir). L'octet témoin a été relu
+intact dans les cinq cas qui l'emploient (l'exemple livré n'en a pas) ;
+un octet altéré aurait affiché un message, donc des écarts. Rien n'a été essayé sur un CPC Plus réel, ni
+sur une GX4000 (qui n'a pas de BASIC).
+\end{verif}
+
+\begin{verif}
 \id{zx-basic} et \id{zx-boriel} sont \textbf{validés par émulateur}
 (28 novembre 2026, ZXSEC 20241224 \cite{zxsec}, ROM 48K de Sinclair). Les
 commandes \lstinline{cargo run -p sprite-verify -- zx-basic} et
@@ -10470,6 +10873,54 @@ erreur : export non pris en charge : option « adresse » inconnue de « ep-basi
     hexadécimales est lent (71 à 81~secondes pour 824~octets) ;
     \lstinline{--opt data=decimal} le divise par trois environ, au prix
     d'un texte plus long (section~\ref{sec:basic-ep-options}).
+\end{description}
+
+\paragraph{Spécifique au CPC Plus.}
+\label{sec:basic-cpcplus-depannage}
+\begin{description}
+  \item[\enquote{Erreur dans la ligne DATA 330}] La somme de contrôle de
+    la ligne indiquée (ici la ligne~330 de la
+    section~\ref{sec:basic-cpcplus-programme}) ne correspond pas : la page
+    des registres est retirée et le programme s'arrête. Corrigez la ligne
+    d'après le \fichier{.bas} exporté, puis \texttt{RUN}.
+  \item[Le programme se déroule sans afficher de sprite] Il tourne
+    peut-être sur un CPC d'origine (464, 664, 6128) : sans ASIC, le
+    déverrouillage n'a pas d'effet, les \texttt{POKE} vont dans la mémoire
+    vive et rien ne s'affiche, sans message d'erreur (cas non essayé). Il faut un 464~Plus ou un 6128~Plus (dans
+    cpcec : \texttt{-m3} et \fichier{cpcplus.rom}).
+  \item[Rien ne s'affiche pendant longtemps] Le chargement est lent
+    (256~\texttt{POKE} par sprite de l'ASIC ; près d'une minute pour
+    16, section~\ref{sec:basic-cpcplus-pas}) : attendez que le
+    \texttt{MODE 1} de l'exemple efface l'écran.
+  \item[Le programme se comporte mal après un \texttt{ESC}] Une
+    interruption pendant un sous-programme peut laisser la page des
+    registres connectée, la mémoire vive de \texttt{\&4000} étant alors
+    cachée. Tapez \texttt{OUT \&7F00,\&A0}, puis relancez.
+  \item[\enquote{20 sprites de l'ASIC nécessaires}] Sortie réelle, pour
+    une fusée de cinq frames de 4~tuiles :
+\begin{lstlisting}
+erreur : export non pris en charge : 20 sprites de l'ASIC nécessaires (toutes les frames de tous les sprites, une par tuile) : l'ASIC en a 16 ; réduire les frames (--opt frames=a-b) ou les sprites exportés
+\end{lstlisting}
+    Avec \lstinline{--opt frames=0-3}, l'export passe (16~sprites de
+    l'ASIC). Ou exportez moins de sprites (\lstinline{--sprite}), ou
+    omettez des tuiles vides (section~\ref{sec:meta-sprites}).
+  \item[\enquote{couleurs différentes ; les 16 sprites de l'ASIC
+    partagent une seule palette}] Deux sprites exportés ensemble ont des
+    encres 1 à~15 différentes. Donnez-leur la même palette, ou exportez-les
+    séparément.
+  \item[\enquote{programme de N caractères : au-delà de 13968}] Garde-fou
+    de la mémoire sous \texttt{\&4000} (section~\ref{sec:basic-cpcplus-limite}) ;
+    avec au plus 16 sprites de l'ASIC, il n'a pas été atteint dans les
+    essais.
+  \item[\enquote{option « adresse » inconnue de « cpcplus-basic »}] C'est
+    normal (sortie réelle : \enquote{options : ligne, pas, exemple,
+    frames}) : il n'y a ni adresse, ni forme des \texttt{DATA}, ni tampons
+    de fond.
+  \item[\id{cpcplus-basic} n'est pas proposé] Le projet n'est pas un
+    projet \id{cpc-plus} en mode de sprites de l'ASIC
+    (\id{hw-sprite-*} ou \id{hw-composite-*}) ; les modes logiciels du
+    CPC Plus (\id{sw-mode0} à \id{sw-mode2}) n'ont pas d'export BASIC
+    (\id{cpc-basic} ne vise que le profil \id{cpc}).
 \end{description}
 
 \paragraph{Spécifique au Picocomputer 6502.}

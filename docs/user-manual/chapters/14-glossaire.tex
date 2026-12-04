@@ -93,7 +93,10 @@
     chacune parmi 4096 couleurs (registres distincts,
     figure~\ref{fig:cpcplus-encres}). Ses registres ne sont accessibles
     qu'après une séquence de déverrouillage et leur connexion en
-    \texttt{\&4000}--\texttt{\&7FFF} (\emph{RMR2}).
+    \texttt{\&4000}--\texttt{\&7FFF} (\emph{RMR2}). Le
+    \textbf{déverrouillage} consiste à envoyer 17~octets précis au port
+    \texttt{\&BC00} du CRTC ; le BASIC peut le faire par \texttt{OUT}
+    (section~\ref{sec:basic-cpcplus}).
   \item[Atlas, planche PNG] image unique regroupant toutes les frames, une
     ligne par animation, accompagnée de métadonnées TXT et JSON
     (section~\ref{sec:atlas}).
@@ -634,7 +637,9 @@
     Le bloc des exports BASIC du SAM y projette la page de l'écran pendant
     le dessin (figure~\ref{fig:basic-sam}).
   \item[Locomotive BASIC] BASIC en ROM de l'Amstrad CPC, langage des programmes produits par
-    \id{cpc-basic} et \id{cpc-basic-ext} (chapitre~\ref{chap:basic}).
+    \id{cpc-basic} et \id{cpc-basic-ext} (chapitre~\ref{chap:basic}). Sur
+    CPC Plus, la version~1.1 est dans la cartouche système ; c'est le
+    langage de \id{cpcplus-basic} (section~\ref{sec:basic-cpcplus}).
   \item[LOCT] bit~9 de \texttt{BPLCON3} sur Amiga AGA : à~0, une écriture
     dans un registre de couleur fixe les 4 bits forts de chaque composante ;
     à~1, les 4 bits faibles.
@@ -686,7 +691,10 @@
   \item[MEMORY] instruction du Locomotive BASIC qui fixe \texttt{HIMEM} :
     \texttt{MEMORY \&A2FF} réserve au langage machine la mémoire à partir
     de \texttt{\&A300}. Les programmes BASIC exportés l'exécutent avant de
-    charger leur bloc (section~\ref{sec:basic-cpc-programme}).
+    charger leur bloc (section~\ref{sec:basic-cpc-programme}). Sur CPC
+    Plus, \id{cpcplus-basic} exécute \texttt{MEMORY \&3FFF} pour garder
+    tout le BASIC sous la page des registres de l'ASIC
+    (figure~\ref{fig:basic-cpcplus}).
   \item[Median cut] méthode de réduction du nombre de couleurs utilisée par
     l'import PNG et la conversion.
   \item[Mémoire auxiliaire] seconde banque de 64~Ko de l'Apple~//e,
@@ -1015,8 +1023,11 @@
   \item[RMR2] sur CPC Plus, registre écrit comme ceux du Gate Array (port
     \texttt{\&7Fxx}) qui, une fois l'ASIC déverrouillé, connecte la page de
     ses registres ; la valeur \texttt{\&B8} les place en
-    \texttt{\&4000}--\texttt{\&7FFF}. Utilisé par les cartouches d'exemple
-    \id{cpcplus-cpr} et \id{cpc-asm}.
+    \texttt{\&4000}--\texttt{\&7FFF}, la valeur \texttt{\&A0} les retire
+    (ROM basse sur la page~0 de la cartouche dans les deux cas). Utilisé par
+    les cartouches d'exemple \id{cpcplus-cpr} et \id{cpc-asm}, et par le
+    programme BASIC de \id{cpcplus-basic} (\texttt{OUT \&7F00,\&B8} et
+    \texttt{OUT \&7F00,\&A0}).
   \item[ROM \fichier{.rp6502}] format de programme du Picocomputer 6502 :
     ligne \texttt{\#!RP6502}, ligne \texttt{\#>} (longueur et CRC-32),
     puis blocs \enquote{adresse longueur CRC} suivis de leurs octets ; les

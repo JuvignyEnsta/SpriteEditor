@@ -302,6 +302,7 @@ gs-shr         Apple IIGS : sprite logiciel masqué en super haute résolution (
 gs-asm         Apple IIGS : routine 65816 d'affichage masqué (ca65) + programme d'exemple validé par émulateur
 cpcplus-asic   CPC Plus : sprites ASIC (256 octets) et palette des sprites  validé par émulateur
 cpcplus-cpr    CPC Plus : cartouche d'exemple (.cpr, sjasmplus) affichant le sprite ASIC 0 validé par émulateur
+cpcplus-basic  CPC Plus : programme Locomotive BASIC 1.1 (sprites de l'ASIC par POKE, sans code machine) validé par émulateur
 amiga-sprite   Amiga OCS : structures de sprites DMA (mots de contrôle + données) validé par émulateur
 amiga-aga-sprite Amiga AGA : structures de sprites 16/32/64 pixels et palette 24 bits validé par émulateur
 code-c         Code C/C++ : données natives + fonction d'accès (en-tête .h) validé par tests (vecteurs)
@@ -335,8 +336,9 @@ code-python    Code Python : données natives + fonction d'accès (module .py) v
 (section~\ref{sec:sauv-to9}).
 
 Le CPC Plus a deux familles de modes, qui n'ont pas les mêmes exporteurs :
-\id{cpcplus-asic} et \id{cpcplus-cpr} pour les sprites matériels
-(\id{hw-sprite-x1/x2/x4}), \id{cpc-linear} et \id{cpc-asm}, partagés avec le
+\id{cpcplus-asic}, \id{cpcplus-cpr} et \id{cpcplus-basic} pour les
+sprites matériels (\id{hw-sprite-x1/x2/x4} et méta-sprites
+\id{hw-composite-x1/x2/x4}), \id{cpc-linear} et \id{cpc-asm}, partagés avec le
 CPC, pour les modes logiciels (section~\ref{sec:sauv-cpcplus}). Sortie
 réelle pour un projet en mode~0 :
 \begin{lstlisting}
@@ -353,7 +355,9 @@ code-python    Code Python : données natives + fonction d'accès (module .py) v
 Les deux exporteurs de programmes BASIC du CPC, \id{cpc-basic} et
 \id{cpc-basic-ext} (chapitre~\ref{chap:basic}), ne figurent pas dans
 cette liste : ils ne sont proposés que pour l'Amstrad CPC (\id{cpc},
-modes 0, 1 et~2), pas encore pour le CPC Plus. Ceux du Spectrum,
+modes 0, 1 et~2), pas pour les modes logiciels du CPC Plus ; ses sprites
+de l'ASIC ont leur propre programme BASIC, \id{cpcplus-basic}
+(section~\ref{sec:basic-cpcplus}). Ceux du Spectrum,
 \id{zx-basic} et \id{zx-boriel}, ne sont proposés que pour les projets
 \id{zx-spectrum}. Le MSX en a deux : \id{msx-basic-sprites} pour ses
 sprites matériels (\id{msx1/hw-sprite}, et \id{hw-sprite-m2} du MSX2, du
@@ -383,7 +387,9 @@ PIXEL et LPIXEL (\id{sw-pixel2} à \id{sw-pixel256}, \id{sw-lpixel2} à
 (section~\ref{sec:basic-ep}). Le Picocomputer 6502 en a un,
 \id{rp6502-basic}, pour ses neuf modes (section~\ref{sec:basic-rp6502}),
 à côté de ses deux exporteurs natifs, \id{rp6502-xram} et
-\id{rp6502-asm} (section~\ref{sec:sauv-rp6502}).
+\id{rp6502-asm} (section~\ref{sec:sauv-rp6502}). Le CPC Plus en a un
+pour ses six modes de sprites de l'ASIC, \id{cpcplus-basic}
+(section~\ref{sec:basic-cpcplus}).
 
 \paragraph{Options des exporteurs.} Certains exporteurs acceptent des
 options, données à \lstinline{sprite-cli export} par
@@ -411,7 +417,9 @@ section~\ref{sec:basic-thomson-options}), \id{dai-basic} (mêmes options ;
 section~\ref{sec:basic-dai-options}), \id{ep-basic} (mêmes options ;
 section~\ref{sec:basic-ep-options}), \id{rp6502-basic} (\id{ligne},
 \id{pas}, \id{exemple}, \id{data} seulement ;
-section~\ref{sec:basic-rp6502-options}). L'option \id{fonds}, nombre de
+section~\ref{sec:basic-rp6502-options}), \id{cpcplus-basic} (\id{ligne},
+\id{pas}, \id{exemple}, \id{frames} ;
+section~\ref{sec:basic-cpcplus-options}). L'option \id{fonds}, nombre de
 tampons de fond des sprites logiciels, est décrite à la
 section~\ref{sec:basic-fond}. Sortie réelle
 pour la balle de la section~\ref{sec:basic-cpc-pas}, importée en mode~1

@@ -385,6 +385,7 @@ static EXPORTERS: &[&dyn Exporter] = &[
     &GsAsm,
     &CpcPlusAsic,
     &CpcPlusCpr,
+    &CpcPlusBasic,
     &AmigaSprites,
     &AmigaAgaSprites,
     &crate::codegen::CODE_C,
@@ -1817,6 +1818,246 @@ fn cpcplus_tiles_cpr(ctx: &ExportContext<'_>, mag: u8) -> Result<ExportOutput, F
             positions.len(),
             positions.len().saturating_sub(1)
         )],
+        records: Vec::new(),
+    })
+}
+
+/// CPC Plus, Locomotive BASIC 1.1 : sprites de l'ASIC remplis par `POKE`
+/// (ADR-062, [`crate::basic::cpcplus`]).
+pub struct CpcPlusBasic;
+
+impl Exporter for CpcPlusBasic {
+    fn is_basic_program(&self) -> bool {
+        true
+    }
+    fn id(&self) -> &'static str {
+        "cpcplus-basic"
+    }
+    fn name(&self) -> &'static str {
+        t(
+            "CPC Plus : programme Locomotive BASIC 1.1 (sprites de l'ASIC par POKE, sans code machine)",
+        )
+    }
+    fn status(&self) -> ExportStatus {
+        ExportStatus::EmulatorVerified
+    }
+    fn description(&self) -> &'static str {
+        t(
+            "Programme BASIC texte (.bas, CR LF) et disquette .dsk, à lancer depuis le BASIC 1.1 de la cartouche \
+         système : MEMORY &3FFF (programme, variables et chaînes sous &4000), déverrouillage de l'ASIC (17 OUT \
+         &BC00 lus en DATA), page des registres connectée par OUT &7F00,&B8 et retirée par OUT &7F00,&A0, \
+         palette des sprites en &6422, motifs en &4000 + &100·n (un chiffre hexadécimal par pixel, somme de \
+         contrôle par ligne). Toutes les frames de tous les sprites sont chargées dans les 16 sprites de l'ASIC \
+         (une par tuile pour un méta-sprite) : s=sprite:f=frame:x=..:y=..:GOSUB affiche (positions &6000 + 8n, \
+         agrandissement &6004 + 8n), GOSUB cache. Exemple : frames enchaînées et déplacement. Vérifié dans \
+         cpcec -m3 avec la cartouche système (sprite-verify cpcplus-basic).",
+        )
+    }
+    fn supports(&self, machine: &str, mode: &str) -> bool {
+        machine == "cpc-plus"
+            && sprite_hardware::profiles::cpcplus::magnification_register(mode).is_some()
+    }
+    fn options(&self) -> &'static [ExportOption] {
+        CPCPLUS_BASIC_OPTIONS
+    }
+    fn export(&self, ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatError> {
+        cpcplus_basic_export(ctx)
+    }
+}
+
+/// Options de l'export BASIC du CPC Plus (ni adresse ni tampons de fond :
+/// pas de code machine, sprites matériels).
+const CPCPLUS_BASIC_OPTIONS: &[ExportOption] = &[
+    ExportOption {
+        name: "ligne",
+        description: ts!("premier numéro de ligne"),
+        default: "10",
+    },
+    ExportOption {
+        name: "pas",
+        description: ts!("pas de numérotation"),
+        default: "10",
+    },
+    ExportOption {
+        name: "exemple",
+        description: ts!("ajouter le programme d'exemple (oui/non)"),
+        default: ts!("oui"),
+    },
+    ExportOption {
+        name: "frames",
+        description: ts!("frames exportées de chaque sprite, « a-b » (numéros à partir de 0)"),
+        default: ts!("toutes"),
+    },
+];
+
+/// Programme Locomotive BASIC des sprites de l'ASIC et disquette `.dsk`.
+///
+/// Chaque frame retenue de chaque sprite devient une tuile (mode simple) ou
+/// ses tuiles 16×16 (méta-sprite, `decompose`), dans l'ordre des sprites de
+/// l'ASIC ; les décalages des tuiles sont ceux de `cpcplus-asic` (X en
+/// pixels du mode 2, Y en lignes). La palette est commune aux 16 sprites :
+/// les sprites exportés doivent avoir les mêmes couleurs.
+fn cpcplus_basic_export(ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatError> {
+    use crate::basic::cpcplus::{Example, Object, Params, Tile, program};
+    let mag = sprite_hardware::profiles::cpcplus::magnification_register(ctx.mode.id)
+        .ok_or_else(|| FormatError::Unsupported(ctx.mode.id.into()))?;
+    let xm = sprite_hardware::profiles::cpcplus::x_magnification(ctx.mode.id).unwrap_or(1);
+    let composite = sprite_hardware::profiles::cpcplus::is_composite_mode(ctx.mode.id);
+    let range = frame_range(ctx.options)?;
+    let first = ctx
+        .sprites
+        .first()
+        .map(|r| ctx.project.sprite(*r))
+        .transpose()?
+        .ok_or_else(|| FormatError::Unsupported(tr!("aucun sprite")))?;
+    let palette_codes = ColorContext::for_sprite(ctx.mode, ctx.project, first).codes;
+    let mut objects = Vec::new();
+    let mut manifest = Vec::new();
+    let mut next = 0usize;
+    for (n, &sref) in ctx.sprites.iter().enumerate() {
+        let sprite = ctx.project.sprite(sref)?;
+        let codes = ColorContext::for_sprite(ctx.mode, ctx.project, sprite).codes;
+        if codes
+            .iter()
+            .skip(1)
+            .take(15)
+            .ne(palette_codes.iter().skip(1).take(15))
+        {
+            return Err(FormatError::Unsupported(tr!(
+                "sprites « {} » et « {} » : couleurs différentes ; les 16 sprites de l'ASIC partagent une seule palette",
+                first.name,
+                sprite.name
+            )));
+        }
+        let frames: Vec<_> = scoped_frames(ctx.project, &[sref])
+            .into_iter()
+            .enumerate()
+            .filter(|(i, _)| range.is_none_or(|(a, b)| (a..=b).contains(i)))
+            .map(|(_, f)| f)
+            .collect();
+        if frames.is_empty() {
+            return Err(FormatError::Unsupported(tr!(
+                "sprite « {} » : aucune frame dans l'intervalle demandé",
+                sprite.name
+            )));
+        }
+        let mut object = Object { frames: Vec::new() };
+        for f in &frames {
+            let tiles = if composite {
+                decompose_scoped(ctx, f)?
+                    .iter()
+                    .map(|l| {
+                        Ok(Tile {
+                            pixels: cpcplus::encode_sprite(&l.frame)?,
+                            dx: (l.offset.x.max(0) as u32 * xm) as u16,
+                            dy: l.offset.y.max(0) as u16,
+                        })
+                    })
+                    .collect::<Result<Vec<_>, FormatError>>()?
+            } else {
+                vec![Tile {
+                    pixels: cpcplus::encode_sprite(f.frame)?,
+                    dx: 0,
+                    dy: 0,
+                }]
+            };
+            object.frames.push(tiles);
+        }
+        let used: usize = object.frames.iter().map(Vec::len).sum();
+        manifest.push(tr!(
+            "sprite {n} : « {} », {}×{} pixels, {} frame(s), sprites {next} à {} de l'ASIC ({} par frame)",
+            sprite.name,
+            sprite.size.width,
+            sprite.size.height,
+            object.frames.len(),
+            next + used.saturating_sub(1),
+            object
+                .frames
+                .iter()
+                .map(|f| f.len().to_string())
+                .collect::<Vec<_>>()
+                .join("/")
+        ));
+        next += used;
+        objects.push(object);
+    }
+    let example = if ctx.options.flag("exemple", true)? {
+        let tiles = objects[0].frames.iter().flatten();
+        let width = tiles
+            .clone()
+            .map(|t| u32::from(t.dx) + 16 * xm)
+            .max()
+            .unwrap_or(16 * xm);
+        let height = tiles.map(|t| u32::from(t.dy) + 16).max().unwrap_or(16);
+        Some(Example {
+            width,
+            height,
+            fps: first.animations.first().map_or(8.0, |a| a.fps),
+            x_mag: xm,
+        })
+    } else {
+        None
+    };
+    let (start, step) = crate::basic::numbering(ctx.options, 65000)?;
+    let title = format!(
+        "{} - CPC Plus {}",
+        crate::basic::ascii_text(&ctx.project.name),
+        ctx.mode.id
+    );
+    let palette = cpcplus::encode_palette(&palette_codes);
+    let g = program(&Params {
+        objects: &objects,
+        palette: &palette,
+        magnification: mag,
+        start,
+        step,
+        example,
+        title: &title,
+    })?;
+    let ascii = crate::native::cpc_dsk::basic_ascii(&g.text);
+    let dsk = crate::native::cpc_dsk::build(&[crate::native::cpc_dsk::DskFile {
+        name: "SPRITES.BAS",
+        bytes: &ascii,
+    }])?;
+    let bas_name = format!("{}.bas", ctx.base);
+    manifest.insert(
+        0,
+        tr!(
+            "{bas_name} : Locomotive BASIC 1.1 du CPC Plus (cartouche système), sans code machine ; {} sprite(s) de l'ASIC sur 16, registre d'agrandissement &{mag:02X} ; s=sprite:f=frame:x=..:y=..:GOSUB {} affiche (x en pixels du mode 2, y = ligne), s=..:GOSUB {} cache ; {} caractères (au plus {}).",
+            g.sprites,
+            g.show_line,
+            g.hide_line,
+            g.text.len(),
+            crate::basic::cpcplus::MAX_PROGRAM_LEN
+        ),
+    );
+    manifest.insert(
+        1,
+        tr!(
+            "mémoire : MEMORY &3FFF garde programme, variables et chaînes sous &4000 ; OUT &7F00,&B8 (RMR2) connecte les registres de l'ASIC en &4000-&7FFF, OUT &7F00,&A0 les retire (les sous-programmes ne les connectent que le temps de leurs POKE)."
+        ),
+    );
+    manifest.push(tr!(
+        "{}.dsk : disquette au format DATA contenant SPRITES.BAS (ASCII) ; RUN\"SPRITES depuis le BASIC de la cartouche système (cpcec -m3 le lance seul).",
+        ctx.base
+    ));
+    if let Some(l) = g.example_line {
+        manifest.push(tr!(
+            "exemple à partir de la ligne {l} : MODE 1, fond noir, frames du premier sprite enchaînées, déplacement de gauche à droite et retour."
+        ));
+    }
+    Ok(ExportOutput {
+        files: vec![
+            OutputFile {
+                name: bas_name,
+                bytes: ascii[..ascii.len() - 1].to_vec(),
+            },
+            OutputFile {
+                name: format!("{}.dsk", ctx.base),
+                bytes: dsk,
+            },
+        ],
+        manifest,
         records: Vec::new(),
     })
 }
@@ -11698,6 +11939,83 @@ mod tests {
                 "{id}"
             );
         }
+    }
+
+    /// `cpcplus-basic` (ADR-062) : les `DATA` redonnent octet pour octet le
+    /// `.asp` et le `.pal` de `cpcplus-asic` ; en-tête, nombre de tuiles par
+    /// frame, décalages ; disquette ; limites (16 sprites de l'ASIC, palette
+    /// commune, option frames).
+    #[test]
+    fn cpcplus_basic_exports() {
+        let p = meta_project("cpc-plus", "hw-composite-x2", false);
+        let files = run_export(&p, "cpcplus-basic", &ExportScope::Project).unwrap();
+        let bas = files.iter().find(|f| f.name == "Demo.bas").unwrap();
+        let text = String::from_utf8_lossy(&bas.bytes).replace("\r\n", "\n");
+        assert!(bas.bytes.ends_with(b"\r\n") && !bas.bytes.contains(&0x1A));
+        let asic = run_export(&p, "cpcplus-asic", &ExportScope::Project).unwrap();
+        let asp = &asic.iter().find(|f| f.name == "Demo.asp").unwrap().bytes;
+        let pal = &asic.iter().find(|f| f.name == "Demo.pal").unwrap().bytes;
+        // Chaînes des DATA : palette (60 chiffres) puis 4 lignes de 64
+        // pixels par sprite de l'ASIC.
+        let strings: Vec<&str> = text
+            .lines()
+            .filter_map(|l| l.split_once(" DATA \"").map(|(_, d)| d))
+            .map(|d| d.split('"').next().unwrap())
+            .collect();
+        let pal_hex: String = pal.iter().map(|b| format!("{b:02X}")).collect();
+        assert_eq!(strings[0], pal_hex);
+        let pixels: Vec<u8> = strings[1..]
+            .iter()
+            .flat_map(|s| s.chars().map(|c| c.to_digit(16).unwrap() as u8))
+            .collect();
+        assert_eq!(&pixels, asp);
+        // 2 frames × 4 tuiles = 8 sprites ; ×2 : colonne = 32 pixels du mode 2.
+        assert!(text.contains(" DATA 9,8,1,2\n"), "{text}");
+        assert!(text.contains(" DATA 2,4,4\n"), "{text}");
+        assert!(text.contains(" DATA 0,0,32,0,0,16,32,16,0,0,32,0,0,16,32,16\n"));
+        assert!(text.contains("MEMORY &3FFF"));
+        let dsk = &files.iter().find(|f| f.name == "Demo.dsk").unwrap().bytes;
+        let head = &bas.bytes[..64];
+        assert!(dsk.windows(head.len()).any(|w| w == head));
+        // Tuile omise : 3 tuiles par frame.
+        let p3 = meta_project("cpc-plus", "hw-composite-x2", true);
+        let files = run_export(&p3, "cpcplus-basic", &ExportScope::Project).unwrap();
+        let text = String::from_utf8_lossy(&files[0].bytes).into_owned();
+        assert!(text.contains(" DATA 2,3,3\r\n"), "{text}");
+        assert!(text.contains(" DATA 0,0,32,0,0,16,0,0,32,0,0,16\r\n"));
+        // frames=1-1 : 4 sprites ; sans exemple, pas de MODE.
+        let o = ExportOptions::parse(["frames=1-1", "exemple=non"]).unwrap();
+        let files = run_export_with(&p, "cpcplus-basic", &ExportScope::Project, &o).unwrap();
+        let text = String::from_utf8_lossy(&files[0].bytes).into_owned();
+        assert!(text.contains(" DATA 9,4,1,1\r\n") && !text.contains("MODE 1"));
+        // Sprite simple (2 frames) : une tuile par frame, décalage nul.
+        let mut s = project("cpc-plus", "hw-sprite-x4");
+        let files = run_export(&s, "cpcplus-basic", &ExportScope::Project).unwrap();
+        let text = String::from_utf8_lossy(&files[0].bytes).into_owned();
+        assert!(text.contains(" DATA 13,2,1,2\r\n") && text.contains(" DATA 2,1,1\r\n"));
+        assert!(text.contains("d=8\r\n"), "{text}");
+        // 17 frames : plus de 16 sprites de l'ASIC.
+        for _ in 0..15 {
+            s.sheets[0].sprites[0].animations[0]
+                .duplicate_frame(0)
+                .unwrap();
+        }
+        let err = run_export(&s, "cpcplus-basic", &ExportScope::Project)
+            .unwrap_err()
+            .to_string();
+        assert!(err.contains("17") && err.contains("16"), "{err}");
+        let o = ExportOptions::parse(["frames=0-15"]).unwrap();
+        assert!(run_export_with(&s, "cpcplus-basic", &ExportScope::Project, &o).is_ok());
+        // Deux sprites aux couleurs différentes : une seule palette.
+        let mut two = project("cpc-plus", "hw-sprite-x1");
+        let mut other = two.sheets[0].sprites[0].clone();
+        other.name = "autre".into();
+        other.own_colors.insert(1, HwColor(0x123));
+        two.sheets[0].sprites.push(other);
+        let err = run_export(&two, "cpcplus-basic", &ExportScope::Project)
+            .unwrap_err()
+            .to_string();
+        assert!(err.contains("une seule palette"), "{err}");
     }
 
     #[test]

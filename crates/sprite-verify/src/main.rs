@@ -73,7 +73,8 @@
 //! - `thomson` : `thomson-linear`/`thomson-asm`, dcmoto sous wine ;
 //! - `vga` : `vga-linear`/`vga-asm`, DOSBox (mode 13h) ;
 //! - exports BASIC (programme exporté complété de lignes de vérification) :
-//!   `cpc-basic` (cpcec, disquette `.dsk`), `zx-basic` et `zx-boriel` (ZXSEC,
+//!   `cpc-basic` (cpcec, disquette `.dsk`), `cpcplus-basic` (cpcec `-m3`,
+//!   cartouche système, sprites de l'ASIC par `POKE`), `zx-basic` et `zx-boriel` (ZXSEC,
 //!   cassette `.tap`), `msx-basic` et `msx-basic-bitmap` (msxec avec les ROM
 //!   de Microsoft, openMSX turbo R ; disquette `.dsk`), `c64-basic` (VICE,
 //!   `.prg`), `ql-basic` (sQLux, répertoire `MDV1`), `a2-basic` (MAME,
@@ -110,6 +111,7 @@ mod capture;
 mod cpc;
 mod cpc_basic;
 mod cpcplus;
+mod cpcplus_basic;
 mod cpcplus_composite;
 mod dai;
 mod dai_basic;
@@ -281,6 +283,13 @@ fn main() -> ExitCode {
     if what == "a2-basic" || what == "all" {
         results.push(a2_basic::run().unwrap_or_else(|e| Outcome {
             name: "a2-basic",
+            ok: false,
+            details: vec![e],
+        }));
+    }
+    if what == "cpcplus-basic" || what == "all" {
+        results.push(cpcplus_basic::run().unwrap_or_else(|e| Outcome {
+            name: "cpcplus-basic",
             ok: false,
             details: vec![e],
         }));
@@ -533,7 +542,7 @@ fn main() -> ExitCode {
     capture::shutdown();
     if results.is_empty() {
         eprintln!(
-            "usage : sprite-verify [spectrum|zx-basic|zx-boriel|c64|c64-composite|c64-basic|c64-basic-composite|cpc|cpc-basic|cpcplus|cpcplus-composite|msx1|msx1-composite|msx-basic|msx-basic-bitmap|msx-basic-composite|msx2|msx2-or|msx2-composite|msx2-sw|msx2plus|turbor|sam|sam-basic|amiga|amiga-composite|aga|amiga-sw|apple2|a2-basic|apple2gs|archimedes|dai|dai-basic|enterprise|ep-basic|rp6502|rp6502-basic|rp6502-composite|atari|next|next-composite|oric|oric-basic|ql|ql-basic|thomson|thomson-basic|vga|all]"
+            "usage : sprite-verify [spectrum|zx-basic|zx-boriel|c64|c64-composite|c64-basic|c64-basic-composite|cpc|cpc-basic|cpcplus|cpcplus-composite|cpcplus-basic|msx1|msx1-composite|msx-basic|msx-basic-bitmap|msx-basic-composite|msx2|msx2-or|msx2-composite|msx2-sw|msx2plus|turbor|sam|sam-basic|amiga|amiga-composite|aga|amiga-sw|apple2|a2-basic|apple2gs|archimedes|dai|dai-basic|enterprise|ep-basic|rp6502|rp6502-basic|rp6502-composite|atari|next|next-composite|oric|oric-basic|ql|ql-basic|thomson|thomson-basic|vga|all]"
         );
         return ExitCode::from(2);
     }

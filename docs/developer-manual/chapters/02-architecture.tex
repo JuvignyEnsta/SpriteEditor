@@ -170,8 +170,10 @@ Trois niveaux strictement séparés (\fichier{crates/sprite-formats/src/lib.rs})
     la position, \code{basic::apple2} pour l'Applesoft de l'Apple //e,
     familles~A et~B, bloc 6502 à adresse fixe \hex{\$6000}, puis
     \code{basic::oric}, \code{basic::sam}, \code{basic::thomson},
-    \code{basic::dai}, \code{basic::enterprise} et \code{basic::rp6502},
-    ce dernier pour le Microsoft BASIC du Picocomputer 6502, famille~D, sans code
+    \code{basic::dai}, \code{basic::enterprise}, \code{basic::rp6502},
+    pour le Microsoft BASIC du Picocomputer 6502, famille~D, sans code
+    machine, et \code{basic::cpcplus}, pour le Locomotive BASIC~1.1 du CPC
+    Plus, famille~D, registres de l'ASIC par \code{POKE}, sans code
     machine),
     \code{native::cpc\_dsk}
     (disquette \code{.dsk} du CPC au format DATA), \code{native::zx\_tap}
@@ -332,7 +334,10 @@ l'Apple //e, saisis touche par touche dans MAME par son clavier naturel,
 section~\ref{sec:basic-a2-verif}), et \fichier{rp6502} et
 \fichier{rp6502\_basic} (cibles \code{rp6502} et \code{rp6502-basic},
 29~novembre 2026 : ROM \code{.rp6502} et programme Microsoft BASIC du
-Picocomputer 6502 dans RP6502-EMU, section~\ref{sec:verif-rp6502}) ;
+Picocomputer 6502 dans RP6502-EMU, section~\ref{sec:verif-rp6502}), et
+\fichier{cpcplus\_basic} (cible \code{cpcplus-basic}, 4~décembre 2026 :
+programme Locomotive BASIC~1.1 du CPC Plus dans cpcec avec la cartouche
+système, section~\ref{sec:basic-cpcplus-verif}) ;
 le Falcon est une cible de \fichier{atari}) qui exécute
 des exports natifs dans seize émulateurs : Fuse,
 VICE, cpcec, ZXSEC (depuis le 28~novembre 2026), msxec, openMSX, SimCoupe, FS-UAE (A500 et A1200), Hatari,

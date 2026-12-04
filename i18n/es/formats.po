@@ -4697,3 +4697,60 @@ msgstr "sprite «{}» ({}×{}): {} columna(s) = {} canales DMA; estructuras de {
 
 msgid "  colonne {r} → sprites 2(n+{r}) et 2(n+{r})+1 (ATTACH) : {} ; HSTART = ${:03X} (+{dx}), VSTART = ${:02X}"
 msgstr "  columna {r} → sprites 2(n+{r}) y 2(n+{r})+1 (ATTACH): {}; HSTART = ${:03X} (+{dx}), VSTART = ${:02X}"
+
+msgid "frame sans tuile : rien à afficher"
+msgstr "frame sin ninguna tesela: nada que mostrar"
+
+msgid "{sprites} sprites de l'ASIC nécessaires (toutes les frames de tous les sprites, une par tuile) : l'ASIC en a 16 ; réduire les frames (--opt frames=a-b) ou les sprites exportés"
+msgstr "{sprites} sprites del ASIC necesarios (todos los frames de todos los sprites, uno por tesela): el ASIC tiene 16; reducir los frames (--opt frames=a-b) o los sprites exportados"
+
+msgid "palette des sprites de {} octets (30 attendus)"
+msgstr "paleta de sprites de {} bytes (se esperaban 30)"
+
+msgid "programme de {len} caractères : au-delà de {MAX_PROGRAM_LEN}, le BASIC et ses variables pourraient dépasser &3FFF, où la page des registres de l'ASIC masque la RAM ; réduire les frames ou les sprites exportés"
+msgstr "programa de {len} caracteres: por encima de {MAX_PROGRAM_LEN}, el BASIC y sus variables podrían pasar de &3FFF, donde la página de registros del ASIC oculta la RAM; reducir los frames o los sprites exportados"
+
+msgid "' Editeur de sprites retro : {sprites} sprite(s) de l'ASIC sur 16 ; a lancer depuis le BASIC 1.1 de la cartouche systeme du CPC Plus"
+msgstr "' Editor de sprites retro: {sprites} sprite(s) del ASIC de 16; ejecutar desde el BASIC 1.1 del cartucho de sistema del CPC Plus"
+
+msgid "' Afficher : s=sprite:f=frame:x=..:y=..:GOSUB {} (x en pixels du mode 2, y = ligne) ; cacher : s=..:GOSUB {}"
+msgstr "' Mostrar: s=sprite:f=frame:x=..:y=..:GOSUB {} (x en pixeles del modo 2, y = linea); ocultar: s=..:GOSUB {}"
+
+msgid "' Registres de l'ASIC en &4000-&7FFF : {on} les connecte, {off} les retire ; MEMORY &3FFF garde le BASIC dessous"
+msgstr "' Registros del ASIC en &4000-&7FFF: {on} los conecta, {off} los retira; MEMORY &3FFF mantiene el BASIC debajo"
+
+msgid "sprites de l'ASIC par POKE, sans code machine"
+msgstr "sprites del ASIC por POKE, sin codigo maquina"
+
+msgid "deverrouille l'ASIC (17 octets vers le CRTC)"
+msgstr "desbloquea el ASIC (17 bytes enviados al CRTC)"
+
+msgid "registres connectes, 16 sprites caches"
+msgstr "registros conectados, 16 sprites ocultos"
+
+msgid "registres retires ; sprites caches jusqu'au premier affichage"
+msgstr "registros retirados; sprites ocultos hasta la primera vez que se muestran"
+
+msgid "sprites « {} » et « {} » : couleurs différentes ; les 16 sprites de l'ASIC partagent une seule palette"
+msgstr "sprites «{}» y «{}»: colores distintos; los 16 sprites del ASIC comparten una sola paleta"
+
+msgid "sprite {n} : « {} », {}×{} pixels, {} frame(s), sprites {next} à {} de l'ASIC ({} par frame)"
+msgstr "sprite {n}: «{}», {}×{} píxeles, {} frame(s), sprites {next} a {} del ASIC ({} por frame)"
+
+msgid "{bas_name} : Locomotive BASIC 1.1 du CPC Plus (cartouche système), sans code machine ; {} sprite(s) de l'ASIC sur 16, registre d'agrandissement &{mag:02X} ; s=sprite:f=frame:x=..:y=..:GOSUB {} affiche (x en pixels du mode 2, y = ligne), s=..:GOSUB {} cache ; {} caractères (au plus {})."
+msgstr "{bas_name}: Locomotive BASIC 1.1 del CPC Plus (cartucho de sistema), sin código máquina; {} sprite(s) del ASIC de 16, registro de ampliación &{mag:02X}; s=sprite:f=frame:x=..:y=..:GOSUB {} muestra (x en píxeles del modo 2, y = línea), s=..:GOSUB {} oculta; {} caracteres (como máximo {})."
+
+msgid "mémoire : MEMORY &3FFF garde programme, variables et chaînes sous &4000 ; OUT &7F00,&B8 (RMR2) connecte les registres de l'ASIC en &4000-&7FFF, OUT &7F00,&A0 les retire (les sous-programmes ne les connectent que le temps de leurs POKE)."
+msgstr "memoria: MEMORY &3FFF mantiene programa, variables y cadenas por debajo de &4000; OUT &7F00,&B8 (RMR2) conecta los registros del ASIC en &4000-&7FFF, OUT &7F00,&A0 los retira (las subrutinas solo los conectan el tiempo de sus POKE)."
+
+msgid "{}.dsk : disquette au format DATA contenant SPRITES.BAS (ASCII) ; RUN\"SPRITES depuis le BASIC de la cartouche système (cpcec -m3 le lance seul)."
+msgstr "{}.dsk: disco en formato DATA con SPRITES.BAS (ASCII); RUN\"SPRITES desde el BASIC del cartucho de sistema (cpcec -m3 lo ejecuta solo)."
+
+msgid "exemple à partir de la ligne {l} : MODE 1, fond noir, frames du premier sprite enchaînées, déplacement de gauche à droite et retour."
+msgstr "ejemplo desde la línea {l}: MODE 1, fondo negro, frames del primer sprite encadenados, desplazamiento de izquierda a derecha y vuelta."
+
+msgid "CPC Plus : programme Locomotive BASIC 1.1 (sprites de l'ASIC par POKE, sans code machine)"
+msgstr "CPC Plus: programa Locomotive BASIC 1.1 (sprites del ASIC por POKE, sin código máquina)"
+
+msgid "Programme BASIC texte (.bas, CR LF) et disquette .dsk, à lancer depuis le BASIC 1.1 de la cartouche système : MEMORY &3FFF (programme, variables et chaînes sous &4000), déverrouillage de l'ASIC (17 OUT &BC00 lus en DATA), page des registres connectée par OUT &7F00,&B8 et retirée par OUT &7F00,&A0, palette des sprites en &6422, motifs en &4000 + &100·n (un chiffre hexadécimal par pixel, somme de contrôle par ligne). Toutes les frames de tous les sprites sont chargées dans les 16 sprites de l'ASIC (une par tuile pour un méta-sprite) : s=sprite:f=frame:x=..:y=..:GOSUB affiche (positions &6000 + 8n, agrandissement &6004 + 8n), GOSUB cache. Exemple : frames enchaînées et déplacement. Vérifié dans cpcec -m3 avec la cartouche système (sprite-verify cpcplus-basic)."
+msgstr "Programa BASIC en texto (.bas, CR LF) y disco .dsk, a ejecutar desde el BASIC 1.1 del cartucho de sistema: MEMORY &3FFF (programa, variables y cadenas por debajo de &4000), desbloqueo del ASIC (17 OUT &BC00 leídos de DATA), página de registros conectada con OUT &7F00,&B8 y retirada con OUT &7F00,&A0, paleta de sprites en &6422, patrones en &4000 + &100·n (un dígito hexadecimal por píxel, suma de control por línea). Todos los frames de todos los sprites se cargan en los 16 sprites del ASIC (uno por tesela en un metasprite): s=sprite:f=frame:x=..:y=..:GOSUB muestra (posiciones &6000 + 8n, ampliación &6004 + 8n), GOSUB oculta. Ejemplo: frames encadenados y desplazamiento. Verificado en cpcec -m3 con el cartucho de sistema (sprite-verify cpcplus-basic)."

@@ -20,6 +20,7 @@
 pub mod apple2;
 pub mod c64;
 pub mod cpc;
+pub mod cpcplus;
 pub mod dai;
 pub mod enterprise;
 pub mod msx;

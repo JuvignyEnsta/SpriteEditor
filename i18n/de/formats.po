@@ -4697,3 +4697,60 @@ msgstr "Sprite „{}“ ({}×{}): {} Spalte(n) = {} DMA-Kanäle; Strukturen von 
 
 msgid "  colonne {r} → sprites 2(n+{r}) et 2(n+{r})+1 (ATTACH) : {} ; HSTART = ${:03X} (+{dx}), VSTART = ${:02X}"
 msgstr "  Spalte {r} → Sprites 2(n+{r}) und 2(n+{r})+1 (ATTACH): {}; HSTART = ${:03X} (+{dx}), VSTART = ${:02X}"
+
+msgid "frame sans tuile : rien à afficher"
+msgstr "Frame ohne Kachel: nichts anzuzeigen"
+
+msgid "{sprites} sprites de l'ASIC nécessaires (toutes les frames de tous les sprites, une par tuile) : l'ASIC en a 16 ; réduire les frames (--opt frames=a-b) ou les sprites exportés"
+msgstr "{sprites} ASIC-Sprites benötigt (alle Frames aller Sprites, einer je Kachel): der ASIC hat 16; Frames (--opt frames=a-b) oder exportierte Sprites verringern"
+
+msgid "palette des sprites de {} octets (30 attendus)"
+msgstr "Sprite-Palette mit {} Bytes (30 erwartet)"
+
+msgid "programme de {len} caractères : au-delà de {MAX_PROGRAM_LEN}, le BASIC et ses variables pourraient dépasser &3FFF, où la page des registres de l'ASIC masque la RAM ; réduire les frames ou les sprites exportés"
+msgstr "Programm mit {len} Zeichen: über {MAX_PROGRAM_LEN} hinaus könnten BASIC und seine Variablen &3FFF überschreiten, wo die ASIC-Registerseite den RAM verdeckt; Frames oder exportierte Sprites verringern"
+
+msgid "' Editeur de sprites retro : {sprites} sprite(s) de l'ASIC sur 16 ; a lancer depuis le BASIC 1.1 de la cartouche systeme du CPC Plus"
+msgstr "' Retro-Sprite-Editor: {sprites} ASIC-Sprite(s) von 16; aus dem BASIC 1.1 der System-Cartridge des CPC Plus starten"
+
+msgid "' Afficher : s=sprite:f=frame:x=..:y=..:GOSUB {} (x en pixels du mode 2, y = ligne) ; cacher : s=..:GOSUB {}"
+msgstr "' Zeigen: s=sprite:f=frame:x=..:y=..:GOSUB {} (x in Pixeln von Modus 2, y = Zeile); verbergen: s=..:GOSUB {}"
+
+msgid "' Registres de l'ASIC en &4000-&7FFF : {on} les connecte, {off} les retire ; MEMORY &3FFF garde le BASIC dessous"
+msgstr "' ASIC-Register bei &4000-&7FFF: {on} blendet sie ein, {off} blendet sie aus; MEMORY &3FFF haelt BASIC darunter"
+
+msgid "sprites de l'ASIC par POKE, sans code machine"
+msgstr "ASIC-Sprites per POKE, ohne Maschinencode"
+
+msgid "deverrouille l'ASIC (17 octets vers le CRTC)"
+msgstr "entsperrt den ASIC (17 Bytes an den CRTC)"
+
+msgid "registres connectes, 16 sprites caches"
+msgstr "Register eingeblendet, 16 Sprites verborgen"
+
+msgid "registres retires ; sprites caches jusqu'au premier affichage"
+msgstr "Register ausgeblendet; Sprites verborgen bis zur ersten Anzeige"
+
+msgid "sprites « {} » et « {} » : couleurs différentes ; les 16 sprites de l'ASIC partagent une seule palette"
+msgstr "Sprites „{}“ und „{}“: verschiedene Farben; die 16 ASIC-Sprites teilen sich eine einzige Palette"
+
+msgid "sprite {n} : « {} », {}×{} pixels, {} frame(s), sprites {next} à {} de l'ASIC ({} par frame)"
+msgstr "Sprite {n}: „{}“, {}×{} Pixel, {} Frame(s), ASIC-Sprites {next} bis {} ({} je Frame)"
+
+msgid "{bas_name} : Locomotive BASIC 1.1 du CPC Plus (cartouche système), sans code machine ; {} sprite(s) de l'ASIC sur 16, registre d'agrandissement &{mag:02X} ; s=sprite:f=frame:x=..:y=..:GOSUB {} affiche (x en pixels du mode 2, y = ligne), s=..:GOSUB {} cache ; {} caractères (au plus {})."
+msgstr "{bas_name}: Locomotive BASIC 1.1 des CPC Plus (System-Cartridge), ohne Maschinencode; {} ASIC-Sprite(s) von 16, Vergrößerungsregister &{mag:02X}; s=sprite:f=frame:x=..:y=..:GOSUB {} zeigt (x in Pixeln von Modus 2, y = Zeile), s=..:GOSUB {} verbirgt; {} Zeichen (höchstens {})."
+
+msgid "mémoire : MEMORY &3FFF garde programme, variables et chaînes sous &4000 ; OUT &7F00,&B8 (RMR2) connecte les registres de l'ASIC en &4000-&7FFF, OUT &7F00,&A0 les retire (les sous-programmes ne les connectent que le temps de leurs POKE)."
+msgstr "Speicher: MEMORY &3FFF hält Programm, Variablen und Zeichenketten unter &4000; OUT &7F00,&B8 (RMR2) blendet die ASIC-Register bei &4000-&7FFF ein, OUT &7F00,&A0 blendet sie aus (die Unterprogramme blenden sie nur für ihre POKEs ein)."
+
+msgid "{}.dsk : disquette au format DATA contenant SPRITES.BAS (ASCII) ; RUN\"SPRITES depuis le BASIC de la cartouche système (cpcec -m3 le lance seul)."
+msgstr "{}.dsk: Diskette im DATA-Format mit SPRITES.BAS (ASCII); RUN\"SPRITES aus dem BASIC der System-Cartridge (cpcec -m3 startet es selbst)."
+
+msgid "exemple à partir de la ligne {l} : MODE 1, fond noir, frames du premier sprite enchaînées, déplacement de gauche à droite et retour."
+msgstr "Beispiel ab Zeile {l}: MODE 1, schwarzer Hintergrund, Frames des ersten Sprites nacheinander, Bewegung von links nach rechts und zurück."
+
+msgid "CPC Plus : programme Locomotive BASIC 1.1 (sprites de l'ASIC par POKE, sans code machine)"
+msgstr "CPC Plus: Locomotive-BASIC-1.1-Programm (ASIC-Sprites per POKE, ohne Maschinencode)"
+
+msgid "Programme BASIC texte (.bas, CR LF) et disquette .dsk, à lancer depuis le BASIC 1.1 de la cartouche système : MEMORY &3FFF (programme, variables et chaînes sous &4000), déverrouillage de l'ASIC (17 OUT &BC00 lus en DATA), page des registres connectée par OUT &7F00,&B8 et retirée par OUT &7F00,&A0, palette des sprites en &6422, motifs en &4000 + &100·n (un chiffre hexadécimal par pixel, somme de contrôle par ligne). Toutes les frames de tous les sprites sont chargées dans les 16 sprites de l'ASIC (une par tuile pour un méta-sprite) : s=sprite:f=frame:x=..:y=..:GOSUB affiche (positions &6000 + 8n, agrandissement &6004 + 8n), GOSUB cache. Exemple : frames enchaînées et déplacement. Vérifié dans cpcec -m3 avec la cartouche système (sprite-verify cpcplus-basic)."
+msgstr "BASIC-Textprogramm (.bas, CR LF) und .dsk-Diskette, aus dem BASIC 1.1 der System-Cartridge zu starten: MEMORY &3FFF (Programm, Variablen und Zeichenketten unter &4000), Entsperren des ASIC (17 OUT &BC00 aus DATA), Registerseite eingeblendet durch OUT &7F00,&B8 und ausgeblendet durch OUT &7F00,&A0, Sprite-Palette bei &6422, Muster bei &4000 + &100·n (eine Hexziffer je Pixel, Prüfsumme je Zeile). Alle Frames aller Sprites werden in die 16 ASIC-Sprites geladen (einer je Kachel bei einem Meta-Sprite): s=sprite:f=frame:x=..:y=..:GOSUB zeigt (Positionen &6000 + 8n, Vergrößerung &6004 + 8n), GOSUB verbirgt. Beispiel: Frames nacheinander und Bewegung. Geprüft in cpcec -m3 mit der System-Cartridge (sprite-verify cpcplus-basic)."

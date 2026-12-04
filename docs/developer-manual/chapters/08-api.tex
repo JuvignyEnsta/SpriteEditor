@@ -2860,6 +2860,14 @@ l'utilisateur (ADR-051), expose quatre briques
   \item \code{sprite\_formats::export} : \code{RpXram}, \code{RpAsm},
     \code{RpBasic}.
 \end{itemize}
+\noindent Le 4~décembre 2026 (ADR-062), \code{sprite\_formats::basic::cpcplus}
+s'ajoute : \code{ASIC\_UNLOCK}, \code{RMR2\_ASIC\_ON},
+\code{RMR2\_ASIC\_OFF}, \code{ASIC\_SPRITES}, \code{MAX\_PROGRAM\_LEN},
+\code{MAX\_LINE\_LEN}, \code{Tile}, \code{Object}, \code{Example},
+\code{Params}, \code{Generated}, \code{program}, \code{check\_size},
+\code{tile\_payloads}, \code{palette\_payload}
+(listing~\ref{lst:basic-cpcplus-api}), et l'exporteur
+\code{sprite\_formats::export::CpcPlusBasic}.
 
 \noindent La modification de \code{HardwareLimits} est une \textbf{rupture
 d'API} : un code qui lisait \code{limits.max\_sprites} comme un

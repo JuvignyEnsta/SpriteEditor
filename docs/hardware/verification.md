@@ -1384,8 +1384,8 @@ octets chacune, manifeste des décalages en pixels du mode 2 et en lignes),
 positions et agrandissement de chacun), `rp6502-xram`/`rp6502-asm`
 (une entrée du tableau par tuile, frames consécutives de chaque tuile en
 XRAM), `rp6502-basic` (l'exemple déplace toutes les tuiles du premier
-objet). Locomotive BASIC : aucun exporteur des sprites de l'ASIC (limite
-inchangée). Les exports des modes simples sont identiques octet pour octet
+objet). Locomotive BASIC : aucun exporteur des sprites de l'ASIC à cette
+date ; limite levée le même jour par `cpcplus-basic` ([cpcplus-basic]). Les exports des modes simples sont identiques octet pour octet
 (comparaison avec 58f834b : 791 exports des 120 modes de `cmp.py`, 0
 différence).
 
@@ -1402,6 +1402,60 @@ deux frames : **0 pixel différent** sur 320×240 dans les huit captures ;
 programme `rp6502-basic` avec son exemple, arrêté après le premier tour :
 les trois tuiles du premier objet déplacées ensemble, **0 pixel
 différent**. Non vérifiés : le matériel réel, le budget de cycles du VGA.
+
+### [cpcplus-basic] CPC Plus — sprites de l'ASIC pilotés en Locomotive BASIC 1.1 (2026-12-04, ADR-062)
+
+Demande de l'utilisateur : un programme BASIC qui déverrouille l'ASIC et
+pilote ses sprites, lancé depuis le BASIC 1.1 de la cartouche système.
+
+| Point | Valeur retenue | Source | Confiance |
+|---|---|---|---|
+| Déverrouillage | 17 octets envoyés au port de sélection du CRTC (`OUT &BC00`) : `255,0,255,119,179,81,168,212,98,57,156,70,43,21,138,205,238` ; le premier non nul, `205` (`&CD`) déverrouille, le dernier est indifférent ; reverrouiller ne coupe aucune fonction | [cpcwiki-unlock-asic] (version BASIC de la page) ; Arnold V Specs § 2.11 ; même séquence que les cartouches `cpcplus-cpr` | haute ; **validé par émulateur** depuis le BASIC |
+| RMR2 | écriture `&7F00` de `%101xxxxx` (ASIC déverrouillé) ; bits 4–3 = `11` : page des registres en `&4000`–`&7FFF`, ROM basse en `&0000` ; bits 2–0 : page de cartouche de la ROM basse. `&B8` connecte la page (ROM basse = page 0, celle du système), `&A0` la retire (même ROM basse, valeur au démarrage) | [roudoudou-sprites-hard] (`ASICON equ %11000`, `ASICOFF equ 0`, `ld a,{tags}+%10100000`) ; [cpc-asic] ; cpcec (`plus_gate_mcr`) | haute ; `&A0` : **déduit puis vérifié** (octet `&A5` relu intact en RAM à `&4000` après `&A0`) |
+| Firmware et BASIC | ni le firmware de la cartouche ni le BASIC 1.1 n'écrivent RMR2 : leurs écritures `&7F00` de configuration (`%100xxxxx`, bit 5 à 0) ne touchent que RMR ; la page reste connectée entre deux instructions et pendant les interruptions | cpcec (décodage du port) ; exécution de la vraie cartouche système dans cpcec : chargements complets de 1 à 16 sprites, page connectée de bout en bout | haute (émulateur, ROM réelle) ; non vérifié sur matériel |
+| RAM masquée | page connectée : lectures et écritures de `&4000` à `&7FFF` vont à l'ASIC (motifs : quartet bas seul) | [cpc-asic] ; cpcec | haute |
+| Mémoire du BASIC | programme en `&170`, variables et tableaux à la suite, chaînes depuis `HIMEM` vers le bas : `MEMORY &3FFF` garde le tout sous `&4000` ; texte limité à `&4000 − &170 − 2 Kio` = 13 968 caractères (refus au-delà) | *Amstrad CPC Firmware Guide*, [cpc-basic] ; décision | haute ; programme de 16 sprites exécuté sans erreur |
+| Palette des sprites | 2 octets par couleur, `RRRR BBBB` puis `0000 GGGG`, couleurs 1–15 en `&6422`–`&643F` | [cpc-asic] ; `native::cpcplus::color_bytes` ; roudoudou n'en donne pas le format | haute ; **validé par émulateur** (couleurs vives capturées) |
+| Positions | X en pixels du mode 2, Y en lignes, mots en `&6000 + 8n`, `&6002 + 8n` (octet faible, octet fort en complément à deux) ; ne pas relire | [roudoudou-sprites-hard], [cpc-asic] | haute ; X = 300 (octet fort 1) **validé par émulateur** |
+| Agrandissement | `&6004 + 8n` = `0000xxyy` (`00` : sprite caché) | [roudoudou-sprites-hard], [cpc-asic] | haute |
+| Vitesse | 256 `POKE` par sprite de l'ASIC (contenu propre à chaque sprite, à réécrire pour le changer) ; dans cpcec, chargement de 16 sprites achevé un peu avant 54 s après le lancement (démarrage, menu, lecture de la disquette compris) | [roudoudou-anim-hard] ; mesure par captures | moyenne (borne mesurée) |
+
+Sources :
+- [cpcwiki-unlock-asic] CPCWiki, « Programming:Unlocking ASIC », révision
+  127660 (10 novembre 2026)
+  <https://www.cpcwiki.eu/index.php?title=Programming:Unlocking_ASIC&oldid=127660>
+  (page fournie par l'utilisateur : le site refuse les requêtes
+  automatiques) ; version BASIC et version Z80 de la séquence ; ne dit rien
+  de RMR2 ni de la page des registres.
+- [roudoudou-sprites-hard] roudoudou (Édouard Bergé), « Les sprites hard de
+  l'ASIC » <https://roudoudou.com/AmstradCPC/programmationAssembleurSpritesHard.html>
+  (consulté le 2026-12-04) : table des registres, macro RMR2, format de
+  l'agrandissement.
+- [roudoudou-anim-hard] roudoudou, « Animation avec les sprites hard »
+  <https://roudoudou.com/AmstradCPC/programmationAssembleurSpritesHardDelta.html>
+  (consulté le 2026-12-04) : mémoire propre des sprites, à réécrire pour en
+  changer le contenu ; positions et agrandissement de quatre sprites.
+- [cpc-asic] Arnold V Specs Revised (ci-dessus).
+
+Décision : exporteur `cpcplus-basic` (famille D, sans code machine) pour
+les modes `hw-sprite-x1/x2/x4` et `hw-composite-x1/x2/x4`. Le programme
+fait `MEMORY &3FFF`, déverrouille l'ASIC, connecte la page, cache les 16
+sprites, écrit la palette puis les motifs de **toutes les frames de tous
+les sprites** (une tuile par sprite de l'ASIC, 16 au plus, refus clair
+au-delà avec `--opt frames=a-b`), retire la page ; les sous-programmes
+*afficher* (`s`, `f`, `x`, `y`) et *cacher* (`s`) la reconnectent le temps
+de leurs `POKE`. Changer de frame = cacher les sprites de l'ancienne et
+montrer ceux de la nouvelle (instantané), au lieu de 256 `POKE`. Pixels en
+`DATA` : un chiffre hexadécimal par pixel, somme de contrôle par ligne.
+
+Vérification (2026-12-04) : `sprite-verify cpcplus-basic` (cpcec, `-m3`,
+cartouche système `cpcplus.rom`, Xephyr ; disquette lancée par cpcec, F1
+puis `RUN"`) : sprite simple ×2 en X = 300, méta-sprite 32×32 à ×1,
+48×32 à ×4 avec la tuile (2, 1) omise, 64×64 à ×1 (16 tuiles), animation
+de deux frames de deux tuiles (frame 0, frame 1 au même endroit, puis
+déplacement), programme livré avec son exemple : écran entier (640 × 200
+pixels du mode 2) comparé au modèle, **0 écart** dans les six cas ; RAM de
+`&4000` relue intacte après `&A0` dans les cinq cas déterministes.
 
 ### [amiga-attached-columns] Amiga OCS/ECS — paires attachées juxtaposées (2026-12-04, ADR-061)
 
@@ -2192,7 +2246,7 @@ positions de la routine `sam_draw_masked` sont des colonnes d'octets
 ## Vérifications en émulateur (jalons 2 à 5)
 
 L'outil `sprite-verify` (`cargo run -p sprite-verify -- <cible>`, cibles
-`spectrum`, `c64`, `c64-composite`, `cpc`, `cpcplus`, `cpcplus-composite`, `msx1`, `msx1-composite`, `msx2`, `msx2-or`, `msx2-composite`, `msx2plus`, `turbor`, `sam`,
+`spectrum`, `c64`, `c64-composite`, `cpc`, `cpcplus`, `cpcplus-composite`, `cpcplus-basic`, `msx1`, `msx1-composite`, `msx2`, `msx2-or`, `msx2-composite`, `msx2plus`, `turbor`, `sam`,
 `amiga`, `amiga-composite`, `aga`, `amiga-sw`, `archimedes`, `atari`, `next`, `next-composite`, `oric`, `rp6502`, `rp6502-basic`, `rp6502-composite`, `thomson`, `vga` ou `all`) exécute les exports dans de vrais émulateurs et compare
 l'écran pixel par pixel (ou octet par octet) à un modèle indépendant de
 l'écran attendu. Chaque vérification contrôle aussi que les données
@@ -2237,6 +2291,7 @@ rapport : `target/verify/<cible>/`. Résultats du **2026-11-22** :
 | `next-sprites` + exemple `next-nex` | CSpect 4.5.1 sous mono (`-w1 -zxnext -nodelay -sound -tv`) | `.nex` (sjasmplus `SAVENEX`) : palette différente de la palette par défaut (8 bits) ou placée à l'offset 2 (4 bits), deux motifs, quatre sprites dont un recouvrement et un à x = 272 (bit X8) ; activation de la fenêtre puis F5 (XTest), capture 640×512 | **0 pixel différent** sur l'écran ULA 256×192, en 8 et en 4 bits |
 | `next-sprites` + `next-nex`, sprites relatifs `hw-composite-4bit` et `hw-composite-8bit` (`sprite-verify next-composite`, 2026-12-04) | CSpect 4.5.1 sous mono (même lancement) | deux `.nex` : 4 bits, palette de 256 entrées réécrite (16 tranches distinctes), 21 sprites (groupe composite aux offsets 0 à 3, groupe unifié en miroir X, groupe unifié agrandi ×2, groupe composite à ancre en miroir X, décalages −128 et +127, relatif avant toute ancre) ; 8 bits, 12 sprites (tuile omise, groupe unifié en miroir Y, ancre invisible) ; modèle tiré de l'image composée, écarts comptés par groupe | **0 pixel différent** sur l'écran ULA dans les deux programmes ; règles « dernière ancre », plage −128…127, visibilité ET, miroir non transmis en composite **confirmées** |
 | `cpcplus-cpr` et `cpcplus-asic`, méta-sprites `hw-composite-x1/x2/x4` (`sprite-verify cpcplus-composite`, 2026-12-04) | cpcec (`-m3`, Plus, Xephyr) | cartouche exportée assemblée par sjasmplus ; objet 48×32 à tuile omise à ×1, ×2, ×4 ; objet 256×16 (16 sprites sur les mêmes lignes) ; capture comparée à l'image composée | **0 écart** dans les quatre cas ; unité de X (pixels du mode 2) **établie** ; aucune limite par ligne dans cpcec |
+| `cpcplus-basic` (BASIC, famille D), modes `hw-sprite-x2`, `hw-composite-x1/x2/x4` (`sprite-verify cpcplus-basic`, 2026-12-04) | cpcec (`-m3`, Plus, cartouche système, Xephyr) | disquette `.dsk` lancée seule (F1, `RUN"`) : `MEMORY &3FFF`, déverrouillage, RMR2 `&B8`/`&A0`, palette et motifs par `POKE`, sous-programmes afficher/cacher ; sprite simple, méta-sprites 32×32, 48×32 à tuile omise, 64×64 (16 tuiles), animation de 2 frames, exemple livré ; écran entier comparé | **0 écart** dans les six cas ; RAM `&4000` intacte après `&A0` |
 | `rp6502-asm`, `rp6502-xram`, `rp6502-basic`, méta-sprites `hw-composite-1/2/4/8bpp` (`sprite-verify rp6502-composite`, 2026-12-04) | RP6502-EMU v0.44 (sans fenêtre) | ROM écrite par l'éditeur, deux objets dont un méta-sprite à tuile omise et tuiles de bord réduites, deux frames ; exemple BASIC arrêté après le premier déplacement | **0 pixel différent** dans les huit captures et dans le cas BASIC |
 | `sam-linear` + `sam-asm`, MODE 1, 2 et 3 (jalon 5) | SimCoupe 1.2.15 | `.sbt` par mode (CLUT personnalisée, fond bitmap et attributs, sprite masqué en trois positions) ; F7 (`SaveSSX`, mémoire écran brute + CLUT) et F9 (`SavePNG`, écran rendu 512×384) | **0 octet différent** (mémoire) et **0 pixel différent** (rendu) dans les trois modes, après prise en compte de la permutation 1/2 du MODE 3 |
 | `amiga-aga-sprite` (16, 32, 64 px, attaché 64) | FS-UAE 3.0.3 (A1200, Kickstart 40.063 fournie par l'utilisateur) | bloc d'amorçage chargeant la suite de la disquette (`DoIO`, `CMD_READ`) ; Copper : `FMODE` $0/$4/$C, `BPLCON4` $0011, $0033, $0022, couleurs 24 bits par `BPLCON3` (banques 0 et 1, LOCT) ; structures telles qu'exportées et mots de contrôle réécrits ; capture dans Xephyr | **0 pixel différent** (comparaison RVB ± 3) dans les quatre cas |

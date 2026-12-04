@@ -251,8 +251,8 @@ BASIC (\id{cpc-basic}, \id{cpc-basic-ext}, \id{zx-basic},
 \id{c64-basic-sprites}, \id{c64-basic}, \id{ql-basic},
 \id{ql-basic-ext}, \id{a2-basic}, \id{a2-basic-ext}, \id{oric-basic},
 \id{oric-basic-ext}, \id{sam-basic}, \id{sam-basic-ext},
-\id{thomson-basic}, \id{dai-basic}, \id{ep-basic},
-chapitre~\ref{chap:basic}) produisent
+\id{thomson-basic}, \id{dai-basic}, \id{ep-basic}, \id{rp6502-basic},
+\id{cpcplus-basic}, chapitre~\ref{chap:basic}) produisent
 du code source.
 
 \subsection{Le manifeste}
@@ -4655,6 +4655,7 @@ Du moins au plus sûr :
   \id{a2-basic}, \id{a2-basic-ext} & validé par émulateur & MAME \cite{apple2-mame} (pilote \texttt{apple2e}, ROM \fichier{apple2e.zip} fournie par l'utilisateur, slots 4 et 6 vides, sans DOS, 28 novembre 2026), familles A (\texttt{CALL 24576}) et B (vecteur \texttt{\&}), haute, basse et double basse résolution : programme exporté \textbf{saisi touche par touche} par le clavier naturel de MAME puis lancé par \texttt{RUN}, complété d'un fond à motif, des frames 0 et~1 en deux positions et de deux appels hors de l'écran (zones témoins) ; capture 560×192 comparée exactement au modèle (rendu NTSC de MAME en haute résolution, blocs sinon) : 0 point différent dans les six cas ; programmes d'exemple saisis et lancés de même (section~\ref{sec:basic-a2}) \\
   \id{sam-basic}, \id{sam-basic-ext} & validé par émulateur & SimCoupe \cite{simcoupe} (ROM~3.0, SAMDOS fourni par l'émulateur, 28 novembre 2026), familles A (\texttt{CALL b,\ldots}) et B (procédures \texttt{DEF PROC}), MODE~1 à~4 : disquette \fichier{.mgt} tokenisée par l'éditeur, lancée par \texttt{BOOT}, programme complété d'un fond à motif, des frames 0 et~1 en deux positions, d'appels hors de l'écran et hors table (zones témoins) et de la sauvegarde du fond ; mémoire écran brute et CLUT (\texttt{SaveSSX}) comparées octet par octet : 0 octet différent dans les six cas ; programmes d'exemple lancés de même (section~\ref{sec:basic-sam}) \\
   \id{cpcplus-asic}, \id{cpcplus-cpr} & validé par émulateur & cpcec (CPC 6128 Plus), agrandissements ×1, ×2, ×4 \\
+  \id{cpcplus-basic} & validé par émulateur & cpcec 20241224 en \texttt{-m3} avec la cartouche système (4 décembre 2026) : disquette \fichier{.dsk} lue par AMSDOS, programme complété d'appels d'affichage et d'un octet témoin en \texttt{\&4000} (page des registres bien retirée) ; sprite simple ×2, méta-sprites 32×32, 48×32 ×4 avec tuile omise et 64×64 (16 sprites de l'ASIC), animation de deux frames et exemple livré : écran entier comparé, 0 pixel différent dans les six cas (section~\ref{sec:basic-cpcplus}) \\
   \id{msx1-patterns}, \id{msx1-rom} & validé par émulateur & msxec 20241224 \emph{et} openMSX 19.1 (C-BIOS MSX1), sprites simples et composés (\id{hw-composite}, dont la limite de 4 sprites par ligne) ; le TI-99/4A, qui utilise le même export, n'a pas été émulé \\
   \id{msx2-sprites}, \id{msx2-rom} & validé par émulateur & msxec \emph{et} openMSX 19.1 (C-BIOS MSX2) ; combinaison OU arbitrée par openMSX (section~\ref{sec:scene-ou}) ; sur MSX2+ (C-BIOS MSX2+) et turbo~R (FS-A1GT, en Z80), openMSX 19.1 seul, sprites et combinaison OU, 26 novembre 2026 ; sprites composés (\id{hw-composite}) : msxec et openMSX sur MSX2, openMSX sur MSX2+, 4 décembre 2026 ; turbo~R non émulé dans ce mode (validé par tests) \\
   \id{msx2-bitmap}, \id{msx2-bitmap-asm} & validé par émulateur & openMSX 19.1 (C-BIOS MSX2, 23 novembre 2026), SCREEN~5 à~8, via la routine \id{msx2\_bmp\_draw} ; capture double (640×480) pour distinguer les 512 colonnes de SCREEN~6 et~7 ; msxec non utilisé ; sur MSX2+ (C-BIOS MSX2+) et turbo~R (FS-A1GT, en Z80), mêmes cartouches, YJK coupé (R\#25 non écrit), 28 novembre 2026 \\
@@ -4747,6 +4748,8 @@ cargo run -p sprite-verify -- zx-basic   # zx-basic (cassette .tap) dans ZXSEC
 cargo run -p sprite-verify -- zx-boriel  # zx-boriel (compilé par zxbc) dans ZXSEC
 cargo run -p sprite-verify -- cpcplus    # cpcplus-asic + cpcplus-cpr, puis cpc-linear + cpc-asm
                                          # en modes logiciels 0, 1, 2, dans cpcec (mode Plus)
+cargo run -p sprite-verify -- cpcplus-basic # cpcplus-basic (disquette .dsk, cartouche système)
+                                         # dans cpcec : sprites simples et méta-sprites
 cargo run -p sprite-verify -- msx1       # msx1-patterns + msx1-rom dans msxec et openMSX
 cargo run -p sprite-verify -- msx1-composite # sprites composés de plans et limite de 4 par ligne,
                                          # dans msxec et openMSX
@@ -4844,7 +4847,9 @@ les cibles :
   \item CPC, CPC Plus, MSX1, MSX2 (sprites matériels) : cpcec et msxec (dans
     \fichier{\textasciitilde/Logiciels/cpcec/}, ou désignés par les variables
     d'environnement \texttt{CPCEC} et \texttt{MSXEC}) et \texttt{openmsx}
-    \cite{openmsx} ;
+    \cite{openmsx} ; la cible \id{cpcplus-basic} demande en plus la
+    cartouche système du CPC Plus, \fichier{cpcplus.rom}, à côté de
+    cpcec (le Locomotive BASIC~1.1 y est) ;
   \item MSX2 en SCREEN~5 à~8 (\id{msx2-sw}) : \texttt{openmsx} et
     sjasmplus seulement ; la machine C-BIOS MSX2 fournie avec openMSX
     suffit ;

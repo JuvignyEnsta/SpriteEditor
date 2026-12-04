@@ -74,7 +74,7 @@ décision d'architecture est ADR-050 ; l'exigence est la ligne F34 de
 \code{[cpc-basic]}, \code{[zx-basic]}, \code{[msx-basic]},
 \code{[c64-basic]}, \code{[ql-basic]}, \code{[a2-basic]},
 \code{[oric-basic]}, \code{[sam-basic]}, \code{[thomson-basic]},
-\code{[dai-basic]}, \code{[ep-basic]} et \code{[rp6502-basic]} dans \fichier{verification.md}. La
+\code{[dai-basic]}, \code{[ep-basic]}, \code{[rp6502-basic]} et \code{[cpcplus-basic]} dans \fichier{verification.md}. La
 proposition distingue quatre familles de programmes
 (tableau~\ref{tab:basic-families}) ; la première machine traitée est
 l'Amstrad CPC (464, 664, 6128), dans les familles~A et~B, en modes 0, 1
@@ -97,8 +97,10 @@ famille~A, en 88, 176 et 352~points (section~\ref{sec:basic-dai-archi}),
 la onzième l'Enterprise 64/128, dans la famille~A, en modes PIXEL et
 LPIXEL (section~\ref{sec:basic-ep-archi}), la douzième le Picocomputer
 6502, dans la famille~D, sans code machine
-(section~\ref{sec:basic-rp6502-archi}),
-toutes douze avec le statut
+(section~\ref{sec:basic-rp6502-archi}), la treizième le CPC Plus, pour
+ses sprites de l'ASIC, dans la famille~D, sans code machine
+(section~\ref{sec:basic-cpcplus-archi}),
+toutes treize avec le statut
 \enquote{validé par émulateur} (cpcec,
 section~\ref{sec:verif-cpc-basic} ; ZXSEC,
 section~\ref{sec:basic-zx-verif} ; msxec et openMSX,
@@ -111,7 +113,8 @@ section~\ref{sec:basic-sam-verif} ; dcmoto,
 section~\ref{sec:basic-thomson-verif} ; MAME de nouveau pour le DAI,
 section~\ref{sec:basic-dai-verif}, et pour l'Enterprise,
 section~\ref{sec:basic-ep-verif} ; RP6502-EMU,
-section~\ref{sec:basic-rp6502-verif}), sauf le TO7/70, resté
+section~\ref{sec:basic-rp6502-verif} ; cpcec en mode Plus,
+section~\ref{sec:basic-cpcplus-verif}), sauf le TO7/70, resté
 \enquote{expérimental} faute de cartouche BASIC dans dcmoto. La
 \textbf{seconde tranche}
 (28~novembre 2026, proposition §~9, ADR-050) ajoute à tous les exports
@@ -121,7 +124,8 @@ fond} recouvert par un affichage (option \code{fonds},
 section~\ref{sec:basic-fonds}) ; elle est validée par émulateur sur les
 cinq machines. L'Oric, le SAM Coupé, les Thomson, le DAI et
 l'Enterprise, traités ensuite, l'ont dès leur première version. Les sprites matériels (MSX famille~D, C64) n'en ont pas
-besoin : ils ne modifient pas l'écran (de même le Picocomputer 6502).
+besoin : ils ne modifient pas l'écran (de même le Picocomputer 6502 et
+le CPC Plus).
 
 \begin{table}[htbp]
   \centering
@@ -136,7 +140,7 @@ besoin : ils ne modifient pas l'écran (de même le Picocomputer 6502).
     A.~Routine en \code{DATA} & la routine assembleur déjà validée et les données des sprites sont écrites en lignes \code{DATA} ; un chargeur les place en mémoire par \code{POKE}, puis le BASIC appelle la routine (\code{CALL}, \code{USR}, \code{SYS}\dots) avec n° de sprite, position et n° de frame & CPC : \code{cpc-basic} ; Spectrum : \code{zx-basic} ; MSX2 et suivants, modes bitmap : \code{msx-basic} (\code{DEFUSR}, \code{USR}) ; C64 : \code{c64-basic} (\code{SYS 49152}) ; QL : \code{ql-basic} (\code{CALL a+4}, \code{a+8}, \code{a+12}) ; Apple //e : \code{a2-basic} (\code{CALL 24576}, \code{24579}) ; Oric : \code{oric-basic} (\code{CALL B}, \code{B+3}) ; SAM : \code{sam-basic} (\code{CALL b,…}) ; Thomson : \code{thomson-basic} (\code{EXEC B}, \code{B+2}) ; DAI : \code{dai-basic} (\code{CALLM B}, \code{B+3}) ; Enterprise : \code{ep-basic} (\code{USR(B,0)}, \code{B+3}) \\
     B.~Extension du BASIC & la routine devient une nouvelle instruction, quand la machine le permet & CPC : \code{cpc-basic-ext} (RSX \code{|SPRITE}, \code{|EFFACE}) ; QL : \code{ql-basic-ext} (procédures résidentes \code{SPRITE}, \code{EFFACE}) ; Apple //e : \code{a2-basic-ext} (vecteur \code{\&}) ; Oric Atmos : \code{oric-basic-ext} (instruction \code{!}) ; SAM : \code{sam-basic-ext} (procédures \code{DEF PROC}) \\
     C.~BASIC \enquote{moderne} & source pour un compilateur (ugBASIC, Boriel ZX Basic\dots) & Spectrum : \code{zx-boriel} (Boriel ZX Basic) ; ugBASIC compilé pour la cible \code{cpc}, sans exporteur \\
-    D.~Instructions natives & instructions de sprites du BASIC d'origine (MSX \code{PUT SPRITE}, TI \code{CALL SPRITE}\dots), sans routine & MSX : \code{msx-basic-sprites} (\code{SPRITE\$}, \code{PUT SPRITE}, \code{COLOR SPRITE\$}) ; C64 : \code{c64-basic-sprites} (registres du VIC-II écrits par \code{POKE}, sous-programme \code{GOSUB}) ; Picocomputer 6502 : \code{rp6502-basic} (XRAM et \code{xreg} par \code{POKE}, \code{WAIT}) \\
+    D.~Instructions natives & instructions de sprites du BASIC d'origine (MSX \code{PUT SPRITE}, TI \code{CALL SPRITE}\dots), sans routine & MSX : \code{msx-basic-sprites} (\code{SPRITE\$}, \code{PUT SPRITE}, \code{COLOR SPRITE\$}) ; C64 : \code{c64-basic-sprites} (registres du VIC-II écrits par \code{POKE}, sous-programme \code{GOSUB}) ; Picocomputer 6502 : \code{rp6502-basic} (XRAM et \code{xreg} par \code{POKE}, \code{WAIT}) ; CPC Plus : \code{cpcplus-basic} (registres de l'ASIC par \code{POKE}, RMR2 par \code{OUT}) \\
     \bottomrule
   \end{tabularx}
 \end{table}
@@ -15502,6 +15506,286 @@ l'exporteur assembleur la disposition de la mémoire
 (\code{rp6502\_layout}), de sorte que la vérification de l'un serve de
 modèle à l'autre.
 
+\subsection{CPC Plus : architecture de la tranche (famille~D)}
+\label{sec:basic-cpcplus-archi}
+
+La treizième machine traitée (4~décembre 2026, ADR-062, section
+\code{[cpcplus-basic]} de \fichier{verification.md}) est le CPC Plus, pour
+ses sprites de l'ASIC (sprites simples et méta-sprites,
+section~\ref{sec:verif-meta-sprites}). Son BASIC est le Locomotive
+BASIC~1.1 de la cartouche système : aucune instruction de sprite, mais les
+registres de l'ASIC sont en mémoire. Une fois l'ASIC déverrouillé
+(17~\code{OUT \&BC00}) et sa page connectée par RMR2 (\code{OUT
+\&7F00,\&B8}), un \code{POKE} écrit motifs, palette, positions et
+agrandissement \cite{arnold-v,cpcwiki-unlock-asic,roudoudou-sprites-hard} :
+l'exporteur unique \code{cpcplus-basic} est de la \textbf{famille~D},
+\emph{sans code machine}, au statut \code{EmulatorVerified}
+(section~\ref{sec:basic-cpcplus-verif}). Faits établis dans cpcec
+(\code{-m3}, vraie cartouche système, code de la ROM exécuté) avant
+d'écrire le générateur :
+\begin{itemize}
+  \item \textbf{RMR2} : \code{\&B8} (\code{\%101}\,\code{11}\,\code{000} :
+    bits 4--3 $= 11$, page en \hex{\&4000}, ROM basse = page~0)
+    connecte, \code{\&A0} retire ; dans cpcec, \code{plus\_gate\_mcr}
+    n'est écrit que si l'ASIC est déverrouillé \emph{et} le bit~5 à~1,
+    alors que les écritures du firmware dans le registre de la ROM ont
+    le bit~5 à~0 : le firmware \textbf{ne remet pas} RMR2 à zéro, et la
+    page reste connectée pendant tout un chargement de 4\,096~\code{POKE},
+    interruptions actives (sprite de 16 tuiles affiché intact) ;
+  \item \textbf{mémoire cachée} : pendant la connexion, la RAM de
+    \hex{\&4000}--\hex{\&7FFF} est inaccessible ; un octet témoin
+    \hex{\&A5} écrit en \hex{\&4000} est relu intact après \code{\&A0} ;
+    le BASIC doit donc rester entièrement sous \hex{\&4000} :
+    \code{MEMORY \&3FFF} en tête (\code{HIMEM}, d'où descendent les
+    chaînes, y compris les temporaires de \code{MID\$}), et
+    \code{MAX\_PROGRAM\_LEN} $= \hex{\&4000} - \hex{\&0170} - 2\,048
+    = 13\,968$~caractères (2~Kio pour variables, tableaux et chaînes) ;
+  \item \textbf{palette} : mot de l'ASIC \code{RRRRBBBB} puis
+    \code{0000GGGG}, identique à \code{native::cpcplus::color\_bytes}
+    (vérifié à l'écran) ;
+  \item \textbf{positions} : $X$ sur deux octets (au-delà de 255
+    vérifié), $Y$ en lignes ; la capture de cpcec place l'écran de l'ASIC
+    en $x_{\mathrm{capture}} = 64 + X$, $y_{\mathrm{capture}} = 76 + 2Y$
+    (pixels du mode~2, lignes doublées).
+\end{itemize}
+
+\noindent \textbf{Stratégie des frames.} Écrire 256~octets par
+\code{POKE} à chaque changement de frame prendrait plusieurs secondes :
+toutes les frames de tous les sprites sont donc chargées \emph{une fois}
+dans les 16 sprites de l'ASIC (une tuile par sprite pour un
+méta-sprite). Changer de frame, c'est mettre l'agrandissement à~0 sur les
+tuiles de l'ancienne et à la valeur du mode sur celles de la nouvelle.
+Au-delà de 16 sprites de l'ASIC (somme des tuiles de toutes les frames
+retenues), refus avec l'indication \code{--opt frames=a-b}. La palette
+étant commune aux 16 sprites, l'exporteur refuse deux sprites dont les
+codes des encres 1 à~15 diffèrent. Le code se répartit ainsi :
+
+\begin{itemize}
+  \item \fichier{basic/cpcplus.rs} (\code{basic::cpcplus}) : constantes
+    \code{ASIC\_UNLOCK}, \code{RMR2\_ASIC\_ON} (\hex{\&B8}),
+    \code{RMR2\_ASIC\_OFF} (\hex{\&A0}), \code{ASIC\_SPRITES} (16),
+    \code{MAX\_PROGRAM\_LEN}, \code{MAX\_LINE\_LEN} (255) ; structures
+    \code{Tile}, \code{Object}, \code{Example}, \code{Params},
+    \code{Generated} ; fonctions \code{program}, \code{check\_size},
+    \code{tile\_payloads}, \code{palette\_payload} ; fonction privée
+    \code{body} (texte et numéros de ligne) ;
+  \item \fichier{export.rs} : exporteur \code{CpcPlusBasic}, placé après
+    \code{CpcPlusCpr} dans \code{EXPORTERS}, qui déclare
+    \code{is\_basic\_program()} et n'est proposé que pour
+    \code{cpc-plus} quand
+    \code{profiles::cpcplus::magnification\_register(mode)} existe (les
+    six modes \code{hw-sprite-x*} et \code{hw-composite-x*}) ; options
+    \code{CPCPLUS\_BASIC\_OPTIONS} : \code{ligne} (10), \code{pas} (10),
+    \code{exemple} (\code{oui}), \code{frames} (\code{toutes}) ;
+    \code{cpcplus\_basic\_export} découpe chaque frame retenue
+    (\code{frame\_range}) en tuiles par \code{decompose\_scoped} en mode
+    composé (décalages $d_x = o_x \times m_x$ en pixels du mode~2, $d_y =
+    o_y$ en lignes, comme \code{cpcplus-asic}), une tuile de décalage nul
+    sinon, puis écrit le \fichier{.bas} (CR LF, sans \hex{1A} final) et
+    la disquette \fichier{.dsk} (\fichier{SPRITES.BAS}) par
+    \code{native::cpc\_dsk}, comme \code{cpc-basic}.
+\end{itemize}
+
+\begin{lstlisting}[language=Rust,caption={Interface de \code{basic::cpcplus}
+  (structures et signatures copiées du source, commentaires abrégés, corps
+  omis).},label={lst:basic-cpcplus-api}]
+pub const ASIC_UNLOCK: [u8; 17] = [/* 255, 0, 255, 119, ..., 205, 238 */];
+pub const RMR2_ASIC_ON: u8 = 0xB8;
+pub const RMR2_ASIC_OFF: u8 = 0xA0;
+pub const ASIC_SPRITES: usize = 16;
+pub const MAX_PROGRAM_LEN: usize = 0x4000 - 0x170 - 0x800;
+pub const MAX_LINE_LEN: usize = 255;
+
+pub struct Tile {
+    pub pixels: [u8; 256],                // un point par octet, 0 = transparent
+    pub dx: u16,                          // pixels du mode 2
+    pub dy: u16,                          // lignes
+}
+pub struct Object { pub frames: Vec<Vec<Tile>> }
+pub struct Example { pub width: u32, pub height: u32, pub fps: f32, pub x_mag: u32 }
+
+pub struct Params<'a> {
+    pub objects: &'a [Object],
+    pub palette: &'a [u8],                // 30 octets du `.pal` de cpcplus-asic
+    pub magnification: u8,                // registre &6004 + 8n
+    pub start: u32,
+    pub step: u32,
+    pub example: Option<Example>,
+    pub title: &'a str,
+}
+
+pub struct Generated {
+    pub text: String,                     // fins de ligne `\n`
+    pub sprites: usize,                   // sprites de l'ASIC employés
+    pub show_line: u32,
+    pub hide_line: u32,
+    pub example_line: Option<u32>,
+    pub palette_line: u32,
+}
+
+pub fn program(p: &Params<'_>) -> Result<Generated, FormatError>;
+pub fn check_size(len: usize) -> Result<(), FormatError>;
+pub fn tile_payloads(tile: &Tile) -> Vec<String>;
+pub fn palette_payload(palette: &[u8]) -> String;
+\end{lstlisting}
+
+\noindent \code{program} refuse : aucun objet, frame sans tuile, plus de
+16 sprites de l'ASIC, palette qui n'a pas 30~octets, ligne de plus de
+255~caractères, texte de plus de \code{MAX\_PROGRAM\_LEN} caractères
+(garde-fou : 16 tuiles donnent un peu plus de 7\,100~caractères). Les
+numéros des sous-programmes et de la ligne de palette sont calculés en
+deux passes, le corps ne dépendant que de leur valeur.
+
+\subsection{Programme Locomotive BASIC~1.1 engendré}
+\label{sec:basic-cpcplus-program}
+
+Le programme suit l'ordre exigé par le matériel : déverrouillage,
+connexion, écritures, retrait. Sortie réelle (fusée 32×32 en
+\code{hw-composite-x2}, deux frames de quatre tuiles, \code{sprite-cli
+export -{}-format cpcplus-basic}, 4~décembre 2026 ; 63~lignes,
+4\,706~caractères, lignes 330 à~630 omises) :
+
+\begin{lstlisting}[language={},caption={[Programme \code{cpcplus-basic}]Début
+  du programme Locomotive BASIC d'un export \code{cpcplus-basic} (sortie
+  réelle de \code{sprite-cli}).},label={lst:basic-cpcplus-program}]
+50 GOTO 130
+60 OUT &7F00,&B8:FOR n=b(s,f) TO b(s,f)+t(s,f)-1:p=x+u(n):q=y+o(n):a=&6000+8*n:POKE a,p AND 255:POKE a+1,INT(p/256) AND 255:POKE a+2,q AND 255:POKE a+3,INT(q/256) AND 255:NEXT
+70 IF w(s)<>f THEN GOSUB 100:FOR n=b(s,f) TO b(s,f)+t(s,f)-1:POKE &6004+8*n,m:NEXT:w(s)=f
+80 OUT &7F00,&A0:RETURN
+90 OUT &7F00,&B8:GOSUB 100:w(s)=-1:OUT &7F00,&A0:RETURN
+100 IF w(s)>=0 THEN FOR n=b(s,w(s)) TO b(s,w(s))+t(s,w(s))-1:POKE &6004+8*n,0:NEXT
+110 RETURN
+120 OUT &7F00,&A0:PRINT"Erreur dans la ligne DATA";310+l*10:END
+130 MEMORY &3FFF:DEFINT a-z:RESTORE
+140 FOR i=1 TO 17:READ v:OUT &BC00,v:NEXT:' deverrouille l'ASIC (17 octets vers le CRTC)
+150 READ m,k,h,r:DIM w(h-1),e(h-1),b(h-1,r-1),t(h-1,r-1),u(15),o(15)
+160 n=0:FOR s=0 TO h-1:w(s)=-1:READ e(s):FOR f=0 TO e(s)-1:READ t(s,f):b(s,f)=n:n=n+t(s,f):NEXT:NEXT
+170 FOR n=0 TO k-1:READ u(n),o(n):NEXT
+180 OUT &7F00,&B8:FOR n=0 TO 15:POKE &6004+8*n,0:NEXT:' registres connectes, 16 sprites caches
+190 READ d$,c:z=0:FOR i=0 TO 29:v=VAL("&"+MID$(d$,2*i+1,2)):POKE &6422+i,v:z=z+v:NEXT:l=0:IF z<>c THEN GOSUB 120
+200 FOR n=0 TO k-1:a=&4000+256*n:FOR j=0 TO 3:READ d$,c:z=0
+210 FOR i=1 TO 64:v=ASC(MID$(d$,i,1))-48:v=v+7*(v>9):POKE a,v:a=a+1:z=z+v:NEXT
+220 l=1+4*n+j:IF z<>c THEN GOSUB 120
+230 NEXT:NEXT:OUT &7F00,&A0:' registres retires ; sprites caches jusqu'au premier affichage
+240 MODE 1:BORDER 0:INK 0,0:s=0:f=0:x=288:y=84:d=4
+250 GOSUB 60:f=(f+1) MOD e(0):x=x+d:IF x<0 OR x>576 THEN d=-d:x=x+2*d
+260 t!=TIME+38:WHILE TIME<t!:WEND:GOTO 250
+270 DATA 255,0,255,119,179,81,168,212,98,57,156,70,43,21,138,205,238
+280 DATA 9,8,1,2
+290 DATA 2,4,4
+300 DATA 0,0,32,0,0,16,32,16,0,0,32,0,0,16,32,16
+310 DATA "0F00F000F008F00FFF0F0F0FF00FFF0F7707070070000007F007770FFA0C",2478
+320 DATA "0000000000000000000000000000000000000000000000220000000000000022",8
+\end{lstlisting}
+
+\noindent Points de conception :
+\begin{itemize}
+  \item \textbf{lignes 10 à 40} (non reproduites) : commentaires
+    \code{'} traduits par \code{t()}/\code{tr!} et passés par
+    \code{basic\_ascii} ; les \code{DATA} et les numéros de ligne sont
+    identiques dans les quatre langues (test \code{i18n\_exports}) ;
+  \item \textbf{table} (ligne~280) : \code{m} registre d'agrandissement
+    (\hex{\&09} : $X \times 2$, $Y \times 1$), \code{k} sprites de
+    l'ASIC, \code{h} objets, \code{r} plus grand nombre de frames ; puis
+    par objet le nombre de frames et de tuiles par frame (ligne~290), et
+    les décalages $(d_x, d_y)$ de chaque sprite de l'ASIC (ligne~300) ;
+    \code{b(s,f)} premier sprite de la frame, \code{t(s,f)} nombre de
+    tuiles, \code{w(s)} frame affichée ($-1$ : cachée) ;
+  \item \textbf{pixels} : un chiffre hexadécimal par point, 64 par ligne,
+    plus la somme ; \code{v+7*(v>9)} ramène \texttt{A}--\texttt{F}
+    (17--22 après \code{-48}) à 10--15, une comparaison vraie valant
+    $-1$ ; \code{DEFINT a-z} accélère la boucle ; le texte des
+    \code{DATA} reconstruit octet pour octet le \fichier{.asp} de
+    \code{cpcplus-asic} (test \code{cpcplus\_basic\_exports}) ;
+  \item \textbf{positions} : \code{p AND 255} et \code{INT(p/256) AND
+    255} évitent le dépassement des entiers ; l'agrandissement est écrit
+    \emph{après} les positions, comme dans \code{cpcplus-cpr} ;
+  \item \textbf{RMR2} : chaque sous-programme connecte la page et la
+    retire avant \code{RETURN}, la sortie d'erreur aussi (ligne~120) :
+    entre deux appels, \hex{\&4000} est de la RAM ;
+  \item \textbf{exemple} : $w$ largeur du premier objet en pixels du
+    mode~2 (64 pour la fusée), départ en $((640 - w)/2$ arrondi au pair,
+    $(200 - h)/2)$, pas \code{d} $= 2 m_x$ pixels du mode~2 (\code{d=8} à
+    $\times 4$), aller-retour entre 0 et $640 - w$, pause
+    \code{TIME+}$\mathrm{arrondi}(300 / \mathrm{fps})$ (\code{TIME} compte
+    des 300\textsuperscript{e} de seconde).
+\end{itemize}
+
+\subsection{Vérification du CPC Plus dans cpcec}
+\label{sec:basic-cpcplus-verif}
+
+La cible \code{cpcplus-basic} de \crate{sprite-verify}
+(\fichier{cpcplus\_basic.rs}) réutilise le lancement de cpcec des cibles
+\code{cpc-basic} et \code{cpcplus} (affichage isolé par
+\crate{sprite-verify}, cartouche \fichier{cpcplus.rom} exigée à côté de
+cpcec) : \code{cpcec -m3 -O -S -+ verif.dsk}, répertoire courant celui de
+cpcec, capture après $20 + 3k$~secondes ($k$ sprites de l'ASIC). Pour
+chaque cas, le programme est exporté \emph{sans} exemple et reçoit une
+ligne~30000 : \code{MODE 1:BORDER 0:INK 0,0:POKE \&4000,\&A5}, les appels
+\code{s=0:f=\dots:x=\dots:y=\dots:GOSUB} \emph{afficher} (ligne trouvée par
+\code{show\_line}, qui cherche \enquote{\texttt{ OUT
+\&7F00,\&B8:FOR n=b(s,f) TO}}), puis \code{IF PEEK(\&4000)<>\&A5 THEN
+PRINT"RMR2 \&A0 ?"} et une boucle. L'écran entier (640×200) est comparé
+au modèle calculé depuis le projet (\code{mismatches}).
+
+\begin{table}[htbp]
+  \centering
+  \caption{Cas de la cible \code{cpcplus-basic} et résultat
+    (4~décembre 2026, cpcec 20241224 \code{-m3}).}
+  \label{tab:basic-cpcplus-verif}
+  \begin{tabularx}{\linewidth}{@{}p{3.6cm}Xr@{}}
+    \toprule
+    Cas & Contenu & Écarts \\
+    \midrule
+    \code{simple-x2} & \code{hw-sprite-x2}, 16×16, en (300,~60) & 0 \\
+    \code{meta-32x32-x1} & \code{hw-composite-x1}, 4~tuiles, en (200,~80) & 0 \\
+    \code{meta-48x32-x4-omise} & \code{hw-composite-x4}, 5~tuiles, case (2,~1) omise, en (260,~100) & 0 \\
+    \code{meta-64x64-x1-16-tuiles} & 16 sprites de l'ASIC, en (288,~68) ; capture à 68~s & 0 \\
+    \code{animation-2-frames} & \code{hw-composite-x2} 32×16 : (0,~100,~40), (1,~100,~40), (1,~420,~150) ; seule la frame~1 doit rester & 0 \\
+    \code{exemple} & programme livré, sprite retrouvé par son premier point non noir (3~essais au plus) & 0 \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\noindent L'octet témoin a été relu intact dans les cinq cas qui l'emploient
+(l'exemple livré n'en a pas ; un octet altéré afficherait
+\texttt{RMR2 \&A0 ?}, donc des écarts). Un premier
+passage, avec une attente de $22 + 2k$~secondes, a échoué pour le cas à
+16 tuiles (capture à 54~s : écran déjà effacé par le \code{MODE 1}, sprite
+pas encore affiché) ; l'attente a été portée à $20 + 3k$. Non vérifiés :
+le matériel réel, la saisie au clavier, les positions négatives ou à
+cheval sur le bord, la GX4000 (sans BASIC).
+
+\subsection{Tests de la tranche CPC Plus}
+\label{sec:basic-cpcplus-tests}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Tests ajoutés avec l'export Locomotive BASIC du CPC Plus
+    (cinq attributs \code{\#[test]} dans \crate{sprite-formats}, un dans
+    \crate{sprite-verify}).}
+  \label{tab:basic-cpcplus-tests}
+  \begin{tabularx}{\linewidth}{@{}p{5.0cm}X@{}}
+    \toprule
+    Test (fichier) & Vérifie \\
+    \midrule
+    \code{basic::cpcplus::}\allowbreak\code{tests::}\allowbreak\code{unlock\_sequence\_matches\_cartridges} (\fichier{basic/cpcplus.rs}) & \code{ASIC\_UNLOCK} est la séquence \code{db} de la cartouche \code{cpcplus-cpr} \\
+    \code{basic::cpcplus::}\allowbreak\code{tests::}\allowbreak\code{payloads\_are\_one\_digit\_per\_pixel} (\fichier{basic/cpcplus.rs}) & 4~lignes de 64~chiffres par tuile, somme finale ; palette \texttt{"FA00000F",265} pour \hex{\$F0A} puis \hex{\$0F0} \\
+    \code{basic::cpcplus::}\allowbreak\code{tests::}\allowbreak\code{program\_layout} (\fichier{basic/cpcplus.rs}) & \code{MEMORY \&3FFF}, déverrouillage, 16 sprites cachés, table \code{9,2,1,2}, sous-programmes aux lignes annoncées, 8~lignes de motif, exemple centré, lignes ASCII $\leq 255$, chaque \code{GOSUB}/\code{GOTO} vise une ligne existante \\
+    \code{basic::cpcplus::}\allowbreak\code{tests::}\allowbreak\code{meta\_sprite\_offsets\_and\_limits} (\fichier{basic/cpcplus.rs}) & décalages \code{0,0,32,0,64,0} ; refus de 18 sprites, d'une palette incomplète, d'une frame vide ; \code{check\_size} ; 16~tuiles $<$ 8\,000~caractères \\
+    \code{export::tests::}\allowbreak\code{cpcplus\_basic\_exports} (\fichier{export.rs}) & \code{DATA} = \fichier{.asp} et \fichier{.pal} de \code{cpcplus-asic} octet pour octet ; \code{DATA 9,8,1,2}, \code{2,4,4}, décalages ; disquette ; tuile omise (\code{2,3,3}) ; \code{frames=1-1} et \code{exemple=non} ; mode simple $\times 4$ (\code{13,2,1,2}, \code{d=8}) ; refus de 17 frames, acceptation de \code{frames=0-15} ; refus de deux palettes \\
+    \code{cpcplus\_basic::}\allowbreak\code{tests::}\allowbreak\code{test\_projects\_export} (\fichier{sprite-verify}) & les six projets de la cible sont conformes et leur programme contient la ligne \emph{afficher} \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\paragraph{Réutiliser la tranche.} Quand des registres vidéo sont
+\emph{en mémoire} mais masquent la RAM, le BASIC doit tenir sous la
+fenêtre (\code{MEMORY}), connecter la fenêtre le temps des écritures
+seulement, et précharger ce qui coûterait trop cher à réécrire en
+\code{POKE} ; une ligne témoin en RAM sous la fenêtre prouve, dans la
+vérification, que la fenêtre a bien été retirée.
+
 \subsection{Suite}
 \label{sec:basic-next}
 
@@ -15571,6 +15855,12 @@ de son ajout, dans la famille~D : son Microsoft BASIC n'ayant ni
 \code{xreg} par \code{POKE} et \code{WAIT}, sans code machine, et la
 vérification le charge depuis le disque de RP6502-EMU, sans fenêtre
 (section~\ref{sec:basic-rp6502-archi}).
+Le CPC Plus a suivi le 4~décembre 2026, à la demande de l'utilisateur,
+dans la famille~D, pour ses sprites de l'ASIC simples et composés : le
+Locomotive BASIC~1.1 de la cartouche déverrouille l'ASIC, connecte sa
+page par RMR2 le temps des \code{POKE} et précharge toutes les frames
+dans les 16 sprites, sans code machine ; vérification dans cpcec avec la
+cartouche système (section~\ref{sec:basic-cpcplus-archi}).
 Restent les machines que la proposition ne retient qu'à la demande de
 l'utilisateur (Archimedes, PC, Next\dots) ; la double haute résolution de l'Apple //e viendra plus tard
 (section~\ref{sec:basic-a2-tests}). Le défaut $x \geq 896$ du
@@ -15585,4 +15875,5 @@ sections~\ref{sec:basic-zx-reuse}, \ref{sec:basic-msx-reuse},
 \ref{sec:basic-ql-tests}, \ref{sec:basic-a2-tests},
 \ref{sec:basic-oric-tests}, \ref{sec:basic-sam-tests},
 \ref{sec:basic-thomson-tests}, \ref{sec:basic-dai-tests},
-\ref{sec:basic-ep-tests} et~\ref{sec:basic-rp6502-tests}, et, pour la sauvegarde du fond, par la section~\ref{sec:ajout-basic-fonds}.
+\ref{sec:basic-ep-tests}, \ref{sec:basic-rp6502-tests}
+et~\ref{sec:basic-cpcplus-tests}, et, pour la sauvegarde du fond, par la section~\ref{sec:ajout-basic-fonds}.

@@ -5637,6 +5637,9 @@ est l'octet $16y + x$ ; le manifeste annonce \enquote{tuile 1 → sprite n+1
 : Tuile (1, 0) ; X + 32 pixels du mode 2, Y + 0 lignes} et le registre
 \hex{\&09}. Un pixel dans une case omise fait échouer \code{cpcplus-asic}
 et \code{cpcplus-cpr} (\code{FormatError::NotCompliant}).
+\code{cpcplus-basic} (ADR-062, section~\ref{sec:basic-cpcplus-archi})
+reprend les mêmes tuiles et décalages par \code{decompose\_scoped} et
+les charge par \code{POKE} dans un programme Locomotive BASIC~1.1.
 
 \paragraph{Vérification.} \code{sprite-verify cpcplus-composite}
 (\fichier{cpcplus\_composite.rs}) assemble avec sjasmplus la cartouche
