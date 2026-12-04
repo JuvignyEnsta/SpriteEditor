@@ -212,7 +212,6 @@ fn human_parts(kind: Kind, exporter: &str, text: &str) -> Vec<String> {
 #[derive(Debug, Clone)]
 struct BasicShape {
     numbers: Vec<String>,
-    lengths: Vec<usize>,
     ascii: bool,
     no_lower: bool,
     no_upper: bool,
@@ -224,7 +223,6 @@ fn shape(text: &str) -> BasicShape {
             .lines()
             .map(|l| l.split_whitespace().next().unwrap_or("").to_owned())
             .collect(),
-        lengths: text.lines().map(str::len).collect(),
         ascii: text.is_ascii(),
         no_lower: !text.chars().any(|c| c.is_lowercase()),
         no_upper: !text.chars().any(|c| c.is_uppercase()),
@@ -288,16 +286,10 @@ fn exports_in_every_language() {
                     if k == Kind::Basic {
                         let s = &shapes[&key];
                         let now = shape(&text);
-                        // Une ligne traduite plus longue que la limite, et plus
-                        // longue qu'en français (une ligne de code identique
-                        // dans toutes les langues n'est pas du ressort de la
-                        // traduction).
+                        // Aucune ligne au-delà de la limite de la machine, dans
+                        // aucune langue (français compris).
                         let limit = line_limit(e.id());
-                        let long = text
-                            .lines()
-                            .zip(&s.lengths)
-                            .find(|(l, fr)| l.len() > limit && l.len() > **fr)
-                            .map(|(l, _)| l);
+                        let long = text.lines().find(|l| l.len() > limit);
                         for (bad, why) in [
                             (
                                 s.numbers != now.numbers,

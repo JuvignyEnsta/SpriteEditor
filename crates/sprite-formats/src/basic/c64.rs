@@ -391,10 +391,10 @@ fn text(
             prog.line("q=16*u+w:poke a,q:a=a+1:s=s+q:next i");
         }
         DataFormat::Decimal => {
-            prog.line(
-                "read n:for l=1 to n:read e:s=0:for i=1 to e:read q:poke a,q:a=a+1:s=s+q:next i",
-            );
-            prog.line("read k");
+            // Deux lignes de moins de 80 caractères (limite de l'éditeur
+            // d'écran) ; la boucle `for i` peut s'étendre sur deux lignes.
+            prog.line("read n:for l=1 to n:read e:s=0:for i=1 to e:read q");
+            prog.line("poke a,q:a=a+1:s=s+q:next i:read k");
         }
     }
     prog.line(format!(
