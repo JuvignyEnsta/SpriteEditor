@@ -675,6 +675,36 @@ pub enum CompositionRule {
         /// Sprites affichés au plus sur une ligne : 4.
         per_line: u8,
     },
+    /// V9938/V9958 (MSX2, MSX2+, turbo R), sprite mode 2 : plans
+    /// (`sprite_core::LayerKind::V9938Plane`) à la même position, avec une
+    /// couleur **par ligne** (table de couleurs des sprites, 16 octets par
+    /// plan). L'image composée est en codes de couleur 0 à 15 ; la technique
+    /// (`sprite_core::V9938Combine`) est commune aux plans d'un sprite :
+    ///
+    /// - **superposition** (CC = 0 partout) : le plan de plus petit numéro est
+    ///   devant (« the lower numbers having highest priority », MSX2
+    ///   Technical Handbook, ch. 4, § 5.3.1), N plans donnent N couleurs par
+    ///   ligne ;
+    /// - **OU** (bit CC, § 5.3.2, figure 4.68) : une ligne de plan à CC = 1
+    ///   prend la priorité du plan « that has the higher priority than this
+    ///   sprite and whose CC bit is "0" and that is nearest to this sprite
+    ///   plane » ; là où ces plans se recouvrent, le VDP affiche le OU de
+    ///   leurs codes, sans collision. Le premier plan de la pile a CC = 0,
+    ///   les suivants CC = 1 : jusqu'à 2^N − 1 couleurs par ligne (4 plans :
+    ///   15).
+    ///
+    /// Le VDP n'affiche que `per_line` sprites sur une ligne (« up to eight
+    /// sprites can be displayed on a given horizontal line », § 5.3.1) ; les
+    /// plans à CC = 1 en font partie (openMSX, `SpriteChecker::checkSprites2`,
+    /// et `sprite-verify msx2-composite`). Un objet a donc `per_line` plans au
+    /// plus, et `max_or` plans au plus en OU (codes de 4 bits : 4 plans
+    /// donnent déjà les 15 couleurs).
+    V9938Planes {
+        /// Sprites affichés au plus sur une ligne : 8.
+        per_line: u8,
+        /// Plans au plus d'un groupe OU : 4.
+        max_or: u8,
+    },
 }
 
 impl CompositionRule {
@@ -683,17 +713,33 @@ impl CompositionRule {
         match self {
             CompositionRule::C64MulticolorHires { max_sprites }
             | CompositionRule::PriorityOverlay { max_sprites, .. } => usize::from(max_sprites),
+            CompositionRule::V9938Planes { per_line, .. } => usize::from(per_line),
+        }
+    }
+
+    /// Nombre de sprites matériels du VDP, pour le coût d'un objet : 8 au C64,
+    /// 32 sur le TMS9918A et le V9938 (sprite mode 2 : 32 plans, *MSX2
+    /// Technical Handbook*, ch. 4 § 5.3). Diffère de [`Self::max_layers`] sur
+    /// le V9938, où un objet n'a pas plus de plans que de sprites par ligne.
+    pub fn total_sprites(self) -> usize {
+        match self {
+            CompositionRule::C64MulticolorHires { max_sprites }
+            | CompositionRule::PriorityOverlay { max_sprites, .. } => usize::from(max_sprites),
+            CompositionRule::V9938Planes { .. } => 32,
         }
     }
 
     /// Plus grand index de la palette logique qui désigne une couche (au-delà,
     /// l'index est hors de la palette du mode et signalé par la validation
-    /// des frames) : C64 `3 + 7` = 10, TMS9918A 32.
+    /// des frames) : C64 `3 + 7` = 10, TMS9918A 32 ; V9938 15 (codes de
+    /// couleur de la palette du VDP, répartis entre les plans par la
+    /// décomposition).
     ///
     /// ```
     /// use sprite_hardware::model::CompositionRule;
     /// assert_eq!(CompositionRule::C64MulticolorHires { max_sprites: 8 }.max_index(), 10);
     /// assert_eq!(CompositionRule::PriorityOverlay { max_sprites: 32, per_line: 4 }.max_index(), 32);
+    /// assert_eq!(CompositionRule::V9938Planes { per_line: 8, max_or: 4 }.max_index(), 15);
     /// ```
     pub fn max_index(self) -> sprite_core::Px {
         match self {
@@ -703,7 +749,15 @@ impl CompositionRule {
             CompositionRule::PriorityOverlay { max_sprites, .. } => {
                 sprite_core::Px::from(max_sprites)
             }
+            CompositionRule::V9938Planes { .. } => 15,
         }
+    }
+
+    /// Vrai si les index de l'image composée désignent chacun **une** couche
+    /// (C64, TMS9918A) ; faux pour le V9938, dont l'image est en codes de
+    /// couleur répartis entre les plans par la décomposition.
+    pub fn index_per_layer(self) -> bool {
+        !matches!(self, CompositionRule::V9938Planes { .. })
     }
 
     /// Vrai si la technique admet ce type de couche (une couche C64 dans un
@@ -715,16 +769,19 @@ impl CompositionRule {
                 matches!(kind, LayerKind::C64Multicolor | LayerKind::C64Hires { .. })
             }
             CompositionRule::PriorityOverlay { .. } => matches!(kind, LayerKind::TmsPlane { .. }),
+            CompositionRule::V9938Planes { .. } => matches!(kind, LayerKind::V9938Plane { .. }),
         }
     }
 
     /// Sprites affichés au plus sur une ligne, si la technique le limite
-    /// **au sein de l'objet composé** (TMS9918A : 4) ; `None` sinon (VIC-II :
-    /// 8 sprites par ligne, autant que de couches possibles).
+    /// **au sein de l'objet composé** (TMS9918A : 4 ; V9938 : 8, autant que
+    /// de plans admis) ; `None` sinon (VIC-II : 8 sprites par ligne, autant
+    /// que de couches possibles).
     pub fn per_line(self) -> Option<usize> {
         match self {
             CompositionRule::C64MulticolorHires { .. } => None,
-            CompositionRule::PriorityOverlay { per_line, .. } => Some(usize::from(per_line)),
+            CompositionRule::PriorityOverlay { per_line, .. }
+            | CompositionRule::V9938Planes { per_line, .. } => Some(usize::from(per_line)),
         }
     }
 }

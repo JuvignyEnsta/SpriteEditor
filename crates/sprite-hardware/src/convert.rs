@@ -60,6 +60,24 @@
 //!   affiche, tous dans la couleur du plan le plus utilisé (signalé) ;
 //! - `hw-composite` d'une machine à l'autre (MSX1 ↔ TI-99/4A) : copie à
 //!   l'identique.
+//!
+//! ## Plans du mode 2 du V9938 (ADR-057)
+//!
+//! Entre les modes `hw-sprite-m2` et `hw-composite` des MSX2, MSX2+ et turbo
+//! R (mêmes sprites, mêmes codes de couleur) :
+//!
+//! - `hw-sprite-m2` → `hw-composite` : sans perte ; chaque sprite devient un
+//!   plan unique superposé (`layers` absent) ;
+//! - `hw-composite` → `hw-sprite-m2` : l'image affichée par le VDP est
+//!   gardée, puis, sur chaque ligne, seule la couleur la plus employée (le
+//!   plus petit code à égalité) ; les autres pixels deviennent transparents
+//!   (signalé) ;
+//! - `hw-composite` d'une machine à l'autre : copie à l'identique.
+//!
+//! Vers `hw-composite` depuis une autre machine, la conversion générique
+//! répartit chaque sprite qui a plus d'une couleur sur une ligne en quatre
+//! plans combinés par OU de codes 1, 2, 4 et 8, qui représentent les 15
+//! codes sans perte (signalé).
 
 use crate::catalog::find_mode;
 use crate::context::ColorContext;
@@ -205,6 +223,9 @@ pub fn convert_project(
     if let Some(done) = convert_tms_layers(src, src_mode, dst_machine.id, dst_mode)? {
         return Ok(done);
     }
+    if let Some(done) = convert_v9938_layers(src, src_mode, dst_machine.id, dst_mode)? {
+        return Ok(done);
+    }
     let mut losses = Vec::new();
     let mut out = src.clone();
     out.machine = machine.to_owned();
@@ -322,6 +343,7 @@ pub fn convert_project(
     let mut flattened = 0usize;
     let mut restacked = 0usize;
     let mut pairs_fixed = 0usize;
+    let mut or_stacked = 0usize;
     let mut global = 0;
     for sheet in &mut out.sheets {
         for sprite in &mut sheet.sprites {
@@ -390,7 +412,7 @@ pub fn convert_project(
                     // Mode composé : paires multicolores rendues
                     // représentables (la quantification travaille pixel par
                     // pixel, en pleine résolution).
-                    if let Some(rule) = dst_mode.composition {
+                    if let Some(rule) = dst_mode.composition.filter(|r| r.index_per_layer()) {
                         let stack = crate::compose::default_stack(rule);
                         if let Some(rep) = crate::compose::repair(rule, &stack, frame) {
                             pairs_fixed += rep.changed;
@@ -400,7 +422,27 @@ pub fn convert_project(
                 }
             }
             sprite.size = target_size;
+            // V9938 : un sprite à plusieurs couleurs par ligne est réparti en
+            // quatre plans combinés par OU (codes 1, 2, 4, 8), qui
+            // représentent tous les codes 1 à 15 sans perte.
+            if let Some(rule) = dst_mode.composition.filter(|r| !r.index_per_layer()) {
+                let simple = crate::compose::default_stack(rule);
+                let needs = sprite.animations.iter().flat_map(|a| &a.frames).any(|f| {
+                    !crate::compose::decompose_frame(rule, &simple, f)
+                        .issues
+                        .is_empty()
+                });
+                if needs {
+                    sprite.layers = Some(crate::compose::v9938_or_stack());
+                    or_stacked += 1;
+                }
+            }
         }
+    }
+    if or_stacked > 0 {
+        losses.push(tr!(
+            "{or_stacked} sprite(s) répartis en 4 plans combinés par OU (codes 1, 2, 4 et 8) : plus d'une couleur sur certaines lignes"
+        ));
     }
     if recolored > 0 {
         losses.push(tr!(
@@ -634,7 +676,9 @@ fn effective_slots(rule: crate::model::CompositionRule, sprite: &sprite_core::Sp
         .iter()
         .filter_map(|l| match l.kind {
             sprite_core::LayerKind::C64Hires { slot } => Some(slot),
-            sprite_core::LayerKind::C64Multicolor | sprite_core::LayerKind::TmsPlane { .. } => None,
+            sprite_core::LayerKind::C64Multicolor
+            | sprite_core::LayerKind::TmsPlane { .. }
+            | sprite_core::LayerKind::V9938Plane { .. } => None,
         })
         .collect()
 }
@@ -775,6 +819,117 @@ fn convert_tms_layers(
             if fixed > 0 {
                 losses.push(tr!(
                     "{fixed} frame(s) non représentables converties d'après l'aperçu matériel"
+                ));
+            }
+            if losses.is_empty() {
+                losses.push(t("conversion sans perte").to_owned());
+            }
+        }
+        (None, None) => return Ok(None),
+    }
+    let report = validate_project(&out);
+    Ok(Some(Conversion {
+        project: out,
+        losses,
+        report,
+    }))
+}
+
+/// Vrai pour les machines dotées du VDP V9938 ou V9958 (mêmes sprites du
+/// mode 2, mêmes modes `hw-sprite-m2` et `hw-composite`).
+fn is_v9938_machine(machine: &str) -> bool {
+    matches!(machine, "msx2" | "msx2plus" | "msx-turbo-r")
+}
+
+/// Conversions entre les modes `hw-sprite-m2` et `hw-composite` des MSX2,
+/// MSX2+ et turbo R (voir la documentation du module) ; `None` pour les
+/// autres conversions.
+fn convert_v9938_layers(
+    src: &Project,
+    src_mode: &'static ModeProfile,
+    machine: &str,
+    dst_mode: &'static ModeProfile,
+) -> Result<Option<Conversion>, ConvertError> {
+    let sprite_modes = ["hw-sprite-m2", "hw-composite"];
+    if !is_v9938_machine(&src.machine)
+        || !is_v9938_machine(machine)
+        || !sprite_modes.contains(&src_mode.id)
+        || !sprite_modes.contains(&dst_mode.id)
+        || (src_mode.composition.is_none() && dst_mode.composition.is_none())
+    {
+        return Ok(None);
+    }
+    let mut out = src.clone();
+    out.machine = machine.to_owned();
+    out.mode = dst_mode.id.to_owned();
+    let mut losses = Vec::new();
+    match (src_mode.composition, dst_mode.composition) {
+        // hw-sprite-m2 → hw-composite : un plan superposé (pile par défaut),
+        // mêmes codes ; même mode composé d'une machine à l'autre.
+        (None, Some(_)) => {
+            for sprite in out.sheets.iter_mut().flat_map(|s| &mut s.sprites) {
+                sprite.layers = None;
+            }
+            losses.push(
+                t("conversion sans perte : chaque sprite devient un plan unique (une couleur par ligne)")
+                    .to_owned(),
+            );
+        }
+        (Some(_), Some(_)) => {
+            losses.push(t("conversion sans perte : mêmes sprites du mode 2").to_owned());
+        }
+        // hw-composite → hw-sprite-m2 : image affichée par le VDP, puis une
+        // couleur par ligne (la plus employée, le plus petit code à égalité).
+        (Some(rule), None) => {
+            let (mut merged, mut dropped) = (0usize, 0usize);
+            for sprite in out.sheets.iter_mut().flat_map(|s| &mut s.sprites) {
+                let stack = crate::compose::effective_stack(rule, sprite).into_owned();
+                if sprite.layers.take().is_some() {
+                    merged += 1;
+                }
+                for frame in sprite.animations.iter_mut().flat_map(|a| &mut a.frames) {
+                    let d = crate::compose::decompose_frame(rule, &stack, frame);
+                    let shown = crate::compose::hardware_indices(&d, frame, |_| true);
+                    let size = frame.size();
+                    let mut pixels = shown.clone();
+                    for y in 0..size.height as i32 {
+                        let mut counts = [0usize; 16];
+                        for x in 0..size.width as i32 {
+                            let v = shown.get(sprite_core::Point::new(x, y)).unwrap_or(0);
+                            if (1..16).contains(&v) {
+                                counts[v as usize] += 1;
+                            }
+                        }
+                        let keep = (1..16usize)
+                            .filter(|&v| counts[v] > 0)
+                            .max_by_key(|&v| (counts[v], std::cmp::Reverse(v)));
+                        for x in 0..size.width as i32 {
+                            let p = sprite_core::Point::new(x, y);
+                            let v = shown.get(p).unwrap_or(0);
+                            if v != 0 && Some(v as usize) != keep {
+                                pixels.set(p, 0);
+                            }
+                        }
+                    }
+                    dropped += frame
+                        .pixels
+                        .data()
+                        .iter()
+                        .zip(pixels.data())
+                        .filter(|(a, b)| a != b)
+                        .count();
+                    frame.pixels = pixels;
+                    frame.mask = None;
+                }
+            }
+            if merged > 0 {
+                losses.push(tr!(
+                    "{merged} sprite(s) composé(s) ramené(s) à un seul plan : un sprite simple du mode 2 n'a qu'une couleur par ligne"
+                ));
+            }
+            if dropped > 0 {
+                losses.push(tr!(
+                    "{dropped} pixel(s) modifiés : image affichée par le VDP, puis la couleur la plus employée de chaque ligne"
                 ));
             }
             if losses.is_empty() {
@@ -1479,6 +1634,70 @@ mod tests {
             0,
         )
         .unwrap()
+    }
+
+    #[test]
+    fn v9938_sprite_to_composite_is_lossless_and_back() {
+        use sprite_core::Point;
+        let mut p = tms_project("msx2", "hw-sprite-m2");
+        let f = p.frame_mut(fr()).unwrap();
+        f.pixels.set(Point::new(0, 0), 5);
+        f.pixels.set(Point::new(3, 0), 5);
+        f.pixels.set(Point::new(1, 2), 9);
+        let c =
+            convert_project(&p, "msx2plus", "hw-composite", ConversionOptions::default()).unwrap();
+        assert!(!c.report.has_errors(), "{:?}", c.report);
+        assert_eq!(c.project.palettes, p.palettes);
+        assert_eq!(c.project.sheets[0].sprites[0].layers, None);
+        assert_eq!(c.project.frame(fr()).unwrap(), p.frame(fr()).unwrap());
+        // Retour : sans perte pour un plan unique.
+        let back = convert_project(
+            &c.project,
+            "msx2",
+            "hw-sprite-m2",
+            ConversionOptions::default(),
+        )
+        .unwrap();
+        assert!(!back.report.has_errors(), "{:?}", back.report);
+        assert_eq!(back.project.frame(fr()).unwrap(), p.frame(fr()).unwrap());
+        // Sprite de quatre plans en OU : image affichée, puis une couleur par
+        // ligne (la plus employée).
+        let mut q = c.project.clone();
+        q.sheets[0].sprites[0].layers = Some(crate::compose::v9938_or_stack());
+        let f = q.frame_mut(fr()).unwrap();
+        f.pixels.set(Point::new(5, 0), 7);
+        let flat =
+            convert_project(&q, "msx2", "hw-sprite-m2", ConversionOptions::default()).unwrap();
+        assert!(!flat.report.has_errors(), "{:?}", flat.report);
+        let g = flat.project.frame(fr()).unwrap();
+        assert_eq!(g.pixels.get(Point::new(0, 0)), Some(5));
+        assert_eq!(g.pixels.get(Point::new(5, 0)), Some(0));
+        assert_eq!(flat.project.sheets[0].sprites[0].layers, None);
+        assert!(
+            flat.losses.iter().any(|l| l.contains("1 pixel(s)")),
+            "{:?}",
+            flat.losses
+        );
+    }
+
+    #[test]
+    fn generic_conversion_to_v9938_composite_uses_or_planes_when_needed() {
+        use sprite_core::Point;
+        // Sprite CPC mode 0 à 4 couleurs sur une ligne : réparti en quatre
+        // plans en OU (codes 1, 2, 4, 8), sans perte de couleurs par ligne.
+        let mut p = tms_project("cpc", "sw-mode0");
+        let f = p.frame_mut(fr()).unwrap();
+        for x in 0..4 {
+            f.pixels.set(Point::new(2 * x, 0), x as u32 + 1);
+            f.pixels.set(Point::new(2 * x + 1, 0), x as u32 + 1);
+        }
+        let c = convert_project(&p, "msx2", "hw-composite", ConversionOptions::default()).unwrap();
+        assert!(!c.report.has_errors(), "{:?}", c.report);
+        assert_eq!(
+            c.project.sheets[0].sprites[0].layers,
+            Some(crate::compose::v9938_or_stack())
+        );
+        assert!(c.losses.iter().any(|l| l.contains("OU")), "{:?}", c.losses);
     }
 
     #[test]

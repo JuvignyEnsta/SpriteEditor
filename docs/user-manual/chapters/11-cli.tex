@@ -770,12 +770,18 @@ sprite-cli layers <projet.rsprite> --sprite P:I [--set COUCHES <sortie.rsprite>]
 \id{layers} affiche les couches d'un sprite composé (modes
 \id{c64/hw-composite}, section~\ref{sec:c64-compose}, et
 \id{msx1/hw-composite} ou \id{ti99/hw-composite},
-section~\ref{sec:tms-compose}), de l'avant vers l'arrière, ou les remplace
-avec \lstinline{--set}, séparées par des virgules : sur C64, \texttt{mc}
-pour la couche multicolore, \texttt{hires1} à \texttt{hires7} pour les
-couches haute résolution ; sur MSX1 et TI-99/4A, \texttt{plan1} à
-\texttt{plan32}. Les pixels des couches retirées sont effacés (leur nombre
-est affiché). Une pile impossible est refusée (code de sortie~2) ; une pile
+section~\ref{sec:tms-compose}, et \id{hw-composite} des MSX2, MSX2+ et
+turbo~R, section~\ref{sec:v9938-compose}), de l'avant vers l'arrière, ou
+les remplace avec \lstinline{--set}, séparées par des virgules : sur C64,
+\texttt{mc} pour la couche multicolore, \texttt{hires1} à \texttt{hires7}
+pour les couches haute résolution ; sur MSX1 et TI-99/4A, \texttt{plan1} à
+\texttt{plan32} ; sur MSX2, MSX2+ et turbo~R, \texttt{sup1} à
+\texttt{sup8} (superposition), \texttt{or1=}\emph{code} à
+\texttt{or4=}\emph{code} (OU, code fixe de 1 à 15) ou \texttt{or1} à
+\texttt{or4} (OU, codes choisis ligne par ligne), le chiffre étant le rang
+du plan. Les pixels des couches retirées sont effacés (leur nombre est
+affiché), sauf sur MSX2 où aucun pixel n'appartient à un plan : la
+validation signale alors les pixels non représentables. Une pile impossible est refusée (code de sortie~2) ; une pile
 de plus de 4 plans est acceptée avec un avertissement, puisque seuls les 4
 premiers seront affichés. Sorties réelles :
 \begin{lstlisting}
@@ -801,6 +807,18 @@ $ sprite-cli layers balle3.rsprite --sprite 0:0
   sprite n+0 : Plan 1
   sprite n+1 : Plan 2
   sprite n+2 : Plan 3
+\end{lstlisting}
+Sur MSX2, quatre plans en OU de codes 1, 2, 4 et 8 (les 15 couleurs sur
+chaque ligne) :
+\begin{lstlisting}
+$ sprite-cli layers gemme.rsprite --sprite 0:0 --set or1=1,or2=2,or3=4,or4=8 gemme-ou.rsprite
+gemme-ou.rsprite : couches modifiées, 0 pixel(s) effacé(s)
+$ sprite-cli layers gemme-ou.rsprite --sprite 0:0
+« gemme » : 4 couche(s) (or1=1,or2=2,or3=4,or4=8), de l'avant vers l'arrière
+  sprite n+0 : Plan 1 (OU, code 1)
+  sprite n+1 : Plan 2 (OU, code 2)
+  sprite n+2 : Plan 3 (OU, code 4)
+  sprite n+3 : Plan 4 (OU, code 8)
 \end{lstlisting}
 
 Dans la sortie de \id{info}, \texttt{[0:0]} est la référence

@@ -256,13 +256,19 @@ fn layered_frame(
             .points()
             .filter(|&p| all.get(p) != frame.pixels.get(p))
             .collect();
-    } else {
+    } else if rule.index_per_layer() {
         for p in frame.size().rect().points() {
             let v = frame.pixels.get(p).unwrap_or(0);
             if stack.layer_of(v).is_some_and(|r| !view.is_visible(r)) {
                 shown.pixels.set(p, 0);
             }
         }
+    } else {
+        // V9938 : un pixel ne désigne pas une couche ; masquer un plan montre
+        // ce que les plans visibles affichent (OU compris).
+        let d = sprite_hardware::compose::decompose_frame(rule, &stack, frame);
+        shown.pixels =
+            sprite_hardware::compose::hardware_indices(&d, frame, |r| view.is_visible(r));
     }
     Some((shown, mismatches))
 }
@@ -926,6 +932,67 @@ mod tests {
             hidden_first.get(1, 0),
             Some(Rgba8::BLACK.blend(MISMATCH_COLOR, 0.6))
         );
+        assert_eq!(p, before);
+    }
+
+    /// V9938 : l'image composée est en codes ; masquer un plan affiche ce que
+    /// le VDP montrerait sans lui (le OU perd son bit), sans toucher aux
+    /// données.
+    #[test]
+    fn v9938_hidden_plane_removes_its_bit_from_the_or() {
+        let (_, mode) = find_mode("msx2", "hw-composite").unwrap();
+        let mut p = Project::new(
+            "t",
+            "msx2",
+            "hw-composite",
+            default_palette(mode),
+            Size::new(16, 16),
+            0,
+        )
+        .unwrap();
+        p.sheets[0].sprites[0].layers = Some(sprite_hardware::compose::v9938_or_stack());
+        let f = &mut p.sheets[0].sprites[0].animations[0].frames[0];
+        f.pixels.set(Point::new(0, 0), 7);
+        f.pixels.set(Point::new(1, 0), 2);
+        let before = p.clone();
+        let ctx = ColorContext::for_sprite(mode, &p, &p.sheets[0].sprites[0]);
+        let plain = view(&p, mode, LayerView::default());
+        assert_eq!(plain.get(0, 0), Some(ctx.rgba(7)));
+        assert_eq!(
+            view(
+                &p,
+                mode,
+                LayerView {
+                    hidden: 0,
+                    hardware: true
+                }
+            ),
+            plain
+        );
+        // Plan de code 1 (le plan de base, CC = 0) masqué : il garde sa place
+        // dans la table, motif vide ; les plans à CC = 1 qui le suivent
+        // restent affichés (vérifié en émulateur) : 7 devient 6, 2 reste 2.
+        let hidden = view(
+            &p,
+            mode,
+            LayerView {
+                hidden: 1,
+                hardware: false,
+            },
+        );
+        assert_eq!(hidden.get(0, 0), Some(ctx.rgba(6)));
+        assert_eq!(hidden.get(1, 0), Some(ctx.rgba(2)));
+        // Plan de code 4 (CC = 1) masqué : 7 devient 3, 2 reste 2.
+        let hidden = view(
+            &p,
+            mode,
+            LayerView {
+                hidden: 1 << 2,
+                hardware: false,
+            },
+        );
+        assert_eq!(hidden.get(0, 0), Some(ctx.rgba(3)));
+        assert_eq!(hidden.get(1, 0), Some(ctx.rgba(2)));
         assert_eq!(p, before);
     }
 }

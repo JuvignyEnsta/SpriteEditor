@@ -241,6 +241,12 @@ SCREEN~5 à~8 (jalon 5, section~\ref{sec:msx2-sw})
     combinaison des couleurs par OU (bit CC) simulée pour les placements
     marqués \ui{OU}, selon la règle d'openMSX (section~\ref{sec:scene-ou}).
   \item Non géré : décalage EC, bit IC (collisions).
+  \item Second mode, \id{hw-composite} : sprite composé de plusieurs plans
+    du mode~2 (8 au plus), superposés ou combinés par OU (bit CC, 4 plans
+    au plus, 15 couleurs par ligne avec les codes 1, 2, 4 et 8) ; image en
+    codes de couleur 0 à 15 répartie entre les plans ligne par ligne ;
+    \id{msx2-sprites} et \id{msx2-rom} validés par émulateur, bit CC posé
+    à l'export ; section~\ref{sec:v9938-compose}.
   \item Exports : \id{png-atlas}, \id{msx2-sprites} et \id{msx2-rom}
     (cartouche d'exemple), validés par émulateur (msxec et openMSX),
     générateurs de code ; programme BASIC \id{msx-basic-sprites}
@@ -428,6 +434,9 @@ ou \ui{MSX turbo R}.
     \texttt{msx2} dans openMSX 19.1, sur la machine C-BIOS MSX2+ et sur un
     Panasonic FS-A1GT : 0 pixel différent dans les quatre cas (26 novembre
     2026). Non vérifié sur matériel réel.
+  \item Le mode composé \id{hw-composite} (section~\ref{sec:v9938-compose})
+    existe aussi sur ces deux machines ; vérifié par émulateur sur MSX2+
+    (C-BIOS MSX2+), validé par tests seulement sur turbo~R.
   \item La cartouche \id{msx2-rom} programme le VDP directement
     (Graphic~4, sans SCREEN~12) ; sur turbo~R, elle s'exécute en mode
     \textbf{Z80}, celui dans lequel le BIOS lance une cartouche, alors que

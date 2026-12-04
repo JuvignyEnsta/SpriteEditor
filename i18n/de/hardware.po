@@ -676,8 +676,6 @@ msgstr "Index 0 = transparent; Index 1 = Farbe des Sprites (Attribut, 1–15)."
 msgid "Sprite matériel mode 2 (une couleur par ligne)"
 msgstr "Hardware-Sprite Modus 2 (eine Farbe pro Zeile)"
 
-msgid "Taille et agrandissement communs. Combinaison OU (CC) non gérée."
-msgstr "Größe und Vergrößerung gemeinsam. ODER-Kombination (CC) nicht unterstützt."
 
 msgid "Index 0 = transparent ; chaque ligne du sprite n'utilise qu'une entrée de palette (1–15)."
 msgstr "Index 0 = transparent; jede Zeile des Sprites benutzt nur einen Paletteneintrag (1–15)."
@@ -1628,8 +1626,6 @@ msgstr "den Mehrfarben-Sprites der Szene dieselben geteilten Farben geben (Eintr
 msgid "Plan {slot}"
 msgstr "Ebene {slot}"
 
-msgid "couche « {w} » inconnue (attendu : mc ou hires1 à hires7 sur le C64, plan1 à plan32 sur le TMS9918A)"
-msgstr "unbekannte Ebene „{w}“ (erwartet: mc oder hires1 bis hires7 auf dem C64, plan1 bis plan32 auf dem TMS9918A)"
 
 msgid "couche « {} » étrangère à la technique de ce mode"
 msgstr "Ebene „{}“ gehört nicht zur Technik dieses Modus"
@@ -1684,3 +1680,81 @@ msgstr "Zusammengesetzte Hardware-Sprites (übereinanderliegende einfarbige Eben
 
 msgid "Index 0 transparent ; index k = plan k (couleur d'attribut propre, 1–15). Chaque plan est un sprite matériel monochrome, le plus petit numéro devant ; même position, même taille et même agrandissement pour tous les plans. Un objet de N plans occupe N sprites sur chacune de ses lignes : le VDP n'en affiche que 4 par ligne."
 msgstr "Index 0 transparent; Index k = Ebene k (eigene Attributfarbe, 1–15). Jede Ebene ist ein einfarbiger Hardware-Sprite, die kleinste Nummer vorn; gleiche Position, gleiche Größe und gleiche Vergrößerung für alle Ebenen. Ein Objekt aus N Ebenen belegt N Sprites auf jeder seiner Zeilen: Der VDP zeigt nur 4 pro Zeile."
+
+msgid "Plan {slot} (OU, code {code})"
+msgstr "Ebene {slot} (ODER, Code {code})"
+
+msgid "Plan {slot} (OU, code par ligne)"
+msgstr "Ebene {slot} (ODER, Code pro Zeile)"
+
+msgid "couche « {w} » inconnue (attendu : mc ou hires1 à hires7 sur le C64, plan1 à plan32 sur le TMS9918A, sup1 à sup8, or1 à or4 ou or1=code à or4=code sur le V9938)"
+msgstr "unbekannte Ebene „{w}“ (erwartet: mc oder hires1 bis hires7 auf dem C64, plan1 bis plan32 auf dem TMS9918A, sup1 bis sup8, or1 bis or4 oder or1=code bis or4=code auf dem V9938)"
+
+msgid "{} plans : le VDP n'affiche que {per_line} sprites par ligne et tous les plans de l'objet couvrent les mêmes lignes"
+msgstr "{} Ebenen: der VDP zeigt nur {per_line} Sprites pro Zeile, und alle Ebenen des Objekts belegen dieselben Zeilen"
+
+msgid "rang de plan {slot} hors de 1 à {per_line} ou en double"
+msgstr "Ebenenrang {slot} außerhalb von 1 bis {per_line} oder doppelt"
+
+msgid "plan {slot} : technique différente de celle du premier plan (superposition, OU à codes fixes et OU à codes libres ne se mélangent pas dans un objet)"
+msgstr "Ebene {slot}: andere Technik als die der ersten Ebene (Überlagerung, ODER mit festen Codes und ODER mit freien Codes lassen sich in einem Objekt nicht mischen)"
+
+msgid "plan {slot} : code couleur {code} hors de 1 à 15"
+msgstr "Ebene {slot}: Farbcode {code} außerhalb von 1 bis 15"
+
+msgid "{} plans combinés par OU : {max_or} au plus (codes de 4 bits ; 4 plans de codes 1, 2, 4 et 8 donnent déjà les 15 couleurs)"
+msgstr "{} per ODER kombinierte Ebenen: höchstens {max_or} (4-Bit-Codes; 4 Ebenen mit den Codes 1, 2, 4 und 8 ergeben bereits alle 15 Farben)"
+
+msgid "ligne {} : {colours} couleurs pour {planes} plan(s) superposé(s) — un plan n'a qu'une couleur par ligne ; {count} pixel(s) non affichés, premier : pixel {} (code {index})"
+msgstr "Zeile {}: {colours} Farben für {planes} überlagerte Ebene(n) — eine Ebene hat nur eine Farbe pro Zeile; {count} Pixel nicht angezeigt, erstes: Pixel {} (Code {index})"
+
+msgid "ligne {} : {count} pixel(s) dont le code n'est pas un OU des codes des plans ; premier : pixel {} (code {index}, affiché {shown})"
+msgstr "Zeile {}: {count} Pixel, deren Code kein ODER der Ebenencodes ist; erstes: Pixel {} (Code {index}, angezeigt {shown})"
+
+msgid "ligne {} : aucun choix de {planes} code(s) de plans ne donne par OU les {colours} couleurs de la ligne ; {count} pixel(s) non représentés, premier : pixel {} (code {index}, affiché {shown})"
+msgstr "Zeile {}: keine Wahl von {planes} Ebenencode(s) ergibt per ODER die {colours} Farben der Zeile; {count} Pixel nicht dargestellt, erstes: Pixel {} (Code {index}, angezeigt {shown})"
+
+msgid "{colours} pixel(s) de couleurs en surnombre sur leur ligne rendus transparents"
+msgstr "{colours} Pixel überzähliger Farben ihrer Zeile transparent gemacht"
+
+msgid "{or} pixel(s) remplacés par le code que le VDP affiche (OU des plans)"
+msgstr "{or} Pixel durch den Code ersetzt, den der VDP anzeigt (ODER der Ebenen)"
+
+msgid "choisir une seule technique dans le dialogue « Couches… »"
+msgstr "im Dialog „Ebenen…“ eine einzige Technik wählen"
+
+msgid "choisir un code de 1 à 15 (1, 2, 4 et 8 donnent les 15 couleurs)"
+msgstr "einen Code von 1 bis 15 wählen (1, 2, 4 und 8 ergeben alle 15 Farben)"
+
+msgid "ajouter un plan (8 au plus), réduire les couleurs de la ligne, passer à la combinaison OU, ou réparer (pixels des couleurs les moins employées rendus transparents)"
+msgstr "eine Ebene hinzufügen (höchstens 8), die Farben der Zeile verringern, zur ODER-Kombination wechseln oder reparieren (Pixel der am wenigsten benutzten Farben werden transparent)"
+
+msgid "choisir des codes de plans qui couvrent ce code (1, 2, 4 et 8 donnent les 15 couleurs), repeindre ces pixels, ou réparer (code affiché par le VDP)"
+msgstr "Ebenencodes wählen, die diesen Code abdecken (1, 2, 4 und 8 ergeben alle 15 Farben), diese Pixel neu malen oder reparieren (vom VDP angezeigter Code)"
+
+msgid "ajouter un plan (4 au plus en OU), réduire les couleurs de la ligne, ou réparer (code affiché par le VDP)"
+msgstr "eine Ebene hinzufügen (höchstens 4 bei ODER), die Farben der Zeile verringern oder reparieren (vom VDP angezeigter Code)"
+
+msgid "{or_stacked} sprite(s) répartis en 4 plans combinés par OU (codes 1, 2, 4 et 8) : plus d'une couleur sur certaines lignes"
+msgstr "{or_stacked} Sprite(s) auf 4 per ODER kombinierte Ebenen verteilt (Codes 1, 2, 4 und 8): mehr als eine Farbe auf manchen Zeilen"
+
+msgid "{merged} sprite(s) composé(s) ramené(s) à un seul plan : un sprite simple du mode 2 n'a qu'une couleur par ligne"
+msgstr "{merged} zusammengesetzte(s) Sprite(s) auf eine einzige Ebene reduziert: ein einfaches Sprite im Modus 2 hat nur eine Farbe pro Zeile"
+
+msgid "{dropped} pixel(s) modifiés : image affichée par le VDP, puis la couleur la plus employée de chaque ligne"
+msgstr "{dropped} Pixel geändert: vom VDP angezeigtes Bild, dann die meistbenutzte Farbe jeder Zeile"
+
+msgid "conversion sans perte : chaque sprite devient un plan unique (une couleur par ligne)"
+msgstr "verlustfreie Umwandlung: jedes Sprite wird zu einer einzigen Ebene (eine Farbe pro Zeile)"
+
+msgid "conversion sans perte : mêmes sprites du mode 2"
+msgstr "verlustfreie Umwandlung: dieselben Sprites des Modus 2"
+
+msgid "Taille et agrandissement communs. Combinaison OU (bit CC) : dans les scènes (case « OU ») et dans le mode composé hw-composite."
+msgstr "Gemeinsame Größe und Vergrößerung. ODER-Kombination (CC-Bit): in Szenen (Kästchen „ODER“) und im zusammengesetzten Modus hw-composite."
+
+msgid "Sprites matériels composés mode 2 (plans superposés ou combinés par OU)"
+msgstr "Zusammengesetzte Hardware-Sprites Modus 2 (Ebenen überlagert oder per ODER kombiniert)"
+
+msgid "Image en codes de couleur (0 transparent, 1–15), répartie entre les plans ligne par ligne. Superposition : N plans = N couleurs par ligne, le plus petit numéro devant. OU (bit CC) : là où les plans se recouvrent, le VDP affiche le OU de leurs codes (codes 1, 2, 4, 8 : 15 couleurs avec 4 plans). Même position, même taille ; un objet de N plans occupe N des 8 sprites de chacune de ses lignes."
+msgstr "Bild in Farbcodes (0 transparent, 1–15), Zeile für Zeile auf die Ebenen verteilt. Überlagerung: N Ebenen = N Farben pro Zeile, die kleinste Nummer vorn. ODER (CC-Bit): wo sich die Ebenen überdecken, zeigt der VDP das ODER ihrer Codes (Codes 1, 2, 4, 8: 15 Farben mit 4 Ebenen). Gleiche Position, gleiche Größe; ein Objekt aus N Ebenen belegt N der 8 Sprites jeder seiner Zeilen."

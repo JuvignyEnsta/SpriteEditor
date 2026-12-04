@@ -509,6 +509,32 @@ mod tests {
     /// MSX1 / TI-99/4A composés : un objet de N plans compte N sprites sur
     /// chacune de ses lignes (pixels transparents compris), y compris pour
     /// la limite de 4 par ligne.
+    /// MSX2 composés (V9938) : un objet de N plans compte N sprites sur
+    /// chacune de ses lignes, plans à CC = 1 compris (vérifié en émulateur,
+    /// `sprite-verify msx2-composite`), pour la limite de 8 par ligne.
+    #[test]
+    fn v9938_composite_planes_count_per_line_cc_included() {
+        for machine in ["msx2", "msx2plus", "msx-turbo-r"] {
+            let mut p = project(machine, "hw-composite", 3);
+            p.sheets[0].sprites[0].layers = Some(crate::compose::v9938_or_stack());
+            p.sheets[0].sprites[1].layers = Some(crate::compose::v9938_or_stack());
+            // 4 + 4 + 1 sur des lignes disjointes deux à deux : accepté.
+            place(&mut p, &[(1, 0, 10), (2, 40, 30), (3, 80, 60)]);
+            assert!(
+                validate_scene(&p, 0)
+                    .iter()
+                    .all(|d| d.severity != Severity::Error),
+                "{machine}"
+            );
+            // Lignes 112 à 115 communes : 9 sprites (dont 6 à CC = 1).
+            place(&mut p, &[(1, 40, 100), (2, 80, 108), (3, 120, 112)]);
+            let d = validate_scene(&p, 0);
+            let pl = d.iter().find(|d| d.code == "scene.per-line").unwrap();
+            assert_eq!(pl.location.region, Some(Rect::new(0, 112, 256, 4)));
+            assert!(pl.message.starts_with('9'), "{}", pl.message);
+        }
+    }
+
     #[test]
     fn tms_composite_planes_count_per_line() {
         use sprite_core::{LayerKind, LayerStack};

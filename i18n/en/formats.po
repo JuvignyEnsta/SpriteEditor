@@ -3127,8 +3127,6 @@ msgstr "  sprite #{i:<3} {:<32} pattern {:>3}, colors at offset {}"
 msgid "Palette (premier sprite) : .pal, {} entrée(s), {} octets."
 msgstr "Palette (first sprite): .pal, {} entry(ies), {} bytes."
 
-msgid "scène « {} », plan {plane} : combiné par OU (CC), mettre le bit 6 de ses 16 octets de couleur"
-msgstr "scene \"{}\", plane {plane}: combined by OR (CC), set bit 6 of its 16 color bytes"
 
 msgid "Registre d'agrandissement : &{mag:02X} (X et Y codés sur 2 bits)."
 msgstr "Magnification register: &{mag:02X} (X and Y coded on 2 bits)."
@@ -3796,8 +3794,6 @@ msgstr "sam_draw.asm: sam_draw_masked routines (IX = masked sam-linear data of a
 msgid "MSX2 : sprites mode 2 (motifs, couleurs par ligne, palette V9938)"
 msgstr "MSX2: mode 2 sprites (patterns, per-line colors, V9938 palette)"
 
-msgid "Fichier .pat : motifs comme le TMS9918 (8 ou 32 octets, blocs HG, BG, HD, BD). Fichier .col : 16 octets par sprite, un par ligne, bits 3–0 = code couleur (EC, CC, IC à 0), à placer dans la table de couleurs des sprites (512 octets avant la table d'attributs). Fichier .pal : 16 entrées × 2 octets (0RRR0BBB, 00000GGG) à envoyer sur le port #9A après R#16 = 0. Code 0 transparent (TP de R#8 à 0). Limite : 8 sprites par ligne. Scènes : le manifeste indique les plans combinés par OU, dont il faut mettre le bit 6 (CC) des 16 octets de couleur. MSX2, MSX2+ et turbo R (mêmes sprites sur V9938 et V9958). Vérifié dans msxec et openMSX 19.1 (C-BIOS MSX2, C-BIOS MSX2+, Panasonic FS-A1GT)."
-msgstr ".pat file: patterns like the TMS9918 (8 or 32 bytes, blocks TL, BL, TR, BR). .col file: 16 bytes per sprite, one per line, bits 3–0 = color code (EC, CC, IC at 0), to place in the sprite color table (512 bytes before the attribute table). .pal file: 16 entries × 2 bytes (0RRR0BBB, 00000GGG) to send to port #9A after R#16 = 0. Code 0 transparent (TP of R#8 at 0). Limit: 8 sprites per line. Scenes: the manifest lists the planes combined by OR, whose bit 6 (CC) must be set in the 16 color bytes. MSX2, MSX2+ and turbo R (same sprites on V9938 and V9958). Checked in msxec and openMSX 19.1 (C-BIOS MSX2, C-BIOS MSX2+, Panasonic FS-A1GT)."
 
 msgid "CPC Plus : sprites ASIC (256 octets) et palette des sprites"
 msgstr "CPC Plus: ASIC sprites (256 bytes) and sprite palette"
@@ -4455,3 +4451,54 @@ msgstr "exemple.asm: {shown} composite object(s) shown, {} plane(s); planes of a
 
 msgid "sprite « {} » : sprite composé de {} plans ; l'export BASIC des sprites composés n'est pas encore disponible (tranche 6 de la proposition) : utiliser msx1-patterns, qui produit un motif par plan et décrit les attributs dans le manifeste"
 msgstr "sprite \"{}\": composite sprite of {} planes; BASIC export of composite sprites is not available yet (slice 6 of the proposal): use msx1-patterns, which produces one pattern per plane and describes the attributes in the manifest"
+
+msgid "sprite « {} » : sprite composé de {} plans ; l'export BASIC des sprites composés n'est pas encore disponible (tranche 6 de la proposition) : utiliser msx2-sprites, qui produit un motif et 16 octets de couleur par plan (bit CC posé) et décrit les attributs dans le manifeste"
+msgstr "sprite “{}”: composite sprite of {} planes; BASIC export of composite sprites is not available yet (slice 6 of the proposal): use msx2-sprites, which produces one pattern and 16 color bytes per plane (CC bit set) and describes the attributes in the manifest"
+
+msgid "Mode composé : chaque frame donne, pour chaque plan (du plan de devant, plus petit numéro de sprite, à celui de derrière), un motif dans .pat et 16 octets de couleur dans .col ; bit 6 (CC) posé sur les plans combinés par OU, EC et IC à 0."
+msgstr "Composite mode: each frame gives, for each plane (from the front plane, lowest sprite number, to the back one), one pattern in .pat and 16 color bytes in .col; bit 6 (CC) set on the planes combined by OR, EC and IC at 0."
+
+msgid "  frame #{i:<3} {:<32} motifs des plans (devant d'abord) : {} ; couleurs à l'offset {c0}"
+msgstr "  frame #{i:<3} {:<32} plane patterns (front first): {}; colors at offset {c0}"
+
+msgid "sprite « {} » : {n} plan(s) = plans de sprites n à n+{} (n = premier plan utilisé, 0 à {}) ; {technique}."
+msgstr "sprite “{}”: {n} plane(s) = sprite planes n to n+{} (n = first plane used, 0 to {}); {technique}."
+
+msgid "  couche {r} → plan n+{r} : {} ; CC = {}"
+msgstr "  layer {r} → plane n+{r}: {}; CC = {}"
+
+msgid "  table d'attributs (4 octets par plan) : octet 0 = Y − 1, octet 1 = X, octet 2 = numéro de motif du plan dans la frame ; même Y et même X pour tous les plans de l'objet ; un objet de {n} plan(s) occupe {n} des 8 sprites de chacune de ses lignes (plans à CC = 1 compris)."
+msgstr "  attribute table (4 bytes per plane): byte 0 = Y − 1, byte 1 = X, byte 2 = pattern number of the plane in the frame; same Y and same X for all the planes of the object; an object of {n} plane(s) uses {n} of the 8 sprites of each of its lines (planes with CC = 1 included)."
+
+msgid "Palette (premier sprite) : .pal, {} entrée(s) ; l'image composée est en codes de couleur : un OU de codes désigne l'entrée de palette de même numéro."
+msgstr "Palette (first sprite): .pal, {} entry(ies); the composite image is in color codes: an OR of codes designates the palette entry with the same number."
+
+msgid "sprite « {} » : frame {}/{} inexistante"
+msgstr "sprite “{}”: frame {}/{} does not exist"
+
+msgid "scène « {} » : {name}, table de couleurs de ses plans dans l'ordre des plans matériels (16 octets par plan, bit 6 CC posé sur les plans combinés) ; attributs : octet 0 = Y − 1, octet 1 = X, octet 2 = motif."
+msgstr "scene “{}”: {name}, color table of its planes in hardware plane order (16 bytes per plane, bit 6 CC set on the combined planes); attributes: byte 0 = Y − 1, byte 1 = X, byte 2 = pattern."
+
+msgid "  plan {plane} : placement {i} (« {} », animation {}, frame {}), motif {pattern}, X = {}, Y = {}, CC = {}"
+msgstr "  plane {plane}: placement {i} (“{}”, animation {}, frame {}), pattern {pattern}, X = {}, Y = {}, CC = {}"
+
+msgid "  attention : {} plans, le VDP n'en a que 32"
+msgstr "  warning: {} planes, the VDP only has 32"
+
+msgid "exemple.asm : {shown} objet(s) composé(s) affiché(s), {} plan(s) ; plans d'un objet à la même position (plan de devant d'abord, bit CC posé sur les plans combinés par OU), au plus 8 plans par rangée (8 sprites par ligne)."
+msgstr "exemple.asm: {shown} composite object(s) displayed, {} plane(s); planes of an object at the same position (front plane first, CC bit set on the planes combined by OR), at most 8 planes per row (8 sprites per line)."
+
+msgid "Fichier .pat : motifs comme le TMS9918 (8 ou 32 octets, blocs HG, BG, HD, BD). Fichier .col : 16 octets par sprite, un par ligne, bits 3–0 = code couleur (EC, CC, IC à 0), à placer dans la table de couleurs des sprites (512 octets avant la table d'attributs). Fichier .pal : 16 entrées × 2 octets (0RRR0BBB, 00000GGG) à envoyer sur le port #9A après R#16 = 0. Code 0 transparent (TP de R#8 à 0). Limite : 8 sprites par ligne. Mode composé (hw-composite) : un motif et 16 octets de couleur par plan, plan de devant d'abord, bit 6 (CC) posé sur les plans combinés par OU. Scènes à placements combinés par OU ou à sprites composés : fichier <base>-sceneK.col, table de couleurs des plans de la scène avec le bit CC posé. MSX2, MSX2+ et turbo R (mêmes sprites sur V9938 et V9958). Vérifié dans msxec et openMSX 19.1 (C-BIOS MSX2, C-BIOS MSX2+, Panasonic FS-A1GT) ; mode composé vérifié sur MSX2 et MSX2+ seulement (turbo R : validé par tests)."
+msgstr ".pat file: patterns like the TMS9918 (8 or 32 bytes, blocks TL, BL, TR, BR). .col file: 16 bytes per sprite, one per line, bits 3–0 = color code (EC, CC, IC at 0), to place in the sprite color table (512 bytes before the attribute table). .pal file: 16 entries × 2 bytes (0RRR0BBB, 00000GGG) to send to port #9A after R#16 = 0. Code 0 transparent (TP of R#8 at 0). Limit: 8 sprites per line. Composite mode (hw-composite): one pattern and 16 color bytes per plane, front plane first, bit 6 (CC) set on the planes combined by OR. Scenes with placements combined by OR or with composite sprites: file <base>-sceneK.col, color table of the scene planes with the CC bit set. MSX2, MSX2+ and turbo R (same sprites on V9938 and V9958). Checked in msxec and openMSX 19.1 (C-BIOS MSX2, C-BIOS MSX2+, Panasonic FS-A1GT); composite mode checked on MSX2 and MSX2+ only (turbo R: tested by vectors)."
+
+msgid "superposition (CC = 0 sur tous les plans)"
+msgstr "overlay (CC = 0 on all planes)"
+
+msgid "OU à codes fixes (plan de base CC = 0, plans suivants CC = 1)"
+msgstr "OR with fixed codes (base plane CC = 0, following planes CC = 1)"
+
+msgid "OU à codes choisis ligne par ligne (plan de base CC = 0, plans suivants CC = 1)"
+msgstr "OR with codes chosen line by line (base plane CC = 0, following planes CC = 1)"
+
+msgid "frame hors de l'export"
+msgstr "frame outside the export"

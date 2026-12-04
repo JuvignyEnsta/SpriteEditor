@@ -4865,12 +4865,13 @@ et sur le turbo~R (FS-A1GT) par les cibles \code{msx2plus} et
 la règle d'openMSX valant donc aussi pour le V9958 émulé.
 
 \paragraph{Export.} Le bit CC n'est pas écrit dans le fichier \code{.col} de
-\code{msx2-sprites}, qui décrit des sprites et non une scène : le manifeste
-liste, pour chaque scène, les plans à combiner
-(\enquote{\texttt{scène « … », plan n : combiné par OU (CC), mettre le bit 6 de
-ses 16 octets de couleur}}). C'est exactement ce que fait
-\code{sprite-verify msx2-or} avant d'assembler la cartouche (\code{c | 0x40}
-sur les 16 octets du plan). Non géré : bit EC (décalage de 32~pixels) et bit IC
+\code{msx2-sprites}, qui décrit des sprites et non une scène. Jusqu'au
+4~décembre 2026, le manifeste listait les plans à combiner ; depuis
+l'ADR-057, l'export écrit pour chaque scène concernée la table de couleurs
+de ses plans, \fichier{<base>-scene<k>.col}, avec \code{c | 0x40} sur les 16
+octets des plans combinés (section~\ref{sec:compose-v9938}).
+\code{sprite-verify msx2-or} assemble sa cartouche avec ce fichier et le
+compare à la table construite à la main. Non géré : bit EC (décalage de 32~pixels) et bit IC
 (collisions).
 
 \section{Sprites composés (\fichier{compose.rs}, ADR-055)}
@@ -4882,7 +4883,9 @@ sprites matériels superposés, ses \emph{couches}. La première tranche
 couvre le Commodore~64 : une couche multicolore au plus et des couches haute
 résolution, 8 couches en tout ; la troisième, le TMS9918A du MSX1 et du
 TI-99/4A (plans monochromes superposés, ADR-056,
-section~\ref{sec:compose-tms}). Références du C64 : C.~Bauer, \emph{vic-ii.txt}
+section~\ref{sec:compose-tms}) ; la quatrième, le V9938/V9958 des MSX2,
+MSX2+ et turbo~R (plans superposés ou combinés par OU, ADR-057,
+section~\ref{sec:compose-v9938}). Références du C64 : C.~Bauer, \emph{vic-ii.txt}
 \cite{vic-ii-bauer}, §~3.8 (priorité : « Sprite 0 has the highest and
 sprite 7 the lowest priority ») et C64-Wiki \cite{c64wiki-sprite} ; clé \code{c64-vic} de
 \fichier{docs/hardware/verification.md}.
@@ -4917,10 +4920,12 @@ multicolore), si bien que \code{effective\_stack} renvoie toujours une pile.
 Côté profil, \code{ModeProfile::composition : Option<CompositionRule>}
 (\code{None} pour les 112 autres modes) porte la règle
 \code{CompositionRule::C64MulticolorHires \{ max\_sprites: 8 \}} (ou
-\code{PriorityOverlay}, section~\ref{sec:compose-tms}). Ses méthodes
-\code{max\_layers}, \code{max\_index} (10 au C64, 32 au TMS9918A),
-\code{admits(kind)} et \code{per\_line} (\code{None} au C64,
-\code{Some(4)} au TMS9918A) évitent de dupliquer ces constantes dans
+\code{PriorityOverlay}, section~\ref{sec:compose-tms}, ou
+\code{V9938Planes}, section~\ref{sec:compose-v9938}). Ses méthodes
+\code{max\_layers}, \code{max\_index} (10 au C64, 32 au TMS9918A, 15 au
+V9938), \code{total\_sprites}, \code{index\_per\_layer}, \code{admits(kind)}
+et \code{per\_line} (\code{None} au C64, \code{Some(4)} au TMS9918A,
+\code{Some(8)} au V9938) évitent de dupliquer ces constantes dans
 l'application et les exports. Le mode
 \code{c64/hw-composite} a 11 entrées à rôles fixes
 (\code{COMPOSITE\_ROLES} : transparent, partagé, propre, partagé, puis 7
@@ -5132,12 +5137,169 @@ modèle : 0 écart, et la zone \code{scene.per-line} coïncide avec les lignes
 où le 5\textsuperscript{e} plan disparaît. Pas de cible TI-99/4A : aucune
 ROM ni infrastructure d'émulation TI dans \code{sprite-verify}.
 
+\subsection{V9938/V9958 : superposition et OU par bit CC (ADR-057)}
+\label{sec:compose-v9938}
+
+Quatrième tranche (4~décembre 2026) : mode \code{hw-composite} de
+\code{msx2} et de \code{msx2plus} (constante \code{msx2::HW\_COMPOSITE\_M2},
+présente dans \code{msx2::MODES} et \code{msx2plus::MODES}, que le turbo~R
+partage). En sprite mode~2, chaque ligne d'un plan a son octet de couleur :
+bit~7 EC, bit~6 CC, bit~5 IC, bits 3--0 code. Règles et références (clé
+\code{v9938-composite} de \fichier{verification.md}) :
+\begin{enumerate}
+  \item 32 plans, 8 par ligne, priorité au plus petit numéro
+    (\emph{MSX2 Technical Handbook} \cite{msx2-th}, ch.~4 §~5.3.1) ;
+  \item une ligne à CC~=~1 prend la priorité du plan à CC~=~0 de numéro
+    inférieur le plus proche ; là où les motifs se recouvrent, le code
+    affiché est le OU des codes, sans collision ; il faut un plan à
+    CC~=~0 de numéro inférieur (§~5.3.2, note~2) ;
+  \item règle exacte d'affichage reprise d'openMSX \cite{openmsx}
+    (\code{SpriteConverter::drawMode2}, \code{SpriteChecker::checkSprites2}) :
+    les plans à CC~=~1 qui précèdent le premier plan à CC~=~0 de la ligne
+    ne sont pas affichés ; pour chaque pixel, le premier plan, à partir de
+    ce plan à CC~=~0, qui a un bit à~1 et un code non nul donne
+    \code{code | OU} des plans à CC~=~1 consécutifs qui le suivent et ont un
+    bit à~1 ;
+  \item les plans à CC~=~1 comptent dans la limite de 8 par ligne, et un
+    plan de base présent mais au motif vide laisse s'afficher les plans à
+    CC~=~1 : \textbf{vérifié en émulateur} (msxec et openMSX, cas~2 de
+    \code{sprite-verify msx2-composite} : 0 écart, contre 42 et 237 pixels
+    pour les règles concurrentes).
+\end{enumerate}
+Dans un objet composé, tous les plans couvrent les mêmes lignes et le plan
+de base (CC~=~0) a le plus petit numéro : le cas litigieux de l'ADR-018
+(plan à CC~=~1 sans plan à CC~=~0 sur la ligne, où msxec diffère) ne se
+présente pas.
+
+\paragraph{Types.} \code{LayerKind::V9938Plane \{ slot, combine \}} (rang
+1 à 8) avec \code{V9938Combine::\{Overlay, OrCode(c), OrFree\}}
+(\fichier{crates/sprite-core/src/layers.rs}). Contrairement aux autres
+variantes, un plan V9938 ne possède \textbf{aucun} index
+(\code{indices()} vide, \code{owns} faux) : l'image composée est en
+\emph{codes de couleur} 0 à 15 et la décomposition attribue les pixels aux
+plans ligne par ligne. \code{CompositionRule::V9938Planes \{ per\_line: 8,
+max\_or: 4 \}} (constantes \code{msx2::PER\_LINE} et
+\code{msx2::MAX\_OR\_PLANES}) ; \code{max\_layers} = 8, \code{max\_index} =
+15, \code{total\_sprites} = 32, \code{index\_per\_layer} faux (les appelants
+qui effacent les pixels \enquote{sans couche}, comme \code{set\_layers} et
+la conversion, s'en abstiennent). Pile par défaut : un plan en
+superposition ; \code{compose::v9938\_or\_stack} donne les quatre plans en
+OU de codes 1, 2, 4, 8 (nouveau sprite composé de l'application, conversion
+depuis une autre machine). Une pile n'emploie qu'une technique
+(\code{v9938\_technique}).
+
+\paragraph{Décomposition.} \code{decompose\_v9938}, pour chaque ligne :
+\begin{itemize}
+  \item \emph{superposition} : couleurs de la ligne triées par code
+    croissant, plan $k$ = $k$-ième couleur ; en surnombre, on garde les plus
+    employées (à égalité, le plus petit code), les autres pixels donnent
+    \code{ComposeProblem::LineColours} (\code{compose.v9938-line-colours}) ;
+  \item \emph{OU à codes fixes} : le plan de code $c$ a un bit à~1 là où
+    \code{c \& !v == 0} ; un code qui n'est pas un OU des codes donne
+    \code{OrCode \{ index, shown \}} (\code{compose.v9938-or-code}) ;
+  \item \emph{OU à codes libres} : \code{or\_combinations} énumère une fois
+    (\code{OnceLock}) les 1\,941 combinaisons de 0 à 4 codes croissants
+    parmi 1 à 15, chacune avec l'ensemble de ses OU (\code{or\_closure},
+    masque de 16 bits) ; pour $k$ = 0 à $\min(n, 4)$, la première
+    combinaison, dans l'ordre lexicographique, qui couvre les couleurs de la
+    ligne est retenue ; à défaut, celle de taille maximale qui représente le
+    plus de pixels, et les autres donnent \code{OrLine}
+    (\code{compose.v9938-or-line}).
+\end{itemize}
+\code{LayerPixels::line\_attrs} (et \code{LayerFrame::line\_attrs}) porte
+l'octet de couleur de chaque ligne du plan, code et bit \code{V9938\_CC}
+(\hex{40}) compris : plan~0 à CC~=~0, les suivants à CC~=~1 en OU, EC et IC
+à~0. \code{v9938\_shown} applique la règle d'openMSX ; un plan masqué dans
+l'interface garde sa place, motif vide. \code{hardware\_indices} passe par
+cette règle dès qu'une couche est un \code{V9938Plane}. En mode strict,
+\code{decompose} rend des frames de \code{hw-sprite-m2} dont la palette est
+celle du sprite (\code{ColorContext::codes}) : le pixel d'un plan vaut le
+code de sa ligne, si bien que \code{msx2::encode\_pattern} est réutilisé
+tel quel. Propriété testée (proptest
+\code{v9938\_hardware\_image\_equals\_valid\_composed\_image}, trois
+techniques). La figure~\ref{fig:compose} vaut ici aussi ; le vecteur de la
+figure du manuel utilisateur (\fichier{figures/v9938-or.tex}) est vérifié par
+\code{manual\_figure\_vector\_v9938}.
+
+\paragraph{Diagnostics, édition.} \code{stack\_diagnostics} ajoute, en
+erreur (\code{compose.stack}) : plus de 8 plans, rang hors de 1 à 8 ou en
+double, techniques mélangées, plus de 4 plans en OU, code fixe hors de 1 à
+15. \code{compose::paintable(rule, stack, px)} remplace le test
+\enquote{l'index appartient à une couche} dans
+\code{ColorContext::paintable} : codes 1 à 15 pour le V9938.
+\code{compose::repair} remplace la frame par l'image affichée (couleurs en
+surnombre transparentes, ou code affiché) ; \code{snap\_pairs} ne fait rien.
+\code{parse\_stack}/\code{stack\_spec} : \code{supK}, \code{orK=C},
+\code{orK}.
+
+\paragraph{Application.} \fichier{layers\_ui.rs} : choix de la technique
+(\code{set\_technique} garde les rangs, codes 1, 2, 4, 8 puis les premiers
+libres), \code{free\_layer} (rang libre, code suivant en codes fixes), champ
+du code (1 à 15), \enquote{Codes affichables}, avertissement des pixels non
+représentables (\code{unrepresentable\_pixels}) au lieu de l'effacement des
+orphelins ; \code{palette\_groups} délègue à \code{v9938\_palette\_groups}
+(code de chaque plan, puis OU de plusieurs plans, puis codes non
+représentables ; un seul groupe en superposition et en codes libres) ;
+panneau : bit CC et pastille du code par plan, tableau repliable des octets
+de couleur par ligne (\code{v9938\_line\_table}). \code{cost\_text} utilise
+\code{total\_sprites} (32) et \code{per\_line} (8).
+
+\paragraph{Scènes, conversion.} \code{scene.rs} n'a pas changé :
+\code{compose::channels} compte un canal par plan, CC compris (test
+\code{v9938\_composite\_planes\_count\_per\_line\_cc\_included}).
+\code{convert\_v9938\_layers} : \code{hw-sprite-m2} → \code{hw-composite}
+sans perte, copie entre MSX2, MSX2+ et turbo~R, retour par l'image
+matérielle puis la couleur la plus employée de chaque ligne (pertes
+signalées). Chemin générique vers \code{hw-composite} : un sprite qui a plus
+d'une couleur sur une ligne reçoit \code{v9938\_or\_stack} (signalé).
+
+\paragraph{Exports.} \code{msx2-sprites} délègue à
+\code{msx2\_composite\_sprites} : pour chaque frame, un motif par plan
+(\code{msx2::encode\_pattern}) et 16~octets de couleur par plan
+(\code{v9938\_colour\_table}, copie de \code{line\_attrs}, bit CC posé), de
+l'avant vers l'arrière ; manifeste : technique, plans $n$ à $n+N-1$, CC par
+plan, table d'attributs (Y~$-$~1, X, motif ; mêmes Y et X). Les scènes
+passent par \code{msx2\_scene\_tables} dans les deux modes : un fichier
+\fichier{<base>-scene<k>.col} par scène qui combine des placements par OU
+ou place un sprite composé de plusieurs plans, 16~octets par plan dans
+l'ordre des plans matériels, CC posé sur les placements combinés et les
+plans combinés (\code{msx2\_placement\_planes}), et le manifeste des plans
+(placement numéroté à partir de 1, motif, position, CC). \code{msx2-rom}
+(\code{msx2\_composite\_rom}) place les plans d'un objet à la même position
+par \code{composite\_rom\_layout} (8 plans par rangée) et copie leur table de
+couleurs. \code{msx-basic-sprites} n'accepte que les sprites d'un plan.
+Statuts : \code{EmulatorVerified}, sauf \code{status\_for("msx-turbo-r",
+"hw-composite")} = \code{TestedByVectors} (non émulé). Exemple hexadécimal
+validé (\code{export::tests::msx2\_composite\_sprites\_reference\_vector} et
+sortie réelle) : sprite 16×16 de quatre plans en OU de codes 1, 2, 4, 8,
+fichier \fichier{.col} :
+\begin{lstlisting}
+00000000: 0101 0101 0101 0101 0101 0101 0101 0101   plan n+0 : code 1, CC = 0
+00000010: 4242 4242 4242 4242 4242 4242 4242 4242   plan n+1 : $40 | 2
+00000020: 4444 4444 4444 4444 4444 4444 4444 4444   plan n+2 : $40 | 4
+00000030: 4848 4848 4848 4848 4848 4848 4848 4848   plan n+3 : $40 | 8
+\end{lstlisting}
+
+\paragraph{Vérification.} \code{sprite-verify msx2-composite}
+(\fichier{crates/sprite-verify/src/msx2\_composite.rs}) : cas~1, la
+cartouche \code{msx2-rom} de trois objets (OU 1, 2, 4, 8 ; OU à codes
+libres, 3 plans ; superposition, 3 plans) dans msxec \code{-m1}, openMSX
+C-BIOS MSX2 et C-BIOS MSX2+ (turbo~R si ses ROM système sont présentes) ;
+cas~2, 9 sprites sur les lignes 112 à 115, dont un objet au plan de base
+vide sur ses 4 premières lignes, comparés à trois modèles de règle
+(retenue, \enquote{CC hors des 8}, \enquote{recouvrement seulement}) ; la
+zone de \code{scene.per-line} est contrôlée. Résultat : 0 écart avec la
+règle retenue. \code{sprite-verify msx2-or} lit désormais la table
+\fichier{-scene1.col} exportée et la compare à la table construite à la
+main.
+
 \subsection{Ajouter une règle de composition}
 
-Pour une autre machine (tranches 2 à 7 de la proposition) : ajouter une
+Pour une autre machine (tranches 5 à 7 de la proposition) : ajouter une
 variante à \code{CompositionRule} et, si besoin, à \code{LayerKind} (index
-de la couche) ; compléter \code{max\_layers}, \code{max\_index},
-\code{admits} et \code{per\_line} ; traiter la variante dans
+de la couche, ou aucun index comme \code{V9938Plane}) ; compléter
+\code{max\_layers}, \code{max\_index}, \code{total\_sprites},
+\code{index\_per\_layer}, \code{admits} et \code{per\_line} ; traiter la variante dans
 \code{default\_stack}, \code{stack\_diagnostics}, \code{decompose\_frame}
 et \code{decompose} (\code{simple\_mode} : mode simple et palette de chaque
 couche) ; déclarer \code{composition} dans

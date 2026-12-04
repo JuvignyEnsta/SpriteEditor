@@ -1506,3 +1506,60 @@ msgstr "never shown"
 
 msgid "Montre ce que le VDP TMS9918A affichera (4 sprites par ligne) ; un pixel surligné en magenta ne peut pas être représenté (voir les diagnostics)."
 msgstr "Shows what the TMS9918A VDP will display (4 sprites per line); a pixel highlighted in magenta cannot be represented (see the diagnostics)."
+
+msgid "Codes affichables ({}) : {}"
+msgstr "Displayable codes ({}): {}"
+
+msgid "{lost} pixel(s) ne seront pas représentables avec ces plans : la validation les signalera (réparation assistée possible)."
+msgstr "{lost} pixel(s) will not be representable with these planes: validation will report them (assisted repair available)."
+
+msgid "n+{}"
+msgstr "n+{}"
+
+msgid "Le plan du haut est devant : il reçoit le plus petit numéro de sprite. L'image est dessinée en codes de couleur (0 à 15) ; la décomposition répartit les pixels entre les plans ligne par ligne. Superposition : un plan = une couleur par ligne. OU : le premier plan a le bit CC à 0, les suivants à 1, et là où ils se recouvrent le VDP affiche le OU de leurs codes."
+msgstr "The top plane is in front: it gets the lowest sprite number. The image is drawn in color codes (0 to 15); the decomposition distributes the pixels among the planes line by line. Overlay: one plane = one color per line. OR: the first plane has the CC bit at 0, the following ones at 1, and where they overlap the VDP shows the OR of their codes."
+
+msgid "Technique :"
+msgstr "Technique:"
+
+msgid "Superposition"
+msgstr "Overlay"
+
+msgid "CC = 0 : chaque pixel vient d'un seul plan ; N plans = N couleurs par ligne"
+msgstr "CC = 0: each pixel comes from a single plane; N planes = N colors per line"
+
+msgid "OU, codes fixes"
+msgstr "OR, fixed codes"
+
+msgid "Chaque plan a un code sur toutes ses lignes ; codes 1, 2, 4 et 8 : les 15 couleurs avec 4 plans"
+msgstr "Each plane has one code on all its lines; codes 1, 2, 4 and 8: all 15 colors with 4 planes"
+
+msgid "OU, codes libres par ligne"
+msgstr "OR, free codes per line"
+
+msgid "Les codes des plans sont cherchés ligne par ligne pour couvrir les couleurs de la ligne"
+msgstr "The plane codes are searched line by line to cover the colors of the line"
+
+msgid "code "
+msgstr "code "
+
+msgid "Code couleur du plan sur toutes ses lignes (1 à 15)"
+msgstr "Color code of the plane on all its lines (1 to 15)"
+
+msgid "Codes de couleur (plans attribués ligne par ligne)"
+msgstr "Color codes (planes assigned line by line)"
+
+msgid "OU de plusieurs plans"
+msgstr "OR of several planes"
+
+msgid "Non représentables (pas un OU des codes des plans)"
+msgstr "Not representable (not an OR of the plane codes)"
+
+msgid "Montre ce que le VDP V9938 affichera (priorité et OU des plans à CC = 1) ; un pixel surligné en magenta ne peut pas être représenté (voir les diagnostics)."
+msgstr "Shows what the V9938 VDP will display (priority and OR of the planes with CC = 1); a pixel highlighted in magenta cannot be represented (see the diagnostics)."
+
+msgid "Codes par ligne (frame courante)"
+msgstr "Codes per line (current frame)"
+
+msgid "Octet de la table de couleurs de chaque plan : code (bits 3–0), « + » quand le bit CC (6) est posé."
+msgstr "Color table byte of each plane: code (bits 3–0), “+” when the CC bit (6) is set."

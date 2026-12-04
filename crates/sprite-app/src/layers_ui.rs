@@ -6,19 +6,28 @@
 //! - dialogue « Couches du sprite composé » : création d'un sprite composé ou
 //!   conversion du sprite courant (C64 : couche multicolore oui/non, couches
 //!   haute résolution ; TMS9918A du MSX1 et du TI-99/4A : plans
-//!   monochromes, ADR-056 ; ordre libre) ; l'application est **une** étape
+//!   monochromes, ADR-056 ; V9938 des MSX2, MSX2+ et turbo R : technique
+//!   superposition, OU à codes fixes ou OU à codes libres par ligne, plans et
+//!   codes, ADR-057 ; ordre libre) ; l'application est **une** étape
 //!   annulable ; les erreurs de la pile bloquent, les avertissements (plus de
 //!   4 plans TMS9918A) sont seulement affichés ;
-//! - groupes de la palette : une ligne d'entrées par couche, avec un en-tête.
+//! - groupes de la palette : une ligne d'entrées par couche, avec un en-tête
+//!   (V9938 : codes de chaque plan, puis leurs OU, puis les codes non
+//!   représentables) ;
+//! - V9938 : tableau des codes et du bit CC de chaque plan, ligne par ligne,
+//!   pour la frame courante (affichage seulement).
 //!
 //! Les règles (nombre de couches, sens des index) viennent de
 //! `sprite_hardware::compose` ; ce module ne fait que les présenter.
 
 use crate::app::EditorApp;
 use eframe::egui::{self, Color32, RichText, Vec2};
-use sprite_core::{LayerKind, LayerStack, Px, Sprite, SpriteRef};
+use sprite_core::{LayerKind, LayerStack, Px, Sprite, SpriteRef, V9938Combine};
 use sprite_hardware::ModeProfile;
-use sprite_hardware::compose::{effective_stack, layer_label, set_layers, stack_diagnostics};
+use sprite_hardware::compose::{
+    V9938_CC, decompose_frame, effective_stack, layer_label, or_closure, set_layers,
+    stack_diagnostics, v9938_or_stack, v9938_technique,
+};
 use sprite_hardware::model::CompositionRule;
 use sprite_hardware::validate::{Location, Severity};
 use sprite_i18n::{t, tr};
@@ -36,7 +45,9 @@ pub struct LayersState {
 impl LayersState {
     /// Dialogue de création : par défaut, C64, un contour haute résolution
     /// devant un corps multicolore (la combinaison classique) ; TMS9918A,
-    /// deux plans (deux objets côte à côte par ligne).
+    /// deux plans (deux objets côte à côte par ligne) ; V9938, quatre plans
+    /// combinés par OU de codes 1, 2, 4 et 8 (les 15 couleurs sur chaque
+    /// ligne).
     pub fn for_new(rule: CompositionRule) -> Self {
         let draft = match rule {
             CompositionRule::C64MulticolorHires { .. } => {
@@ -47,6 +58,9 @@ impl LayersState {
                     LayerKind::TmsPlane { slot: 1 },
                     LayerKind::TmsPlane { slot: 2 },
                 ]
+            }
+            CompositionRule::V9938Planes { .. } => {
+                v9938_or_stack().layers.iter().map(|l| l.kind).collect()
             }
         };
         Self {
@@ -72,10 +86,35 @@ impl LayersState {
 
 /// Prochaine couche à ajouter : C64, couche haute résolution de plus petit
 /// rang libre (1 à `max - 1`) ; TMS9918A, plan de plus petit rang libre (1 à
-/// `max`).
+/// `max`) ; V9938, plan de plus petit rang libre (1 à 8), de la technique de
+/// la pile (OU à codes fixes : code `2^r` pour le plan de rang `r` < 4, le
+/// plus petit code absent sinon).
 fn free_layer(rule: CompositionRule, draft: &[LayerKind]) -> Option<LayerKind> {
     let max = rule.max_layers() as u8;
     match rule {
+        CompositionRule::V9938Planes { .. } => {
+            let used = |k: u8| {
+                draft
+                    .iter()
+                    .any(|d| matches!(d, LayerKind::V9938Plane { slot, .. } if *slot == k))
+            };
+            let slot = (1..=max).find(|&k| !used(k))?;
+            let stack = LayerStack::new(draft.iter().copied());
+            let combine = match v9938_technique(&stack) {
+                V9938Combine::OrCode(_) => {
+                    let codes: Vec<u8> = draft.iter().filter_map(|d| fixed_code(*d)).collect();
+                    let pow = 1u8 << draft.len().min(3);
+                    let code = if draft.len() < 4 && !codes.contains(&pow) {
+                        pow
+                    } else {
+                        (1..=15).find(|c| !codes.contains(c)).unwrap_or(1)
+                    };
+                    V9938Combine::OrCode(code)
+                }
+                other => other,
+            };
+            Some(LayerKind::V9938Plane { slot, combine })
+        }
         CompositionRule::C64MulticolorHires { .. } => (1..max)
             .map(|slot| LayerKind::C64Hires { slot })
             .find(|k| !draft.contains(k)),
@@ -85,9 +124,54 @@ fn free_layer(rule: CompositionRule, draft: &[LayerKind]) -> Option<LayerKind> {
     }
 }
 
+/// Code fixe d'un plan V9938 en OU à codes fixes.
+fn fixed_code(kind: LayerKind) -> Option<u8> {
+    match kind {
+        LayerKind::V9938Plane {
+            combine: V9938Combine::OrCode(c),
+            ..
+        } => Some(c),
+        _ => None,
+    }
+}
+
+/// Réécrit les plans V9938 du brouillon avec la technique `combine` (mêmes
+/// rangs ; OU à codes fixes : codes 1, 2, 4, 8 puis les suivants libres).
+fn set_technique(draft: &mut [LayerKind], combine: V9938Combine) {
+    let mut used = Vec::new();
+    for (r, kind) in draft.iter_mut().enumerate() {
+        if let LayerKind::V9938Plane { combine: c, .. } = kind {
+            *c = match combine {
+                V9938Combine::OrCode(_) => {
+                    let pow = 1u8 << r.min(3);
+                    let code = if r < 4 {
+                        pow
+                    } else {
+                        (1..=15).find(|x| !used.contains(x)).unwrap_or(1)
+                    };
+                    used.push(code);
+                    V9938Combine::OrCode(code)
+                }
+                other => other,
+            };
+        }
+    }
+}
+
+/// Pixels des frames de `sprite` qu'une pile V9938 `stack` ne représente pas
+/// (problèmes de décomposition).
+fn unrepresentable_pixels(rule: CompositionRule, sprite: &Sprite, stack: &LayerStack) -> usize {
+    sprite
+        .animations
+        .iter()
+        .flat_map(|a| &a.frames)
+        .map(|f| decompose_frame(rule, stack, f).issues.len())
+        .sum()
+}
+
 /// Texte du coût d'une pile de `k` couches selon la technique.
 fn cost_text(rule: CompositionRule, k: usize) -> String {
-    let max = rule.max_layers();
+    let max = rule.total_sprites();
     match rule.per_line() {
         None => tr!(
             "{k} sprite(s) matériel(s) sur {max} ; {} objet(s) de ce type au plus sur une ligne sans multiplexage",
@@ -122,8 +206,13 @@ pub fn layers_body(app: &mut EditorApp, ui: &mut egui::Ui, st: &mut LayersState)
         None => ui.label(t("Nouveau sprite composé")),
     };
     let tms = matches!(st.rule, CompositionRule::PriorityOverlay { .. });
+    let v9938 = matches!(st.rule, CompositionRule::V9938Planes { .. });
     ui.label(
-        RichText::new(if tms {
+        RichText::new(if v9938 {
+            t(
+                "Le plan du haut est devant : il reçoit le plus petit numéro de sprite. L'image est dessinée en codes de couleur (0 à 15) ; la décomposition répartit les pixels entre les plans ligne par ligne. Superposition : un plan = une couleur par ligne. OU : le premier plan a le bit CC à 0, les suivants à 1, et là où ils se recouvrent le VDP affiche le OU de leurs codes.",
+            )
+        } else if tms {
             t(
                 "Le plan du haut est devant : il reçoit le plus petit numéro de sprite. Chaque pixel appartient à un seul plan, d'une seule couleur ; l'ordre ne compte que si l'objet a plus de 4 plans : le VDP n'affiche que les 4 premiers sprites d'une ligne.",
             )
@@ -134,7 +223,28 @@ pub fn layers_body(app: &mut EditorApp, ui: &mut egui::Ui, st: &mut LayersState)
         })
         .weak(),
     );
-    if !tms {
+    if v9938 {
+        let current = v9938_technique(&LayerStack::new(st.draft.iter().copied()));
+        let mut chosen = current;
+        ui.horizontal(|ui| {
+            ui.label(t("Technique :"));
+            ui.radio_value(&mut chosen, V9938Combine::Overlay, t("Superposition"))
+                .on_hover_text(t("CC = 0 : chaque pixel vient d'un seul plan ; N plans = N couleurs par ligne"));
+            if ui
+                .radio(matches!(current, V9938Combine::OrCode(_)), t("OU, codes fixes"))
+                .on_hover_text(t("Chaque plan a un code sur toutes ses lignes ; codes 1, 2, 4 et 8 : les 15 couleurs avec 4 plans"))
+                .clicked()
+            {
+                chosen = V9938Combine::OrCode(1);
+            }
+            ui.radio_value(&mut chosen, V9938Combine::OrFree, t("OU, codes libres par ligne"))
+                .on_hover_text(t("Les codes des plans sont cherchés ligne par ligne pour couvrir les couleurs de la ligne"));
+        });
+        let changed = std::mem::discriminant(&chosen) != std::mem::discriminant(&current);
+        if changed {
+            set_technique(&mut st.draft, chosen);
+        }
+    } else if !tms {
         let mut has_mc = st.draft.contains(&LayerKind::C64Multicolor);
         if ui
             .checkbox(
@@ -153,7 +263,7 @@ pub fn layers_body(app: &mut EditorApp, ui: &mut egui::Ui, st: &mut LayersState)
         }
     }
     let next = free_layer(st.rule, &st.draft).filter(|_| st.draft.len() < max);
-    let add_label = if tms {
+    let add_label = if tms || v9938 {
         t("+ Plan")
     } else {
         t("+ Couche haute résolution")
@@ -163,9 +273,10 @@ pub fn layers_body(app: &mut EditorApp, ui: &mut egui::Ui, st: &mut LayersState)
         .clicked()
         && let Some(kind) = next
     {
-        // C64 : nouvelle couche devant (contour) ; TMS9918A : nouveau plan
-        // derrière (les 4 premiers restent affichés).
-        if tms {
+        // C64 : nouvelle couche devant (contour) ; TMS9918A et V9938 :
+        // nouveau plan derrière (les premiers restent affichés ; en OU, le
+        // plan de base reste en tête).
+        if tms || v9938 {
             st.draft.push(kind);
         } else {
             st.draft.insert(0, kind);
@@ -176,9 +287,25 @@ pub fn layers_body(app: &mut EditorApp, ui: &mut egui::Ui, st: &mut LayersState)
         .striped(true)
         .show(ui, |ui| {
             let n = st.draft.len();
-            for (r, kind) in st.draft.iter().enumerate() {
+            let or = v9938 && v9938_technique(&LayerStack::new(st.draft.iter().copied())).is_or();
+            for (r, kind) in st.draft.iter_mut().enumerate() {
                 ui.label(tr!("sprite n+{r}"));
                 ui.label(layer_label(*kind, ""));
+                if v9938 {
+                    ui.label(if or && r > 0 { "CC = 1" } else { "CC = 0" });
+                    if let LayerKind::V9938Plane {
+                        combine: V9938Combine::OrCode(code),
+                        ..
+                    } = kind
+                    {
+                        ui.add(egui::DragValue::new(code).range(1..=15).prefix(t("code ")))
+                            .on_hover_text(t(
+                                "Code couleur du plan sur toutes ses lignes (1 à 15)",
+                            ));
+                    } else {
+                        ui.label("");
+                    }
+                }
                 if ui
                     .add_enabled(r > 0, egui::Button::new("↑"))
                     .on_hover_text(t("Placer devant"))
@@ -225,15 +352,40 @@ pub fn layers_body(app: &mut EditorApp, ui: &mut egui::Ui, st: &mut LayersState)
         ui.colored_label(colour, d.message.as_str());
     }
     let blocking = diagnostics.iter().any(|d| d.severity == Severity::Error);
-    let orphans = st
-        .target
-        .and_then(|r| app.doc.project.sprite(r).ok())
-        .map_or(0, |s| orphan_pixels(st.rule, s, &stack));
-    if orphans > 0 {
-        ui.colored_label(
-            Color32::from_rgb(220, 140, 30),
-            tr!("{orphans} pixel(s) appartiennent à des couches retirées : ils seront effacés."),
-        );
+    if v9938 && let V9938Combine::OrCode(_) = v9938_technique(&stack) {
+        let codes: Vec<u8> = st.draft.iter().filter_map(|k| fixed_code(*k)).collect();
+        let set = or_closure(&codes);
+        let shown: Vec<String> = (1..16)
+            .filter(|v| set & (1 << v) != 0)
+            .map(|v: u16| v.to_string())
+            .collect();
+        ui.label(tr!(
+            "Codes affichables ({}) : {}",
+            shown.len(),
+            shown.join(", ")
+        ));
+    }
+    let target = st.target.and_then(|r| app.doc.project.sprite(r).ok());
+    if v9938 {
+        let lost = target.map_or(0, |s| unrepresentable_pixels(st.rule, s, &stack));
+        if lost > 0 && !blocking {
+            ui.colored_label(
+                Color32::from_rgb(220, 140, 30),
+                tr!(
+                    "{lost} pixel(s) ne seront pas représentables avec ces plans : la validation les signalera (réparation assistée possible)."
+                ),
+            );
+        }
+    } else {
+        let orphans = target.map_or(0, |s| orphan_pixels(st.rule, s, &stack));
+        if orphans > 0 {
+            ui.colored_label(
+                Color32::from_rgb(220, 140, 30),
+                tr!(
+                    "{orphans} pixel(s) appartiennent à des couches retirées : ils seront effacés."
+                ),
+            );
+        }
     }
     ui.label(
         RichText::new(t(
@@ -327,6 +479,9 @@ pub(crate) fn palette_groups(
     };
     let stack = effective_stack(rule, sprite);
     let mut groups = vec![(None, vec![0])];
+    if !rule.index_per_layer() {
+        return v9938_palette_groups(&stack, groups, entries);
+    }
     for (r, layer) in stack.layers.iter().enumerate() {
         let indices: Vec<usize> = layer
             .kind
@@ -361,6 +516,61 @@ pub(crate) fn palette_groups(
     groups
 }
 
+/// Groupes de la palette d'un sprite V9938 : OU à codes fixes, le code de
+/// chaque plan (« Plan 1 (OU, code 1) — sprite n+0 »), puis les autres OU
+/// de ces codes, puis les codes non représentables ; superposition et OU à
+/// codes libres, tous les codes en un groupe (la décomposition les attribue
+/// aux plans ligne par ligne).
+fn v9938_palette_groups(
+    stack: &LayerStack,
+    mut groups: Vec<(Option<String>, Vec<usize>)>,
+    entries: usize,
+) -> Vec<(Option<String>, Vec<usize>)> {
+    let all: Vec<usize> = (1..entries.min(16)).collect();
+    if !matches!(v9938_technique(stack), V9938Combine::OrCode(_)) {
+        groups.push((
+            Some(t("Codes de couleur (plans attribués ligne par ligne)").to_owned()),
+            all,
+        ));
+        return groups;
+    }
+    let mut placed = Vec::new();
+    let mut codes = Vec::new();
+    for (r, layer) in stack.layers.iter().enumerate() {
+        if let Some(c) = fixed_code(layer.kind) {
+            let c = usize::from(c);
+            codes.push(c as u8);
+            let indices: Vec<usize> = (c < entries && !placed.contains(&c))
+                .then_some(c)
+                .into_iter()
+                .collect();
+            placed.extend(&indices);
+            groups.push((
+                Some(tr!(
+                    "{} — sprite n+{r}",
+                    layer_label(layer.kind, &layer.name)
+                )),
+                indices,
+            ));
+        }
+    }
+    let set = or_closure(&codes);
+    let (combined, lost): (Vec<usize>, Vec<usize>) = all
+        .into_iter()
+        .filter(|i| !placed.contains(i))
+        .partition(|&i| set & (1 << i) != 0);
+    if !combined.is_empty() {
+        groups.push((Some(t("OU de plusieurs plans").to_owned()), combined));
+    }
+    if !lost.is_empty() {
+        groups.push((
+            Some(t("Non représentables (pas un OU des codes des plans)").to_owned()),
+            lost,
+        ));
+    }
+    groups
+}
+
 impl EditorApp {
     /// Panneau « Couches » d'un sprite d'un mode composé.
     pub fn layers_panel(&mut self, ui: &mut egui::Ui) {
@@ -387,13 +597,15 @@ impl EditorApp {
                 {
                     self.view.hidden_layers ^= bit;
                 }
-                // Couleur propre de la couche ($D027+n, attribut du plan).
+                // Couleur propre de la couche ($D027+n, attribut du plan ;
+                // V9938 : code fixe du plan, aucune pour un code par ligne).
                 let own: Option<Px> = match layer.kind {
                     LayerKind::C64Multicolor => Some(2),
                     LayerKind::C64Hires { slot } => {
                         Some(LayerKind::C64_HIRES_BASE + Px::from(slot))
                     }
                     LayerKind::TmsPlane { slot } => Some(Px::from(slot)),
+                    LayerKind::V9938Plane { .. } => fixed_code(layer.kind).map(Px::from),
                 };
                 if let (Some(i), Some(ctx)) = (own, ctx.as_ref()) {
                     let c = ctx.rgba(i);
@@ -405,6 +617,13 @@ impl EditorApp {
                     "sprite n+{r} : {}",
                     layer_label(layer.kind, &layer.name)
                 ));
+                if let LayerKind::V9938Plane { combine, .. } = layer.kind {
+                    ui.label(if combine.is_or() && r > 0 {
+                        "CC = 1"
+                    } else {
+                        "CC = 0"
+                    });
+                }
                 if r >= line {
                     ui.colored_label(Color32::from_rgb(220, 140, 30), t("jamais affiché"))
                         .on_hover_text(tr!(
@@ -424,7 +643,13 @@ impl EditorApp {
             CompositionRule::PriorityOverlay { .. } => t(
                 "Montre ce que le VDP TMS9918A affichera (4 sprites par ligne) ; un pixel surligné en magenta ne peut pas être représenté (voir les diagnostics).",
             ),
+            CompositionRule::V9938Planes { .. } => t(
+                "Montre ce que le VDP V9938 affichera (priorité et OU des plans à CC = 1) ; un pixel surligné en magenta ne peut pas être représenté (voir les diagnostics).",
+            ),
         });
+        if matches!(rule, CompositionRule::V9938Planes { .. }) {
+            self.v9938_line_table(ui, rule, &stack);
+        }
         if self.view.hidden_layers != 0 && ui.button(t("Tout afficher")).clicked() {
             self.view.hidden_layers = 0;
         }
@@ -435,6 +660,44 @@ impl EditorApp {
                 &sprite,
             )));
         }
+    }
+}
+
+impl EditorApp {
+    /// Tableau repliable des octets de couleur de chaque plan V9938, ligne
+    /// par ligne, pour la frame courante : code (bits 3–0) et bit CC
+    /// (affichage seulement).
+    fn v9938_line_table(&self, ui: &mut egui::Ui, rule: CompositionRule, stack: &LayerStack) {
+        let Some(frame) = self.doc.frame() else {
+            return;
+        };
+        let d = decompose_frame(rule, stack, frame);
+        egui::CollapsingHeader::new(t("Codes par ligne (frame courante)"))
+            .id_salt("v9938-codes-par-ligne")
+            .show(ui, |ui| {
+                ui.label(
+                    RichText::new(t(
+                        "Octet de la table de couleurs de chaque plan : code (bits 3–0), « + » quand le bit CC (6) est posé.",
+                    ))
+                    .weak(),
+                );
+                egui::Grid::new("v9938-codes").striped(true).show(ui, |ui| {
+                    ui.label(t("ligne"));
+                    for l in &d.layers {
+                        ui.label(tr!("n+{}", l.rank));
+                    }
+                    ui.end_row();
+                    for y in 0..frame.size().height as usize {
+                        ui.label(y.to_string());
+                        for l in &d.layers {
+                            let a = l.line_attrs.get(y).copied().unwrap_or(0);
+                            let cc = if a & V9938_CC != 0 { "+" } else { "" };
+                            ui.label(format!("{cc}{}", a & 15));
+                        }
+                        ui.end_row();
+                    }
+                });
+            });
     }
 }
 
@@ -677,6 +940,12 @@ mod tests {
         // Avertissement seulement : la création reste possible.
         assert!(d.iter().all(|d| d.severity == Severity::Warning));
         assert!(cost_text(st.rule, 2).contains("2 objet(s)"));
+        assert!(
+            cost_text(v9938_rule(), 4).starts_with("4 sprite(s) sur 32,"),
+            "{}",
+            cost_text(v9938_rule(), 4)
+        );
+        assert!(cost_text(v9938_rule(), 4).contains(": 2 objet(s)"));
         // 32 plans au plus.
         st.draft = (1..=32).map(|slot| LayerKind::TmsPlane { slot }).collect();
         assert_eq!(free_layer(st.rule, &st.draft), None);
@@ -730,5 +999,139 @@ mod tests {
         assert!(matches!(app.dialog, Some(Dialog::Layers(_))));
         // Création + un trait accepté : deux étapes d'historique.
         assert_eq!(app.doc.history.undo_len(), 2);
+    }
+
+    fn v9938_rule() -> CompositionRule {
+        CompositionRule::V9938Planes {
+            per_line: 8,
+            max_or: 4,
+        }
+    }
+
+    fn v9938(slot: u8, combine: V9938Combine) -> LayerKind {
+        LayerKind::V9938Plane { slot, combine }
+    }
+
+    #[test]
+    fn v9938_dialog_defaults_to_or_1_2_4_8_and_switches_technique() {
+        let mut st = LayersState::for_new(v9938_rule());
+        let codes: Vec<u8> = st.draft.iter().filter_map(|k| fixed_code(*k)).collect();
+        assert_eq!(codes, vec![1, 2, 4, 8]);
+        // 5e plan en OU à codes fixes : premier code libre.
+        assert_eq!(
+            free_layer(st.rule, &st.draft),
+            Some(v9938(5, V9938Combine::OrCode(3)))
+        );
+        set_technique(&mut st.draft, V9938Combine::Overlay);
+        assert!(st.draft.iter().all(|k| matches!(
+            k,
+            LayerKind::V9938Plane {
+                combine: V9938Combine::Overlay,
+                ..
+            }
+        )));
+        assert_eq!(
+            free_layer(st.rule, &st.draft),
+            Some(v9938(5, V9938Combine::Overlay))
+        );
+        set_technique(&mut st.draft, V9938Combine::OrCode(1));
+        let codes: Vec<u8> = st.draft.iter().filter_map(|k| fixed_code(*k)).collect();
+        assert_eq!(codes, vec![1, 2, 4, 8]);
+        // 5 plans en OU : erreur de pile (4 au plus).
+        st.draft.push(free_layer(st.rule, &st.draft).unwrap());
+        let stack = LayerStack::new(st.draft.iter().copied());
+        let d = stack_diagnostics(st.rule, &stack, Location::default());
+        assert!(d.iter().any(|d| d.severity == Severity::Error));
+        // 8 plans au plus.
+        st.draft = (1..=8).map(|k| v9938(k, V9938Combine::Overlay)).collect();
+        assert_eq!(free_layer(st.rule, &st.draft), None);
+    }
+
+    #[test]
+    fn v9938_palette_groups_follow_the_technique() {
+        let (_, mode) = find_mode("msx2", "hw-composite").unwrap();
+        let mut s = Sprite::new("s", sprite_core::Size::new(16, 16), 0).unwrap();
+        s.layers = Some(LayerStack::new([
+            v9938(1, V9938Combine::OrCode(1)),
+            v9938(2, V9938Combine::OrCode(2)),
+        ]));
+        let g = palette_groups(mode, Some(&s), 16);
+        assert_eq!(g.len(), 5);
+        assert_eq!(g[1].1, vec![1]);
+        assert_eq!(g[2].1, vec![2]);
+        assert_eq!(g[3].1, vec![3]);
+        assert_eq!(g[4].1, (4..16).collect::<Vec<_>>());
+        s.layers = Some(LayerStack::new([v9938(1, V9938Combine::OrFree)]));
+        let g = palette_groups(mode, Some(&s), 16);
+        assert_eq!(g.len(), 2);
+        assert_eq!(g[1].1, (1..16).collect::<Vec<_>>());
+    }
+
+    #[test]
+    fn v9938_composite_creation_panel_and_strict_codes() {
+        let (ctx, mut app) = tms_app("msx2plus");
+        let mut st = LayersState::for_new(v9938_rule());
+        st.draft = vec![
+            v9938(1, V9938Combine::OrCode(1)),
+            v9938(2, V9938Combine::OrCode(2)),
+        ];
+        let stack = LayerStack::new(st.draft.iter().copied());
+        apply(&mut app, &st, stack).unwrap();
+        assert_eq!(app.doc.cursor.sprite, SpriteRef::new(0, 1));
+        // Code 4 : pas un OU de 1 et 2, refusé en mode strict.
+        app.doc.begin_stroke();
+        app.doc
+            .stroke_frame()
+            .unwrap()
+            .pixels
+            .set(Point::new(3, 3), 4);
+        assert!(matches!(
+            app.doc.end_stroke(crate::document::EditMode::Strict),
+            crate::document::StrokeOutcome::Rejected(_)
+        ));
+        // Code 3 = 1 | 2 : accepté.
+        app.doc.begin_stroke();
+        app.doc
+            .stroke_frame()
+            .unwrap()
+            .pixels
+            .set(Point::new(3, 3), 3);
+        assert_eq!(
+            app.doc.end_stroke(crate::document::EditMode::Strict),
+            crate::document::StrokeOutcome::Committed(None)
+        );
+        // Rendu sans fenêtre : panneau (tableau des codes par ligne), palette
+        // groupée, aperçu matériel et dialogue.
+        app.dialog = Some(Dialog::Layers(LayersState::for_sprite(
+            v9938_rule(),
+            app.doc.cursor.sprite,
+            app.doc.sprite().unwrap(),
+        )));
+        app.view.hardware_preview = true;
+        for _ in 0..3 {
+            let _ = ctx.run(egui::RawInput::default(), |ctx| {
+                egui::SidePanel::left("g").show(ctx, |ui| app.left_panel(ui));
+                egui::SidePanel::right("d").show(ctx, |ui| app.right_panel(ui));
+                egui::CentralPanel::default().show(ctx, |ui| app.canvas_panel(ui));
+                crate::dialogs::show(&mut app, ctx);
+            });
+        }
+        assert!(matches!(app.dialog, Some(Dialog::Layers(_))));
+        assert_eq!(app.doc.history.undo_len(), 2);
+        // Conversion en superposition : pas d'effacement des pixels.
+        let sprite = app.doc.sprite().unwrap().clone();
+        let over = LayerStack::new([
+            v9938(1, V9938Combine::Overlay),
+            v9938(2, V9938Combine::Overlay),
+        ]);
+        assert_eq!(unrepresentable_pixels(v9938_rule(), &sprite, &over), 0);
+        let st = LayersState::for_sprite(v9938_rule(), app.doc.cursor.sprite, &sprite);
+        apply(&mut app, &st, over).unwrap();
+        assert_eq!(
+            app.doc.sprite().unwrap().animations[0].frames[0]
+                .pixels
+                .get(Point::new(3, 3)),
+            Some(3)
+        );
     }
 }

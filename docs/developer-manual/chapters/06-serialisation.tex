@@ -75,7 +75,7 @@ champs JSON sont donc les noms des champs Rust.
    & \code{animations} & tableau \\
    & \code{layers} & pile de couches d'un sprite composé : objet \code{\{"layers": [\ldots]\}}, de l'avant vers l'arrière ; omis si \code{None} (sprite simple, ou pile par défaut du mode) (v4) \\
   \code{LayerStack} & \code{layers} & tableau de 1 à 32 \code{Layer}, aucun index revendiqué par deux couches (\code{LayerStack::check}) \\
-  \code{Layer} & \code{kind} & \code{"C64Multicolor"}, \code{\{"C64Hires": \{"slot": k\}\}} (1 à 7) ou \code{\{"TmsPlane": \{"slot": k\}\}} (1 à 32, ADR-056, toujours en v4) \\
+  \code{Layer} & \code{kind} & \code{"C64Multicolor"}, \code{\{"C64Hires": \{"slot": k\}\}} (1 à 7) , \code{\{"TmsPlane": \{"slot": k\}\}} (1 à 32, ADR-056) ou \code{\{"V9938Plane": \{"slot": k, "combine": c\}\}} (1 à 8, \code{c} = \code{"Overlay"}, \code{\{"OrCode": 1..15\}} ou \code{"OrFree"}, ADR-057), toujours en v4 \\
    & \code{name} & omis si vide \\
   \code{Animation} & \code{name}, \code{frames}, \code{fps} & \code{fps} : flottant \\
    & \code{loop\_mode} & \code{"Loop"} | \code{"PingPong"} | \code{"Once"}, défaut \code{"Loop"} \\
@@ -460,7 +460,12 @@ passer en version~5 : aucun champ existant ne change de sens, les fichiers
 de version~4 se relisent à l'identique, et un exécutable qui ne connaît pas
 la variante refuse le fichier (\code{Corrupt}, variante inconnue) au lieu de
 perdre les plans. Test : \code{version\_4\_keeps\_tms\_planes} (aller-retour,
-puis refus d'une variante inconnue).
+puis refus d'une variante inconnue). La variante
+\code{LayerKind::V9938Plane \{ slot, combine \}} (MSX2, MSX2+, turbo~R,
+ADR-057) suit la même règle : ajoutée à la fin, avec l'énumération
+\code{V9938Combine} (\code{Overlay}, \code{OrCode(u8)}, \code{OrFree}) ;
+test \code{version\_4\_keeps\_v9938\_planes} (aller-retour des trois
+techniques, refus d'une variante inconnue).
 
 \subsection{Faire évoluer le format}
 

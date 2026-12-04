@@ -1,0 +1,76 @@
+% Sprite composé V9938 (MSX2, MSX2+, turbo R, mode hw-composite) : trois
+% plans combinés par OU (bit CC) et l'image composée. Extrait de 8×4 pixels.
+% Données vérifiées par le test
+% sprite_hardware::compose::tests::manual_figure_vector_v9938.
+% Plans : code 1 (CC = 0, plan de base), code 2 (CC = 1), code 4 (CC = 1).
+% Couleurs : palette par défaut du MSX2 (MSX2 Technical Handbook), niveaux
+% 0–7 ramenés à 0–255 : 1 = (0,0,0), 2 = (1,6,1), 3 = (3,7,3), 4 = (1,1,7),
+% 5 = (2,3,7), 6 = (5,1,1), 7 = (2,6,7).
+\definecolor{vdpA}{HTML}{000000}
+\definecolor{vdpB}{HTML}{24DB24}
+\definecolor{vdpC}{HTML}{6DFF6D}
+\definecolor{vdpD}{HTML}{2424FF}
+\definecolor{vdpE}{HTML}{496DFF}
+\definecolor{vdpF}{HTML}{B62424}
+\definecolor{vdpG}{HTML}{49DBFF}
+\begin{tikzpicture}[font=\footnotesize\sffamily,x=0.42cm,y=0.42cm]
+  % Case transparente : damier clair.
+  \newcommand{\vdpvide}[2]{%
+    \fill[gray!12] (#1,#2) rectangle ++(1,1);
+    \fill[gray!30] (#1,#2) rectangle ++(0.5,0.5) (#1+0.5,#2+0.5) rectangle ++(0.5,0.5);}
+  % Case de code #3 (0 à 7) en (#1, #2), avec le code écrit si #4 = 1.
+  \newcommand{\vdpcase}[4]{%
+    \ifcase#3
+      \vdpvide{#1}{#2}
+    \or \fill[vdpA] (#1,#2) rectangle ++(1,1);
+    \or \fill[vdpB] (#1,#2) rectangle ++(1,1);
+    \or \fill[vdpC] (#1,#2) rectangle ++(1,1);
+    \or \fill[vdpD] (#1,#2) rectangle ++(1,1);
+    \or \fill[vdpE] (#1,#2) rectangle ++(1,1);
+    \or \fill[vdpF] (#1,#2) rectangle ++(1,1);
+    \or \fill[vdpG] (#1,#2) rectangle ++(1,1);
+    \fi
+    \ifnum#4=1 \ifnum#3>0
+      \ifnum#3=1 \def\vdpt{white}\else\ifnum#3=4 \def\vdpt{white}\else
+        \ifnum#3=6 \def\vdpt{white}\else\def\vdpt{black}\fi\fi\fi
+      \node[text=\vdpt,font=\scriptsize\sffamily\bfseries] at (#1+0.5,#2+0.5) {#3};
+    \fi\fi
+    \draw[gray!60,line width=0.2pt] (#1,#2) rectangle ++(1,1);}
+  % Image composée, en codes de couleur.
+  \def\vdpimage{
+      {0,1,3,3,3,3,1,0},
+      {1,3,7,6,6,7,3,1},
+      {2,6,4,4,4,4,6,2},
+      {0,2,6,5,5,6,2,0}}
+  % Trois plans, de l'avant (en haut) vers l'arrière : le plan de code c a
+  % un bit à 1 là où c est inclus dans le code du pixel (c AND v = c).
+  \foreach \pcode/\pnum/\pcc/\pdy in {1/0/0/14, 2/1/1/7, 4/2/1/0} {
+    \begin{scope}[shift={(0,\pdy)}]
+      \foreach \row [count=\y from 0] in \vdpimage {
+        \foreach \pv [count=\x from 0] in \row {
+          \pgfmathtruncatemacro{\pq}{\pv/\pcode}
+          \pgfmathtruncatemacro{\pon}{mod(\pq,2)}
+          \ifnum\pon=1 \vdpcase{\x}{-\y}{\pcode}{0}\else\vdpcase{\x}{-\y}{0}{0}\fi
+        }
+      }
+      \node[anchor=south west,align=left] at (0,1.1)
+        {\textbf{sprite $n+\pnum$} : code~\pcode, CC~=~\pcc};
+    \end{scope}
+  }
+  % Image composée (ce que l'on dessine), codes écrits dans les cases.
+  \begin{scope}[shift={(15,9)}]
+    \foreach \row [count=\y from 0] in \vdpimage {
+      \foreach \pv [count=\x from 0] in \row { \vdpcase{\x}{-\y}{\pv}{1} }
+    }
+    \node[align=center] at (4,-5)
+      {\textbf{image composée}\\(une seule frame éditée,\\codes 0 à 7)};
+  \end{scope}
+  \draw[-{Latex[length=2.5mm]},thick] (11.0,7.5) -- (14.4,7.5);
+  \node[align=center,font=\scriptsize\sffamily] at (12.7,8.2) {OU};
+  \draw[decorate,decoration={brace,amplitude=5pt,mirror},thick]
+    (10.3,-3.2) -- (10.3,16.4);
+  \node[anchor=north west,align=left,font=\scriptsize\sffamily] at (0,-3.8)
+    {Là où les motifs se recouvrent, le VDP affiche le OU des codes :\\
+     1 OU 2 = 3, 2 OU 4 = 6, 1 OU 2 OU 4 = 7, 1 OU 4 = 5.\\
+     L'objet occupe 3 des 8 sprites permis sur chacune de ses lignes.};
+\end{tikzpicture}

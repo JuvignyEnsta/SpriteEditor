@@ -4,8 +4,9 @@
 //! et [`crate::yjk`]) : 256×212, un octet par pixel en VRAM (256 octets par
 //! ligne), groupes de 4 pixels à chrominance commune ; 19 268 couleurs
 //! (composantes 5 bits). Les sprites matériels du V9958 sont ceux du V9938
-//! (MSX2) : le mode [`super::msx2::HW_SPRITE_M2`] est repris tel quel
-//! (référence `msx2plus-sprites`), comme les modes bitmap SCREEN 5 à 8
+//! (MSX2) : les modes [`super::msx2::HW_SPRITE_M2`] et
+//! [`super::msx2::HW_COMPOSITE_M2`] (sprites composés, ADR-057) sont repris
+//! tels quels (référence `msx2plus-sprites`), comme les modes bitmap SCREEN 5 à 8
 //! ([`super::msx2::SCREEN5`]…, YJK coupé).
 //!
 //! **SCREEN 10/11** (`sw-yae`, référence `msx2plus-yae`) : R#25 = `&18`
@@ -30,6 +31,7 @@ pub const MODES: &[ModeProfile] = &[
     SW_YJK,
     SW_YAE,
     super::msx2::HW_SPRITE_M2,
+    super::msx2::HW_COMPOSITE_M2,
     super::msx2::SCREEN5,
     super::msx2::SCREEN6,
     super::msx2::SCREEN7,

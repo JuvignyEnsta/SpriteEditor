@@ -87,27 +87,85 @@
 //!
 //! Choix « au mieux » : un pixel d'un plan non affiché ou sans couche est
 //! transparent dans l'aperçu matériel et après réparation.
+//!
+//! ## V9938/V9958, MSX2, MSX2+ et turbo R ([`CompositionRule::V9938Planes`])
+//!
+//! Références : MSX2 Technical Handbook, ch. 4, § 5.3.1 (*Number of sprites
+//! to be displayed*) et § 5.3.2 (*Sprite colour table*, bit CC, figure
+//! 4.68) ; V9938 Technical Data Book ; code d'openMSX
+//! (`SpriteConverter::drawMode2`, `SpriteChecker::checkSprites2`) ; clé
+//! `v9938` de `docs/hardware/verification.md` (ADR-057). L'image a la taille
+//! des sprites du mode (8×8 ou 16×16) et ses pixels sont des **codes de
+//! couleur** (0 transparent, 1 à 15) : la palette du sprite est la palette du
+//! VDP. Chaque plan a, pour chaque ligne, un octet de la table de couleurs
+//! (bit 6 CC, bits 3–0 code) ; la pile va de l'avant vers l'arrière et la
+//! couche de rang `r` devient le plan `n + r` (plus petit numéro devant). La
+//! technique ([`V9938Combine`]) est commune aux plans :
+//!
+//! 1. **superposition** (CC = 0 sur toutes les lignes) : sur chaque ligne,
+//!    les couleurs employées sont rangées par code croissant et la `k`-ième
+//!    va au plan `k` ; un pixel va dans un seul plan. Plus de couleurs que
+//!    de plans sur une ligne : `compose.v9938-line-colours` (au mieux, les
+//!    couleurs les plus employées sont gardées, à égalité le plus petit code) ;
+//! 2. **OU à codes fixes** : le plan `r` a le code `c_r` sur toutes ses
+//!    lignes, le premier plan CC = 0, les suivants CC = 1 ; un pixel de code
+//!    `v` met à 1 le bit de chaque plan dont le code est inclus dans `v`
+//!    (`c_r & !v == 0`). Le VDP affiche le OU des codes des plans qui se
+//!    recouvrent : `v` est représentable si ce OU vaut `v`, sinon
+//!    `compose.v9938-or-code` (au mieux, le VDP affiche le OU obtenu) ;
+//! 3. **OU à codes libres par ligne** : pour chaque ligne, la décomposition
+//!    cherche `k` codes (k = 0, 1, … jusqu'au nombre de plans, au plus 4),
+//!    parmi les combinaisons de codes croissants 1 à 15 prises dans l'ordre
+//!    lexicographique, dont les OU couvrent toutes les couleurs de la ligne ;
+//!    la première trouvée est retenue (recherche exhaustive, donc
+//!    déterministe ; 1 941 combinaisons au plus, ensembles de OU
+//!    précalculés). Les plans sans code sur la ligne y ont le code 0 et un
+//!    motif vide. Aucune combinaison : `compose.v9938-or-line` (au mieux,
+//!    celle des combinaisons de taille maximale qui représente le plus de
+//!    pixels, la première à égalité).
+//!
+//! Affichage ([`hardware_indices`]), d'après openMSX : sur une ligne, les
+//! plans qui précèdent le premier plan à CC = 0 ne sont pas affichés ; pour
+//! chaque pixel, le premier plan (de l'avant vers l'arrière, à partir de ce
+//! plan) qui a un bit à 1 et un code non nul donne sa couleur, combinée par
+//! OU avec les plans suivants **à CC = 1** qui ont un bit à 1 au même
+//! endroit (jusqu'au prochain plan à CC = 0). Le plan de base couvre toutes
+//! les lignes de l'objet, même là où son motif est vide : les plans à CC = 1
+//! y sont donc affichés (règle d'openMSX ; msxec affiche de toute façon les
+//! plans à CC = 1, voir ADR-018). Les plans à CC = 1 comptent dans la
+//! limite de 8 sprites par ligne. Le bit IC (pas de collision) est laissé à
+//! 0 : les lignes à CC = 1 ne provoquent déjà aucune collision avec leur plan
+//! de base (§ 5.3.3), et les pixels de plans superposés ne se recouvrent
+//! jamais. Le bit EC (décalage de 32 pixels) est laissé à 0.
+//!
+//! Propriété (testée) : pour toute frame sans problème, [`hardware_indices`]
+//! redonne exactement l'image composée, pour les trois techniques.
 
 use crate::model::{CompositionRule, ModeProfile};
-use crate::profiles::{c64, msx1};
+use crate::profiles::{c64, msx1, msx2};
 use crate::repair::RepairOutcome;
 use crate::validate::{Diagnostic, Location, Severity, diag};
 use sprite_core::{
     Frame, HwColor, LayerKind, LayerStack, Palette, Point, Project, Px, Raster, Rect, Size, Sprite,
-    SpriteRef,
+    SpriteRef, V9938Combine,
 };
 use sprite_i18n::{t, tr};
 use std::borrow::Cow;
 
 /// Pile de couches d'un sprite sans couches (`layers` absent) dans un mode
 /// composé : C64, **une couche multicolore** (le sprite multicolore simple) ;
-/// TMS9918A, **un plan** d'index 1 (le sprite monochrome simple).
+/// TMS9918A, **un plan** d'index 1 (le sprite monochrome simple) ; V9938,
+/// **un plan superposé** (le sprite simple du mode 2, une couleur par ligne).
 pub fn default_stack(rule: CompositionRule) -> LayerStack {
     match rule {
         CompositionRule::C64MulticolorHires { .. } => LayerStack::new([LayerKind::C64Multicolor]),
         CompositionRule::PriorityOverlay { .. } => {
             LayerStack::new([LayerKind::TmsPlane { slot: 1 }])
         }
+        CompositionRule::V9938Planes { .. } => LayerStack::new([LayerKind::V9938Plane {
+            slot: 1,
+            combine: V9938Combine::Overlay,
+        }]),
     }
 }
 
@@ -134,6 +192,11 @@ pub fn layer_label(kind: LayerKind, name: &str) -> String {
         LayerKind::C64Multicolor => t("Multicolore").to_owned(),
         LayerKind::C64Hires { slot } => tr!("Haute résolution {slot}"),
         LayerKind::TmsPlane { slot } => tr!("Plan {slot}"),
+        LayerKind::V9938Plane { slot, combine } => match combine {
+            V9938Combine::Overlay => tr!("Plan {slot}"),
+            V9938Combine::OrCode(code) => tr!("Plan {slot} (OU, code {code})"),
+            V9938Combine::OrFree => tr!("Plan {slot} (OU, code par ligne)"),
+        },
     };
     if name.is_empty() {
         base
@@ -145,9 +208,12 @@ pub fn layer_label(kind: LayerKind, name: &str) -> String {
 /// Remplace la pile de couches d'un sprite par `stack` et **efface** les
 /// pixels dont l'index n'appartient plus à aucune couche (index de couche 1
 /// à [`CompositionRule::max_index`] : 10 sur le C64, 32 sur le TMS9918A ; les
-/// autres index sont signalés par la validation). Une pile égale
-/// à [`default_stack`] est enregistrée comme `None` (sprite simple).
-/// Retourne le nombre de pixels effacés.
+/// autres index sont signalés par la validation). Sur le V9938, aucun pixel
+/// n'est effacé : l'image est en codes de couleur et les pixels que la
+/// nouvelle pile ne représente pas sont signalés par la validation (et
+/// réparables en mode assisté). Une pile égale à [`default_stack`] est
+/// enregistrée comme `None` (sprite simple). Retourne le nombre de pixels
+/// effacés.
 ///
 /// ```
 /// use sprite_core::{LayerKind, LayerStack, Point, Size, Sprite};
@@ -163,7 +229,12 @@ pub fn layer_label(kind: LayerKind, name: &str) -> String {
 pub fn set_layers(rule: CompositionRule, sprite: &mut Sprite, stack: LayerStack) -> usize {
     let max = rule.max_index();
     let mut erased = 0;
-    for frame in sprite.animations.iter_mut().flat_map(|a| &mut a.frames) {
+    let frames = sprite
+        .animations
+        .iter_mut()
+        .flat_map(|a| &mut a.frames)
+        .filter(|_| rule.index_per_layer());
+    for frame in frames {
         for v in frame.pixels.data_mut() {
             if *v != 0 && *v <= max && stack.layer_of(*v).is_none() {
                 *v = 0;
@@ -177,9 +248,12 @@ pub fn set_layers(rule: CompositionRule, sprite: &mut Sprite, stack: LayerStack)
 
 /// Lit une pile de couches écrite de l'avant vers l'arrière, éléments
 /// séparés par des virgules : `mc` (couche multicolore C64), `hiresK`
-/// (couche haute résolution C64 de rang K, 1 à 7) ou `planK` (plan TMS9918A
-/// de rang K, 1 à 32). Exemples : `hires1,mc,hires2`, `plan1,plan2,plan3`.
-/// Les types admis par le mode sont vérifiés par [`stack_diagnostics`].
+/// (couche haute résolution C64 de rang K, 1 à 7), `planK` (plan TMS9918A
+/// de rang K, 1 à 32), et pour le V9938 `supK` (plan K superposé), `orK=C`
+/// (plan K combiné par OU, code fixe C de 1 à 15) ou `orK` (plan K combiné
+/// par OU, code choisi ligne par ligne). Exemples : `hires1,mc,hires2`,
+/// `plan1,plan2,plan3`, `or1=1,or2=2,or3=4,or4=8`, `sup1,sup2`. Les types
+/// admis par le mode sont vérifiés par [`stack_diagnostics`].
 ///
 /// # Erreurs
 /// Élément inconnu (message dans la langue courante).
@@ -194,6 +268,10 @@ pub fn set_layers(rule: CompositionRule, sprite: &mut Sprite, stack: LayerStack)
 /// let t = parse_stack("plan2,plan1").unwrap();
 /// assert_eq!(t.layers[0].kind, LayerKind::TmsPlane { slot: 2 });
 /// assert_eq!(stack_spec(&t), "plan2,plan1");
+/// let m = parse_stack("or1=1,or2=2,or3").unwrap();
+/// assert_eq!(stack_spec(&m), "or1=1,or2=2,or3");
+/// assert_eq!(stack_spec(&parse_stack("sup2,sup1").unwrap()), "sup2,sup1");
+/// assert!(parse_stack("or1=x").is_err());
 /// ```
 pub fn parse_stack(text: &str) -> Result<LayerStack, String> {
     let kinds = text
@@ -204,12 +282,27 @@ pub fn parse_stack(text: &str) -> Result<LayerStack, String> {
             "mc" => Ok(LayerKind::C64Multicolor),
             other => {
                 let slot = |prefix: &str| other.strip_prefix(prefix)?.parse::<u8>().ok();
+                let or = || -> Option<LayerKind> {
+                    let rest = other.strip_prefix("or")?;
+                    let (slot, combine) = match rest.split_once('=') {
+                        Some((k, c)) => (k.parse().ok()?, V9938Combine::OrCode(c.parse().ok()?)),
+                        None => (rest.parse().ok()?, V9938Combine::OrFree),
+                    };
+                    Some(LayerKind::V9938Plane { slot, combine })
+                };
                 slot("hires")
                     .map(|slot| LayerKind::C64Hires { slot })
                     .or_else(|| slot("plan").map(|slot| LayerKind::TmsPlane { slot }))
+                    .or_else(|| {
+                        slot("sup").map(|slot| LayerKind::V9938Plane {
+                            slot,
+                            combine: V9938Combine::Overlay,
+                        })
+                    })
+                    .or_else(or)
                     .ok_or_else(|| {
                         tr!(
-                            "couche « {w} » inconnue (attendu : mc ou hires1 à hires7 sur le C64, plan1 à plan32 sur le TMS9918A)"
+                            "couche « {w} » inconnue (attendu : mc ou hires1 à hires7 sur le C64, plan1 à plan32 sur le TMS9918A, sup1 à sup8, or1 à or4 ou or1=code à or4=code sur le V9938)"
                         )
                     })
             }
@@ -227,6 +320,11 @@ pub fn stack_spec(stack: &LayerStack) -> String {
             LayerKind::C64Multicolor => "mc".to_owned(),
             LayerKind::C64Hires { slot } => format!("hires{slot}"),
             LayerKind::TmsPlane { slot } => format!("plan{slot}"),
+            LayerKind::V9938Plane { slot, combine } => match combine {
+                V9938Combine::Overlay => format!("sup{slot}"),
+                V9938Combine::OrCode(code) => format!("or{slot}={code}"),
+                V9938Combine::OrFree => format!("or{slot}"),
+            },
         })
         .collect::<Vec<_>>()
         .join(",")
@@ -266,6 +364,39 @@ pub enum ComposeProblem {
         /// Rang du plan dans la pile (0 = devant ; 4 et plus ici).
         rank: usize,
     },
+    /// V9938, superposition : la ligne emploie plus de couleurs qu'il n'y a
+    /// de plans (un plan n'a qu'une couleur par ligne) ; ce pixel, d'une des
+    /// couleurs écartées, n'est pas affiché.
+    LineColours {
+        /// Code du pixel perdu.
+        index: Px,
+        /// Nombre de couleurs de la ligne.
+        colours: usize,
+        /// Nombre de plans.
+        planes: usize,
+    },
+    /// V9938, OU à codes fixes : le code du pixel n'est pas un OU des codes
+    /// des plans ; le VDP affiche `shown` (OU des codes inclus dans
+    /// `index`, éventuellement 0).
+    OrCode {
+        /// Code du pixel.
+        index: Px,
+        /// Code affiché à sa place.
+        shown: Px,
+    },
+    /// V9938, OU à codes libres : aucun choix de codes des plans ne donne
+    /// toutes les couleurs de la ligne par OU ; ce pixel n'est pas
+    /// représenté (le VDP affiche `shown`).
+    OrLine {
+        /// Code du pixel.
+        index: Px,
+        /// Code affiché à sa place.
+        shown: Px,
+        /// Nombre de couleurs de la ligne.
+        colours: usize,
+        /// Nombre de plans.
+        planes: usize,
+    },
 }
 
 impl ComposeProblem {
@@ -276,6 +407,9 @@ impl ComposeProblem {
             ComposeProblem::McPair { .. } => "compose.c64-mc-pair",
             ComposeProblem::Hidden { .. } => "compose.c64-hidden",
             ComposeProblem::LineLimit { .. } => "compose.tms-line-limit",
+            ComposeProblem::LineColours { .. } => "compose.v9938-line-colours",
+            ComposeProblem::OrCode { .. } => "compose.v9938-or-code",
+            ComposeProblem::OrLine { .. } => "compose.v9938-or-line",
         }
     }
 }
@@ -292,7 +426,10 @@ pub struct ComposeIssue {
 
 /// Pixels d'une couche décomposée, dans le **mode simple** de la couche :
 /// C64 haute résolution 24×21 (index 0/1) ou multicolore 12×21 (index 0 à
-/// 3, valeur de la paire de bits) ; plan TMS9918A 8×8 ou 16×16 (index 0/1).
+/// 3, valeur de la paire de bits) ; plan TMS9918A 8×8 ou 16×16 (index 0/1) ;
+/// plan V9938 8×8 ou 16×16 (pixel = code de couleur de la ligne là où le bit
+/// du motif est à 1, 0 ailleurs : une couleur par ligne, comme un sprite du
+/// mode `hw-sprite-m2`).
 #[derive(Debug, Clone, PartialEq)]
 pub struct LayerPixels {
     /// Rang dans la pile (0 = devant).
@@ -303,8 +440,12 @@ pub struct LayerPixels {
     pub frame: Frame,
     /// Faux si le circuit n'affiche jamais la couche : plan TMS9918A de rang
     /// 4 ou plus (5ᵉ sprite de chacune de ses lignes). Toujours vrai sur le
-    /// C64.
+    /// C64 et le V9938.
     pub displayed: bool,
+    /// V9938 : octet de la table de couleurs des sprites pour chaque ligne
+    /// de la frame (bit 6 CC, bits 3–0 code couleur ; EC et IC à 0). Vide
+    /// pour les autres techniques.
+    pub line_attrs: Vec<u8>,
 }
 
 /// Décomposition d'une frame : une entrée par couche de la pile (dans
@@ -354,6 +495,7 @@ pub fn decompose_frame(rule: CompositionRule, stack: &LayerStack, frame: &Frame)
         CompositionRule::PriorityOverlay { per_line, .. } => {
             decompose_tms(stack, frame, usize::from(per_line), rule.max_index())
         }
+        CompositionRule::V9938Planes { .. } => decompose_v9938(stack, frame),
     }
 }
 
@@ -380,6 +522,7 @@ fn decompose_tms(stack: &LayerStack, frame: &Frame, per_line: usize, max: Px) ->
                 kind: layer.kind,
                 frame: layer_frame(pixels, frame),
                 displayed: rank < per_line,
+                line_attrs: Vec::new(),
             });
         }
     }
@@ -415,16 +558,20 @@ fn decompose_c64(stack: &LayerStack, frame: &Frame) -> Decomposition {
         let r = stack.layer_of(v)?;
         match stack.layers[r].kind {
             LayerKind::C64Hires { .. } => Some(mc.is_none_or(|m| r < m)),
-            LayerKind::C64Multicolor | LayerKind::TmsPlane { .. } => None,
+            LayerKind::C64Multicolor
+            | LayerKind::TmsPlane { .. }
+            | LayerKind::V9938Plane { .. } => None,
         }
     };
     let mut issues = Vec::new();
     let mut layers = Vec::with_capacity(stack.len());
     for (rank, layer) in stack.layers.iter().enumerate() {
         let pixels = match layer.kind {
-            // Un plan TMS9918A n'a rien à faire ici (`compose.stack`) : il est
-            // décomposé comme une couche d'un seul index.
-            LayerKind::C64Hires { .. } | LayerKind::TmsPlane { .. } => {
+            // Un plan TMS9918A ou V9938 n'a rien à faire ici (`compose.stack`) :
+            // il est décomposé comme une couche d'un seul index.
+            LayerKind::C64Hires { .. }
+            | LayerKind::TmsPlane { .. }
+            | LayerKind::V9938Plane { .. } => {
                 Raster::from_fn(size, |p| Px::from(layer.kind.owns(at(p.x, p.y))))
             }
             LayerKind::C64Multicolor => {
@@ -444,6 +591,7 @@ fn decompose_c64(stack: &LayerStack, frame: &Frame) -> Decomposition {
                 kind: layer.kind,
                 frame: layer_frame(pixels, frame),
                 displayed: true,
+                line_attrs: Vec::new(),
             });
         }
     }
@@ -503,6 +651,321 @@ fn decompose_c64(stack: &LayerStack, frame: &Frame) -> Decomposition {
     Decomposition { layers, issues }
 }
 
+/// Bit CC (combinaison OU) d'un octet de la table de couleurs des sprites du
+/// mode 2 (V9938, MSX2 Technical Handbook, ch. 4, figure 4.67).
+pub const V9938_CC: u8 = 0x40;
+
+/// Pile V9938 de quatre plans combinés par OU, de codes fixes 1, 2, 4 et 8
+/// (plan de base de code 1 devant) : elle représente les 15 codes de couleur
+/// sur chaque ligne, sans perte.
+pub fn v9938_or_stack() -> LayerStack {
+    LayerStack::new((0..4u8).map(|k| LayerKind::V9938Plane {
+        slot: k + 1,
+        combine: V9938Combine::OrCode(1 << k),
+    }))
+}
+
+/// Technique d'une pile V9938 : celle de son premier plan (la validation
+/// exige qu'elle soit commune, `compose.stack`) ; superposition pour une
+/// pile sans plan V9938.
+pub fn v9938_technique(stack: &LayerStack) -> V9938Combine {
+    stack
+        .layers
+        .iter()
+        .find_map(|l| match l.kind {
+            LayerKind::V9938Plane { combine, .. } => Some(combine),
+            _ => None,
+        })
+        .unwrap_or(V9938Combine::Overlay)
+}
+
+/// Ensemble (bit `v` à 1 pour le code `v`) des OU de toutes les
+/// sous-parties de `codes`, 0 compris : les codes qu'un groupe OU de plans de
+/// ces codes peut afficher.
+///
+/// ```
+/// use sprite_hardware::compose::or_closure;
+/// assert_eq!(or_closure(&[1, 2]), 0b1111); // 0, 1, 2, 3
+/// assert_eq!(or_closure(&[1, 2, 4, 8]), 0xFFFF);
+/// assert_eq!(or_closure(&[5]), 1 | 1 << 5);
+/// ```
+pub fn or_closure(codes: &[u8]) -> u16 {
+    let mut set: u16 = 1;
+    for &c in codes {
+        let c = usize::from(c & 15);
+        let mut add = 0u16;
+        for v in (0..16).filter(|v| set & (1 << v) != 0) {
+            add |= 1 << (v | c);
+        }
+        set |= add;
+    }
+    set
+}
+
+/// Table des combinaisons de codes : `[k]` = combinaisons de `k` codes
+/// croissants, chacune avec l'ensemble de ses OU (bit `v` posé quand `v`
+/// est un OU de codes de la combinaison).
+type OrTable = [Vec<(Vec<u8>, u16)>; 5];
+
+/// Combinaisons de codes croissants (1 à 15) de 0 à 4 codes, dans l'ordre
+/// lexicographique, avec l'ensemble de leurs OU ; rangées par nombre de
+/// codes. Calculées une fois (1 941 combinaisons).
+fn or_combinations() -> &'static OrTable {
+    static TABLE: std::sync::OnceLock<OrTable> = std::sync::OnceLock::new();
+    TABLE.get_or_init(|| {
+        let mut table: OrTable = Default::default();
+        fn walk(start: u8, current: &mut Vec<u8>, table: &mut OrTable) {
+            table[current.len()].push((current.clone(), or_closure(current)));
+            if current.len() == 4 {
+                return;
+            }
+            for c in start..=15 {
+                current.push(c);
+                walk(c + 1, current, table);
+                current.pop();
+            }
+        }
+        walk(1, &mut Vec::new(), &mut table);
+        // `walk` parcourt en profondeur : l'ordre lexicographique est
+        // conservé à l'intérieur de chaque taille.
+        table
+    })
+}
+
+/// Codes des plans sur une ligne, choisis selon la technique, et nature des
+/// pixels non représentables.
+struct V9938Line {
+    /// Code de chaque plan (0 : plan vide sur la ligne).
+    codes: Vec<u8>,
+    /// Superposition seulement : couleurs gardées (les autres sont perdues).
+    kept: u16,
+    /// Nombre de couleurs de la ligne.
+    colours: usize,
+}
+
+/// Choisit les codes des `n` plans d'une ligne dont `counts[v]` donne le
+/// nombre de pixels de code `v` (voir la documentation du module).
+fn v9938_line_codes(
+    combine: V9938Combine,
+    fixed: &[u8],
+    n: usize,
+    counts: &[usize; 16],
+) -> V9938Line {
+    let used: Vec<u8> = (1..16u8).filter(|&v| counts[usize::from(v)] > 0).collect();
+    let mask: u16 = used.iter().fold(0, |m, &v| m | 1 << v);
+    let colours = used.len();
+    match combine {
+        V9938Combine::Overlay => {
+            let mut kept = used.clone();
+            if kept.len() > n {
+                kept.sort_by_key(|&v| (std::cmp::Reverse(counts[usize::from(v)]), v));
+                kept.truncate(n);
+                kept.sort_unstable();
+            }
+            let mut codes = kept.clone();
+            codes.resize(n, 0);
+            V9938Line {
+                codes,
+                kept: kept.iter().fold(0, |m, &v| m | 1 << v),
+                colours,
+            }
+        }
+        V9938Combine::OrCode(_) => V9938Line {
+            codes: fixed.to_vec(),
+            kept: mask,
+            colours,
+        },
+        V9938Combine::OrFree => {
+            let table = or_combinations();
+            let max = n.min(4);
+            let found = (0..=max).find_map(|k| {
+                table[k]
+                    .iter()
+                    .find(|(_, set)| mask & !set == 0)
+                    .map(|(c, _)| c.clone())
+            });
+            let mut codes = found.unwrap_or_else(|| {
+                // Au mieux : la combinaison de taille maximale qui représente
+                // le plus de pixels (la première à égalité).
+                let score = |set: u16| -> usize {
+                    used.iter()
+                        .filter(|&&v| set & (1 << v) != 0)
+                        .map(|&v| counts[usize::from(v)])
+                        .sum()
+                };
+                let mut best: Option<(&Vec<u8>, usize)> = None;
+                for (c, set) in &table[max] {
+                    let sc = score(*set);
+                    if best.is_none_or(|(_, b)| sc > b) {
+                        best = Some((c, sc));
+                    }
+                }
+                best.map(|(c, _)| c.clone()).unwrap_or_default()
+            });
+            codes.resize(n, 0);
+            V9938Line {
+                codes,
+                kept: mask,
+                colours,
+            }
+        }
+    }
+}
+
+/// Décomposition V9938 (voir la documentation du module) : un plan par
+/// couche, avec l'octet de la table de couleurs de chaque ligne.
+fn decompose_v9938(stack: &LayerStack, frame: &Frame) -> Decomposition {
+    let size = frame.size();
+    let n = stack.len();
+    let combine = v9938_technique(stack);
+    let or = combine.is_or();
+    let fixed: Vec<u8> = stack
+        .layers
+        .iter()
+        .map(|l| match l.kind {
+            LayerKind::V9938Plane {
+                combine: V9938Combine::OrCode(c),
+                ..
+            } if c <= 15 => c,
+            _ => 0,
+        })
+        .collect();
+    let mut planes: Vec<Raster<Px>> = (0..n).filter_map(|_| Raster::new(size, 0).ok()).collect();
+    let mut attrs = vec![Vec::with_capacity(size.height as usize); n];
+    let mut issues = Vec::new();
+    for y in 0..size.height as i32 {
+        let row: Vec<Px> = (0..size.width as i32)
+            .map(|x| frame.pixels.get(Point::new(x, y)).unwrap_or(0))
+            .collect();
+        let mut counts = [0usize; 16];
+        for &v in row.iter().filter(|&&v| (1..16).contains(&v)) {
+            counts[v as usize] += 1;
+        }
+        let line = v9938_line_codes(combine, &fixed, n, &counts);
+        for (r, a) in attrs.iter_mut().enumerate() {
+            let cc = if or && r > 0 { V9938_CC } else { 0 };
+            a.push(cc | line.codes[r]);
+        }
+        for (x, &v) in row.iter().enumerate() {
+            // 0 : transparent ; au-delà de 15 : `frame.index-range`.
+            if v == 0 || v > 15 {
+                continue;
+            }
+            let p = Point::new(x as i32, y);
+            let mut shown: Px = 0;
+            for (r, &c) in line.codes.iter().enumerate() {
+                let hit = if or {
+                    c != 0 && Px::from(c) & !v == 0
+                } else {
+                    c != 0 && Px::from(c) == v && line.kept & (1 << v) != 0
+                };
+                if hit {
+                    if let Some(plane) = planes.get_mut(r) {
+                        plane.set(p, Px::from(c));
+                    }
+                    shown |= Px::from(c);
+                }
+            }
+            if shown == v {
+                continue;
+            }
+            let problem = match combine {
+                V9938Combine::Overlay => ComposeProblem::LineColours {
+                    index: v,
+                    colours: line.colours,
+                    planes: n,
+                },
+                V9938Combine::OrCode(_) => ComposeProblem::OrCode { index: v, shown },
+                V9938Combine::OrFree => ComposeProblem::OrLine {
+                    index: v,
+                    shown,
+                    colours: line.colours,
+                    planes: n,
+                },
+            };
+            issues.push(ComposeIssue {
+                problem,
+                region: Rect::new(p.x, p.y, 1, 1),
+            });
+        }
+    }
+    let layers = stack
+        .layers
+        .iter()
+        .zip(planes)
+        .zip(attrs)
+        .enumerate()
+        .map(|(rank, ((layer, pixels), line_attrs))| LayerPixels {
+            rank,
+            kind: layer.kind,
+            frame: layer_frame(pixels, frame),
+            displayed: true,
+            line_attrs,
+        })
+        .collect();
+    Decomposition { layers, issues }
+}
+
+/// Code affiché par le VDP au point `p` d'après les plans V9938 décomposés
+/// (règle d'openMSX, voir la documentation du module). Un plan masqué dans
+/// l'éditeur (`visible` faux) garde sa place dans la ligne (il reste le plan
+/// de base des plans à CC = 1) mais n'a plus aucun pixel.
+fn v9938_shown(layers: &[LayerPixels], p: Point, visible: &impl Fn(usize) -> bool) -> Px {
+    let y = p.y.max(0) as usize;
+    let attr = |l: &LayerPixels| l.line_attrs.get(y).copied().unwrap_or(0);
+    let bit = |l: &LayerPixels| visible(l.rank) && l.frame.pixels.get(p).is_some_and(|v| v != 0);
+    let Some(first) = layers.iter().position(|l| attr(l) & V9938_CC == 0) else {
+        return 0;
+    };
+    for (i, l) in layers.iter().enumerate().skip(first) {
+        let code = Px::from(attr(l) & 15);
+        if code == 0 || !bit(l) {
+            continue;
+        }
+        let mut colour = code;
+        for next in layers[i + 1..]
+            .iter()
+            .take_while(|m| attr(m) & V9938_CC != 0)
+        {
+            if bit(next) {
+                colour |= Px::from(attr(next) & 15);
+            }
+        }
+        return colour;
+    }
+    0
+}
+
+/// Vrai si l'index `px` peut être peint dans un sprite de pile `stack` :
+/// index d'une couche de la pile (C64, TMS9918A) ; sur le V9938, tout code
+/// 1 à 15, sauf en OU à codes fixes où seuls les OU des codes des plans sont
+/// représentables (la décomposition attribue les pixels aux plans).
+pub fn paintable(rule: CompositionRule, stack: &LayerStack, px: Px) -> bool {
+    if rule.index_per_layer() {
+        return stack.layer_of(px).is_some();
+    }
+    if !(1..=15).contains(&px) {
+        return false;
+    }
+    match v9938_technique(stack) {
+        V9938Combine::OrCode(_) => {
+            let codes: Vec<u8> = stack
+                .layers
+                .iter()
+                .filter_map(|l| match l.kind {
+                    LayerKind::V9938Plane {
+                        combine: V9938Combine::OrCode(c),
+                        ..
+                    } => Some(c),
+                    _ => None,
+                })
+                .collect();
+            or_closure(&codes) & (1 << px) != 0
+        }
+        V9938Combine::Overlay | V9938Combine::OrFree => true,
+    }
+}
+
 /// Image affichée par le circuit, en **index de l'image composée** (0 =
 /// transparent), à la taille de `frame` (la frame décomposée) : les
 /// couches de `decomposition` sont empilées selon la priorité matérielle
@@ -510,20 +973,30 @@ fn decompose_c64(stack: &LayerStack, frame: &Frame) -> Decomposition {
 /// ([`LayerPixels::displayed`]). Seules les couches dont le rang satisfait
 /// `visible` sont affichées (visibilité des couches dans l'éditeur ; elle ne
 /// modifie jamais les données, et masquer une couche ne fait pas apparaître
-/// un plan TMS9918A au-delà du 4ᵉ).
+/// un plan TMS9918A au-delà du 4ᵉ). V9938 : la valeur est le code affiché,
+/// OU des plans compris (voir la documentation du module).
 pub fn hardware_indices(
     decomposition: &Decomposition,
     frame: &Frame,
     visible: impl Fn(usize) -> bool,
 ) -> Raster<Px> {
+    let v9938 = decomposition
+        .layers
+        .iter()
+        .any(|l| matches!(l.kind, LayerKind::V9938Plane { .. }));
     let shown = |p: Point| -> Px {
+        if v9938 {
+            return v9938_shown(&decomposition.layers, p, &visible);
+        }
         for lp in decomposition
             .layers
             .iter()
             .filter(|l| l.displayed && visible(l.rank))
         {
             match lp.kind {
-                LayerKind::C64Hires { .. } | LayerKind::TmsPlane { .. } => {
+                LayerKind::C64Hires { .. }
+                | LayerKind::TmsPlane { .. }
+                | LayerKind::V9938Plane { .. } => {
                     if lp.frame.pixels.get(p) == Some(1) {
                         return lp.kind.indices().first().copied().unwrap_or(0);
                     }
@@ -553,20 +1026,27 @@ pub struct LayerFrame {
     pub rank: usize,
     /// Nature de la couche.
     pub kind: LayerKind,
-    /// Mode simple de la couche (`c64/hw-hires`, `c64/hw-multicolor` ou
-    /// `msx1/hw-sprite`), dont l'encodeur existant sert tel quel.
+    /// Mode simple de la couche (`c64/hw-hires`, `c64/hw-multicolor`,
+    /// `msx1/hw-sprite` ou `msx2/hw-sprite-m2`), dont l'encodeur existant sert
+    /// tel quel.
     pub mode: &'static ModeProfile,
     /// Pixels dans le mode simple.
     pub frame: Frame,
     /// Palette de la couche dans le mode simple, avec les **codes
     /// effectifs** (couleurs propres comprises) : C64 haute résolution
     /// `[transparent, $D027+n]`, multicolore `[transparent, $D025, $D027+n,
-    /// $D026]` ; plan TMS9918A `[transparent, couleur d'attribut]`.
+    /// $D026]` ; plan TMS9918A `[transparent, couleur d'attribut]` ; plan
+    /// V9938 : les 16 entrées de la palette du VDP (les pixels sont des
+    /// codes de couleur).
     pub palette: Palette,
     /// Décalage de la couche par rapport à la position du sprite composé, en
-    /// pixels (toujours (0, 0) sur le C64 et le TMS9918A : couches
+    /// pixels (toujours (0, 0) sur le C64, le TMS9918A et le V9938 : couches
     /// superposées).
     pub offset: Point,
+    /// V9938 : octet de la table de couleurs des sprites de chaque ligne
+    /// (bit 6 CC, bits 3–0 code ; voir [`LayerPixels::line_attrs`]) ; vide
+    /// pour les autres techniques.
+    pub line_attrs: Vec<u8>,
 }
 
 /// Mode simple d'une couche (encodeur réutilisé) et identifiant de ce mode.
@@ -575,6 +1055,7 @@ fn simple_mode(kind: LayerKind) -> (&'static str, Option<&'static ModeProfile>) 
         LayerKind::C64Multicolor => (c64::MODES, "hw-multicolor"),
         LayerKind::C64Hires { .. } => (c64::MODES, "hw-hires"),
         LayerKind::TmsPlane { .. } => (msx1::MODES, "hw-sprite"),
+        LayerKind::V9938Plane { .. } => (msx2::MODES, "hw-sprite-m2"),
     };
     (id, modes.iter().find(|m| m.id == id))
 }
@@ -624,6 +1105,7 @@ pub fn decompose(
                 vec![code(0), code(LayerKind::C64_HIRES_BASE + Px::from(slot))]
             }
             LayerKind::TmsPlane { slot } => vec![code(0), code(Px::from(slot))],
+            LayerKind::V9938Plane { .. } => ctx.codes.clone(),
         };
         let (id, simple) = simple_mode(lp.kind);
         let Some(simple) = simple else {
@@ -642,6 +1124,7 @@ pub fn decompose(
             frame: lp.frame,
             palette: Palette::new(layer_label(lp.kind, ""), entries),
             offset: Point::new(0, 0),
+            line_attrs: lp.line_attrs,
         });
     }
     Ok(out)
@@ -653,7 +1136,9 @@ pub fn decompose(
 /// TMS9918A : une pile de plus de 4 plans reçoit en plus l'**avertissement**
 /// `compose.tms-per-line` (seuls les 4 premiers plans de la pile sont affichés ;
 /// les pixels des plans suivants sont des erreurs `compose.tms-line-limit` des
-/// frames).
+/// frames). V9938 : 8 plans au plus (8 sprites par ligne), rangs 1 à 8
+/// distincts, technique commune à tous les plans, 4 plans au plus en OU,
+/// codes fixes de 1 à 15.
 pub fn stack_diagnostics(
     rule: CompositionRule,
     stack: &LayerStack,
@@ -748,6 +1233,59 @@ pub fn stack_diagnostics(
                 ));
             }
         }
+        CompositionRule::V9938Planes { per_line, max_or } => {
+            if stack.len() > usize::from(per_line) {
+                push(
+                    tr!(
+                        "{} plans : le VDP n'affiche que {per_line} sprites par ligne et tous les plans de l'objet couvrent les mêmes lignes",
+                        stack.len()
+                    ),
+                    t("retirer des plans"),
+                );
+            }
+            let mut seen = Vec::new();
+            let technique = v9938_technique(stack);
+            let same = |a: V9938Combine, b: V9938Combine| {
+                std::mem::discriminant(&a) == std::mem::discriminant(&b)
+            };
+            for l in &stack.layers {
+                let LayerKind::V9938Plane { slot, combine } = l.kind else {
+                    continue;
+                };
+                if !(1..=per_line).contains(&slot) || seen.contains(&slot) {
+                    push(
+                        tr!("rang de plan {slot} hors de 1 à {per_line} ou en double"),
+                        t("recréer le plan dans le dialogue « Couches… »"),
+                    );
+                }
+                seen.push(slot);
+                if !same(combine, technique) {
+                    push(
+                        tr!(
+                            "plan {slot} : technique différente de celle du premier plan (superposition, OU à codes fixes et OU à codes libres ne se mélangent pas dans un objet)"
+                        ),
+                        t("choisir une seule technique dans le dialogue « Couches… »"),
+                    );
+                }
+                if let V9938Combine::OrCode(code) = combine
+                    && !(1..=15).contains(&code)
+                {
+                    push(
+                        tr!("plan {slot} : code couleur {code} hors de 1 à 15"),
+                        t("choisir un code de 1 à 15 (1, 2, 4 et 8 donnent les 15 couleurs)"),
+                    );
+                }
+            }
+            if technique.is_or() && stack.len() > usize::from(max_or) {
+                push(
+                    tr!(
+                        "{} plans combinés par OU : {max_or} au plus (codes de 4 bits ; 4 plans de codes 1, 2, 4 et 8 donnent déjà les 15 couleurs)",
+                        stack.len()
+                    ),
+                    t("retirer des plans"),
+                );
+            }
+        }
     }
     out
 }
@@ -766,7 +1304,10 @@ fn issue_diagnostics(issues: &[ComposeIssue], loc: Location) -> Vec<Diagnostic> 
             ComposeProblem::NoLayer { index } => i64::from(index),
             ComposeProblem::McPair { .. }
             | ComposeProblem::Hidden { .. }
-            | ComposeProblem::LineLimit { .. } => i64::from(issue.region.y),
+            | ComposeProblem::LineLimit { .. }
+            | ComposeProblem::LineColours { .. }
+            | ComposeProblem::OrCode { .. }
+            | ComposeProblem::OrLine { .. } => i64::from(issue.region.y),
         };
         groups
             .entry((issue.problem.code(), key))
@@ -815,6 +1356,30 @@ fn issue_diagnostics(issues: &[ComposeIssue], loc: Location) -> Vec<Diagnostic> 
                         rank + 1
                     ),
                     t("monter ce plan parmi les 4 premiers de la pile, repeindre ces pixels avec un des 4 premiers plans, ou réparer (pixels rendus transparents)"),
+                ),
+                ComposeProblem::LineColours { index, colours, planes } => (
+                    tr!(
+                        "ligne {} : {colours} couleurs pour {planes} plan(s) superposé(s) — un plan n'a qu'une couleur par ligne ; {count} pixel(s) non affichés, premier : pixel {} (code {index})",
+                        first.region.y,
+                        first.region.x
+                    ),
+                    t("ajouter un plan (8 au plus), réduire les couleurs de la ligne, passer à la combinaison OU, ou réparer (pixels des couleurs les moins employées rendus transparents)"),
+                ),
+                ComposeProblem::OrCode { index, shown } => (
+                    tr!(
+                        "ligne {} : {count} pixel(s) dont le code n'est pas un OU des codes des plans ; premier : pixel {} (code {index}, affiché {shown})",
+                        first.region.y,
+                        first.region.x
+                    ),
+                    t("choisir des codes de plans qui couvrent ce code (1, 2, 4 et 8 donnent les 15 couleurs), repeindre ces pixels, ou réparer (code affiché par le VDP)"),
+                ),
+                ComposeProblem::OrLine { index, shown, colours, planes } => (
+                    tr!(
+                        "ligne {} : aucun choix de {planes} code(s) de plans ne donne par OU les {colours} couleurs de la ligne ; {count} pixel(s) non représentés, premier : pixel {} (code {index}, affiché {shown})",
+                        first.region.y,
+                        first.region.x
+                    ),
+                    t("ajouter un plan (4 au plus en OU), réduire les couleurs de la ligne, ou réparer (code affiché par le VDP)"),
                 ),
             };
             diag(Severity::Error, first.problem.code(), message, Some(suggestion), loc)
@@ -923,8 +1488,8 @@ pub fn snap_pairs(
 ) -> usize {
     match rule {
         CompositionRule::C64MulticolorHires { .. } => {}
-        // Pas de pixels doubles sur le TMS9918A.
-        CompositionRule::PriorityOverlay { .. } => return 0,
+        // Pas de pixels doubles sur le TMS9918A ni sur le V9938.
+        CompositionRule::PriorityOverlay { .. } | CompositionRule::V9938Planes { .. } => return 0,
     }
     let Some(mc) = mc_rank(stack) else {
         return 0;
@@ -974,7 +1539,9 @@ pub fn snap_pairs(
 /// → index du pixel de gauche sur les deux pixels (pixel transparent :
 /// valeur multicolore de la paire) ; pixel masqué d'une couche placée
 /// derrière → valeur multicolore affichée ; index sans couche → transparent ;
-/// pixel d'un plan TMS9918A non affiché (5ᵉ plan ou suivant) → transparent.
+/// pixel d'un plan TMS9918A non affiché (5ᵉ plan ou suivant) → transparent ;
+/// V9938, pixel non représentable → code affiché par le VDP (0 pour une
+/// couleur écartée en superposition, OU des codes obtenus en combinaison OU).
 /// Les pixels des couches haute résolution placées devant ne changent pas.
 /// `None` si la frame n'a aucun problème.
 pub fn repair(rule: CompositionRule, stack: &LayerStack, frame: &Frame) -> Option<RepairOutcome> {
@@ -1008,6 +1575,18 @@ pub fn repair(rule: CompositionRule, stack: &LayerStack, frame: &Frame) -> Optio
     if beyond > 0 {
         actions.push(tr!(
             "{beyond} pixel(s) de plans non affichés (au-delà de 4 sprites par ligne) rendus transparents"
+        ));
+    }
+    let colours = count("compose.v9938-line-colours");
+    if colours > 0 {
+        actions.push(tr!(
+            "{colours} pixel(s) de couleurs en surnombre sur leur ligne rendus transparents"
+        ));
+    }
+    let or = count("compose.v9938-or-code") + count("compose.v9938-or-line");
+    if or > 0 {
+        actions.push(tr!(
+            "{or} pixel(s) remplacés par le code que le VDP affiche (OU des plans)"
         ));
     }
     let orphans = count("compose.no-layer");
@@ -1506,6 +2085,351 @@ mod tests {
         assert_eq!(hardware_indices(&d, &f, |_| true), f.pixels);
     }
 
+    const V9938: CompositionRule = CompositionRule::V9938Planes {
+        per_line: 8,
+        max_or: 4,
+    };
+
+    fn m2(slot: u8, combine: V9938Combine) -> LayerKind {
+        LayerKind::V9938Plane { slot, combine }
+    }
+
+    fn or_codes(codes: &[u8]) -> LayerStack {
+        LayerStack::new(
+            codes
+                .iter()
+                .enumerate()
+                .map(|(i, &c)| m2(i as u8 + 1, V9938Combine::OrCode(c))),
+        )
+    }
+
+    fn uniform(n: u8, combine: V9938Combine) -> LayerStack {
+        LayerStack::new((1..=n).map(|slot| m2(slot, combine)))
+    }
+
+    fn row(d: &Decomposition, layer: usize, y: i32, w: i32) -> Vec<Px> {
+        (0..w)
+            .map(|x| d.layers[layer].frame.pixels.get(Point::new(x, y)).unwrap())
+            .collect()
+    }
+
+    #[test]
+    fn or_combinations_are_exhaustive_and_ordered() {
+        let table = or_combinations();
+        let sizes: Vec<usize> = table.iter().map(Vec::len).collect();
+        assert_eq!(sizes, vec![1, 15, 105, 455, 1365]);
+        assert_eq!(table[2][0].0, vec![1, 2]);
+        assert_eq!(table[2][1].0, vec![1, 3]);
+        assert_eq!(table[4].last().unwrap().0, vec![12, 13, 14, 15]);
+        assert_eq!(or_closure(&[]), 1);
+        assert_eq!(or_closure(&[3, 12]), 1 | 1 << 3 | 1 << 12 | 1 << 15);
+    }
+
+    #[test]
+    fn v9938_or_1_2_4_8_represents_every_code() {
+        let stack = v9938_or_stack();
+        let f = tms_frame(&[&(0..16).collect::<Vec<Px>>()]);
+        let d = decompose_frame(V9938, &stack, &f);
+        assert!(d.issues.is_empty(), "{:?}", d.issues);
+        // Plan de code 2 : pixels dont le bit 1 est à 1, valeur = code.
+        assert_eq!(
+            row(&d, 1, 0, 16),
+            (0..16)
+                .map(|v| if v & 2 != 0 { 2 } else { 0 })
+                .collect::<Vec<_>>()
+        );
+        // CC : plan de base à 0, suivants à 1, codes fixes sur chaque ligne.
+        assert_eq!(d.layers[0].line_attrs[0], 1);
+        assert_eq!(d.layers[3].line_attrs[5], V9938_CC | 8);
+        assert_eq!(hardware_indices(&d, &f, |_| true), f.pixels);
+        for v in 1..16 {
+            assert!(paintable(V9938, &stack, v));
+        }
+        assert!(!paintable(V9938, &stack, 16));
+    }
+
+    #[test]
+    fn v9938_fixed_codes_report_codes_that_are_not_an_or() {
+        let stack = or_codes(&[1, 2]);
+        let f = tms_frame(&[&[1, 2, 3, 4, 5]]);
+        let d = decompose_frame(V9938, &stack, &f);
+        assert_eq!(codes(&d), vec!["compose.v9938-or-code"; 2]);
+        assert_eq!(
+            d.issues[0].problem,
+            ComposeProblem::OrCode { index: 4, shown: 0 }
+        );
+        assert_eq!(
+            d.issues[1].problem,
+            ComposeProblem::OrCode { index: 5, shown: 1 }
+        );
+        let shown = hardware_indices(&d, &f, |_| true);
+        assert_eq!(shown.get(Point::new(4, 0)), Some(1));
+        assert!(paintable(V9938, &stack, 3));
+        assert!(!paintable(V9938, &stack, 4));
+        let out = repair(V9938, &stack, &f).unwrap();
+        assert_eq!(out.changed, 2);
+        assert!(decompose_frame(V9938, &stack, &out.frame).issues.is_empty());
+    }
+
+    #[test]
+    fn v9938_overlay_gives_one_colour_per_plane_and_line() {
+        let stack = uniform(2, V9938Combine::Overlay);
+        // Ligne 0 : codes 9 et 3 → plan 0 = 3, plan 1 = 9 (codes croissants).
+        // Ligne 1 : trois couleurs pour deux plans, la moins employée (7,
+        // puis à égalité le plus grand code) est perdue.
+        let f = tms_frame(&[&[9, 3, 3, 9], &[5, 5, 6, 6, 7]]);
+        let d = decompose_frame(V9938, &stack, &f);
+        assert_eq!(row(&d, 0, 0, 4), vec![0, 3, 3, 0]);
+        assert_eq!(row(&d, 1, 0, 4), vec![9, 0, 0, 9]);
+        assert_eq!(d.layers[0].line_attrs[..2], [3, 5]);
+        assert_eq!(d.layers[1].line_attrs[..2], [9, 6]);
+        assert_eq!(codes(&d), vec!["compose.v9938-line-colours"]);
+        assert_eq!(
+            d.issues[0].problem,
+            ComposeProblem::LineColours {
+                index: 7,
+                colours: 3,
+                planes: 2
+            }
+        );
+        assert_eq!(d.issues[0].region, Rect::new(4, 1, 1, 1));
+        let shown = hardware_indices(&d, &f, |_| true);
+        assert_eq!(shown.get(Point::new(4, 1)), Some(0));
+        assert_eq!(shown.get(Point::new(0, 0)), Some(9));
+        // Superposition : CC à 0 partout ; masquer un plan n'en montre pas un
+        // autre à sa place (les pixels ne se recouvrent pas).
+        assert!(
+            d.layers
+                .iter()
+                .all(|l| l.line_attrs.iter().all(|a| a & V9938_CC == 0))
+        );
+        let hidden = hardware_indices(&d, &f, |r| r != 0);
+        assert_eq!(hidden.get(Point::new(1, 0)), Some(0));
+        assert_eq!(hidden.get(Point::new(0, 0)), Some(9));
+    }
+
+    #[test]
+    fn v9938_free_codes_are_searched_per_line() {
+        let stack = uniform(2, V9938Combine::OrFree);
+        let f = tms_frame(&[
+            &[5, 7, 2],   // codes 2 et 5 (OU : 7)
+            &[3, 12, 15], // codes 3 et 12
+            &[1, 2, 4],   // impossible avec deux codes
+            &[],          // ligne vide : codes 0
+            &[6],         // un seul code
+        ]);
+        let d = decompose_frame(V9938, &stack, &f);
+        let attrs = |r: usize| d.layers[r].line_attrs[..5].to_vec();
+        assert_eq!(attrs(0)[..2], [2, 3]);
+        assert_eq!(attrs(1)[..2], [V9938_CC | 5, V9938_CC | 12]);
+        assert_eq!(attrs(0)[3..], [0, 6]);
+        assert_eq!(attrs(1)[3..], [V9938_CC, V9938_CC]);
+        // Ligne 2 : au mieux, codes (1, 2) — deux pixels sur trois.
+        assert_eq!(attrs(0)[2], 1);
+        assert_eq!(codes(&d), vec!["compose.v9938-or-line"]);
+        assert_eq!(
+            d.issues[0].problem,
+            ComposeProblem::OrLine {
+                index: 4,
+                shown: 0,
+                colours: 3,
+                planes: 2
+            }
+        );
+        let shown = hardware_indices(&d, &f, |_| true);
+        for (x, y, v) in [(0, 0, 5), (1, 0, 7), (2, 0, 2), (2, 1, 15), (0, 4, 6)] {
+            assert_eq!(shown.get(Point::new(x, y)), Some(v), "({x}, {y})");
+        }
+        // Trois plans : la ligne 2 devient représentable.
+        let three = uniform(3, V9938Combine::OrFree);
+        assert!(decompose_frame(V9938, &three, &f).issues.is_empty());
+    }
+
+    #[test]
+    fn v9938_cc_planes_show_where_the_base_pattern_is_empty() {
+        // Plan de base (code 1) vide sur la ligne 0 : les plans à CC = 1
+        // restent affichés (règle d'openMSX : le plan de base couvre la ligne).
+        let stack = or_codes(&[1, 2, 4]);
+        let f = tms_frame(&[&[2, 6, 4], &[1, 3, 7]]);
+        let d = decompose_frame(V9938, &stack, &f);
+        assert!(d.issues.is_empty());
+        assert_eq!(row(&d, 0, 0, 3), vec![0, 0, 0]);
+        assert_eq!(hardware_indices(&d, &f, |_| true), f.pixels);
+        // Plan de base masqué dans l'éditeur : il garde sa place, les plans à
+        // CC = 1 restent affichés (sans son code).
+        let hidden = hardware_indices(&d, &f, |r| r != 0);
+        assert_eq!(hidden.get(Point::new(1, 1)), Some(2));
+        assert_eq!(hidden.get(Point::new(2, 1)), Some(6));
+        assert_eq!(hidden.get(Point::new(0, 1)), Some(0));
+    }
+
+    #[test]
+    fn v9938_leading_cc_planes_are_not_displayed() {
+        // Plans à CC = 1 sans plan à CC = 0 avant eux sur la ligne : non
+        // affichés (openMSX, `drawMode2`).
+        let lp = |rank: usize, code: u8, cc: bool| LayerPixels {
+            rank,
+            kind: m2(rank as u8 + 1, V9938Combine::OrFree),
+            frame: Frame::from_parts(
+                Raster::from_fn(Size::new(8, 1), |_| Px::from(code)).unwrap(),
+                None,
+            )
+            .unwrap(),
+            displayed: true,
+            line_attrs: vec![if cc { V9938_CC | code } else { code }],
+        };
+        let f = Frame::new(Size::new(8, 1), 0).unwrap();
+        let only_cc = Decomposition {
+            layers: vec![lp(0, 2, true), lp(1, 4, true)],
+            issues: Vec::new(),
+        };
+        assert_eq!(
+            hardware_indices(&only_cc, &f, |_| true).get(Point::new(0, 0)),
+            Some(0)
+        );
+        let base_after = Decomposition {
+            layers: vec![lp(0, 2, true), lp(1, 4, false), lp(2, 8, true)],
+            issues: Vec::new(),
+        };
+        // Le plan 0 (CC = 1, avant tout plan à CC = 0) est ignoré ; le plan 1
+        // s'affiche, combiné avec le plan 2.
+        assert_eq!(
+            hardware_indices(&base_after, &f, |_| true).get(Point::new(0, 0)),
+            Some(12)
+        );
+    }
+
+    #[test]
+    fn v9938_stack_rules() {
+        let loc = Location::default();
+        assert!(stack_diagnostics(V9938, &v9938_or_stack(), loc).is_empty());
+        assert!(stack_diagnostics(V9938, &uniform(8, V9938Combine::Overlay), loc).is_empty());
+        let errors = |s: &LayerStack| {
+            stack_diagnostics(V9938, s, loc)
+                .iter()
+                .filter(|d| d.code == "compose.stack" && d.severity == Severity::Error)
+                .count()
+        };
+        assert_eq!(errors(&uniform(9, V9938Combine::Overlay)), 2); // 9 plans, rang 9
+        assert_eq!(errors(&uniform(5, V9938Combine::OrFree)), 1); // 5 plans en OU
+        assert_eq!(errors(&or_codes(&[1, 0])), 1);
+        assert_eq!(errors(&or_codes(&[1, 16])), 1);
+        let mixed = LayerStack::new([m2(1, V9938Combine::OrCode(1)), m2(2, V9938Combine::OrFree)]);
+        assert_eq!(errors(&mixed), 1);
+        let dup = LayerStack::new([m2(1, V9938Combine::Overlay), m2(1, V9938Combine::Overlay)]);
+        assert_eq!(errors(&dup), 1);
+        assert!(errors(&LayerStack::new([plan(1)])) > 0);
+        assert!(
+            stack_diagnostics(TMS, &v9938_or_stack(), loc)
+                .iter()
+                .any(|d| d.code == "compose.stack")
+        );
+        // Aucune peinture par paires ; aucun pixel effacé par `set_layers`.
+        let mut s = Sprite::new("s", Size::new(16, 16), 0).unwrap();
+        s.animations[0].frames[0].pixels.set(Point::new(0, 0), 9);
+        assert_eq!(set_layers(V9938, &mut s, or_codes(&[1, 2])), 0);
+        assert!(s.layers.is_some());
+        assert_eq!(set_layers(V9938, &mut s, default_stack(V9938)), 0);
+        assert_eq!(s.layers, None);
+        assert_eq!(
+            s.animations[0].frames[0].pixels.get(Point::new(0, 0)),
+            Some(9)
+        );
+        let before = tms_frame(&[]);
+        let mut after = tms_frame(&[&[1]]);
+        assert_eq!(snap_pairs(V9938, &v9938_or_stack(), &before, &mut after), 0);
+    }
+
+    #[test]
+    fn v9938_decompose_builds_mode_2_planes_with_cc_bits() {
+        for machine in ["msx2", "msx2plus", "msx-turbo-r"] {
+            let (_, mode) = find_mode(machine, "hw-composite").unwrap();
+            let mut p = Project::new(
+                "t",
+                machine,
+                "hw-composite",
+                default_palette(mode),
+                Size::new(16, 16),
+                0,
+            )
+            .unwrap();
+            let s = &mut p.sheets[0].sprites[0];
+            s.layers = Some(or_codes(&[1, 2, 4]));
+            s.animations[0].frames[0].pixels.set(Point::new(3, 2), 7);
+            let sprite = p.sheets[0].sprites[0].clone();
+            let layers = decompose(
+                mode,
+                &p,
+                &sprite,
+                &sprite.animations[0].frames[0],
+                Location::default(),
+            )
+            .unwrap();
+            assert_eq!(layers.len(), 3);
+            assert!(layers.iter().all(|l| l.mode.id == "hw-sprite-m2"));
+            assert_eq!(layers[0].palette.entries.len(), 16);
+            assert_eq!(layers[2].line_attrs[2], V9938_CC | 4);
+            assert_eq!(layers[0].line_attrs[2], 1);
+            for (i, l) in layers.iter().enumerate() {
+                assert_eq!(l.frame.pixels.get(Point::new(3, 2)), Some(1 << i));
+            }
+            assert_eq!(channels(mode, &sprite), 3);
+            // Code 8 non représentable avec 1, 2, 4 : export refusé.
+            let mut bad = sprite.animations[0].frames[0].clone();
+            bad.pixels.set(Point::new(0, 0), 8);
+            assert!(decompose(mode, &p, &sprite, &bad, Location::default()).is_err());
+        }
+    }
+
+    /// Vecteur de la figure « OU des plans » du manuel utilisateur
+    /// (`docs/user-manual/figures/v9938-or.tex`) : trois plans de codes 1, 2
+    /// et 4, chaque pixel est le OU des plans qui l'ont.
+    #[test]
+    fn manual_figure_vector_v9938() {
+        let f = tms_frame(&[
+            &[0, 1, 3, 3, 3, 3, 1, 0],
+            &[1, 3, 7, 6, 6, 7, 3, 1],
+            &[2, 6, 4, 4, 4, 4, 6, 2],
+            &[0, 2, 6, 5, 5, 6, 2, 0],
+        ]);
+        let stack = or_codes(&[1, 2, 4]);
+        let d = decompose_frame(V9938, &stack, &f);
+        assert!(d.issues.is_empty());
+        let bits = |l: usize| -> Vec<Vec<u8>> {
+            (0..4)
+                .map(|y| row(&d, l, y, 8).iter().map(|&v| u8::from(v != 0)).collect())
+                .collect()
+        };
+        assert_eq!(
+            bits(0),
+            vec![
+                vec![0, 1, 1, 1, 1, 1, 1, 0],
+                vec![1, 1, 1, 0, 0, 1, 1, 1],
+                vec![0, 0, 0, 0, 0, 0, 0, 0],
+                vec![0, 0, 0, 1, 1, 0, 0, 0],
+            ]
+        );
+        assert_eq!(
+            bits(1),
+            vec![
+                vec![0, 0, 1, 1, 1, 1, 0, 0],
+                vec![0, 1, 1, 1, 1, 1, 1, 0],
+                vec![1, 1, 0, 0, 0, 0, 1, 1],
+                vec![0, 1, 1, 0, 0, 1, 1, 0],
+            ]
+        );
+        assert_eq!(
+            bits(2),
+            vec![
+                vec![0, 0, 0, 0, 0, 0, 0, 0],
+                vec![0, 0, 1, 1, 1, 1, 0, 0],
+                vec![0, 1, 1, 1, 1, 1, 1, 0],
+                vec![0, 0, 1, 1, 1, 1, 0, 0],
+            ]
+        );
+        assert_eq!(hardware_indices(&d, &f, |_| true), f.pixels);
+    }
+
     fn arb_stack() -> impl Strategy<Value = LayerStack> {
         // Couche multicolore présente ou non, à une position quelconque,
         // 0 à 3 couches haute résolution de rangs distincts.
@@ -1559,6 +2483,34 @@ mod tests {
             }
             let fixed = repair(TMS, &stack, &f).map_or(f, |r| r.frame);
             let d2 = decompose_frame(TMS, &stack, &fixed);
+            prop_assert!(d2.issues.is_empty(), "{:?}", d2.issues);
+            prop_assert_eq!(hardware_indices(&d2, &fixed, |_| true), fixed.pixels);
+        }
+
+        /// Même propriété pour les plans du V9938, dans les trois techniques
+        /// (1 à 4 plans en OU, 1 à 8 en superposition ; codes 0 à 15).
+        #[test]
+        fn v9938_hardware_image_equals_valid_composed_image(
+            technique in 0u8..3,
+            n in 1u8..=8,
+            fixed in prop::collection::vec(1u8..16, 4),
+            seed in prop::collection::vec(0u32..16, 16 * 16),
+        ) {
+            let stack = match technique {
+                0 => uniform(n, V9938Combine::Overlay),
+                1 => or_codes(&fixed[..usize::from(n.min(4))]),
+                _ => uniform(n.min(4), V9938Combine::OrFree),
+            };
+            let f = Frame::from_parts(
+                Raster::from_fn(Size::new(16, 16), |p| seed[(p.y * 16 + p.x) as usize]).unwrap(),
+                None,
+            ).unwrap();
+            let d = decompose_frame(V9938, &stack, &f);
+            if d.issues.is_empty() {
+                prop_assert_eq!(hardware_indices(&d, &f, |_| true), f.pixels.clone());
+            }
+            let fixed = repair(V9938, &stack, &f).map_or(f, |r| r.frame);
+            let d2 = decompose_frame(V9938, &stack, &fixed);
             prop_assert!(d2.issues.is_empty(), "{:?}", d2.issues);
             prop_assert_eq!(hardware_indices(&d2, &fixed, |_| true), fixed.pixels);
         }

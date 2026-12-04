@@ -68,11 +68,12 @@ impl ColorContext {
                     .map(|&c| physical.to_rgba(c).unwrap_or(INVALID_COLOR))
                     .collect();
                 // Mode composé : seuls les index des couches du sprite se
-                // peignent (un index sans couche ne serait pas affiché).
+                // peignent (un index sans couche ne serait pas affiché) ; sur
+                // le V9938, les codes que les plans peuvent afficher.
                 let stack = mode
                     .composition
                     .zip(sprite)
-                    .map(|(rule, s)| crate::compose::effective_stack(rule, s).into_owned());
+                    .map(|(rule, s)| (rule, crate::compose::effective_stack(rule, s).into_owned()));
                 let paintable = (0..codes.len() as Px)
                     .filter(|&i| match rule {
                         PaletteRule::Roles(roles) => {
@@ -80,7 +81,11 @@ impl ColorContext {
                         }
                         _ => true,
                     })
-                    .filter(|&i| stack.as_ref().is_none_or(|s| s.layer_of(i).is_some()))
+                    .filter(|&i| {
+                        stack
+                            .as_ref()
+                            .is_none_or(|(rule, s)| crate::compose::paintable(*rule, s, i))
+                    })
                     .collect();
                 Self {
                     mode,

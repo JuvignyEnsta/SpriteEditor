@@ -973,6 +973,69 @@ section~\ref{sec:compose-tms}) :
     \code{msx1-composite} elle-même (section~\ref{sec:verif-msx1-composite}).
 \end{description}
 
+Ajoutés avec les plans superposés ou combinés par OU du V9938 (MSX2, MSX2+
+et turbo~R, ADR-057, section~\ref{sec:compose-v9938}) :
+
+\begin{description}[style=nextline]
+  \item[\fichier{sprite-core/src/layers.rs}]
+    \code{v9938\_planes\_own\_no\_index\_and\_serialize\_their\_technique}
+    (aucun index possédé ; formes JSON \code{\{"V9938Plane":\{"slot":1,"combine":\{"OrCode":1\}\}\}}
+    et \code{"OrFree"}).
+  \item[\fichier{sprite-hardware/src/compose.rs}]
+    \code{or\_combinations\_are\_exhaustive\_and\_ordered} (1\,941
+    combinaisons, ordre lexicographique, ensembles de OU),
+    \code{v9938\_or\_1\_2\_4\_8\_represents\_every\_code} (positif : les 15
+    codes sur une ligne),
+    \code{v9938\_fixed\_codes\_report\_codes\_that\_are\_not\_an\_or}
+    (négatif : \code{compose.v9938-or-code}, code affiché, réparation),
+    \code{v9938\_overlay\_gives\_one\_colour\_per\_plane\_and\_line} (positif
+    et négatif : couleurs en surnombre, \code{compose.v9938-line-colours}),
+    \code{v9938\_free\_codes\_are\_searched\_per\_line} (choix déterministe
+    par ligne ; ligne insoluble, \code{compose.v9938-or-line}),
+    \code{v9938\_cc\_planes\_show\_where\_the\_base\_pattern\_is\_empty},
+    \code{v9938\_leading\_cc\_planes\_are\_not\_displayed} (règle
+    d'openMSX), \code{v9938\_stack\_rules} (9 plans, 5 en OU, rang 0 ou en
+    double, techniques mélangées, code 0 ou 16 refusés),
+    \code{v9938\_decompose\_builds\_mode\_2\_planes\_with\_cc\_bits} (frames
+    de \code{hw-sprite-m2}, octets de couleur avec \hex{0x40}),
+    \code{manual\_figure\_vector\_v9938} (figure \fichier{v9938-or.tex} du
+    manuel utilisateur), proptest
+    \code{v9938\_hardware\_image\_equals\_valid\_composed\_image} (trois
+    techniques ; réparation toujours valide).
+  \item[\fichier{sprite-hardware/src/scene.rs}]
+    \code{v9938\_composite\_planes\_count\_per\_line\_cc\_included} (MSX2,
+    MSX2+, turbo~R : 4 + 4 + 1 plans sur des lignes communes, 9 sprites,
+    région de \code{scene.per-line}).
+  \item[\fichier{sprite-hardware/src/convert.rs}]
+    \code{v9938\_sprite\_to\_composite\_is\_lossless\_and\_back},
+    \code{generic\_conversion\_to\_v9938\_composite\_uses\_or\_planes\_when\_needed}.
+  \item[\fichier{sprite-render/src/lib.rs}]
+    \code{v9938\_hidden\_plane\_removes\_its\_bit\_from\_the\_or} (plan de
+    base masqué : les plans à CC~=~1 restent affichés ; données intactes).
+  \item[\fichier{sprite-formats/src/project\_file.rs}]
+    \code{version\_4\_keeps\_v9938\_planes}.
+  \item[\fichier{sprite-formats/src/export.rs}]
+    \code{msx2\_composite\_sprites\_reference\_vector} (motifs et
+    \code{.col} octet par octet, manifeste, statuts par machine),
+    \code{msx2\_composite\_sprites\_refuse\_unrepresentable\_codes},
+    \code{msx2\_composite\_rom\_places\_planes\_and\_copies\_cc\_colours},
+    \code{msx2\_scene\_colour\_table\_sets\_cc} (scène sans OU : pas de
+    fichier ; placement combiné et objet composé : \hex{0x40}),
+    \code{msx\_basic\_v9938\_composite\_single\_plane\_only}.
+  \item[\fichier{sprite-app/src/layers\_ui.rs}]
+    \code{v9938\_dialog\_defaults\_to\_or\_1\_2\_4\_8\_and\_switches\_technique},
+    \code{v9938\_palette\_groups\_follow\_the\_technique},
+    \code{v9938\_composite\_creation\_panel\_and\_strict\_codes} (mode
+    strict : code 4 refusé avec les codes 1 et 2, code 3 accepté ; rendu
+    sans fenêtre du panneau, du tableau des codes et du dialogue ;
+    conversion en superposition sans effacement) ;
+    \code{tms\_dialog\_adds\_planes\_and\_warns\_beyond\_four} vérifie
+    aussi le coût (\enquote{4 sprite(s) sur 32}).
+  \item[\fichier{sprite-verify/src/msx2\_composite.rs}]
+    \code{test\_projects\_are\_compliant} ; la cible \code{msx2-composite}
+    elle-même (section~\ref{sec:verif-msx2-composite}).
+\end{description}
+
 L'interface n'a pas été vue à l'écran : les tests vérifient qu'elle
 s'affiche et agit sans erreur, pas sa mise en page.
 
@@ -1868,6 +1931,39 @@ priorité suit le rang et non le numéro de plan.
 Il n'existe pas de cible TI-99/4A : aucune ROM du TI-99/4A n'est disponible
 et \crate{sprite-verify} n'a pas d'infrastructure TI (MAME \code{ti99\_4a}) ;
 le processeur vidéo, identique, est vérifié à travers le MSX1.
+
+\subsection{Sprites composés du MSX2 dans msxec et openMSX (ADR-057)}
+\label{sec:verif-msx2-composite}
+
+\fichier{msx2\_composite.rs} (cible \code{msx2-composite}, 4~décembre 2026)
+vérifie \code{msx2-rom} et \code{msx2-sprites} en mode \code{hw-composite},
+avec l'infrastructure de la cible \code{msx2} (\fichier{msxemu.rs},
+\code{msx::msx2::shots}) et une palette de test de 16 couleurs bien
+séparées.
+\begin{enumerate}
+  \item \textbf{Cartouche d'exemple} : la cartouche \code{msx2-rom} exportée
+    affiche trois objets 16×16 : A (quatre plans en OU de codes 1, 2, 4, 8),
+    B (OU à codes libres, 3 plans) et C (superposition, 3 plans). La capture
+    est comparée à l'image composée \emph{éditée} : 0~pixel différent dans
+    msxec \code{-m1}, openMSX C-BIOS MSX2 et C-BIOS MSX2+ (le turbo~R est
+    essayé si ses ROM système sont présentes ; elles ne l'étaient pas). Les
+    pixels de code~1 ont la couleur du fond de la cartouche et ne sont donc
+    pas discriminés ; les autres codes le sont.
+  \item \textbf{8 sprites par ligne et plan de base vide} : motifs et
+    couleurs de \code{msx2-sprites}, table d'attributs écrite par une
+    cartouche dédiée ; P (OU 1, 2, 4, 8, plan de base sans pixel sur ses
+    4 premières lignes) en (40, 100), Q (OU 1, 2, 4, 8) en (80, 108), sprite
+    simple E en (120, 112) : 9 sprites sur les lignes 112 à 115, dont 6 à
+    CC~=~1. Modèle retenu (plans à CC~=~1 comptés dans les 8 ; affichés
+    au-dessus d'un plan de base au motif vide) : 0~pixel différent dans les
+    deux émulateurs ; \enquote{CC hors des 8} : 42 pixels d'écart ;
+    \enquote{recouvrement seulement} : 237. La validation de la scène
+    équivalente signale \code{scene.per-line} sur $y = 112$, hauteur~4.
+\end{enumerate}
+La cible \code{msx2-or} utilise désormais la table \fichier{-scene1.col}
+exportée (bit CC posé par l'export) et la compare à la table construite à la
+main (0~écart dans openMSX ; msxec : écart attendu sur les lignes sans
+sprite à CC~=~0, ADR-018).
 
 \subsection{Programmes SuperBASIC du Sinclair QL dans sQLux (hors cahier)}
 \label{sec:verif-ql-basic}

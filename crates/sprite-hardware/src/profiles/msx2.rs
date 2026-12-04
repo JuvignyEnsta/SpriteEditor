@@ -12,8 +12,31 @@
 //! - palette de 16 entrées choisies parmi 512 couleurs (3 bits par
 //!   composante). Code matériel : `r << 6 | g << 3 | b` (0–7 chacun).
 //!
-//! Non géré pour l'instant : combinaison de couleurs par OU entre sprites
-//! (bit CC), décalage EC.
+//! Combinaison des couleurs par OU (bit CC, MSX2 Technical Handbook, ch. 4,
+//! § 5.3.2, figure 4.68) : gérée dans les scènes (case « OU » des
+//! placements, ADR-018) et dans le mode composé `hw-composite` (ADR-057).
+//! Non géré : décalage EC (32 pixels à gauche), bit IC (collisions).
+//!
+//! ## Mode composé (`hw-composite`, ADR-057)
+//!
+//! Un objet est formé de plusieurs plans du mode 2 à la **même position**
+//! ([`HW_COMPOSITE_M2`]) ; l'image est dessinée en codes de couleur (0
+//! transparent, 1 à 15) et la décomposition ([`crate::compose`]) donne, pour
+//! chaque plan, son motif et sa table de couleurs (code et bit CC par ligne).
+//! Deux techniques, au choix pour chaque sprite :
+//!
+//! - **superposition** (CC = 0) : N plans donnent N couleurs par ligne, le
+//!   plus petit numéro devant ;
+//! - **OU** (CC = 1 sur les plans qui suivent le plan de base) : là où les
+//!   plans se recouvrent, le VDP affiche le OU de leurs codes ; avec des
+//!   codes 1, 2, 4 et 8, 4 plans donnent les 15 couleurs sur chaque ligne.
+//!   Les codes sont fixes pour tout le sprite ou choisis ligne par ligne.
+//!
+//! Chaque plan est un sprite : N plans comptent N sprites sur chaque ligne de
+//! l'objet (8 au plus par ligne, plans à CC = 1 compris). Un sprite sans
+//! couches (`layers` absent) est un plan unique superposé : la conversion
+//! depuis `hw-sprite-m2` est sans perte. Le MSX2+ et le turbo R (V9958)
+//! reprennent ce mode tel quel.
 //!
 //! Modes bitmap (référence `v9938-bitmap`) : page 0 de la VRAM, lignes
 //! consécutives, adresse d'un octet `y × octets_par_ligne + x / pixels_par_octet`
@@ -144,7 +167,9 @@ pub const HW_SPRITE_M2: ModeProfile = ModeProfile {
         max_per_line: Some(8),
         uniform_size: true,
         or_combine: true,
-        notes: ts!("Taille et agrandissement communs. Combinaison OU (CC) non gérée."),
+        notes: ts!(
+            "Taille et agrandissement communs. Combinaison OU (bit CC) : dans les scènes (case « OU ») et dans le mode composé hw-composite."
+        ),
     }),
     default_palette: DEFAULT_PALETTE,
     support: SupportLevel::NativeExport,
@@ -155,8 +180,40 @@ pub const HW_SPRITE_M2: ModeProfile = ModeProfile {
     composition: None,
 };
 
-/// Modes du MSX2 : sprites matériels, puis modes bitmap logiciels.
-pub const MODES: &[ModeProfile] = &[HW_SPRITE_M2, SCREEN5, SCREEN6, SCREEN7, SCREEN8];
+/// Plans au plus d'un objet composé du mode 2 : 8, le nombre de sprites que le
+/// V9938 affiche sur une ligne (MSX2 Technical Handbook, ch. 4, § 5.3.1).
+pub const PER_LINE: u8 = 8;
+
+/// Plans au plus d'un groupe OU : 4 (codes de couleur de 4 bits).
+pub const MAX_OR_PLANES: u8 = 4;
+
+/// Sprites matériels **composés** du mode 2 (ADR-057) : plans superposés ou
+/// combinés par OU (bit CC), voir le commentaire du module et
+/// [`crate::compose`]. Repris tel quel par le MSX2+ et le turbo R.
+pub const HW_COMPOSITE_M2: ModeProfile = ModeProfile {
+    id: "hw-composite",
+    name: ts!("Sprites matériels composés mode 2 (plans superposés ou combinés par OU)"),
+    constraints: &[],
+    notes: ts!(
+        "Image en codes de couleur (0 transparent, 1–15), répartie entre les plans ligne par ligne. Superposition : N plans = N couleurs par ligne, le plus petit numéro devant. OU (bit CC) : là où les plans se recouvrent, le VDP affiche le OU de leurs codes (codes 1, 2, 4, 8 : 15 couleurs avec 4 plans). Même position, même taille ; un objet de N plans occupe N des 8 sprites de chacune de ses lignes."
+    ),
+    composition: Some(CompositionRule::V9938Planes {
+        per_line: PER_LINE,
+        max_or: MAX_OR_PLANES,
+    }),
+    ..HW_SPRITE_M2
+};
+
+/// Modes du MSX2 : sprites matériels (simples, puis composés), puis modes
+/// bitmap logiciels.
+pub const MODES: &[ModeProfile] = &[
+    HW_SPRITE_M2,
+    HW_COMPOSITE_M2,
+    SCREEN5,
+    SCREEN6,
+    SCREEN7,
+    SCREEN8,
+];
 
 /// SCREEN 5 (Graphic 4), repris par le MSX2+ et le MSX turbo R.
 pub const SCREEN5: ModeProfile = bitmap_mode(

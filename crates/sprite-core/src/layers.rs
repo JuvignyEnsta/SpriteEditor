@@ -17,8 +17,16 @@
 //! index.
 //!
 //! Techniques couvertes : Commodore 64 (couche multicolore et couches haute
-//! résolution, ADR-055) et TMS9918A du MSX1 et du TI-99/4A (plans
-//! monochromes superposés, ADR-056).
+//! résolution, ADR-055), TMS9918A du MSX1 et du TI-99/4A (plans
+//! monochromes superposés, ADR-056) et V9938/V9958 des MSX2, MSX2+ et turbo R
+//! (plans du mode 2 superposés ou combinés par OU grâce au bit CC, ADR-057).
+//!
+//! Le V9938 fait exception à « un index = une couche » : la couleur d'un plan
+//! est choisie **par ligne** (table de couleurs du mode 2) et la combinaison OU
+//! fabrique une couleur à partir de plusieurs plans. L'image composée y est
+//! donc dessinée directement en **codes de couleur** (0 à 15, la palette du
+//! VDP) et c'est la décomposition qui répartit les pixels entre les plans
+//! ([`LayerKind::V9938Plane`], [`V9938Combine`]).
 //!
 //! La visibilité d'une couche dans l'éditeur n'est **pas** stockée ici : c'est
 //! un réglage d'affichage de l'application, qui ne modifie jamais les
@@ -31,7 +39,7 @@ use sprite_i18n::tr;
 
 /// Nombre maximal de couches d'une pile (borne de sûreté, indépendante de la
 /// machine) : 32, le nombre de plans de sprites du TMS9918A (MSX1,
-/// TI-99/4A) ; le C64 en admet 8 au plus.
+/// TI-99/4A) ; le C64 et le V9938 (MSX2) en admettent 8 au plus.
 pub const MAX_LAYERS: usize = 32;
 
 /// Nature d'une couche, propre à une technique de composition.
@@ -62,6 +70,50 @@ pub enum LayerKind {
         /// jamais le sens des pixels.
         slot: u8,
     },
+    /// V9938/V9958 (MSX2, MSX2+, turbo R), sprite mode 2 : plan de rang
+    /// `slot` (1 à 8). Sa couleur est donnée **ligne par ligne** par la table
+    /// de couleurs des sprites (16 octets par plan : bit 7 EC, bit 6 CC,
+    /// bit 5 IC, bits 3–0 code couleur). Le plan ne possède **aucun** index :
+    /// l'image composée est en codes de couleur (0 à 15) et la décomposition
+    /// (crate `sprite-hardware`, `compose`) attribue chaque pixel aux plans
+    /// selon la technique `combine`, commune à tous les plans de la pile.
+    V9938Plane {
+        /// Rang du plan (1 à 8) : identité et libellé seulement ; la priorité
+        /// est donnée par la position dans la pile.
+        slot: u8,
+        /// Technique de combinaison du plan.
+        combine: V9938Combine,
+    },
+}
+
+/// Technique de combinaison d'un plan du V9938 (sprite mode 2), commune à
+/// tous les plans d'un sprite composé.
+///
+/// Référence : MSX2 Technical Handbook, ch. 4, § 5.3.2 (*Sprite colour
+/// table*, bit CC, figure 4.68) ; ADR-057.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum V9938Combine {
+    /// Superposition : bit CC à 0 sur toutes les lignes ; chaque pixel vient
+    /// d'un seul plan, le plan de devant (plus petit numéro) est prioritaire.
+    /// La couleur de chaque plan est choisie ligne par ligne par la
+    /// décomposition (N plans : N couleurs au plus par ligne).
+    Overlay,
+    /// Combinaison OU à **code fixe** : le plan a le code couleur donné (1 à
+    /// 15) sur toutes ses lignes. Le premier plan de la pile a CC = 0 (plan
+    /// de base), les suivants CC = 1 : là où ils se recouvrent, le VDP
+    /// affiche le OU de leurs codes. Codes 1, 2, 4 et 8 : les 15 couleurs.
+    OrCode(u8),
+    /// Combinaison OU à **codes libres par ligne** : la décomposition choisit,
+    /// pour chaque ligne, les codes des plans dont les OU donnent les
+    /// couleurs de la ligne. CC comme pour [`V9938Combine::OrCode`].
+    OrFree,
+}
+
+impl V9938Combine {
+    /// Vrai pour les deux techniques à combinaison OU (bit CC).
+    pub fn is_or(self) -> bool {
+        !matches!(self, V9938Combine::Overlay)
+    }
 }
 
 impl LayerKind {
@@ -76,21 +128,29 @@ impl LayerKind {
     /// assert_eq!(LayerKind::C64Multicolor.indices(), vec![1, 2, 3]);
     /// assert_eq!(LayerKind::C64Hires { slot: 2 }.indices(), vec![5]);
     /// assert_eq!(LayerKind::TmsPlane { slot: 3 }.indices(), vec![3]);
+    /// // Plan du V9938 : aucun index propre (image en codes de couleur).
+    /// use sprite_core::layers::V9938Combine;
+    /// assert!(LayerKind::V9938Plane { slot: 1, combine: V9938Combine::Overlay }
+    ///     .indices()
+    ///     .is_empty());
     /// ```
     pub fn indices(self) -> Vec<Px> {
         match self {
             LayerKind::C64Multicolor => vec![1, 2, 3],
             LayerKind::C64Hires { slot } => vec![Self::C64_HIRES_BASE + Px::from(slot)],
             LayerKind::TmsPlane { slot } => vec![Px::from(slot)],
+            LayerKind::V9938Plane { .. } => Vec::new(),
         }
     }
 
-    /// Vrai si l'index `px` appartient à la couche.
+    /// Vrai si l'index `px` appartient à la couche (toujours faux pour un
+    /// plan du V9938, voir [`LayerKind::V9938Plane`]).
     pub fn owns(self, px: Px) -> bool {
         match self {
             LayerKind::C64Multicolor => (1..=3).contains(&px),
             LayerKind::C64Hires { slot } => px == Self::C64_HIRES_BASE + Px::from(slot),
             LayerKind::TmsPlane { slot } => px == Px::from(slot),
+            LayerKind::V9938Plane { .. } => false,
         }
     }
 }
@@ -244,6 +304,36 @@ mod tests {
         let json = serde_json::to_string(&s).unwrap();
         assert!(json.contains(r#"{"TmsPlane":{"slot":3}}"#), "{json}");
         assert_eq!(serde_json::from_str::<LayerStack>(&json).unwrap(), s);
+    }
+
+    #[test]
+    fn v9938_planes_own_no_index_and_serialize_their_technique() {
+        let s = LayerStack::new([
+            LayerKind::V9938Plane {
+                slot: 1,
+                combine: V9938Combine::OrCode(1),
+            },
+            LayerKind::V9938Plane {
+                slot: 2,
+                combine: V9938Combine::OrCode(2),
+            },
+        ]);
+        assert!(s.check().is_ok());
+        assert_eq!(s.layer_of(1), None);
+        assert!(V9938Combine::OrFree.is_or());
+        assert!(!V9938Combine::Overlay.is_or());
+        let json = serde_json::to_string(&s).unwrap();
+        assert!(
+            json.contains(r#"{"V9938Plane":{"slot":1,"combine":{"OrCode":1}}}"#),
+            "{json}"
+        );
+        assert_eq!(serde_json::from_str::<LayerStack>(&json).unwrap(), s);
+        let free = LayerStack::new([LayerKind::V9938Plane {
+            slot: 1,
+            combine: V9938Combine::OrFree,
+        }]);
+        let json = serde_json::to_string(&free).unwrap();
+        assert!(json.contains(r#""combine":"OrFree""#), "{json}");
     }
 
     #[test]

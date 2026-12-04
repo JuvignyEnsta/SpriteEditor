@@ -194,7 +194,12 @@ pub mod msx2 {
     /// openMSX C-BIOS MSX2 ; `msx2plus` : openMSX C-BIOS MSX2+ ;
     /// `msx-turbo-r` : openMSX Panasonic FS-A1GT ou FS-A1ST, ROM système
     /// requises) et renvoie les captures. `tag` distingue les fichiers.
-    fn shots(dir: &Path, rom: &str, machine: &str, tag: &str) -> Result<Vec<Shot>, String> {
+    pub(crate) fn shots(
+        dir: &Path,
+        rom: &str,
+        machine: &str,
+        tag: &str,
+    ) -> Result<Vec<Shot>, String> {
         match machine {
             "msx2" => MsxEmu::available()
                 .into_iter()
@@ -471,13 +476,20 @@ pub mod msx2 {
                 .ok_or(format!("pas de {ext}"))
         };
         let (pat, col, pal) = (get(".pat")?, get(".col")?, get(".pal")?);
-        let mut planes = Vec::new();
+        // Table de couleurs de la scène exportée (ADR-057) : bit CC posé par
+        // l'export sur le placement combiné ; contrôlée ici contre la table
+        // des sprites.
+        let planes = get("-scene1.col")?;
+        let mut want = Vec::new();
         for &(_, s, combine) in &placed {
-            planes.extend(
+            want.extend(
                 col[s * 16..s * 16 + 16]
                     .iter()
                     .map(|c| if combine { c | 0x40 } else { *c }),
             );
+        }
+        if planes != want {
+            return Err("table de couleurs de la scène exportée inattendue".into());
         }
         for (n, b) in [("s.pat", &pat), ("s-plans.col", &planes), ("s.pal", &pal)] {
             std::fs::write(dir.join(n), b).map_err(|e| e.to_string())?;
@@ -545,7 +557,7 @@ pub mod msx2 {
                 .any(|&((_, py), _, combine)| !combine && y >= py as u32 && y < py as u32 + 16)
         };
         let mut details = vec![
-            "combinaison OU (bit CC) : sprite 1 combiné avec le sprite 0 (5 OU 10 = 15)".to_owned(),
+            "combinaison OU (bit CC) : sprite 1 combiné avec le sprite 0 (5 OU 10 = 15) ; table de couleurs de la scène exportée par msx2-sprites (bit CC posé)".to_owned(),
         ];
         let mut ok = true;
         for shot in shots(&dir, "verif.rom", machine, name)? {

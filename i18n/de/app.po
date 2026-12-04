@@ -1506,3 +1506,60 @@ msgstr "nie angezeigt"
 
 msgid "Montre ce que le VDP TMS9918A affichera (4 sprites par ligne) ; un pixel surligné en magenta ne peut pas être représenté (voir les diagnostics)."
 msgstr "Zeigt, was der VDP TMS9918A anzeigen wird (4 Sprites pro Zeile); ein magenta hervorgehobenes Pixel ist nicht darstellbar (siehe Diagnosen)."
+
+msgid "Codes affichables ({}) : {}"
+msgstr "Darstellbare Codes ({}): {}"
+
+msgid "{lost} pixel(s) ne seront pas représentables avec ces plans : la validation les signalera (réparation assistée possible)."
+msgstr "{lost} Pixel sind mit diesen Ebenen nicht darstellbar: die Prüfung meldet sie (unterstützte Reparatur möglich)."
+
+msgid "n+{}"
+msgstr "n+{}"
+
+msgid "Le plan du haut est devant : il reçoit le plus petit numéro de sprite. L'image est dessinée en codes de couleur (0 à 15) ; la décomposition répartit les pixels entre les plans ligne par ligne. Superposition : un plan = une couleur par ligne. OU : le premier plan a le bit CC à 0, les suivants à 1, et là où ils se recouvrent le VDP affiche le OU de leurs codes."
+msgstr "Die oberste Ebene liegt vorn: sie erhält die kleinste Sprite-Nummer. Das Bild wird in Farbcodes (0 bis 15) gezeichnet; die Zerlegung verteilt die Pixel Zeile für Zeile auf die Ebenen. Überlagerung: eine Ebene = eine Farbe pro Zeile. ODER: die erste Ebene hat das CC-Bit auf 0, die folgenden auf 1, und wo sie sich überdecken, zeigt der VDP das ODER ihrer Codes."
+
+msgid "Technique :"
+msgstr "Technik:"
+
+msgid "Superposition"
+msgstr "Überlagerung"
+
+msgid "CC = 0 : chaque pixel vient d'un seul plan ; N plans = N couleurs par ligne"
+msgstr "CC = 0: jedes Pixel stammt aus einer einzigen Ebene; N Ebenen = N Farben pro Zeile"
+
+msgid "OU, codes fixes"
+msgstr "ODER, feste Codes"
+
+msgid "Chaque plan a un code sur toutes ses lignes ; codes 1, 2, 4 et 8 : les 15 couleurs avec 4 plans"
+msgstr "Jede Ebene hat auf allen Zeilen einen Code; Codes 1, 2, 4 und 8: alle 15 Farben mit 4 Ebenen"
+
+msgid "OU, codes libres par ligne"
+msgstr "ODER, freie Codes pro Zeile"
+
+msgid "Les codes des plans sont cherchés ligne par ligne pour couvrir les couleurs de la ligne"
+msgstr "Die Codes der Ebenen werden Zeile für Zeile gesucht, um die Farben der Zeile abzudecken"
+
+msgid "code "
+msgstr "Code "
+
+msgid "Code couleur du plan sur toutes ses lignes (1 à 15)"
+msgstr "Farbcode der Ebene auf allen ihren Zeilen (1 bis 15)"
+
+msgid "Codes de couleur (plans attribués ligne par ligne)"
+msgstr "Farbcodes (Ebenen Zeile für Zeile zugeteilt)"
+
+msgid "OU de plusieurs plans"
+msgstr "ODER mehrerer Ebenen"
+
+msgid "Non représentables (pas un OU des codes des plans)"
+msgstr "Nicht darstellbar (kein ODER der Ebenencodes)"
+
+msgid "Montre ce que le VDP V9938 affichera (priorité et OU des plans à CC = 1) ; un pixel surligné en magenta ne peut pas être représenté (voir les diagnostics)."
+msgstr "Zeigt, was der VDP V9938 anzeigen wird (Priorität und ODER der Ebenen mit CC = 1); ein magenta hervorgehobenes Pixel ist nicht darstellbar (siehe Diagnose)."
+
+msgid "Codes par ligne (frame courante)"
+msgstr "Codes pro Zeile (aktueller Frame)"
+
+msgid "Octet de la table de couleurs de chaque plan : code (bits 3–0), « + » quand le bit CC (6) est posé."
+msgstr "Byte der Farbtabelle jeder Ebene: Code (Bits 3–0), „+“, wenn das CC-Bit (6) gesetzt ist."

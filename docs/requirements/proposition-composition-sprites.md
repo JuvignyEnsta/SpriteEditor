@@ -4,8 +4,10 @@
 > **Tranche 1 (C64) implémentée** le 2026-12-04 : mode `c64/hw-composite`,
 > ADR-055, exigence F39 de `traceability.md`. **Tranche 3 (MSX1 et
 > TI-99/4A) implémentée** le 2026-12-04 : mode `msx1/hw-composite` (partagé
-> par `ti99`), ADR-056, exigence F40. La tranche 2 est écartée (§ 8) ; les
-> tranches 4 à 7 ne sont pas implémentées. Les points marqués « non vérifié » seront confirmés par
+> par `ti99`), ADR-056, exigence F40. **Tranche 4 (MSX2, MSX2+ et turbo R)
+> implémentée** le 2026-12-04 : mode `hw-composite` de `msx2` et `msx2plus`
+> (partagé par le turbo R), ADR-057, exigence F41. La tranche 2 est écartée
+> (§ 8) ; les tranches 5 à 7 ne sont pas implémentées. Les points marqués « non vérifié » seront confirmés par
 > une documentation ou un émulateur avant d'être codés, comme l'exige
 > `CLAUDE.md`.
 
@@ -36,7 +38,8 @@ avec plusieurs sprites (si la machine cible le permet en hardware) »).
 | Vérification en émulateur | `crates/sprite-verify` (VICE, FS-UAE, msxec, openMSX, CSpect, cpcec, RP6502-EMU…) | exécute le programme exporté, capture l'écran et le compare au modèle | — |
 
 Incohérences de documentation relevées en passant (à corriger avec la
-tranche MSX2) :
+tranche MSX2 ; **corrigées** le 2026-12-04 avec la tranche 4 ; depuis,
+`msx2-sprites` pose aussi le bit CC dans la table de couleurs des scènes) :
 
 - le commentaire de module de `profiles/msx2.rs` et la note de
   `HW_SPRITE_M2.limits` disent encore « Combinaison OU (CC) non gérée »,
@@ -206,6 +209,15 @@ TI VDP Programmer's Guide (déjà cité dans `[tms9918]`).
   documentation. (c) Comportement sur une ligne où le plan de base est
   présent mais son motif vide : l'éditeur suit openMSX (ADR-018), avec un
   écart connu de msxec.
+- **Vérifié lors de la tranche 4 (2026-12-04).** `sprite-verify
+  msx2-composite` (msxec et openMSX, C-BIOS MSX2 et MSX2+) : (a) le OU de
+  3 et 4 plans est confirmé (0 écart) ; (b) les plans à CC = 1 comptent
+  dans la limite de 8 par ligne (règle concurrente : 42 pixels d'écart) ;
+  (c) un plan de base présent mais au motif vide laisse les plans à CC = 1
+  s'afficher, et les deux émulateurs concordent sur ce cas ; l'écart de
+  msxec ne concerne que les lignes **sans** plan à CC = 0, qui ne se
+  présentent pas dans un objet composé (ADR-057). Non vérifié sur
+  matériel ; turbo R non émulé.
 - **Cahier d'inception.** Il est conforme (« possibilité superposition ou
   fusion de sprites pour plus de nuances »).
 
@@ -388,7 +400,9 @@ validation de scène gagne trois diagnostics :
   multicolores diffèrent.
 
 La case « OU » des placements reste disponible pour les compositions libres
-du MSX2. La technique `V9938Or` en est la forme intégrée.
+du MSX2. La technique `V9938Or` en est la forme intégrée (réalisée sous le
+nom `CompositionRule::V9938Planes`, avec `LayerKind::V9938Plane { slot,
+combine }`, ADR-057).
 
 ### 3.5 Format de projet
 
@@ -427,7 +441,7 @@ du MSX2. La technique `V9938Or` en est la forme intégrée.
 | Amiga OCS/ECS | colonnes ≤ 4, couleurs dans la table 17–31, partage avec les paires simples | `amiga-sprite` : une structure attachée par colonne (paire 2k/2k+1), `HSTART` décalé de 16·k, manifeste des canaux | `sprite-verify amiga` étendu : FS-UAE, A500, 2 et 4 colonnes |
 | Amiga AGA | idem, colonnes de 16, 32 ou 64 px selon `FMODE` | `amiga-aga-sprite` | `sprite-verify aga` étendu : FS-UAE, A1200 |
 | MSX1, TI-99/4A | ≤ 4 plans par ligne, taille commune | `msx1-patterns` : motifs et couleurs de N plans consécutifs | `sprite-verify msx1` étendu : msxec et openMSX ; TI-99 validé par tests seulement, comme aujourd'hui. **Réalisé** (ADR-056) : plans de rang ≥ 4 avertis (`compose.tms-per-line`) et leurs pixels refusés (`compose.tms-line-limit`) ; `msx1-patterns` (un motif par plan, manifeste des attributs) et `msx1-rom` ; cible dédiée `sprite-verify msx1-composite` (msxec et openMSX, 0 écart, cas de la limite par ligne compris) ; TI-99 validé par tests (vecteurs) |
-| MSX2, 2+, turbo R | ≤ 8 plans par ligne ; OU : existence d'une décomposition ligne par ligne, palette rangée par codes | `msx2-sprites` : **bit CC posé automatiquement** dans la table de couleurs des plans combinés, ce qui lève la limite du README pour les sprites composés | `sprite-verify msx2-or` étendu à 3 et 4 plans : openMSX en référence, msxec en écart documenté (ADR-018) |
+| MSX2, 2+, turbo R | ≤ 8 plans par ligne ; OU : existence d'une décomposition ligne par ligne, palette rangée par codes | `msx2-sprites` : **bit CC posé automatiquement** dans la table de couleurs des plans combinés, ce qui lève la limite du README pour les sprites composés | `sprite-verify msx2-or` étendu à 3 et 4 plans : openMSX en référence, msxec en écart documenté (ADR-018) **Réalisé** (ADR-057) : superposition, OU à codes fixes et OU à codes choisis ligne par ligne (recherche exhaustive) ; `msx2-sprites` (un motif et 16 octets de couleur par plan, bit CC posé, tables `-scene<k>.col` des scènes), `msx2-rom` ; cible dédiée `sprite-verify msx2-composite` (msxec et openMSX : 0 écart, OU à 4 et 3 plans, superposition, règle par ligne tranchée) ; turbo R validé par tests |
 | Spectrum Next | tuiles 16×16, décalages −128…127, ancre unique | `next-sprites` : attributs de 5 octets, ancre puis relatifs (E = 1, `H,N6 = 01`, PR/PO), T selon le type | `sprite-verify next` étendu : CSpect |
 | CPC Plus | tuiles 16×16, agrandissement commun | `cpcplus-asic` : sprites consécutifs, positions décalées | `sprite-verify cpcplus` : cpcec |
 | RP6502 | tuiles, ordre du tableau inversé | `rp6502-xram` : entrées consécutives du tableau | `sprite-verify rp6502` : RP6502-EMU |
@@ -449,7 +463,7 @@ mises à jour de `traceability.md` (F15), `support-matrix.md`,
 | 1 | **C64 : multicolore + couches haute résolution** | `Sprite::layers`, format v4 et migration, `CompositionRule`, `decompose`, mode `c64/hw-composite`, validation et réparations, aperçu matériel, dialogue de création, palette par couche, visibilité ; `c64-raw` ; scène comptant les canaux ; `sprite-verify c64-composite` ; tutoriel C64 dans le manuel utilisateur ; ADR-055 (ADR-054 : roue de couleurs) | L |
 | 2 | ~~Amiga : colonnes attachées et superposition de paires~~ (écartée, § 8) | règles `AmigaAttachedColumns` (OCS/ECS, AGA 16/32/64) et superposition de paires simples ; diagnostic de partage des registres ; `amiga-sprite` et `amiga-aga-sprite` ; `sprite-verify amiga` et `aga` étendus | M |
 | 3 | **MSX1 / TI-99/4A : plans superposés** — *implémentée le 2026-12-04 (ADR-056)* | règle `PriorityOverlay`, `msx1-patterns`, vérification msxec et openMSX ; réalisé : `LayerKind::TmsPlane`, mode `msx1/hw-composite` (et `ti99`), 32 plans dont 4 affichables, `msx1-rom`, BASIC limité aux sprites d'un plan, `sprite-verify msx1-composite`, format de projet inchangé (4) | S |
-| 4 | MSX2 / 2+ / turbo R : superposition et OU | `V9938Or` (décomposition par ligne), bit CC posé à l'export, `msx2-or` à 3–4 plans ; correction des commentaires périmés (§ 1) | M |
+| 4 | **MSX2 / 2+ / turbo R : superposition et OU** — *implémentée le 2026-12-04 (ADR-057)* | `V9938Or` (décomposition par ligne), bit CC posé à l'export, `msx2-or` à 3–4 plans ; correction des commentaires périmés (§ 1) ; réalisé : `LayerKind::V9938Plane`, `CompositionRule::V9938Planes`, mode `hw-composite` (MSX2, MSX2+, turbo R), trois techniques, image en codes de couleur, bit CC posé (sprites et scènes), `msx2-rom`, BASIC limité aux sprites d'un plan, `sprite-verify msx2-composite`, format de projet inchangé (4) | M |
 | 5 | Spectrum Next : sprites relatifs | ancre et relatifs, composite ou unifié, offsets de palette en 4 bits ; `next-sprites` et `next-nex` ; CSpect | M |
 | 6 | Exports BASIC des sprites composés | `c64-basic-sprites`, `msx-basic-sprites` (`COLOR SPRITE$` avec CC) | M |
 | 7 | CPC Plus et RP6502 : méta-sprites | règle `Tiles` ; `cpcplus-asic`, `rp6502-xram` | S |

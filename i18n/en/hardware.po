@@ -676,8 +676,6 @@ msgstr "Index 0 = transparent; index 1 = color of the sprite (attribute, 1–15)
 msgid "Sprite matériel mode 2 (une couleur par ligne)"
 msgstr "Hardware sprite mode 2 (one color per line)"
 
-msgid "Taille et agrandissement communs. Combinaison OU (CC) non gérée."
-msgstr "Common size and magnification. OR combination (CC) not handled."
 
 msgid "Index 0 = transparent ; chaque ligne du sprite n'utilise qu'une entrée de palette (1–15)."
 msgstr "Index 0 = transparent; each line of the sprite uses only one palette entry (1–15)."
@@ -1628,8 +1626,6 @@ msgstr "give the same shared colours (entries 1 and 3) to the multicolour sprite
 msgid "Plan {slot}"
 msgstr "Plane {slot}"
 
-msgid "couche « {w} » inconnue (attendu : mc ou hires1 à hires7 sur le C64, plan1 à plan32 sur le TMS9918A)"
-msgstr "unknown layer “{w}” (expected: mc or hires1 to hires7 on the C64, plan1 to plan32 on the TMS9918A)"
 
 msgid "couche « {} » étrangère à la technique de ce mode"
 msgstr "layer “{}” does not belong to the technique of this mode"
@@ -1684,3 +1680,81 @@ msgstr "Composite hardware sprites (stacked monochrome planes)"
 
 msgid "Index 0 transparent ; index k = plan k (couleur d'attribut propre, 1–15). Chaque plan est un sprite matériel monochrome, le plus petit numéro devant ; même position, même taille et même agrandissement pour tous les plans. Un objet de N plans occupe N sprites sur chacune de ses lignes : le VDP n'en affiche que 4 par ligne."
 msgstr "Index 0 transparent; index k = plane k (own attribute colour, 1–15). Each plane is a monochrome hardware sprite, lowest number in front; same position, same size and same magnification for all planes. An object of N planes uses N sprites on each of its lines: the VDP shows only 4 per line."
+
+msgid "Plan {slot} (OU, code {code})"
+msgstr "Plane {slot} (OR, code {code})"
+
+msgid "Plan {slot} (OU, code par ligne)"
+msgstr "Plane {slot} (OR, code per line)"
+
+msgid "couche « {w} » inconnue (attendu : mc ou hires1 à hires7 sur le C64, plan1 à plan32 sur le TMS9918A, sup1 à sup8, or1 à or4 ou or1=code à or4=code sur le V9938)"
+msgstr "unknown layer “{w}” (expected: mc or hires1 to hires7 on the C64, plan1 to plan32 on the TMS9918A, sup1 to sup8, or1 to or4 or or1=code to or4=code on the V9938)"
+
+msgid "{} plans : le VDP n'affiche que {per_line} sprites par ligne et tous les plans de l'objet couvrent les mêmes lignes"
+msgstr "{} planes: the VDP only displays {per_line} sprites per line and all the planes of the object cover the same lines"
+
+msgid "rang de plan {slot} hors de 1 à {per_line} ou en double"
+msgstr "plane rank {slot} outside 1 to {per_line} or duplicated"
+
+msgid "plan {slot} : technique différente de celle du premier plan (superposition, OU à codes fixes et OU à codes libres ne se mélangent pas dans un objet)"
+msgstr "plane {slot}: technique different from that of the first plane (overlay, OR with fixed codes and OR with free codes do not mix within an object)"
+
+msgid "plan {slot} : code couleur {code} hors de 1 à 15"
+msgstr "plane {slot}: color code {code} outside 1 to 15"
+
+msgid "{} plans combinés par OU : {max_or} au plus (codes de 4 bits ; 4 plans de codes 1, 2, 4 et 8 donnent déjà les 15 couleurs)"
+msgstr "{} planes combined by OR: {max_or} at most (4-bit codes; 4 planes with codes 1, 2, 4 and 8 already give all 15 colors)"
+
+msgid "ligne {} : {colours} couleurs pour {planes} plan(s) superposé(s) — un plan n'a qu'une couleur par ligne ; {count} pixel(s) non affichés, premier : pixel {} (code {index})"
+msgstr "line {}: {colours} colors for {planes} overlaid plane(s) — a plane has only one color per line; {count} pixel(s) not displayed, first: pixel {} (code {index})"
+
+msgid "ligne {} : {count} pixel(s) dont le code n'est pas un OU des codes des plans ; premier : pixel {} (code {index}, affiché {shown})"
+msgstr "line {}: {count} pixel(s) whose code is not an OR of the plane codes; first: pixel {} (code {index}, displayed {shown})"
+
+msgid "ligne {} : aucun choix de {planes} code(s) de plans ne donne par OU les {colours} couleurs de la ligne ; {count} pixel(s) non représentés, premier : pixel {} (code {index}, affiché {shown})"
+msgstr "line {}: no choice of {planes} plane code(s) gives by OR the {colours} colors of the line; {count} pixel(s) not represented, first: pixel {} (code {index}, displayed {shown})"
+
+msgid "{colours} pixel(s) de couleurs en surnombre sur leur ligne rendus transparents"
+msgstr "{colours} pixel(s) of excess colors on their line made transparent"
+
+msgid "{or} pixel(s) remplacés par le code que le VDP affiche (OU des plans)"
+msgstr "{or} pixel(s) replaced by the code the VDP displays (OR of the planes)"
+
+msgid "choisir une seule technique dans le dialogue « Couches… »"
+msgstr "choose a single technique in the “Layers…” dialog"
+
+msgid "choisir un code de 1 à 15 (1, 2, 4 et 8 donnent les 15 couleurs)"
+msgstr "choose a code from 1 to 15 (1, 2, 4 and 8 give all 15 colors)"
+
+msgid "ajouter un plan (8 au plus), réduire les couleurs de la ligne, passer à la combinaison OU, ou réparer (pixels des couleurs les moins employées rendus transparents)"
+msgstr "add a plane (8 at most), reduce the colors of the line, switch to OR combination, or repair (pixels of the least used colors made transparent)"
+
+msgid "choisir des codes de plans qui couvrent ce code (1, 2, 4 et 8 donnent les 15 couleurs), repeindre ces pixels, ou réparer (code affiché par le VDP)"
+msgstr "choose plane codes that cover this code (1, 2, 4 and 8 give all 15 colors), repaint these pixels, or repair (code displayed by the VDP)"
+
+msgid "ajouter un plan (4 au plus en OU), réduire les couleurs de la ligne, ou réparer (code affiché par le VDP)"
+msgstr "add a plane (4 at most with OR), reduce the colors of the line, or repair (code displayed by the VDP)"
+
+msgid "{or_stacked} sprite(s) répartis en 4 plans combinés par OU (codes 1, 2, 4 et 8) : plus d'une couleur sur certaines lignes"
+msgstr "{or_stacked} sprite(s) split into 4 planes combined by OR (codes 1, 2, 4 and 8): more than one color on some lines"
+
+msgid "{merged} sprite(s) composé(s) ramené(s) à un seul plan : un sprite simple du mode 2 n'a qu'une couleur par ligne"
+msgstr "{merged} composite sprite(s) reduced to a single plane: a plain mode 2 sprite has only one color per line"
+
+msgid "{dropped} pixel(s) modifiés : image affichée par le VDP, puis la couleur la plus employée de chaque ligne"
+msgstr "{dropped} pixel(s) changed: image displayed by the VDP, then the most used color of each line"
+
+msgid "conversion sans perte : chaque sprite devient un plan unique (une couleur par ligne)"
+msgstr "lossless conversion: each sprite becomes a single plane (one color per line)"
+
+msgid "conversion sans perte : mêmes sprites du mode 2"
+msgstr "lossless conversion: same mode 2 sprites"
+
+msgid "Taille et agrandissement communs. Combinaison OU (bit CC) : dans les scènes (case « OU ») et dans le mode composé hw-composite."
+msgstr "Common size and magnification. OR combination (CC bit): in scenes (“OR” box) and in the hw-composite composite mode."
+
+msgid "Sprites matériels composés mode 2 (plans superposés ou combinés par OU)"
+msgstr "Composite mode 2 hardware sprites (planes overlaid or combined by OR)"
+
+msgid "Image en codes de couleur (0 transparent, 1–15), répartie entre les plans ligne par ligne. Superposition : N plans = N couleurs par ligne, le plus petit numéro devant. OU (bit CC) : là où les plans se recouvrent, le VDP affiche le OU de leurs codes (codes 1, 2, 4, 8 : 15 couleurs avec 4 plans). Même position, même taille ; un objet de N plans occupe N des 8 sprites de chacune de ses lignes."
+msgstr "Image in color codes (0 transparent, 1–15), distributed among the planes line by line. Overlay: N planes = N colors per line, the lowest number in front. OR (CC bit): where the planes overlap, the VDP shows the OR of their codes (codes 1, 2, 4, 8: 15 colors with 4 planes). Same position, same size; an object of N planes uses N of the 8 sprites of each of its lines."

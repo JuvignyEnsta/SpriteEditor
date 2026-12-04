@@ -1,11 +1,12 @@
-\chapter{Tutoriel 3 : sprites matériels C64, MSX1/TI-99 et sprite CPC}
+\chapter{Tutoriel 3 : sprites matériels C64, MSX1/TI-99, MSX2 et sprite CPC}
 \label{chap:tuto-c64-cpc}
 
 Deux exemples courts sur des machines dont les règles diffèrent : registres
 de couleurs du VIC-II pour le Commodore~64 (sprite simple, puis sprite
 composé de plusieurs sprites matériels), plans monochromes superposés du
-TMS9918A pour le MSX1 et le TI-99/4A, encres du Gate Array et octets écran
-pour l'Amstrad CPC.
+TMS9918A pour le MSX1 et le TI-99/4A, plans superposés ou combinés par OU
+du V9938 pour les MSX2, MSX2+ et turbo~R, encres du Gate Array et octets
+écran pour l'Amstrad CPC.
 
 \section{Commodore 64 : sprite multicolore}
 
@@ -520,6 +521,249 @@ dépasser 4 sprites par ligne) ; pas de décalage entre plans ; pas d'export
 BASIC des sprites de plusieurs plans ; l'agrandissement n'est pas modélisé
 dans les scènes. Le comptage d'un sprite sur toute sa hauteur est vérifié
 dans des émulateurs, pas sur une machine réelle.
+\end{attention}
+
+\section{MSX2, MSX2+ et turbo R : sprite composé par superposition ou par OU}
+\label{sec:v9938-compose}
+
+En sprite mode~2, le processeur vidéo V9938 du MSX2 (et le V9958 des MSX2+
+et turbo~R) donne à chaque \textbf{ligne} d'un sprite sa propre couleur : un
+octet par ligne dans la table de couleurs des sprites, dont les bits 3--0
+sont le code de couleur et le bit~6 le bit \textbf{CC}
+\cite{msx2-handbook,v9938}. Un sprite simple n'a donc qu'une couleur par
+ligne (section~\ref{sec:tuto-msx2-sprites}). Le mode \ui{Sprites matériels
+composés mode 2 (plans superposés ou combinés par OU)} (\id{hw-composite}
+des machines \ui{MSX2}, \ui{MSX2+} et \ui{MSX turbo R}) permet de dessiner
+un objet de plusieurs couleurs par ligne comme une seule image : l'éditeur
+la répartit lui-même, ligne par ligne, entre plusieurs sprites matériels
+(les \enquote{plans}) placés au même endroit.
+
+\begin{figure}[htbp]
+  \centering
+  \input{figures/v9938-or}
+  \caption[Sprite V9938 composé : trois plans combinés par OU]{Un sprite
+    composé de trois plans combinés par OU (extrait de 8×4 pixels, palette
+    par défaut du MSX2). On dessine l'image de droite, en codes de couleur ;
+    l'éditeur en déduit les motifs des trois plans de gauche, de codes 1, 2
+    et 4. Le premier plan a le bit CC à 0, les deux autres à 1 : là où les
+    motifs se recouvrent, le VDP affiche le OU des codes.}
+  \label{fig:v9938-or}
+\end{figure}
+
+\subsection{Les règles du V9938}
+
+\begin{itemize}
+  \item Chaque plan est un sprite matériel : un objet de $N$ plans utilise
+    $N$ des 32 sprites, et $N$ des \textbf{8 sprites par ligne}, sur
+    chacune de ses lignes \cite{msx2-handbook}. Les plans combinés par OU
+    comptent eux aussi (vérifié en émulateur, encadré plus bas).
+  \item Le sprite de plus petit numéro est \textbf{devant}. Le plan du haut
+    de la liste reçoit le premier numéro ($n$), le suivant $n+1$, etc.
+  \item Une ligne de plan dont le bit CC vaut 1 prend la priorité du plan à
+    CC~=~0 de numéro inférieur le plus proche ; là où leurs motifs se
+    recouvrent, le VDP affiche le \textbf{OU} binaire des codes, sans
+    collision \cite{msx2-handbook}. Avec 4 plans de codes 1, 2, 4 et 8, on
+    obtient ainsi les \textbf{15 couleurs} de la palette sur chaque ligne.
+  \item Tous les plans d'un objet ont la même position et la même taille
+    (8×8 ou 16×16, réglage global du VDP).
+\end{itemize}
+L'image composée est dessinée en \textbf{codes de couleur} : 0 est
+transparent, 1 à 15 désignent les entrées de la palette (16 couleurs parmi
+512). Un plan ne possède aucun code : c'est la \emph{technique} choisie qui
+dit comment les pixels sont répartis.
+\begin{description}
+  \item[Superposition] Tous les plans ont CC~=~0 : chaque pixel vient d'un
+    seul plan, et un plan n'a qu'une couleur par ligne. $N$ plans donnent
+    donc $N$ couleurs par ligne (8 au plus). Sur chaque ligne, l'éditeur
+    attribue les couleurs aux plans par code croissant.
+  \item[OU, codes fixes] Chaque plan a un code sur toutes ses lignes ; le
+    premier plan a CC~=~0, les suivants CC~=~1. Un pixel de code $v$ met à
+    1 le bit des plans dont le code est inclus dans $v$
+    (figure~\ref{fig:v9938-or}). Seuls les OU des codes des plans sont
+    affichables : avec 1, 2, 4 et 8, tous ; avec 1, 2 et 4, les codes 1 à 7.
+  \item[OU, codes libres par ligne] Les codes des plans sont choisis
+    \textbf{ligne par ligne} par l'éditeur pour couvrir les couleurs de la
+    ligne : toutes les combinaisons de codes sont essayées dans un ordre
+    fixe, si bien que le résultat est toujours le même. Utile avec 2 ou 3
+    plans, quand chaque ligne n'emploie que quelques couleurs.
+\end{description}
+En OU, 4 plans au plus (les codes ont 4 bits : 4 plans de codes 1, 2, 4 et 8
+donnent déjà tout). Une pile ne mélange pas les techniques.
+
+\subsection{Créer le projet et le sprite}
+
+\begin{enumerate}
+  \item \menu{Fichier}{Nouveau…}, machine \ui{MSX2} (ou \ui{MSX2+}, \ui{MSX
+    turbo R}), mode \ui{Sprites matériels composés mode 2 (plans superposés
+    ou combinés par OU)}. Taille 16×16 par défaut (8×8 possible). Le premier
+    sprite n'a qu'un plan : il se comporte comme un sprite simple, une
+    couleur par ligne.
+  \item Dans le panneau \ui{Projet}, \ui{+ Sprite composé…} ouvre la
+    fenêtre \ui{Nouveau sprite composé}. Par défaut, quatre plans en
+    \ui{OU, codes fixes}, de codes 1, 2, 4 et 8 : les 15 couleurs sont
+    disponibles sur chaque ligne. La ligne \ui{Technique :} propose
+    \ui{Superposition}, \ui{OU, codes fixes} et \ui{OU, codes libres par
+    ligne} ; changer de technique garde les plans. En codes fixes, chaque
+    plan a un champ \ui{code} (1 à 15) et la fenêtre affiche les
+    \ui{Codes affichables}. \ui{+ Plan} ajoute un plan à l'arrière ; ↑, ↓
+    et ✕ changent la pile. Le coût est affiché (\enquote{4 sprite(s) sur 32,
+    et 4 sprite(s) sur chacune des lignes de l'objet ; le VDP en affiche 8
+    par ligne : 2 objet(s) de ce type côte à côte}) ; une pile impossible
+    (9 plans, 5 plans en OU, techniques mélangées, code hors de 1 à 15) est
+    expliquée en rouge et grise le bouton \ui{Créer}.
+  \item Pour un sprite existant, le bouton \ui{Couches…} du panneau
+    \ui{Couches} ouvre la même fenêtre. Aucun pixel n'est effacé : si la
+    nouvelle pile ne peut pas représenter certains pixels, la fenêtre
+    l'annonce (\enquote{$N$ pixel(s) ne seront pas représentables avec ces
+    plans : la validation les signalera}). \ui{Appliquer} est \textbf{une}
+    étape annulable (\kbd{Ctrl+Z}).
+\end{enumerate}
+
+Un projet \ui{Sprite matériel mode 2 (une couleur par ligne)} se convertit
+sans perte vers ce mode (chapitre~\ref{chap:conversion}) : chaque sprite
+devient un sprite d'un plan. La conversion inverse garde l'image affichée
+par le VDP, puis la couleur la plus employée de chaque ligne, et signale les
+pixels perdus. Depuis une autre machine, un sprite qui a plus d'une couleur
+sur une ligne reçoit les quatre plans en OU de codes 1, 2, 4 et 8.
+
+\subsection{Couleurs, plans et dessin}
+
+La section \ui{Couleurs} groupe les codes selon la technique. En OU à codes
+fixes : un groupe par plan (\enquote{Plan 1 (OU, code 1) — sprite n+0}\ldots),
+puis \ui{OU de plusieurs plans} (les codes obtenus par recouvrement) et,
+s'il y en a, \ui{Non représentables (pas un OU des codes des plans)}. En
+superposition et en codes libres, un seul groupe, \ui{Codes de couleur
+(plans attribués ligne par ligne)}. Comme pour un sprite simple, la palette
+(16 couleurs parmi 512) est celle du projet ; en OU, rangez-la selon les
+codes : la couleur du code 3 est celle que l'on voit là où les plans de
+codes 1 et 2 se recouvrent.
+
+Le panneau \ui{Couches} liste les plans avec leur bit CC (\enquote{CC = 0}
+pour le plan de base, \enquote{CC = 1} pour les plans combinés) et, en
+codes fixes, une pastille de leur code. La case à cocher de chaque plan le
+masque à l'affichage seulement : le plan garde sa place, et l'on voit ce
+que le VDP afficherait sans lui (un code perd le bit de ce plan). \ui{Aperçu
+matériel (couches décomposées, écarts surlignés)} montre l'image que le VDP
+affichera, avec la priorité et le OU des plans ; un pixel surligné en
+magenta n'est pas représentable. La section repliable \ui{Codes par ligne
+(frame courante)} affiche, pour chaque ligne et chaque plan, l'octet de la
+table de couleurs : le code, suivi de \enquote{+} quand le bit CC est posé.
+
+On dessine l'image composée avec les codes. Trois diagnostics signalent les
+pixels que les plans ne peuvent pas représenter :
+\begin{itemize}
+  \item \id{compose.v9938-line-colours} (superposition) : plus de couleurs
+    sur la ligne que de plans. Ajoutez un plan, réduisez les couleurs ou
+    passez au OU ; la réparation rend transparents les pixels des couleurs
+    les moins employées ;
+  \item \id{compose.v9938-or-code} (OU, codes fixes) : un code qui n'est pas
+    un OU des codes des plans (par exemple 8 avec les codes 1, 2 et 4) ;
+  \item \id{compose.v9938-or-line} (OU, codes libres) : aucun choix de codes
+    ne couvre toutes les couleurs de la ligne.
+\end{itemize}
+Chaque diagnostic nomme la ligne, le nombre de pixels et le premier d'entre
+eux, avec le code que le VDP afficherait à sa place. En mode strict, un trait
+qui crée une de ces erreurs est refusé ; en mode assisté, il est gardé, et
+\ui{Réparer la frame…} (section~\ref{sec:reparation}) remplace la frame par
+l'image affichée par le VDP. Exemple réel : un sprite \enquote{gemme} de 16×16
+pixels qui emploie jusqu'à 8 couleurs par ligne, d'abord avec trois plans en
+codes libres, puis avec les quatre plans de codes 1, 2, 4 et 8 :
+\begin{lstlisting}
+$ sprite-cli layers gemme.rsprite --sprite 0:0 --set or1,or2,or3 gemme-libre.rsprite
+gemme-libre.rsprite : couches modifiées, 0 pixel(s) effacé(s)
+$ sprite-cli validate gemme-libre.rsprite
+[erreur] ligne 4 : aucun choix de 3 code(s) de plans ne donne par OU les 6 couleurs de la
+ligne ; 1 pixel(s) non représentés, premier : pixel 12 (code 9, affiché 1) — ajouter un plan
+(4 au plus en OU), réduire les couleurs de la ligne, ou réparer (code affiché par le VDP)
+[compose.v9938-or-line] sprite « gemme », animation « défaut », frame 1, pixel (12, 4)
+[...]
+$ sprite-cli layers gemme.rsprite --sprite 0:0 --set or1=1,or2=2,or3=4,or4=8 gemme-ou.rsprite
+gemme-ou.rsprite : couches modifiées, 0 pixel(s) effacé(s)
+$ sprite-cli layers gemme-ou.rsprite --sprite 0:0
+« gemme » : 4 couche(s) (or1=1,or2=2,or3=4,or4=8), de l'avant vers l'arrière
+  sprite n+0 : Plan 1 (OU, code 1)
+  sprite n+1 : Plan 2 (OU, code 2)
+  sprite n+2 : Plan 3 (OU, code 4)
+  sprite n+3 : Plan 4 (OU, code 8)
+$ sprite-cli validate gemme-ou.rsprite
+0 erreur(s), 0 avertissement(s)
+\end{lstlisting}
+
+\subsection{Scènes}
+
+Dans une scène (chapitre~\ref{chap:scenes}), un sprite composé compte autant
+de sprites que de plans, plans combinés par OU compris, pour la limite de 32
+et pour celle de 8 par ligne (\id{scene.too-many-sprites},
+\id{scene.per-line}). Deux objets de 4 plans et un sprite simple dont les
+hauteurs se chevauchent donnent 9 sprites sur les lignes communes : la scène
+signale la zone de lignes fautives, où le VDP omettra le sprite de plus
+grand numéro. La case \ui{OU} des placements (section~\ref{sec:scene-ou})
+reste disponible pour combiner des sprites distincts.
+
+\subsection{Exporter}
+
+L'export \ui{MSX2 : sprites mode 2 (motifs, couleurs par ligne, palette
+V9938)} (\id{msx2-sprites}) produit, pour chaque frame, \textbf{un motif et
+16 octets de couleur par plan}, du plan de devant à celui de derrière ; le
+\textbf{bit~6 (CC) est posé} dans les octets de couleur des plans combinés,
+EC et IC restent à 0. Le manifeste donne les numéros de motif, la technique,
+le bit CC de chaque plan et la table d'attributs à écrire (sortie réelle
+pour le sprite \enquote{gemme} à quatre plans) :
+\begin{lstlisting}
+  frame #0   gemme/défaut/0                   motifs des plans (devant d'abord) : 0, 4, 8, 12 ; couleurs à l'offset 0
+sprite « gemme » : 4 plan(s) = plans de sprites n à n+3 (n = premier plan utilisé, 0 à 28) ;
+OU à codes fixes (plan de base CC = 0, plans suivants CC = 1).
+  couche 0 → plan n+0 : Plan 1 (OU, code 1) ; CC = 0
+  couche 1 → plan n+1 : Plan 2 (OU, code 2) ; CC = 1
+  couche 2 → plan n+2 : Plan 3 (OU, code 4) ; CC = 1
+  couche 3 → plan n+3 : Plan 4 (OU, code 8) ; CC = 1
+  table d'attributs (4 octets par plan) : octet 0 = Y − 1, octet 1 = X, octet 2 = numéro de
+  motif du plan dans la frame ; même Y et même X pour tous les plans de l'objet ; [...]
+\end{lstlisting}
+Le fichier \fichier{gemme.col} correspondant (64 octets, 16 par plan) :
+\begin{lstlisting}
+00000000: 0101 0101 0101 0101 0101 0101 0101 0101   plan n+0 : code 1, CC = 0
+00000010: 4242 4242 4242 4242 4242 4242 4242 4242   plan n+1 : code 2, CC = 1 ($40 | 2)
+00000020: 4444 4444 4444 4444 4444 4444 4444 4444   plan n+2 : code 4, CC = 1
+00000030: 4848 4848 4848 4848 4848 4848 4848 4848   plan n+3 : code 8, CC = 1
+\end{lstlisting}
+En codes libres, les octets changent d'une ligne à l'autre (le même sprite
+avec \texttt{or1,or2,or3,or4} commence par \texttt{05 05 01 01}\ldots{} pour
+le plan de base et \texttt{46 46 42 42}\ldots{} pour le suivant). Côté
+programme : copiez les motifs dans la table des générateurs et les octets de
+couleur dans la table de couleurs des sprites $n$ à $n+N-1$ (512 octets
+avant la table d'attributs), puis écrivez les attributs avec les mêmes Y et
+X. Une frame non représentable fait échouer l'export avec le premier
+diagnostic. L'export \id{msx2-rom} produit une cartouche d'exemple qui
+affiche chaque objet, ses plans superposés, sur des rangées de 8 plans au
+plus. Pour les scènes, \id{msx2-sprites} écrit aussi la table de couleurs
+de la scène, bit CC posé (section~\ref{sec:scene-ou}).
+
+L'export \id{msx-basic-sprites} (chapitre~\ref{chap:basic}) accepte les
+sprites d'\textbf{un} plan (statut \enquote{validé par tests}) et refuse un
+sprite de plusieurs plans en renvoyant vers \id{msx2-sprites}.
+
+\begin{verif}
+\id{msx2-sprites} et \id{msx2-rom} en mode composé sont \textbf{validés par
+émulateur} sur MSX2 et MSX2+ : \lstinline{sprite-verify msx2-composite}
+affiche dans msxec et dans openMSX~19.1 (C-BIOS MSX2, puis C-BIOS MSX2+)
+trois objets : quatre plans en OU de codes 1, 2, 4 et 8, trois plans en OU à
+codes libres et trois plans superposés ; la capture est comparée pixel par
+pixel aux images composées : 0 écart. Un second cas place 9 sprites sur
+quatre lignes communes, dont un objet dont le plan de base est vide sur ses
+premières lignes : les deux émulateurs confirment que les plans à CC~=~1
+comptent dans la limite de 8 par ligne et qu'ils s'affichent au-dessus d'un
+plan de base au motif vide ; les lignes où un sprite disparaît sont celles
+que signale \id{scene.per-line}. Le turbo~R utilise les mêmes exports et le
+même VDP que le MSX2+, mais n'a pas été émulé dans ce mode : statut
+\enquote{validé par tests (vecteurs)}.
+\end{verif}
+
+\begin{attention}[Limites]
+Pas de décalage EC (32 pixels à gauche) ni de bit IC ; pas de décalage entre
+plans ; pas de multiplexage ; pas d'export BASIC des sprites de plusieurs
+plans. La règle d'affichage des plans à CC~=~1 suit openMSX ; elle est
+vérifiée dans deux émulateurs, pas sur une machine réelle.
 \end{attention}
 
 \section{Amstrad CPC : sprite logiciel en mode 0}

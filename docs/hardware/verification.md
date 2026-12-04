@@ -266,6 +266,55 @@ seulement sur les lignes sans sprite CC = 0 (écart compté et documenté,
 pas une erreur). Confiance : moyenne-haute (non vérifié sur matériel).
 
 Non géré : décalage EC (32 pixels à gauche), bit IC (collisions).
+Depuis l'ADR-057, l'export `msx2-sprites` pose lui-même le bit CC dans la
+table de couleurs des scènes (`<base>-scene<k>.col`) et des sprites
+composés ([v9938-composite]).
+
+### [v9938-composite] MSX2, MSX2+ et turbo R — sprites composés en mode 2 : superposition et OU (2026-12-04, ADR-057)
+
+Mode `hw-composite` de `msx2` et de `msx2plus` (partagé par le turbo R) :
+un objet affiché par **plusieurs plans du sprite mode 2**, superposés ou
+combinés par OU grâce au bit CC (proposition
+`docs/requirements/proposition-composition-sprites.md`, § 2.5 et
+tranche 4).
+
+| Point | Valeur retenue | Source | Confiance |
+|---|---|---|---|
+| Octet de couleur | un par ligne et par plan : bit 7 EC, bit 6 CC, bit 5 IC, bits 3–0 code ; 16 octets par plan | MSX2 Technical Handbook ch. 4 § 5.3.2 ; [v9938] ci-dessus | haute |
+| Priorité | plus petit numéro devant (même règle qu'en mode 1) ; la couche de rang `r` est destinée au plan `n + r` | Handbook ch. 4 § 5.3.1 | haute ; **validé par émulateur** |
+| OU | une ligne à CC = 1 prend la priorité du plan à CC = 0 de numéro inférieur le plus proche ; là où les motifs se recouvrent, le code affiché est le OU des codes, sans collision ; il faut un plan à CC = 0 de numéro inférieur (note 2) | Handbook ch. 4 § 5.3.2 ; openMSX `SpriteConverter::drawMode2` | haute ; **validé par émulateur** |
+| Plan de base vide | un plan à CC = 0 présent sur la ligne mais au motif vide à l'endroit d'un pixel laisse les plans à CC = 1 qui le suivent s'afficher (code = OU des seuls plans à CC = 1) | non écrit dans le Handbook ; code d'openMSX ; **`sprite-verify msx2-composite`, cas 2** | **validé par émulateur** (msxec et openMSX 19.1 concordent) ; non vérifié sur matériel |
+| Plans à CC = 1 en tête de ligne | non affichés tant qu'aucun plan à CC = 0 ne les précède sur la ligne | openMSX (`SpriteChecker::checkSprites2`) ; msxec diffère (voir [v9938]) | moyenne-haute ; **ne se présente pas** dans un objet composé : tous ses plans couvrent les mêmes lignes et le plan de base (CC = 0) a le plus petit numéro |
+| Limite par ligne | 8 sprites par ligne, **plans à CC = 1 compris** ; un objet de N plans occupe N sprites sur chacune de ses lignes | Handbook § 5.3.1 (le texte ne dit pas si les plans CC comptent) ; openMSX `checkSprites2` ; **`sprite-verify msx2-composite`, cas 2** | **validé par émulateur** : la règle concurrente « CC hors des 8 » donne 42 pixels d'écart, « seuls les recouvrements comptent » 237 ; non vérifié sur matériel |
+| Nombre de plans en OU | 4 au plus (codes de 4 bits : 4 plans de codes 1, 2, 4, 8 donnent déjà les 15 couleurs ; un 5ᵉ n'ajoute rien) | construction | — |
+| EC, IC | toujours à 0 | choix (non gérés) | — |
+
+Décision : `CompositionRule::V9938Planes { per_line: 8, max_or: 4 }` ; image
+composée en codes 0 à 15 ; trois techniques (superposition, OU à codes
+fixes, OU à codes choisis ligne par ligne par une recherche exhaustive et
+déterministe) ; plan de base à CC = 0, plans suivants à CC = 1 en OU ; bit
+CC posé à l'export (sprites et tables `<base>-scene<k>.col` des scènes).
+L'aperçu matériel applique la règle d'openMSX.
+
+Vérification (2026-12-04) : `sprite-verify msx2-composite`, msxec
+20241224 `-m1` et openMSX 19.1 (C-BIOS MSX2), puis openMSX C-BIOS MSX2+.
+Cas 1 : cartouche `msx2-rom` exportée, objet A (4 plans en OU de codes 1,
+2, 4, 8), objet B (OU à codes libres, 3 plans) et objet C (superposition,
+3 plans), capture comparée à l'image composée éditée : **0 pixel
+différent** dans msxec, openMSX MSX2 et openMSX MSX2+ (les pixels de code 1
+ont la couleur du fond de la cartouche et ne sont pas discriminés ; les
+codes 2 à 15 le sont). Cas 2 : objet P
+(OU, plan de base vide sur ses 4 premières lignes) en (40, 100), objet Q
+en (80, 108), sprite simple E en (120, 112) : 9 sprites sur les lignes
+112–115 ; **0 pixel différent** avec la règle retenue dans les deux
+émulateurs, 42 avec « CC hors des 8 », 237 avec « recouvrement
+seulement » ; la validation de la scène équivalente signale
+`scene.per-line` sur y = 112, hauteur 4. **Turbo R non émulé** (ROM
+système FS-A1GT/FS-A1ST absentes) : `msx2-sprites` et `msx2-rom` y sont
+« validés par tests (vecteurs) » en mode composé (même V9958 que le
+MSX2+).
+
+Non géré : décalage EC, bit IC, décalage entre plans, multiplexage.
 
 ### [dai-pgg] DAI Personal Computer — générateur graphique programmable (jalon 5, 2026-11-23 et 2026-11-26)
 
@@ -1940,7 +1989,7 @@ positions de la routine `sam_draw_masked` sont des colonnes d'octets
 ## Vérifications en émulateur (jalons 2 à 5)
 
 L'outil `sprite-verify` (`cargo run -p sprite-verify -- <cible>`, cibles
-`spectrum`, `c64`, `c64-composite`, `cpc`, `cpcplus`, `msx1`, `msx1-composite`, `msx2`, `msx2-or`, `msx2plus`, `turbor`, `sam`,
+`spectrum`, `c64`, `c64-composite`, `cpc`, `cpcplus`, `msx1`, `msx1-composite`, `msx2`, `msx2-or`, `msx2-composite`, `msx2plus`, `turbor`, `sam`,
 `amiga`, `aga`, `amiga-sw`, `archimedes`, `atari`, `next`, `oric`, `thomson`, `vga` ou `all`) exécute les exports dans de vrais émulateurs et compare
 l'écran pixel par pixel (ou octet par octet) à un modèle indépendant de
 l'écran attendu. Chaque vérification contrôle aussi que les données
@@ -1971,7 +2020,8 @@ rapport : `target/verify/<cible>/`. Résultats du **2026-11-22** :
 | `msx1-patterns` + exemple `msx1-rom` | msxec 20241224 (`-m0`) **et** openMSX 19.1 (C-BIOS MSX1) | cartouche ROM : Graphic 1, sprites 16×16, trois sprites dont deux superposés (priorité) | **0 pixel différent** dans les deux émulateurs |
 | `msx1-rom` et `msx1-patterns`, mode composé `hw-composite` (`sprite-verify msx1-composite`, 2026-12-04) | msxec 20241224 (`-m0`) **et** openMSX 19.1 (C-BIOS MSX1) | cas 1 : cartouche exportée, objets de 3 et 2 plans (pile permutée) ; cas 2 : 5 plans sur les lignes 108–115, règle « un sprite compte sur toute sa hauteur » | **0 pixel différent** dans les deux cas et les deux émulateurs ; règle concurrente : 51 pixels d'écart ; lignes = région `scene.per-line` |
 | `msx2-sprites` + exemple `msx2-rom` | msxec (`-m1`) **et** openMSX 19.1 (C-BIOS MSX2) | Graphic 4, sprites mode 2, une couleur par ligne, palette personnalisée (R#16, port `#9A`) | **0 pixel différent** dans les deux émulateurs |
-| `msx2-sprites`, combinaison OU (scène, bit CC) | openMSX 19.1 et msxec | scène de trois sprites dont un combiné (5 OU 10 = 15) ; comparaison avec `render_scene` | openMSX : **0 pixel différent** sur tout l'écran ; msxec : 0 écart sur les lignes avec sprite CC = 0, 85 pixels divergents ailleurs (voir [v9938]) |
+| `msx2-sprites`, combinaison OU (scène, bit CC) | openMSX 19.1 et msxec | scène de trois sprites dont un combiné (5 OU 10 = 15) ; comparaison avec `render_scene` ; depuis le 2026-12-04, table de couleurs `-scene1.col` exportée (bit CC posé par l'export) | openMSX : **0 pixel différent** sur tout l'écran ; msxec : 0 écart sur les lignes avec sprite CC = 0, 85 pixels divergents ailleurs (voir [v9938]) |
+| `msx2-rom` et `msx2-sprites`, mode composé `hw-composite` (`sprite-verify msx2-composite`, 2026-12-04) | msxec 20241224 (`-m1`) **et** openMSX 19.1 (C-BIOS MSX2 et MSX2+) | cas 1 : cartouche exportée, OU 1-2-4-8 (4 plans), OU à codes libres (3 plans), superposition (3 plans) ; cas 2 : 9 sprites sur les lignes 112–115, plan de base vide sur 4 lignes | **0 pixel différent** dans les deux cas et les deux émulateurs (cas 1 aussi sur MSX2+) ; règles concurrentes : 42 et 237 pixels d'écart ; lignes = région `scene.per-line` ; turbo R non émulé |
 | `msx2plus-yjk` + `yjk_draw` (`msx2plus-rom`) | openMSX 19.1 (C-BIOS MSX2+, `HOME` jetable) | cartouche : SCREEN 12 par les registres du VDP, fond YJK (J = 3, K = −4), ligne 0 d'étalonnage (Y = 0…31, J = K = 0), sprite 32×24 (chrominance différente par groupe, groupes transparents) en trois positions dont deux qui se chevauchent ; capture brute, écran en (36, 14) ; niveaux 5 → 8 bits lus sur la ligne d'étalonnage | **0 pixel différent** (256×212) |
 | même cartouche sur MSX turbo R (2026-11-26) | openMSX 19.1 (Panasonic FS-A1GT, ROM système de l'utilisateur) | exécutée en Z80 (lancement par le BIOS) puis en R800 ROM (`CHGCPU`) ; processeur et `too_fast_vram_access` (`real`) relevés à la capture | **0 pixel différent** dans les deux cas |
 | `msx2-sprites` + exemple `msx2-rom`, et combinaison OU, sur MSX2+ et turbo R (2026-11-26) | openMSX 19.1 (C-BIOS MSX2+ ; Panasonic FS-A1GT) | cartouches de `msx2` et `msx2-or` sur les deux machines | **0 pixel différent** dans les quatre cas |

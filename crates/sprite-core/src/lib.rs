@@ -52,7 +52,7 @@ pub use error::CoreError;
 pub use frame::{Frame, Ink, Px, Transparency};
 pub use geom::{Point, Rect, Size};
 pub use history::{Edit, FrameDelta, History};
-pub use layers::{Layer, LayerKind, LayerStack};
+pub use layers::{Layer, LayerKind, LayerStack, V9938Combine};
 pub use palette::Palette;
 pub use project::{AnimRef, FrameRef, Project, Sheet, SpriteRef};
 pub use raster::Raster;

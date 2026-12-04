@@ -411,9 +411,13 @@ sections~\ref{sec:sauv-vga} à~\ref{sec:sauv-to9}.
     d'attributs) ; \fichier{<nom>.pal} : palette du premier sprite, 2 octets
     par entrée (\texttt{0RRR0BBB}, \texttt{00000GGG}) pour le port
     \texttt{\#9A} après R\#16 = 0. Si une scène contient des placements
-    combinés par OU, le manifeste liste les plans dont il faut mettre à 1 le
-    bit~6 (CC) des octets de couleur (section~\ref{sec:scene-ou}).
-    Octets identiques sur les trois machines. \\
+    combinés par OU ou des sprites composés, \fichier{<nom>-scene<k>.col}
+    donne la table de couleurs de ses plans, bit~6 (CC) posé sur les plans
+    combinés (section~\ref{sec:scene-ou}). Sprite composé
+    (\id{hw-composite}) : un motif et 16 octets de couleur par plan et par
+    frame, de l'avant vers l'arrière, bit CC posé sur les plans combinés par
+    OU (section~\ref{sec:v9938-compose}). Octets identiques sur les trois
+    machines. \\
   \id{msx2-bitmap} & MSX2, MSX2+, MSX turbo~R, SCREEN~5 à~8 &
     un fichier \fichier{<nom>\_<sprite>.m2b} par sprite, toutes ses frames,
     toujours masqué : par ligne, pour chaque octet de VRAM couvert, un octet
@@ -1222,8 +1226,10 @@ cartouche MSX. Les commandes utilisées par la vérification sont
 \lstinline{openmsx -machine C-BIOS_MSX2 -cart exemple.rom} (avec en plus des
 options d'automatisation). Les cartouches de sprites matériels MSX
 affichent les frames \emph{côte à côte}, pas la scène : pour la combinaison
-OU, reportez-vous au manifeste de \id{msx2-sprites}
-(section~\ref{sec:scene-ou}). La cartouche de \id{msx2-bitmap-asm}
+OU, utilisez la table de couleurs de la scène produite par
+\id{msx2-sprites} (section~\ref{sec:scene-ou}). En mode composé
+(\id{hw-composite}), ces cartouches affichent chaque objet avec ses plans
+superposés. La cartouche de \id{msx2-bitmap-asm}
 n'affiche que la première frame (section~\ref{sec:sauv-msx2-sw}).
 
 % ---------------------------------------------------------------------------
@@ -4650,7 +4656,7 @@ Du moins au plus sûr :
   \id{sam-basic}, \id{sam-basic-ext} & validé par émulateur & SimCoupe \cite{simcoupe} (ROM~3.0, SAMDOS fourni par l'émulateur, 28 novembre 2026), familles A (\texttt{CALL b,\ldots}) et B (procédures \texttt{DEF PROC}), MODE~1 à~4 : disquette \fichier{.mgt} tokenisée par l'éditeur, lancée par \texttt{BOOT}, programme complété d'un fond à motif, des frames 0 et~1 en deux positions, d'appels hors de l'écran et hors table (zones témoins) et de la sauvegarde du fond ; mémoire écran brute et CLUT (\texttt{SaveSSX}) comparées octet par octet : 0 octet différent dans les six cas ; programmes d'exemple lancés de même (section~\ref{sec:basic-sam}) \\
   \id{cpcplus-asic}, \id{cpcplus-cpr} & validé par émulateur & cpcec (CPC 6128 Plus), agrandissements ×1, ×2, ×4 \\
   \id{msx1-patterns}, \id{msx1-rom} & validé par émulateur & msxec 20241224 \emph{et} openMSX 19.1 (C-BIOS MSX1), sprites simples et composés (\id{hw-composite}, dont la limite de 4 sprites par ligne) ; le TI-99/4A, qui utilise le même export, n'a pas été émulé \\
-  \id{msx2-sprites}, \id{msx2-rom} & validé par émulateur & msxec \emph{et} openMSX 19.1 (C-BIOS MSX2) ; combinaison OU arbitrée par openMSX (section~\ref{sec:scene-ou}) ; sur MSX2+ (C-BIOS MSX2+) et turbo~R (FS-A1GT, en Z80), openMSX 19.1 seul, sprites et combinaison OU, 26 novembre 2026 \\
+  \id{msx2-sprites}, \id{msx2-rom} & validé par émulateur & msxec \emph{et} openMSX 19.1 (C-BIOS MSX2) ; combinaison OU arbitrée par openMSX (section~\ref{sec:scene-ou}) ; sur MSX2+ (C-BIOS MSX2+) et turbo~R (FS-A1GT, en Z80), openMSX 19.1 seul, sprites et combinaison OU, 26 novembre 2026 ; sprites composés (\id{hw-composite}) : msxec et openMSX sur MSX2, openMSX sur MSX2+, 4 décembre 2026 ; turbo~R non émulé dans ce mode (validé par tests) \\
   \id{msx2-bitmap}, \id{msx2-bitmap-asm} & validé par émulateur & openMSX 19.1 (C-BIOS MSX2, 23 novembre 2026), SCREEN~5 à~8, via la routine \id{msx2\_bmp\_draw} ; capture double (640×480) pour distinguer les 512 colonnes de SCREEN~6 et~7 ; msxec non utilisé ; sur MSX2+ (C-BIOS MSX2+) et turbo~R (FS-A1GT, en Z80), mêmes cartouches, YJK coupé (R\#25 non écrit), 28 novembre 2026 \\
   \id{ep-linear}, \id{ep-asm} & validé par émulateur & MAME 0.264 \cite{ep-mame-nick} (pilote \texttt{ep128}, ROM \fichier{ep128.zip} fournie par l'utilisateur, 23 et 25 novembre 2026), modes PIXEL et LPIXEL 2, 4, 16 (FIXBIAS~9) et 256 couleurs, via la routine \id{ep\_draw\_masked}, et mode ATTRIBUTE (FIXBIAS~9, 256 entrées de LPT d'une ligne), via la routine \id{ep\_draw\_attr} ; comparaison exacte des couleurs ; chargement de l'application par EXOS non exercé (code injecté en \texttt{\&0100}) ; Enterprise~64 non émulé \\
   \id{dai-linear}, \id{dai-asm} & validé par émulateur & MAME 0.264 \cite{dai-mame} (pilote \texttt{dai}, ROM \fichier{dai.zip} fournie par l'utilisateur, 23 et 26 novembre 2026), modes graphiques 528, 352, 176 et 88 points en 16 et 4 couleurs (registres de test 1, 3, 12, 14), via la routine \id{dai\_draw\_masked} ; comparaison exacte des couleurs ; programme écrit directement en mémoire (\texttt{\&1000}), chargement sur la machine non exercé \\
@@ -4744,6 +4750,8 @@ cargo run -p sprite-verify -- msx1-composite # sprites composés de plans et lim
                                          # dans msxec et openMSX
 cargo run -p sprite-verify -- msx2       # msx2-sprites + msx2-rom dans msxec et openMSX
 cargo run -p sprite-verify -- msx2-or    # combinaison OU (bit CC) d'une scène MSX2
+cargo run -p sprite-verify -- msx2-composite # sprites composés (OU à 4 et 3 plans,
+                                         # superposition, 8 par ligne) dans msxec et openMSX
 cargo run -p sprite-verify -- msx-basic  # msx-basic-sprites (disquette .dsk) dans msxec (MSX, MSX2, MSX2+)
                                          # et openMSX (turbo R)
 cargo run -p sprite-verify -- msx-basic-bitmap  # msx-basic (SCREEN 5 à 8, 10, 12) dans msxec

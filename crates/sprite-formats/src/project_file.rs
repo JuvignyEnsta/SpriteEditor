@@ -33,7 +33,10 @@
 //! (`{"kind": {"TmsPlane": {"slot": 2}}}`, ADR-056) sont une variante
 //! ajoutée sans changer de version : les fichiers de version 4 existants se
 //! relisent à l'identique, et un logiciel qui ne connaît pas la variante
-//! refuse le fichier (variante inconnue) au lieu de perdre les plans.
+//! refuse le fichier (variante inconnue) au lieu de perdre les plans. Les
+//! plans du V9938 (`{"kind": {"V9938Plane": {"slot": 1, "combine":
+//! {"OrCode": 1}}}}`, `"combine": "Overlay"` ou `"OrFree"`, ADR-057) sont
+//! ajoutés de la même façon, toujours en version 4.
 //!
 //! Les pixels sont encodés en base64 (voir `sprite_core::raster`). Le contenu
 //! de `project` est la sérialisation serde de `sprite_core::Project`.
@@ -480,6 +483,39 @@ mod tests {
         // Variante inconnue (logiciel plus récent) : fichier refusé.
         let bad = json.replace("TmsPlane", "PlanInconnu");
         assert!(from_json(&bad).is_err());
+    }
+
+    /// Plans du V9938 (ADR-057) : variante ajoutée sans changer de version,
+    /// avec sa technique (superposition, OU à code fixe, OU à codes libres).
+    #[test]
+    fn version_4_keeps_v9938_planes() {
+        use sprite_core::{LayerKind, LayerStack, V9938Combine};
+        let mut p = sample();
+        p.machine = "msx2".into();
+        p.mode = "hw-composite".into();
+        p.sheets[0].sprites[0].layers = Some(LayerStack::new([
+            LayerKind::V9938Plane {
+                slot: 1,
+                combine: V9938Combine::OrCode(1),
+            },
+            LayerKind::V9938Plane {
+                slot: 2,
+                combine: V9938Combine::OrCode(6),
+            },
+        ]));
+        let json = to_json(&p).unwrap();
+        assert!(json.contains("\"version\": 4"));
+        assert!(json.contains("\"V9938Plane\""), "{json}");
+        assert_eq!(from_json(&json).unwrap(), p);
+        let bad = json.replace("V9938Plane", "PlanInconnu");
+        assert!(from_json(&bad).is_err());
+        for combine in [V9938Combine::Overlay, V9938Combine::OrFree] {
+            p.sheets[0].sprites[0].layers = Some(LayerStack::new([LayerKind::V9938Plane {
+                slot: 3,
+                combine,
+            }]));
+            assert_eq!(from_json(&to_json(&p).unwrap()).unwrap(), p);
+        }
     }
 
     #[test]

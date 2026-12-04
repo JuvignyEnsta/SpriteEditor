@@ -173,7 +173,7 @@
   \item[Bit CC] bit~6 d'un octet de la table de couleurs des sprites du
     V9938 (MSX2) : la ligne de sprite correspondante se \emph{combine par OU}
     avec les sprites plus prioritaires qu'elle recouvre
-    (section~\ref{sec:scene-ou}).
+    (sections~\ref{sec:scene-ou} et~\ref{sec:v9938-compose}).
   \item[Bitplan] plan de bits : mémoire où chaque pixel n'occupe qu'un bit ;
     l'index de couleur d'un pixel réunit ses bits de plusieurs plans. Sur
     Atari ST et sur le Falcon en 256 couleurs, les plans sont
@@ -340,8 +340,10 @@
     est conservé (section~\ref{sec:sauv-amiga-sw}).
   \item[Couche] dans un sprite composé, partie de l'image affichée par un
     sprite matériel (couche multicolore ou haute résolution du C64, plan
-    monochrome du MSX1 et du TI-99/4A) ; la première couche de la liste est
-    devant (sections~\ref{sec:c64-compose} et~\ref{sec:tms-compose}).
+    monochrome du MSX1 et du TI-99/4A, plan du sprite mode~2 des MSX2,
+    MSX2+ et turbo~R) ; la première couche de la liste est devant
+    (sections~\ref{sec:c64-compose}, \ref{sec:tms-compose}
+    et~\ref{sec:v9938-compose}).
   \item[Couleur propre] couleur d'un registre individuel (\texttt{\$D027+n}
     sur C64, attribut de couleur sur MSX1 et TI-99/4A) fixée pour un seul sprite, sans
     modifier la palette partagée.
@@ -1129,7 +1131,9 @@
     matériels superposés (ses couches), dessiné comme une seule image et
     exporté couche par couche ; modes \id{c64/hw-composite}
     (section~\ref{sec:c64-compose}), \id{msx1/hw-composite} et
-    \id{ti99/hw-composite} (section~\ref{sec:tms-compose}).
+    \id{ti99/hw-composite} (section~\ref{sec:tms-compose}),
+    \id{hw-composite} des MSX2, MSX2+ et turbo~R
+    (section~\ref{sec:v9938-compose}).
   \item[Sprite composite] objet formé de plusieurs sprites matériels
     superposés ou juxtaposés (section~\ref{sec:composites}).
   \item[Sprite logiciel] dessin recopié dans la mémoire écran par une routine

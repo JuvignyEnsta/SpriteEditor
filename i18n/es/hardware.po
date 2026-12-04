@@ -676,8 +676,6 @@ msgstr "Índice 0 = transparente; índice 1 = color del sprite (atributo, 1–15
 msgid "Sprite matériel mode 2 (une couleur par ligne)"
 msgstr "Sprite por hardware modo 2 (un color por línea)"
 
-msgid "Taille et agrandissement communs. Combinaison OU (CC) non gérée."
-msgstr "Tamaño y ampliación comunes. Combinación OR (CC) no gestionada."
 
 msgid "Index 0 = transparent ; chaque ligne du sprite n'utilise qu'une entrée de palette (1–15)."
 msgstr "Índice 0 = transparente; cada línea del sprite usa una sola entrada de paleta (1–15)."
@@ -1628,8 +1626,6 @@ msgstr "dar los mismos colores compartidos (entradas 1 y 3) a los sprites multic
 msgid "Plan {slot}"
 msgstr "Plano {slot}"
 
-msgid "couche « {w} » inconnue (attendu : mc ou hires1 à hires7 sur le C64, plan1 à plan32 sur le TMS9918A)"
-msgstr "capa «{w}» desconocida (se espera: mc o hires1 a hires7 en el C64, plan1 a plan32 en el TMS9918A)"
 
 msgid "couche « {} » étrangère à la technique de ce mode"
 msgstr "la capa «{}» no pertenece a la técnica de este modo"
@@ -1684,3 +1680,81 @@ msgstr "Sprites de hardware compuestos (planos monocromos superpuestos)"
 
 msgid "Index 0 transparent ; index k = plan k (couleur d'attribut propre, 1–15). Chaque plan est un sprite matériel monochrome, le plus petit numéro devant ; même position, même taille et même agrandissement pour tous les plans. Un objet de N plans occupe N sprites sur chacune de ses lignes : le VDP n'en affiche que 4 par ligne."
 msgstr "Índice 0 transparente; índice k = plano k (color de atributo propio, 1–15). Cada plano es un sprite de hardware monocromo, el número más bajo delante; misma posición, mismo tamaño y misma ampliación para todos los planos. Un objeto de N planos ocupa N sprites en cada una de sus líneas: el VDP solo muestra 4 por línea."
+
+msgid "Plan {slot} (OU, code {code})"
+msgstr "Plano {slot} (O, código {code})"
+
+msgid "Plan {slot} (OU, code par ligne)"
+msgstr "Plano {slot} (O, código por línea)"
+
+msgid "couche « {w} » inconnue (attendu : mc ou hires1 à hires7 sur le C64, plan1 à plan32 sur le TMS9918A, sup1 à sup8, or1 à or4 ou or1=code à or4=code sur le V9938)"
+msgstr "capa «{w}» desconocida (se espera: mc o hires1 a hires7 en el C64, plan1 a plan32 en el TMS9918A, sup1 a sup8, or1 a or4 u or1=code a or4=code en el V9938)"
+
+msgid "{} plans : le VDP n'affiche que {per_line} sprites par ligne et tous les plans de l'objet couvrent les mêmes lignes"
+msgstr "{} planos: el VDP solo muestra {per_line} sprites por línea y todos los planos del objeto cubren las mismas líneas"
+
+msgid "rang de plan {slot} hors de 1 à {per_line} ou en double"
+msgstr "rango de plano {slot} fuera de 1 a {per_line} o duplicado"
+
+msgid "plan {slot} : technique différente de celle du premier plan (superposition, OU à codes fixes et OU à codes libres ne se mélangent pas dans un objet)"
+msgstr "plano {slot}: técnica distinta de la del primer plano (superposición, O con códigos fijos y O con códigos libres no se mezclan en un objeto)"
+
+msgid "plan {slot} : code couleur {code} hors de 1 à 15"
+msgstr "plano {slot}: código de color {code} fuera de 1 a 15"
+
+msgid "{} plans combinés par OU : {max_or} au plus (codes de 4 bits ; 4 plans de codes 1, 2, 4 et 8 donnent déjà les 15 couleurs)"
+msgstr "{} planos combinados por O: {max_or} como máximo (códigos de 4 bits; 4 planos de códigos 1, 2, 4 y 8 ya dan los 15 colores)"
+
+msgid "ligne {} : {colours} couleurs pour {planes} plan(s) superposé(s) — un plan n'a qu'une couleur par ligne ; {count} pixel(s) non affichés, premier : pixel {} (code {index})"
+msgstr "línea {}: {colours} colores para {planes} plano(s) superpuesto(s) — un plano solo tiene un color por línea; {count} píxel(es) no mostrados, primero: píxel {} (código {index})"
+
+msgid "ligne {} : {count} pixel(s) dont le code n'est pas un OU des codes des plans ; premier : pixel {} (code {index}, affiché {shown})"
+msgstr "línea {}: {count} píxel(es) cuyo código no es un O de los códigos de los planos; primero: píxel {} (código {index}, mostrado {shown})"
+
+msgid "ligne {} : aucun choix de {planes} code(s) de plans ne donne par OU les {colours} couleurs de la ligne ; {count} pixel(s) non représentés, premier : pixel {} (code {index}, affiché {shown})"
+msgstr "línea {}: ninguna elección de {planes} código(s) de planos da por O los {colours} colores de la línea; {count} píxel(es) no representados, primero: píxel {} (código {index}, mostrado {shown})"
+
+msgid "{colours} pixel(s) de couleurs en surnombre sur leur ligne rendus transparents"
+msgstr "{colours} píxel(es) de colores sobrantes en su línea convertidos en transparentes"
+
+msgid "{or} pixel(s) remplacés par le code que le VDP affiche (OU des plans)"
+msgstr "{or} píxel(es) sustituidos por el código que muestra el VDP (O de los planos)"
+
+msgid "choisir une seule technique dans le dialogue « Couches… »"
+msgstr "elegir una sola técnica en el diálogo «Capas…»"
+
+msgid "choisir un code de 1 à 15 (1, 2, 4 et 8 donnent les 15 couleurs)"
+msgstr "elegir un código de 1 a 15 (1, 2, 4 y 8 dan los 15 colores)"
+
+msgid "ajouter un plan (8 au plus), réduire les couleurs de la ligne, passer à la combinaison OU, ou réparer (pixels des couleurs les moins employées rendus transparents)"
+msgstr "añadir un plano (8 como máximo), reducir los colores de la línea, pasar a la combinación O, o reparar (píxeles de los colores menos usados convertidos en transparentes)"
+
+msgid "choisir des codes de plans qui couvrent ce code (1, 2, 4 et 8 donnent les 15 couleurs), repeindre ces pixels, ou réparer (code affiché par le VDP)"
+msgstr "elegir códigos de planos que cubran este código (1, 2, 4 y 8 dan los 15 colores), repintar esos píxeles, o reparar (código mostrado por el VDP)"
+
+msgid "ajouter un plan (4 au plus en OU), réduire les couleurs de la ligne, ou réparer (code affiché par le VDP)"
+msgstr "añadir un plano (4 como máximo en O), reducir los colores de la línea, o reparar (código mostrado por el VDP)"
+
+msgid "{or_stacked} sprite(s) répartis en 4 plans combinés par OU (codes 1, 2, 4 et 8) : plus d'une couleur sur certaines lignes"
+msgstr "{or_stacked} sprite(s) repartidos en 4 planos combinados por O (códigos 1, 2, 4 y 8): más de un color en algunas líneas"
+
+msgid "{merged} sprite(s) composé(s) ramené(s) à un seul plan : un sprite simple du mode 2 n'a qu'une couleur par ligne"
+msgstr "{merged} sprite(s) compuesto(s) reducido(s) a un solo plano: un sprite simple del modo 2 solo tiene un color por línea"
+
+msgid "{dropped} pixel(s) modifiés : image affichée par le VDP, puis la couleur la plus employée de chaque ligne"
+msgstr "{dropped} píxel(es) modificados: imagen mostrada por el VDP, y luego el color más usado de cada línea"
+
+msgid "conversion sans perte : chaque sprite devient un plan unique (une couleur par ligne)"
+msgstr "conversión sin pérdida: cada sprite se convierte en un plano único (un color por línea)"
+
+msgid "conversion sans perte : mêmes sprites du mode 2"
+msgstr "conversión sin pérdida: mismos sprites del modo 2"
+
+msgid "Taille et agrandissement communs. Combinaison OU (bit CC) : dans les scènes (case « OU ») et dans le mode composé hw-composite."
+msgstr "Tamaño y ampliación comunes. Combinación O (bit CC): en las escenas (casilla «O») y en el modo compuesto hw-composite."
+
+msgid "Sprites matériels composés mode 2 (plans superposés ou combinés par OU)"
+msgstr "Sprites hardware compuestos modo 2 (planos superpuestos o combinados por O)"
+
+msgid "Image en codes de couleur (0 transparent, 1–15), répartie entre les plans ligne par ligne. Superposition : N plans = N couleurs par ligne, le plus petit numéro devant. OU (bit CC) : là où les plans se recouvrent, le VDP affiche le OU de leurs codes (codes 1, 2, 4, 8 : 15 couleurs avec 4 plans). Même position, même taille ; un objet de N plans occupe N des 8 sprites de chacune de ses lignes."
+msgstr "Imagen en códigos de color (0 transparente, 1–15), repartida entre los planos línea a línea. Superposición: N planos = N colores por línea, el número más bajo delante. O (bit CC): donde los planos se solapan, el VDP muestra el O de sus códigos (códigos 1, 2, 4, 8: 15 colores con 4 planos). Misma posición, mismo tamaño; un objeto de N planos ocupa N de los 8 sprites de cada una de sus líneas."

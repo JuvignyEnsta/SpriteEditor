@@ -117,7 +117,9 @@ Pour un objet à plusieurs couleurs par ligne, superposez deux sprites dans une
 scène (sprite composite, section~\ref{sec:composites}). La limite de 8 sprites
 par ligne du MSX2 est vérifiée par la scène. Cochez la case \ui{OU} du
 sprite placé derrière pour que le V9938 combine les index par OU (bit CC) :
-trois couleurs avec deux sprites (section~\ref{sec:scene-ou}).
+trois couleurs avec deux sprites (section~\ref{sec:scene-ou}). Pour dessiner
+un tel objet comme une seule image, utilisez plutôt le mode \ui{Sprites
+matériels composés mode 2} (section~\ref{sec:v9938-compose}).
 \end{astuce}
 
 \begin{attention}[Import PNG avec nouvelle palette]
@@ -146,13 +148,18 @@ L'export \ui{MSX2 : sprites mode 2 (motifs, couleurs par ligne, palette V9938)}
     port \texttt{\#9A} après avoir écrit 0 dans R\#16.
 \end{itemize}
 Le manifeste indique, pour chaque frame, son numéro de motif et la position de
-ses couleurs dans le \fichier{.col}, puis les plans des scènes à combiner par
-OU (exemple réel, projet de deux sprites et une scène \enquote{OU}) :
+ses couleurs dans le \fichier{.col} ; une scène qui combine des sprites par
+OU reçoit en plus sa table de couleurs, \fichier{<nom>-scene<k>.col}, avec le
+bit CC posé (exemple réel, projet de deux sprites et une scène
+\enquote{OU}) :
 \begin{lstlisting}
   sprite #0   base/défaut/0                    motif   0, couleurs à l'offset 0
   sprite #1   dessus/défaut/0                  motif   4, couleurs à l'offset 16
 Palette (premier sprite) : .pal, 16 entrée(s), 32 octets.
-scène « OU », plan 1 : combiné par OU (CC), mettre le bit 6 de ses 16 octets de couleur
+scène « OU » : ballon-scene1.col, table de couleurs de ses plans dans l'ordre des plans
+matériels (16 octets par plan, bit 6 CC posé sur les plans combinés) ; [...]
+  plan 0 : placement 1 (« base », animation 0, frame 0), motif 0, X = 100, Y = 80, CC = 0
+  plan 1 : placement 2 (« dessus », animation 0, frame 0), motif 4, X = 104, Y = 84, CC = 1
 \end{lstlisting}
 L'export \ui{MSX2 : cartouche d'exemple (.rom, sjasmplus) affichant les
 sprites en mode 2} (\id{msx2-rom}) écrit les mêmes fichiers et un

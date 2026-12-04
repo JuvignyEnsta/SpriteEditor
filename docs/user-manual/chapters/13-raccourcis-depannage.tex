@@ -1224,9 +1224,11 @@ Ces raccourcis sont rappelés par \menu{Aide}{Raccourcis clavier} ;
   \item \textbf{Atari} : pas de découpage aux bords ni de copies
     prédécalées ; 16 pixels de marge à droite nécessaires pour une
     abscisse non multiple de 16.
-  \item \textbf{MSX2} : la combinaison OU (bit CC) n'est simulée que dans les
-    scènes ; le bit CC n'est pas écrit dans le fichier \fichier{.col}, le
-    manifeste indique seulement les plans concernés. Sur une ligne sans
+  \item \textbf{MSX2} : la combinaison OU (bit CC) est simulée dans les
+    scènes et dans le mode composé \id{hw-composite} ; le bit CC est écrit
+    dans la table de couleurs des sprites composés et dans celle des scènes
+    (\fichier{<nom>-scene<k>.col}), pas dans le \fichier{.col} des sprites
+    simples. Sur une ligne sans
     sprite non combiné plus prioritaire, l'éditeur suit openMSX (sprite
     combiné masqué), comportement non documenté sur lequel msxec diverge et
     qui n'a pas été vérifié sur matériel. Le décalage EC et le bit IC ne sont

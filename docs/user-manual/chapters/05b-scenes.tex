@@ -171,9 +171,10 @@ entièrement hors de l'écran est ignoré par les règles de limites.
   \id{scene.too-many-sprites} & erreur & plus de sprites visibles que de
     sprites matériels : 8 (C64, Amiga), 4 (Amiga, sprites attachés : deux
     canaux par sprite), 16 (CPC Plus), 32 (MSX1, TI-99/4A, MSX2), 128
-    (Spectrum Next). Un sprite composé (C64, MSX1, TI-99/4A) compte autant
-    de sprites que de couches, ici comme pour \id{scene.per-line}
-    (sections~\ref{sec:c64-compose} et~\ref{sec:tms-compose}). \\
+    (Spectrum Next). Un sprite composé (C64, MSX1, TI-99/4A, MSX2, MSX2+,
+    turbo~R) compte autant de sprites que de couches, ici comme pour
+    \id{scene.per-line} (sections~\ref{sec:c64-compose},
+    \ref{sec:tms-compose} et~\ref{sec:v9938-compose}). \\
   \id{scene.c64-mc-shared} & erreur & C64 : deux sprites multicolores
     (simples ou composés) de la scène demandent des couleurs partagées
     \texttt{\$D025}/\texttt{\$D026} différentes, alors que ces registres
@@ -408,16 +409,29 @@ Un placement combiné reste un sprite matériel à part entière : il compte dan
 le nombre total de sprites et dans la limite de 8 par ligne.
 
 \paragraph{À l'export.} Le bit CC dépend du placement dans la scène, pas du
-dessin du sprite : l'export \id{msx2-sprites} écrit toujours des octets de
-couleur avec CC à 0, et son manifeste liste les plans à combiner. Exemple réel
-pour une scène \enquote{OU} dont le placement~2 est combiné :
+dessin du sprite : le fichier \fichier{.col} des sprites garde CC à 0, et
+l'export \id{msx2-sprites} écrit en plus, pour chaque scène qui combine des
+placements par OU (ou qui place un sprite composé de plusieurs plans), la
+\textbf{table de couleurs de la scène} : \fichier{<nom>-scene<k>.col}
+($k$ = numéro de la scène), 16 octets par plan dans l'ordre des plans
+matériels, avec le \textbf{bit~6 (CC) posé} sur les plans combinés. Exemple
+réel pour une scène \enquote{OU} de deux sprites dont le placement~2 est
+combiné :
 \begin{lstlisting}
-scène « OU », plan 1 : combiné par OU (CC), mettre le bit 6 de ses 16 octets de couleur
+scène « OU » : ballon-scene1.col, table de couleurs de ses plans dans l'ordre des plans
+matériels (16 octets par plan, bit 6 CC posé sur les plans combinés) ; attributs :
+octet 0 = Y − 1, octet 1 = X, octet 2 = motif.
+  plan 0 : placement 1 (« base », animation 0, frame 0), motif 0, X = 100, Y = 80, CC = 0
+  plan 1 : placement 2 (« dessus », animation 0, frame 0), motif 4, X = 104, Y = 84, CC = 1
+$ xxd ballon-scene1.col
+00000000: 0005 0505 0505 0505 0505 0505 0505 0500  ................
+00000010: 4040 4a4a 4a4a 4a4a 4a4a 4a4a 4a4a 4040  @@JJJJJJJJJJJJ@@
 \end{lstlisting}
-Les plans sont numérotés à partir de 0, comme les sprites du VDP : le plan~1
-est le placement~2 de la fenêtre des scènes. Votre programme doit mettre à 1
-le bit~6 (\texttt{OR \#40}) des 16 octets de couleur de ce plan dans la table
-de couleurs des sprites.
+Les plans sont numérotés à partir de 0, comme les sprites du VDP, et les
+placements à partir de 1, comme dans la fenêtre des scènes. Copiez ce
+fichier dans la table de couleurs des sprites (512 octets avant la table
+d'attributs), puis écrivez les attributs indiqués : vous n'avez plus à poser
+le bit CC vous-même.
 
 \section{Scènes, conformité et export}
 
@@ -482,7 +496,9 @@ projet y est lui-même fait de plusieurs sprites matériels superposés (une
 couche multicolore et des couches haute résolution), dessinés comme une
 seule image et exportés couche par couche (section~\ref{sec:c64-compose}).
 Sur MSX1 et TI-99/4A, le mode \id{hw-composite} superpose de même des plans
-monochromes, un par couleur (section~\ref{sec:tms-compose}).
+monochromes, un par couleur (section~\ref{sec:tms-compose}) ; sur MSX2,
+MSX2+ et turbo~R, il superpose ou combine par OU des plans du sprite mode~2
+(section~\ref{sec:v9938-compose}).
 
 \section{Tutoriel : vérifier une scène MSX1}
 
