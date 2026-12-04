@@ -29,6 +29,7 @@
 //! celle qui suit le `00 00` final, et un octet de plus est enregistré.
 
 use crate::error::FormatError;
+use sprite_i18n::tr;
 
 /// Mots-clés de la ROM BASIC 1.1 de l'Atmos, jeton `$80 + rang`.
 pub const KEYWORDS: [&str; 119] = [
@@ -58,7 +59,7 @@ fn ascii(c: char) -> Result<u8, FormatError> {
     if c.is_ascii() && !c.is_ascii_control() {
         Ok(c as u8)
     } else {
-        Err(FormatError::Unsupported(format!(
+        Err(FormatError::Unsupported(tr!(
             "caractère « {c} » hors du jeu ASCII de l'Oric"
         )))
     }
@@ -129,9 +130,9 @@ pub fn tokenize(program: &str) -> Result<Vec<u8>, FormatError> {
         let digits: String = line.chars().take_while(char::is_ascii_digit).collect();
         let number: u32 = digits
             .parse()
-            .map_err(|_| FormatError::Unsupported(format!("ligne sans numéro : « {line} »")))?;
+            .map_err(|_| FormatError::Unsupported(tr!("ligne sans numéro : « {line} »")))?;
         if number > MAX_LINE {
-            return Err(FormatError::Unsupported(format!(
+            return Err(FormatError::Unsupported(tr!(
                 "ligne {number} : le BASIC de l'Oric s'arrête à {MAX_LINE}"
             )));
         }

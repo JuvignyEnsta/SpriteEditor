@@ -18,9 +18,14 @@
 //! Vérification : les tests compilent le code produit avec `cc` (C99,
 //! `-Wall -Wextra -Werror`), `c++` (C++17), `rustc` et `python3` lorsque ces
 //! outils sont installés.
+//!
+//! Les commentaires des sources produits sont rédigés dans la langue
+//! courante (`sprite_i18n`) ; les identifiants (`DATA`, `OFFSETS`,
+//! `FRAME_COUNT`, `frame`) ne changent pas.
 
 use crate::error::FormatError;
 use crate::export::{ExportContext, ExportOutput, ExportStatus, Exporter, OutputFile, exporters};
+use sprite_i18n::{t, tr};
 
 /// Langage cible.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -96,17 +101,19 @@ pub fn generate(
     ends.push(bytes.len());
     let frames = offsets.len();
     let n = bytes.len();
+    let c_data = t("Octets au format natif décrit ci-dessus.");
+    let c_offsets = t("Début de chaque frame, puis taille totale.");
     match lang {
         Language::C => {
             let up = id.to_ascii_uppercase();
             format!(
                 "/*\n{}\n */\n#ifndef {up}_H\n#define {up}_H\n\n#include <stddef.h>\n\n\
-                 /* Octets au format natif décrit ci-dessus. */\n\
+                 /* {c_data} */\n\
                  static const unsigned char {up}_DATA[{n}] = {{\n{}\n}};\n\n\
-                 /* Début de chaque frame, puis taille totale. */\n\
+                 /* {c_offsets} */\n\
                  static const size_t {up}_OFFSETS[{}] = {{ {} }};\n\n\
                  #define {up}_FRAME_COUNT {frames}u\n\n\
-                 /* Octets de la frame i (NULL si i est hors limites) ; *len reçoit leur nombre. */\n\
+                 /* {c_frame} */\n\
                  static inline const unsigned char *{id}_frame(size_t i, size_t *len)\n{{\n\
                  \x20   if (i >= {up}_FRAME_COUNT) {{\n        return NULL;\n    }}\n\
                  \x20   if (len) {{\n        *len = {up}_OFFSETS[i + 1] - {up}_OFFSETS[i];\n    }}\n\
@@ -117,14 +124,17 @@ pub fn generate(
                 ends.iter()
                     .map(|o| format!("{o}u"))
                     .collect::<Vec<_>>()
-                    .join(", ")
+                    .join(", "),
+                c_frame = t(
+                    "Octets de la frame i (NULL si i est hors limites) ; *len reçoit leur nombre."
+                ),
             )
         }
         Language::Rust => format!(
-            "{}\n\n/// Octets au format natif décrit ci-dessus.\npub static DATA: [u8; {n}] = [\n{}\n];\n\n\
-             /// Début de chaque frame, puis taille totale.\npub const OFFSETS: [usize; {}] = [{}];\n\n\
-             /// Nombre de frames.\npub const FRAME_COUNT: usize = {frames};\n\n\
-             /// Octets de la frame `i` (`None` si `i` est hors limites).\n\
+            "{}\n\n/// {c_data}\npub static DATA: [u8; {n}] = [\n{}\n];\n\n\
+             /// {c_offsets}\npub const OFFSETS: [usize; {}] = [{}];\n\n\
+             /// {c_count}\npub const FRAME_COUNT: usize = {frames};\n\n\
+             /// {c_frame}\n\
              pub fn frame(i: usize) -> Option<&'static [u8]> {{\n\
              \x20   if i >= FRAME_COUNT {{\n        return None;\n    }}\n\
              \x20   Some(&DATA[OFFSETS[i]..OFFSETS[i + 1]])\n}}\n",
@@ -134,12 +144,14 @@ pub fn generate(
             ends.iter()
                 .map(|o| o.to_string())
                 .collect::<Vec<_>>()
-                .join(", ")
+                .join(", "),
+            c_count = t("Nombre de frames."),
+            c_frame = t("Octets de la frame `i` (`None` si `i` est hors limites)."),
         ),
         Language::Python => format!(
-            "\"\"\"\n{}\n\"\"\"\n\n# Octets au format natif décrit ci-dessus.\nDATA = bytes([\n{}\n])\n\n\
-             # Début de chaque frame, puis taille totale.\nOFFSETS = ({},)\n\nFRAME_COUNT = {frames}\n\n\n\
-             def frame(i):\n    \"\"\"Octets de la frame i (IndexError si i est hors limites).\"\"\"\n\
+            "\"\"\"\n{}\n\"\"\"\n\n# {c_data}\nDATA = bytes([\n{}\n])\n\n\
+             # {c_offsets}\nOFFSETS = ({},)\n\nFRAME_COUNT = {frames}\n\n\n\
+             def frame(i):\n    \"\"\"{c_frame}\"\"\"\n\
              \x20   if not 0 <= i < FRAME_COUNT:\n        raise IndexError(i)\n\
              \x20   return DATA[OFFSETS[i]:OFFSETS[i + 1]]\n",
             header.join("\n").replace("\"\"\"", "'''"),
@@ -147,7 +159,8 @@ pub fn generate(
             ends.iter()
                 .map(|o| o.to_string())
                 .collect::<Vec<_>>()
-                .join(", ")
+                .join(", "),
+            c_frame = t("Octets de la frame i (IndexError si i est hors limites)."),
         ),
     }
 }
@@ -178,35 +191,41 @@ impl Exporter for CodeExporter {
     }
     fn name(&self) -> &'static str {
         match self.0 {
-            Language::C => "Code C/C++ : données natives + fonction d'accès (en-tête .h)",
-            Language::Rust => "Code Rust : données natives + fonction d'accès (module .rs)",
-            Language::Python => "Code Python : données natives + fonction d'accès (module .py)",
+            Language::C => t("Code C/C++ : données natives + fonction d'accès (en-tête .h)"),
+            Language::Rust => t("Code Rust : données natives + fonction d'accès (module .rs)"),
+            Language::Python => t("Code Python : données natives + fonction d'accès (module .py)"),
         }
     }
     fn status(&self) -> ExportStatus {
         ExportStatus::TestedByVectors
     }
     fn description(&self) -> &'static str {
-        "Les fichiers binaires de l'exporteur natif du mode sont convertis en code source : tableau \
+        t(
+            "Les fichiers binaires de l'exporteur natif du mode sont convertis en code source : tableau \
          DATA (octets au format natif), OFFSETS (début de chaque frame puis taille totale), FRAME_COUNT \
          et une fonction frame(i) qui retourne les octets d'une frame. La description du format natif \
          est recopiée en commentaire. Compilation vérifiée par les tests (cc -std=c99 -Wall -Wextra \
-         -Werror -pedantic, c++ -std=c++17, rustc, python3)."
+         -Werror -pedantic, c++ -std=c++17, rustc, python3).",
+        )
     }
     fn supports(&self, machine: &str, mode: &str) -> bool {
         base_exporter(machine, mode).is_some()
     }
     fn export(&self, ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatError> {
         let base = base_exporter(ctx.machine.id, ctx.mode.id)
-            .ok_or_else(|| FormatError::Unsupported("aucun exporteur natif pour ce mode".into()))?;
+            .ok_or_else(|| FormatError::Unsupported(tr!("aucun exporteur natif pour ce mode")))?;
         let native = base.export(ctx)?;
         let mut header = vec![
-            format!(
+            tr!(
                 "Généré par l'éditeur de sprites rétro {} — ne pas modifier à la main.",
                 env!("CARGO_PKG_VERSION")
             ),
-            format!("Machine : {} — mode : {}", ctx.machine.name, ctx.mode.name),
-            format!(
+            tr!(
+                "Machine : {} — mode : {}",
+                t(ctx.machine.name),
+                t(ctx.mode.name)
+            ),
+            tr!(
                 "Format natif : {} ({}, {})",
                 base.name(),
                 base.id(),
@@ -215,10 +234,10 @@ impl Exporter for CodeExporter {
         ];
         header.extend(textwrap(base.description(), 90));
         let mut files = Vec::new();
-        let mut manifest = vec![format!("Données issues de l'exporteur « {} ».", base.id())];
+        let mut manifest = vec![tr!("Données issues de l'exporteur « {} ».", base.id())];
         for f in native.files {
             if is_text(&f) {
-                manifest.push(format!("{} : fichier texte recopié tel quel", f.name));
+                manifest.push(tr!("{} : fichier texte recopié tel quel", f.name));
                 files.push(f);
                 continue;
             }
@@ -234,13 +253,13 @@ impl Exporter for CodeExporter {
                 Language::Python => ("py", format!("{stem}.py")),
             };
             let mut h = header.clone();
-            h.push(format!(
+            h.push(tr!(
                 "Fichier natif d'origine : {} ({} octets, {} frame(s))",
                 f.name,
                 f.bytes.len(),
                 offsets.len()
             ));
-            manifest.push(format!(
+            manifest.push(tr!(
                 "{name} : {} octets, {} frame(s) (.{ext})",
                 f.bytes.len(),
                 offsets.len()

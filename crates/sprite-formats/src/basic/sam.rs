@@ -38,6 +38,7 @@
 use super::{DataFormat, Program};
 use crate::error::FormatError;
 use crate::native::sam_basic;
+use sprite_i18n::{t, tr};
 
 /// Source sjasmplus du préambule, suivie de `zx_draw_masked`
 /// ([`crate::asm::ZX_DRAW_MASKED`]), de `sam_draw_masked`
@@ -580,30 +581,30 @@ pub fn slot_size(mode: u8, sprites: &[SpriteData]) -> usize {
 /// plus de 32 Kio.
 pub fn blob(mode: u8, sprites: &[SpriteData], slots: u8) -> Result<(u32, Vec<u8>), FormatError> {
     if !(1..=4).contains(&mode) {
-        return Err(FormatError::Unsupported(format!("MODE {mode} : 1 à 4")));
+        return Err(FormatError::Unsupported(tr!("MODE {mode} : 1 à 4")));
     }
     if sprites.is_empty() || sprites.len() > 31 {
-        return Err(FormatError::Unsupported(format!(
+        return Err(FormatError::Unsupported(tr!(
             "{} sprite(s) : 1 à 31 par programme",
             sprites.len()
         )));
     }
     for (n, s) in sprites.iter().enumerate() {
         if s.frames.is_empty() || s.frames.len() > 255 {
-            return Err(FormatError::Unsupported(format!(
+            return Err(FormatError::Unsupported(tr!(
                 "sprite {n} : {} frame(s), 1 à 255",
                 s.frames.len()
             )));
         }
         let (w, h) = (usize::from(s.width_bytes), usize::from(s.height));
         if w == 0 || w as u32 > bytes_per_line(mode) || h == 0 || h > 192 {
-            return Err(FormatError::Unsupported(format!(
+            return Err(FormatError::Unsupported(tr!(
                 "sprite {n} : {w} octet(s) × {h} ligne(s) hors de l'écran"
             )));
         }
         let size = frame_len(mode, w, h);
         if s.frames.iter().any(|f| f.len() != size) {
-            return Err(FormatError::Unsupported(format!(
+            return Err(FormatError::Unsupported(tr!(
                 "sprite {n} : frame de taille différente de {size} octets"
             )));
         }
@@ -616,7 +617,7 @@ pub fn blob(mode: u8, sprites: &[SpriteData], slots: u8) -> Result<(u32, Vec<u8>
         0..=16_384 => BASE_SMALL,
         16_385..=32_768 => BASE_LARGE,
         _ => {
-            return Err(FormatError::Unsupported(format!(
+            return Err(FormatError::Unsupported(tr!(
                 "bloc de {len} octets : 32 Kio au plus (réduire frames, sprites ou tampons)"
             )));
         }
@@ -729,9 +730,9 @@ pub struct Generated {
 pub fn program(p: &Params<'_>) -> Result<Generated, FormatError> {
     let (base, full) = blob(p.mode, p.sprites, p.slots)?;
     if p.palette.len() > 16 {
-        return Err(FormatError::Unsupported(
-            "palette de plus de 16 entrées".into(),
-        ));
+        return Err(FormatError::Unsupported(tr!(
+            "palette de plus de 16 entrées"
+        )));
     }
     let size = slot_size(p.mode, p.sprites);
     let loaded = full.len() - usize::from(p.slots) * size;
@@ -761,7 +762,7 @@ pub fn program(p: &Params<'_>) -> Result<Generated, FormatError> {
     // chaînes du chargeur : marge de 2 Kio sous le bloc.
     let end = sam_basic::PROG as usize + tokens.len() + 2048;
     if end > base as usize {
-        return Err(FormatError::Unsupported(format!(
+        return Err(FormatError::Unsupported(tr!(
             "programme de {} octets (tokenisé) : il atteindrait le bloc en {base} ; réduire le nombre de frames (--opt frames=) ou de sprites",
             tokens.len()
         )));
@@ -811,22 +812,24 @@ fn text(
     prog.line(format!("REM {title}"));
     match p.family {
         Family::Call => {
-            prog.line("REM Famille A : CALL b,sprite,x,y,frame");
+            prog.line(t("REM Famille A : CALL b,sprite,x,y,frame"));
             if slots_at.is_some() {
-                prog.line(
+                prog.line(t(
                     "REM CALL b,sprite,x,y,frame,tampon sauve le fond, CALL b,tampon le restaure",
-                );
+                ));
             }
         }
         Family::Procedure => {
-            prog.line("REM Famille B : sprite n,x,y,f");
+            prog.line(t("REM Famille B : sprite n,x,y,f"));
             if slots_at.is_some() {
-                prog.line("REM spritef t,n,x,y,f sauve le fond, efface t le restaure");
+                prog.line(t(
+                    "REM spritef t,n,x,y,f sauve le fond, efface t le restaure",
+                ));
             }
         }
     }
     let max_x = 256 * if p.mode == 3 { 2 } else { 1 } - 1;
-    prog.line(format!(
+    prog.line(tr!(
         "REM MODE {} : x 0-{max_x} (par {}), y 0-191 ; bloc de {full_len} octets en {base}",
         p.mode,
         points_per_byte(p.mode)
@@ -851,7 +854,10 @@ fn text(
             prog.line("READ k: LET s=0: FOR i=1 TO k: READ v: POKE a,v: LET a=a+1: LET s=s+v: NEXT i: READ c");
         }
     }
-    prog.line("IF s<>c THEN PRINT \"Erreur DATA\";l: STOP");
+    prog.line(format!(
+        "IF s<>c THEN PRINT \"{}\";l: STOP",
+        t("Erreur DATA")
+    ));
     prog.line("NEXT l");
     if let Some((at, size)) = slots_at {
         prog.line(format!(
@@ -880,7 +886,7 @@ fn text(
         prog.line(show(p.family, x, y, slots_at.is_some()));
         prog.line(format!("PAUSE {delay}: NEXT f: GO TO {first}"));
     }
-    let end_line = prog.line("REM Fin");
+    let end_line = prog.line(format!("REM {}", t("Fin")));
     let payloads = super::data_payloads(bytes, format);
     prog.line(format!("DATA {}", payloads.len()));
     for payload in &payloads {
@@ -895,7 +901,7 @@ fn text(
         prog.line("CALL b,t: END PROC");
     }
     if prog.last_number().unwrap_or(0) > sam_basic::MAX_LINE {
-        return Err(FormatError::Unsupported(format!(
+        return Err(FormatError::Unsupported(tr!(
             "numéros de ligne au-delà de {} (réduire --opt ligne= ou --opt pas=)",
             sam_basic::MAX_LINE
         )));

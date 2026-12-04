@@ -13,7 +13,6 @@ sprite-hardware.workspace = true
 sprite-render.workspace = true
 serde.workspace = true
 serde_json.workspace = true
-thiserror.workspace = true
 png.workspace = true
 
 [dev-dependencies]

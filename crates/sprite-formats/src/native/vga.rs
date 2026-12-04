@@ -14,6 +14,7 @@
 use crate::error::FormatError;
 use sprite_core::{Frame, HwColor, Transparency};
 use sprite_hardware::profiles::vga::dac_bytes;
+use sprite_i18n::tr;
 
 /// Encode une frame.
 ///
@@ -56,7 +57,7 @@ pub fn decode_frame(
     height: u32,
 ) -> Result<Vec<Option<u32>>, FormatError> {
     if bytes.len() != (width * height * 2) as usize {
-        return Err(FormatError::Corrupt(format!("{} octets", bytes.len())));
+        return Err(FormatError::Corrupt(tr!("{} octets", bytes.len())));
     }
     Ok(bytes
         .chunks_exact(2)

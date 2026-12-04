@@ -26,6 +26,7 @@
 
 use super::{DataFormat, Program, data_payloads};
 use crate::error::FormatError;
+use sprite_i18n::{t, tr};
 
 /// Source sjasmplus du préambule (à assembler avant
 /// [`crate::asm::MSX2_BMP_DRAW`], puis l'étiquette `msxb_table`).
@@ -377,9 +378,9 @@ pub fn blob(
     slots: u8,
 ) -> Result<(Vec<u8>, Vec<usize>), FormatError> {
     if sprites.len() > 255 || sprites.iter().any(|s| s.frames.len() > 255) {
-        return Err(FormatError::Unsupported(
-            "plus de 255 sprites ou de 255 frames par sprite".into(),
-        ));
+        return Err(FormatError::Unsupported(tr!(
+            "plus de 255 sprites ou de 255 frames par sprite"
+        )));
     }
     let mut out = MSXB_CODE.to_vec();
     let mut reloc = MSXB_RELOC.to_vec();
@@ -396,7 +397,7 @@ pub fn blob(
     for s in sprites {
         let frame_len = s.frames.first().map_or(0, Vec::len);
         let frame_len16 = u16::try_from(frame_len).map_err(|_| {
-            FormatError::Unsupported(format!("frame de {frame_len} octets (65 535 au plus)"))
+            FormatError::Unsupported(tr!("frame de {frame_len} octets (65 535 au plus)"))
         })?;
         reloc.push(out.len());
         out.extend((data_at as u16).to_le_bytes());
@@ -419,7 +420,7 @@ pub fn blob(
         out.resize(out.len() + usize::from(slots) * size, 0);
     }
     if out.len() > 0xFFFF {
-        return Err(FormatError::Unsupported(format!(
+        return Err(FormatError::Unsupported(tr!(
             "bloc de {} octets : trop gros pour le MSX",
             out.len()
         )));
@@ -494,9 +495,10 @@ pub const MEMORY_MAX: usize = 20_000;
 pub fn program(p: &Params<'_>) -> Result<Generated, FormatError> {
     for s in p.sprites {
         if s.width_bytes == 0 || s.height == 0 || u32::from(s.height) > 212 {
-            return Err(FormatError::Unsupported(format!(
+            return Err(FormatError::Unsupported(tr!(
                 "sprite de {} octets × {} lignes : 1–255 octets et 1–212 lignes attendus",
-                s.width_bytes, s.height
+                s.width_bytes,
+                s.height
             )));
         }
     }
@@ -519,7 +521,7 @@ pub fn program(p: &Params<'_>) -> Result<Generated, FormatError> {
         DataFormat::Decimal => (dec, hex.0.len()),
     };
     if text.len() + full.len() + BUFFER > MEMORY_MAX {
-        return Err(FormatError::Unsupported(format!(
+        return Err(FormatError::Unsupported(tr!(
             "programme ({} octets) et bloc ({} octets) dépassent la mémoire du BASIC MSX (environ {MEMORY_MAX} octets) : réduire le nombre de frames (--opt frames=), de sprites ou de tampons de fond (--opt fonds=)",
             text.len(),
             full.len() + BUFFER
@@ -545,17 +547,17 @@ fn text(
     format: DataFormat,
 ) -> Result<(String, Option<u32>), FormatError> {
     let mut prog = Program::new(p.start, p.step);
-    prog.line(format!("' {} (famille A, DEFUSR et USR)", p.title));
-    prog.line(format!(
+    prog.line(tr!("' {} (famille A, DEFUSR et USR)", p.title));
+    prog.line(tr!(
         "' Bloc de {full_len} octets en B (calcule ligne suivante) ; afficher :"
     ));
     prog.line(
         "' POKE B+6,sprite:POKE B+7,x MOD 256:POKE B+8,x\\256:POKE B+9,y:POKE B+10,frame:U=USR(0)",
     );
     if slots_at.is_some() {
-        prog.line(
+        prog.line(t(
             "' Fond : POKE B+11,tampon puis U=USR(0) le sauve ; U=USR1(0) le restaure (255 : sans)",
-        );
+        ));
     }
     prog.line(format!("SCREEN {}:COLOR 15,0,0:CLS", p.mode.screen));
     if p.mode.palette {
@@ -644,9 +646,9 @@ fn text(
         prog.line(format!("DATA {}", chunk.join(",")));
     }
     if prog.last_number().unwrap_or(0) > 65529 {
-        return Err(FormatError::Unsupported(
-            "numéros de ligne au-delà de 65 529 : réduire --opt pas ou --opt ligne".into(),
-        ));
+        return Err(FormatError::Unsupported(tr!(
+            "numéros de ligne au-delà de 65 529 : réduire --opt pas ou --opt ligne"
+        )));
     }
     let mut text = prog.text();
     text = text.replacen(
@@ -657,7 +659,8 @@ fn text(
     text = text.replacen(
         &format!("{check_at} \n"),
         &format!(
-            "{check_at} IF S<>C THEN PRINT \"Erreur dans la ligne DATA\";{data_first}+L*{}:END\n",
+            "{check_at} IF S<>C THEN PRINT \"{}\";{data_first}+L*{}:END\n",
+            super::basic_ascii(t("Erreur dans la ligne DATA")),
             p.step
         ),
         1,

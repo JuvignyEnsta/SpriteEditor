@@ -11,6 +11,7 @@
 //!   pas conforme.
 
 pub mod asm;
+mod asm_comments;
 pub mod atlas;
 pub mod basic;
 pub mod codegen;

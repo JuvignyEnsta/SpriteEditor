@@ -1,6 +1,6 @@
 # Matrice de support
 
-> Fichier **généré** par `cargo run -p sprite-cli -- matrix --format markdown` ; ne pas éditer à la main.
+> Fichier **généré** par `cargo run -p sprite-cli -- --lang fr matrix --format markdown` ; ne pas éditer à la main.
 > Statuts : prévue / spécifiée / édition fonctionnelle / export natif testé. Exports : générique, expérimental, validé par tests (vecteurs), validé par émulateur, validé sur matériel.
 
 ## Modes spécifiés

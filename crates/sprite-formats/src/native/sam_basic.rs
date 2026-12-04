@@ -34,6 +34,7 @@
 //! suivants ; le fichier commence par un en-tête de 9 octets.
 
 use crate::error::FormatError;
+use sprite_i18n::tr;
 
 /// Fonctions et opérateurs, codés `FF` puis l'octet donné.
 const FUNCTIONS: [(&str, u8); 62] = [
@@ -280,7 +281,7 @@ fn keyword(up: &[u8]) -> Option<(usize, Vec<u8>)> {
 /// linéaire de leur ligne `DEF PROC` (ou `None` lors d'un premier passage).
 fn crunch(text: &str, procs: &[(String, Option<u32>)]) -> Result<Vec<u8>, FormatError> {
     if !text.is_ascii() {
-        return Err(FormatError::Unsupported(format!(
+        return Err(FormatError::Unsupported(tr!(
             "caractère hors du jeu ASCII du SAM : « {text} »"
         )));
     }
@@ -314,14 +315,14 @@ fn crunch(text: &str, procs: &[(String, Option<u32>)]) -> Result<Vec<u8>, Format
         if c.is_ascii_digit() {
             let j = i + b[i..].iter().take_while(|x| x.is_ascii_digit()).count();
             if matches!(b.get(j), Some(b'.' | b'e' | b'E')) && !ident {
-                return Err(FormatError::Unsupported(format!(
+                return Err(FormatError::Unsupported(tr!(
                     "nombre décimal non pris en charge : « {text} »"
                 )));
             }
             let digits = &text[i..j];
             let n: u32 = digits
                 .parse()
-                .map_err(|_| FormatError::Unsupported(format!("nombre trop grand : {digits}")))?;
+                .map_err(|_| FormatError::Unsupported(tr!("nombre trop grand : {digits}")))?;
             out.extend_from_slice(digits.as_bytes());
             out.extend_from_slice(&number(n));
             (i, ident, stmt) = (j, false, false);
@@ -377,9 +378,9 @@ fn lines(program: &str) -> Result<Vec<(u32, &str)>, FormatError> {
         let digits = line.chars().take_while(char::is_ascii_digit).count();
         let number: u32 = line[..digits]
             .parse()
-            .map_err(|_| FormatError::Unsupported(format!("ligne sans numéro : « {line} »")))?;
+            .map_err(|_| FormatError::Unsupported(tr!("ligne sans numéro : « {line} »")))?;
         if number > MAX_LINE {
-            return Err(FormatError::Unsupported(format!(
+            return Err(FormatError::Unsupported(tr!(
                 "ligne {number} : le SAM BASIC s'arrête à {MAX_LINE}"
             )));
         }
@@ -387,7 +388,7 @@ fn lines(program: &str) -> Result<Vec<(u32, &str)>, FormatError> {
     }
     out.sort_by_key(|(n, _)| *n);
     if out.windows(2).any(|w| w[0].0 == w[1].0) {
-        return Err(FormatError::Unsupported("numéro de ligne en double".into()));
+        return Err(FormatError::Unsupported(tr!("numéro de ligne en double")));
     }
     Ok(out)
 }
@@ -425,7 +426,7 @@ pub fn tokenize(program: &str, procs: &[&str]) -> Result<Vec<u8>, FormatError> {
         at += 4 + body.len() as u32 + 1;
     }
     if let Some((p, _)) = table.iter().find(|(_, a)| a.is_none()) {
-        return Err(FormatError::Unsupported(format!(
+        return Err(FormatError::Unsupported(tr!(
             "procédure « {p} » appelée sans DEF PROC"
         )));
     }
@@ -467,7 +468,7 @@ fn sector_at(track: u8, sector: u8) -> usize {
 /// Nom vide ou trop long, fichier plus grand que la disquette.
 pub fn mgt(name: &str, program: &[u8], autorun: Option<u16>) -> Result<Vec<u8>, FormatError> {
     if name.is_empty() || name.len() > 10 || !name.is_ascii() {
-        return Err(FormatError::Unsupported(format!(
+        return Err(FormatError::Unsupported(tr!(
             "nom de fichier SAMDOS « {name} » : 1 à 10 caractères ASCII"
         )));
     }
@@ -496,7 +497,7 @@ pub fn mgt(name: &str, program: &[u8], autorun: Option<u16>) -> Result<Vec<u8>, 
     file.extend(data);
     let sectors = file.len().div_ceil(510);
     if sectors > 1560 {
-        return Err(FormatError::Unsupported(format!(
+        return Err(FormatError::Unsupported(tr!(
             "fichier de {} octets : trop gros pour une disquette SAMDOS",
             file.len()
         )));

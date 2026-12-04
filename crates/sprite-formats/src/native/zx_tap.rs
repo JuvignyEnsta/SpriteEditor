@@ -23,6 +23,7 @@
 //!   tels quels.
 
 use crate::error::FormatError;
+use sprite_i18n::tr;
 
 /// Mots-clés du Spectrum 48K, du code `&A5` au code `&FF`.
 const KEYWORDS: [&str; 91] = [
@@ -201,16 +202,16 @@ fn tokenize_text(text: &str) -> Result<Vec<u8>, FormatError> {
                 i += 1;
             }
             if i < chars.len() && chars[i] == '.' {
-                return Err(FormatError::Unsupported(format!(
+                return Err(FormatError::Unsupported(tr!(
                     "nombre non entier dans « {text} »"
                 )));
             }
             let digits: String = chars[start..i].iter().collect();
             let v: u32 = digits
                 .parse()
-                .map_err(|_| FormatError::Unsupported(format!("nombre « {digits} »")))?;
+                .map_err(|_| FormatError::Unsupported(tr!("nombre « {digits} »")))?;
             if v > 65535 {
-                return Err(FormatError::Unsupported(format!(
+                return Err(FormatError::Unsupported(tr!(
                     "nombre {v} hors de la forme entière (0–65 535)"
                 )));
             }
@@ -229,7 +230,7 @@ fn ascii(c: char) -> Result<u8, FormatError> {
     if c.is_ascii() && !c.is_ascii_control() {
         Ok(c as u8)
     } else {
-        Err(FormatError::Unsupported(format!(
+        Err(FormatError::Unsupported(tr!(
             "caractère « {c} » hors du jeu ASCII du Spectrum"
         )))
     }
@@ -247,9 +248,9 @@ pub fn tokenize(program: &str) -> Result<Vec<u8>, FormatError> {
         let digits: String = line.chars().take_while(char::is_ascii_digit).collect();
         let number: u32 = digits
             .parse()
-            .map_err(|_| FormatError::Unsupported(format!("ligne sans numéro : « {line} »")))?;
+            .map_err(|_| FormatError::Unsupported(tr!("ligne sans numéro : « {line} »")))?;
         if number > 9999 {
-            return Err(FormatError::Unsupported(format!(
+            return Err(FormatError::Unsupported(tr!(
                 "ligne {number} : le Spectrum s'arrête à 9999"
             )));
         }

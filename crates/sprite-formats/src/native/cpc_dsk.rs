@@ -24,6 +24,7 @@
 //! en clair.
 
 use crate::error::FormatError;
+use sprite_i18n::tr;
 
 /// Pistes de l'image (format DATA standard).
 const TRACKS: usize = 40;
@@ -52,7 +53,7 @@ fn amsdos_name(name: &str) -> Result<([u8; 8], [u8; 3]), FormatError> {
         !s.is_empty() && s.len() <= max && s.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_')
     };
     if !valid(stem, 8) || !(ext.is_empty() || valid(ext, 3)) {
-        return Err(FormatError::Unsupported(format!(
+        return Err(FormatError::Unsupported(tr!(
             "nom de fichier AMSDOS invalide : « {name} » (8 + 3 caractères alphanumériques)"
         )));
     }
@@ -80,7 +81,7 @@ pub fn build(files: &[DskFile<'_>]) -> Result<Vec<u8>, FormatError> {
         let (name, ext) = amsdos_name(f.name)?;
         let blocks = f.bytes.len().div_ceil(BLOCK).max(1);
         if next_block + blocks > total_blocks {
-            return Err(FormatError::Unsupported(format!(
+            return Err(FormatError::Unsupported(tr!(
                 "disque plein : « {} » ({} octets) ne tient pas sur 178 Kio",
                 f.name,
                 f.bytes.len()
@@ -112,9 +113,9 @@ pub fn build(files: &[DskFile<'_>]) -> Result<Vec<u8>, FormatError> {
         }
     }
     if dir.len() > 64 {
-        return Err(FormatError::Unsupported(
-            "plus de 64 entrées de répertoire".into(),
-        ));
+        return Err(FormatError::Unsupported(tr!(
+            "plus de 64 entrées de répertoire"
+        )));
     }
     for (i, e) in dir.iter().enumerate() {
         data[i * 32..i * 32 + 32].copy_from_slice(e);

@@ -24,6 +24,7 @@ use crate::error::FormatError;
 use sprite_core::{Frame, HwColor, Point, Rgba8, Transparency};
 use sprite_hardware::model::{expand_level, reduce_level};
 use sprite_hardware::profiles::rp6502::vga_color;
+use sprite_i18n::tr;
 
 /// Octets par ligne d'une image de `width` pixels à `bpp` bits par pixel.
 pub fn bytes_per_line(width: u32, bpp: u32) -> usize {
@@ -36,7 +37,7 @@ pub fn bytes_per_line(width: u32, bpp: u32) -> usize {
 /// Profondeur hors de 1/2/4/8, index supérieur à `2^bpp − 1`.
 pub fn encode_indexed(frame: &Frame, bpp: u32, t: Transparency) -> Result<Vec<u8>, FormatError> {
     if !matches!(bpp, 1 | 2 | 4 | 8) {
-        return Err(FormatError::Unsupported(format!(
+        return Err(FormatError::Unsupported(tr!(
             "{bpp} bits par pixel (1, 2, 4 ou 8)"
         )));
     }
@@ -55,7 +56,7 @@ pub fn encode_indexed(frame: &Frame, bpp: u32, t: Transparency) -> Result<Vec<u8
             if v > max {
                 return Err(FormatError::NotCompliant {
                     count: 1,
-                    first: format!("point ({x}, {y}) : index {v} > {max}"),
+                    first: tr!("point ({x}, {y}) : index {v} > {max}"),
                 });
             }
             // Pixel de gauche dans les bits de poids fort.
@@ -80,7 +81,7 @@ pub fn decode_indexed(
 ) -> Result<Vec<u32>, FormatError> {
     let bpl = bytes_per_line(width, bpp);
     if bytes.len() != bpl * height as usize {
-        return Err(FormatError::Corrupt(format!(
+        return Err(FormatError::Corrupt(tr!(
             "{} octets au lieu de {}",
             bytes.len(),
             bpl * height as usize
@@ -124,9 +125,11 @@ pub fn rgb555_of(c: Rgba8) -> Result<u32, FormatError> {
     if expand_level(r, 5) != c.r || expand_level(g, 5) != c.g || expand_level(b, 5) != c.b {
         return Err(FormatError::NotCompliant {
             count: 1,
-            first: format!(
+            first: tr!(
                 "couleur ({}, {}, {}) non représentable en RGB555",
-                c.r, c.g, c.b
+                c.r,
+                c.g,
+                c.b
             ),
         });
     }
@@ -149,7 +152,7 @@ pub fn encode_direct(frame: &Frame, t: Transparency) -> Result<Vec<u8>, FormatEr
                     rgb555_of(c).map_err(|e| match e {
                         FormatError::NotCompliant { first, .. } => FormatError::NotCompliant {
                             count: 1,
-                            first: format!("point ({x}, {y}) : {first}"),
+                            first: tr!("point ({x}, {y}) : {first}"),
                         },
                         other => other,
                     })?,
@@ -193,14 +196,14 @@ pub fn rom(chunks: &[(u32, &[u8])]) -> Result<Vec<u8>, FormatError> {
     let mut reset = false;
     for &(addr, data) in chunks {
         if data.is_empty() {
-            return Err(FormatError::Unsupported(format!("zone vide en ${addr:X}")));
+            return Err(FormatError::Unsupported(tr!("zone vide en ${addr:X}")));
         }
         let end = addr + data.len() as u32;
         let ok = (end <= 0xFF00)
             || (addr >= 0xFFFA && end <= 0x1_0000)
             || (addr >= 0x1_0000 && end <= 0x2_0000);
         if !ok {
-            return Err(FormatError::Unsupported(format!(
+            return Err(FormatError::Unsupported(tr!(
                 "zone ${addr:X}–${:X} hors de la RAM, des vecteurs et de la XRAM",
                 end - 1
             )));
@@ -219,9 +222,9 @@ pub fn rom(chunks: &[(u32, &[u8])]) -> Result<Vec<u8>, FormatError> {
         }
     }
     if !reset {
-        return Err(FormatError::Unsupported(
-            "vecteur RESET ($FFFC) absent : la ROM ne démarrerait pas".into(),
-        ));
+        return Err(FormatError::Unsupported(tr!(
+            "vecteur RESET ($FFFC) absent : la ROM ne démarrerait pas"
+        )));
     }
     let mut out = b"#!RP6502\r\n".to_vec();
     out.extend(format!("#>${:08X} ${:08X}\r\n", group.len(), crc32(&group)).into_bytes());
@@ -512,15 +515,15 @@ pub struct RbSetup {
 /// taille autre que 8 ou 10, frames hors de 1–255.
 pub fn example_params(setup: &RbSetup, sprites: &[RbSprite]) -> Result<Vec<u8>, FormatError> {
     if sprites.is_empty() || sprites.len() > 255 {
-        return Err(FormatError::Unsupported(format!(
+        return Err(FormatError::Unsupported(tr!(
             "{} sprite(s) : 1 à 255",
             sprites.len()
         )));
     }
     if !setup.table.is_multiple_of(2) || !matches!(setup.entry_size, 8 | 10) {
-        return Err(FormatError::Unsupported(
-            "tableau à une adresse paire, entrées de 8 ou 10 octets".into(),
-        ));
+        return Err(FormatError::Unsupported(tr!(
+            "tableau à une adresse paire, entrées de 8 ou 10 octets"
+        )));
     }
     let mut out = vec![
         setup.mode,
@@ -532,7 +535,7 @@ pub fn example_params(setup: &RbSetup, sprites: &[RbSprite]) -> Result<Vec<u8>, 
     out.extend([setup.delay.max(1), 0]);
     for s in sprites {
         if s.frames == 0 {
-            return Err(FormatError::Unsupported("sprite sans frame".into()));
+            return Err(FormatError::Unsupported(tr!("sprite sans frame")));
         }
         out.extend(s.x.to_le_bytes());
         out.extend(s.y.to_le_bytes());
@@ -580,7 +583,7 @@ pub fn example_rom(
     xram: &[u8],
 ) -> Result<Vec<u8>, FormatError> {
     if xram.is_empty() || xram.len() > 0x1_0000 {
-        return Err(FormatError::Unsupported(format!(
+        return Err(FormatError::Unsupported(tr!(
             "image XRAM de {} octets (1 à 65 536)",
             xram.len()
         )));

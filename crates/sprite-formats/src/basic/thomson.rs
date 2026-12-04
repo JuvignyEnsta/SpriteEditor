@@ -29,6 +29,7 @@ use super::{DataFormat, Program};
 use crate::asm::ThomsonTarget;
 use crate::error::FormatError;
 use crate::native::thomson::Format;
+use sprite_i18n::{t, tr};
 
 /// Source vasm (`vasm6809_oldstyle`) du préambule, modèle : `{BANK}`
 /// (registre de banque), `{SCREEN}` (octet fort de l'écran), `{SHIFT}` et
@@ -469,7 +470,7 @@ pub fn blob(
     top: u16,
 ) -> Result<(u16, Vec<u8>), FormatError> {
     if sprites.is_empty() || sprites.len() > 31 {
-        return Err(FormatError::Unsupported(format!(
+        return Err(FormatError::Unsupported(tr!(
             "{} sprite(s) : 1 à 31 par programme",
             sprites.len()
         )));
@@ -477,20 +478,21 @@ pub fn blob(
     let (_, format) = variant.routine();
     for (n, s) in sprites.iter().enumerate() {
         if s.frames.is_empty() || s.frames.len() > 255 {
-            return Err(FormatError::Unsupported(format!(
+            return Err(FormatError::Unsupported(tr!(
                 "sprite {n} : {} frame(s), 1 à 255",
                 s.frames.len()
             )));
         }
         if s.units == 0 || s.units > 40 || s.height == 0 || s.height > 200 {
-            return Err(FormatError::Unsupported(format!(
+            return Err(FormatError::Unsupported(tr!(
                 "sprite {n} : {} unité(s) × {} ligne(s) hors de l'écran",
-                s.units, s.height
+                s.units,
+                s.height
             )));
         }
         let size = usize::from(s.units) * usize::from(s.height) * format.stride();
         if s.frames.iter().any(|f| f.len() != size) {
-            return Err(FormatError::Unsupported(format!(
+            return Err(FormatError::Unsupported(tr!(
                 "sprite {n} : frame de taille différente de {size} octets"
             )));
         }
@@ -501,7 +503,7 @@ pub fn blob(
     let frames: usize = sprites.iter().flat_map(|s| &s.frames).map(Vec::len).sum();
     let len = code.len() + table + frames + usize::from(slots) * size;
     if len > 0x4000 {
-        return Err(FormatError::Unsupported(format!(
+        return Err(FormatError::Unsupported(tr!(
             "bloc de {len} octets : 16 Kio au plus (réduire frames, sprites ou tampons)"
         )));
     }
@@ -620,7 +622,7 @@ pub fn program(p: &Params<'_>) -> Result<Generated, FormatError> {
     // Estimation prudente : le programme tokenisé est plus court que son
     // texte ; marge de 1 Kio pour les variables et les chaînes (CLEAR 300).
     if text.len() + 1024 + full.len() > free_memory(p.top) {
-        return Err(FormatError::Unsupported(format!(
+        return Err(FormatError::Unsupported(tr!(
             "programme de {} caractères et bloc de {} octets : trop gros pour la mémoire du BASIC 1.0 ; réduire le nombre de frames (--opt frames=) ou de sprites",
             text.len(),
             full.len()
@@ -661,18 +663,23 @@ fn text(
         .take(60)
         .collect();
     prog.line(format!("REM {title}"));
-    prog.line("REM EXEC B : POKE B+4,SPRITE:POKE B+5,INT(X/256):POKE B+6,X AND 255");
-    prog.line("REM POKE B+7,Y:POKE B+8,FRAME:POKE B+9,TAMPON (255 : SANS FOND)");
+    prog.line(
+        t("REM EXEC B : POKE B+4,SPRITE:POKE B+5,INT(X/256):POKE B+6,X AND 255").to_uppercase(),
+    );
+    prog.line(t("REM POKE B+7,Y:POKE B+8,FRAME:POKE B+9,TAMPON (255 : SANS FOND)").to_uppercase());
     if slots_at.is_some() {
-        prog.line("REM FOND : POKE B+9,TAMPON:EXEC B+2 LE RESTAURE");
+        prog.line(t("REM FOND : POKE B+9,TAMPON:EXEC B+2 LE RESTAURE").to_uppercase());
     }
     let (_, format_) = p.variant.routine();
     let ppu = format_.pixels_per_unit();
     let width = 40 * ppu;
-    prog.line(format!(
-        "REM X 0-{} (PAR {ppu}), Y 0-199 ; BLOC DE {full_len} OCTETS EN {base}",
-        width - 1
-    ));
+    prog.line(
+        tr!(
+            "REM X 0-{} (PAR {ppu}), Y 0-199 ; BLOC DE {full_len} OCTETS EN {base}",
+            width - 1
+        )
+        .to_uppercase(),
+    );
     prog.line(format!("CLEAR 300,{}", base - 1));
     prog.line("CLS");
     if let Some((mode, palette)) = p.to8 {
@@ -694,7 +701,10 @@ fn text(
             prog.line("READ K:S=0:FOR I=1 TO K:READ V:POKE A,V:A=A+1:S=S+V:NEXT I:READ C");
         }
     }
-    prog.line("IF S<>C THEN PRINT \"ERREUR DATA\";L:STOP");
+    prog.line(format!(
+        "IF S<>C THEN PRINT \"{}\";L:STOP",
+        super::basic_ascii(t("ERREUR DATA")).to_uppercase()
+    ));
     prog.line("NEXT L");
     if let Some((at, size)) = slots_at {
         prog.line(format!(
@@ -725,9 +735,9 @@ fn text(
         prog.line(format!("DATA {payload}"));
     }
     if prog.last_number().unwrap_or(0) > 63_999 {
-        return Err(FormatError::Unsupported(
-            "numéros de ligne au-delà de 63999 (réduire --opt ligne= ou --opt pas=)".into(),
-        ));
+        return Err(FormatError::Unsupported(tr!(
+            "numéros de ligne au-delà de 63999 (réduire --opt ligne= ou --opt pas=)"
+        )));
     }
     Ok((prog.text(), example_line))
 }

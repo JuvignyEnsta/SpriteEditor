@@ -3144,7 +3144,6 @@ dependencies = [
  "sprite-hardware",
  "sprite-i18n",
  "sprite-render",
- "thiserror 2.0.21",
 ]
 
 [[package]]

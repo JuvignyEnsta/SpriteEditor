@@ -38,6 +38,7 @@
 use super::{DataFormat, Program};
 use crate::error::FormatError;
 use crate::native::oric_tap;
+use sprite_i18n::{t, tr};
 
 /// Source vasm (`vasm6502_oldstyle`) du préambule, suivie de la routine
 /// `oric_draw_masked` ([`crate::asm::ORIC_DRAW_MASKED`]) et de l'étiquette
@@ -447,27 +448,28 @@ pub fn slot_size(sprites: &[SpriteData]) -> usize {
 /// de l'écran, frame de taille incohérente, bloc trop gros pour la mémoire.
 pub fn blob(sprites: &[SpriteData], slots: u8) -> Result<(u16, Vec<u8>), FormatError> {
     if sprites.is_empty() || sprites.len() > 31 {
-        return Err(FormatError::Unsupported(format!(
+        return Err(FormatError::Unsupported(tr!(
             "{} sprite(s) : 1 à 31 par programme",
             sprites.len()
         )));
     }
     for (n, s) in sprites.iter().enumerate() {
         if s.frames.is_empty() || s.frames.len() > 255 {
-            return Err(FormatError::Unsupported(format!(
+            return Err(FormatError::Unsupported(tr!(
                 "sprite {n} : {} frame(s), 1 à 255",
                 s.frames.len()
             )));
         }
         if s.cells == 0 || s.cells > 40 || s.height == 0 || s.height > 200 {
-            return Err(FormatError::Unsupported(format!(
+            return Err(FormatError::Unsupported(tr!(
                 "sprite {n} : {} cellule(s) × {} ligne(s) hors de l'écran HIRES",
-                s.cells, s.height
+                s.cells,
+                s.height
             )));
         }
         let size = 2 * usize::from(s.cells) * usize::from(s.height);
         if s.frames.iter().any(|f| f.len() != size) {
-            return Err(FormatError::Unsupported(format!(
+            return Err(FormatError::Unsupported(tr!(
                 "sprite {n} : frame de taille différente de {size} octets"
             )));
         }
@@ -478,7 +480,7 @@ pub fn blob(sprites: &[SpriteData], slots: u8) -> Result<(u16, Vec<u8>), FormatE
     let len = OB_CODE.len() + table + frames + usize::from(slots) * size;
     let room = usize::from(BLOCK_END - oric_tap::BASIC_START);
     if len >= room {
-        return Err(FormatError::Unsupported(format!(
+        return Err(FormatError::Unsupported(tr!(
             "bloc de {len} octets : trop gros pour la mémoire de l'Oric (réduire frames ou sprites)"
         )));
     }
@@ -605,7 +607,7 @@ pub fn program(p: &Params<'_>) -> Result<Generated, FormatError> {
     // marge de 512 octets.
     let end = usize::from(oric_tap::BASIC_START) + tokens.len() + 512;
     if end > usize::from(base) {
-        return Err(FormatError::Unsupported(format!(
+        return Err(FormatError::Unsupported(tr!(
             "programme de {} octets (tokenisé) : il atteindrait le bloc en #{base:04X} ; réduire le nombre de frames (--opt frames=) ou de sprites, ou choisir data=hex",
             tokens.len()
         )));
@@ -665,24 +667,24 @@ fn text(
     prog.line(format!("REM {title}"));
     match p.family {
         Family::Call => {
-            prog.line("REM FAMILLE A : POKE B+6,SPRITE:POKE B+7,X");
-            prog.line("REM POKE B+8,Y:POKE B+9,FRAME:POKE B+10,TAMPON");
-            prog.line("REM CALL B (TAMPON 255 : SANS FOND)");
+            prog.line(t("REM FAMILLE A : POKE B+6,SPRITE:POKE B+7,X").to_uppercase());
+            prog.line(t("REM POKE B+8,Y:POKE B+9,FRAME:POKE B+10,TAMPON").to_uppercase());
+            prog.line(t("REM CALL B (TAMPON 255 : SANS FOND)").to_uppercase());
             if slots_at.is_some() {
-                prog.line("REM FOND : POKE B+10,TAMPON:CALL B+3 LE RESTAURE");
+                prog.line(t("REM FOND : POKE B+10,TAMPON:CALL B+3 LE RESTAURE").to_uppercase());
             }
         }
         Family::Bang => {
-            prog.line("REM FAMILLE B (ATMOS) : ! SPRITE,X,Y,FRAME");
+            prog.line(t("REM FAMILLE B (ATMOS) : ! SPRITE,X,Y,FRAME").to_uppercase());
             if slots_at.is_some() {
-                prog.line("REM ! SPRITE,X,Y,FRAME,TAMPON SAUVE LE FOND");
-                prog.line("REM ! TAMPON LE RESTAURE");
+                prog.line(t("REM ! SPRITE,X,Y,FRAME,TAMPON SAUVE LE FOND").to_uppercase());
+                prog.line(t("REM ! TAMPON LE RESTAURE").to_uppercase());
             }
         }
     }
-    prog.line(format!(
-        "REM X 0-239 (PAR 6), Y 0-199 ; BLOC DE {full_len} OCTETS EN {base}"
-    ));
+    prog.line(
+        tr!("REM X 0-239 (PAR 6), Y 0-199 ; BLOC DE {full_len} OCTETS EN {base}").to_uppercase(),
+    );
     prog.line(format!("HIMEM {}", base - 1));
     prog.line("HIRES");
     prog.line(format!("B={base}:A=B:READ N"));
@@ -699,7 +701,10 @@ fn text(
             prog.line("S=S+V:NEXT I:READ C");
         }
     }
-    prog.line("IF S<>C THEN PRINT \"ERREUR DATA\";L:STOP");
+    prog.line(format!(
+        "IF S<>C THEN PRINT \"{}\";L:STOP",
+        super::basic_ascii(t("ERREUR DATA")).to_uppercase()
+    ));
     prog.line("NEXT L");
     if p.family == Family::Bang {
         prog.line(format!("DOKE {BANG_VECTOR},B+{OB_BANG}"));
@@ -742,7 +747,7 @@ fn text(
         prog.line(format!("DATA {payload}"));
     }
     if prog.last_number().unwrap_or(0) > oric_tap::MAX_LINE {
-        return Err(FormatError::Unsupported(format!(
+        return Err(FormatError::Unsupported(tr!(
             "numéros de ligne au-delà de {} (réduire --opt ligne= ou --opt pas=)",
             oric_tap::MAX_LINE
         )));

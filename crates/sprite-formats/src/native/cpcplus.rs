@@ -17,6 +17,7 @@
 
 use crate::error::FormatError;
 use sprite_core::{Frame, HwColor, Point, Size};
+use sprite_i18n::tr;
 
 /// Taille des données d'un sprite.
 pub const SPRITE_BYTES: usize = 256;
@@ -27,9 +28,7 @@ pub const SPRITE_BYTES: usize = 256;
 /// Taille différente de 16×16 ou index > 15.
 pub fn encode_sprite(frame: &Frame) -> Result<[u8; SPRITE_BYTES], FormatError> {
     if frame.size() != Size::new(16, 16) {
-        return Err(FormatError::Unsupported(
-            "un sprite ASIC mesure 16×16".into(),
-        ));
+        return Err(FormatError::Unsupported(tr!("un sprite ASIC mesure 16×16")));
     }
     let mut out = [0u8; SPRITE_BYTES];
     for (i, p) in frame.size().rect().points().enumerate() {
@@ -51,7 +50,7 @@ pub fn encode_sprite(frame: &Frame) -> Result<[u8; SPRITE_BYTES], FormatError> {
 /// Longueur incorrecte.
 pub fn decode_sprite(bytes: &[u8]) -> Result<Vec<u32>, FormatError> {
     if bytes.len() != SPRITE_BYTES {
-        return Err(FormatError::Corrupt(format!(
+        return Err(FormatError::Corrupt(tr!(
             "{} octets au lieu de 256",
             bytes.len()
         )));

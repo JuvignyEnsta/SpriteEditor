@@ -21,6 +21,7 @@
 use super::{DataFormat, Program};
 use crate::error::FormatError;
 use crate::native::rp6502::{RbSetup, RbSprite};
+use sprite_i18n::{t, tr};
 
 /// Mémoire libre du Microsoft BASIC au démarrage (« 48637 BYTES FREE »,
 /// constaté dans RP6502-EMU v0.44).
@@ -105,12 +106,12 @@ pub fn table_bytes(setup: &RbSetup, sprites: &[RbSprite]) -> Vec<u8> {
 /// [`MAX_LINE`].
 pub fn program(p: &Params<'_>) -> Result<Generated, FormatError> {
     if p.sprites.is_empty() || p.widths.len() != p.sprites.len() {
-        return Err(FormatError::Unsupported("aucun sprite".into()));
+        return Err(FormatError::Unsupported(tr!("aucun sprite")));
     }
     if usize::from(p.setup.table) != p.xram.len() {
-        return Err(FormatError::Unsupported(
-            "le tableau des sprites doit suivre les images et les palettes".into(),
-        ));
+        return Err(FormatError::Unsupported(tr!(
+            "le tableau des sprites doit suivre les images et les palettes"
+        )));
     }
     let mut bytes = p.xram.to_vec();
     bytes.extend(table_bytes(&p.setup, p.sprites));
@@ -128,7 +129,7 @@ pub fn program(p: &Params<'_>) -> Result<Generated, FormatError> {
     // Le programme rangé est plus court que son texte ; marge de 2 Kio
     // pour les variables et les tableaux.
     if text.len() + 2048 > FREE_MEMORY {
-        return Err(FormatError::Unsupported(format!(
+        return Err(FormatError::Unsupported(tr!(
             "programme de {} caractères : trop gros pour les {FREE_MEMORY} octets libres du BASIC ; réduire le nombre de frames ou de sprites du projet, ou leur taille",
             text.len()
         )));
@@ -182,16 +183,23 @@ fn body(
         .take(60)
         .collect();
     prog.line(format!("REM {title}"));
-    prog.line(format!(
-        "REM SPRITES MATERIELS DU MODE {} DU VGA, TABLEAU EN XRAM {}",
-        setup.mode, setup.table
-    ));
+    prog.line(
+        tr!(
+            "REM SPRITES MATERIELS DU MODE {} DU VGA, TABLEAU EN XRAM {}",
+            setup.mode,
+            setup.table
+        )
+        .to_uppercase(),
+    );
     prog.line(format!("REM N=SPRITE:X=..:Y=..:GOSUB {pos} -> POSITION"));
     prog.line(format!("REM N=SPRITE:F=FRAME:GOSUB {img} -> IMAGE"));
-    prog.line(format!(
-        "REM {} OCTETS EN XRAM (IMAGES, PALETTES, TABLEAU), {n} SPRITE(S)",
-        bytes.len()
-    ));
+    prog.line(
+        tr!(
+            "REM {} OCTETS EN XRAM (IMAGES, PALETTES, TABLEAU), {n} SPRITE(S)",
+            bytes.len()
+        )
+        .to_uppercase(),
+    );
     prog.line(format!(
         "T={}:E={}:DIM B({}),Z({}),K({})",
         setup.table,
@@ -216,9 +224,12 @@ fn body(
             prog.line("READ M:S=0:FOR I=1 TO M:READ V:POKE 65508,V:S=S+V:NEXT I:READ C");
         }
     }
-    prog.line("IF S<>C THEN PRINT \"ERREUR DATA\";L:STOP");
+    prog.line(format!(
+        "IF S<>C THEN PRINT \"{}\";L:STOP",
+        super::basic_ascii(t("ERREUR DATA")).to_uppercase()
+    ));
     prog.line("NEXT L");
-    prog.line("REM CANEVAS 320X240, PUIS MODE DES SPRITES");
+    prog.line(t("REM CANEVAS 320X240, PUIS MODE DES SPRITES").to_uppercase());
     prog.line("FOR I=1 TO 5:READ V:POKE 65516,V:NEXT:GOSUB 1");
     prog.line("FOR I=1 TO 17:READ V:POKE 65516,V:NEXT:GOSUB 1");
     let mut example_line = None;
@@ -250,7 +261,7 @@ fn body(
     let img_at = prog.line(format!(
         "A=T+N*E+4:GOSUB {addr}:P=B(N)+F*Z(N):GOSUB {w16}:RETURN"
     ));
-    prog.line("REM ADRESSE XRAM A (PORTAIL 0), MOT P EN PETIT-BOUTISTE");
+    prog.line(t("REM ADRESSE XRAM A (PORTAIL 0), MOT P EN PETIT-BOUTISTE").to_uppercase());
     prog.line("REM");
     let a = prog.line("POKE 65510,A-256*INT(A/256):POKE 65511,INT(A/256):POKE 65509,1:RETURN");
     debug_assert_eq!(a, addr);
@@ -281,13 +292,13 @@ fn body(
         setup.table & 0xFF
     ));
     if prog.last_number().unwrap_or(0) > MAX_LINE {
-        return Err(FormatError::Unsupported(format!(
+        return Err(FormatError::Unsupported(tr!(
             "numéros de ligne au-delà de {MAX_LINE} (réduire --opt ligne= ou --opt pas=)"
         )));
     }
     let text = prog.text().replace("GOSUB 1\n", &format!("GOSUB {xreg}\n"));
     if let Some(l) = text.lines().find(|l| l.len() > MAX_LINE_LEN) {
-        return Err(FormatError::Unsupported(format!(
+        return Err(FormatError::Unsupported(tr!(
             "ligne de {} caractères (au plus {MAX_LINE_LEN}) : {l}",
             l.len()
         )));

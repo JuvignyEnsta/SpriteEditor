@@ -27,6 +27,7 @@
 use super::{DataFormat, Program, data_payloads_per_line};
 use crate::error::FormatError;
 use crate::native::c64_prg;
+use sprite_i18n::{t, tr};
 
 /// Source vasm (`vasm6502_oldstyle`) de la routine de la famille A, à
 /// assembler en `$C000`, suivie de l'étiquette `c64b_table`.
@@ -217,17 +218,17 @@ pub fn routine_table(sprites: &[SpriteData], first_blocks: &[u8]) -> Vec<u8> {
 pub fn program(p: &Params<'_>) -> Result<Generated, FormatError> {
     let frames: usize = p.sprites.iter().map(|s| s.frames.len()).sum();
     if frames == 0 {
-        return Err(FormatError::Unsupported("aucune frame à exporter".into()));
+        return Err(FormatError::Unsupported(tr!("aucune frame à exporter")));
     }
     if p.sprites.len() > 63 {
-        return Err(FormatError::Unsupported(format!(
+        return Err(FormatError::Unsupported(tr!(
             "{} sprites (63 au plus)",
             p.sprites.len()
         )));
     }
     let blocks = (BLOCKS_END - 64 * frames) & !0xFF;
     if blocks < BLOCKS_MIN {
-        return Err(FormatError::Unsupported(format!(
+        return Err(FormatError::Unsupported(tr!(
             "{frames} frames : la zone $2000–$3FFF de la banque VIC 0 en contient 128 au plus"
         )));
     }
@@ -263,7 +264,7 @@ pub fn program(p: &Params<'_>) -> Result<Generated, FormatError> {
     };
     let end = usize::from(c64_prg::BASIC_START) + prg.len() - 2 + VARIABLES;
     if end > blocks {
-        return Err(FormatError::Unsupported(format!(
+        return Err(FormatError::Unsupported(tr!(
             "le programme ({} octets tokenisés) et ses variables atteindraient les blocs en ${blocks:04X} : réduire le nombre de frames (--opt frames=) ou de sprites",
             prg.len() - 2
         )));
@@ -294,29 +295,42 @@ fn text(
     format: DataFormat,
 ) -> Result<(String, Lines), FormatError> {
     let mut prog = Program::new(p.start, p.step);
-    let family = match p.family {
-        Family::Vic => "famille d, registres du vic-ii",
-        Family::Sys => "famille a, routine en $c000",
-    };
+    // Textes traduits : en minuscules et sans caractère étranger au PETSCII
+    // (`c64_text`). En français, `rem afficher` et `rem sprite n … : blocs`
+    // servent de repères à `sprite-verify`, qui lit toujours la sortie
+    // française (langue non fixée).
+    let family = c64_text(
+        match p.family {
+            Family::Vic => t("famille d, registres du vic-ii"),
+            Family::Sys => t("famille a, routine en $c000"),
+        },
+        36,
+    );
     prog.line(format!("rem {} ({family})", c64_text(p.title, 40)));
     match p.family {
-        Family::Vic => prog.line(
-            "rem afficher : h=sprite mat. 0-7, b=bloc, c=couleur, x, y : gosub {show}".to_owned(),
-        ),
+        Family::Vic => prog.line(format!(
+            "rem {} : {} : gosub {{show}}",
+            c64_text(t("afficher"), 8),
+            c64_text(t("h=sprite mat. 0-7, b=bloc, c=couleur, x, y"), 46)
+        )),
         Family::Sys => prog.line(
             "rem poke 49155,h:poke 49156,s:poke 49157,x and 255:poke 49158,-(x>255)".to_owned(),
         ),
     };
     if p.family == Family::Sys {
-        prog.line("rem poke 49159,y:poke 49160,f:sys 49152 (h=sprite mat. 0-7, f=frame)");
+        prog.line(format!(
+            "rem poke 49159,y:poke 49160,f:sys 49152 {}",
+            c64_text(t("(h=sprite mat. 0-7, f=frame)"), 30)
+        ));
     }
     for (n, s) in p.sprites.iter().enumerate() {
+        let last = u32::from(first_blocks[n]) + s.frames.len() as u32 - 1;
         prog.line(format!(
-            "rem sprite {n} {} : blocs {} a {}, couleur {}",
+            "rem sprite {n} {} : {} {}{}",
             c64_text(&s.name, 30),
+            c64_text(t("blocs"), 7),
             first_blocks[n],
-            u32::from(first_blocks[n]) + s.frames.len() as u32 - 1,
-            s.color
+            c64_text(&tr!(" a {last}, couleur {}", s.color), 24)
         ));
     }
     let hi = blocks / 256;
@@ -384,7 +398,8 @@ fn text(
         }
     }
     prog.line(format!(
-        "if s<>k then print \"erreur data ligne\";z+l*{}:end",
+        "if s<>k then print \"{}\";z+l*{}:end",
+        c64_text(t("erreur data ligne"), 24),
         p.step
     ));
     prog.line("next l:return");
@@ -410,9 +425,9 @@ fn text(
         calls.push(format!("a={addr}:z={first}:gosub {loader}"));
     }
     if prog.last_number().unwrap_or(0) > 63999 {
-        return Err(FormatError::Unsupported(
-            "numéros de ligne au-delà de 63 999 : réduire --opt pas ou --opt ligne".into(),
-        ));
+        return Err(FormatError::Unsupported(tr!(
+            "numéros de ligne au-delà de 63 999 : réduire --opt pas ou --opt ligne"
+        )));
     }
     let mut text = prog.text();
     text = text.replacen(

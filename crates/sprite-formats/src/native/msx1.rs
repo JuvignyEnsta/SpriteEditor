@@ -13,6 +13,7 @@
 
 use crate::error::FormatError;
 use sprite_core::{Frame, Point, Size};
+use sprite_i18n::tr;
 
 /// Encode un motif.
 ///
@@ -24,9 +25,9 @@ pub fn encode_pattern(frame: &Frame) -> Result<Vec<u8>, FormatError> {
         (8, 8) => &[(0, 0)],
         (16, 16) => &[(0, 0), (0, 8), (8, 0), (8, 8)],
         _ => {
-            return Err(FormatError::Unsupported(
-                "un sprite TMS9918 mesure 8×8 ou 16×16".into(),
-            ));
+            return Err(FormatError::Unsupported(tr!(
+                "un sprite TMS9918 mesure 8×8 ou 16×16"
+            )));
         }
     };
     let mut out = Vec::with_capacity(quadrants.len() * 8);
@@ -60,7 +61,7 @@ pub fn decode_pattern(bytes: &[u8]) -> Result<(Size, Vec<u32>), FormatError> {
     let (size, quadrants): (Size, &[(usize, usize)]) = match bytes.len() {
         8 => (Size::new(8, 8), &[(0, 0)]),
         32 => (Size::new(16, 16), &[(0, 0), (0, 8), (8, 0), (8, 8)]),
-        n => return Err(FormatError::Corrupt(format!("motif de {n} octets"))),
+        n => return Err(FormatError::Corrupt(tr!("motif de {n} octets"))),
     };
     let w = size.width as usize;
     let mut out = vec![0u32; size.area()];

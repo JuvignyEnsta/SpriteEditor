@@ -37,6 +37,7 @@
 use crate::error::FormatError;
 use serde_json::Value;
 use sprite_core::Project;
+use sprite_i18n::tr;
 use std::fs;
 use std::io::Write;
 use std::path::Path;
@@ -77,7 +78,7 @@ pub fn to_json(project: &Project) -> Result<String, FormatError> {
 pub fn from_json(text: &str) -> Result<Project, FormatError> {
     let value: Value = serde_json::from_str(text)?;
     let Value::Object(mut obj) = value else {
-        return Err(FormatError::NotAProject("objet JSON attendu".into()));
+        return Err(FormatError::NotAProject(tr!("objet JSON attendu")));
     };
     match obj.get("format").and_then(Value::as_str) {
         Some(FORMAT_ID) => {}
@@ -87,7 +88,7 @@ pub fn from_json(text: &str) -> Result<Project, FormatError> {
     let version = obj
         .get("version")
         .and_then(Value::as_u64)
-        .ok_or_else(|| FormatError::NotAProject("champ « version » absent ou invalide".into()))?;
+        .ok_or_else(|| FormatError::NotAProject(tr!("champ « version » absent ou invalide")))?;
     if version > CURRENT_VERSION {
         return Err(FormatError::FutureVersion {
             found: version,
@@ -116,16 +117,16 @@ pub fn from_json(text: &str) -> Result<Project, FormatError> {
 /// Version inconnue (inférieure à 1).
 pub fn migrate(mut project: Value, from: u64) -> Result<Value, FormatError> {
     if from == 0 {
-        return Err(FormatError::Corrupt(
-            "version de format 0 inconnue (première version : 1)".into(),
-        ));
+        return Err(FormatError::Corrupt(tr!(
+            "version de format 0 inconnue (première version : 1)"
+        )));
     }
     let mut version = from;
     while version < CURRENT_VERSION {
         project = match version {
             1 => migrate_v1_to_v2(project)?,
             v => {
-                return Err(FormatError::Corrupt(format!(
+                return Err(FormatError::Corrupt(tr!(
                     "aucune migration depuis la version {v}"
                 )));
             }
@@ -141,7 +142,7 @@ pub fn migrate(mut project: Value, from: u64) -> Result<Value, FormatError> {
 fn migrate_v1_to_v2(mut project: Value) -> Result<Value, FormatError> {
     let obj = project
         .as_object_mut()
-        .ok_or_else(|| FormatError::Corrupt("projet v1 : objet attendu".into()))?;
+        .ok_or_else(|| FormatError::Corrupt(tr!("projet v1 : objet attendu")))?;
     let mut next = 1u64;
     if let Some(sheets) = obj.get_mut("sheets").and_then(Value::as_array_mut) {
         for sheet in sheets {

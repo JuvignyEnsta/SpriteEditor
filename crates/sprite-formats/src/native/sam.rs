@@ -16,6 +16,7 @@
 
 use crate::error::FormatError;
 use sprite_core::{Frame, HwColor, Point, Transparency};
+use sprite_i18n::tr;
 
 /// Encode une frame.
 ///
@@ -24,7 +25,7 @@ use sprite_core::{Frame, HwColor, Point, Transparency};
 pub fn encode_frame(frame: &Frame, masked: bool, t: Transparency) -> Result<Vec<u8>, FormatError> {
     let size = frame.size();
     if !size.width.is_multiple_of(2) {
-        return Err(FormatError::Unsupported(format!(
+        return Err(FormatError::Unsupported(tr!(
             "largeur {} impaire",
             size.width
         )));
@@ -71,7 +72,7 @@ pub fn decode_frame(
     let step = if masked { 2 } else { 1 };
     let expected = (width / 2 * height) as usize * step;
     if bytes.len() != expected || !width.is_multiple_of(2) {
-        return Err(FormatError::Corrupt(format!(
+        return Err(FormatError::Corrupt(tr!(
             "{} octets au lieu de {expected}",
             bytes.len()
         )));
@@ -119,7 +120,7 @@ fn check_halves(found: &[u32], what: &str) -> Result<(), FormatError> {
     if found.len() > 2 || found.windows(2).any(|w| w[0] / 8 != w[1] / 8) {
         return Err(FormatError::NotCompliant {
             count: 1,
-            first: format!(
+            first: tr!(
                 "{what} : {} couleur(s) ou moitiés de CLUT mélangées",
                 found.len()
             ),
@@ -144,7 +145,7 @@ fn check_halves(found: &[u32], what: &str) -> Result<(), FormatError> {
 pub fn encode_mode1(frame: &Frame, t: Transparency) -> Result<Vec<u8>, FormatError> {
     let size = frame.size();
     if !size.width.is_multiple_of(8) {
-        return Err(FormatError::Unsupported(format!(
+        return Err(FormatError::Unsupported(tr!(
             "largeur {} non multiple de 8",
             size.width
         )));
@@ -216,7 +217,7 @@ pub fn encode_mode1(frame: &Frame, t: Transparency) -> Result<Vec<u8>, FormatErr
 pub fn encode_mode2(frame: &Frame, t: Transparency) -> Result<Vec<u8>, FormatError> {
     let size = frame.size();
     if !size.width.is_multiple_of(8) {
-        return Err(FormatError::Unsupported(format!(
+        return Err(FormatError::Unsupported(tr!(
             "largeur {} non multiple de 8",
             size.width
         )));
@@ -269,7 +270,7 @@ pub const MODE3_PIXEL_OF_ENTRY: [u8; 4] = [0, 2, 1, 3];
 pub fn encode_mode3(frame: &Frame, t: Transparency) -> Result<Vec<u8>, FormatError> {
     let size = frame.size();
     if !size.width.is_multiple_of(4) {
-        return Err(FormatError::Unsupported(format!(
+        return Err(FormatError::Unsupported(tr!(
             "largeur {} non multiple de 4",
             size.width
         )));

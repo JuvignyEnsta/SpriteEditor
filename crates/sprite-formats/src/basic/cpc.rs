@@ -30,6 +30,7 @@
 
 use super::{DataFormat, Program, data_payloads};
 use crate::error::FormatError;
+use sprite_i18n::{t, tr};
 
 /// Source sjasmplus du préambule (à assembler avant
 /// [`crate::asm::CPC_DRAW_MASKED`], puis l'étiquette `cpcb_table`).
@@ -328,13 +329,13 @@ pub fn blob_len(sprites: &[SpriteData], slots: u8) -> usize {
 /// dépasse 64 Kio.
 pub fn blob(base: u16, sprites: &[SpriteData], slots: u8) -> Result<Vec<u8>, FormatError> {
     if sprites.len() > 255 || sprites.iter().any(|s| s.frames.len() > 255) {
-        return Err(FormatError::Unsupported(
-            "plus de 255 sprites ou de 255 frames par sprite".into(),
-        ));
+        return Err(FormatError::Unsupported(tr!(
+            "plus de 255 sprites ou de 255 frames par sprite"
+        )));
     }
     let len = blob_len(sprites, slots);
     if usize::from(base) + len > 0x1_0000 {
-        return Err(FormatError::Unsupported(format!(
+        return Err(FormatError::Unsupported(tr!(
             "bloc de {len} octets en &{base:04X} : dépasse 64 Kio"
         )));
     }
@@ -348,7 +349,7 @@ pub fn blob(base: u16, sprites: &[SpriteData], slots: u8) -> Result<Vec<u8>, For
     for s in sprites {
         let frame_len = s.frames.first().map_or(0, Vec::len);
         let frame_len = u16::try_from(frame_len).map_err(|_| {
-            FormatError::Unsupported(format!("frame de {frame_len} octets (65 535 au plus)"))
+            FormatError::Unsupported(tr!("frame de {frame_len} octets (65 535 au plus)"))
         })?;
         out.extend_from_slice(&(data_at as u16).to_le_bytes());
         out.extend_from_slice(&frame_len.to_le_bytes());
@@ -450,12 +451,12 @@ pub fn program(p: &Params<'_>) -> Result<Generated, FormatError> {
         Some(b) => u32::from(b),
         None => {
             HIMEM.checked_sub(len).ok_or_else(|| {
-                FormatError::Unsupported(format!("bloc de {len} octets : trop gros pour le CPC"))
+                FormatError::Unsupported(tr!("bloc de {len} octets : trop gros pour le CPC"))
             })? & !0xFF
         }
     };
     let base16 = u16::try_from(base)
-        .map_err(|_| FormatError::Unsupported(format!("adresse &{base:X} hors mémoire")))?;
+        .map_err(|_| FormatError::Unsupported(tr!("adresse &{base:X} hors mémoire")))?;
     let full = blob(base16, p.sprites, p.slots)?;
     // Les tampons de fond (fin du bloc) ne sont pas chargés : le programme
     // remet seulement leurs indicateurs à 0.
@@ -481,13 +482,13 @@ pub fn program(p: &Params<'_>) -> Result<Generated, FormatError> {
     // bloc : marge de 2 Kio pour les variables et la pile du BASIC.
     let program_end = 0x170 + text.len() as u32 + 0x800;
     if base < program_end {
-        return Err(FormatError::Unsupported(format!(
+        return Err(FormatError::Unsupported(tr!(
             "le bloc de {len} octets en &{base:04X} recouvrirait le programme BASIC (environ {} octets) : réduire le nombre de frames ou de sprites, ou choisir --opt adresse=",
             text.len()
         )));
     }
     if base + len > HIMEM && p.base.is_some() {
-        return Err(FormatError::Unsupported(format!(
+        return Err(FormatError::Unsupported(tr!(
             "le bloc &{base:04X}–&{:04X} dépasse HIMEM (&A67B avec AMSDOS)",
             base + len - 1
         )));
@@ -513,32 +514,32 @@ fn text(
 ) -> Result<(String, Option<u32>), FormatError> {
     let mut prog = Program::new(p.start, p.step);
     let family = match p.family {
-        Family::Call => "famille A, CALL",
-        Family::Rsx => "famille B, RSX |SPRITE",
+        Family::Call => t("famille A, CALL"),
+        Family::Rsx => t("famille B, RSX |SPRITE"),
     };
     prog.line(format!("' {} ({family})", p.title));
-    prog.line(format!(
+    prog.line(tr!(
         "' Editeur de sprites retro : routine et donnees en &{base:04X} ({} octets)",
         bytes.len()
     ));
     match p.family {
-        Family::Call => prog.line(format!(
+        Family::Call => prog.line(tr!(
             "' Afficher : CALL &{:04X},sprite,x,y,frame (x en points du mode, y = ligne)",
             base.wrapping_add(3)
         )),
-        Family::Rsx => prog.line(
-            "' Afficher : |SPRITE,sprite,x,y,frame (x en points du mode, y = ligne)".to_owned(),
-        ),
+        Family::Rsx => prog.line(tr!(
+            "' Afficher : |SPRITE,sprite,x,y,frame (x en points du mode, y = ligne)"
+        )),
     };
     if slots_at.is_some() {
         match p.family {
-            Family::Call => prog.line(format!(
+            Family::Call => prog.line(tr!(
                 "' Fond : CALL &{:04X},fond,sprite,x,y,frame le sauve puis affiche ; CALL &{:04X},fond le restaure",
                 base.wrapping_add(3),
                 base.wrapping_add(6)
             )),
             Family::Rsx => prog.line(
-                "' Fond : |SPRITE,fond,sprite,x,y,frame le sauve puis affiche ; |EFFACE,fond le restaure".to_owned(),
+                tr!("' Fond : |SPRITE,fond,sprite,x,y,frame le sauve puis affiche ; |EFFACE,fond le restaure"),
             ),
         };
     }
@@ -558,12 +559,16 @@ fn text(
     let check_at = prog.line(String::new());
     prog.line("NEXT");
     if p.family == Family::Rsx {
-        prog.line(format!("CALL &{base:04X}:' installe |SPRITE et |EFFACE"));
+        prog.line(format!(
+            "CALL &{base:04X}:' {}",
+            t("installe |SPRITE et |EFFACE")
+        ));
     }
     if let Some((at, size)) = slots_at {
         prog.line(format!(
-            "FOR i=0 TO {}:POKE &{at:04X}+i*{size},0:NEXT:' tampons de fond vides",
-            p.slots - 1
+            "FOR i=0 TO {}:POKE &{at:04X}+i*{size},0:NEXT:' {}",
+            p.slots - 1,
+            t("tampons de fond vides")
         ));
     }
     let mut example_line = None;
@@ -627,9 +632,9 @@ fn text(
         prog.line(format!("DATA {payload}"));
     }
     if prog.last_number().unwrap_or(0) > 65535 {
-        return Err(FormatError::Unsupported(
-            "numéros de ligne au-delà de 65 535 : réduire --opt pas ou --opt ligne".into(),
-        ));
+        return Err(FormatError::Unsupported(tr!(
+            "numéros de ligne au-delà de 65 535 : réduire --opt pas ou --opt ligne"
+        )));
     }
     // Lignes réservées : RESTORE et contrôle (numéro de la ligne DATA fautive).
     let mut text = prog.text();
@@ -641,7 +646,8 @@ fn text(
     text = text.replacen(
         &format!("{check_at} \n"),
         &format!(
-            "{check_at} IF s<>c THEN PRINT\"Erreur dans la ligne DATA\";{data_first}+l*{}:END\n",
+            "{check_at} IF s<>c THEN PRINT\"{}\";{data_first}+l*{}:END\n",
+            super::basic_ascii(t("Erreur dans la ligne DATA")),
             p.step
         ),
         1,

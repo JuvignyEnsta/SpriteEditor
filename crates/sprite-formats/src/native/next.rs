@@ -17,6 +17,7 @@
 use crate::error::FormatError;
 use sprite_core::{Frame, HwColor, Point};
 use sprite_hardware::profiles::next::palette_bytes;
+use sprite_i18n::tr;
 
 /// Encode une frame 16×16 en motif 8 bits (`four_bit = false`) ou 4 bits.
 ///
@@ -25,9 +26,10 @@ use sprite_hardware::profiles::next::palette_bytes;
 pub fn encode_pattern(frame: &Frame, four_bit: bool) -> Result<Vec<u8>, FormatError> {
     let size = frame.size();
     if (size.width, size.height) != (16, 16) {
-        return Err(FormatError::Unsupported(format!(
+        return Err(FormatError::Unsupported(tr!(
             "un motif de sprite Next mesure 16×16 (et non {}×{})",
-            size.width, size.height
+            size.width,
+            size.height
         )));
     }
     let max = if four_bit { 15 } else { 255 };
@@ -65,7 +67,7 @@ pub fn decode_pattern(bytes: &[u8], four_bit: bool) -> Result<Vec<u32>, FormatEr
             .iter()
             .flat_map(|&b| [u32::from(b >> 4), u32::from(b & 15)])
             .collect()),
-        (_, n) => Err(FormatError::Corrupt(format!("motif de {n} octets"))),
+        (_, n) => Err(FormatError::Corrupt(tr!("motif de {n} octets"))),
     }
 }
 

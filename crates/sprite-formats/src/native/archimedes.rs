@@ -12,6 +12,7 @@
 use crate::error::FormatError;
 use sprite_core::{Frame, HwColor, Point, Transparency};
 use sprite_hardware::profiles::archimedes::vdu19_rgb;
+use sprite_i18n::tr;
 
 /// Encode une frame en 4 bits par pixel (`eight_bit = false`) ou 8.
 ///
@@ -24,7 +25,7 @@ pub fn encode_frame(
 ) -> Result<Vec<u8>, FormatError> {
     let size = frame.size();
     if !eight_bit && !size.width.is_multiple_of(2) {
-        return Err(FormatError::Unsupported(format!(
+        return Err(FormatError::Unsupported(tr!(
             "largeur {} impaire",
             size.width
         )));

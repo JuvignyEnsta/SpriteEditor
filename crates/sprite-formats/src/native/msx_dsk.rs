@@ -20,6 +20,7 @@
 //! `&1A` final) se chargent par `RUN"NOM.BAS"`.
 
 use crate::error::FormatError;
+use sprite_i18n::tr;
 
 /// Taille d'un secteur.
 const SECTOR: usize = 512;
@@ -51,7 +52,7 @@ fn short_name(name: &str) -> Result<[u8; 11], FormatError> {
             .chars()
             .all(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || "_-.".contains(c))
     {
-        return Err(FormatError::Unsupported(format!(
+        return Err(FormatError::Unsupported(tr!(
             "nom de fichier MSX « {name} » (8.3 en majuscules attendu)"
         )));
     }
@@ -79,7 +80,7 @@ fn fat_set(fat: &mut [u8], n: usize, v: u16) {
 /// Nom invalide ou en double, plus de 112 fichiers, contenu trop grand.
 pub fn build(files: &[DskFile]) -> Result<Vec<u8>, FormatError> {
     if files.len() > ROOT_ENTRIES {
-        return Err(FormatError::Unsupported(format!(
+        return Err(FormatError::Unsupported(tr!(
             "{} fichiers (112 au plus à la racine)",
             files.len()
         )));
@@ -114,16 +115,16 @@ pub fn build(files: &[DskFile]) -> Result<Vec<u8>, FormatError> {
     for (i, f) in files.iter().enumerate() {
         let short = short_name(&f.name)?;
         if !names.insert(short) {
-            return Err(FormatError::Unsupported(format!(
+            return Err(FormatError::Unsupported(tr!(
                 "fichier « {} » en double",
                 f.name
             )));
         }
         let clusters = f.bytes.len().div_ceil(CLUSTER);
         if next + clusters > max_cluster {
-            return Err(FormatError::Unsupported(
-                "contenu trop grand pour une disquette de 720 Ko".into(),
-            ));
+            return Err(FormatError::Unsupported(tr!(
+                "contenu trop grand pour une disquette de 720 Ko"
+            )));
         }
         let first = if clusters == 0 { 0 } else { next };
         for c in 0..clusters {

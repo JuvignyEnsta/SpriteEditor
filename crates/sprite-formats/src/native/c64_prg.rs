@@ -20,6 +20,7 @@
 //! (jetons) ; contrôle par comparaison avec petcat (test).
 
 use crate::error::FormatError;
+use sprite_i18n::tr;
 
 /// Mots-clés du BASIC V2, jetons `&80` à `&CB`, dans l'ordre de la table
 /// de la ROM (l'ordre décide : `input#` avant `input`, `goto` avant `go`).
@@ -45,7 +46,7 @@ fn petscii(c: char) -> Result<u8, FormatError> {
         'a'..='z' => Ok(c as u8 - 32),
         'A'..='Z' => Ok(c as u8 + 0x80),
         ' '..='@' | '[' | ']' => Ok(c as u8),
-        _ => Err(FormatError::Unsupported(format!(
+        _ => Err(FormatError::Unsupported(tr!(
             "caractère « {c} » non transcrit en PETSCII"
         ))),
     }
@@ -107,9 +108,9 @@ pub fn tokenize(program: &str) -> Result<Vec<u8>, FormatError> {
         let digits: String = line.chars().take_while(char::is_ascii_digit).collect();
         let number: u32 = digits
             .parse()
-            .map_err(|_| FormatError::Unsupported(format!("ligne sans numéro : « {line} »")))?;
+            .map_err(|_| FormatError::Unsupported(tr!("ligne sans numéro : « {line} »")))?;
         if number > 63999 {
-            return Err(FormatError::Unsupported(format!(
+            return Err(FormatError::Unsupported(tr!(
                 "ligne {number} : le BASIC V2 s'arrête à 63 999"
             )));
         }
@@ -123,9 +124,9 @@ pub fn tokenize(program: &str) -> Result<Vec<u8>, FormatError> {
     }
     out.extend([0, 0]);
     if out.len() - 2 > 0xA000 - usize::from(BASIC_START) {
-        return Err(FormatError::Unsupported(
-            "programme trop long pour la mémoire BASIC du C64".into(),
-        ));
+        return Err(FormatError::Unsupported(tr!(
+            "programme trop long pour la mémoire BASIC du C64"
+        )));
     }
     Ok(out)
 }

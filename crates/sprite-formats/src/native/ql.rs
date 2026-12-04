@@ -21,6 +21,7 @@
 
 use crate::error::FormatError;
 use sprite_core::{Frame, HwColor, Point, Transparency};
+use sprite_i18n::tr;
 
 /// Bits (octet pair, octet impair) d'une couleur QL `code` au point `i`
 /// d'un mot, et masque des bits de ce point.
@@ -54,14 +55,14 @@ pub fn encode_frame(
     let size = frame.size();
     let per = if mode8 { 4 } else { 8 };
     if !size.width.is_multiple_of(per) {
-        return Err(FormatError::Unsupported(format!(
+        return Err(FormatError::Unsupported(tr!(
             "largeur {} non multiple de {per}",
             size.width
         )));
     }
     let bad = |p: Point, why: String| FormatError::NotCompliant {
         count: 1,
-        first: format!("point ({}, {}) : {why}", p.x, p.y),
+        first: tr!("point ({}, {}) : {why}", p.x, p.y),
     };
     let mut out = Vec::with_capacity((size.width / per * size.height * 4) as usize);
     for y in 0..size.height as i32 {
@@ -78,10 +79,10 @@ pub fn encode_frame(
                 let v = frame.pixels.get(p).unwrap_or(0);
                 let code = codes
                     .get(v as usize)
-                    .ok_or_else(|| bad(p, format!("index {v} sans couleur")))?
+                    .ok_or_else(|| bad(p, tr!("index {v} sans couleur")))?
                     .0;
                 if code > 7 || (!mode8 && ![0, 2, 4, 7].contains(&code)) {
-                    return Err(bad(p, format!("couleur {code} hors du mode")));
+                    return Err(bad(p, tr!("couleur {code} hors du mode")));
                 }
                 let (e, o, _) = point_bits(mode8, code, i);
                 de |= e;
@@ -107,7 +108,7 @@ pub fn decode_frame(
     let per = if mode8 { 4 } else { 8 };
     let expected = (width / per * height * 4) as usize;
     if !width.is_multiple_of(per) || bytes.len() != expected {
-        return Err(FormatError::Corrupt(format!(
+        return Err(FormatError::Corrupt(tr!(
             "{} octets au lieu de {expected}",
             bytes.len()
         )));

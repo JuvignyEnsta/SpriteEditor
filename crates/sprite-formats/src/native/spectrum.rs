@@ -38,6 +38,7 @@
 use crate::error::FormatError;
 use sprite_core::{Frame, Point, Rect, Size, Transparency};
 use sprite_hardware::ColorContext;
+use sprite_i18n::tr;
 
 /// Taille d'un fichier `.SCR`.
 pub const SCR_SIZE: usize = 6912;
@@ -100,7 +101,10 @@ pub fn derive_attr(
         if c != 0 {
             match bright {
                 Some(prev) if prev != b => {
-                    return Err(not_compliant(block, "luminosités mélangées"));
+                    return Err(not_compliant(
+                        block,
+                        sprite_i18n::t("luminosités mélangées"),
+                    ));
                 }
                 _ => bright = Some(b),
             }
@@ -127,7 +131,7 @@ pub fn derive_attr(
             };
             Attr { ink, paper, bright }
         }
-        _ => return Err(not_compliant(block, "plus de 2 couleurs")),
+        _ => return Err(not_compliant(block, sprite_i18n::t("plus de 2 couleurs"))),
     })
 }
 
@@ -140,7 +144,7 @@ fn not_compliant(block: Rect, why: &str) -> FormatError {
 
 fn check_width(size: Size) -> Result<(), FormatError> {
     if !size.width.is_multiple_of(8) {
-        return Err(FormatError::Unsupported(format!(
+        return Err(FormatError::Unsupported(tr!(
             "largeur {} non multiple de 8",
             size.width
         )));
@@ -218,7 +222,7 @@ pub fn decode_frame(
 ) -> Result<Vec<DecodedPixel>, FormatError> {
     check_width(size)?;
     if bytes.len() != encoded_len(size, masked) {
-        return Err(FormatError::Corrupt(format!(
+        return Err(FormatError::Corrupt(tr!(
             "{} octets au lieu de {}",
             bytes.len(),
             encoded_len(size, masked)
@@ -263,9 +267,9 @@ pub fn scr_offset(x_byte: usize, y: usize) -> usize {
 pub fn encode_scr(ctx: &ColorContext, frame: &Frame) -> Result<Vec<u8>, FormatError> {
     let size = frame.size();
     if size.width > 256 || size.height > 192 {
-        return Err(FormatError::Unsupported(
-            "la frame dépasse l'écran 256×192".into(),
-        ));
+        return Err(FormatError::Unsupported(tr!(
+            "la frame dépasse l'écran 256×192"
+        )));
     }
     let linear = encode_frame(ctx, frame, false)?;
     let cols = (size.width / 8) as usize;

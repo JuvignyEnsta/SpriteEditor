@@ -35,6 +35,7 @@
 
 use super::{DataFormat, Program};
 use crate::error::FormatError;
+use sprite_i18n::{t, tr};
 
 /// Source sjasmplus du préambule, suivie de [`crate::asm::EP_DRAW_MASKED`]
 /// et de l'étiquette `eb_table`.
@@ -555,14 +556,14 @@ pub fn blob(
     slots: u8,
 ) -> Result<(Vec<u8>, Vec<usize>), FormatError> {
     if sprites.is_empty() || sprites.len() > 255 {
-        return Err(FormatError::Unsupported(format!(
+        return Err(FormatError::Unsupported(tr!(
             "{} sprite(s) : 1 à 255 par programme",
             sprites.len()
         )));
     }
     for (n, s) in sprites.iter().enumerate() {
         if s.frames.is_empty() || s.frames.len() > 255 {
-            return Err(FormatError::Unsupported(format!(
+            return Err(FormatError::Unsupported(tr!(
                 "sprite {n} : {} frame(s), 1 à 255",
                 s.frames.len()
             )));
@@ -572,7 +573,7 @@ pub fn blob(
             || s.height == 0
             || u32::from(s.height) > PAGE_LINES
         {
-            return Err(FormatError::Unsupported(format!(
+            return Err(FormatError::Unsupported(tr!(
                 "sprite {n} : {} octet(s) × {} ligne(s), plus grand que la page de GRAPHICS ({} × {PAGE_LINES})",
                 s.width_bytes,
                 s.height,
@@ -581,7 +582,7 @@ pub fn blob(
         }
         let size = 2 * usize::from(s.width_bytes) * usize::from(s.height);
         if s.frames.iter().any(|f| f.len() != size) {
-            return Err(FormatError::Unsupported(format!(
+            return Err(FormatError::Unsupported(tr!(
                 "sprite {n} : frame de taille différente de {size} octets"
             )));
         }
@@ -616,7 +617,7 @@ pub fn blob(
         out.resize(out.len() + usize::from(slots) * size, 0);
     }
     if out.len() > MAX_BLOCK {
-        return Err(FormatError::Unsupported(format!(
+        return Err(FormatError::Unsupported(tr!(
             "bloc de {} octets : la zone d'ALLOCATE de l'IS-BASIC en admet {MAX_BLOCK} (réduire frames, sprites ou tampons)",
             out.len()
         )));
@@ -779,17 +780,25 @@ fn text(
         .take(60)
         .collect();
     prog.line(format!("REM {title}"));
-    prog.line("REM Z=USR(B,0) : POKE B+9,SPRITE:POKE B+10,MOD(X,256):POKE B+11,INT(X/256)");
-    prog.line("REM POKE B+12,Y:POKE B+13,FRAME:POKE B+14,TAMPON (255 : SANS FOND)");
+    prog.line(
+        t("REM Z=USR(B,0) : POKE B+9,SPRITE:POKE B+10,MOD(X,256):POKE B+11,INT(X/256)")
+            .to_uppercase(),
+    );
+    prog.line(
+        t("REM POKE B+12,Y:POKE B+13,FRAME:POKE B+14,TAMPON (255 : SANS FOND)").to_uppercase(),
+    );
     if slots_at.is_some() {
-        prog.line("REM FOND : POKE B+14,TAMPON:Z=USR(B+3,0) LE RESTAURE");
+        prog.line(t("REM FOND : POKE B+14,TAMPON:Z=USR(B+3,0) LE RESTAURE").to_uppercase());
     }
-    prog.line(format!(
-        "REM X 0-{} (PAR {}), Y 0-{} ; BLOC DE {full_len} OCTETS",
-        p.mode.width() - 1,
-        p.mode.pixels_per_byte,
-        PAGE_LINES - 1
-    ));
+    prog.line(
+        tr!(
+            "REM X 0-{} (PAR {}), Y 0-{} ; BLOC DE {full_len} OCTETS",
+            p.mode.width() - 1,
+            p.mode.pixels_per_byte,
+            PAGE_LINES - 1
+        )
+        .to_uppercase(),
+    );
     prog.line(format!("ALLOCATE {full_len}"));
     prog.line("CODE B=HEX$(\"00\")");
     // RESTORE n doit rester seul sur sa ligne (« Not understood » sinon).
@@ -831,7 +840,10 @@ fn text(
     for l in open_page(p) {
         prog.line(l);
     }
-    prog.line("IF Z=0 THEN PRINT \"PAGE GRAPHIQUE INCONNUE\"");
+    prog.line(format!(
+        "IF Z=0 THEN PRINT \"{}\"",
+        super::basic_ascii(t("PAGE GRAPHIQUE INCONNUE")).to_uppercase()
+    ));
     prog.line("IF Z=0 THEN STOP");
     let mut example_line = None;
     if let Some(ex) = &p.example {
@@ -881,7 +893,7 @@ fn text(
         prog.line(format!("DATA {}", chunk.join(",")));
     }
     if prog.last_number().unwrap_or(0) > MAX_LINE {
-        return Err(FormatError::Unsupported(format!(
+        return Err(FormatError::Unsupported(tr!(
             "numéros de ligne au-delà de {MAX_LINE} (réduire --opt ligne= ou --opt pas=, ou les frames)"
         )));
     }
@@ -893,11 +905,14 @@ fn text(
     );
     text = text.replacen(
         &format!("{check_at} \n"),
-        &format!("{check_at} IF S<>C THEN PRINT \"ERREUR DATA\";L\n"),
+        &format!(
+            "{check_at} IF S<>C THEN PRINT \"{}\";L\n",
+            super::basic_ascii(t("ERREUR DATA")).to_uppercase()
+        ),
         1,
     );
     if let Some(l) = text.lines().find(|l| l.len() > MAX_LINE_LEN) {
-        return Err(FormatError::Unsupported(format!(
+        return Err(FormatError::Unsupported(tr!(
             "ligne de {} caractères (au plus {MAX_LINE_LEN}) : {l}",
             l.len()
         )));

@@ -16,6 +16,7 @@
 use crate::error::FormatError;
 use sprite_core::{Frame, HwColor, Point, Transparency};
 use sprite_hardware::profiles::atari::hardware_word;
+use sprite_i18n::tr;
 
 /// Encode une frame avec `planes` bitplans (1, 2, 4 ou 8 — 8 pour le
 /// Falcon en 256 couleurs).
@@ -25,7 +26,7 @@ use sprite_hardware::profiles::atari::hardware_word;
 pub fn encode_frame(frame: &Frame, planes: u32, t: Transparency) -> Result<Vec<u8>, FormatError> {
     let size = frame.size();
     if !size.width.is_multiple_of(16) {
-        return Err(FormatError::Unsupported(format!(
+        return Err(FormatError::Unsupported(tr!(
             "largeur {} : multiple de 16 requis (groupes de 16 pixels)",
             size.width
         )));
@@ -92,9 +93,10 @@ pub fn encode_frame_tc(frame: &Frame, t: Transparency) -> Result<Vec<u8>, Format
         if expand_level(r5, 5) != c.r || expand_level(g6, 6) != c.g || expand_level(b5, 5) != c.b {
             return Err(FormatError::NotCompliant {
                 count: 1,
-                first: format!(
+                first: tr!(
                     "pixel ({}, {}) : couleur non représentable en RGB 565",
-                    p.x, p.y
+                    p.x,
+                    p.y
                 ),
             });
         }
@@ -131,7 +133,7 @@ pub fn decode_frame(
     let groups = width / 16;
     let expected = (groups * height * (1 + planes) * 2) as usize;
     if bytes.len() != expected || !width.is_multiple_of(16) {
-        return Err(FormatError::Corrupt(format!(
+        return Err(FormatError::Corrupt(tr!(
             "{} octets au lieu de {expected}",
             bytes.len()
         )));

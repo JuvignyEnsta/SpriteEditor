@@ -68,6 +68,189 @@
 //! Tous sont assemblés par les tests de `export.rs` quand l'assembleur est
 //! présent, et exécutés dans un émulateur par `sprite-verify`.
 
+/// Traduit les commentaires d'un source assembleur dans la langue courante
+/// (sans effet en français, langue des sources).
+///
+/// `delim` est le délimiteur de commentaire de l'assembleur (`;` en
+/// général, `#` pour vasm `vasmx86_std`). Pour chaque ligne, le texte qui
+/// suit le premier délimiteur hors d'une chaîne `"…"` est cherché dans les
+/// catalogues ; à défaut, dans les **modèles** de la table interne
+/// `asm_comments::COMMENTS` (commentaires à champs `{…}` dont les valeurs
+/// sont reprises dans la traduction). Le code, les étiquettes, les
+/// blancs et l'alignement des commentaires ne changent pas ; un commentaire
+/// inconnu reste tel quel.
+///
+/// ```
+/// use sprite_formats::asm::localize_comments;
+/// let src = "        ld a, 1     ; valeur\n";
+/// assert_eq!(localize_comments(src, ';'), src); // langue non fixée : français
+/// ```
+pub fn localize_comments(src: &str, delim: char) -> String {
+    let lang = sprite_i18n::lang();
+    if lang == sprite_i18n::Lang::Fr {
+        return src.to_owned();
+    }
+    let mut out = String::with_capacity(src.len() + src.len() / 4);
+    for line in src.split_inclusive('\n') {
+        let (body, eol) = match line.strip_suffix('\n') {
+            Some(b) => (b, "\n"),
+            None => (line, ""),
+        };
+        match comment_start(body, delim) {
+            Some(i) => {
+                let (code, comment) = body.split_at(i + delim.len_utf8());
+                let text = comment.trim();
+                let lead = comment.len() - comment.trim_start().len();
+                out.push_str(code);
+                out.push_str(&comment[..lead]);
+                out.push_str(&translate_comment(lang, text));
+                out.push_str(&comment[lead + text.len()..]);
+            }
+            None => out.push_str(body),
+        }
+        out.push_str(eol);
+    }
+    out
+}
+
+/// Position du délimiteur de commentaire d'une ligne, hors d'une chaîne
+/// `"…"` et d'un caractère `';'`.
+fn comment_start(line: &str, delim: char) -> Option<usize> {
+    let mut quoted = false;
+    let bytes = line.as_bytes();
+    for (i, c) in line.char_indices() {
+        if c == '"' {
+            quoted = !quoted;
+        } else if c == delim && !quoted {
+            let quote_around = i > 0 && bytes[i - 1] == b'\'' && bytes.get(i + 1) == Some(&b'\'');
+            if !quote_around {
+                return Some(i);
+            }
+        }
+    }
+    None
+}
+
+/// Segment d'un texte à champs : littéral ou champ `{…}` (texte du champ).
+#[derive(Debug, PartialEq, Eq)]
+enum Segment<'a> {
+    Text(String),
+    Field(&'a str),
+}
+
+/// Découpe un modèle en segments (`{{` et `}}` donnent `{` et `}`).
+fn segments(template: &str) -> Vec<Segment<'_>> {
+    let mut out = Vec::new();
+    let mut text = String::new();
+    let mut rest = template;
+    while let Some(c) = rest.chars().next() {
+        if rest.starts_with("{{") || rest.starts_with("}}") {
+            text.push(c);
+            rest = &rest[2..];
+        } else if c == '{'
+            && let Some(end) = rest.find('}')
+        {
+            if !text.is_empty() {
+                out.push(Segment::Text(std::mem::take(&mut text)));
+            }
+            out.push(Segment::Field(&rest[..=end]));
+            rest = &rest[end + 1..];
+        } else {
+            text.push(c);
+            rest = &rest[c.len_utf8()..];
+        }
+    }
+    if !text.is_empty() {
+        out.push(Segment::Text(text));
+    }
+    out
+}
+
+/// Valeurs des champs si `text` suit le modèle (chaque champ capture au
+/// moins un caractère, jusqu'à la première occurrence du littéral suivant).
+fn match_template<'t>(template: &'t str, text: &str) -> Option<Vec<(&'t str, String)>> {
+    let mut values = Vec::new();
+    let mut pos = 0;
+    let mut pending: Option<&str> = None;
+    for seg in segments(template) {
+        match seg {
+            Segment::Field(f) => {
+                if pending.is_some() {
+                    return None; // deux champs contigus : ambigu
+                }
+                pending = Some(f);
+            }
+            Segment::Text(lit) => {
+                let rest = &text[pos..];
+                match pending.take() {
+                    Some(f) => {
+                        let at = rest.find(&lit)?;
+                        if at == 0 {
+                            return None;
+                        }
+                        values.push((f, rest[..at].to_owned()));
+                        pos += at + lit.len();
+                    }
+                    None => {
+                        if !rest.starts_with(&lit) {
+                            return None;
+                        }
+                        pos += lit.len();
+                    }
+                }
+            }
+        }
+    }
+    match pending {
+        Some(f) if pos < text.len() => values.push((f, text[pos..].to_owned())),
+        Some(_) => return None,
+        None if pos != text.len() => return None,
+        None => {}
+    }
+    Some(values)
+}
+
+/// Remplit une traduction de modèle avec les valeurs relevées : champ
+/// nommé par son nom, champs `{}` dans l'ordre.
+fn fill(translation: &str, values: &[(&str, String)]) -> Option<String> {
+    let mut positional = values.iter().filter(|(f, _)| *f == "{}").map(|(_, v)| v);
+    let mut out = String::new();
+    for seg in segments(translation) {
+        match seg {
+            Segment::Text(t) => out.push_str(&t),
+            Segment::Field("{}") => out.push_str(positional.next()?),
+            Segment::Field(f) => out.push_str(&values.iter().find(|(g, _)| *g == f)?.1),
+        }
+    }
+    Some(out)
+}
+
+/// Traduction d'un commentaire : catalogue, puis modèles à champs.
+fn translate_comment(lang: sprite_i18n::Lang, text: &str) -> String {
+    let direct = sprite_i18n::t_in(lang, text);
+    if direct != text || text.is_empty() {
+        return direct.to_owned();
+    }
+    static TEMPLATES: std::sync::OnceLock<Vec<&'static str>> = std::sync::OnceLock::new();
+    let templates = TEMPLATES.get_or_init(|| {
+        let mut v: Vec<&'static str> = crate::asm_comments::COMMENTS
+            .iter()
+            .copied()
+            .filter(|c| c.contains('{'))
+            .collect();
+        // Les modèles les plus longs (les plus précis) d'abord.
+        v.sort_by_key(|c| std::cmp::Reverse(c.len()));
+        v
+    });
+    templates
+        .iter()
+        .find_map(|tpl| {
+            let values = match_template(tpl, text)?;
+            fill(sprite_i18n::t_in(lang, tpl), &values)
+        })
+        .unwrap_or_else(|| text.to_owned())
+}
+
 /// Source sjasmplus de la routine `zx_draw_masked` et de son sous-programme
 /// `zx_scr_addr`.
 pub const ZX_DRAW_MASKED: &str = r#"; ---------------------------------------------------------------------------
@@ -4666,6 +4849,26 @@ sprite:
 
 #[cfg(test)]
 mod tests {
+    use super::{fill, match_template};
+
+    #[test]
+    fn comment_templates() {
+        let v = match_template("mode {mode}, ROM désactivées", "mode 1, ROM désactivées").unwrap();
+        assert_eq!(v, vec![("{mode}", "1".to_owned())]);
+        assert_eq!(
+            fill("mode {mode}, ROMs disabled", &v).as_deref(),
+            Some("mode 1, ROMs disabled")
+        );
+        let v = match_template("({}, {}) motif {}", "(3, 4) motif 7").unwrap();
+        assert_eq!(
+            fill("({}, {}) pattern {}", &v).as_deref(),
+            Some("(3, 4) pattern 7")
+        );
+        assert!(match_template("mode {mode}, ROM désactivées", "mode 1, ROM").is_none());
+        assert!(match_template("{name} : sprite", "x : sprite en plus").is_none());
+        assert!(fill("{autre}", &v).is_none());
+    }
+
     use super::*;
 
     #[test]

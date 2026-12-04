@@ -28,6 +28,7 @@
 
 use crate::error::FormatError;
 use sprite_core::{Frame, HwColor, Point, Transparency};
+use sprite_i18n::tr;
 
 /// Encode une frame : couples (masque, données) par octet.
 ///
@@ -36,7 +37,7 @@ use sprite_core::{Frame, HwColor, Point, Transparency};
 pub fn encode_frame(frame: &Frame, t: Transparency) -> Result<Vec<u8>, FormatError> {
     let size = frame.size();
     if !size.width.is_multiple_of(2) {
-        return Err(FormatError::Unsupported(format!(
+        return Err(FormatError::Unsupported(tr!(
             "largeur {} impaire",
             size.width
         )));
@@ -55,7 +56,7 @@ pub fn encode_frame(frame: &Frame, t: Transparency) -> Result<Vec<u8>, FormatErr
                 if v >= 16 {
                     return Err(FormatError::NotCompliant {
                         count: 1,
-                        first: format!("point ({}, {}) : index {v} ≥ 16", p.x, p.y),
+                        first: tr!("point ({}, {}) : index {v} ≥ 16", p.x, p.y),
                     });
                 }
                 data |= (v as u8) << shift;
@@ -76,7 +77,7 @@ pub fn decode_frame(
     height: u32,
 ) -> Result<Vec<Option<u32>>, FormatError> {
     if !width.is_multiple_of(2) || bytes.len() != (width * height) as usize {
-        return Err(FormatError::Corrupt(format!(
+        return Err(FormatError::Corrupt(tr!(
             "{} octets au lieu de {}",
             bytes.len(),
             width * height
@@ -101,7 +102,7 @@ pub fn decode_frame(
 pub fn encode_frame_scb(frame: &Frame, t: Transparency) -> Result<Vec<u8>, FormatError> {
     let size = frame.size();
     if !size.width.is_multiple_of(2) {
-        return Err(FormatError::Unsupported(format!(
+        return Err(FormatError::Unsupported(tr!(
             "largeur {} impaire",
             size.width
         )));
@@ -122,7 +123,7 @@ pub fn encode_frame_scb(frame: &Frame, t: Transparency) -> Result<Vec<u8>, Forma
                 if v >= 256 {
                     return Err(FormatError::NotCompliant {
                         count: 1,
-                        first: format!("point ({}, {}) : index {v} ≥ 256", p.x, p.y),
+                        first: tr!("point ({}, {}) : index {v} ≥ 256", p.x, p.y),
                     });
                 }
                 match bank {
@@ -130,7 +131,7 @@ pub fn encode_frame_scb(frame: &Frame, t: Transparency) -> Result<Vec<u8>, Forma
                     Some(b) if b != v >> 4 => {
                         return Err(FormatError::NotCompliant {
                             count: 1,
-                            first: format!(
+                            first: tr!(
                                 "ligne {y} : palettes {b} et {} (une seule palette par ligne)",
                                 v >> 4
                             ),
@@ -163,7 +164,7 @@ pub fn encode_frame_fill(frame: &Frame, t: Transparency) -> Result<Vec<u8>, Form
     {
         return Err(FormatError::NotCompliant {
             count: 1,
-            first: format!("point ({}, {}) : index ≥ 16", p.x, p.y),
+            first: tr!("point ({}, {}) : index ≥ 16", p.x, p.y),
         });
     }
     let mut out = encode_frame_scb(frame, t)?;
@@ -194,7 +195,7 @@ pub fn encode_frame_640(
     use sprite_hardware::profiles::apple2gs::{shr640_base, shr640_value};
     let size = frame.size();
     if !size.width.is_multiple_of(4) {
-        return Err(FormatError::Unsupported(format!(
+        return Err(FormatError::Unsupported(tr!(
             "largeur {} : multiple de 4 requis",
             size.width
         )));
@@ -218,7 +219,7 @@ pub fn encode_frame_640(
                     let base = shr640_base(p.x as u32);
                     return Err(FormatError::NotCompliant {
                         count: 1,
-                        first: format!(
+                        first: tr!(
                             "point ({}, {}) : la couleur de l'entrée {v} manque à la sous-palette {base}–{} de sa colonne",
                             p.x,
                             p.y,
@@ -249,7 +250,7 @@ pub fn decode_frame_640(
     use sprite_hardware::profiles::apple2gs::shr640_base;
     let per_line = (width / 2) as usize + 1;
     if !width.is_multiple_of(4) || bytes.len() != per_line * height as usize {
-        return Err(FormatError::Corrupt(format!(
+        return Err(FormatError::Corrupt(tr!(
             "{} octets au lieu de {}",
             bytes.len(),
             per_line * height as usize
@@ -283,7 +284,7 @@ pub fn decode_frame_scb(
 ) -> Result<Vec<Option<u32>>, FormatError> {
     let per_line = width as usize + 1;
     if !width.is_multiple_of(2) || bytes.len() != per_line * height as usize {
-        return Err(FormatError::Corrupt(format!(
+        return Err(FormatError::Corrupt(tr!(
             "{} octets au lieu de {}",
             bytes.len(),
             per_line * height as usize

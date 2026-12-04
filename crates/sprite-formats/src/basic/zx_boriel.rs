@@ -20,6 +20,7 @@
 
 use super::zx::{SpriteData, ZXB_STUB};
 use crate::error::FormatError;
+use sprite_i18n::tr;
 
 /// Convertit un source sjasmplus de l'éditeur à la syntaxe de zxbasm :
 /// étiquettes locales `.nom` → `globale_nom`, `0x…` → `$…`, `db`/`dw` →
@@ -92,18 +93,24 @@ pub fn program(
     title: &str,
 ) -> Result<String, FormatError> {
     if sprites.len() > 255 || sprites.iter().any(|s| s.frames.len() > 255) {
-        return Err(FormatError::Unsupported(
-            "plus de 255 sprites ou de 255 frames par sprite".into(),
-        ));
+        return Err(FormatError::Unsupported(tr!(
+            "plus de 255 sprites ou de 255 frames par sprite"
+        )));
     }
     let mut s = String::new();
-    s.push_str(&format!("' {title} (famille C, Boriel ZX Basic)\n"));
-    s.push_str(
-        "' Editeur de sprites retro. Compilation : zxbc -f tap -B -a -o prog.tap prog.bas\n",
-    );
-    s.push_str("' Afficher : SpriteShow(sprite, x, y, frame) ; x en points, y = ligne 0-191\n");
+    // Commentaires traduits, ramenés à l'ASCII comme le reste du source.
+    let comment = |text: String| super::basic_ascii(&text);
+    s.push_str(&comment(tr!("' {title} (famille C, Boriel ZX Basic)\n")));
+    s.push_str(&comment(tr!(
+        "' Editeur de sprites retro. Compilation : zxbc -f tap -B -a -o prog.tap prog.bas\n"
+    )));
+    s.push_str(&comment(tr!(
+        "' Afficher : SpriteShow(sprite, x, y, frame) ; x en points, y = ligne 0-191\n"
+    )));
     if slots > 0 {
-        s.push_str("' Fond : SpriteShowSave(tampon, sprite, x, y, frame) le sauve puis affiche ;\n' SpriteRestore(tampon) le restaure\n");
+        s.push_str(&comment(tr!(
+            "' Fond : SpriteShowSave(tampon, sprite, x, y, frame) le sauve puis affiche ;\n' SpriteRestore(tampon) le restaure\n"
+        )));
     }
     s.push('\n');
     s.push_str(
@@ -160,9 +167,9 @@ pub fn program(
             ("zxb_slotsize:", format!("dw {size}")),
             ("zxb_nslots:", format!("db {slots}")),
         ] {
-            let at = asm.find(label).ok_or_else(|| {
-                FormatError::Unsupported(format!("préambule : {label} introuvable"))
-            })?;
+            let at = asm
+                .find(label)
+                .ok_or_else(|| FormatError::Unsupported(tr!("préambule : {label} introuvable")))?;
             let line_end = asm[at..].find('\n').map_or(asm.len(), |i| at + i + 1);
             let next_end = asm[line_end..]
                 .find('\n')
@@ -175,7 +182,7 @@ pub fn program(
     for (n, sp) in sprites.iter().enumerate() {
         let frame_len = sp.frames.first().map_or(0, Vec::len);
         let frame_len = u16::try_from(frame_len).map_err(|_| {
-            FormatError::Unsupported(format!("frame de {frame_len} octets (65 535 au plus)"))
+            FormatError::Unsupported(tr!("frame de {frame_len} octets (65 535 au plus)"))
         })?;
         asm.push_str(&format!(
             "        dw zxb_s{n}\n        dw {frame_len}\n        db {}, {}, {}, 0\n",
@@ -198,7 +205,7 @@ pub fn program(
             usize::from(slots) * super::zx::slot_size(sprites)
         ));
     }
-    s.push_str(&to_zxbasm(&asm));
+    s.push_str(&to_zxbasm(&crate::asm::localize_comments(&asm, ';')));
     s.push_str("END ASM\n");
     Ok(s)
 }

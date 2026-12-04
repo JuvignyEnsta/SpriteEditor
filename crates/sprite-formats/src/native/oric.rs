@@ -12,6 +12,7 @@
 
 use crate::error::FormatError;
 use sprite_core::{Frame, Point, Transparency};
+use sprite_i18n::tr;
 
 /// Encode une frame.
 ///
@@ -20,7 +21,7 @@ use sprite_core::{Frame, Point, Transparency};
 pub fn encode_frame(frame: &Frame, t: Transparency) -> Result<Vec<u8>, FormatError> {
     let size = frame.size();
     if !size.width.is_multiple_of(6) {
-        return Err(FormatError::Unsupported(format!(
+        return Err(FormatError::Unsupported(tr!(
             "largeur {} : multiple de 6 requis (cellules HIRES)",
             size.width
         )));
@@ -45,10 +46,7 @@ pub fn encode_frame(frame: &Frame, t: Transparency) -> Result<Vec<u8>, FormatErr
                     v => {
                         return Err(FormatError::NotCompliant {
                             count: 1,
-                            first: format!(
-                                "pixel ({}, {y}) : index {v} > 1 (papier 0, encre 1)",
-                                p.x
-                            ),
+                            first: tr!("pixel ({}, {y}) : index {v} > 1 (papier 0, encre 1)", p.x),
                         });
                     }
                 }

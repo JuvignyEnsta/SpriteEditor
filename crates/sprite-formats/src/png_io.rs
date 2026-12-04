@@ -6,6 +6,7 @@
 
 use crate::error::FormatError;
 use sprite_core::{Rgba8, Size};
+use sprite_i18n::tr;
 use sprite_render::Image;
 use std::io::Cursor;
 
@@ -41,16 +42,17 @@ pub fn decode_png(bytes: &[u8]) -> Result<Image, FormatError> {
         .map_err(|e| FormatError::Png(e.to_string()))?;
     let buf_size = reader
         .output_buffer_size()
-        .ok_or_else(|| FormatError::Png("image trop grande".into()))?;
+        .ok_or_else(|| FormatError::Png(tr!("image trop grande")))?;
     let mut buf = vec![0u8; buf_size];
     let info = reader
         .next_frame(&mut buf)
         .map_err(|e| FormatError::Png(e.to_string()))?;
     let size = Size::new(info.width, info.height);
     if !size.is_valid() {
-        return Err(FormatError::Png(format!(
+        return Err(FormatError::Png(tr!(
             "taille {}×{} non prise en charge",
-            info.width, info.height
+            info.width,
+            info.height
         )));
     }
     let data = &buf[..info.buffer_size()];
@@ -69,11 +71,11 @@ pub fn decode_png(bytes: &[u8]) -> Result<Image, FormatError> {
             .collect(),
         png::ColorType::Grayscale => data.iter().map(|&g| Rgba8::rgb(g, g, g)).collect(),
         png::ColorType::Indexed => {
-            return Err(FormatError::Png("PNG indexé non converti".into()));
+            return Err(FormatError::Png(tr!("PNG indexé non converti")));
         }
     };
     if pixels.len() != size.area() {
-        return Err(FormatError::Png("taille de tampon incohérente".into()));
+        return Err(FormatError::Png(tr!("taille de tampon incohérente")));
     }
     Ok(Image { size, pixels })
 }

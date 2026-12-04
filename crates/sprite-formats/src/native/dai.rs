@@ -27,6 +27,7 @@
 
 use crate::error::FormatError;
 use sprite_core::{Frame, HwColor, Point, Transparency};
+use sprite_i18n::tr;
 
 /// Encode une frame (largeur multiple de 8) : 3 octets par champ.
 /// `sixteen` : mode 16 couleurs (valeurs = numéros de couleur 0–15), sinon
@@ -38,7 +39,7 @@ use sprite_core::{Frame, HwColor, Point, Transparency};
 pub fn encode_frame(frame: &Frame, sixteen: bool, t: Transparency) -> Result<Vec<u8>, FormatError> {
     let size = frame.size();
     if !size.width.is_multiple_of(8) {
-        return Err(FormatError::Unsupported(format!(
+        return Err(FormatError::Unsupported(tr!(
             "largeur {} non multiple de 8",
             size.width
         )));
@@ -55,7 +56,7 @@ pub fn encode_frame(frame: &Frame, sixteen: bool, t: Transparency) -> Result<Vec
                     if value > max {
                         return Err(FormatError::NotCompliant {
                             count: 1,
-                            first: format!("point ({}, {}) : valeur {value} > {max}", p.x, p.y),
+                            first: tr!("point ({}, {}) : valeur {value} > {max}", p.x, p.y),
                         });
                     }
                     *v = Some(value as u8);
@@ -83,7 +84,7 @@ pub fn encode_frame(frame: &Frame, sixteen: bool, t: Transparency) -> Result<Vec
                 if values.iter().flatten().any(|&c| c != fg && c != bg) {
                     return Err(FormatError::NotCompliant {
                         count: 1,
-                        first: format!("{} : plus de 2 couleurs", at(0)),
+                        first: tr!("{} : plus de 2 couleurs", at(0)),
                     });
                 }
                 let pattern = values
@@ -139,7 +140,7 @@ pub fn decode_frame(
 ) -> Result<Vec<Option<u32>>, FormatError> {
     let expected = (width / 8 * height * 3) as usize;
     if !width.is_multiple_of(8) || bytes.len() != expected {
-        return Err(FormatError::Corrupt(format!(
+        return Err(FormatError::Corrupt(tr!(
             "{} octets au lieu de {expected}",
             bytes.len()
         )));

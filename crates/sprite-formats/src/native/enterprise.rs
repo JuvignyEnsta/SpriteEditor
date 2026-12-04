@@ -34,6 +34,7 @@ use crate::error::FormatError;
 use sprite_core::{Frame, HwColor, Point, Rgba8, Transparency};
 use sprite_hardware::model::{expand_level, reduce_level};
 use sprite_hardware::profiles::enterprise::{code_of_nick, nick_color};
+use sprite_i18n::tr;
 
 /// Bits (du poids fort au poids faible) qui portent le pixel `i` d'un octet
 /// pour un mode de `pixels_per_byte` pixels par octet.
@@ -72,9 +73,11 @@ pub fn nick_byte_of_rgba(c: Rgba8) -> Result<u8, FormatError> {
     if expand_level(r, 3) != c.r || expand_level(g, 3) != c.g || expand_level(b, 2) != c.b {
         return Err(FormatError::NotCompliant {
             count: 1,
-            first: format!(
+            first: tr!(
                 "couleur ({}, {}, {}) non représentable en 3-3-2",
-                c.r, c.g, c.b
+                c.r,
+                c.g,
+                c.b
             ),
         });
     }
@@ -105,7 +108,7 @@ pub fn encode_frame(
 ) -> Result<Vec<u8>, FormatError> {
     let size = frame.size();
     if !matches!(pixels_per_byte, 1 | 2 | 4 | 8) || !size.width.is_multiple_of(pixels_per_byte) {
-        return Err(FormatError::Unsupported(format!(
+        return Err(FormatError::Unsupported(tr!(
             "largeur {} non multiple de {pixels_per_byte}",
             size.width
         )));
@@ -123,9 +126,10 @@ pub fn encode_frame(
                         data = nick_byte_of_rgba(Rgba8::from_u32(v)).map_err(|_| {
                             FormatError::NotCompliant {
                                 count: 1,
-                                first: format!(
+                                first: tr!(
                                     "pixel ({}, {}) : couleur non représentable en 3-3-2",
-                                    p.x, p.y
+                                    p.x,
+                                    p.y
                                 ),
                             }
                         })?;
@@ -174,13 +178,13 @@ pub fn decode_frame(
     pixels_per_byte: u32,
 ) -> Result<Vec<Option<u32>>, FormatError> {
     if !matches!(pixels_per_byte, 1 | 2 | 4 | 8) || !width.is_multiple_of(pixels_per_byte) {
-        return Err(FormatError::Corrupt(format!(
+        return Err(FormatError::Corrupt(tr!(
             "largeur {width} incompatible avec {pixels_per_byte} pixel(s) par octet"
         )));
     }
     let expected = (width / pixels_per_byte * height * 2) as usize;
     if bytes.len() != expected {
-        return Err(FormatError::Corrupt(format!(
+        return Err(FormatError::Corrupt(tr!(
             "{} octets au lieu de {expected}",
             bytes.len()
         )));
@@ -222,7 +226,7 @@ pub fn encode_frame_attr(
 ) -> Result<Vec<u8>, FormatError> {
     let size = frame.size();
     if !size.width.is_multiple_of(8) {
-        return Err(FormatError::Unsupported(format!(
+        return Err(FormatError::Unsupported(tr!(
             "largeur {} non multiple de 8",
             size.width
         )));
@@ -262,7 +266,7 @@ pub fn encode_frame_attr(
             let paper = px[0];
             let ink = px.iter().copied().find(|&v| v != paper).unwrap_or(paper);
             if px.iter().any(|&v| v != paper && v != ink) {
-                return Err(bad(cx, y, "plus de 2 couleurs"));
+                return Err(bad(cx, y, sprite_i18n::t("plus de 2 couleurs")));
             }
             let pattern = px
                 .iter()
@@ -287,7 +291,7 @@ pub fn decode_frame_attr(
 ) -> Result<Vec<Option<u32>>, FormatError> {
     let expected = (width / 8 * height * 3) as usize;
     if !width.is_multiple_of(8) || bytes.len() != expected {
-        return Err(FormatError::Corrupt(format!(
+        return Err(FormatError::Corrupt(tr!(
             "{} octets au lieu de {expected} ({width}×{height}, cellules de 8 points)",
             bytes.len()
         )));

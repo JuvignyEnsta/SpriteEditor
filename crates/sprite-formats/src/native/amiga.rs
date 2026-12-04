@@ -18,6 +18,7 @@
 
 use crate::error::FormatError;
 use sprite_core::{Frame, Point};
+use sprite_i18n::tr;
 
 /// VSTART par défaut (première ligne visible d'un affichage standard).
 pub const DEFAULT_VSTART: u16 = 0x2C;
@@ -40,9 +41,9 @@ pub fn control_words(hstart: u16, vstart: u16, height: u16) -> (u16, u16) {
 pub fn encode_sprite(frame: &Frame, hstart: u16, vstart: u16) -> Result<Vec<u8>, FormatError> {
     let size = frame.size();
     if size.width != 16 {
-        return Err(FormatError::Unsupported(
-            "un sprite Amiga mesure 16 pixels de large".into(),
-        ));
+        return Err(FormatError::Unsupported(tr!(
+            "un sprite Amiga mesure 16 pixels de large"
+        )));
     }
     let (pos, ctl) = control_words(hstart, vstart, size.height as u16);
     let mut words = vec![pos, ctl];
@@ -108,9 +109,9 @@ pub fn encode_attached(
 /// Structures incohérentes ou bit ATTACH absent.
 pub fn decode_attached(even: &[u8], odd: &[u8]) -> Result<Vec<u32>, FormatError> {
     if odd.get(3).is_none_or(|b| b & 0x80 == 0) {
-        return Err(FormatError::Corrupt(
-            "bit ATTACH absent du sprite impair".into(),
-        ));
+        return Err(FormatError::Corrupt(tr!(
+            "bit ATTACH absent du sprite impair"
+        )));
     }
     let mut odd_clean = odd.to_vec();
     odd_clean[3] &= 0x7F;
@@ -129,16 +130,14 @@ pub fn decode_sprite(bytes: &[u8]) -> Result<(u16, Vec<u32>), FormatError> {
         .map(|c| u16::from_be_bytes([c[0], c[1]]))
         .collect();
     if words.len() < 4 {
-        return Err(FormatError::Corrupt(
-            "structure de sprite trop courte".into(),
-        ));
+        return Err(FormatError::Corrupt(tr!("structure de sprite trop courte")));
     }
     let vstart = (words[0] >> 8) | ((words[1] >> 2) & 1) << 8;
     let vstop = (words[1] >> 8) | ((words[1] >> 1) & 1) << 8;
     let height = vstop.wrapping_sub(vstart);
     let needed = 2 + 2 * height as usize + 2;
     if words.len() != needed {
-        return Err(FormatError::Corrupt(format!(
+        return Err(FormatError::Corrupt(tr!(
             "{} mots au lieu de {needed}",
             words.len()
         )));
@@ -198,7 +197,7 @@ pub fn encode_sprite_aga(
 ) -> Result<Vec<u8>, FormatError> {
     let size = frame.size();
     if !matches!(width, 16 | 32 | 64) || size.width != width {
-        return Err(FormatError::Unsupported(format!(
+        return Err(FormatError::Unsupported(tr!(
             "sprite AGA de {} pixels de large (16, 32 ou 64 attendus, largeur du mode {width})",
             size.width
         )));
@@ -269,7 +268,7 @@ pub fn encode_attached_aga(
 pub fn decode_sprite_aga(bytes: &[u8], width: u32) -> Result<(u16, Vec<u32>), FormatError> {
     let unit = (width / 8) as usize;
     if unit == 0 || bytes.len() < 4 * unit || !bytes.len().is_multiple_of(2 * unit) {
-        return Err(FormatError::Corrupt(format!(
+        return Err(FormatError::Corrupt(tr!(
             "structure AGA de {} octets",
             bytes.len()
         )));

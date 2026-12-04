@@ -42,6 +42,7 @@
 use crate::error::FormatError;
 use sprite_core::{Frame, HwColor, Point, Transparency};
 use sprite_hardware::profiles::apple2::{dhgr_pattern, hgr_group};
+use sprite_i18n::tr;
 
 /// Encode une frame (lignes de masques puis de données).
 ///
@@ -55,7 +56,7 @@ pub fn encode_frame(
 ) -> Result<Vec<u8>, FormatError> {
     let size = frame.size();
     if !size.width.is_multiple_of(7) {
-        return Err(FormatError::Unsupported(format!(
+        return Err(FormatError::Unsupported(tr!(
             "largeur {} non multiple de 7",
             size.width
         )));
@@ -83,7 +84,7 @@ pub fn encode_frame(
                     .map(|c| c.0)
                     .ok_or_else(|| FormatError::NotCompliant {
                         count: 1,
-                        first: format!("point ({}, {y}) : index {v} sans couleur", p.x),
+                        first: tr!("point ({}, {y}) : index {v} sans couleur", p.x),
                     })?;
             let odd_dot = d % 2 == 1;
             let lit = match (code, hgr_group(code)) {
@@ -100,7 +101,7 @@ pub fn encode_frame(
                 _ => {
                     return Err(FormatError::NotCompliant {
                         count: 1,
-                        first: format!("point ({}, {y}) : couleur {code} inconnue", p.x),
+                        first: tr!("point ({}, {y}) : couleur {code} inconnue", p.x),
                     });
                 }
             };
@@ -113,7 +114,7 @@ pub fn encode_frame(
                 3 => {
                     return Err(FormatError::NotCompliant {
                         count: 1,
-                        first: format!(
+                        first: tr!(
                             "ligne {y}, octet {b} : violet ou vert et bleu ou orange dans le même octet"
                         ),
                     });
@@ -145,7 +146,7 @@ pub fn decode_frame(
 ) -> Result<Vec<Option<u32>>, FormatError> {
     let n = (2 * width / 7) as usize;
     if !width.is_multiple_of(7) || bytes.len() != 2 * n * height as usize {
-        return Err(FormatError::Corrupt(format!(
+        return Err(FormatError::Corrupt(tr!(
             "{} octets au lieu de {}",
             bytes.len(),
             2 * n * height as usize
@@ -197,7 +198,7 @@ pub fn decode_frame(
 pub fn encode_dhgr(frame: &Frame, t: Transparency) -> Result<Vec<u8>, FormatError> {
     let size = frame.size();
     if !size.width.is_multiple_of(7) {
-        return Err(FormatError::Unsupported(format!(
+        return Err(FormatError::Unsupported(tr!(
             "largeur {} non multiple de 7",
             size.width
         )));
@@ -221,7 +222,7 @@ pub fn encode_dhgr(frame: &Frame, t: Transparency) -> Result<Vec<u8>, FormatErro
             if v >= 16 {
                 return Err(FormatError::NotCompliant {
                     count: 1,
-                    first: format!("point ({}, {y}) : index {v} ≥ 16", p.x),
+                    first: tr!("point ({}, {y}) : index {v} ≥ 16", p.x),
                 });
             }
             if dhgr_pattern(v) >> (d % 4) & 1 == 1 {
@@ -244,7 +245,7 @@ pub fn encode_dhgr(frame: &Frame, t: Transparency) -> Result<Vec<u8>, FormatErro
 pub fn decode_dhgr(bytes: &[u8], width: u32, height: u32) -> Result<Vec<Option<u32>>, FormatError> {
     let n = (2 * width / 7) as usize;
     if !width.is_multiple_of(7) || bytes.len() != 4 * n * height as usize {
-        return Err(FormatError::Corrupt(format!(
+        return Err(FormatError::Corrupt(tr!(
             "{} octets au lieu de {}",
             bytes.len(),
             4 * n * height as usize
@@ -272,7 +273,7 @@ pub fn decode_dhgr(bytes: &[u8], width: u32, height: u32) -> Result<Vec<Option<u
                 .fold(0u32, |a, (k, &(_, on))| a | u32::from(on) << k);
             let colour = (0..16)
                 .find(|&c| dhgr_pattern(c) == pattern)
-                .ok_or_else(|| FormatError::Corrupt(format!("motif {pattern:04b} sans couleur")))?;
+                .ok_or_else(|| FormatError::Corrupt(tr!("motif {pattern:04b} sans couleur")))?;
             out.push(Some(colour));
         }
     }
@@ -293,7 +294,7 @@ pub fn rotr4(c: u8) -> u8 {
 pub fn encode_lores(frame: &Frame, double: bool, t: Transparency) -> Result<Vec<u8>, FormatError> {
     let size = frame.size();
     if double && !size.width.is_multiple_of(2) {
-        return Err(FormatError::Unsupported(format!(
+        return Err(FormatError::Unsupported(tr!(
             "largeur {} impaire",
             size.width
         )));
@@ -354,7 +355,7 @@ pub fn decode_lores(
     let rows = height.div_ceil(2) as usize;
     let per_row = 2 * width as usize;
     if bytes.len() != rows * per_row || (double && !width.is_multiple_of(2)) {
-        return Err(FormatError::Corrupt(format!(
+        return Err(FormatError::Corrupt(tr!(
             "{} octets au lieu de {}",
             bytes.len(),
             rows * per_row

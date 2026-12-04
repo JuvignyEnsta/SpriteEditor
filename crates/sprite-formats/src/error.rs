@@ -1,23 +1,24 @@
 //! Erreurs de stockage, d'import et d'export.
+//!
+//! Les messages peuvent remonter jusqu'à l'utilisateur : ils sont rédigés
+//! en français (langue source) et traduits dans la langue courante par
+//! `sprite_i18n::tr!` dans l'implémentation de `Display`. Le détail porté
+//! par les variantes (`String`) est déjà rédigé dans la langue courante au
+//! moment où l'erreur est créée.
 
-use thiserror::Error;
+use sprite_i18n::tr;
+use std::fmt;
 
 /// Erreur d'un format.
-#[derive(Debug, Error)]
+#[derive(Debug)]
 pub enum FormatError {
     /// Erreur d'entrée/sortie (fichier absent, droits…).
-    #[error("erreur de fichier : {0}")]
-    Io(#[from] std::io::Error),
+    Io(std::io::Error),
     /// JSON illisible.
-    #[error("fichier projet illisible (JSON invalide) : {0}")]
-    Json(#[from] serde_json::Error),
+    Json(serde_json::Error),
     /// Le fichier n'est pas un projet de l'éditeur.
-    #[error("ce fichier n'est pas un projet de l'éditeur de sprites ({0})")]
     NotAProject(String),
     /// Version de format plus récente que celle comprise par ce logiciel.
-    #[error(
-        "projet enregistré au format {found}, plus récent que le format {supported} géré par cette version : mettez le logiciel à jour"
-    )]
     FutureVersion {
         /// Version trouvée.
         found: u64,
@@ -25,13 +26,10 @@ pub enum FormatError {
         supported: u64,
     },
     /// Données incohérentes.
-    #[error("projet corrompu : {0}")]
     Corrupt(String),
     /// PNG illisible ou non encodable.
-    #[error("PNG : {0}")]
     Png(String),
     /// Le projet ne respecte pas les contraintes de la cible.
-    #[error("export refusé : {count} erreur(s) de conformité, la première : {first}")]
     NotCompliant {
         /// Nombre d'erreurs.
         count: usize,
@@ -39,9 +37,60 @@ pub enum FormatError {
         first: String,
     },
     /// Exporteur inexistant ou incompatible avec le mode.
-    #[error("export non pris en charge : {0}")]
     Unsupported(String),
     /// Erreur du noyau.
-    #[error(transparent)]
-    Core(#[from] sprite_core::CoreError),
+    Core(sprite_core::CoreError),
+}
+
+impl fmt::Display for FormatError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&match self {
+            FormatError::Io(e) => tr!("erreur de fichier : {e}"),
+            FormatError::Json(e) => tr!("fichier projet illisible (JSON invalide) : {e}"),
+            FormatError::NotAProject(why) => {
+                tr!("ce fichier n'est pas un projet de l'éditeur de sprites ({why})")
+            }
+            FormatError::FutureVersion { found, supported } => tr!(
+                "projet enregistré au format {found}, plus récent que le format {supported} géré par cette version : mettez le logiciel à jour"
+            ),
+            FormatError::Corrupt(why) => tr!("projet corrompu : {why}"),
+            FormatError::Png(why) => tr!("PNG : {why}"),
+            FormatError::NotCompliant { count, first } => tr!(
+                "export refusé : {count} erreur(s) de conformité, la première : {first}"
+            ),
+            FormatError::Unsupported(why) => tr!("export non pris en charge : {why}"),
+            // Transparent : le message du noyau, déjà traduit.
+            FormatError::Core(e) => return fmt::Display::fmt(e, f),
+        })
+    }
+}
+
+impl std::error::Error for FormatError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            FormatError::Io(e) => Some(e),
+            FormatError::Json(e) => Some(e),
+            // `#[error(transparent)]` déléguait aussi la source.
+            FormatError::Core(e) => e.source(),
+            _ => None,
+        }
+    }
+}
+
+impl From<std::io::Error> for FormatError {
+    fn from(e: std::io::Error) -> Self {
+        FormatError::Io(e)
+    }
+}
+
+impl From<serde_json::Error> for FormatError {
+    fn from(e: serde_json::Error) -> Self {
+        FormatError::Json(e)
+    }
+}
+
+impl From<sprite_core::CoreError> for FormatError {
+    fn from(e: sprite_core::CoreError) -> Self {
+        FormatError::Core(e)
+    }
 }

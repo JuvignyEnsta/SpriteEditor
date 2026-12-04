@@ -16,6 +16,7 @@
 use crate::error::FormatError;
 use crate::native::msx1;
 use sprite_core::{Frame, HwColor, Point};
+use sprite_i18n::tr;
 
 /// Motif d'une frame : pixels non transparents (index ≠ 0) → bit 1.
 ///
@@ -53,7 +54,7 @@ pub fn encode_colors(frame: &Frame, codes: &[HwColor]) -> Result<[u8; 16], Forma
             if v > 15 || clash {
                 return Err(FormatError::NotCompliant {
                     count: 1,
-                    first: format!("ligne {y} : plusieurs couleurs ou index {v} > 15"),
+                    first: tr!("ligne {y} : plusieurs couleurs ou index {v} > 15"),
                 });
             }
             colour.get_or_insert((v, code));

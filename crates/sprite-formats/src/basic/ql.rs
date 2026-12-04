@@ -22,6 +22,7 @@
 
 use super::{DataFormat, Program, data_payloads};
 use crate::error::FormatError;
+use sprite_i18n::{t, tr};
 
 /// Source vasm (`vasmm68k_mot -m68008`) du bloc, à assembler avant
 /// [`crate::asm::QL_DRAW_MASKED`], puis `even` et l'étiquette `qlb_table`.
@@ -283,9 +284,9 @@ pub struct SpriteData {
 pub fn blob(mode8: bool, sprites: &[SpriteData], slots: u8) -> Result<Vec<u8>, FormatError> {
     let too_many = |n: usize| u16::try_from(n).is_err();
     if too_many(sprites.len()) || sprites.iter().any(|s| too_many(s.frames.len())) {
-        return Err(FormatError::Unsupported(
-            "trop de sprites ou de frames".into(),
-        ));
+        return Err(FormatError::Unsupported(tr!(
+            "trop de sprites ou de frames"
+        )));
     }
     let mut out = QLB_CODE.to_vec();
     let shift: u16 = if mode8 { 2 } else { 3 };
@@ -301,7 +302,7 @@ pub fn blob(mode8: bool, sprites: &[SpriteData], slots: u8) -> Result<Vec<u8>, F
     for s in sprites {
         let frame_len = s.frames.first().map_or(0, Vec::len);
         let len16 = u16::try_from(frame_len).map_err(|_| {
-            FormatError::Unsupported(format!("frame de {frame_len} octets (65 535 au plus)"))
+            FormatError::Unsupported(tr!("frame de {frame_len} octets (65 535 au plus)"))
         })?;
         out.extend((data_at as u32).to_be_bytes());
         out.extend(len16.to_be_bytes());
@@ -402,9 +403,10 @@ pub const MEMORY_MAX: usize = 60_000;
 pub fn program(p: &Params<'_>) -> Result<Generated, FormatError> {
     for s in p.sprites {
         if s.words == 0 || s.words > 64 || s.height == 0 || s.height > 256 {
-            return Err(FormatError::Unsupported(format!(
+            return Err(FormatError::Unsupported(tr!(
                 "sprite de {} mots × {} lignes : l'écran en a 64 × 256",
-                s.words, s.height
+                s.words,
+                s.height
             )));
         }
     }
@@ -427,7 +429,7 @@ pub fn program(p: &Params<'_>) -> Result<Generated, FormatError> {
         DataFormat::Decimal => (dec, hex.0.len()),
     };
     if text.len() + full.len() > MEMORY_MAX {
-        return Err(FormatError::Unsupported(format!(
+        return Err(FormatError::Unsupported(tr!(
             "programme ({} octets) et bloc ({} octets) dépassent la mémoire d'un QL de base (environ {MEMORY_MAX} octets) : réduire le nombre de frames (--opt frames=), de sprites ou de tampons (--opt fonds=)",
             text.len(),
             full.len()
@@ -452,25 +454,25 @@ fn text(
 ) -> Result<(String, Option<u32>), FormatError> {
     let mut prog = Program::new(p.start, p.step);
     let family = match p.family {
-        Family::Call => "famille A, CALL",
-        Family::Procedure => "famille B, procedure SPRITE",
+        Family::Call => t("famille A, CALL"),
+        Family::Procedure => t("famille B, procedure SPRITE"),
     };
     prog.line(format!("REMark {} ({family})", p.title));
-    prog.line(format!(
+    prog.line(tr!(
         "REMark Bloc de {full_len} octets en a (RESPR) ; x en points du MODE {}, y = ligne",
         if p.mode8 { 8 } else { 4 }
     ));
     match p.family {
-        Family::Call => prog.line("REMark Afficher : CALL a+4,sprite,x,y,frame"),
-        Family::Procedure => prog.line("REMark Afficher : SPRITE sprite,x,y,frame"),
+        Family::Call => prog.line(t("REMark Afficher : CALL a+4,sprite,x,y,frame")),
+        Family::Procedure => prog.line(t("REMark Afficher : SPRITE sprite,x,y,frame")),
     };
     if slots_at.is_some() {
         match p.family {
             Family::Call => prog.line(
-                "REMark Fond : CALL a+8,tampon,sprite,x,y,frame le sauve ; CALL a+12,tampon le restaure",
+                t("REMark Fond : CALL a+8,tampon,sprite,x,y,frame le sauve ; CALL a+12,tampon le restaure"),
             ),
             Family::Procedure => prog.line(
-                "REMark Fond : SPRITE tampon,sprite,x,y,frame le sauve ; EFFACE tampon le restaure",
+                t("REMark Fond : SPRITE tampon,sprite,x,y,frame le sauve ; EFFACE tampon le restaure"),
             ),
         };
     }
@@ -500,7 +502,7 @@ fn text(
     let check_at = prog.line(String::new());
     prog.line("END FOR l");
     if p.family == Family::Procedure {
-        prog.line("CALL a:REMark installe SPRITE et EFFACE");
+        prog.line(format!("CALL a:REMark {}", t("installe SPRITE et EFFACE")));
     }
     if let Some((at, size)) = slots_at {
         prog.line(format!(
@@ -553,9 +555,9 @@ fn text(
         prog.line(format!("DATA {payload}"));
     }
     if prog.last_number().unwrap_or(0) > 32767 {
-        return Err(FormatError::Unsupported(
-            "numéros de ligne au-delà de 32 767 : réduire --opt pas ou --opt ligne".into(),
-        ));
+        return Err(FormatError::Unsupported(tr!(
+            "numéros de ligne au-delà de 32 767 : réduire --opt pas ou --opt ligne"
+        )));
     }
     let mut text = prog.text();
     text = text.replacen(
@@ -566,7 +568,8 @@ fn text(
     text = text.replacen(
         &format!("{check_at} \n"),
         &format!(
-            "{check_at}   IF s<>c THEN PRINT \"Erreur ligne DATA \";{data_first}+l*{}:STOP\n",
+            "{check_at}   IF s<>c THEN PRINT \"{} \";{data_first}+l*{}:STOP\n",
+            super::basic_ascii(t("Erreur ligne DATA")),
             p.step
         ),
         1,

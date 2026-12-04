@@ -41,6 +41,7 @@
 
 use super::{DataFormat, Program};
 use crate::error::FormatError;
+use sprite_i18n::{t, tr};
 
 /// Source vasm (`vasm6502_oldstyle`) du préambule, à assembler en `$6000`,
 /// suivi de `a2b_draw equ <routine>`, `a2b_rowlo equ <table>` et `a2b_rowhi
@@ -587,9 +588,9 @@ pub struct SpriteData {
 /// bloc au-delà de [`BLOB_END`].
 pub fn blob(mode: A2Mode, sprites: &[SpriteData], slots: u8) -> Result<Vec<u8>, FormatError> {
     if sprites.len() > 31 || sprites.iter().any(|s| s.frames.len() > 255) {
-        return Err(FormatError::Unsupported(
-            "plus de 31 sprites ou de 255 frames par sprite".into(),
-        ));
+        return Err(FormatError::Unsupported(tr!(
+            "plus de 31 sprites ou de 255 frames par sprite"
+        )));
     }
     let mut out = mode.code().to_vec();
     out.push(sprites.len() as u8);
@@ -599,7 +600,7 @@ pub fn blob(mode: A2Mode, sprites: &[SpriteData], slots: u8) -> Result<Vec<u8>, 
     for s in sprites {
         let frame_len = s.frames.first().map_or(0, Vec::len);
         let len16 = u16::try_from(frame_len).map_err(|_| {
-            FormatError::Unsupported(format!("frame de {frame_len} octets (65 535 au plus)"))
+            FormatError::Unsupported(tr!("frame de {frame_len} octets (65 535 au plus)"))
         })?;
         out.extend((data_at as u16).to_le_bytes());
         out.extend(len16.to_le_bytes());
@@ -620,7 +621,7 @@ pub fn blob(mode: A2Mode, sprites: &[SpriteData], slots: u8) -> Result<Vec<u8>, 
         out.resize(out.len() + usize::from(slots) * size, 0);
     }
     if usize::from(BASE) + out.len() > BLOB_END {
-        return Err(FormatError::Unsupported(format!(
+        return Err(FormatError::Unsupported(tr!(
             "bloc de {} octets : au-delà de $9600 (HIMEM du DOS 3.3) ; réduire le nombre de frames (--opt frames=)",
             out.len()
         )));
@@ -727,14 +728,14 @@ pub fn program(p: &Params<'_>) -> Result<Generated, FormatError> {
     // Le texte tokenisé est plus court que le texte ; marge pour les
     // variables.
     if 0x0801 + text.len() + 512 > p.mode.program_end() {
-        return Err(FormatError::Unsupported(format!(
+        return Err(FormatError::Unsupported(tr!(
             "programme de {} caractères : il atteindrait ${:04X} ({}) ; réduire le nombre de frames (--opt frames=) ou de sprites",
             text.len(),
             p.mode.program_end(),
             if p.mode == A2Mode::Hgr {
-                "page 1 de la haute résolution"
+                t("page 1 de la haute résolution")
             } else {
-                "bloc en $6000"
+                t("bloc en $6000")
             }
         )));
     }
@@ -775,38 +776,53 @@ fn text(
 ) -> Result<(String, Option<u32>), FormatError> {
     let mut prog = Program::new(p.start, p.step);
     let family = match p.family {
-        Family::Call => "FAMILLE A, CALL 24576",
-        Family::Ampersand => "FAMILLE B, VECTEUR &",
+        Family::Call => t("FAMILLE A, CALL 24576"),
+        Family::Ampersand => t("FAMILLE B, VECTEUR &"),
     };
-    prog.line(format!("REM {} ({family})", p.title.to_uppercase()));
+    // Applesoft : programme en majuscules, traductions comprises.
+    prog.line(format!("REM {} ({family})", p.title).to_uppercase());
     match p.family {
         Family::Call => {
-            prog.line("REM POKE 24582,SPRITE : POKE 24583,X : POKE 24584,0 : POKE 24585,Y");
-            prog.line("REM POKE 24586,FRAME : POKE 24587,TAMPON (255 : SANS) : CALL 24576");
+            prog.line(
+                t("REM POKE 24582,SPRITE : POKE 24583,X : POKE 24584,0 : POKE 24585,Y")
+                    .to_uppercase(),
+            );
+            prog.line(
+                t("REM POKE 24586,FRAME : POKE 24587,TAMPON (255 : SANS) : CALL 24576")
+                    .to_uppercase(),
+            );
             if slots_at.is_some() {
-                prog.line("REM FOND : POKE 24587,TAMPON : CALL 24579 LE RESTAURE");
+                prog.line(
+                    t("REM FOND : POKE 24587,TAMPON : CALL 24579 LE RESTAURE").to_uppercase(),
+                );
             }
         }
         Family::Ampersand => {
-            prog.line("REM AFFICHER : & SPRITE,X,Y,FRAME");
+            prog.line(t("REM AFFICHER : & SPRITE,X,Y,FRAME").to_uppercase());
             if slots_at.is_some() {
-                prog.line("REM FOND : & SPRITE,X,Y,FRAME,TAMPON LE SAUVE ; & TAMPON LE RESTAURE");
+                prog.line(
+                    t("REM FOND : & SPRITE,X,Y,FRAME,TAMPON LE SAUVE ; & TAMPON LE RESTAURE")
+                        .to_uppercase(),
+                );
             }
         }
     };
-    prog.line(format!(
-        "REM X EN {}, Y EN {} ; BLOC DE {} OCTETS EN $6000",
-        match p.mode {
-            A2Mode::Hgr => "POINTS 0-139 (PAR 7)",
-            A2Mode::Lgr => "BLOCS 0-39",
-            A2Mode::Dlgr => "BLOCS 0-79 (PAR 2)",
-        },
-        match p.mode {
-            A2Mode::Hgr => "LIGNES 0-191",
-            _ => "BLOCS 0-47 (PAR 2)",
-        },
-        full_len
-    ));
+    prog.line(
+        tr!(
+            "REM X EN {}, Y EN {} ; BLOC DE {} OCTETS EN $6000",
+            match p.mode {
+                A2Mode::Hgr => t("POINTS 0-139 (PAR 7)"),
+                A2Mode::Lgr => t("BLOCS 0-39"),
+                A2Mode::Dlgr => t("BLOCS 0-79 (PAR 2)"),
+            },
+            match p.mode {
+                A2Mode::Hgr => t("LIGNES 0-191"),
+                _ => t("BLOCS 0-47 (PAR 2)"),
+            },
+            full_len
+        )
+        .to_uppercase(),
+    );
     prog.line("HIMEM: 24576");
     for l in setup(p.mode) {
         prog.line(l);
@@ -928,15 +944,16 @@ fn text(
         prog.line(format!("DATA {payload}"));
     }
     if prog.last_number().unwrap_or(0) > 63999 {
-        return Err(FormatError::Unsupported(
-            "numéros de ligne au-delà de 63 999 : réduire --opt pas ou --opt ligne".into(),
-        ));
+        return Err(FormatError::Unsupported(tr!(
+            "numéros de ligne au-delà de 63 999 : réduire --opt pas ou --opt ligne"
+        )));
     }
     let mut text = prog.text();
     text = text.replacen(
         &format!("{check_at} \n"),
         &format!(
-            "{check_at} IF S < > C THEN PRINT \"ERREUR LIGNE DATA \";{data_first} + L * {} : END\n",
+            "{check_at} IF S < > C THEN PRINT \"{} \";{data_first} + L * {} : END\n",
+            super::basic_ascii(t("ERREUR LIGNE DATA")).to_uppercase(),
             p.step
         ),
         1,

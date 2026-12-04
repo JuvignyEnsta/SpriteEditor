@@ -20,6 +20,7 @@ use sprite_core::{Frame, HwColor, Ink, Palette, Point, Rgba8, Size, Sprite, Tran
 use sprite_hardware::ColorContext;
 use sprite_hardware::model::{ColorModel, ModeProfile, PaletteRule, SlotRole};
 use sprite_hardware::quantize::{free_palette, median_cut, unique_colors};
+use sprite_i18n::tr;
 use sprite_render::Image;
 
 /// Stratégie de palette.
@@ -99,9 +100,12 @@ pub fn import_image(
         || cell.width > img.size.width
         || cell.height > img.size.height
     {
-        return Err(FormatError::Unsupported(format!(
+        return Err(FormatError::Unsupported(tr!(
             "cellule {}×{} incompatible avec l'image {}×{}",
-            cell.width, cell.height, img.size.width, img.size.height
+            cell.width,
+            cell.height,
+            img.size.width,
+            img.size.height
         )));
     }
     let shr640 = mode
@@ -119,9 +123,9 @@ pub fn import_image(
                     }
                 }
             }
-            notes.push(
-                "4 sous-palettes de 4 couleurs construites colonne par colonne (mode 640)".into(),
-            );
+            notes.push(tr!(
+                "4 sous-palettes de 4 couleurs construites colonne par colonne (mode 640)"
+            ));
             Palette::new(
                 current.name.clone(),
                 sprite_hardware::profiles::apple2gs::shr640_palette(&cols),
@@ -146,7 +150,7 @@ pub fn import_image(
                         .collect()
                 })
                 .collect();
-            notes.push(format!(
+            notes.push(tr!(
                 "{} palettes de {bank} couleurs construites à partir des lignes de l'image",
                 max_entries / bank
             ));
@@ -186,7 +190,7 @@ pub fn import_image(
             };
             let room = max_entries - usize::from(transparent.is_some());
             if uniq.len() > room {
-                notes.push(format!("{} couleurs réduites à {room}", uniq.len()));
+                notes.push(tr!("{} couleurs réduites à {room}", uniq.len()));
             }
             let mut codes = free_palette(physical, max_entries, transparent, &uniq);
             if codes.is_empty() {
@@ -212,7 +216,7 @@ pub fn import_image(
                     .copied(),
             );
             if uniq.len() > 8 {
-                notes.push(format!(
+                notes.push(tr!(
                     "{} couleurs réduites à 8 (entrées 8 à 15 : bloc FIXBIAS de la palette courante conservé)",
                     uniq.len()
                 ));
@@ -255,11 +259,7 @@ pub fn import_image(
             );
             let reduced = median_cut(&uniq, slots.len());
             if uniq.len() > slots.len() {
-                notes.push(format!(
-                    "{} couleurs réduites à {}",
-                    uniq.len(),
-                    slots.len()
-                ));
+                notes.push(tr!("{} couleurs réduites à {}", uniq.len(), slots.len()));
             }
             let mut pal = current.clone();
             for (slot, c) in slots.iter().zip(reduced) {
@@ -285,7 +285,7 @@ pub fn import_image(
                     .copied(),
             );
             if uniq.len() > 32 {
-                notes.push(format!(
+                notes.push(tr!(
                     "{} couleurs réduites à 32 registres (+ 32 demi-teintes)",
                     uniq.len()
                 ));
@@ -308,12 +308,12 @@ pub fn import_image(
             );
             if uniq.len() > n {
                 notes.push(if mode.ham().is_some() {
-                    format!(
+                    tr!(
                         "{n} registres de base choisis parmi {} couleurs ; les autres s'obtiennent en Hold-And-Modify",
                         uniq.len()
                     )
                 } else {
-                    format!(
+                    tr!(
                         "{n} couleurs de palette choisies parmi {} ; les autres sont en YJK",
                         uniq.len()
                     )
@@ -326,7 +326,9 @@ pub fn import_image(
             Palette::new(current.name.clone(), codes)
         }
         (_, PaletteStrategy::Rebuild) => {
-            notes.push("palette imposée par le mode : projection sur la palette courante".into());
+            notes.push(tr!(
+                "palette imposée par le mode : projection sur la palette courante"
+            ));
             current.clone()
         }
         _ => current.clone(),
@@ -335,7 +337,9 @@ pub fn import_image(
     let cols = img.size.width / cell.width;
     let rows = img.size.height / cell.height;
     if cols * cell.width != img.size.width || rows * cell.height != img.size.height {
-        notes.push("bords de l'image ignorés (taille non multiple de la cellule)".into());
+        notes.push(tr!(
+            "bords de l'image ignorés (taille non multiple de la cellule)"
+        ));
     }
     let mut frames = Vec::new();
     let mut changed = 0usize;
@@ -407,7 +411,7 @@ pub fn import_image(
         }
     }
     if changed > 0 {
-        notes.push(format!(
+        notes.push(tr!(
             "{changed} pixel(s) ramenés à la couleur autorisée la plus proche"
         ));
     }

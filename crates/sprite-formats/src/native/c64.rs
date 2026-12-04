@@ -18,6 +18,7 @@
 
 use crate::error::FormatError;
 use sprite_core::{Frame, Point, Size};
+use sprite_i18n::{t, tr};
 
 /// Taille d'un bloc de sprite.
 pub const BLOCK_SIZE: usize = 64;
@@ -30,12 +31,12 @@ pub const BLOCK_SIZE: usize = 64;
 pub fn encode_sprite(frame: &Frame, multicolor: bool) -> Result<[u8; BLOCK_SIZE], FormatError> {
     let (w, bits, max) = if multicolor { (12, 2, 3) } else { (24, 1, 1) };
     if frame.size() != Size::new(w, 21) {
-        return Err(FormatError::Unsupported(format!(
+        return Err(FormatError::Unsupported(tr!(
             "un sprite C64 {} mesure {w}×21",
             if multicolor {
-                "multicolore"
+                t("multicolore")
             } else {
-                "haute résolution"
+                t("haute résolution")
             }
         )));
     }
@@ -67,10 +68,7 @@ pub fn encode_sprite(frame: &Frame, multicolor: bool) -> Result<[u8; BLOCK_SIZE]
 /// Bloc de taille incorrecte.
 pub fn decode_sprite(block: &[u8], multicolor: bool) -> Result<Vec<u32>, FormatError> {
     if block.len() < 63 {
-        return Err(FormatError::Corrupt(format!(
-            "bloc de {} octets",
-            block.len()
-        )));
+        return Err(FormatError::Corrupt(tr!("bloc de {} octets", block.len())));
     }
     let (w, bits) = if multicolor { (12u32, 2u32) } else { (24, 1) };
     let per_byte = 8 / bits;

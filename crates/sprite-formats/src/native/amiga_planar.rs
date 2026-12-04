@@ -23,6 +23,7 @@
 use crate::error::FormatError;
 use sprite_core::{Frame, Size, Transparency};
 use sprite_hardware::ham::{self, HamMode, HamOp};
+use sprite_i18n::tr;
 
 /// Taille en octets d'une frame.
 pub fn frame_len(width: u32, height: u32, planes: u32) -> usize {
@@ -81,7 +82,7 @@ pub fn encode_values(
     values: &[Option<u32>],
 ) -> Result<Vec<u8>, FormatError> {
     if !size.width.is_multiple_of(16) {
-        return Err(FormatError::Unsupported(format!(
+        return Err(FormatError::Unsupported(tr!(
             "largeur {} : multiple de 16 requis (mots des bitplans)",
             size.width
         )));
@@ -90,7 +91,7 @@ pub fn encode_values(
         return Err(FormatError::Unsupported(format!("{planes} bitplans")));
     }
     if values.len() != (size.width * size.height) as usize {
-        return Err(FormatError::Unsupported(format!(
+        return Err(FormatError::Unsupported(tr!(
             "{} valeurs pour {}×{} pixels",
             values.len(),
             size.width,
@@ -108,7 +109,7 @@ pub fn encode_values(
             if v > max {
                 return Err(FormatError::NotCompliant {
                     count: 1,
-                    first: format!("pixel ({x}, {y}) : valeur {v} > {max}"),
+                    first: tr!("pixel ({x}, {y}) : valeur {v} > {max}"),
                 });
             }
             let (w, bit) = (x / 16, 0x8000u16 >> (x % 16));
@@ -170,7 +171,7 @@ pub fn ham_values(
             Ok(ops) => out.extend(ops.iter().map(|op| op.map(|o| u32::from(o.value(mode))))),
             Err(bad) => {
                 count += bad.len();
-                first.get_or_insert(format!(
+                first.get_or_insert(tr!(
                     "pixel ({}, {y}) : couleur inaccessible en {}",
                     bad[0],
                     mode.label()
@@ -220,7 +221,7 @@ pub fn decode_ham(
             .map(|v| v.map(|v| HamOp::from_value(v as u8, mode)))
             .collect();
         out.extend(ham::decode_row(mode, &ops, base).map_err(|x| {
-            FormatError::Corrupt(format!(
+            FormatError::Corrupt(tr!(
                 "{} : pixel ({x}, {y}) sans couleur de gauche connue",
                 mode.label()
             ))
@@ -240,7 +241,7 @@ pub fn decode_frame(
     planes: u32,
 ) -> Result<Vec<Option<u32>>, FormatError> {
     if !width.is_multiple_of(16) || bytes.len() != frame_len(width, height, planes) {
-        return Err(FormatError::Corrupt(format!(
+        return Err(FormatError::Corrupt(tr!(
             "{} octets au lieu de {}",
             bytes.len(),
             frame_len(width, height, planes)

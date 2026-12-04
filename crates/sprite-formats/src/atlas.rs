@@ -26,6 +26,7 @@ use crate::error::FormatError;
 use serde::Serialize;
 use sprite_core::{LoopMode, PlayDirection, Project, Rgba8, Size, SpriteRef};
 use sprite_hardware::{ColorContext, ModeProfile};
+use sprite_i18n::{t, tr};
 use sprite_render::{Image, render_frame};
 
 /// Paramètres de disposition.
@@ -200,16 +201,24 @@ fn field(s: &str) -> String {
 /// Métadonnées TXT lisibles.
 pub fn to_txt(project: &Project, l: &AtlasLayout, image_name: &str) -> String {
     let mut s = String::new();
-    s.push_str(&format!("# Planche de sprites : {}\n", project.name));
-    s.push_str(&format!(
+    s.push_str(&tr!("# Planche de sprites : {}\n", project.name));
+    s.push_str(&tr!(
         "# Machine/mode : {}/{}\n",
-        project.machine, project.mode
+        project.machine,
+        project.mode
     ));
-    s.push_str("# Export générique (PNG) : pas un format natif de la machine.\n");
-    s.push_str("# Coordonnées en pixels logiques, origine en haut à gauche de l'image.\n");
-    s.push_str(&format!(
+    s.push_str(t(
+        "# Export générique (PNG) : pas un format natif de la machine.\n",
+    ));
+    s.push_str(t(
+        "# Coordonnées en pixels logiques, origine en haut à gauche de l'image.\n",
+    ));
+    s.push_str(&tr!(
         "# image: {image_name}  taille: {}x{}  marge: {}  espacement: {}\n",
-        l.size.0, l.size.1, l.margin, l.spacing
+        l.size.0,
+        l.size.1,
+        l.margin,
+        l.spacing
     ));
     s.push_str("# sprite\tanimation\tframe\tx_min\ty_min\tlargeur\thauteur\torigine_x\torigine_y\tfps\tboucle\tsens\tduree_ms\tevenements\n");
     for e in &l.entries {
@@ -255,7 +264,7 @@ pub fn to_json(
         "machine": project.machine,
         "mode": project.mode,
         "image": image_name,
-        "coordinates": "pixels logiques, origine en haut à gauche",
+        "coordinates": t("pixels logiques, origine en haut à gauche"),
         "layout": l,
     });
     Ok(serde_json::to_string_pretty(&v)?)

@@ -29,6 +29,7 @@
 use super::{DataFormat, Program, data_payloads};
 use crate::error::FormatError;
 use crate::native::zx_tap;
+use sprite_i18n::{t, tr};
 
 /// Source sjasmplus du préambule (à assembler avant
 /// [`crate::asm::ZX_DRAW_MASKED`], puis l'étiquette `zxb_table`).
@@ -347,13 +348,13 @@ pub fn blob_len(sprites: &[SpriteData], slots: u8) -> usize {
 /// dépasse 64 Kio.
 pub fn blob(base: u16, sprites: &[SpriteData], slots: u8) -> Result<Vec<u8>, FormatError> {
     if sprites.len() > 255 || sprites.iter().any(|s| s.frames.len() > 255) {
-        return Err(FormatError::Unsupported(
-            "plus de 255 sprites ou de 255 frames par sprite".into(),
-        ));
+        return Err(FormatError::Unsupported(tr!(
+            "plus de 255 sprites ou de 255 frames par sprite"
+        )));
     }
     let len = blob_len(sprites, slots);
     if usize::from(base) + len > 0x1_0000 {
-        return Err(FormatError::Unsupported(format!(
+        return Err(FormatError::Unsupported(tr!(
             "bloc de {len} octets en {base} : dépasse 64 Kio"
         )));
     }
@@ -367,7 +368,7 @@ pub fn blob(base: u16, sprites: &[SpriteData], slots: u8) -> Result<Vec<u8>, For
     for s in sprites {
         let frame_len = s.frames.first().map_or(0, Vec::len);
         let frame_len = u16::try_from(frame_len).map_err(|_| {
-            FormatError::Unsupported(format!("frame de {frame_len} octets (65 535 au plus)"))
+            FormatError::Unsupported(tr!("frame de {frame_len} octets (65 535 au plus)"))
         })?;
         out.extend_from_slice(&(data_at as u16).to_le_bytes());
         out.extend_from_slice(&frame_len.to_le_bytes());
@@ -458,14 +459,12 @@ pub fn program(p: &Params<'_>) -> Result<Generated, FormatError> {
         Some(b) => u32::from(b),
         None => {
             UDG.checked_sub(len).ok_or_else(|| {
-                FormatError::Unsupported(format!(
-                    "bloc de {len} octets : trop gros pour le Spectrum"
-                ))
+                FormatError::Unsupported(tr!("bloc de {len} octets : trop gros pour le Spectrum"))
             })? & !0xFF
         }
     };
     let base16 = u16::try_from(base)
-        .map_err(|_| FormatError::Unsupported(format!("adresse {base} hors mémoire")))?;
+        .map_err(|_| FormatError::Unsupported(tr!("adresse {base} hors mémoire")))?;
     let full = blob(base16, p.sprites, p.slots)?;
     // Tampons de fond (fin du bloc) non chargés : le programme remet leurs
     // indicateurs à 0.
@@ -490,13 +489,13 @@ pub fn program(p: &Params<'_>) -> Result<Generated, FormatError> {
     // 2 Kio sous le bloc.
     let program_end = PROG + tokens.len() as u32 + 0x800;
     if base < program_end {
-        return Err(FormatError::Unsupported(format!(
+        return Err(FormatError::Unsupported(tr!(
             "le bloc de {len} octets en {base} recouvrirait le programme BASIC ({} octets tokenisés) : réduire le nombre de frames ou de sprites, ou choisir --opt adresse=",
             tokens.len()
         )));
     }
     if base + len > UDG {
-        return Err(FormatError::Unsupported(format!(
+        return Err(FormatError::Unsupported(tr!(
             "le bloc {base}–{} dépasse le début des UDG (65 368)",
             base + len - 1
         )));
@@ -524,19 +523,19 @@ fn text(
 ) -> Result<(String, Option<u32>), FormatError> {
     let mut prog = Program::new(p.start, p.step);
     let par = u32::from(base) + u32::from(ZXB_PARAMS);
-    prog.line(format!("REM {} (famille A, RANDOMIZE USR)", p.title));
-    prog.line(format!(
+    prog.line(tr!("REM {} (famille A, RANDOMIZE USR)", p.title));
+    prog.line(tr!(
         "REM Editeur de sprites retro : routine et donnees en {base} ({} octets)",
         bytes.len()
     ));
-    prog.line(format!(
+    prog.line(tr!(
         "REM Afficher : POKE {par},sprite: POKE {},x: POKE {},y: POKE {},frame: RANDOMIZE USR {base}",
         par + 1,
         par + 2,
         par + 3
     ));
     if slots_at.is_some() {
-        prog.line(format!(
+        prog.line(tr!(
             "REM Fond : POKE {},tampon avant RANDOMIZE USR {base} le sauve ; RANDOMIZE USR {} le restaure (255 : sans)",
             par + 4,
             u32::from(base) + 3
@@ -597,9 +596,9 @@ fn text(
         prog.line(format!("DATA {payload}"));
     }
     if prog.last_number().unwrap_or(0) > 9999 {
-        return Err(FormatError::Unsupported(
-            "numéros de ligne au-delà de 9999 : réduire --opt pas ou --opt ligne, ou le nombre de frames".into(),
-        ));
+        return Err(FormatError::Unsupported(tr!(
+            "numéros de ligne au-delà de 9999 : réduire --opt pas ou --opt ligne, ou le nombre de frames"
+        )));
     }
     let mut text = prog.text();
     text = text.replacen(
@@ -610,7 +609,8 @@ fn text(
     text = text.replacen(
         &format!("{check_at} \n"),
         &format!(
-            "{check_at} IF s<>c THEN PRINT \"Erreur DATA ligne \";{data_first}+l*{}: STOP\n",
+            "{check_at} IF s<>c THEN PRINT \"{} \";{data_first}+l*{}: STOP\n",
+            super::basic_ascii(t("Erreur DATA ligne")),
             p.step
         ),
         1,

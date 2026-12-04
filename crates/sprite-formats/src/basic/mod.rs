@@ -5,6 +5,17 @@
 //! (hexadécimal en chaînes ou décimal) selon l'empreinte du programme.
 //! Chaque machine a son sous-module (dialecte, appel de la routine,
 //! conteneur chargeable).
+//!
+//! ## Langue des commentaires
+//!
+//! Les `REM` et les messages affichés par les programmes sont rédigés en
+//! français (sans accents) et traduits dans la langue courante par
+//! `sprite_i18n`. Les machines n'acceptent que l'ASCII : chaque ligne passe
+//! par [`basic_ascii`] (translittération des lettres allemandes et
+//! espagnoles des traductions) ; les traductions des catalogues sont
+//! d'ailleurs écrites sans accents et assez courtes pour les limites de
+//! ligne de chaque BASIC (test `tests/i18n_exports.rs`). Les mots-clés,
+//! noms de variables et de procédures ne sont jamais traduits.
 
 pub mod apple2;
 pub mod c64;
@@ -23,6 +34,7 @@ pub mod zx_boriel;
 
 use crate::error::FormatError;
 use crate::export::ExportOptions;
+use sprite_i18n::{t, tr};
 
 /// Forme des lignes `DATA`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -34,11 +46,11 @@ pub enum DataFormat {
 }
 
 impl DataFormat {
-    /// Libellé français.
+    /// Libellé dans la langue courante (manifestes).
     pub fn label(self) -> &'static str {
         match self {
-            DataFormat::Hex => "hexadécimal",
-            DataFormat::Decimal => "décimal",
+            DataFormat::Hex => t("hexadécimal"),
+            DataFormat::Decimal => t("décimal"),
         }
     }
 }
@@ -53,7 +65,7 @@ pub fn data_choice(options: &ExportOptions) -> Result<Option<DataFormat>, Format
         None | Some("auto") => Ok(None),
         Some("hex" | "hexa" | "hexadecimal") => Ok(Some(DataFormat::Hex)),
         Some("decimal" | "dec") => Ok(Some(DataFormat::Decimal)),
-        Some(v) => Err(FormatError::Unsupported(format!(
+        Some(v) => Err(FormatError::Unsupported(tr!(
             "option data : « {v} » (auto, hex ou decimal attendu)"
         ))),
     }
@@ -122,10 +134,17 @@ impl Program {
         self.step
     }
 
-    /// Ajoute une ligne ; retourne son numéro.
+    /// Ajoute une ligne ; retourne son numéro. Le texte passe par
+    /// [`basic_ascii`] (sans effet sur une ligne déjà en ASCII).
     pub fn line(&mut self, text: impl Into<String>) -> u32 {
         let n = self.next;
-        self.lines.push((n, text.into()));
+        let text = text.into();
+        let text = if text.is_ascii() {
+            text
+        } else {
+            basic_ascii(&text)
+        };
+        self.lines.push((n, text));
         self.next += self.step;
         n
     }
@@ -145,8 +164,9 @@ impl Program {
 }
 
 /// Texte ASCII pour un commentaire ou une chaîne BASIC : lettres
-/// accentuées françaises ramenées à leur lettre de base, guillemets
-/// remplacés par `'`, autres caractères non ASCII par `?`.
+/// accentuées françaises (et `á`, `í`, `ó`, `ú`, `ñ` espagnols) ramenées à
+/// leur lettre de base, guillemets remplacés par `'`, autres caractères non
+/// ASCII par `?`.
 pub fn ascii_text(s: &str) -> String {
     s.chars()
         .map(|c| match c {
@@ -162,11 +182,51 @@ pub fn ascii_text(s: &str) -> String {
             'Ù' | 'Û' | 'Ü' => 'U',
             'ç' => 'c',
             'Ç' => 'C',
+            'á' => 'a',
+            'Á' => 'A',
+            'í' => 'i',
+            'Í' => 'I',
+            'ó' => 'o',
+            'Ó' => 'O',
+            'ú' => 'u',
+            'Ú' => 'U',
+            'ñ' => 'n',
+            'Ñ' => 'N',
             '"' => '\'',
             c if c.is_ascii() && !c.is_ascii_control() => c,
             _ => '?',
         })
         .collect()
+}
+
+/// Garde de jeu de caractères pour une ligne de programme : les caractères
+/// ASCII (dont `"`) sont conservés ; les lettres accentuées des
+/// traductions sont translittérées à la manière de leur langue (`ä` → `ae`,
+/// `ö` → `oe`, `ü` → `ue`, `ß` → `ss`, `ñ` → `n`, `é` → `e`…), les signes
+/// `¿` et `¡` supprimés, tout autre caractère non ASCII remplacé par `?`.
+///
+/// ```
+/// use sprite_formats::basic::basic_ascii;
+/// assert_eq!(basic_ascii("REM Größe ¿año?"), "REM Groesse ano?");
+/// assert_eq!(basic_ascii("PRINT \"OK\""), "PRINT \"OK\"");
+/// ```
+pub fn basic_ascii(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    for c in s.chars() {
+        match c {
+            c if c.is_ascii() => out.push(c),
+            'ä' => out.push_str("ae"),
+            'ö' => out.push_str("oe"),
+            'ü' => out.push_str("ue"),
+            'Ä' => out.push_str("Ae"),
+            'Ö' => out.push_str("Oe"),
+            'Ü' => out.push_str("Ue"),
+            'ß' => out.push_str("ss"),
+            '¿' | '¡' => {}
+            c => out.push_str(&ascii_text(c.encode_utf8(&mut [0; 4]))),
+        }
+    }
+    out
 }
 
 /// Nombre de tampons de fond demandé par l'option `fonds` (0 à 16, 1 par
@@ -212,5 +272,8 @@ mod tests {
         assert_eq!(p.line("END"), 105);
         assert_eq!(p.text(), "100 PRINT 1\n105 END\n");
         assert_eq!(ascii_text("Héros « été » \"x\""), "Heros ? ete ? 'x'");
+        assert_eq!(basic_ascii("Fläche ñ ¡sí! « x »"), "Flaeche n si! ? x ?");
+        p.line("REM Größe");
+        assert!(p.text().ends_with("110 REM Groesse\n"));
     }
 }

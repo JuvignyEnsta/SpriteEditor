@@ -48,7 +48,7 @@ use sprite_hardware::catalog::find_mode;
 use sprite_hardware::model::{ModeProfile, PhysicalPalette};
 use sprite_hardware::validate::validate_project;
 use sprite_hardware::{ColorContext, MachineProfile};
-use std::fmt::Write as _;
+use sprite_i18n::{t, tr, ts};
 use std::path::Path;
 
 /// Statut de vérification d'un export.
@@ -68,14 +68,14 @@ pub enum ExportStatus {
 }
 
 impl ExportStatus {
-    /// Libellé français.
+    /// Libellé dans la langue courante (français source traduit par `t`).
     pub fn label(self) -> &'static str {
         match self {
-            ExportStatus::Generic => "générique",
-            ExportStatus::Experimental => "expérimental",
-            ExportStatus::TestedByVectors => "validé par tests (vecteurs)",
-            ExportStatus::EmulatorVerified => "validé par émulateur",
-            ExportStatus::HardwareVerified => "validé sur matériel",
+            ExportStatus::Generic => t("générique"),
+            ExportStatus::Experimental => t("expérimental"),
+            ExportStatus::TestedByVectors => t("validé par tests (vecteurs)"),
+            ExportStatus::EmulatorVerified => t("validé par émulateur"),
+            ExportStatus::HardwareVerified => t("validé sur matériel"),
         }
     }
 }
@@ -135,14 +135,31 @@ pub struct ExportContext<'a> {
 
 /// Option acceptée par un exporteur : nom, description française, valeur
 /// par défaut (texte affiché).
+///
+/// Les tables d'options sont constantes : `description` et `default` sont
+/// les textes **français** marqués par `ts!` ; [`ExportOption::label`] et
+/// [`ExportOption::default_label`] les rendent dans la langue courante.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ExportOption {
-    /// Nom (`clé` de `--opt clé=valeur`).
+    /// Nom (`clé` de `--opt clé=valeur`), identique dans toutes les langues.
     pub name: &'static str,
-    /// Description et valeurs admises.
+    /// Description et valeurs admises (français, à traduire par `t`).
     pub description: &'static str,
-    /// Valeur par défaut, telle qu'affichée.
+    /// Valeur par défaut, telle qu'affichée (français, à traduire par `t`).
     pub default: &'static str,
+}
+
+impl ExportOption {
+    /// Description dans la langue courante.
+    pub fn label(&self) -> &'static str {
+        t(self.description)
+    }
+
+    /// Valeur par défaut affichée, dans la langue courante (les valeurs
+    /// saisies, comme `oui`, `auto` ou un nombre, restent inchangées).
+    pub fn default_label(&self) -> &'static str {
+        t(self.default)
+    }
 }
 
 /// Options d'export fournies par l'utilisateur (`clé=valeur`).
@@ -158,12 +175,10 @@ impl ExportOptions {
         let mut map = std::collections::BTreeMap::new();
         for item in items {
             let (k, v) = item.split_once('=').ok_or_else(|| {
-                FormatError::Unsupported(format!("option « {item} » : forme attendue clé=valeur"))
+                FormatError::Unsupported(tr!("option « {item} » : forme attendue clé=valeur"))
             })?;
             if k.trim().is_empty() {
-                return Err(FormatError::Unsupported(format!(
-                    "option « {item} » sans clé"
-                )));
+                return Err(FormatError::Unsupported(tr!("option « {item} » sans clé")));
             }
             map.insert(k.trim().to_owned(), v.trim().to_owned());
         }
@@ -200,10 +215,10 @@ impl ExportOptions {
             t.parse()
         };
         let v = parsed.map_err(|_| {
-            FormatError::Unsupported(format!("option {name} : « {text} » n'est pas un nombre"))
+            FormatError::Unsupported(tr!("option {name} : « {text} » n'est pas un nombre"))
         })?;
         if !range.contains(&v) {
-            return Err(FormatError::Unsupported(format!(
+            return Err(FormatError::Unsupported(tr!(
                 "option {name} : {v} hors de {}–{}",
                 range.start(),
                 range.end()
@@ -212,16 +227,18 @@ impl ExportOptions {
         Ok(v)
     }
 
-    /// Valeur oui/non d'une option, ou `default`.
+    /// Valeur oui/non d'une option, ou `default`. Les valeurs sont admises
+    /// dans les quatre langues de l'interface (`oui`/`non`, `yes`/`no`,
+    /// `ja`/`nein`, `sí`/`si`/`no`) et sous la forme `1`/`0`, `true`/`false`.
     ///
     /// # Erreurs
-    /// Valeur autre que oui/non (ou 1/0, true/false).
+    /// Autre valeur.
     pub fn flag(&self, name: &str, default: bool) -> Result<bool, FormatError> {
         match self.get(name).map(str::to_lowercase).as_deref() {
             None => Ok(default),
-            Some("oui" | "1" | "true" | "yes") => Ok(true),
-            Some("non" | "0" | "false" | "no") => Ok(false),
-            Some(v) => Err(FormatError::Unsupported(format!(
+            Some("oui" | "1" | "true" | "yes" | "ja" | "sí" | "si") => Ok(true),
+            Some("non" | "0" | "false" | "no" | "nein") => Ok(false),
+            Some(v) => Err(FormatError::Unsupported(tr!(
                 "option {name} : « {v} » (oui ou non attendu)"
             ))),
         }
@@ -257,7 +274,8 @@ pub fn offsets(sizes: impl IntoIterator<Item = usize>) -> Vec<usize> {
 pub trait Exporter: Sync {
     /// Identifiant stable (CLI).
     fn id(&self) -> &'static str;
-    /// Nom français.
+    /// Nom affiché, dans la langue courante (texte français traduit par
+    /// `sprite_i18n::t`).
     fn name(&self) -> &'static str;
     /// Statut de vérification général (le meilleur niveau atteint).
     fn status(&self) -> ExportStatus;
@@ -267,7 +285,8 @@ pub trait Exporter: Sync {
     fn status_for(&self, _machine: &str, _mode: &str) -> ExportStatus {
         self.status()
     }
-    /// Description du format (encodage, ordre des bits, prérequis).
+    /// Description du format (encodage, ordre des bits, prérequis), dans
+    /// la langue courante.
     fn description(&self) -> &'static str;
     /// Vrai si le mode est pris en charge.
     fn supports(&self, machine: &str, mode: &str) -> bool;
@@ -416,16 +435,16 @@ pub fn run_export_with(
     options: &ExportOptions,
 ) -> Result<Vec<OutputFile>, FormatError> {
     let exporter = find_exporter(exporter_id)
-        .ok_or_else(|| FormatError::Unsupported(format!("exporteur « {exporter_id} » inconnu")))?;
+        .ok_or_else(|| FormatError::Unsupported(tr!("exporteur « {exporter_id} » inconnu")))?;
     let (machine, mode) = find_mode(&project.machine, &project.mode).ok_or_else(|| {
-        FormatError::Unsupported(format!("mode {}/{} inconnu", project.machine, project.mode))
+        FormatError::Unsupported(tr!("mode {}/{} inconnu", project.machine, project.mode))
     })?;
     if !exporter.supports(machine.id, mode.id) {
-        return Err(FormatError::Unsupported(format!(
+        return Err(FormatError::Unsupported(tr!(
             "« {} » ne prend pas en charge {} / {}",
             exporter.name(),
-            machine.name,
-            mode.name
+            t(machine.name),
+            t(mode.name)
         )));
     }
     let report = validate_project(project);
@@ -446,11 +465,11 @@ pub fn run_export_with(
         .find(|k| !exporter.options().iter().any(|o| o.name == k.as_str()))
     {
         let known: Vec<&str> = exporter.options().iter().map(|o| o.name).collect();
-        return Err(FormatError::Unsupported(format!(
+        return Err(FormatError::Unsupported(tr!(
             "option « {unknown} » inconnue de « {} » (options : {})",
             exporter.id(),
             if known.is_empty() {
-                "aucune".to_owned()
+                t("aucune").to_owned()
             } else {
                 known.join(", ")
             }
@@ -470,45 +489,66 @@ pub fn run_export_with(
     };
     let out = exporter.export(&ctx)?;
     let mut files = out.files;
+    // Commentaires des sources assembleur dans la langue courante (vasm
+    // `vasmx86_std` du PC VGA : `#`, sinon `;`).
+    if sprite_i18n::lang() != sprite_i18n::Lang::Fr {
+        let delim = if exporter.id().starts_with("vga") {
+            '#'
+        } else {
+            ';'
+        };
+        for f in &mut files {
+            if (f.name.ends_with(".asm") || f.name.ends_with(".s"))
+                && let Ok(text) = std::str::from_utf8(&f.bytes)
+            {
+                f.bytes = crate::asm::localize_comments(text, delim).into_bytes();
+            }
+        }
+    }
     let mut m = String::new();
-    let _ = writeln!(
-        m,
-        "# Manifeste d'export — éditeur de sprites rétro {}",
-        env!("CARGO_PKG_VERSION")
-    );
-    let _ = writeln!(m, "projet      : {}", project.name);
-    let _ = writeln!(m, "machine     : {} ({})", machine.name, machine.id);
-    let _ = writeln!(m, "modèles     : {}", machine.models.join(", "));
-    let _ = writeln!(m, "mode        : {} ({})", mode.name, mode.id);
-    let _ = writeln!(m, "type        : sprite {}", mode.kind.label());
-    let _ = writeln!(m, "exporteur   : {} ({})", exporter.name(), exporter.id());
-    let _ = writeln!(
-        m,
+    let version = env!("CARGO_PKG_VERSION");
+    let mut line = |text: String| {
+        m.push_str(&text);
+        m.push('\n');
+    };
+    line(tr!(
+        "# Manifeste d'export — éditeur de sprites rétro {version}"
+    ));
+    line(tr!("projet      : {}", project.name));
+    line(tr!("machine     : {} ({})", t(machine.name), machine.id));
+    let models: Vec<&str> = machine.models.iter().map(|m| t(m)).collect();
+    line(tr!("modèles     : {}", models.join(", ")));
+    line(tr!("mode        : {} ({})", t(mode.name), mode.id));
+    line(tr!("type        : sprite {}", mode.kind.label()));
+    line(tr!("exporteur   : {} ({})", exporter.name(), exporter.id()));
+    line(tr!(
         "statut      : {}",
         exporter.status_for(machine.id, mode.id).label()
-    );
+    ));
     if !exporter.is_native() && report.has_errors() {
-        let _ = writeln!(
-            m,
+        line(tr!(
             "ATTENTION   : {} erreur(s) de conformité ; cet export générique ne garantit pas la compatibilité.",
             report.error_count()
-        );
+        ));
     }
     if !options.0.is_empty() {
         let list: Vec<String> = options.0.iter().map(|(k, v)| format!("{k}={v}")).collect();
-        let _ = writeln!(m, "options     : {}", list.join(", "));
+        line(tr!("options     : {}", list.join(", ")));
     }
-    let _ = writeln!(m, "\n## Format\n{}", exporter.description());
+    line(format!("\n## {}\n{}", t("Format"), exporter.description()));
     if !out.manifest.is_empty() {
-        let _ = writeln!(m, "\n## Contenu");
-        for line in &out.manifest {
-            let _ = writeln!(m, "{line}");
+        line(format!("\n## {}", t("Contenu")));
+        for l in &out.manifest {
+            line(l.clone());
         }
     }
-    let _ = writeln!(
-        m,
-        "\n## Licence\nLes données exportées appartiennent à l'auteur du projet. Aucun code tiers n'est inclus."
-    );
+    line(format!(
+        "\n## {}\n{}",
+        t("Licence"),
+        t(
+            "Les données exportées appartiennent à l'auteur du projet. Aucun code tiers n'est inclus."
+        )
+    ));
     files.push(OutputFile {
         name: format!("{}.manifest.txt", ctx.base),
         bytes: m.into_bytes(),
@@ -551,7 +591,7 @@ fn frame_index_lines(
         .enumerate()
         .map(|(i, f)| {
             let n = bytes_per_frame(f);
-            let line = format!(
+            let line = tr!(
                 "  frame #{i:<3} {:<32} décalage {offset:>6} (0x{offset:04X}), {n} octets",
                 f.label()
             );
@@ -573,16 +613,18 @@ impl Exporter for PngAtlas {
         "png-atlas"
     }
     fn name(&self) -> &'static str {
-        "Planche PNG + métadonnées TXT/JSON"
+        t("Planche PNG + métadonnées TXT/JSON")
     }
     fn status(&self) -> ExportStatus {
         ExportStatus::Generic
     }
     fn description(&self) -> &'static str {
-        "PNG RGBA 8 bits (alpha 0 = transparent), une ligne par animation, frames de gauche à droite, \
+        t(
+            "PNG RGBA 8 bits (alpha 0 = transparent), une ligne par animation, frames de gauche à droite, \
          espacement 1 pixel, coordonnées en pixels logiques depuis le coin supérieur gauche. \
          Le TXT liste pour chaque frame sprite, animation, numéro, x_min, y_min, largeur, hauteur, \
-         origine, FPS, boucle, sens, durée et événements ; le JSON reprend les mêmes données."
+         origine, FPS, boucle, sens, durée et événements ; le JSON reprend les mêmes données.",
+        )
     }
     fn supports(&self, machine: &str, mode: &str) -> bool {
         find_mode(machine, mode).is_some_and(|(_, m)| m.support.is_editable())
@@ -617,7 +659,7 @@ impl Exporter for PngAtlas {
                     bytes: atlas::to_json(&sub, &l, &png_name)?.into_bytes(),
                 },
             ],
-            manifest: vec![format!(
+            manifest: vec![tr!(
                 "{} frame(s), image {}×{}",
                 l.entries.len(),
                 l.size.0,
@@ -639,15 +681,17 @@ impl Exporter for PcRaw {
         "pc-raw"
     }
     fn name(&self) -> &'static str {
-        "PC : pixels bruts (+ masque, palette JASC-PAL)"
+        t("PC : pixels bruts (+ masque, palette JASC-PAL)")
     }
     fn status(&self) -> ExportStatus {
         ExportStatus::TestedByVectors
     }
     fn description(&self) -> &'static str {
-        "Pixels ligne par ligne, frames concaténées. rgba32 : R,G,B,A ; rgb24 : R,G,B ; \
+        t(
+            "Pixels ligne par ligne, frames concaténées. rgba32 : R,G,B,A ; rgb24 : R,G,B ; \
          rgb565 : mot 16 bits petit-boutiste RRRRRGGGGGGBBBBB ; indexed8 : 1 octet d'index. \
-         Masque .mask : 1 octet/pixel (00 transparent, FF opaque). Palette .pal : JASC-PAL."
+         Masque .mask : 1 octet/pixel (00 transparent, FF opaque). Palette .pal : JASC-PAL.",
+        )
     }
     fn supports(&self, machine: &str, mode: &str) -> bool {
         machine == "pc-modern" && pc::PcLayout::from_profile(mode).is_some()
@@ -699,7 +743,7 @@ impl Exporter for PcRaw {
                 name: format!("{}.pal", ctx.base),
                 bytes: pc::jasc_pal(&entries).into_bytes(),
             });
-            manifest.push("Palette : celle du premier sprite exporté.".into());
+            manifest.push(tr!("Palette : celle du premier sprite exporté."));
         }
         Ok(ExportOutput {
             files,
@@ -733,18 +777,20 @@ impl Exporter for SpectrumLinear {
         "zx-linear"
     }
     fn name(&self) -> &'static str {
-        "ZX Spectrum : sprite linéaire masque/graphique + attributs"
+        t("ZX Spectrum : sprite linéaire masque/graphique + attributs")
     }
     fn status(&self) -> ExportStatus {
         ExportStatus::EmulatorVerified
     }
     fn description(&self) -> &'static str {
-        "Par frame : lignes de haut en bas ; pour chaque colonne d'octets, [masque] puis graphique \
+        t(
+            "Par frame : lignes de haut en bas ; pour chaque colonne d'octets, [masque] puis graphique \
          (bit 7 = pixel gauche ; graphique 1 = encre ; masque 1 = transparent, affichage \
          écran = (écran AND masque) OR graphique). Puis un octet d'attribut FBPPPIII par bloc 8×8 \
          (FLASH = 0 ; papier = couleur la plus fréquente du bloc). Prérequis : sprite affiché à une \
          abscisse multiple de 8 pour que les attributs correspondent aux blocs ; routine d'affichage \
-         : voir l'export zx-asm."
+         : voir l'export zx-asm.",
+        )
     }
     fn supports(&self, machine: &str, mode: &str) -> bool {
         machine == "zx-spectrum" && mode == "sw-attr8x8"
@@ -763,15 +809,15 @@ impl Exporter for SpectrumLinear {
                 bytes.extend(spectrum::encode_frame(&cc, f.frame, masked)?);
             }
             let name = format!("{}_{}.zxs", ctx.base, sanitize(&sprite.name));
-            manifest.push(format!(
+            manifest.push(tr!(
                 "{name} : sprite « {} » {}×{}, {}, {} octets par frame",
                 sprite.name,
                 sprite.size.width,
                 sprite.size.height,
                 if masked {
-                    "masqué (masque, graphique)"
+                    t("masqué (masque, graphique)")
                 } else {
-                    "sans masque"
+                    t("sans masque")
                 },
                 spectrum::encoded_len(sprite.size, masked)
             ));
@@ -779,7 +825,7 @@ impl Exporter for SpectrumLinear {
                 spectrum::encoded_len(sprite.size, masked)
             }));
             if let Some(first) = bytes.get(..bytes.len().min(16)) {
-                manifest.push(format!("  premiers octets : {}", hex(first)));
+                manifest.push(tr!("  premiers octets : {}", hex(first)));
             }
             let len = spectrum::encoded_len(sprite.size, masked);
             records.push((name.clone(), offsets(frames.iter().map(|_| len))));
@@ -801,15 +847,17 @@ impl Exporter for SpectrumScr {
         "zx-scr"
     }
     fn name(&self) -> &'static str {
-        "ZX Spectrum : écran .SCR (6912 octets) par frame"
+        t("ZX Spectrum : écran .SCR (6912 octets) par frame")
     }
     fn status(&self) -> ExportStatus {
         ExportStatus::TestedByVectors
     }
     fn description(&self) -> &'static str {
-        "Image mémoire de l'écran à charger en 16384 (LOAD \"\" SCREEN$ ou chargement binaire) : \
+        t(
+            "Image mémoire de l'écran à charger en 16384 (LOAD \"\" SCREEN$ ou chargement binaire) : \
          6144 octets de bitmap entrelacé puis 768 octets d'attributs. Frame placée en haut à gauche, \
-         blocs non couverts : attribut 0x38, pixels transparents : papier."
+         blocs non couverts : attribut 0x38, pixels transparents : papier.",
+        )
     }
     fn supports(&self, machine: &str, mode: &str) -> bool {
         machine == "zx-spectrum" && mode == "sw-attr8x8"
@@ -832,7 +880,7 @@ impl Exporter for SpectrumScr {
         }
         let manifest = files
             .iter()
-            .map(|f| format!("{} : 6912 octets", f.name))
+            .map(|f| tr!("{} : 6912 octets", f.name))
             .collect();
         Ok(ExportOutput {
             files,
@@ -854,16 +902,18 @@ impl Exporter for C64Raw {
         "c64-raw"
     }
     fn name(&self) -> &'static str {
-        "C64 : blocs de sprites VIC-II (64 octets)"
+        t("C64 : blocs de sprites VIC-II (64 octets)")
     }
     fn status(&self) -> ExportStatus {
         ExportStatus::EmulatorVerified
     }
     fn description(&self) -> &'static str {
-        "Un bloc de 64 octets par frame (21 lignes × 3 octets + 1 octet 00), à placer à une adresse \
+        t(
+            "Un bloc de 64 octets par frame (21 lignes × 3 octets + 1 octet 00), à placer à une adresse \
          multiple de 64 de la banque VIC ; pointeur de sprite = adresse/64. Haute résolution : 1 bit \
          par pixel (bit 7 = gauche). Multicolore : paires de bits (00 transparent, 01 $D025, \
-         10 $D027+n, 11 $D026) et bit du sprite à 1 dans $D01C. Couleurs listées ci-dessous."
+         10 $D027+n, 11 $D026) et bit du sprite à 1 dans $D01C. Couleurs listées ci-dessous.",
+        )
     }
     fn supports(&self, machine: &str, mode: &str) -> bool {
         machine == "c64" && (mode == "hw-hires" || mode == "hw-multicolor")
@@ -878,14 +928,15 @@ impl Exporter for C64Raw {
         let mut manifest = frame_index_lines(&frames, |_| c64::BLOCK_SIZE);
         for &sref in &ctx.sprites {
             let s = ctx.project.sprite(sref)?;
-            manifest.push(format!("couleurs du sprite « {} » :", s.name));
+            manifest.push(tr!("couleurs du sprite « {} » :", s.name));
             manifest.extend(palette_lines(ctx, sref));
         }
         if multicolor {
-            manifest.push("index 1 → $D025 et index 3 → $D026 sont partagés par tous les sprites multicolores.".into());
+            manifest.push(tr!("index 1 → $D025 et index 3 → $D026 sont partagés par tous les sprites multicolores."));
         }
-        manifest
-            .push("index 0 = transparent ; la couleur propre est à écrire dans $D027+n.".into());
+        manifest.push(tr!(
+            "index 0 = transparent ; la couleur propre est à écrire dans $D027+n."
+        ));
         Ok(ExportOutput {
             files: vec![OutputFile {
                 name: format!("{}.spr", ctx.base),
@@ -937,19 +988,21 @@ impl Exporter for CpcLinear {
         "cpc-linear"
     }
     fn name(&self) -> &'static str {
-        "Amstrad CPC et CPC Plus : octets écran linéaires (+ masque) et palette"
+        t("Amstrad CPC et CPC Plus : octets écran linéaires (+ masque) et palette")
     }
     fn status(&self) -> ExportStatus {
         ExportStatus::EmulatorVerified
     }
     fn description(&self) -> &'static str {
-        "Par frame : lignes consécutives, octets codés comme la mémoire écran du mode (mode 0 : \
+        t(
+            "Par frame : lignes consécutives, octets codés comme la mémoire écran du mode (mode 0 : \
          pixel gauche b0→7 b1→3 b2→5 b3→1, pixel droit b0→6 b1→2 b2→4 b3→0 ; mode 1 : pixel k \
          b0→7−k b1→3−k ; mode 2 : bit 7 = gauche). Sprite masqué : chaque octet précédé de son masque \
          (1 = transparent, écran = (écran AND masque) OR données). La routine doit gérer le saut de \
          ligne écran (+&800). Palette du CPC : fichier BASIC (MODE, INK) et liste firmware/Gate Array. \
          Palette du CPC Plus : fichier .pal, 2 octets par encre (RRRRBBBB, 0000GGGG) à copier en &6400 \
-         (ASIC déverrouillé, registres connectés par RMR2 = &B8), et liste texte."
+         (ASIC déverrouillé, registres connectés par RMR2 = &B8), et liste texte.",
+        )
     }
     fn supports(&self, machine: &str, mode: &str) -> bool {
         cpc_screen_mode(machine, mode)
@@ -977,15 +1030,15 @@ impl Exporter for CpcLinear {
                 * sprite.size.height as usize
                 * if masked { 2 } else { 1 };
             let name = format!("{}_{}.cpcs", ctx.base, sanitize(&sprite.name));
-            manifest.push(format!(
+            manifest.push(tr!(
                 "{name} : {}×{} pixels, {} octets/ligne, {}",
                 sprite.size.width,
                 sprite.size.height,
                 sprite.size.width / mode.pixels_per_byte() * if masked { 2 } else { 1 },
                 if masked {
-                    "masqué (masque, données)"
+                    t("masqué (masque, données)")
                 } else {
-                    "sans masque"
+                    t("sans masque")
                 }
             ));
             manifest.extend(frame_index_lines(&frames, |_| per_frame));
@@ -1000,7 +1053,7 @@ impl Exporter for CpcLinear {
         {
             let cc = ColorContext::for_sprite(ctx.mode, ctx.project, sprite);
             if ctx.machine.id == "cpc-plus" {
-                let mut list = String::from("encre code-RGB octets(&6400+2n)\r\n");
+                let mut list = format!("{}\r\n", t("encre code-RGB octets(&6400+2n)"));
                 for (ink, &code) in cc.codes.iter().enumerate() {
                     let [rb, g] = cpcplus::color_bytes(code);
                     list.push_str(&format!(
@@ -1016,7 +1069,7 @@ impl Exporter for CpcLinear {
                     name: format!("{}_palette.txt", ctx.base),
                     bytes: list.into_bytes(),
                 });
-                manifest.push(format!(
+                manifest.push(tr!(
                     "Palette (premier sprite) : {}.pal, {} encre(s) de 2 octets (RRRRBBBB, 0000GGGG) à copier en &6400 (ASIC déverrouillé, RMR2 = &B8) ; liste dans _palette.txt.",
                     ctx.base,
                     cc.codes.len()
@@ -1034,7 +1087,7 @@ impl Exporter for CpcLinear {
             };
             let mut bas = format!("10 MODE {mode_num}\r\n");
             let mut line = 20;
-            let mut list = String::from("encre firmware gate-array\r\n");
+            let mut list = format!("{}\r\n", t("encre firmware gate-array"));
             for (ink, code) in cc.codes.iter().enumerate() {
                 bas.push_str(&format!("{line} INK {ink},{}\r\n", code.0));
                 line += 10;
@@ -1051,10 +1104,9 @@ impl Exporter for CpcLinear {
                 name: format!("{}_palette.txt", ctx.base),
                 bytes: list.into_bytes(),
             });
-            manifest.push(
+            manifest.push(tr!(
                 "Palette (premier sprite) : _palette.bas (Locomotive BASIC) et _palette.txt."
-                    .into(),
-            );
+            ));
         }
         Ok(ExportOutput {
             files,
@@ -1076,16 +1128,18 @@ impl Exporter for Msx1Patterns {
         "msx1-patterns"
     }
     fn name(&self) -> &'static str {
-        "TMS9918 (MSX1, TI-99/4A) : motifs de sprites (table des générateurs)"
+        t("TMS9918 (MSX1, TI-99/4A) : motifs de sprites (table des générateurs)")
     }
     fn status(&self) -> ExportStatus {
         ExportStatus::EmulatorVerified
     }
     fn description(&self) -> &'static str {
-        "Motifs concaténés : 8 octets (8×8) ou 32 octets (16×16, blocs haut-gauche, bas-gauche, \
+        t(
+            "Motifs concaténés : 8 octets (8×8) ou 32 octets (16×16, blocs haut-gauche, bas-gauche, \
          haut-droit, bas-droit) ; bit 7 = pixel gauche, 1 = couleur du sprite. À copier en VRAM dans \
          la table des générateurs de sprites ; un motif 16×16 a un numéro multiple de 4. La couleur \
-         (attribut, octet 3 de la table d'attributs) est listée ci-dessous. Limite : 4 sprites par ligne."
+         (attribut, octet 3 de la table d'attributs) est listée ci-dessous. Limite : 4 sprites par ligne.",
+        )
     }
     fn status_for(&self, machine: &str, _mode: &str) -> ExportStatus {
         // Même VDP, mais seul le MSX1 a été exécuté en émulateur.
@@ -1108,7 +1162,7 @@ impl Exporter for Msx1Patterns {
             sizes.push(pat.len());
             let pattern_number = bytes.len() / 8;
             let cc = ColorContext::for_sprite(ctx.mode, ctx.project, f.sprite);
-            manifest.push(format!(
+            manifest.push(tr!(
                 "  motif #{i:<3} {:<32} numéro de motif {pattern_number:>3}, couleur {}",
                 f.label(),
                 cc.codes.get(1).map_or(0, |c| c.0)
@@ -1134,19 +1188,21 @@ impl Exporter for SpectrumAsm {
         "zx-asm"
     }
     fn name(&self) -> &'static str {
-        "ZX Spectrum : routine Z80 d'affichage masqué (sjasmplus) + données + exemple"
+        t("ZX Spectrum : routine Z80 d'affichage masqué (sjasmplus) + données + exemple")
     }
     fn status(&self) -> ExportStatus {
         ExportStatus::EmulatorVerified
     }
     fn description(&self) -> &'static str {
-        "zx_draw.asm : routine zx_draw_masked (CPU Z80, syntaxe sjasmplus). Entrée : IX = données \
+        t(
+            "zx_draw.asm : routine zx_draw_masked (CPU Z80, syntaxe sjasmplus). Entrée : IX = données \
          zx-linear masquées d'une frame, B = hauteur, C = largeur en octets, D = ligne 0–191 (au pixel \
          près), E = colonne 0–31 (au caractère près). Effet : écran = (écran AND masque) OR graphique, \
          puis attributs (ligne D/8). Détruit AF, BC, DE, HL, IX ; le sprite doit tenir à l'écran. \
          Fichiers .zxs : données masquées par sprite (toutes les frames). exemple.asm : programme qui \
          affiche la première frame du premier sprite et produit exemple.sna (sjasmplus exemple.asm). \
-         Vérifié dans Fuse 1.6.0 (sprite-verify)."
+         Vérifié dans Fuse 1.6.0 (sprite-verify).",
+        )
     }
     fn supports(&self, machine: &str, mode: &str) -> bool {
         machine == "zx-spectrum" && mode == "sw-attr8x8"
@@ -1156,13 +1212,13 @@ impl Exporter for SpectrumAsm {
             name: "zx_draw.asm".into(),
             bytes: crate::asm::ZX_DRAW_MASKED.as_bytes().to_vec(),
         }];
-        let mut manifest = vec!["zx_draw.asm : routine zx_draw_masked et zx_scr_addr.".to_owned()];
+        let mut manifest = vec![tr!("zx_draw.asm : routine zx_draw_masked et zx_scr_addr.")];
         let mut records = Vec::new();
         let mut example: Option<(String, u8, u8)> = None;
         for &sref in &ctx.sprites {
             let sprite = ctx.project.sprite(sref)?;
             if sprite.size.height > 192 || sprite.size.width > 256 {
-                return Err(FormatError::Unsupported(format!(
+                return Err(FormatError::Unsupported(tr!(
                     "« {} » dépasse l'écran",
                     sprite.name
                 )));
@@ -1176,7 +1232,7 @@ impl Exporter for SpectrumAsm {
             }
             let name = format!("{}_{}.zxs", ctx.base, sanitize(&sprite.name));
             let len = spectrum::encoded_len(sprite.size, true);
-            manifest.push(format!(
+            manifest.push(tr!(
                 "{name} : « {} » {}×{}, {} frame(s) de {len} octets (B = {}, C = {})",
                 sprite.name,
                 sprite.size.width,
@@ -1203,7 +1259,9 @@ impl Exporter for SpectrumAsm {
                 name: "exemple.asm".into(),
                 bytes: program.into_bytes(),
             });
-            manifest.push("exemple.asm : affiche la première frame en ligne 64, colonne 8.".into());
+            manifest.push(tr!(
+                "exemple.asm : affiche la première frame en ligne 64, colonne 8."
+            ));
         }
         Ok(ExportOutput {
             files,
@@ -1221,13 +1279,16 @@ impl Exporter for CpcAsm {
         "cpc-asm"
     }
     fn name(&self) -> &'static str {
-        "Amstrad CPC et CPC Plus : routine Z80 d'affichage masqué (sjasmplus) + données + exemple"
+        t(
+            "Amstrad CPC et CPC Plus : routine Z80 d'affichage masqué (sjasmplus) + données + exemple",
+        )
     }
     fn status(&self) -> ExportStatus {
         ExportStatus::EmulatorVerified
     }
     fn description(&self) -> &'static str {
-        "cpc_draw.asm : routines cpc_draw_masked (IX = données cpc-linear masquées d'une frame, \
+        t(
+            "cpc_draw.asm : routines cpc_draw_masked (IX = données cpc-linear masquées d'une frame, \
          B = hauteur, C = largeur en octets, HL = adresse écran ; écran = (écran AND masque) OR donnée, \
          ligne suivante +&800 / +&C050) et cpc_scr_addr (D = ligne 0–199, E = colonne d'octet 0–79 → HL). \
          cpc_draw_masked détruit AF, BC, DE, HL, IX ; cpc_scr_addr détruit AF, BC. Positionnement à l'octet près. Fichiers .cpcs : données masquées \
@@ -1235,7 +1296,8 @@ impl Exporter for CpcAsm {
          et produit l'instantané exemple.sna (sjasmplus). CPC Plus : fichier .pal (encres de l'ASIC, \
          2 octets RRRRBBBB, 0000GGGG par encre) et cartouche exemple.cpr (déverrouillage de l'ASIC, \
          encres en &6400, mode, affichage de la première frame). Vérifié dans cpcec, CPC et CPC Plus \
-         (sprite-verify cpc, cpcplus)."
+         (sprite-verify cpc, cpcplus).",
+        )
     }
     fn supports(&self, machine: &str, mode: &str) -> bool {
         cpc_screen_mode(machine, mode)
@@ -1247,8 +1309,9 @@ impl Exporter for CpcAsm {
             name: "cpc_draw.asm".into(),
             bytes: crate::asm::CPC_DRAW_MASKED.as_bytes().to_vec(),
         }];
-        let mut manifest =
-            vec!["cpc_draw.asm : routines cpc_draw_masked et cpc_scr_addr.".to_owned()];
+        let mut manifest = vec![tr!(
+            "cpc_draw.asm : routines cpc_draw_masked et cpc_scr_addr."
+        )];
         let mut records = Vec::new();
         let mut first: Option<CpcFirstSprite> = None;
         for &sref in &ctx.sprites {
@@ -1266,7 +1329,7 @@ impl Exporter for CpcAsm {
                 )?);
             }
             let name = format!("{}_{}.cpcs", ctx.base, sanitize(&sprite.name));
-            manifest.push(format!(
+            manifest.push(tr!(
                 "{name} : « {} », {} frame(s) de {len} octets (B = {}, C = {wb})",
                 sprite.name,
                 frames.len(),
@@ -1317,7 +1380,7 @@ impl Exporter for CpcAsm {
                 });
                 let frame_len = 2 * wb as usize * h as usize;
                 if frame_len > crate::asm::CPCPLUS_SW_CPR_FRAME_MAX {
-                    manifest.push(format!(
+                    manifest.push(tr!(
                         "{pal} : {ink_count} encre(s) de l'ASIC (premier sprite). Pas de cartouche d'exemple : la première frame ({frame_len} octets) ne tient pas, avec le programme, dans une banque de 16 Ko (au plus {} octets).",
                         crate::asm::CPCPLUS_SW_CPR_FRAME_MAX
                     ));
@@ -1342,7 +1405,7 @@ impl Exporter for CpcAsm {
                     name: "exemple.asm".into(),
                     bytes: program.into_bytes(),
                 });
-                manifest.push(format!(
+                manifest.push(tr!(
                     "{pal} : {ink_count} encre(s) de l'ASIC (premier sprite). exemple.asm → exemple.cpr : première frame en ligne 40, octet 10 ; fond à l'encre 0."
                 ));
                 return Ok(ExportOutput {
@@ -1365,9 +1428,9 @@ impl Exporter for CpcAsm {
                 name: "exemple.asm".into(),
                 bytes: program.into_bytes(),
             });
-            manifest.push(
-                "exemple.asm : première frame en ligne 40, octet 10 ; fond à l'encre 0.".into(),
-            );
+            manifest.push(tr!(
+                "exemple.asm : première frame en ligne 40, octet 10 ; fond à l'encre 0."
+            ));
         }
         Ok(ExportOutput {
             files,
@@ -1385,16 +1448,18 @@ impl Exporter for CpcPlusCpr {
         "cpcplus-cpr"
     }
     fn name(&self) -> &'static str {
-        "CPC Plus : cartouche d'exemple (.cpr, sjasmplus) affichant le sprite ASIC 0"
+        t("CPC Plus : cartouche d'exemple (.cpr, sjasmplus) affichant le sprite ASIC 0")
     }
     fn status(&self) -> ExportStatus {
         ExportStatus::EmulatorVerified
     }
     fn description(&self) -> &'static str {
-        "exemple.asm (sjasmplus → exemple.cpr) : initialise le CRTC et le mode 1, déverrouille l'ASIC, \
+        t(
+            "exemple.asm (sjasmplus → exemple.cpr) : initialise le CRTC et le mode 1, déverrouille l'ASIC, \
          connecte ses registres (RMR2 = &B8), copie la première frame du premier sprite en &4000 et la \
          palette des sprites en &6422, puis fixe position (X = 200 pixels mode 2, Y = 80) et agrandissement \
-         du mode. Fichiers .asp et .pal : données de l'export cpcplus-asic. Vérifié dans cpcec -m3."
+         du mode. Fichiers .asp et .pal : données de l'export cpcplus-asic. Vérifié dans cpcec -m3.",
+        )
     }
     fn supports(&self, machine: &str, mode: &str) -> bool {
         machine == "cpc-plus"
@@ -1406,7 +1471,7 @@ impl Exporter for CpcPlusCpr {
         let f = scoped_frames(ctx.project, &ctx.sprites)
             .into_iter()
             .next()
-            .ok_or_else(|| FormatError::Unsupported("aucun sprite".into()))?;
+            .ok_or_else(|| FormatError::Unsupported(tr!("aucun sprite")))?;
         let data = cpcplus::encode_sprite(f.frame)?.to_vec();
         let cc = ColorContext::for_sprite(ctx.mode, ctx.project, f.sprite);
         let pal = cpcplus::encode_palette(&cc.codes);
@@ -1427,9 +1492,10 @@ impl Exporter for CpcPlusCpr {
                     bytes: program.into_bytes(),
                 },
             ],
-            manifest: vec![format!(
+            manifest: vec![tr!(
                 "exemple.asm : sprite « {} », frame {}, registre d'agrandissement &{mag:02X}.",
-                f.sprite.name, f.frame_index
+                f.sprite.name,
+                f.frame_index
             )],
             records: Vec::new(),
         })
@@ -1452,7 +1518,7 @@ fn dai_data(ctx: &ExportContext<'_>) -> Result<DaiData, FormatError> {
     let layout = sprite_hardware::profiles::dai::layout(ctx.mode.id)
         .ok_or_else(|| FormatError::Unsupported(ctx.mode.id.into()))?;
     let mut out = ExportOutput::default();
-    out.manifest.push(format!(
+    out.manifest.push(tr!(
         "Liste d'affichage : lignes de {} octets (octet de mode &{:02X}, contrôle de couleur, {} champs de 2 octets), lues à adresses décroissantes ; octet haut du champ i d'une ligne dont l'octet de mode est en L : L − 2 − 2i, octet bas : L − 3 − 2i.",
         layout.bytes_per_line(),
         layout.mode_byte(),
@@ -1473,7 +1539,7 @@ fn dai_data(ctx: &ExportContext<'_>) -> Result<DaiData, FormatError> {
             )?);
         }
         let name = format!("{}_{}.dai", ctx.base, sanitize(&sprite.name));
-        out.manifest.push(format!(
+        out.manifest.push(tr!(
             "{name} : {}×{} points, {fields} champ(s) par ligne, 3 octets par champ (masque, haut, bas), {per_frame} octets par frame",
             sprite.size.width, sprite.size.height
         ));
@@ -1499,7 +1565,7 @@ fn dai_data(ctx: &ExportContext<'_>) -> Result<DaiData, FormatError> {
             *r = *v;
         }
         let name = format!("{}.pal", ctx.base);
-        out.manifest.push(format!(
+        out.manifest.push(tr!(
             "Registres de couleur (premier sprite) : {name}, numéros de couleur {:?} des registres 0 à 3 (octets de contrôle &C0 | n << 4 | couleur).",
             registers
         ));
@@ -1551,14 +1617,16 @@ fn rp6502_layout(ctx: &ExportContext<'_>, xram_name: &str) -> Result<RpLayout, F
             x.push(0);
         }
     };
-    let mut manifest = vec![format!(
+    let mut manifest = vec![tr!(
         "Mode {} du VGA{} : {}",
         if mode4 { 4 } else { 5 },
-        if custom { " (personnalisé)" } else { "" },
+        if custom { t(" (personnalisé)") } else { "" },
         if mode4 {
-            "un mot de 16 bits par pixel, petit-boutiste (rouge bits 0–4, alpha bit 5, vert 6–10, bleu 11–15), lignes de haut en bas".to_owned()
+            tr!(
+                "un mot de 16 bits par pixel, petit-boutiste (rouge bits 0–4, alpha bit 5, vert 6–10, bleu 11–15), lignes de haut en bas"
+            )
         } else {
-            format!(
+            tr!(
                 "{bpp} bit(s) par pixel, pixel de gauche dans les bits de poids fort, lignes alignées sur l'octet ; palette de {} mots de 16 bits par sprite, entrée 0 sans alpha (transparente)",
                 1u32 << bpp
             )
@@ -1572,7 +1640,7 @@ fn rp6502_layout(ctx: &ExportContext<'_>, xram_name: &str) -> Result<RpLayout, F
         let (w, h) = (sprite.size.width, sprite.size.height);
         let frames = scoped_frames(ctx.project, &[sref]);
         if frames.is_empty() || frames.len() > 255 {
-            return Err(FormatError::Unsupported(format!(
+            return Err(FormatError::Unsupported(tr!(
                 "sprite « {} » : {} frame(s), 1 à 255",
                 sprite.name,
                 frames.len()
@@ -1583,9 +1651,11 @@ fn rp6502_layout(ctx: &ExportContext<'_>, xram_name: &str) -> Result<RpLayout, F
         if !custom && !mode4 {
             let first = *first_size.get_or_insert((w, h));
             if first != (w, h) {
-                return Err(FormatError::Unsupported(format!(
+                return Err(FormatError::Unsupported(tr!(
                     "sprite « {} » ({w}×{h}) : tous les sprites du mode ont la taille {}×{} (taille commune du tableau)",
-                    sprite.name, first.0, first.1
+                    sprite.name,
+                    first.0,
+                    first.1
                 )));
             }
         }
@@ -1602,7 +1672,7 @@ fn rp6502_layout(ctx: &ExportContext<'_>, xram_name: &str) -> Result<RpLayout, F
             frame_starts.push(xram.len());
             xram.extend(bytes);
         }
-        manifest.push(format!(
+        manifest.push(tr!(
             "sprite « {} » : {w}×{h}, {} frame(s) de {frame_size} octets, image de la frame 0 en XRAM ${base:04X}",
             sprite.name,
             frames.len()
@@ -1621,7 +1691,7 @@ fn rp6502_layout(ctx: &ExportContext<'_>, xram_name: &str) -> Result<RpLayout, F
             let codes = ColorContext::for_sprite(ctx.mode, ctx.project, sprite).codes;
             align(&mut xram);
             palettes.push((pal, xram.len()));
-            manifest.push(format!(
+            manifest.push(tr!(
                 "palette {pal} : {} mots en XRAM ${:04X}",
                 1u32 << bpp,
                 xram.len()
@@ -1634,7 +1704,7 @@ fn rp6502_layout(ctx: &ExportContext<'_>, xram_name: &str) -> Result<RpLayout, F
     let entry_size: u8 = if custom { 10 } else { 8 };
     let total = table + infos.len() * usize::from(entry_size);
     if total > 0x1_0000 || infos.len() > 255 {
-        return Err(FormatError::Unsupported(format!(
+        return Err(FormatError::Unsupported(tr!(
             "{} sprite(s), {total} octets de XRAM (images, palettes et tableau) : la XRAM en a 65 536 (réduire frames, sprites ou taille)",
             infos.len()
         )));
@@ -1689,7 +1759,7 @@ fn rp6502_layout(ctx: &ExportContext<'_>, xram_name: &str) -> Result<RpLayout, F
         table: table as u16,
         delay,
     };
-    manifest.push(format!(
+    manifest.push(tr!(
         "tableau des sprites (écrit par le programme) en XRAM ${table:04X} : {} entrée(s) de {entry_size} octets ; xreg 1, 0, $01, {}, ${options:02X}, ${table:04X}, {}, plan 0",
         infos.len(),
         setup.mode,
@@ -1712,17 +1782,19 @@ impl Exporter for RpXram {
         "rp6502-xram"
     }
     fn name(&self) -> &'static str {
-        "Picocomputer 6502 : images et palettes des sprites matériels en XRAM (modes 4 et 5)"
+        t("Picocomputer 6502 : images et palettes des sprites matériels en XRAM (modes 4 et 5)")
     }
     fn status(&self) -> ExportStatus {
         ExportStatus::EmulatorVerified
     }
     fn description(&self) -> &'static str {
-        "Image XRAM (.xram, à charger en $10000) : frames consécutives de chaque sprite, chacune à une adresse paire, \
+        t(
+            "Image XRAM (.xram, à charger en $10000) : frames consécutives de chaque sprite, chacune à une adresse paire, \
          puis les palettes du mode 5 ; carte des adresses dans le manifeste. Mode 5 : 1, 2, 4 ou 8 bits par \
          pixel, pixel de gauche dans les bits de poids fort, lignes alignées sur l'octet ; palette de 2^bpp mots \
          16 bits petit-boutistes (rouge bits 0–4, alpha bit 5, vert 6–10, bleu 11–15), entrée 0 sans alpha. \
-         Mode 4 : un mot 16 bits par pixel, alpha = masque. Vérifié dans RP6502-EMU v0.44 (sprite-verify rp6502)."
+         Mode 4 : un mot 16 bits par pixel, alpha = masque. Vérifié dans RP6502-EMU v0.44 (sprite-verify rp6502).",
+        )
     }
     fn supports(&self, machine: &str, mode: &str) -> bool {
         rp6502_mode(machine, mode).is_some()
@@ -1730,7 +1802,7 @@ impl Exporter for RpXram {
     fn export(&self, ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatError> {
         let name = format!("{}.xram", ctx.base);
         let l = rp6502_layout(ctx, &name)?;
-        let mut manifest = vec![format!(
+        let mut manifest = vec![tr!(
             "{name} : {} octets à charger en XRAM $0000 (adresse ROM $10000 ; « rp6502.py create … -a 0x10000 {name} »)",
             l.xram.len()
         )];
@@ -1754,18 +1826,22 @@ impl Exporter for RpAsm {
         "rp6502-asm"
     }
     fn name(&self) -> &'static str {
-        "Picocomputer 6502 : programme 65C02 (ca65) des sprites matériels + ROM .rp6502 prête à lancer"
+        t(
+            "Picocomputer 6502 : programme 65C02 (ca65) des sprites matériels + ROM .rp6502 prête à lancer",
+        )
     }
     fn status(&self) -> ExportStatus {
         ExportStatus::EmulatorVerified
     }
     fn description(&self) -> &'static str {
-        "exemple.s (ca65 --cpu 65C02, chargé en $0200) : canevas 320×240 (xreg 1, 0, $00), tableau des sprites \
+        t(
+            "exemple.s (ca65 --cpu 65C02, chargé en $0200) : canevas 320×240 (xreg 1, 0, $00), tableau des sprites \
          écrit en XRAM par le portail 0 (RW0, ADDR0, STEP0), xreg du mode 4 ou 5 (OPTIONS, tableau, nombre, plan \
          0), puis frame suivante de chaque sprite à chaque échéance de VSYNC ; paramètres en fin de source. \
          exemple.cfg (ld65), xram.bin (images et palettes pour $10000) et exemple.rp6502 (ROM écrite par \
          l'éditeur : code, XRAM préchargée, vecteur RESET), lancée par RP6502-EMU ou par le Picocomputer. \
-         Vérifié dans RP6502-EMU v0.44 (sprite-verify rp6502)."
+         Vérifié dans RP6502-EMU v0.44 (sprite-verify rp6502).",
+        )
     }
     fn supports(&self, machine: &str, mode: &str) -> bool {
         rp6502_mode(machine, mode).is_some()
@@ -1780,12 +1856,14 @@ impl Exporter for RpAsm {
         }
         let rom = rp6502::example_rom(&l.setup, &l.sprites, &l.xram)?;
         let mut manifest = vec![
-            format!(
+            tr!(
                 "exemple.rp6502 : ROM prête (programme en $0200, {} octets de XRAM préchargés, vecteur RESET) ; « rp6502-emu exemple.rp6502 », ou copie sur la clé USB du Picocomputer puis LOAD.",
                 l.xram.len()
             ),
-            "exemple.s, exemple.cfg : « ca65 --cpu 65C02 exemple.s && ld65 -C exemple.cfg -o exemple.bin exemple.o », puis « rp6502.py create -a 0x0200 -r 0x0200 -o exemple.rp6502 exemple.bin -a 0x10000 xram.bin » (outil du SDK officiel).".to_owned(),
-            format!(
+            tr!(
+                "exemple.s, exemple.cfg : « ca65 --cpu 65C02 exemple.s && ld65 -C exemple.cfg -o exemple.bin exemple.o », puis « rp6502.py create -a 0x0200 -r 0x0200 -o exemple.rp6502 exemple.bin -a 0x10000 xram.bin » (outil du SDK officiel)."
+            ),
+            tr!(
                 "animation : frame suivante toutes les {} images (60 Hz), positions de gauche à droite depuis (8, 8).",
                 l.setup.delay
             ),
@@ -1827,19 +1905,23 @@ impl Exporter for RpBasic {
         "rp6502-basic"
     }
     fn name(&self) -> &'static str {
-        "Picocomputer 6502 : programme Microsoft BASIC (sprites matériels par POKE, sans code machine)"
+        t(
+            "Picocomputer 6502 : programme Microsoft BASIC (sprites matériels par POKE, sans code machine)",
+        )
     }
     fn status(&self) -> ExportStatus {
         ExportStatus::EmulatorVerified
     }
     fn description(&self) -> &'static str {
-        "Programme Microsoft BASIC (picocomputer/msbasic) texte (.bas, majuscules) : chargeur des DATA (somme de \
+        t(
+            "Programme Microsoft BASIC (picocomputer/msbasic) texte (.bas, majuscules) : chargeur des DATA (somme de \
          contrôle par ligne) qui remplit la XRAM par le portail 0 (POKE 65510/65511 adresse, 65509 pas, 65508 \
          octet) avec les images, les palettes et le tableau des sprites ; xreg du canevas 320×240 et du mode 4 ou \
          5 par POKE 65516 (XSTACK), POKE 65519,1 (OP) et WAIT 65522,128,128 (BUSY) ; sous-programmes position \
          (N, X, Y) et image (N, F). Exemple : frames animées, premier sprite déplacé au rythme de VSYNC (WAIT \
          65507). Chargement : LOAD ou RUN \"fichier\". Vérifié dans RP6502-EMU v0.44 avec basic.rp6502 v0.1 \
-         (sprite-verify rp6502-basic)."
+         (sprite-verify rp6502-basic).",
+        )
     }
     fn supports(&self, machine: &str, mode: &str) -> bool {
         rp6502_mode(machine, mode).is_some()
@@ -1850,9 +1932,9 @@ impl Exporter for RpBasic {
     fn export(&self, ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatError> {
         use crate::basic::rp6502::{Example, Params, program};
         if ctx.options.get("frames").is_some() {
-            return Err(FormatError::Unsupported(
-                "option frames : non prise en charge par rp6502-basic (toutes les frames sont exportées)".into(),
-            ));
+            return Err(FormatError::Unsupported(tr!(
+                "option frames : non prise en charge par rp6502-basic (toutes les frames sont exportées)"
+            )));
         }
         let l = rp6502_layout(ctx, "xram")?;
         let widths: Vec<u32> = ctx
@@ -1864,7 +1946,7 @@ impl Exporter for RpBasic {
         let title = format!(
             "{} - {}",
             crate::basic::ascii_text(&ctx.project.name),
-            crate::basic::ascii_text(ctx.machine.name)
+            crate::basic::basic_ascii(t(ctx.machine.name))
         );
         let g = program(&Params {
             setup: l.setup,
@@ -1880,7 +1962,7 @@ impl Exporter for RpBasic {
             title: &title,
         })?;
         let mut manifest = vec![
-            format!(
+            tr!(
                 "{}.bas : Microsoft BASIC du Picocomputer (basic.rp6502) ; {} octets chargés en XRAM (images, palettes, tableau) ; N=sprite:X=..:Y=..:GOSUB {} (position) ; N=sprite:F=frame:GOSUB {} (image) ; DATA en {} ({} caractères, {} en {}).",
                 ctx.base,
                 g.xram_len,
@@ -1890,14 +1972,16 @@ impl Exporter for RpBasic {
                 g.text.len(),
                 g.other_len,
                 match g.data {
-                    crate::basic::DataFormat::Hex => "décimal",
-                    crate::basic::DataFormat::Decimal => "hexadécimal",
+                    crate::basic::DataFormat::Hex => t("décimal"),
+                    crate::basic::DataFormat::Decimal => t("hexadécimal"),
                 }
             ),
-            "chargement : copier le .bas sur la clé USB, lancer le BASIC (INSTALL ou LOAD de basic.rp6502), puis RUN \"fichier.bas\" (ou LOAD puis RUN) ; dans l'émulateur : rp6502-emu basic.rp6502 --install fichier.bas, puis RUN \":fichier.bas\".".to_owned(),
+            tr!(
+                "chargement : copier le .bas sur la clé USB, lancer le BASIC (INSTALL ou LOAD de basic.rp6502), puis RUN \"fichier.bas\" (ou LOAD puis RUN) ; dans l'émulateur : rp6502-emu basic.rp6502 --install fichier.bas, puis RUN \":fichier.bas\"."
+            ),
         ];
         if let Some(line) = g.example_line {
-            manifest.push(format!(
+            manifest.push(tr!(
                 "exemple à partir de la ligne {line} : frames enchaînées toutes les {} images (VSYNC), premier sprite déplacé horizontalement.",
                 l.setup.delay
             ));
@@ -1919,23 +2003,23 @@ impl Exporter for RpBasic {
 const RP_BASIC_OPTIONS: &[ExportOption] = &[
     ExportOption {
         name: "ligne",
-        description: "premier numéro de ligne",
+        description: ts!("premier numéro de ligne"),
         default: "10",
     },
     ExportOption {
         name: "pas",
-        description: "pas de numérotation",
+        description: ts!("pas de numérotation"),
         default: "10",
     },
     ExportOption {
         name: "exemple",
-        description: "ajouter le programme d'exemple (oui/non)",
-        default: "oui",
+        description: ts!("ajouter le programme d'exemple (oui/non)"),
+        default: ts!("oui"),
     },
     ExportOption {
         name: "data",
-        description: "forme des DATA : auto, hex ou decimal",
-        default: "auto (la plus compacte)",
+        description: ts!("forme des DATA : auto, hex ou decimal"),
+        default: ts!("auto (la plus compacte)"),
     },
 ];
 
@@ -1950,19 +2034,21 @@ impl Exporter for DaiBasic {
         "dai-basic"
     }
     fn name(&self) -> &'static str {
-        "DAI : programme BASIC V1.1 (routine en DATA, CALLM)"
+        t("DAI : programme BASIC V1.1 (routine en DATA, CALLM)")
     }
     fn status(&self) -> ExportStatus {
         ExportStatus::EmulatorVerified
     }
     fn description(&self) -> &'static str {
-        "Programme BASIC V1.1 texte (.bas, majuscules, lignes d'au plus 100 caractères) à saisir : MODE 1 à 6 \
+        t(
+            "Programme BASIC V1.1 texte (.bas, majuscules, lignes d'au plus 100 caractères) à saisir : MODE 1 à 6 \
          (impair : 16 couleurs ; 88, 176 ou 352 points sur 65, 130 ou 256 lignes), COLORG en 4 couleurs, \
          contrôle de la mémoire, chargeur des DATA (somme de contrôle par ligne) qui copie la table, les \
          frames dai-linear et le préambule da (8080) avec les routines de dai-asm, juste sous la mémoire \
          d'écran du mode ; POKE B+6 sprite, B+7/B+8 x en points (fort, faible), B+9 y, B+10 frame, B+11 \
          tampon de fond (255 : aucun), puis CALLM B ; CALLM B+3 restaure le fond. Pas de mode 528 points \
-         (aucun MODE graphique du BASIC). Vérifié dans MAME 0.264 (dai) : sprite-verify dai-basic."
+         (aucun MODE graphique du BASIC). Vérifié dans MAME 0.264 (dai) : sprite-verify dai-basic.",
+        )
     }
     fn supports(&self, machine: &str, mode: &str) -> bool {
         machine == "dai"
@@ -1984,7 +2070,7 @@ fn dai_basic_export(ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatError
     let layout = sprite_hardware::profiles::dai::layout(ctx.mode.id)
         .ok_or_else(|| FormatError::Unsupported(ctx.mode.id.into()))?;
     let res = Resolution::from_fields(layout.fields).ok_or_else(|| {
-        FormatError::Unsupported(format!(
+        FormatError::Unsupported(tr!(
             "{} : aucun MODE graphique du BASIC en {} points",
             ctx.mode.id,
             8 * layout.fields
@@ -2002,13 +2088,13 @@ fn dai_basic_export(ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatError
             .map(|(_, f)| f)
             .collect();
         if frames.is_empty() {
-            return Err(FormatError::Unsupported(format!(
+            return Err(FormatError::Unsupported(tr!(
                 "sprite « {} » : aucune frame dans l'intervalle demandé",
                 sprite.name
             )));
         }
         if sprite.size.width / 8 > res.fields() || sprite.size.height > res.lines() {
-            return Err(FormatError::Unsupported(format!(
+            return Err(FormatError::Unsupported(tr!(
                 "sprite « {} » ({}×{}) plus grand que l'image du BASIC en MODE {} ({}×{})",
                 sprite.name,
                 sprite.size.width,
@@ -2023,11 +2109,10 @@ fn dai_basic_export(ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatError
             .map(|f| dai::encode_frame(f.frame, layout.sixteen, ctx.mode.transparency))
             .collect::<Result<Vec<_>, _>>()?;
         let too_big = |v: u32| {
-            u8::try_from(v).map_err(|_| {
-                FormatError::Unsupported(format!("sprite « {} » trop grand", sprite.name))
-            })
+            u8::try_from(v)
+                .map_err(|_| FormatError::Unsupported(tr!("sprite « {} » trop grand", sprite.name)))
         };
-        manifest.push(format!(
+        manifest.push(tr!(
             "sprite {n} : « {} », {}×{}, {} champ(s) de 8 points, {} frame(s), {} octets par frame (masque, haut, bas)",
             sprite.name,
             sprite.size.width,
@@ -2047,7 +2132,7 @@ fn dai_basic_export(ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatError
         .first()
         .map(|r| ctx.project.sprite(*r))
         .transpose()?
-        .ok_or_else(|| FormatError::Unsupported("aucun sprite".into()))?;
+        .ok_or_else(|| FormatError::Unsupported(tr!("aucun sprite")))?;
     let mut registers = [0, 5, 10, 15];
     if !layout.sixteen {
         let cc = ColorContext::for_sprite(ctx.mode, ctx.project, first);
@@ -2060,7 +2145,7 @@ fn dai_basic_export(ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatError
     let title = format!(
         "{} - {}",
         crate::basic::ascii_text(&ctx.project.name),
-        crate::basic::ascii_text(ctx.machine.name)
+        crate::basic::basic_ascii(t(ctx.machine.name))
     );
     let g = program(&Params {
         res,
@@ -2086,13 +2171,13 @@ fn dai_basic_export(ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatError
     let mode = res.mode_number(layout.sixteen);
     manifest.insert(
         0,
-        format!(
+        tr!(
             "{}.bas : BASIC V1.1, MODE {mode}{} ({} × {} points) ; bloc de {} octets de {} à {} (préambule B = {}, sous la mémoire d'écran) ; POKE B+6 sprite, B+7/B+8 x (fort, faible), B+9 y, B+10 frame, B+11 tampon (255 : aucun), puis CALLM B ; DATA en {} ({} caractères, {} en {}).",
             ctx.base,
             if layout.sixteen {
                 String::new()
             } else {
-                format!(" et COLORG {registers:?}")
+                tr!(" et COLORG {registers:?}")
             },
             8 * res.fields(),
             res.lines(),
@@ -2104,27 +2189,26 @@ fn dai_basic_export(ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatError
             g.text.len(),
             g.other_len,
             match g.data {
-                crate::basic::DataFormat::Hex => "décimal",
-                crate::basic::DataFormat::Decimal => "hexadécimal",
+                crate::basic::DataFormat::Hex => t("décimal"),
+                crate::basic::DataFormat::Decimal => t("hexadécimal"),
             }
         ),
     );
     if let Some((at, size)) = g.slots_at {
-        manifest.push(format!(
+        manifest.push(tr!(
             "fonds : {slots} tampon(s) de {size} octets en {at} ; POKE B+11,tampon avant CALLM B sauve le fond puis affiche, POKE B+11,tampon : CALLM B+3 le restaure."
         ));
     }
     manifest.push(
-        "chargement : taper le texte au clavier du DAI (BASIC V1.1 au démarrage), puis RUN ; la saisie perd les touches frappées pendant que le BASIC range une ligne (attendre après chaque retour chariot si le texte est collé)."
-            .into(),
+        tr!("chargement : taper le texte au clavier du DAI (BASIC V1.1 au démarrage), puis RUN ; la saisie perd les touches frappées pendant que le BASIC range une ligne (attendre après chaque retour chariot si le texte est collé)."),
     );
     if let Some(l) = g.example_line {
-        manifest.push(format!(
+        manifest.push(tr!(
             "exemple à partir de la ligne {l} : premier sprite au centre, frames enchaînées{}.",
             if g.slots_at.is_some() {
-                " ; le tampon de fond 0 restaure ce que la frame précédente recouvrait"
+                t(" ; le tampon de fond 0 restaure ce que la frame précédente recouvrait")
             } else {
-                ", image effacée par MODE"
+                t(", image effacée par MODE")
             }
         ));
     }
@@ -2146,20 +2230,22 @@ impl Exporter for DaiLinear {
         "dai-linear"
     }
     fn name(&self) -> &'static str {
-        "DAI : sprite logiciel masqué par champs de 8 points (générateur graphique)"
+        t("DAI : sprite logiciel masqué par champs de 8 points (générateur graphique)")
     }
     fn status(&self) -> ExportStatus {
         ExportStatus::EmulatorVerified
     }
     fn description(&self) -> &'static str {
-        "Par frame : lignes de haut en bas ; par champ de 8 points, 3 octets : masque (bit 7−k à 1 = point k \
+        t(
+            "Par frame : lignes de haut en bas ; par champ de 8 points, 3 octets : masque (bit 7−k à 1 = point k \
          transparent), octet haut, octet bas ; écran : haut = (haut AND masque) OR donnée, bas de même. \
          4 couleurs : point k = bit 7−k, octet haut = bit 1 de l'index de registre, octet bas = bit 0. \
          16 couleurs : octet haut = motif (1 = avant-plan), octet bas = avant-plan (bits 7–4) et fond \
          (bits 3–0) ; avant-plan = couleur du premier point du champ ; champ entièrement opaque ou \
          transparent. Dans la liste d'affichage (adresses décroissantes), octet haut du champ i en \
          L − 2 − 2i, octet bas en L − 3 − 2i, L = adresse de l'octet de mode de la ligne. Fichier .pal \
-         (4 couleurs) : numéros de couleur des registres 0 à 3. Vérifié dans MAME 0.264 (dai, sprite-verify dai)."
+         (4 couleurs) : numéros de couleur des registres 0 à 3. Vérifié dans MAME 0.264 (dai, sprite-verify dai).",
+        )
     }
     fn supports(&self, machine: &str, mode: &str) -> bool {
         machine == "dai" && sprite_hardware::profiles::dai::layout(mode).is_some()
@@ -2177,19 +2263,21 @@ impl Exporter for DaiAsm {
         "dai-asm"
     }
     fn name(&self) -> &'static str {
-        "DAI : routine 8080 d'affichage masqué (sjasmplus --i8080) + programme d'exemple"
+        t("DAI : routine 8080 d'affichage masqué (sjasmplus --i8080) + programme d'exemple")
     }
     fn status(&self) -> ExportStatus {
         ExportStatus::EmulatorVerified
     }
     fn description(&self) -> &'static str {
-        "dai_draw.asm (propre au mode : constantes DAI_OCTETS_LIGNE et DAI_HAUT) : routines \
+        t(
+            "dai_draw.asm (propre au mode : constantes DAI_OCTETS_LIGNE et DAI_HAUT) : routines \
          dai_draw_masked (DE = données dai-linear d'une frame, HL = octet haut du premier champ, B = hauteur, \
          C = largeur en champs ; détruit AF, BC, DE, HL) et dai_scr_addr (DE = ligne, C = champ → HL ; \
          détruit AF). CPU Intel 8080. Positionnement au champ près (8 points). exemple.asm → exemple.bin \
          (binaire brut chargé et lancé en &1000) : liste d'affichage depuis &BFFF (registres, image, \
          bourrage), première frame affichée ; ne rend pas la main au BASIC. Vérifié dans MAME 0.264 \
-         (dai, sprite-verify dai)."
+         (dai, sprite-verify dai).",
+        )
     }
     fn supports(&self, machine: &str, mode: &str) -> bool {
         machine == "dai" && sprite_hardware::profiles::dai::layout(mode).is_some()
@@ -2207,20 +2295,20 @@ impl Exporter for DaiAsm {
                 bytes: crate::asm::dai_draw_routine(layout.bytes_per_line(), top).into_bytes(),
             },
         );
-        out.manifest.push(format!(
+        out.manifest.push(tr!(
             "dai_draw.asm : routines dai_draw_masked et dai_scr_addr (DAI_OCTETS_LIGNE = {}, DAI_HAUT = &{top:04X}).",
             layout.bytes_per_line()
         ));
         if let Some((name, fields, h)) = data.first {
             let frame_len = (3 * fields * h) as usize;
             if h > 255 {
-                out.manifest.push(format!(
+                out.manifest.push(tr!(
                     "Pas de programme d'exemple : la routine compte les lignes sur 8 bits (au plus 255) et le sprite en a {h}."
                 ));
                 return Ok(out);
             }
             if frame_len > crate::asm::DAI_BIN_FRAME_MAX {
-                out.manifest.push(format!(
+                out.manifest.push(tr!(
                     "Pas de programme d'exemple : la première frame ({frame_len} octets) ne tient pas dans la banque A avec le programme (au plus {} octets).",
                     crate::asm::DAI_BIN_FRAME_MAX
                 ));
@@ -2242,7 +2330,7 @@ impl Exporter for DaiAsm {
                 name: "exemple.asm".into(),
                 bytes: program.into_bytes(),
             });
-            out.manifest.push(format!(
+            out.manifest.push(tr!(
                 "exemple.asm → exemple.bin (sjasmplus --i8080, code pour &1000) : première frame en ligne {}, champ {} ; fond au champ nul.",
                 layout.lines / 3,
                 layout.fields / 3
@@ -2269,7 +2357,7 @@ fn a2_data(ctx: &ExportContext<'_>) -> Result<A2Data, FormatError> {
     }
     let mut out = ExportOutput::default();
     out.manifest.push(
-        "Écran : haute résolution page 1 ($2000–$3FFF), 40 octets par ligne, adresse de la ligne y = $2000 + (y mod 8) × $400 + ((y / 8) mod 8) × $80 + (y / 64) × 40 ; 7 points logiques = 2 octets ; colonne d'octet paire pour garder les couleurs.".into(),
+        tr!("Écran : haute résolution page 1 ($2000–$3FFF), 40 octets par ligne, adresse de la ligne y = $2000 + (y mod 8) × $400 + ((y / 8) mod 8) × $80 + (y / 64) × 40 ; 7 points logiques = 2 octets ; colonne d'octet paire pour garder les couleurs."),
     );
     let mut first = None;
     for &sref in &ctx.sprites {
@@ -2287,7 +2375,7 @@ fn a2_data(ctx: &ExportContext<'_>) -> Result<A2Data, FormatError> {
             )?);
         }
         let name = format!("{}_{}.a2h", ctx.base, sanitize(&sprite.name));
-        out.manifest.push(format!(
+        out.manifest.push(tr!(
             "{name} : {}×{} points logiques, {wb} octet(s) par ligne, par ligne {wb} masques puis {wb} données, {per_frame} octets par frame",
             sprite.size.width, sprite.size.height
         ));
@@ -2311,17 +2399,19 @@ impl Exporter for A2Hgr {
         "a2-hgr"
     }
     fn name(&self) -> &'static str {
-        "Apple //e : sprite logiciel masqué en haute résolution (6 couleurs)"
+        t("Apple //e : sprite logiciel masqué en haute résolution (6 couleurs)")
     }
     fn status(&self) -> ExportStatus {
         ExportStatus::EmulatorVerified
     }
     fn description(&self) -> &'static str {
-        "Par frame et par ligne : les n octets de masque (bit à 1 = écran conservé) puis les n octets de données \
+        t(
+            "Par frame et par ligne : les n octets de masque (bit à 1 = écran conservé) puis les n octets de données \
          (n = 2 × largeur / 7) ; écran = (écran AND masque) OR données. Point logique x = points de l'écran 2x \
          et 2x + 1 (bit d mod 7 de l'octet d / 7, bit 0 = gauche) : noir 00, blanc 11, violet/bleu = point pair, \
          vert/orange = point impair ; bit 7 = 1 pour bleu/orange, 0 pour violet/vert, conservé de l'écran si \
-         l'octet ne porte que du noir ou du blanc. Page 1 en $2000, lignes entrelacées. Vérifié dans MAME 0.264 (apple2e, sprite-verify apple2)."
+         l'octet ne porte que du noir ou du blanc. Page 1 en $2000, lignes entrelacées. Vérifié dans MAME 0.264 (apple2e, sprite-verify apple2).",
+        )
     }
     fn supports(&self, machine: &str, mode: &str) -> bool {
         machine == "apple2e" && mode == "sw-hgr"
@@ -2339,13 +2429,14 @@ impl Exporter for A2Asm {
         "a2-asm"
     }
     fn name(&self) -> &'static str {
-        "Apple //e : routine 6502 d'affichage masqué (vasm) + programme d'exemple"
+        t("Apple //e : routine 6502 d'affichage masqué (vasm) + programme d'exemple")
     }
     fn status(&self) -> ExportStatus {
         ExportStatus::EmulatorVerified
     }
     fn description(&self) -> &'static str {
-        "a2_draw.s : routine a2_draw_masked ($F0/$F1 = données, $F2 = ligne, $F3 = colonne d'octet paire, $F4 = \
+        t(
+            "a2_draw.s : routine a2_draw_masked ($F0/$F1 = données, $F2 = ligne, $F3 = colonne d'octet paire, $F4 = \
          largeur en octets, $F5 = hauteur ; détruit A, X, Y, $F0–$FB) et table des 192 adresses de ligne, \
          vasm6502_oldstyle. Positionnement à 2 octets près (7 points logiques). exemple.s : vasm6502_oldstyle \
          -Fbin -o exemple.bin exemple.s (binaire brut pour $6000, 6000G ou CALL 24576) : fond, haute résolution \
@@ -2355,7 +2446,8 @@ impl Exporter for A2Asm {
          auxiliaire par 80STORE + PAGE2) et exemple.s du même principe. Double haute résolution : a2_dhgr.s, \
          routine a2_dhgr_draw ($F2 = ligne, $F3 = colonne paire, $F4 = largeur en colonnes, $F5 = hauteur ; plan \
          auxiliaire par 80STORE + HIRES + PAGE2) et exemple.s (80 colonnes, AN3 coupé). \
-         Vérifié dans MAME 0.264 (apple2e)."
+         Vérifié dans MAME 0.264 (apple2e).",
+        )
     }
     fn supports(&self, machine: &str, mode: &str) -> bool {
         A2Hgr.supports(machine, mode)
@@ -2377,12 +2469,13 @@ impl Exporter for A2Asm {
                 bytes: crate::asm::a2_draw_routine().into_bytes(),
             },
         );
-        out.manifest
-            .push("a2_draw.s : routine a2_draw_masked et table des lignes.".into());
+        out.manifest.push(tr!(
+            "a2_draw.s : routine a2_draw_masked et table des lignes."
+        ));
         if let Some((name, wb, h)) = data.first {
             let frame_len = (2 * wb * h) as usize;
             if frame_len > crate::asm::A2_BIN_FRAME_MAX {
-                out.manifest.push(format!(
+                out.manifest.push(tr!(
                     "Pas de programme d'exemple : la première frame ({frame_len} octets) dépasse {} octets.",
                     crate::asm::A2_BIN_FRAME_MAX
                 ));
@@ -2401,7 +2494,7 @@ impl Exporter for A2Asm {
                 name: "exemple.s".into(),
                 bytes: crate::asm::a2_example(&example).into_bytes(),
             });
-            out.manifest.push(format!(
+            out.manifest.push(tr!(
                 "exemple.s → exemple.bin (binaire brut pour $6000) : première frame en ligne {y}, octet {col} ; fond noir."
             ));
         }
@@ -2425,10 +2518,10 @@ fn a2_lores_data(
         _ => return Err(FormatError::Unsupported(ctx.mode.id.into())),
     };
     let mut out = ExportOutput::default();
-    out.manifest.push(format!(
+    out.manifest.push(tr!(
         "Écran : page texte 1 ($0400–$07FF), rangée r en $0400 + (r mod 8) × $80 + (r / 8) × 40 ; un octet = 2 blocs (quartet faible en haut){}.",
         if double {
-            " ; DLGR : par colonne, octet de la mémoire auxiliaire (gauche, couleur tournée d'un bit vers la droite) puis principale"
+            t(" ; DLGR : par colonne, octet de la mémoire auxiliaire (gauche, couleur tournée d'un bit vers la droite) puis principale")
         } else {
             ""
         }
@@ -2453,7 +2546,7 @@ fn a2_lores_data(
             )?);
         }
         let name = format!("{}_{}.a2l", ctx.base, sanitize(&sprite.name));
-        out.manifest.push(format!(
+        out.manifest.push(tr!(
             "{name} : {}×{} blocs, {wb} octet(s) par rangée, {rows} rangée(s) de texte, {per_frame} octets par frame",
             sprite.size.width, sprite.size.height
         ));
@@ -2480,8 +2573,9 @@ fn a2_lores_asm(ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatError> {
             bytes: crate::asm::a2_lores_routine().into_bytes(),
         },
     );
-    out.manifest
-        .push("a2_lores.s : routine a2_lores_draw et table des rangées de texte.".into());
+    out.manifest.push(tr!(
+        "a2_lores.s : routine a2_lores_draw et table des rangées de texte."
+    ));
     if let Some((name, wb, rows)) = first {
         let example = crate::asm::A2LoresExample {
             data: &name,
@@ -2496,7 +2590,7 @@ fn a2_lores_asm(ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatError> {
             name: "exemple.s".into(),
             bytes: crate::asm::a2_lores_example(&example).into_bytes(),
         });
-        out.manifest.push(format!(
+        out.manifest.push(tr!(
             "exemple.s → exemple.bin (binaire brut pour $6000) : première frame en rangée {r}, colonne {c} ; fond noir."
         ));
     }
@@ -2511,7 +2605,7 @@ fn a2_dhgr_data(ctx: &ExportContext<'_>) -> Result<(ExportOutput, FirstSprite), 
     }
     let mut out = ExportOutput::default();
     out.manifest.push(
-        "Écran : double haute résolution page 1 ($2000–$3FFF des mémoires auxiliaire et principale), lignes entrelacées comme en haute résolution ; par colonne, octet auxiliaire (points 0–6) puis principal (points 7–13) ; point logique = 4 points (motif = couleur tournée d'un bit vers la droite) ; 7 points logiques = 2 colonnes, colonne paire.".into(),
+        tr!("Écran : double haute résolution page 1 ($2000–$3FFF des mémoires auxiliaire et principale), lignes entrelacées comme en haute résolution ; par colonne, octet auxiliaire (points 0–6) puis principal (points 7–13) ; point logique = 4 points (motif = couleur tournée d'un bit vers la droite) ; 7 points logiques = 2 colonnes, colonne paire."),
     );
     let mut first = None;
     for &sref in &ctx.sprites {
@@ -2524,7 +2618,7 @@ fn a2_dhgr_data(ctx: &ExportContext<'_>) -> Result<(ExportOutput, FirstSprite), 
             bytes.extend(apple2::encode_dhgr(f.frame, ctx.mode.transparency)?);
         }
         let name = format!("{}_{}.a2d", ctx.base, sanitize(&sprite.name));
-        out.manifest.push(format!(
+        out.manifest.push(tr!(
             "{name} : {}×{} points logiques, {cols} colonne(s), par ligne {cols} masques et données auxiliaires puis principaux, {per_frame} octets par frame",
             sprite.size.width, sprite.size.height
         ));
@@ -2552,11 +2646,11 @@ fn a2_dhgr_asm(ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatError> {
         },
     );
     out.manifest
-        .push("a2_dhgr.s : routine a2_dhgr_draw et table des lignes.".into());
+        .push(tr!("a2_dhgr.s : routine a2_dhgr_draw et table des lignes."));
     if let Some((name, cols, h)) = first {
         let frame_len = (4 * cols * h) as usize;
         if frame_len > crate::asm::A2_BIN_FRAME_MAX {
-            out.manifest.push(format!(
+            out.manifest.push(tr!(
                 "Pas de programme d'exemple : la première frame ({frame_len} octets) dépasse {} octets.",
                 crate::asm::A2_BIN_FRAME_MAX
             ));
@@ -2574,7 +2668,7 @@ fn a2_dhgr_asm(ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatError> {
             name: "exemple.s".into(),
             bytes: crate::asm::a2_dhgr_example(&example).into_bytes(),
         });
-        out.manifest.push(format!(
+        out.manifest.push(tr!(
             "exemple.s → exemple.bin (binaire brut pour $6000) : première frame en ligne {y}, colonne {col} ; fond noir."
         ));
     }
@@ -2589,17 +2683,19 @@ impl Exporter for A2Dhgr {
         "a2-dhgr"
     }
     fn name(&self) -> &'static str {
-        "Apple //e : sprite logiciel masqué en double haute résolution (16 couleurs)"
+        t("Apple //e : sprite logiciel masqué en double haute résolution (16 couleurs)")
     }
     fn status(&self) -> ExportStatus {
         ExportStatus::EmulatorVerified
     }
     fn description(&self) -> &'static str {
-        "Par frame et par ligne : n masques (bit à 1 = écran conservé, bit 7 toujours conservé) et n données de \
+        t(
+            "Par frame et par ligne : n masques (bit à 1 = écran conservé, bit 7 toujours conservé) et n données de \
          la mémoire auxiliaire, puis n masques et n données de la mémoire principale (n = 2 × largeur / 7 \
          colonnes). Point logique x = points de l'écran 4x à 4x + 3, bit k du motif (couleur tournée d'un bit \
          vers la droite) = point 4x + k ; point d dans la colonne d / 14, octet auxiliaire (points 0–6) puis \
-         principal (7–13). Page 1 en $2000 des deux mémoires, lignes entrelacées."
+         principal (7–13). Page 1 en $2000 des deux mémoires, lignes entrelacées.",
+        )
     }
     fn supports(&self, machine: &str, mode: &str) -> bool {
         machine == "apple2e" && mode == "sw-dhgr"
@@ -2617,16 +2713,18 @@ impl Exporter for A2Lores {
         "a2-lores"
     }
     fn name(&self) -> &'static str {
-        "Apple //e : sprite logiciel masqué en basse ou double basse résolution (16 couleurs)"
+        t("Apple //e : sprite logiciel masqué en basse ou double basse résolution (16 couleurs)")
     }
     fn status(&self) -> ExportStatus {
         ExportStatus::EmulatorVerified
     }
     fn description(&self) -> &'static str {
-        "Par frame et par rangée de texte (2 lignes de blocs) : LGR, les n octets de masque (quartet $F = bloc \
+        t(
+            "Par frame et par rangée de texte (2 lignes de blocs) : LGR, les n octets de masque (quartet $F = bloc \
          transparent) puis les n octets de données ; DLGR, n masques et n données de la mémoire auxiliaire (blocs \
          pairs, couleur tournée d'un bit vers la droite) puis n masques et n données de la mémoire principale. \
-         Quartet faible = bloc du haut. Page texte 1 en $0400, rangées entrelacées. Vérifié dans MAME 0.264 (apple2e, sprite-verify apple2)."
+         Quartet faible = bloc du haut. Page texte 1 en $0400, rangées entrelacées. Vérifié dans MAME 0.264 (apple2e, sprite-verify apple2).",
+        )
     }
     fn supports(&self, machine: &str, mode: &str) -> bool {
         machine == "apple2e" && matches!(mode, "sw-lgr" | "sw-dlgr")
@@ -2660,13 +2758,13 @@ fn gs_data(ctx: &ExportContext<'_>) -> Result<GsData, FormatError> {
     let scb = ctx.mode.line_palette().is_some() || fill || shr640;
     let mut out = ExportOutput::default();
     out.manifest.push(if shr640 {
-        "Écran : super haute résolution en $E1:2000, 160 octets par ligne, mode 640 : 4 points par octet (bits 7–6 = gauche), adresse = $E1:2000 + 160 × y + x / 4 ; NEWVIDEO ($C029) = $C1 à écrire avant l'image ; SCB ($E1:9D00 + ligne) = $80 (mode 640, palette 0) sur les lignes du sprite ; point de la colonne x : entrée = sous-palette de x mod 4 (8, 12, 0, 4 selon la documentation d'Apple ; MAME 0.264 emploie 0, 4, 8, 12) + valeur 2 bits ; le SCB vaut pour toute la ligne : le décor de ces lignes passe aussi en mode 640.".into()
+        tr!("Écran : super haute résolution en $E1:2000, 160 octets par ligne, mode 640 : 4 points par octet (bits 7–6 = gauche), adresse = $E1:2000 + 160 × y + x / 4 ; NEWVIDEO ($C029) = $C1 à écrire avant l'image ; SCB ($E1:9D00 + ligne) = $80 (mode 640, palette 0) sur les lignes du sprite ; point de la colonne x : entrée = sous-palette de x mod 4 (8, 12, 0, 4 selon la documentation d'Apple ; MAME 0.264 emploie 0, 4, 8, 12) + valeur 2 bits ; le SCB vaut pour toute la ligne : le décor de ces lignes passe aussi en mode 640.")
     } else if fill {
-        "Écran : super haute résolution en $E1:2000, 160 octets par ligne, adresse = $E1:2000 + 160 × y + x / 2 ; NEWVIDEO ($C029) = $C1 à écrire avant l'image ; mode remplissage : SCB ($E1:9D00 + ligne) = $20 (remplissage, palette 0) sur les lignes du sprite, un point d'index 0 affiche la couleur du point de gauche ; le SCB vaut pour toute la ligne : les points 0 du décor de ces lignes répètent aussi leur voisin.".into()
+        tr!("Écran : super haute résolution en $E1:2000, 160 octets par ligne, adresse = $E1:2000 + 160 × y + x / 2 ; NEWVIDEO ($C029) = $C1 à écrire avant l'image ; mode remplissage : SCB ($E1:9D00 + ligne) = $20 (remplissage, palette 0) sur les lignes du sprite, un point d'index 0 affiche la couleur du point de gauche ; le SCB vaut pour toute la ligne : les points 0 du décor de ces lignes répètent aussi leur voisin.")
     } else if scb {
-        "Écran : super haute résolution en $E1:2000, 160 octets par ligne, adresse = $E1:2000 + 160 × y + x / 2 ; NEWVIDEO ($C029) = $C1 à écrire avant l'image ; une palette par ligne : SCB ($E1:9D00 + ligne) = numéro de palette (mode 320, sans remplissage), 16 palettes en $E1:9E00 ; le SCB vaut pour toute la ligne : le décor des lignes du sprite prend sa palette.".into()
+        tr!("Écran : super haute résolution en $E1:2000, 160 octets par ligne, adresse = $E1:2000 + 160 × y + x / 2 ; NEWVIDEO ($C029) = $C1 à écrire avant l'image ; une palette par ligne : SCB ($E1:9D00 + ligne) = numéro de palette (mode 320, sans remplissage), 16 palettes en $E1:9E00 ; le SCB vaut pour toute la ligne : le décor des lignes du sprite prend sa palette.")
     } else {
-        "Écran : super haute résolution en $E1:2000, 160 octets par ligne, adresse = $E1:2000 + 160 × y + x / 2 ; NEWVIDEO ($C029) = $C1 à écrire avant l'image ; SCB ($E1:9D00) à 0 (palette 0, mode 320).".into()
+        tr!("Écran : super haute résolution en $E1:2000, 160 octets par ligne, adresse = $E1:2000 + 160 × y + x / 2 ; NEWVIDEO ($C029) = $C1 à écrire avant l'image ; SCB ($E1:9D00) à 0 (palette 0, mode 320).")
     });
     let mut first = None;
     for &sref in &ctx.sprites {
@@ -2690,12 +2788,12 @@ fn gs_data(ctx: &ExportContext<'_>) -> Result<GsData, FormatError> {
         let ext = if scb { "gsc" } else { "gss" };
         let name = format!("{}_{}.{ext}", ctx.base, sanitize(&sprite.name));
         out.manifest.push(if scb {
-            format!(
+            tr!(
                 "{name} : {}×{} points, {wb} octet(s) par ligne ; par ligne, octet de palette ($FF = ligne vide) puis (masque, données) par octet ; {per_frame} octets par frame",
                 sprite.size.width, sprite.size.height
             )
         } else {
-            format!(
+            tr!(
                 "{name} : {}×{} points, {wb} octet(s) par ligne, (masque, données) par octet, {per_frame} octets par frame",
                 sprite.size.width, sprite.size.height
             )
@@ -2725,11 +2823,11 @@ fn gs_data(ctx: &ExportContext<'_>) -> Result<GsData, FormatError> {
         },
     });
     out.manifest.push(if scb {
-        format!(
+        tr!(
             "Palettes (premier sprite) : {palette}, 16 palettes de 16 mots $0RGB petit-boutistes (512 octets) à copier en $E1:9E00."
         )
     } else {
-        format!(
+        tr!(
             "Palette (premier sprite) : {palette}, 16 mots $0RGB petit-boutistes à copier en $E1:9E00 (palette 0)."
         )
     });
@@ -2760,13 +2858,16 @@ impl Exporter for GsShr {
         }
     }
     fn name(&self) -> &'static str {
-        "Apple IIGS : sprite logiciel masqué en super haute résolution (320 ou 640 × 200), palette"
+        t(
+            "Apple IIGS : sprite logiciel masqué en super haute résolution (320 ou 640 × 200), palette",
+        )
     }
     fn status(&self) -> ExportStatus {
         ExportStatus::EmulatorVerified
     }
     fn description(&self) -> &'static str {
-        "Par frame : lignes consécutives ; pour chaque octet un masque puis les données ; écran = (écran AND \
+        t(
+            "Par frame : lignes consécutives ; pour chaque octet un masque puis les données ; écran = (écran AND \
          masque) OR données. Mode 320 : 2 points par octet, quartet fort = point de gauche, masque $F par point \
          transparent. \
          Écran en $E1:2000, 160 octets par ligne. Fichier .pal : 16 mots $0RGB petit-boutistes (octet bas \
@@ -2777,7 +2878,8 @@ impl Exporter for GsShr {
          transparent), valeur 2 bits = position de la couleur dans la sous-palette de la colonne (8, 12, 0, 4 selon \
          la documentation d'Apple ; MAME emploie 0, 4, 8, 12 : statut « validé par tests » pour ce mode). Vérifié dans \
          MAME 0.264 (apple2gs ROM 03 et apple2gsr1 ROM 01, sprite-verify apple2gs) ; en mode 640, octets et positions \
-         seulement (palette standard)."
+         seulement (palette standard).",
+        )
     }
     fn supports(&self, machine: &str, mode: &str) -> bool {
         machine == "apple2gs"
@@ -2807,13 +2909,14 @@ impl Exporter for GsAsm {
         }
     }
     fn name(&self) -> &'static str {
-        "Apple IIGS : routine 65816 d'affichage masqué (ca65) + programme d'exemple"
+        t("Apple IIGS : routine 65816 d'affichage masqué (ca65) + programme d'exemple")
     }
     fn status(&self) -> ExportStatus {
         ExportStatus::EmulatorVerified
     }
     fn description(&self) -> &'static str {
-        "gs_draw.s : routines gs_draw_masked (mode natif, X = adresse des données dans la banque de données, \
+        t(
+            "gs_draw.s : routines gs_draw_masked (mode natif, X = adresse des données dans la banque de données, \
          GS_ECRAN = adresse longue de l'octet en haut à gauche, GS_LARGEUR, GS_HAUTEUR en page directe $F0–$F8 ; \
          détruit A, X, Y) et gs_scr_addr (A = ligne, Y = colonne d'octet → GS_ECRAN), syntaxe ca65 (cc65). \
          Positionnement à l'octet près (2 points en mode 320, 4 en mode 640). exemple.s + exemple.cfg : ca65 exemple.s && ld65 -C \
@@ -2822,7 +2925,8 @@ impl Exporter for GsAsm {
          (sw-shr320-scb), remplissage (sw-shr320-fill, octet de ligne $20) et mode 640 (sw-shr640, octet de ligne \
          $80) : en plus gs_draw_scb (GS_SCB = SCB de la première ligne, voir gs_scb_addr ; écrit le \
          SCB de chaque ligne non vide) et les 16 palettes copiées. Vérifié dans MAME 0.264 (apple2gs, apple2gsr1) ; en \
-         mode 640, octets et positions seulement (MAME attribue les sous-palettes autrement qu'Apple)."
+         mode 640, octets et positions seulement (MAME attribue les sous-palettes autrement qu'Apple).",
+        )
     }
     fn supports(&self, machine: &str, mode: &str) -> bool {
         GsShr.supports(machine, mode)
@@ -2847,14 +2951,14 @@ impl Exporter for GsAsm {
             },
         );
         out.manifest.push(if data.scb {
-            "gs_draw.s : routines gs_draw_masked, gs_scr_addr, gs_draw_scb et gs_scb_addr.".into()
+            tr!("gs_draw.s : routines gs_draw_masked, gs_scr_addr, gs_draw_scb et gs_scb_addr.")
         } else {
-            "gs_draw.s : routines gs_draw_masked et gs_scr_addr.".into()
+            tr!("gs_draw.s : routines gs_draw_masked et gs_scr_addr.")
         });
         if let Some((name, wb, h)) = data.first {
             let frame_len = ((2 * wb + u32::from(data.scb)) * h) as usize;
             if frame_len > crate::asm::GS_BIN_FRAME_MAX {
-                out.manifest.push(format!(
+                out.manifest.push(tr!(
                     "Pas de programme d'exemple : la première frame ({frame_len} octets) dépasse {} octets.",
                     crate::asm::GS_BIN_FRAME_MAX
                 ));
@@ -2878,7 +2982,7 @@ impl Exporter for GsAsm {
                 name: "exemple.cfg".into(),
                 bytes: crate::asm::GS_LD65_CFG.as_bytes().to_vec(),
             });
-            out.manifest.push(format!(
+            out.manifest.push(tr!(
                 "exemple.s + exemple.cfg → exemple.bin (binaire brut pour $00:2000) : première frame en ligne {y}, octet {col} ; fond couleur 0."
             ));
         }
@@ -2903,7 +3007,7 @@ fn ql_data(ctx: &ExportContext<'_>) -> Result<QlData, FormatError> {
         .ok_or_else(|| FormatError::Unsupported(ctx.mode.id.into()))?;
     let mode8 = per == 4;
     let mut out = ExportOutput::default();
-    out.manifest.push(format!(
+    out.manifest.push(tr!(
         "Écran : 32 Ko en $20000, 128 octets par ligne ; adresse du mot = $20000 + 128 × y + 2 × (x / {per}) ; MC_STAT ($18063) = ${:02X} ({}).",
         if mode8 { 8 } else { 0 },
         if mode8 { "MODE 8" } else { "MODE 4" }
@@ -2925,7 +3029,7 @@ fn ql_data(ctx: &ExportContext<'_>) -> Result<QlData, FormatError> {
             )?);
         }
         let name = format!("{}_{}.qls", ctx.base, sanitize(&sprite.name));
-        out.manifest.push(format!(
+        out.manifest.push(tr!(
             "{name} : {}×{} points, {words} mot(s) par ligne, (masque, données) par mot, {per_frame} octets par frame",
             sprite.size.width, sprite.size.height
         ));
@@ -2953,17 +3057,19 @@ impl Exporter for QlLinear {
         "ql-linear"
     }
     fn name(&self) -> &'static str {
-        "Sinclair QL : sprite logiciel masqué en MODE 4 ou MODE 8"
+        t("Sinclair QL : sprite logiciel masqué en MODE 4 ou MODE 8")
     }
     fn status(&self) -> ExportStatus {
         ExportStatus::EmulatorVerified
     }
     fn description(&self) -> &'static str {
-        "Par frame : lignes consécutives ; pour chaque mot de 16 bits de l'écran (8 points en MODE 4, 4 en \
+        t(
+            "Par frame : lignes consécutives ; pour chaque mot de 16 bits de l'écran (8 points en MODE 4, 4 en \
          MODE 8), un mot de masque (bits à 1 = écran conservé) puis un mot de données, octet pair d'abord ; \
          écran = (écran AND masque) OR données. MODE 4 : point i = bit 7 − i, octet pair = vert, impair = \
          rouge. MODE 8 : point k = paire de bits (7 − 2k, 6 − 2k), octet pair = (vert, clignotement à 0), \
-         impair = (rouge, bleu), couleur = G×4 + R×2 + B. Écran de 32 Ko en $20000, 128 octets par ligne. Vérifié dans sQLux (ROM Minerva 1.98, sprite-verify ql)."
+         impair = (rouge, bleu), couleur = G×4 + R×2 + B. Écran de 32 Ko en $20000, 128 octets par ligne. Vérifié dans sQLux (ROM Minerva 1.98, sprite-verify ql).",
+        )
     }
     fn supports(&self, machine: &str, mode: &str) -> bool {
         machine == "sinclair-ql" && sprite_hardware::profiles::ql::pixels_per_word(mode).is_some()
@@ -2981,19 +3087,21 @@ impl Exporter for QlAsm {
         "ql-asm"
     }
     fn name(&self) -> &'static str {
-        "Sinclair QL : routine 68008 d'affichage masqué (vasm) + programme d'exemple"
+        t("Sinclair QL : routine 68008 d'affichage masqué (vasm) + programme d'exemple")
     }
     fn status(&self) -> ExportStatus {
         ExportStatus::EmulatorVerified
     }
     fn description(&self) -> &'static str {
-        "ql_draw.s : routines ql_draw_masked (A0 = données ql-linear d'une frame, A1 = adresse du mot en haut \
+        t(
+            "ql_draw.s : routines ql_draw_masked (A0 = données ql-linear d'une frame, A1 = adresse du mot en haut \
          à gauche, D2.W = largeur en mots, D3.W = hauteur ; registres préservés) et ql_scr_addr (D0.W = ligne, \
          D1.W = colonne de mot → A1 = $20000 + 128 D0 + 2 D1), syntaxe Motorola, vasmm68k_mot -m68008. \
          Positionnement au mot près. exemple.s : vasmm68k_mot -m68008 -Fbin -o exemple_bin exemple.s (code \
          relogeable), chargé depuis le BASIC par a=RESPR(n) : LBYTES mdv1_exemple_bin,a : CALL a ; passe en \
          superviseur (TRAP #0), masque les interruptions, écrit MC_STAT, remplit l'écran, affiche la première \
-         frame et boucle. Vérifié dans sQLux (ROM Minerva 1.98, sprite-verify ql)."
+         frame et boucle. Vérifié dans sQLux (ROM Minerva 1.98, sprite-verify ql).",
+        )
     }
     fn supports(&self, machine: &str, mode: &str) -> bool {
         QlLinear.supports(machine, mode)
@@ -3009,7 +3117,7 @@ impl Exporter for QlAsm {
             },
         );
         out.manifest
-            .push("ql_draw.s : routines ql_draw_masked et ql_scr_addr.".into());
+            .push(tr!("ql_draw.s : routines ql_draw_masked et ql_scr_addr."));
         if let Some((name, words, h)) = data.first {
             // Ligne 100, mot 20, ramenés dans l'écran pour un grand sprite
             // (au-delà de $27FFF se trouvent les variables système de QDOS).
@@ -3026,7 +3134,7 @@ impl Exporter for QlAsm {
                 name: "exemple.s".into(),
                 bytes: crate::asm::ql_example(&example).into_bytes(),
             });
-            out.manifest.push(format!(
+            out.manifest.push(tr!(
                 "exemple.s → exemple_bin (code relogeable) : première frame en ligne {y}, mot {col} ; fond noir ; depuis le BASIC : {} : a=RESPR({}) : LBYTES mdv1_exemple_bin,a : CALL a.",
                 if data.mode8 { "MODE 8" } else { "MODE 4" },
                 1024 + example.frame_len()
@@ -3066,12 +3174,12 @@ fn ep_data(ctx: &ExportContext<'_>) -> Result<EpData, FormatError> {
         .unwrap_or_default();
     let mut out = ExportOutput::default();
     out.manifest.push(if attr {
-        format!(
+        tr!(
             "RAM vidéo (adresses Nick) : motifs en &0000 (256 lignes de 40 octets, adresse = y × 40 + x / 8), attributs en &2800 dans le même ordre ; mode ATTRIBUTE, octet de mode &{:02X}, une entrée de LPT par ligne (LD1 = &2800 + 40 y, LD2 = 40 y).",
             layout.mode_byte()
         )
     } else {
-        format!(
+        tr!(
             "RAM vidéo (adresses Nick) : image de 256 lignes de {bpl} octets en &0000 ; adresse = y × {bpl} + x / {ppb} ; mode {}, octet de mode &{:02X}.",
             if layout.display == NickDisplay::LPixel { "LPIXEL" } else { "PIXEL" },
             layout.mode_byte()
@@ -3094,12 +3202,12 @@ fn ep_data(ctx: &ExportContext<'_>) -> Result<EpData, FormatError> {
         }
         let name = format!("{}_{}.eps", ctx.base, sanitize(&sprite.name));
         out.manifest.push(if attr {
-            format!(
+            tr!(
                 "{name} : {}×{} points, {wb} cellule(s) de 8 points par ligne, (masque, attribut, motif) par cellule, {per_frame} octets par frame",
                 sprite.size.width, sprite.size.height
             )
         } else {
-            format!(
+            tr!(
                 "{name} : {}×{} pixels, {wb} octet(s) par ligne, masqué (masque, donnée), {per_frame} octets par frame",
                 sprite.size.width, sprite.size.height
             )
@@ -3125,12 +3233,12 @@ fn ep_data(ctx: &ExportContext<'_>) -> Result<EpData, FormatError> {
         bytes: enterprise::lpt_palette(&codes).to_vec(),
     });
     out.manifest.push(if colour_mode == 3 {
-        format!("{palette} : 8 octets à 0 (en 256 couleurs, la LPT n'a pas de palette).")
+        tr!("{palette} : 8 octets à 0 (en 256 couleurs, la LPT n'a pas de palette).")
     } else {
-        format!(
+        tr!(
             "Palette (premier sprite) : {palette}, 8 octets de couleur Nick COL0–COL7 de l'entrée de LPT{}.",
             if colour_mode == 2 || attr {
-                format!(" ; FIXBIAS (port &80) = {fixbias} pour les couleurs 8 à 15")
+                tr!(" ; FIXBIAS (port &80) = {fixbias} pour les couleurs 8 à 15")
             } else {
                 String::new()
             }
@@ -3174,20 +3282,22 @@ impl Exporter for EpBasic {
         "ep-basic"
     }
     fn name(&self) -> &'static str {
-        "Enterprise : programme IS-BASIC (routine en DATA, USR)"
+        t("Enterprise : programme IS-BASIC (routine en DATA, USR)")
     }
     fn status(&self) -> ExportStatus {
         ExportStatus::EmulatorVerified
     }
     fn description(&self) -> &'static str {
-        "Programme IS-BASIC texte (.bas, majuscules, lignes 1 à 9999) à saisir : ALLOCATE et CODE \
+        t(
+            "Programme IS-BASIC texte (.bas, majuscules, lignes 1 à 9999) à saisir : ALLOCATE et CODE \
          B=HEX$(\"00\") pour la zone du code, chargeur des DATA (somme de contrôle par ligne) qui copie le \
          préambule eb (Z80) avec la routine de ep-asm, la table et les frames ep-linear, puis reloge les \
          adresses ; GRAPHICS HIRES (PIXEL) ou LORES (LPIXEL) 2, 4, 16 ou 256, SET PALETTE, SET BIAS en \
          16 couleurs ; Z=USR(B+6,101) relève la page (EXOS @@SIZE, @@ADDR) ; POKE B+9 sprite, B+10/B+11 \
          x en pixels (faible, fort), B+12 y, B+13 frame, B+14 tampon de fond (255 : aucun), puis \
          Z=USR(B,0) ; Z=USR(B+3,0) restaure le fond. Mode ATTRIBUTE non proposé. Vérifié dans MAME 0.264 \
-         (ep128, cartouche IS-BASIC 2.1) : sprite-verify ep-basic."
+         (ep128, cartouche IS-BASIC 2.1) : sprite-verify ep-basic.",
+        )
     }
     fn supports(&self, machine: &str, mode: &str) -> bool {
         ep_basic_mode(machine, mode).is_some()
@@ -3217,7 +3327,7 @@ fn ep_basic_export(ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatError>
             .map(|(_, f)| f)
             .collect();
         if frames.is_empty() {
-            return Err(FormatError::Unsupported(format!(
+            return Err(FormatError::Unsupported(tr!(
                 "sprite « {} » : aucune frame dans l'intervalle demandé",
                 sprite.name
             )));
@@ -3227,12 +3337,11 @@ fn ep_basic_export(ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatError>
             .map(|f| enterprise::encode_frame(f.frame, mode.pixels_per_byte, ctx.mode.transparency))
             .collect::<Result<Vec<_>, _>>()?;
         let too_big = |v: u32| {
-            u8::try_from(v).map_err(|_| {
-                FormatError::Unsupported(format!("sprite « {} » trop grand", sprite.name))
-            })
+            u8::try_from(v)
+                .map_err(|_| FormatError::Unsupported(tr!("sprite « {} » trop grand", sprite.name)))
         };
         let wb = sprite.size.width / mode.pixels_per_byte;
-        manifest.push(format!(
+        manifest.push(tr!(
             "sprite {n} : « {} », {}×{}, {wb} octet(s) par ligne, {} frame(s), {} octets par frame (masque, donnée)",
             sprite.name,
             sprite.size.width,
@@ -3251,7 +3360,7 @@ fn ep_basic_export(ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatError>
         .first()
         .map(|r| ctx.project.sprite(*r))
         .transpose()?
-        .ok_or_else(|| FormatError::Unsupported("aucun sprite".into()))?;
+        .ok_or_else(|| FormatError::Unsupported(tr!("aucun sprite")))?;
     let codes = ColorContext::for_sprite(ctx.mode, ctx.project, first).codes;
     let palette = enterprise::lpt_palette(&codes);
     let fixbias = (mode.colours() == 16).then(|| {
@@ -3263,7 +3372,7 @@ fn ep_basic_export(ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatError>
     let title = format!(
         "{} - {}",
         crate::basic::ascii_text(&ctx.project.name),
-        crate::basic::ascii_text(ctx.machine.name)
+        crate::basic::basic_ascii(t(ctx.machine.name))
     );
     let g = program(&Params {
         mode,
@@ -3288,13 +3397,13 @@ fn ep_basic_export(ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatError>
     })?;
     manifest.insert(
         0,
-        format!(
+        tr!(
             "{}.bas : IS-BASIC, {} ({} × {PAGE_LINES} pixels){}{} ; bloc de {} octets (ALLOCATE {}, {} mots relogés par le programme) ; Z=USR(B+6,101) relève la page, puis POKE B+9 sprite, B+10/B+11 x (faible, fort), B+12 y, B+13 frame, B+14 tampon (255 : aucun) et Z=USR(B,0) ; DATA en {} ({} caractères, {} en {}).",
             ctx.base,
             mode.statement(),
             mode.width(),
             if mode.colours() < 256 {
-                format!(", SET PALETTE {palette:?}")
+                tr!(", SET PALETTE {palette:?}")
             } else {
                 String::new()
             },
@@ -3306,27 +3415,26 @@ fn ep_basic_export(ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatError>
             g.text.len(),
             g.other_len,
             match g.data {
-                crate::basic::DataFormat::Hex => "décimal",
-                crate::basic::DataFormat::Decimal => "hexadécimal",
+                crate::basic::DataFormat::Hex => t("décimal"),
+                crate::basic::DataFormat::Decimal => t("hexadécimal"),
             }
         ),
     );
     if let Some((at, size)) = g.slots_at {
-        manifest.push(format!(
+        manifest.push(tr!(
             "fonds : {slots} tampon(s) de {size} octets en B+{at} ; POKE B+14,tampon avant Z=USR(B,0) sauve le fond puis affiche, POKE B+14,tampon : Z=USR(B+3,0) le restaure."
         ));
     }
     manifest.push(
-        "chargement : Enterprise avec la cartouche IS-BASIC 2.1 (vérifié sur Enterprise 128 ; Enterprise 64 non vérifié) ; taper le texte (attendre après chaque retour chariot si le texte est collé), puis RUN."
-            .into(),
+        tr!("chargement : Enterprise avec la cartouche IS-BASIC 2.1 (vérifié sur Enterprise 128 ; Enterprise 64 non vérifié) ; taper le texte (attendre après chaque retour chariot si le texte est collé), puis RUN."),
     );
     if let Some(l) = g.example_line {
-        manifest.push(format!(
+        manifest.push(tr!(
             "exemple à partir de la ligne {l} : premier sprite au centre, frames enchaînées{}.",
             if g.slots_at.is_some() {
-                " ; le tampon de fond 0 restaure ce que la frame précédente recouvrait"
+                t(" ; le tampon de fond 0 restaure ce que la frame précédente recouvrait")
             } else {
-                ", page rouverte par GRAPHICS"
+                t(", page rouverte par GRAPHICS")
             }
         ));
     }
@@ -3348,13 +3456,16 @@ impl Exporter for EpLinear {
         "ep-linear"
     }
     fn name(&self) -> &'static str {
-        "Enterprise : sprite logiciel masqué en modes PIXEL, LPIXEL et ATTRIBUTE (Nick), palette de LPT"
+        t(
+            "Enterprise : sprite logiciel masqué en modes PIXEL, LPIXEL et ATTRIBUTE (Nick), palette de LPT",
+        )
     }
     fn status(&self) -> ExportStatus {
         ExportStatus::EmulatorVerified
     }
     fn description(&self) -> &'static str {
-        "Par frame : lignes consécutives ; pour chaque octet codé comme la RAM vidéo du mode, un masque \
+        t(
+            "Par frame : lignes consécutives ; pour chaque octet codé comme la RAM vidéo du mode, un masque \
          (1 = pixel transparent) puis la donnée ; écran = (écran AND masque) OR donnée. 2 couleurs : bit 7 = \
          pixel de gauche ; 4 couleurs : pixel i = bit(3−i)×2 + bit(7−i) ; 16 couleurs : pixel 0 = \
          b7 + 2·b3 + 4·b5 + 8·b1, pixel 1 = b6 + 2·b2 + 4·b4 + 8·b0 ; 256 couleurs : octet de couleur Nick \
@@ -3364,7 +3475,8 @@ impl Exporter for EpLinear {
          << 4 | avant-plan, couleurs 0–15 ; fond = couleur du premier point) et motif (bit 7 = gauche, 1 = \
          avant-plan) ; motifs en &0000 et attributs en &2800 (40 octets par ligne). Fichier .pal : 8 octets \
          COL0–COL7 pour l'entrée de LPT ; en 16 couleurs et en ATTRIBUTE, FIXBIAS (port &80) indiqué dans le \
-         manifeste. Vérifié dans MAME 0.264 (ep128, sprite-verify enterprise)."
+         manifeste. Vérifié dans MAME 0.264 (ep128, sprite-verify enterprise).",
+        )
     }
     fn supports(&self, machine: &str, mode: &str) -> bool {
         machine == "enterprise" && sprite_hardware::profiles::enterprise::layout(mode).is_some()
@@ -3382,13 +3494,16 @@ impl Exporter for EpAsm {
         "ep-asm"
     }
     fn name(&self) -> &'static str {
-        "Enterprise : routines Z80 d'affichage masqué (sjasmplus) + programme d'exemple EXOS (type 5)"
+        t(
+            "Enterprise : routines Z80 d'affichage masqué (sjasmplus) + programme d'exemple EXOS (type 5)",
+        )
     }
     fn status(&self) -> ExportStatus {
         ExportStatus::EmulatorVerified
     }
     fn description(&self) -> &'static str {
-        "ep_draw.asm : routines ep_draw_masked (IX = données ep-linear d'une frame, B = hauteur, C = largeur en \
+        t(
+            "ep_draw.asm : routines ep_draw_masked (IX = données ep-linear d'une frame, B = hauteur, C = largeur en \
          octets, HL = adresse Z80, DE = 80 ; écran = (écran AND masque) OR donnée ; détruit AF, BC, HL, IX) et \
          ep_scr_addr (D = ligne, E = colonne d'octet → HL = &4000 + 80 D + E, segments vidéo &FC, &FD en pages \
          1 et 2 ; détruit AF), ep_scr_addr40 (lignes de 40 octets : LPIXEL, DE = 40) et, en ATTRIBUTE, \
@@ -3397,7 +3512,8 @@ impl Exporter for EpAsm {
          ATTRIBUTE). Fichiers .eps et .pal : ceux d'ep-linear. exemple.asm → exemple.com (application EXOS de \
          type 5, lancée en &0100, Enterprise 128) : interruptions coupées, LPT en &5000 (une entrée de 256 \
          lignes, ou 256 entrées d'une ligne en ATTRIBUTE), FIXBIAS, fond, première frame affichée ; ne rend \
-         pas la main à EXOS. Vérifié dans MAME 0.264 (ep128, sprite-verify enterprise)."
+         pas la main à EXOS. Vérifié dans MAME 0.264 (ep128, sprite-verify enterprise).",
+        )
     }
     fn supports(&self, machine: &str, mode: &str) -> bool {
         machine == "enterprise" && sprite_hardware::profiles::enterprise::layout(mode).is_some()
@@ -3424,15 +3540,14 @@ impl Exporter for EpAsm {
             },
         );
         out.manifest.push(if attr {
-            "ep_draw.asm : routines ep_draw_attr, ep_scr_addr40 (et ep_draw_masked, ep_scr_addr)."
-                .into()
+            tr!("ep_draw.asm : routines ep_draw_attr, ep_scr_addr40 (et ep_draw_masked, ep_scr_addr).")
         } else {
-            "ep_draw.asm : routines ep_draw_masked, ep_scr_addr et ep_scr_addr40.".into()
+            tr!("ep_draw.asm : routines ep_draw_masked, ep_scr_addr et ep_scr_addr40.")
         });
         if let Some((name, wb, h)) = data.first {
             let frame_len = ((if attr { 3 } else { 2 }) * wb * h) as usize;
             if frame_len > crate::asm::EP_COM_FRAME_MAX || wb > 255 || h > 255 {
-                out.manifest.push(format!(
+                out.manifest.push(tr!(
                     "Pas de programme d'exemple : la première frame ({frame_len} octets) ne tient pas dans la page 0 avec le programme (au plus {} octets, 255 lignes).",
                     crate::asm::EP_COM_FRAME_MAX
                 ));
@@ -3454,9 +3569,9 @@ impl Exporter for EpAsm {
                 bytes: program.into_bytes(),
             });
             out.manifest.push(
-                format!(
+                tr!(
                     "exemple.asm → exemple.com (EXOS type 5) : première frame en ligne 100, {} 20 ; fond à l'octet 0.",
-                    if attr { "cellule" } else { "octet" }
+                    if attr { t("cellule") } else { t("octet") }
                 ),
             );
         }
@@ -3481,7 +3596,7 @@ fn msx2_bitmap_data(ctx: &ExportContext<'_>) -> Result<Msx2BitmapData, FormatErr
     let (ppb, bpl, r0) = sprite_hardware::profiles::msx2::bitmap_layout(ctx.mode.id)
         .ok_or_else(|| FormatError::Unsupported(ctx.mode.id.into()))?;
     let mut out = ExportOutput::default();
-    out.manifest.push(format!(
+    out.manifest.push(tr!(
         "VRAM page 0 : {bpl} octets par ligne, {ppb} pixel(s) par octet ; adresse = y × {bpl} + x / {ppb} ; R#0 = &{r0:02X}."
     ));
     let mut first = None;
@@ -3499,7 +3614,7 @@ fn msx2_bitmap_data(ctx: &ExportContext<'_>) -> Result<Msx2BitmapData, FormatErr
             )?);
         }
         let name = format!("{}_{}.m2b", ctx.base, sanitize(&sprite.name));
-        out.manifest.push(format!(
+        out.manifest.push(tr!(
             "{name} : {}×{} pixels, {wb} octet(s) par ligne, masqué (masque, donnée), {per_frame} octets par frame",
             sprite.size.width, sprite.size.height
         ));
@@ -3526,7 +3641,7 @@ fn msx2_bitmap_data(ctx: &ExportContext<'_>) -> Result<Msx2BitmapData, FormatErr
             name: name.clone(),
             bytes: msx2_bitmap::encode_palette(&cc.codes),
         });
-        out.manifest.push(format!(
+        out.manifest.push(tr!(
             "Palette (premier sprite) : {name}, {n} entrée(s) de 2 octets (0RRR0BBB, 00000GGG) pour le port &9A après R#16 = 0."
         ));
         palette = Some((name, n));
@@ -3549,7 +3664,7 @@ fn msx2plus_yae_data(ctx: &ExportContext<'_>) -> Result<YaeData, FormatError> {
     }
     let mut out = ExportOutput::default();
     out.manifest.push(
-        "VRAM page 0 : 256 octets par ligne, un octet par pixel ; adresse = 256 × y + x ; R#0 = &0E (Graphic 7), R#25 = &18 (YJK + YAE). Octet : A = bit 3 ; A = 1 → palette, index = bits 7–4 ; A = 0 → YJK, Y = bits 7–4 (pair) ; bits 2–0 : chrominance du groupe (K bas, K haut, J bas, J haut). Position x multiple de 4.".into(),
+        tr!("VRAM page 0 : 256 octets par ligne, un octet par pixel ; adresse = 256 × y + x ; R#0 = &0E (Graphic 7), R#25 = &18 (YJK + YAE). Octet : A = bit 3 ; A = 1 → palette, index = bits 7–4 ; A = 0 → YJK, Y = bits 7–4 (pair) ; bits 2–0 : chrominance du groupe (K bas, K haut, J bas, J haut). Position x multiple de 4."),
     );
     let mut first = None;
     for &sref in &ctx.sprites {
@@ -3566,9 +3681,10 @@ fn msx2plus_yae_data(ctx: &ExportContext<'_>) -> Result<YaeData, FormatError> {
             )?);
         }
         let name = format!("{}_{}.yae", ctx.base, sanitize(&sprite.name));
-        out.manifest.push(format!(
+        out.manifest.push(tr!(
             "{name} : {}×{} pixels, masqué (masque, octet VRAM), {per_frame} octets par frame",
-            sprite.size.width, sprite.size.height
+            sprite.size.width,
+            sprite.size.height
         ));
         out.manifest
             .extend(frame_index_lines(&frames, |_| per_frame));
@@ -3593,7 +3709,7 @@ fn msx2plus_yae_data(ctx: &ExportContext<'_>) -> Result<YaeData, FormatError> {
             name: name.clone(),
             bytes: msx2_bitmap::encode_palette(&codes),
         });
-        out.manifest.push(format!(
+        out.manifest.push(tr!(
             "Palette (premier sprite) : {name}, {n} entrée(s) de 2 octets (0RRR0BBB, 00000GGG) pour le port &9A après R#16 = 0."
         ));
         palette = Some((name, n));
@@ -3609,19 +3725,21 @@ impl Exporter for Msx2PlusYae {
         "msx2plus-yae"
     }
     fn name(&self) -> &'static str {
-        "MSX2+ / turbo R SCREEN 10/11 : sprite YJK + palette masqué et palette"
+        t("MSX2+ / turbo R SCREEN 10/11 : sprite YJK + palette masqué et palette")
     }
     fn status(&self) -> ExportStatus {
         ExportStatus::EmulatorVerified
     }
     fn description(&self) -> &'static str {
-        "Par frame, ligne par ligne, pour chaque pixel : masque puis octet VRAM (format de msx2-bitmap en \
+        t(
+            "Par frame, ligne par ligne, pour chaque pixel : masque puis octet VRAM (format de msx2-bitmap en \
          SCREEN 8 ; VRAM = (VRAM AND masque) OR octet). Groupe de 4 pixels transparent : $FF/$00 ; groupe \
          contenant une couleur YJK : masque $00, octets complets (A = bit 3 = 0 : Y pair en bits 7–4 ; \
          pixels de palette : index en bits 7–4, A = 1 ; bits 2–0 : chrominance K bas, K haut, J bas, J haut) ; \
          groupe de pixels de palette : masque $07 (chrominance de l'écran conservée), octet index << 4 | $08. \
          Adresse VRAM = 256 × y + x, x multiple de 4 ; R#0 = $0E, R#25 = $18. Palette : 2 octets par entrée \
-         (0RRR0BBB, 00000GGG) pour le port &9A après R#16 = 0."
+         (0RRR0BBB, 00000GGG) pour le port &9A après R#16 = 0.",
+        )
     }
     fn supports(&self, machine: &str, mode: &str) -> bool {
         (machine == "msx2plus" || machine == TURBO_R) && mode == "sw-yae"
@@ -3639,17 +3757,19 @@ impl Exporter for Msx2PlusYaeAsm {
         "msx2plus-yae-asm"
     }
     fn name(&self) -> &'static str {
-        "MSX2+ / turbo R SCREEN 10/11 : routine Z80 masquée (sjasmplus) + cartouche d'exemple"
+        t("MSX2+ / turbo R SCREEN 10/11 : routine Z80 masquée (sjasmplus) + cartouche d'exemple")
     }
     fn status(&self) -> ExportStatus {
         ExportStatus::EmulatorVerified
     }
     fn description(&self) -> &'static str {
-        "msx2_bmp.asm : routine msx2_bmp_draw de msx2-bitmap-asm (IX = données msx2plus-yae d'une frame, \
+        t(
+            "msx2_bmp.asm : routine msx2_bmp_draw de msx2-bitmap-asm (IX = données msx2plus-yae d'une frame, \
          B = hauteur, C = largeur en pixels, HL = 256 × ligne + colonne (multiple de 4), DE = 256 ; lecture \
          de la ligne, (VRAM AND masque) OR octet, écriture ; détruit AF, BC, HL, IX) et msx2_vram_addr. \
          exemple.asm → exemple.rom (cartouche de 16 Ko en &4000, sjasmplus) : R#0 = $0E, R#25 = $18 \
-         (YJK + YAE), palette, fond, première frame affichée ; lancée en Z80 sur turbo R."
+         (YJK + YAE), palette, fond, première frame affichée ; lancée en Z80 sur turbo R.",
+        )
     }
     fn supports(&self, machine: &str, mode: &str) -> bool {
         Msx2PlusYae.supports(machine, mode)
@@ -3663,12 +3783,13 @@ impl Exporter for Msx2PlusYaeAsm {
                 bytes: crate::asm::MSX2_BMP_DRAW.as_bytes().to_vec(),
             },
         );
-        out.manifest
-            .push("msx2_bmp.asm : routines msx2_bmp_draw et msx2_vram_addr.".into());
+        out.manifest.push(tr!(
+            "msx2_bmp.asm : routines msx2_bmp_draw et msx2_vram_addr."
+        ));
         if let Some((name, w, h)) = first {
             let frame_len = (2 * w * h) as usize;
             if frame_len > crate::asm::MSX2_BMP_ROM_FRAME_MAX || w > 255 || h > 255 {
-                out.manifest.push(format!(
+                out.manifest.push(tr!(
                     "Pas de cartouche d'exemple : la première frame ({frame_len} octets, {w} × {h} pixels) ne tient pas dans une ROM de 16 Ko (au plus {} octets, 255 × 255 pixels).",
                     crate::asm::MSX2_BMP_ROM_FRAME_MAX
                 ));
@@ -3692,7 +3813,7 @@ impl Exporter for Msx2PlusYaeAsm {
                 bytes: program.into_bytes(),
             });
             out.manifest.push(
-                "exemple.asm → exemple.rom : première frame en ligne 40, colonne 16 ; fond = entrée 0 de la palette.".into(),
+                tr!("exemple.asm → exemple.rom : première frame en ligne 40, colonne 16 ; fond = entrée 0 de la palette."),
             );
         }
         Ok(out)
@@ -3707,20 +3828,22 @@ impl Exporter for Msx2Bitmap {
         "msx2-bitmap"
     }
     fn name(&self) -> &'static str {
-        "MSX2 : sprite logiciel masqué en mode bitmap (SCREEN 5 à 8) et palette"
+        t("MSX2 : sprite logiciel masqué en mode bitmap (SCREEN 5 à 8) et palette")
     }
     fn status(&self) -> ExportStatus {
         ExportStatus::EmulatorVerified
     }
     fn description(&self) -> &'static str {
-        "Par frame : lignes consécutives ; pour chaque octet codé comme la VRAM du mode, un masque \
+        t(
+            "Par frame : lignes consécutives ; pour chaque octet codé comme la VRAM du mode, un masque \
          (1 = pixel transparent) puis la donnée ; VRAM = (VRAM AND masque) OR donnée. SCREEN 5 et 7 : \
          2 pixels par octet, quartet fort = gauche ; SCREEN 6 : 4 pixels, bits 7–6 = gauche ; \
          SCREEN 8 : 1 octet GGGRRRBB par pixel. Adresse VRAM (page 0) = y × octets par ligne + \
          x / pixels par octet (128 octets par ligne en SCREEN 5 et 6, 256 en 7 et 8). Palette \
          (SCREEN 5 à 7) : 2 octets par entrée (0RRR0BBB, 00000GGG) pour le port &9A après R#16 = 0. \
          MSX2, MSX2+ et turbo R (YJK coupé). Vérifié dans openMSX 19.1 : C-BIOS MSX2 (sprite-verify msx2-sw), \
-         C-BIOS MSX2+ et Panasonic FS-A1GT (sprite-verify msx2plus, turbor)."
+         C-BIOS MSX2+ et Panasonic FS-A1GT (sprite-verify msx2plus, turbor).",
+        )
     }
     fn supports(&self, machine: &str, mode: &str) -> bool {
         is_msx2_family(machine) && sprite_hardware::profiles::msx2::bitmap_layout(mode).is_some()
@@ -3738,20 +3861,22 @@ impl Exporter for Msx2BitmapAsm {
         "msx2-bitmap-asm"
     }
     fn name(&self) -> &'static str {
-        "MSX2 : routine Z80 d'affichage masqué en mode bitmap (sjasmplus) + cartouche d'exemple"
+        t("MSX2 : routine Z80 d'affichage masqué en mode bitmap (sjasmplus) + cartouche d'exemple")
     }
     fn status(&self) -> ExportStatus {
         ExportStatus::EmulatorVerified
     }
     fn description(&self) -> &'static str {
-        "msx2_bmp.asm : routines msx2_bmp_draw (IX = données msx2-bitmap d'une frame, B = hauteur, \
+        t(
+            "msx2_bmp.asm : routines msx2_bmp_draw (IX = données msx2-bitmap d'une frame, B = hauteur, \
          C = largeur en octets, HL = adresse VRAM du coin supérieur gauche, DE = octets par ligne ; \
          chaque ligne est lue dans le tampon msx2_bmp_buffer puis réécrite (VRAM AND masque) OR donnée ; \
          détruit AF, BC, HL, IX) et msx2_vram_addr (HL = adresse, A = &00 lecture / &40 écriture ; \
          détruit AF). Interruptions masquées. Positionnement à l'octet près. Fichiers .m2b et .pal : \
          ceux de msx2-bitmap. exemple.asm → exemple.rom (cartouche de 16 Ko en &4000, sjasmplus) : \
          mode, palette, fond, première frame affichée (R#25 non écrit : YJK coupé au démarrage). Vérifié \
-         dans openMSX 19.1 sur C-BIOS MSX2, C-BIOS MSX2+ et Panasonic FS-A1GT."
+         dans openMSX 19.1 sur C-BIOS MSX2, C-BIOS MSX2+ et Panasonic FS-A1GT.",
+        )
     }
     fn supports(&self, machine: &str, mode: &str) -> bool {
         is_msx2_family(machine) && sprite_hardware::profiles::msx2::bitmap_layout(mode).is_some()
@@ -3768,12 +3893,13 @@ impl Exporter for Msx2BitmapAsm {
                 bytes: crate::asm::MSX2_BMP_DRAW.as_bytes().to_vec(),
             },
         );
-        out.manifest
-            .push("msx2_bmp.asm : routines msx2_bmp_draw et msx2_vram_addr.".into());
+        out.manifest.push(tr!(
+            "msx2_bmp.asm : routines msx2_bmp_draw et msx2_vram_addr."
+        ));
         if let Some((name, wb, h)) = data.first {
             let frame_len = (2 * wb * h) as usize;
             if frame_len > crate::asm::MSX2_BMP_ROM_FRAME_MAX || wb > 255 || h > 255 {
-                out.manifest.push(format!(
+                out.manifest.push(tr!(
                     "Pas de cartouche d'exemple : la première frame ({frame_len} octets, {wb} octets × {h} lignes) ne tient pas dans une ROM de 16 Ko (au plus {} octets, 255 octets × 255 lignes).",
                     crate::asm::MSX2_BMP_ROM_FRAME_MAX
                 ));
@@ -3796,7 +3922,7 @@ impl Exporter for Msx2BitmapAsm {
                 bytes: program.into_bytes(),
             });
             out.manifest.push(
-                "exemple.asm → exemple.rom : première frame en ligne 40, octet 8 ; fond à l'octet 0.".into(),
+                tr!("exemple.asm → exemple.rom : première frame en ligne 40, octet 8 ; fond à l'octet 0."),
             );
         }
         Ok(out)
@@ -3812,20 +3938,22 @@ impl Exporter for MsxRom {
     }
     fn name(&self) -> &'static str {
         if self.0 {
-            "MSX2 : cartouche d'exemple (.rom, sjasmplus) affichant les sprites en mode 2"
+            t("MSX2 : cartouche d'exemple (.rom, sjasmplus) affichant les sprites en mode 2")
         } else {
-            "MSX1 : cartouche d'exemple (.rom, sjasmplus) affichant les sprites"
+            t("MSX1 : cartouche d'exemple (.rom, sjasmplus) affichant les sprites")
         }
     }
     fn status(&self) -> ExportStatus {
         ExportStatus::EmulatorVerified
     }
     fn description(&self) -> &'static str {
-        "exemple.asm (sjasmplus → exemple.rom, cartouche 16 Ko en &4000, en-tête « AB ») : programme le VDP \
+        t(
+            "exemple.asm (sjasmplus → exemple.rom, cartouche 16 Ko en &4000, en-tête « AB ») : programme le VDP \
          directement (MSX1 : Graphic 1 ; MSX2 : Graphic 4 / SCREEN 5, palette V9938), copie motifs, \
          couleurs (MSX2) et attributs, et affiche chaque frame (4 par ligne en MSX1, 8 en MSX2, 32 au plus). \
          Données identiques aux exports msx1-patterns / msx2-sprites. Cartouche MSX2 aussi valable sur MSX2+ et \
-         turbo R (lancée en Z80). Vérifié dans msxec (MSX, MSX2) et openMSX 19.1 (C-BIOS, Panasonic FS-A1GT)."
+         turbo R (lancée en Z80). Vérifié dans msxec (MSX, MSX2) et openMSX 19.1 (C-BIOS, Panasonic FS-A1GT).",
+        )
     }
     fn supports(&self, machine: &str, mode: &str) -> bool {
         if self.0 {
@@ -3869,7 +3997,7 @@ impl Exporter for MsxRom {
             let cc = frames
                 .first()
                 .map(|f| ColorContext::for_sprite(ctx.mode, ctx.project, f.sprite))
-                .ok_or_else(|| FormatError::Unsupported("aucun sprite".into()))?;
+                .ok_or_else(|| FormatError::Unsupported(tr!("aucun sprite")))?;
             files.push(OutputFile {
                 name: cn.clone(),
                 bytes: col,
@@ -3889,7 +4017,7 @@ impl Exporter for MsxRom {
         let shown = frames.len().min(32);
         Ok(ExportOutput {
             files,
-            manifest: vec![format!(
+            manifest: vec![tr!(
                 "exemple.asm : {shown} frame(s) affichée(s) ({per_line} par ligne)."
             )],
             records: Vec::new(),
@@ -3910,13 +4038,14 @@ impl Exporter for AmigaAgaSprites {
         "amiga-aga-sprite"
     }
     fn name(&self) -> &'static str {
-        "Amiga AGA : structures de sprites 16/32/64 pixels et palette 24 bits"
+        t("Amiga AGA : structures de sprites 16/32/64 pixels et palette 24 bits")
     }
     fn status(&self) -> ExportStatus {
         ExportStatus::EmulatorVerified
     }
     fn description(&self) -> &'static str {
-        "Une structure par frame (paire pair puis impair en mode attaché), à placer en mémoire Chip alignée \
+        t(
+            "Une structure par frame (paire pair puis impair en mode attaché), à placer en mémoire Chip alignée \
          sur l'unité de lecture u = largeur/8 octets (2, 4 ou 8) : ligne de contrôle de 2 unités (SPRxPOS au \
          début de la 1re, SPRxCTL au début de la 2e, autres mots à 0 ; HSTART sur 11 bits en unités de \
          35 ns, VSTART/VSTOP sur 10 bits : bits SV9/EV9/SH1/SH0 de SPRxCTL), puis par ligne une unité \
@@ -3924,14 +4053,15 @@ impl Exporter for AmigaAgaSprites {
          11 (64). Fichier .pal : pour chaque entrée, mot des bits forts (BPLCON3.LOCT = 0) puis mot des \
          bits faibles (LOCT = 1). Registres : ESPRM/OSPRM × 16 + paire × 4 + index (17–19 avec BPLCON4 = \
          $0011) ; attaché : OSPRM × 16 + index. Vérifié dans FS-UAE 3.0.3 (A1200 : 16, 32, 64 pixels, attaché \
-         64, BPLCON4 $0011/$0022/$0033, couleurs 24 bits)."
+         64, BPLCON4 $0011/$0022/$0033, couleurs 24 bits).",
+        )
     }
     fn supports(&self, machine: &str, mode: &str) -> bool {
         machine == "amiga-aga" && sprite_hardware::profiles::amiga::aga::layout(mode).is_some()
     }
     fn export(&self, ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatError> {
         let (width, attached) = sprite_hardware::profiles::amiga::aga::layout(ctx.mode.id)
-            .ok_or_else(|| FormatError::Unsupported("mode AGA inconnu".into()))?;
+            .ok_or_else(|| FormatError::Unsupported(tr!("mode AGA inconnu")))?;
         let frames = scoped_frames(ctx.project, &ctx.sprites);
         let mut bytes = Vec::new();
         let mut sizes = Vec::new();
@@ -3949,18 +4079,18 @@ impl Exporter for AmigaAgaSprites {
             }
         }
         let fmode = sprite_hardware::profiles::amiga::aga::fmode_sprite_bits(width);
-        let mut manifest = vec![format!(
+        let mut manifest = vec![tr!(
             "Largeur {width} pixels : FMODE bits 3–2 = ${fmode:04X} ; unité de lecture {} octets (alignement requis) ; position par défaut HSTART35 = ${:03X}, VSTART = ${:02X}.",
             width / 8,
             amiga::AGA_DEFAULT_HSTART35,
             amiga::DEFAULT_VSTART
         )];
         if attached {
-            manifest.push("Sprites attachés : structure du sprite pair (bits 0–1) suivie de celle du sprite impair (bits 2–3, ATTACH).".into());
+            manifest.push(tr!("Sprites attachés : structure du sprite pair (bits 0–1) suivie de celle du sprite impair (bits 2–3, ATTACH)."));
         }
         let mut offset = 0;
         for (i, (f, n)) in frames.iter().zip(&sizes).enumerate() {
-            manifest.push(format!(
+            manifest.push(tr!(
                 "  frame #{i:<3} {:<32} décalage {offset:>6} (0x{offset:04X}), {n} octets",
                 f.label()
             ));
@@ -3982,7 +4112,7 @@ impl Exporter for AmigaAgaSprites {
                 name: format!("{}.pal", ctx.base),
                 bytes: amiga::encode_palette_aga(&codes),
             });
-            manifest.push(format!(
+            manifest.push(tr!(
                 "Palette (premier sprite) : .pal, {} entrées × 2 mots (forts, faibles) ; entrée i → registre {} + i avec BPLCON4 = $0011.",
                 codes.len(),
                 16
@@ -4004,17 +4134,19 @@ impl Exporter for OricHires {
         "oric-hires"
     }
     fn name(&self) -> &'static str {
-        "Oric-1/Atmos : sprite HIRES masqué (cellules de 6 pixels)"
+        t("Oric-1/Atmos : sprite HIRES masqué (cellules de 6 pixels)")
     }
     fn status(&self) -> ExportStatus {
         ExportStatus::EmulatorVerified
     }
     fn description(&self) -> &'static str {
-        "Par frame, ligne par ligne : les w octets de masque puis les w octets de données (w = largeur / 6). \
+        t(
+            "Par frame, ligne par ligne : les w octets de masque puis les w octets de données (w = largeur / 6). \
          Donnée : $40 (bit 6 à 1, jamais un attribut) + pixels, bit 5 = pixel de gauche, 1 = encre, \
          0 = papier ; masque : bit 7 et bits des pixels transparents à 1. Affichage : écran = (écran AND \
          masque) OR donnée, sur des cellules de données (pas sur un attribut série). Les couleurs sont celles \
-         des attributs de la ligne à cet endroit (encre 7 et papier 0 par défaut). Vérifié dans Oricutron (Atmos)."
+         des attributs de la ligne à cet endroit (encre 7 et papier 0 par défaut). Vérifié dans Oricutron (Atmos).",
+        )
     }
     fn supports(&self, machine: &str, mode: &str) -> bool {
         machine == "oric" && mode == "sw-hires"
@@ -4033,9 +4165,11 @@ impl Exporter for OricHires {
                 bytes.extend(oric::encode_frame(f.frame, ctx.mode.transparency)?);
             }
             let name = format!("{}_{}.ohr", ctx.base, sanitize(&sprite.name));
-            manifest.push(format!(
+            manifest.push(tr!(
                 "{name} : « {} » {}×{}, {cells} cellule(s) par ligne, {len} octets par frame",
-                sprite.name, sprite.size.width, sprite.size.height
+                sprite.name,
+                sprite.size.width,
+                sprite.size.height
             ));
             records.push((name.clone(), offsets(frames.iter().map(|_| len))));
             files.push(OutputFile { name, bytes });
@@ -4056,18 +4190,20 @@ impl Exporter for OricAsm {
         "oric-asm"
     }
     fn name(&self) -> &'static str {
-        "Oric-1/Atmos : routine 6502 d'affichage masqué (vasm) + cassette .tap d'exemple"
+        t("Oric-1/Atmos : routine 6502 d'affichage masqué (vasm) + cassette .tap d'exemple")
     }
     fn status(&self) -> ExportStatus {
         ExportStatus::EmulatorVerified
     }
     fn description(&self) -> &'static str {
-        "oric_draw.s : routine oric_draw_masked (6502, vasm6502_oldstyle) : page zéro $F0/$F1 = données \
+        t(
+            "oric_draw.s : routine oric_draw_masked (6502, vasm6502_oldstyle) : page zéro $F0/$F1 = données \
          oric-hires d'une frame, $F2/$F3 = adresse écran ($A000 + 40 × ligne + cellule), $F4 = largeur en \
          cellules, $F5 = hauteur ; détruit A, Y, $F0–$F9. exemple.s : vasm6502_oldstyle -Fbin -o \
          exemple.tap exemple.s produit une cassette complète (code en $0500, démarrage automatique) qui \
          passe en HIRES ($1E en $BFDF), place un attribut d'encre en début de ligne et affiche la première \
-         frame. Vérifié dans Oricutron (Atmos, ROM 1.1b)."
+         frame. Vérifié dans Oricutron (Atmos, ROM 1.1b).",
+        )
     }
     fn supports(&self, machine: &str, mode: &str) -> bool {
         OricHires.supports(machine, mode)
@@ -4076,7 +4212,7 @@ impl Exporter for OricAsm {
         let f = scoped_frames(ctx.project, &ctx.sprites)
             .into_iter()
             .next()
-            .ok_or_else(|| FormatError::Unsupported("aucun sprite".into()))?;
+            .ok_or_else(|| FormatError::Unsupported(tr!("aucun sprite")))?;
         let data = oric::encode_frame(f.frame, ctx.mode.transparency)?;
         let dn = format!("{}.ohr", ctx.base);
         let size = f.frame.size();
@@ -4104,9 +4240,10 @@ impl Exporter for OricAsm {
                     bytes: program.into_bytes(),
                 },
             ],
-            manifest: vec![format!(
+            manifest: vec![tr!(
                 "exemple.s : « {} », frame {}, ligne 60, cellule 10 ; encre jaune (attribut 3 en cellule 0), papier noir.",
-                f.sprite.name, f.frame_index
+                f.sprite.name,
+                f.frame_index
             )],
             records: Vec::new(),
         })
@@ -4121,16 +4258,18 @@ impl Exporter for VgaLinear {
         "vga-linear"
     }
     fn name(&self) -> &'static str {
-        "PC VGA mode 13h : sprite masqué (masque + couleur par pixel), palette DAC"
+        t("PC VGA mode 13h : sprite masqué (masque + couleur par pixel), palette DAC")
     }
     fn status(&self) -> ExportStatus {
         ExportStatus::EmulatorVerified
     }
     fn description(&self) -> &'static str {
-        "Par frame, lignes de haut en bas : pour chaque pixel, masque ($FF transparent, $00 opaque) puis \
+        t(
+            "Par frame, lignes de haut en bas : pour chaque pixel, masque ($FF transparent, $00 opaque) puis \
          couleur ; affichage : écran = (écran AND masque) OR couleur, écran linéaire en A000:0000 (320 octets \
          par ligne). Fichier .pal : 768 octets (R, V, B sur 6 bits) à envoyer sur le port 3C9h après 0 sur \
-         3C8h. Vérifié dans DOSBox 0.74-3 (svga_s3)."
+         3C8h. Vérifié dans DOSBox 0.74-3 (svga_s3).",
+        )
     }
     fn supports(&self, machine: &str, mode: &str) -> bool {
         machine == "pc-vga" && mode == "sw-mode13h"
@@ -4148,9 +4287,11 @@ impl Exporter for VgaLinear {
                 bytes.extend(vga::encode_frame(f.frame, ctx.mode.transparency)?);
             }
             let name = format!("{}_{}.vgs", ctx.base, sanitize(&sprite.name));
-            manifest.push(format!(
+            manifest.push(tr!(
                 "{name} : « {} » {}×{}, {len} octets par frame",
-                sprite.name, sprite.size.width, sprite.size.height
+                sprite.name,
+                sprite.size.width,
+                sprite.size.height
             ));
             records.push((name.clone(), offsets(frames.iter().map(|_| len))));
             files.push(OutputFile { name, bytes });
@@ -4165,7 +4306,9 @@ impl Exporter for VgaLinear {
                 name: format!("{}.pal", ctx.base),
                 bytes: vga::encode_palette(&cc.codes),
             });
-            manifest.push("Palette (premier sprite) : .pal, 768 octets (DAC 6 bits).".into());
+            manifest.push(tr!(
+                "Palette (premier sprite) : .pal, 768 octets (DAC 6 bits)."
+            ));
         }
         Ok(ExportOutput {
             files,
@@ -4183,16 +4326,18 @@ impl Exporter for VgaAsm {
         "vga-asm"
     }
     fn name(&self) -> &'static str {
-        "PC VGA : routine x86 d'affichage masqué (vasm, AT&T) + exemple .COM"
+        t("PC VGA : routine x86 d'affichage masqué (vasm, AT&T) + exemple .COM")
     }
     fn status(&self) -> ExportStatus {
         ExportStatus::EmulatorVerified
     }
     fn description(&self) -> &'static str {
-        "vga_draw.s : routine vga_draw_masked (8086 mode réel, vasm vasmx86_std, syntaxe AT&T) : DS:SI = \
+        t(
+            "vga_draw.s : routine vga_draw_masked (8086 mode réel, vasm vasmx86_std, syntaxe AT&T) : DS:SI = \
          données vga-linear d'une frame, ES:DI = A000h:(320 × y + x), CX = largeur, DX = hauteur ; détruit \
          AX, CX, DX, SI, DI, BP. exemple.s : vasmx86_std -Fbin -o exemple.com exemple.s (DOS) : mode 13h, \
-         palette, fond, première frame, attente d'une touche, retour au mode texte. Vérifié dans DOSBox 0.74-3."
+         palette, fond, première frame, attente d'une touche, retour au mode texte. Vérifié dans DOSBox 0.74-3.",
+        )
     }
     fn supports(&self, machine: &str, mode: &str) -> bool {
         VgaLinear.supports(machine, mode)
@@ -4201,7 +4346,7 @@ impl Exporter for VgaAsm {
         let f = scoped_frames(ctx.project, &ctx.sprites)
             .into_iter()
             .next()
-            .ok_or_else(|| FormatError::Unsupported("aucun sprite".into()))?;
+            .ok_or_else(|| FormatError::Unsupported(tr!("aucun sprite")))?;
         let data = vga::encode_frame(f.frame, ctx.mode.transparency)?;
         let cc = ColorContext::for_sprite(ctx.mode, ctx.project, f.sprite);
         let (dn, pn) = (format!("{}.vgs", ctx.base), format!("{}.pal", ctx.base));
@@ -4234,9 +4379,10 @@ impl Exporter for VgaAsm {
                     bytes: program.into_bytes(),
                 },
             ],
-            manifest: vec![format!(
+            manifest: vec![tr!(
                 "exemple.s : « {} », frame {}, en (100, 60) sur fond de couleur 0 ; une touche rend la main.",
-                f.sprite.name, f.frame_index
+                f.sprite.name,
+                f.frame_index
             )],
             records: Vec::new(),
         })
@@ -4279,7 +4425,7 @@ impl Exporter for ThomsonLinear {
         "thomson-linear"
     }
     fn name(&self) -> &'static str {
-        "Thomson MO5/TO7/TO8/TO9 : sprite masqué (forme + couleur), palette TO8"
+        t("Thomson MO5/TO7/TO8/TO9 : sprite masqué (forme + couleur), palette TO8")
     }
     fn status(&self) -> ExportStatus {
         ExportStatus::EmulatorVerified
@@ -4294,21 +4440,23 @@ impl Exporter for ThomsonLinear {
         }
     }
     fn description(&self) -> &'static str {
-        "Par frame, ligne par ligne. Attributs 8×1 : par octet d'écran, masque (1 = transparent), forme, \
+        t(
+            "Par frame, ligne par ligne. Attributs 8×1 : par octet d'écran, masque (1 = transparent), forme, \
          couleur, conserver ; banque forme : écran = (écran AND masque) OR forme ; banque couleur, si \
          masque ≠ $FF : écran = (écran AND conserver) OR couleur (octet couleur MO5 : forme << 4 | fond ; \
          TO7/70 et TO8 : /P fond, /P forme, BVR forme, BVR fond). Bitmap 4 (TO8 $21) : masque, forme, \
          couleur. Bitmap 16 (TO8 $7B) : par groupe de 4 pixels, masque forme, forme, masque couleur, \
          couleur. Fichier .pal (TO8) : 2 octets par registre ((V << 4) | R, puis B) à écrire dans $E7DA \
          après $E7DB = 0. Bit 7 = pixel de gauche ; 40 octets par ligne. Vérifié dans dcmoto 2026.01.14 \
-         (MO5, TO7/70, TO8 en attributs, bitmap 4 et bitmap 16) ; TO7 8 couleurs par vecteurs."
+         (MO5, TO7/70, TO8 en attributs, bitmap 4 et bitmap 16) ; TO7 8 couleurs par vecteurs.",
+        )
     }
     fn supports(&self, machine: &str, mode: &str) -> bool {
         thomson_setup(machine, mode).is_some()
     }
     fn export(&self, ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatError> {
         let (format, _, to8) = thomson_setup(ctx.machine.id, ctx.mode.id)
-            .ok_or_else(|| FormatError::Unsupported("mode Thomson inconnu".into()))?;
+            .ok_or_else(|| FormatError::Unsupported(tr!("mode Thomson inconnu")))?;
         let mut files = Vec::new();
         let mut manifest = Vec::new();
         let mut records = Vec::new();
@@ -4326,7 +4474,7 @@ impl Exporter for ThomsonLinear {
                 )?);
             }
             let name = format!("{}_{}.thm", ctx.base, sanitize(&sprite.name));
-            manifest.push(format!(
+            manifest.push(tr!(
                 "{name} : « {} » {}×{}, {units} unité(s) de {} pixels par ligne, {} octets par unité, {len} octets par frame",
                 sprite.name,
                 sprite.size.width,
@@ -4348,7 +4496,7 @@ impl Exporter for ThomsonLinear {
                 name: format!("{}.pal", ctx.base),
                 bytes: ef9369_palette(&cc.codes),
             });
-            manifest.push(format!(
+            manifest.push(tr!(
                 "Palette TO8 (premier sprite) : .pal, {} registres ; mode vidéo $E7DC = ${mode_reg:02X}.",
                 cc.codes.len()
             ));
@@ -4369,7 +4517,7 @@ impl Exporter for ThomsonAsm {
         "thomson-asm"
     }
     fn name(&self) -> &'static str {
-        "Thomson MO5/TO7/TO8/TO9 : routine 6809 d'affichage masqué (vasm) + cartouche d'exemple"
+        t("Thomson MO5/TO7/TO8/TO9 : routine 6809 d'affichage masqué (vasm) + cartouche d'exemple")
     }
     fn status(&self) -> ExportStatus {
         ExportStatus::EmulatorVerified
@@ -4384,24 +4532,26 @@ impl Exporter for ThomsonAsm {
         }
     }
     fn description(&self) -> &'static str {
-        "th_draw.s : routine 6809 (vasm6809_oldstyle) en deux passes, banque forme puis banque couleur : \
+        t(
+            "th_draw.s : routine 6809 (vasm6809_oldstyle) en deux passes, banque forme puis banque couleur : \
          X = données thomson-linear d'une frame, Y = adresse écran (base + 40 × ligne + colonne ; base \
          $0000 sur MO5, $4000 sur TO), A = largeur en unités (octets, ou groupes de 4 pixels en bitmap \
          16), B = hauteur ; registres préservés. exemple.s (vasm6809_oldstyle -Fbin -o exemple.rom \
          exemple.s) : cartouche MEMO5 (MO5, $B000) ou MEMO7 (TO, $0000, démarrage automatique $A5A5, \
          octet de contrôle calculé), palette et mode TO8, fond, affichage de la première frame. Vérifié \
-         dans dcmoto 2026.01.14 (sauf TO7 8 couleurs)."
+         dans dcmoto 2026.01.14 (sauf TO7 8 couleurs).",
+        )
     }
     fn supports(&self, machine: &str, mode: &str) -> bool {
         thomson_setup(machine, mode).is_some()
     }
     fn export(&self, ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatError> {
         let (format, target, to8) = thomson_setup(ctx.machine.id, ctx.mode.id)
-            .ok_or_else(|| FormatError::Unsupported("mode Thomson inconnu".into()))?;
+            .ok_or_else(|| FormatError::Unsupported(tr!("mode Thomson inconnu")))?;
         let f = scoped_frames(ctx.project, &ctx.sprites)
             .into_iter()
             .next()
-            .ok_or_else(|| FormatError::Unsupported("aucun sprite".into()))?;
+            .ok_or_else(|| FormatError::Unsupported(tr!("aucun sprite")))?;
         let data = thomson::encode_frame(f.frame, format, ctx.mode.transparency)?;
         let (dn, pn) = (format!("{}.thm", ctx.base), format!("{}.pal", ctx.base));
         let cc = ColorContext::for_sprite(ctx.mode, ctx.project, f.sprite);
@@ -4440,9 +4590,10 @@ impl Exporter for ThomsonAsm {
         }
         Ok(ExportOutput {
             files,
-            manifest: vec![format!(
+            manifest: vec![tr!(
                 "exemple.s : « {} », frame {}, ligne 40, colonne 4 (unités), sur fond de couleur 0.",
-                f.sprite.name, f.frame_index
+                f.sprite.name,
+                f.frame_index
             )],
             records: Vec::new(),
         })
@@ -4467,24 +4618,26 @@ impl Exporter for ArcSprites {
         "archimedes-sprite"
     }
     fn name(&self) -> &'static str {
-        "Acorn Archimedes : sprite masqué (modes 9, 12, 13) et palette VDU 19"
+        t("Acorn Archimedes : sprite masqué (modes 9, 12, 13) et palette VDU 19")
     }
     fn status(&self) -> ExportStatus {
         ExportStatus::EmulatorVerified
     }
     fn description(&self) -> &'static str {
-        "Par frame, lignes de haut en bas : pour chaque octet d'écran, masque puis donnée ; modes 9 et 12 : \
+        t(
+            "Par frame, lignes de haut en bas : pour chaque octet d'écran, masque puis donnée ; modes 9 et 12 : \
          2 pixels par octet, quartet faible = pixel de gauche, quartet de masque F = transparent ; mode 13 : \
          un octet par pixel (masque $FF ou $00). Affichage : écran = (écran AND masque) OR donnée à \
          ScreenStart + y × LineLength + octet (OS_ReadVduVariables 148 et 6). Fichier .pal (modes 16 \
-         couleurs) : 16 × R, V, B (8 bits) pour VDU 19,l,16,r,g,b. Vérifié dans MAME 0.264 (aa310, RISC OS 3.10)."
+         couleurs) : 16 × R, V, B (8 bits) pour VDU 19,l,16,r,g,b. Vérifié dans MAME 0.264 (aa310, RISC OS 3.10).",
+        )
     }
     fn supports(&self, machine: &str, mode: &str) -> bool {
         machine == "archimedes" && arc_mode(mode).is_some()
     }
     fn export(&self, ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatError> {
         let (n, eight, _) =
-            arc_mode(ctx.mode.id).ok_or_else(|| FormatError::Unsupported("mode inconnu".into()))?;
+            arc_mode(ctx.mode.id).ok_or_else(|| FormatError::Unsupported(tr!("mode inconnu")))?;
         let mut files = Vec::new();
         let mut manifest = Vec::new();
         let mut records = Vec::new();
@@ -4501,9 +4654,11 @@ impl Exporter for ArcSprites {
                 )?);
             }
             let name = format!("{}_{}.arc", ctx.base, sanitize(&sprite.name));
-            manifest.push(format!(
+            manifest.push(tr!(
                 "{name} : « {} » {}×{}, mode {n}, {len} octets par frame",
-                sprite.name, sprite.size.width, sprite.size.height
+                sprite.name,
+                sprite.size.width,
+                sprite.size.height
             ));
             records.push((name.clone(), offsets(frames.iter().map(|_| len))));
             files.push(OutputFile { name, bytes });
@@ -4519,7 +4674,9 @@ impl Exporter for ArcSprites {
                 name: format!("{}.pal", ctx.base),
                 bytes: archimedes::encode_palette(&cc.codes),
             });
-            manifest.push("Palette (premier sprite) : .pal, 16 × R, V, B pour VDU 19.".into());
+            manifest.push(tr!(
+                "Palette (premier sprite) : .pal, 16 × R, V, B pour VDU 19."
+            ));
         }
         Ok(ExportOutput {
             files,
@@ -4537,28 +4694,30 @@ impl Exporter for ArcAsm {
         "archimedes-asm"
     }
     fn name(&self) -> &'static str {
-        "Acorn Archimedes : routine ARM2 d'affichage masqué (vasm) + programme d'exemple"
+        t("Acorn Archimedes : routine ARM2 d'affichage masqué (vasm) + programme d'exemple")
     }
     fn status(&self) -> ExportStatus {
         ExportStatus::EmulatorVerified
     }
     fn description(&self) -> &'static str {
-        "arc_draw.s : routine arc_draw_masked (ARM2, vasm vasmarm_std -m2) : r0 = données, r1 = adresse \
+        t(
+            "arc_draw.s : routine arc_draw_masked (ARM2, vasm vasmarm_std -m2) : r0 = données, r1 = adresse \
          écran, r2 = largeur en octets, r3 = hauteur, r4 = LineLength ; registres préservés. exemple.s : \
          vasmarm_std -m2 -Fbin -o exemple exemple.s ; binaire pour &8000 (type Absolute &FF8, ou *Load \
          exemple 8000 puis *Go 8000) : VDU 22, palette VDU 19, OS_ReadVduVariables, fond, première frame. \
-         Vérifié dans MAME 0.264 (aa310, RISC OS 3.10)."
+         Vérifié dans MAME 0.264 (aa310, RISC OS 3.10).",
+        )
     }
     fn supports(&self, machine: &str, mode: &str) -> bool {
         ArcSprites.supports(machine, mode)
     }
     fn export(&self, ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatError> {
         let (n, eight, line) =
-            arc_mode(ctx.mode.id).ok_or_else(|| FormatError::Unsupported("mode inconnu".into()))?;
+            arc_mode(ctx.mode.id).ok_or_else(|| FormatError::Unsupported(tr!("mode inconnu")))?;
         let f = scoped_frames(ctx.project, &ctx.sprites)
             .into_iter()
             .next()
-            .ok_or_else(|| FormatError::Unsupported("aucun sprite".into()))?;
+            .ok_or_else(|| FormatError::Unsupported(tr!("aucun sprite")))?;
         let data = archimedes::encode_frame(f.frame, eight, ctx.mode.transparency)?;
         let cc = ColorContext::for_sprite(ctx.mode, ctx.project, f.sprite);
         let pal = archimedes::encode_palette(&cc.codes);
@@ -4593,9 +4752,10 @@ impl Exporter for ArcAsm {
                     bytes: program.into_bytes(),
                 },
             ],
-            manifest: vec![format!(
+            manifest: vec![tr!(
                 "exemple.s : mode {n}, « {} », frame {}, ligne 40, octet 16.",
-                f.sprite.name, f.frame_index
+                f.sprite.name,
+                f.frame_index
             )],
             records: Vec::new(),
         })
@@ -4619,15 +4779,17 @@ impl Exporter for Msx2PlusYjk {
         "msx2plus-yjk"
     }
     fn name(&self) -> &'static str {
-        "MSX2+ / turbo R SCREEN 12 : sprite YJK (groupes de 4 pixels) masqué"
+        t("MSX2+ / turbo R SCREEN 12 : sprite YJK (groupes de 4 pixels) masqué")
     }
     fn status(&self) -> ExportStatus {
         ExportStatus::EmulatorVerified
     }
     fn description(&self) -> &'static str {
-        "Par frame, ligne par ligne, groupe de 4 pixels par groupe : pour chaque pixel, masque ($FF pour un \
+        t(
+            "Par frame, ligne par ligne, groupe de 4 pixels par groupe : pour chaque pixel, masque ($FF pour un \
          groupe transparent, $00 sinon) puis octet VRAM (Y en bits 7–3 ; bits 2–0 : K bas, K haut, J bas, \
-         J haut). VRAM SCREEN 12 : 256 octets par ligne, adresse 256 × ligne + x ; R#25 = $08 (YJK)."
+         J haut). VRAM SCREEN 12 : 256 octets par ligne, adresse 256 × ligne + x ; R#25 = $08 (YJK).",
+        )
     }
     fn supports(&self, machine: &str, mode: &str) -> bool {
         (machine == "msx2plus" || machine == TURBO_R) && mode == "sw-yjk"
@@ -4645,7 +4807,7 @@ impl Exporter for Msx2PlusYjk {
                 bytes.extend(msx2plus::encode_frame(f.frame, ctx.mode.transparency)?);
             }
             let name = format!("{}_{}.yjk", ctx.base, sanitize(&sprite.name));
-            manifest.push(format!(
+            manifest.push(tr!(
                 "{name} : « {} » {}×{}, {} groupe(s) par ligne, {len} octets par frame",
                 sprite.name,
                 sprite.size.width,
@@ -4671,16 +4833,18 @@ impl Exporter for Msx2PlusRom {
         "msx2plus-rom"
     }
     fn name(&self) -> &'static str {
-        "MSX2+ / turbo R : routine Z80 YJK (sjasmplus) + cartouche d'exemple SCREEN 12"
+        t("MSX2+ / turbo R : routine Z80 YJK (sjasmplus) + cartouche d'exemple SCREEN 12")
     }
     fn status(&self) -> ExportStatus {
         ExportStatus::EmulatorVerified
     }
     fn description(&self) -> &'static str {
-        "yjk_draw.asm : routine yjk_draw (IX = données msx2plus-yjk d'une frame, B = hauteur, C = largeur en \
+        t(
+            "yjk_draw.asm : routine yjk_draw (IX = données msx2plus-yjk d'une frame, B = hauteur, C = largeur en \
          groupes, D = ligne, E = colonne de groupe ; détruit AF, BC, DE, IX ; interruptions masquées). \
          exemple.asm : sjasmplus exemple.asm → exemple.rom (16 Ko en &4000) : SCREEN 12 par les registres \
-         du VDP, fond, première frame."
+         du VDP, fond, première frame.",
+        )
     }
     fn supports(&self, machine: &str, mode: &str) -> bool {
         Msx2PlusYjk.supports(machine, mode)
@@ -4689,7 +4853,7 @@ impl Exporter for Msx2PlusRom {
         let f = scoped_frames(ctx.project, &ctx.sprites)
             .into_iter()
             .next()
-            .ok_or_else(|| FormatError::Unsupported("aucun sprite".into()))?;
+            .ok_or_else(|| FormatError::Unsupported(tr!("aucun sprite")))?;
         let data = msx2plus::encode_frame(f.frame, ctx.mode.transparency)?;
         let dn = format!("{}.yjk", ctx.base);
         let size = f.frame.size();
@@ -4718,9 +4882,10 @@ impl Exporter for Msx2PlusRom {
                     bytes: program.into_bytes(),
                 },
             ],
-            manifest: vec![format!(
+            manifest: vec![tr!(
                 "exemple.asm : « {} », frame {}, ligne 60, groupe 16.",
-                f.sprite.name, f.frame_index
+                f.sprite.name,
+                f.frame_index
             )],
             records: Vec::new(),
         })
@@ -4735,17 +4900,19 @@ impl Exporter for FalconSprites {
         "falcon-sprite"
     }
     fn name(&self) -> &'static str {
-        "Atari Falcon : sprite masqué 256 couleurs (8 bitplans) ou couleur vraie (RGB 565)"
+        t("Atari Falcon : sprite masqué 256 couleurs (8 bitplans) ou couleur vraie (RGB 565)")
     }
     fn status(&self) -> ExportStatus {
         ExportStatus::EmulatorVerified
     }
     fn description(&self) -> &'static str {
-        "256 couleurs (sw-256) : comme atari-planar avec 8 bitplans (par groupe de 16 pixels : masque puis 8 \
+        t(
+            "256 couleurs (sw-256) : comme atari-planar avec 8 bitplans (par groupe de 16 pixels : masque puis 8 \
          mots de plans), 320 octets par ligne ; fichier .pal : 256 longs $00RRGGBB pour XBIOS VsetRGB \
          (composantes 6 bits dans les bits 7–2). Couleur vraie (sw-tc) : par pixel, mot de masque ($FFFF \
          transparent) puis mot RGB 565 gros-boutiste ; 640 octets par ligne. Mode VsetScreen : $113 (256 \
-         couleurs) ou $114 (couleur vraie), 320×240 VGA. Vérifié dans Hatari 2.4.1 (Falcon, TOS 4.04)."
+         couleurs) ou $114 (couleur vraie), 320×240 VGA. Vérifié dans Hatari 2.4.1 (Falcon, TOS 4.04).",
+        )
     }
     fn supports(&self, machine: &str, mode: &str) -> bool {
         machine == "atari-falcon" && matches!(mode, "sw-256" | "sw-tc")
@@ -4777,9 +4944,11 @@ impl Exporter for FalconSprites {
                 sanitize(&sprite.name),
                 if tc { "ftc" } else { "fp8" }
             );
-            manifest.push(format!(
+            manifest.push(tr!(
                 "{name} : « {} » {}×{}, {len} octets par frame",
-                sprite.name, sprite.size.width, sprite.size.height
+                sprite.name,
+                sprite.size.width,
+                sprite.size.height
             ));
             records.push((name.clone(), offsets(frames.iter().map(|_| len))));
             files.push(OutputFile { name, bytes });
@@ -4795,7 +4964,9 @@ impl Exporter for FalconSprites {
                 name: format!("{}.pal", ctx.base),
                 bytes: atari::encode_palette_falcon(&cc.codes),
             });
-            manifest.push("Palette (premier sprite) : .pal, 256 longs pour VsetRGB.".into());
+            manifest.push(tr!(
+                "Palette (premier sprite) : .pal, 256 longs pour VsetRGB."
+            ));
         }
         Ok(ExportOutput {
             files,
@@ -4813,17 +4984,19 @@ impl Exporter for FalconAsm {
         "falcon-asm"
     }
     fn name(&self) -> &'static str {
-        "Atari Falcon : routine 68000 d'affichage masqué (vasm) + exemple .prg"
+        t("Atari Falcon : routine 68000 d'affichage masqué (vasm) + exemple .prg")
     }
     fn status(&self) -> ExportStatus {
         ExportStatus::EmulatorVerified
     }
     fn description(&self) -> &'static str {
-        "falcon_draw.s : falcon_draw_masked (256 couleurs : a0 = données, a1 = écran, d0 = x au pixel près, d1 = y, \
+        t(
+            "falcon_draw.s : falcon_draw_masked (256 couleurs : a0 = données, a1 = écran, d0 = x au pixel près, d1 = y, \
          d2 = largeur en groupes de 16, d3 = hauteur, d4 = 8) ou falcon_tc_draw (couleur vraie : d2 = largeur en \
          pixels) ; registres préservés. exemple.s : vasmm68k_mot -Ftos -o exemple.prg exemple.s : VsetMode, \
          VsetScreen 320×240, VsetRGB, fond, première frame, touche, restauration du mode. Vérifié dans \
-         Hatari 2.4.1 (Falcon, TOS 4.04)."
+         Hatari 2.4.1 (Falcon, TOS 4.04).",
+        )
     }
     fn supports(&self, machine: &str, mode: &str) -> bool {
         FalconSprites.supports(machine, mode)
@@ -4833,7 +5006,7 @@ impl Exporter for FalconAsm {
         let f = scoped_frames(ctx.project, &ctx.sprites)
             .into_iter()
             .next()
-            .ok_or_else(|| FormatError::Unsupported("aucun sprite".into()))?;
+            .ok_or_else(|| FormatError::Unsupported(tr!("aucun sprite")))?;
         let size = f.frame.size();
         let data = if tc {
             atari::encode_frame_tc(f.frame, ctx.mode.transparency)?
@@ -4884,9 +5057,10 @@ impl Exporter for FalconAsm {
         }
         Ok(ExportOutput {
             files,
-            manifest: vec![format!(
+            manifest: vec![tr!(
                 "exemple.s : « {} », frame {}, en (37, 20).",
-                f.sprite.name, f.frame_index
+                f.sprite.name,
+                f.frame_index
             )],
             records: Vec::new(),
         })
@@ -4901,18 +5075,20 @@ impl Exporter for NextSprites {
         "next-sprites"
     }
     fn name(&self) -> &'static str {
-        "ZX Spectrum Next : motifs de sprites (8 ou 4 bits) et palette 9 bits"
+        t("ZX Spectrum Next : motifs de sprites (8 ou 4 bits) et palette 9 bits")
     }
     fn status(&self) -> ExportStatus {
         ExportStatus::EmulatorVerified
     }
     fn description(&self) -> &'static str {
-        "Fichier .spr : motifs concaténés, une frame par motif ; 8 bits : 256 octets (un index par pixel, \
+        t(
+            "Fichier .spr : motifs concaténés, une frame par motif ; 8 bits : 256 octets (un index par pixel, \
          $E3 transparent) ; 4 bits : 128 octets (quartet fort = pixel de gauche, 3 transparent). À envoyer \
          sur le port $5B après avoir écrit le numéro du premier motif sur le port $303B. Fichier .nxp : deux \
          octets par entrée (RRRGGGBB puis 0000000B) à écrire dans NextReg $44 après $43 = %00100000 et \
          $40 = première entrée (offset × 16 pour un sprite 4 bits). Vérifié dans CSpect 4.5.1 (8 et 4 bits, \
-         offset de palette, X8, priorité)."
+         offset de palette, X8, priorité).",
+        )
     }
     fn supports(&self, machine: &str, mode: &str) -> bool {
         machine == "spectrum-next" && matches!(mode, "hw-sprite-8bit" | "hw-sprite-4bit")
@@ -4922,7 +5098,7 @@ impl Exporter for NextSprites {
         let frames = scoped_frames(ctx.project, &ctx.sprites);
         let (len, capacity) = if four { (128, 128) } else { (256, 64) };
         if frames.len() > capacity {
-            return Err(FormatError::Unsupported(format!(
+            return Err(FormatError::Unsupported(tr!(
                 "{} frames : la mémoire de motifs contient {capacity} motifs {} bits",
                 frames.len(),
                 if four { 4 } else { 8 }
@@ -4934,7 +5110,7 @@ impl Exporter for NextSprites {
         }
         let mut manifest = frame_index_lines(&frames, |_| len);
         for (i, f) in frames.iter().enumerate() {
-            manifest.push(format!("  motif {i:>3} ← {}", f.label()));
+            manifest.push(tr!("  motif {i:>3} ← {}", f.label()));
         }
         let name = format!("{}.spr", ctx.base);
         let mut files = vec![OutputFile {
@@ -4951,11 +5127,11 @@ impl Exporter for NextSprites {
                 name: format!("{}.nxp", ctx.base),
                 bytes: next::encode_palette(&cc.codes),
             });
-            manifest.push(format!(
+            manifest.push(tr!(
                 "Palette (premier sprite) : .nxp, {} entrées × 2 octets{}.",
                 cc.codes.len(),
                 if four {
-                    ", à placer à l'entrée offset × 16"
+                    t(", à placer à l'entrée offset × 16")
                 } else {
                     ""
                 }
@@ -4977,17 +5153,19 @@ impl Exporter for NextNex {
         "next-nex"
     }
     fn name(&self) -> &'static str {
-        "ZX Spectrum Next : programme d'exemple .nex (sjasmplus) affichant les sprites"
+        t("ZX Spectrum Next : programme d'exemple .nex (sjasmplus) affichant les sprites")
     }
     fn status(&self) -> ExportStatus {
         ExportStatus::EmulatorVerified
     }
     fn description(&self) -> &'static str {
-        "exemple.asm (sjasmplus --zxnext exemple.asm → exemple.nex, programme en $8000) : bordure et écran \
+        t(
+            "exemple.asm (sjasmplus --zxnext exemple.asm → exemple.nex, programme en $8000) : bordure et écran \
          ULA noirs, palette des sprites (NextReg $43/$40/$44), transparence $4B = $E3, motifs (ports $303B, \
          $5B), attributs à 5 octets (port $57 : X, Y, offset de palette + X8, visible + motif, 4 bits/N6/Y8), \
          NextReg $15 = 1 ; affiche jusqu'à 12 frames côte à côte (le sprite de numéro le plus élevé est devant). \
-         Données de l'export next-sprites. Vérifié dans CSpect 4.5.1."
+         Données de l'export next-sprites. Vérifié dans CSpect 4.5.1.",
+        )
     }
     fn supports(&self, machine: &str, mode: &str) -> bool {
         NextSprites.supports(machine, mode)
@@ -5000,12 +5178,12 @@ impl Exporter for NextNex {
             .iter()
             .find(|f| f.name.ends_with(".nxp"))
             .map(|f| (f.name.clone(), f.bytes.len() / 2))
-            .ok_or_else(|| FormatError::Unsupported("aucun sprite".into()))?;
+            .ok_or_else(|| FormatError::Unsupported(tr!("aucun sprite")))?;
         let (sn, sbytes) = files
             .iter()
             .find(|f| f.name.ends_with(".spr"))
             .map(|f| (f.name.clone(), f.bytes.len()))
-            .ok_or_else(|| FormatError::Unsupported("aucun motif".into()))?;
+            .ok_or_else(|| FormatError::Unsupported(tr!("aucun motif")))?;
         let count = sbytes / if four { 128 } else { 256 };
         let sprites: Vec<crate::asm::NextSprite> = (0..count.min(12))
             .map(|i| crate::asm::NextSprite {
@@ -5030,7 +5208,7 @@ impl Exporter for NextNex {
             bytes: program.into_bytes(),
         });
         let mut manifest = base.manifest;
-        manifest.push(format!(
+        manifest.push(tr!(
             "exemple.asm : {} sprite(s) affiché(s), palette à l'entrée 0.",
             sprites.len()
         ));
@@ -5055,18 +5233,20 @@ impl Exporter for AtariPlanar {
         "atari-planar"
     }
     fn name(&self) -> &'static str {
-        "Atari ST/STE : bitplans entrelacés + masque, palette"
+        t("Atari ST/STE : bitplans entrelacés + masque, palette")
     }
     fn status(&self) -> ExportStatus {
         ExportStatus::EmulatorVerified
     }
     fn description(&self) -> &'static str {
-        "Par frame : lignes de haut en bas ; pour chaque groupe de 16 pixels, un mot de masque (bit à 1 = \
+        t(
+            "Par frame : lignes de haut en bas ; pour chaque groupe de 16 pixels, un mot de masque (bit à 1 = \
          opaque) puis un mot par bitplan (4 en basse résolution, 2 en moyenne ; plan 0 = bit de poids \
          faible), mots de 16 bits gros-boutistes, bit 15 = pixel de gauche (disposition de l'écran du \
          ST). Fichier .pal : 16 mots à écrire en $FF8240 (ou à passer à XBIOS Setpalette) ; ST : \
          0000 0RRR 0GGG 0BBB ; STE : quartets avec le bit de poids faible en tête. Vérifié dans Hatari 2.4.1 \
-         (ST avec TOS 1.02, basse et moyenne résolution ; STE avec TOS 2.06, palette 4096 couleurs)."
+         (ST avec TOS 1.02, basse et moyenne résolution ; STE avec TOS 2.06, palette 4096 couleurs).",
+        )
     }
     fn supports(&self, machine: &str, mode: &str) -> bool {
         matches!(machine, "atari-st" | "atari-ste") && matches!(mode, "sw-low" | "sw-med")
@@ -5086,7 +5266,7 @@ impl Exporter for AtariPlanar {
                 bytes.extend(atari::encode_frame(f.frame, planes, ctx.mode.transparency)?);
             }
             let name = format!("{}_{}.stp", ctx.base, sanitize(&sprite.name));
-            manifest.push(format!(
+            manifest.push(tr!(
                 "{name} : « {} » {}×{}, {planes} plans + masque, {len} octets par frame ({} groupe(s) de 16 pixels par ligne)",
                 sprite.name,
                 sprite.size.width,
@@ -5106,12 +5286,12 @@ impl Exporter for AtariPlanar {
                 name: format!("{}.pal", ctx.base),
                 bytes: atari::encode_palette(&cc.codes, 16, ste),
             });
-            manifest.push(format!(
+            manifest.push(tr!(
                 "Palette (premier sprite) : .pal, 16 mots au format {}.",
                 if ste {
-                    "STE (4096 couleurs)"
+                    t("STE (4096 couleurs)")
                 } else {
-                    "ST (512 couleurs)"
+                    t("ST (512 couleurs)")
                 }
             ));
         }
@@ -5214,13 +5394,14 @@ impl Exporter for AmigaPlanar {
         "amiga-planar"
     }
     fn name(&self) -> &'static str {
-        "Amiga : bitplans + masque (ordre ILBM), images IFF ILBM, palette"
+        t("Amiga : bitplans + masque (ordre ILBM), images IFF ILBM, palette")
     }
     fn status(&self) -> ExportStatus {
         ExportStatus::EmulatorVerified
     }
     fn description(&self) -> &'static str {
-        "Fichier .bob : par frame, ligne par ligne, une rangée par bitplan (plan 0 = bit de poids faible) \
+        t(
+            "Fichier .bob : par frame, ligne par ligne, une rangée par bitplan (plan 0 = bit de poids faible) \
          puis une rangée de masque (bit à 1 = opaque) ; mots de 16 bits gros-boutistes, bit 15 = pixel de \
          gauche (ordre du BODY ILBM avec masque) ; en HAM, la valeur d'un pixel est son opération \
          Hold-And-Modify : HAM6 cc nnnn, HAM8 nnnnnn cc (cc : 00 registre, 01 bleu, 10 rouge, 11 vert ; \
@@ -5232,14 +5413,15 @@ impl Exporter for AmigaPlanar {
          quartets faibles (LOCT = 1), registres 0–63 = registres de base en HAM8. Vérifié dans FS-UAE \
          3.0.3 (OCS 320×256 en 32/16 couleurs, EHB et HAM6, 640×256 en 16 couleurs, AGA 256 couleurs et \
          HAM8) ; .iff relu par ilbmtoppm (Netpbm), sauf en HAM8 : ilbmtoppm y lit le contrôle dans les \
-         bits forts, contrairement au matériel."
+         bits forts, contrairement au matériel.",
+        )
     }
     fn supports(&self, machine: &str, mode: &str) -> bool {
         amiga_sw(machine, mode).is_some()
     }
     fn export(&self, ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatError> {
         let sw = amiga_sw(ctx.machine.id, ctx.mode.id)
-            .ok_or_else(|| FormatError::Unsupported("mode logiciel Amiga attendu".into()))?;
+            .ok_or_else(|| FormatError::Unsupported(tr!("mode logiciel Amiga attendu")))?;
         let mut files = Vec::new();
         let mut manifest = Vec::new();
         let mut records = Vec::new();
@@ -5260,7 +5442,7 @@ impl Exporter for AmigaPlanar {
                 bytes.extend(body);
             }
             let name = format!("{stem}.bob");
-            manifest.push(format!(
+            manifest.push(tr!(
                 "{name} : « {} » {}×{}, {} plans + masque, {len} octets par frame ; {stem}_N.iff : frame N en IFF ILBM",
                 sprite.name, sprite.size.width, sprite.size.height, sw.planes
             ));
@@ -5277,25 +5459,25 @@ impl Exporter for AmigaPlanar {
                 name: format!("{}.pal", ctx.base),
                 bytes: amiga_palette(ctx, &sw, &amiga_codes(ctx, &cc)).0,
             });
-            manifest.push(format!(
+            manifest.push(tr!(
                 "Palette (premier sprite) : .pal, {}.",
                 if sw.aga {
-                    format!(
+                    tr!(
                         "512 mots (quartets forts puis faibles, 8 banques de 32 registres){}",
                         if matches!(sw.view, amiga_planar::ViewMode::Ham(_)) {
-                            " ; registres 0–63 = registres de base HAM8"
+                            t(" ; registres 0–63 = registres de base HAM8")
                         } else {
                             ""
                         }
                     )
                 } else {
-                    format!(
+                    tr!(
                         "{} mots COLOR00… ($0RGB){}",
                         sw.registers,
                         match sw.view {
                             amiga_planar::ViewMode::ExtraHalfBrite =>
-                                " ; index 32–63 = demi-teintes calculées par Denise",
-                            amiga_planar::ViewMode::Ham(_) => " ; registres de base HAM6",
+                                t(" ; index 32–63 = demi-teintes calculées par Denise"),
+                            amiga_planar::ViewMode::Ham(_) => t(" ; registres de base HAM6"),
                             _ => "",
                         }
                     )
@@ -5318,13 +5500,16 @@ impl Exporter for AmigaAsm {
         "amiga-asm"
     }
     fn name(&self) -> &'static str {
-        "Amiga : routines d'affichage masqué au blitter et au 68000 (vasm) + exécutable d'exemple"
+        t(
+            "Amiga : routines d'affichage masqué au blitter et au 68000 (vasm) + exécutable d'exemple",
+        )
     }
     fn status(&self) -> ExportStatus {
         ExportStatus::EmulatorVerified
     }
     fn description(&self) -> &'static str {
-        "amiga_blit.s : routine amiga_blit_masked (blitter, « cookie-cut » D = AB + ¬AC, un blit par \
+        t(
+            "amiga_blit.s : routine amiga_blit_masked (blitter, « cookie-cut » D = AB + ¬AC, un blit par \
          plan) ; amiga_draw.s : routine amiga_draw_masked (68000 seul) ; même interface (syntaxe \
          Motorola, vasm vasmm68k_mot) : a0 = données amiga-planar d'une frame (en mémoire Chip pour le \
          blitter), a1 = plan 0 de l'écran, d0 = x au pixel près, d1 = y, d2 = largeur en mots, d3 = \
@@ -5336,18 +5521,19 @@ impl Exporter for AmigaAsm {
          données en mémoire Chip, première frame \
          dessinée au blitter, attente du bouton gauche de la souris puis retour au système. Vérifié \
          dans FS-UAE 3.0.3 (A500 + Kickstart 1.3 ; A1200 + Kickstart 3.1, 40.063, pour l'AGA), avec \
-         les deux routines."
+         les deux routines.",
+        )
     }
     fn supports(&self, machine: &str, mode: &str) -> bool {
         AmigaPlanar.supports(machine, mode)
     }
     fn export(&self, ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatError> {
         let sw = amiga_sw(ctx.machine.id, ctx.mode.id)
-            .ok_or_else(|| FormatError::Unsupported("mode logiciel Amiga attendu".into()))?;
+            .ok_or_else(|| FormatError::Unsupported(tr!("mode logiciel Amiga attendu")))?;
         let f = scoped_frames(ctx.project, &ctx.sprites)
             .into_iter()
             .next()
-            .ok_or_else(|| FormatError::Unsupported("aucun sprite".into()))?;
+            .ok_or_else(|| FormatError::Unsupported(tr!("aucun sprite")))?;
         let cc = ColorContext::for_sprite(ctx.mode, ctx.project, f.sprite);
         let data = amiga_frame_bytes(ctx, &sw, &cc, f.frame)?;
         let (pal, _) = amiga_palette(ctx, &sw, &amiga_codes(ctx, &cc));
@@ -5393,9 +5579,10 @@ impl Exporter for AmigaAsm {
                     bytes: program.into_bytes(),
                 },
             ],
-            manifest: vec![format!(
+            manifest: vec![tr!(
                 "exemple.s : « {} », frame {}, dessinée au blitter en (37, 20) sur fond de couleur 0 ; bouton gauche de la souris pour quitter.",
-                f.sprite.name, f.frame_index
+                f.sprite.name,
+                f.frame_index
             )],
             records: Vec::new(),
         })
@@ -5410,18 +5597,20 @@ impl Exporter for AtariAsm {
         "atari-asm"
     }
     fn name(&self) -> &'static str {
-        "Atari ST/STE : routine 68000 d'affichage masqué (vasm) + exemple .prg"
+        t("Atari ST/STE : routine 68000 d'affichage masqué (vasm) + exemple .prg")
     }
     fn status(&self) -> ExportStatus {
         ExportStatus::EmulatorVerified
     }
     fn description(&self) -> &'static str {
-        "st_draw.s : routine st_draw_masked (68000, syntaxe Motorola, vasm vasmm68k_mot) : a0 = données \
+        t(
+            "st_draw.s : routine st_draw_masked (68000, syntaxe Motorola, vasm vasmm68k_mot) : a0 = données \
          atari-planar d'une frame, a1 = base de l'écran, d0 = x au pixel près, d1 = y, d2 = largeur en \
          groupes de 16, d3 = hauteur, d4 = nombre de plans ; registres préservés ; décalage de x mod 16 \
          à l'exécution. exemple.s : programme GEMDOS (vasmm68k_mot -Ftos -o exemple.prg exemple.s) qui \
          règle la résolution et la palette par XBIOS, affiche la première frame, attend une touche et \
-         restaure l'état initial. Vérifié dans Hatari 2.4.1 (ST avec TOS 1.02, STE avec TOS 2.06, disquette AUTO)."
+         restaure l'état initial. Vérifié dans Hatari 2.4.1 (ST avec TOS 1.02, STE avec TOS 2.06, disquette AUTO).",
+        )
     }
     fn supports(&self, machine: &str, mode: &str) -> bool {
         AtariPlanar.supports(machine, mode)
@@ -5430,7 +5619,7 @@ impl Exporter for AtariAsm {
         let f = scoped_frames(ctx.project, &ctx.sprites)
             .into_iter()
             .next()
-            .ok_or_else(|| FormatError::Unsupported("aucun sprite".into()))?;
+            .ok_or_else(|| FormatError::Unsupported(tr!("aucun sprite")))?;
         let planes = atari_planes(ctx.mode);
         let ste = ctx.machine.id == "atari-ste";
         let data = atari::encode_frame(f.frame, planes, ctx.mode.transparency)?;
@@ -5468,9 +5657,10 @@ impl Exporter for AtariAsm {
                     bytes: program.into_bytes(),
                 },
             ],
-            manifest: vec![format!(
+            manifest: vec![tr!(
                 "exemple.s : « {} », frame {}, en (37, 20) sur fond de couleur 0 ; une touche rend la main.",
-                f.sprite.name, f.frame_index
+                f.sprite.name,
+                f.frame_index
             )],
             records: Vec::new(),
         })
@@ -5481,37 +5671,39 @@ impl Exporter for AtariAsm {
 const ZX_BASIC_OPTIONS: &[ExportOption] = &[
     ExportOption {
         name: "adresse",
-        description: "adresse de chargement du bloc (décimal ou &hex)",
-        default: "la plus haute sous les UDG (65 368)",
+        description: ts!("adresse de chargement du bloc (décimal ou &hex)"),
+        default: ts!("la plus haute sous les UDG (65 368)"),
     },
     ExportOption {
         name: "ligne",
-        description: "premier numéro de ligne (9999 au plus)",
+        description: ts!("premier numéro de ligne (9999 au plus)"),
         default: "10",
     },
     ExportOption {
         name: "pas",
-        description: "pas de numérotation",
+        description: ts!("pas de numérotation"),
         default: "10",
     },
     ExportOption {
         name: "exemple",
-        description: "ajouter le programme d'exemple (oui/non)",
-        default: "oui",
+        description: ts!("ajouter le programme d'exemple (oui/non)"),
+        default: ts!("oui"),
     },
     ExportOption {
         name: "data",
-        description: "forme des DATA : auto, hex ou decimal",
-        default: "auto (la plus compacte une fois tokenisée)",
+        description: ts!("forme des DATA : auto, hex ou decimal"),
+        default: ts!("auto (la plus compacte une fois tokenisée)"),
     },
     ExportOption {
         name: "frames",
-        description: "frames exportées de chaque sprite, « a-b » (numéros à partir de 0)",
-        default: "toutes",
+        description: ts!("frames exportées de chaque sprite, « a-b » (numéros à partir de 0)"),
+        default: ts!("toutes"),
     },
     ExportOption {
         name: "fonds",
-        description: "tampons de fond (0 à 16) : sauvegarde de ce que recouvre un affichage, pour l'effacer",
+        description: ts!(
+            "tampons de fond (0 à 16) : sauvegarde de ce que recouvre un affichage, pour l'effacer"
+        ),
         default: "1",
     },
 ];
@@ -5542,7 +5734,7 @@ fn zx_basic_sprites(ctx: &ExportContext<'_>) -> Result<ZxBasicInput, FormatError
             .map(|(_, f)| f)
             .collect();
         if frames.is_empty() {
-            return Err(FormatError::Unsupported(format!(
+            return Err(FormatError::Unsupported(tr!(
                 "sprite « {} » : aucune frame dans l'intervalle demandé",
                 sprite.name
             )));
@@ -5551,7 +5743,7 @@ fn zx_basic_sprites(ctx: &ExportContext<'_>) -> Result<ZxBasicInput, FormatError
             .iter()
             .map(|f| spectrum::encode_frame(&cc, f.frame, true))
             .collect::<Result<Vec<_>, _>>()?;
-        manifest.push(format!(
+        manifest.push(tr!(
             "sprite {n} : « {} », {}×{} points, {} frame(s), {} octets par frame (masque, graphique, attributs)",
             sprite.name,
             sprite.size.width,
@@ -5570,7 +5762,7 @@ fn zx_basic_sprites(ctx: &ExportContext<'_>) -> Result<ZxBasicInput, FormatError
         .first()
         .map(|r| ctx.project.sprite(*r))
         .transpose()?
-        .ok_or_else(|| FormatError::Unsupported("aucun sprite".into()))?;
+        .ok_or_else(|| FormatError::Unsupported(tr!("aucun sprite")))?;
     let example = if ctx.options.flag("exemple", true)? {
         Some(Example {
             width_bytes: first.size.width / 8,
@@ -5595,13 +5787,14 @@ impl Exporter for ZxBasic {
         "zx-basic"
     }
     fn name(&self) -> &'static str {
-        "ZX Spectrum : programme Sinclair BASIC (routine en DATA, RANDOMIZE USR)"
+        t("ZX Spectrum : programme Sinclair BASIC (routine en DATA, RANDOMIZE USR)")
     }
     fn status(&self) -> ExportStatus {
         ExportStatus::EmulatorVerified
     }
     fn description(&self) -> &'static str {
-        "Programme Sinclair BASIC texte (.bas) et cassette .tap (programme tokenisé, lancé à la première \
+        t(
+            "Programme Sinclair BASIC texte (.bas) et cassette .tap (programme tokenisé, lancé à la première \
          ligne) : CLEAR, chargeur des DATA (somme de contrôle par ligne, hexadécimal ou décimal selon la \
          taille tokenisée), puis POKE base+6..base+10 (sprite, x en points, y = ligne 0–191, frame, \
          tampon de fond, 255 : sans sauvegarde) et RANDOMIZE USR base ; RANDOMIZE USR base+3 restaure le \
@@ -5609,7 +5802,8 @@ impl Exporter for ZxBasic {
          sprites, frames zx-linear masquées (attributs compris), tampons de fond. Un sprite qui sortirait \
          de l'écran n'est pas dessiné. Exemple : premier sprite au centre, animé en restaurant le fond \
          (PRINT AT d'espaces avec fonds=0). Vérifié dans \
-         ZXSEC avec la ROM 48K de Sinclair (sprite-verify zx-basic)."
+         ZXSEC avec la ROM 48K de Sinclair (sprite-verify zx-basic).",
+        )
     }
     fn supports(&self, machine: &str, mode: &str) -> bool {
         machine == "zx-spectrum" && mode == "sw-attr8x8"
@@ -5642,7 +5836,7 @@ impl Exporter for ZxBasic {
         let par = u32::from(g.base) + u32::from(crate::basic::zx::ZXB_PARAMS);
         manifest.insert(
             0,
-            format!(
+            tr!(
                 "{}.bas : Sinclair BASIC (48K et 128K en mode 48), POKE {par},sprite: POKE {},x: POKE {},y: POKE {},frame: RANDOMIZE USR {} ; bloc de {} octets en {}–{} (CLEAR {}) ; DATA en {} ({} octets tokenisés, {} en {}).",
                 ctx.base,
                 par + 1,
@@ -5657,17 +5851,17 @@ impl Exporter for ZxBasic {
                 g.tokens.len(),
                 g.other_len,
                 match g.data {
-                    crate::basic::DataFormat::Hex => "décimal",
-                    crate::basic::DataFormat::Decimal => "hexadécimal",
+                    crate::basic::DataFormat::Hex => t("décimal"),
+                    crate::basic::DataFormat::Decimal => t("hexadécimal"),
                 }
             ),
         );
-        manifest.push(format!(
+        manifest.push(tr!(
             "{}.tap : cassette (en-tête « SPRITES », programme lancé à la ligne {}) ; LOAD \"\" le charge et l'exécute.",
             ctx.base, g.first_line
         ));
         if let Some((at, size)) = g.slots_at {
-            manifest.push(format!(
+            manifest.push(tr!(
                 "fonds : {} tampon(s) de {size} octets en {at} ; POKE {},tampon puis RANDOMIZE USR {} sauve le fond et affiche, RANDOMIZE USR {} le restaure (POKE {},255 : sans sauvegarde).",
                 crate::basic::slots(ctx.options)?,
                 par + 4,
@@ -5677,12 +5871,12 @@ impl Exporter for ZxBasic {
             ));
         }
         if let Some(l) = g.example_line {
-            manifest.push(format!(
+            manifest.push(tr!(
                 "exemple à partir de la ligne {l} : premier sprite au centre, frames enchaînées (PAUSE), {}.",
                 if g.slots_at.is_some() {
-                    "le tampon de fond 0 restaure ce que la frame précédente recouvrait"
+                    t("le tampon de fond 0 restaure ce que la frame précédente recouvrait")
                 } else {
-                    "effacées par PRINT AT d'espaces"
+                    t("effacées par PRINT AT d'espaces")
                 }
             ));
         }
@@ -5707,17 +5901,19 @@ impl Exporter for ZxBasic {
 const ZX_BORIEL_OPTIONS: &[ExportOption] = &[
     ExportOption {
         name: "exemple",
-        description: "ajouter le programme d'exemple (oui/non)",
-        default: "oui",
+        description: ts!("ajouter le programme d'exemple (oui/non)"),
+        default: ts!("oui"),
     },
     ExportOption {
         name: "frames",
-        description: "frames exportées de chaque sprite, « a-b » (numéros à partir de 0)",
-        default: "toutes",
+        description: ts!("frames exportées de chaque sprite, « a-b » (numéros à partir de 0)"),
+        default: ts!("toutes"),
     },
     ExportOption {
         name: "fonds",
-        description: "tampons de fond (0 à 16) : sauvegarde de ce que recouvre un affichage, pour l'effacer",
+        description: ts!(
+            "tampons de fond (0 à 16) : sauvegarde de ce que recouvre un affichage, pour l'effacer"
+        ),
         default: "1",
     },
 ];
@@ -5733,13 +5929,14 @@ impl Exporter for ZxBoriel {
         "zx-boriel"
     }
     fn name(&self) -> &'static str {
-        "ZX Spectrum : source Boriel ZX Basic (SUB SpriteShow, routine en ASM intégré)"
+        t("ZX Spectrum : source Boriel ZX Basic (SUB SpriteShow, routine en ASM intégré)")
     }
     fn status(&self) -> ExportStatus {
         ExportStatus::EmulatorVerified
     }
     fn description(&self) -> &'static str {
-        "Source .bas pour le compilateur Boriel ZX Basic (zxbc -f tap -B -a -o prog.tap prog.bas, testé avec \
+        t(
+            "Source .bas pour le compilateur Boriel ZX Basic (zxbc -f tap -B -a -o prog.tap prog.bas, testé avec \
          la version 1.18.7) : SUB SpriteShow(sprite, x en points, y = ligne 0–191, frame), \
          SpriteShowSave(tampon, sprite, x, y, frame) qui sauve le fond puis affiche, SpriteRestore(tampon) ; \
          elles écrivent les paramètres en tête du bloc ASM (@zxbblob) et l'appellent par RANDOMIZE USR ; le bloc contient le \
@@ -5747,7 +5944,8 @@ impl Exporter for ZxBoriel {
          les frames zx-linear masquées (attributs compris). Un sprite qui sortirait de l'écran n'est pas \
          dessiné. Exemple : premier sprite au centre, animé en restaurant le fond (PRINT AT d'espaces avec \
          fonds=0). Vérifié dans ZXSEC \
-         avec la ROM 48K de Sinclair (sprite-verify zx-boriel)."
+         avec la ROM 48K de Sinclair (sprite-verify zx-boriel).",
+        )
     }
     fn supports(&self, machine: &str, mode: &str) -> bool {
         ZxBasic.supports(machine, mode)
@@ -5765,24 +5963,24 @@ impl Exporter for ZxBoriel {
         let text = crate::basic::zx_boriel::program(&sprites, example.as_ref(), slots, &title)?;
         manifest.insert(
             0,
-            format!(
+            tr!(
                 "{}.bas : Boriel ZX Basic ; compiler avec zxbc -f tap -B -a -o {}.tap {}.bas, puis LOAD \"\" ; SpriteShow(sprite, x, y, frame).",
                 ctx.base, ctx.base, ctx.base
             ),
         );
         if slots > 0 {
-            manifest.push(format!(
+            manifest.push(tr!(
                 "fonds : {slots} tampon(s) de {} octets (zxb_fonds) ; SpriteShowSave(tampon, sprite, x, y, frame) sauve le fond puis affiche, SpriteRestore(tampon) le restaure.",
                 crate::basic::zx::slot_size(&sprites)
             ));
         }
         if example.is_some() {
-            manifest.push(format!(
+            manifest.push(tr!(
                 "exemple : premier sprite au centre, frames enchaînées (PAUSE), {}.",
                 if slots > 0 {
-                    "le tampon de fond 0 restaure ce que la frame précédente recouvrait"
+                    t("le tampon de fond 0 restaure ce que la frame précédente recouvrait")
                 } else {
-                    "effacées par PRINT AT d'espaces"
+                    t("effacées par PRINT AT d'espaces")
                 }
             ));
         }
@@ -5801,32 +5999,34 @@ impl Exporter for ZxBoriel {
 const MSX_BASIC_OPTIONS: &[ExportOption] = &[
     ExportOption {
         name: "ligne",
-        description: "premier numéro de ligne",
+        description: ts!("premier numéro de ligne"),
         default: "10",
     },
     ExportOption {
         name: "pas",
-        description: "pas de numérotation",
+        description: ts!("pas de numérotation"),
         default: "10",
     },
     ExportOption {
         name: "exemple",
-        description: "ajouter le programme d'exemple (oui/non)",
-        default: "oui",
+        description: ts!("ajouter le programme d'exemple (oui/non)"),
+        default: ts!("oui"),
     },
     ExportOption {
         name: "data",
-        description: "forme des DATA : auto, hex ou decimal",
-        default: "auto (la plus courte)",
+        description: ts!("forme des DATA : auto, hex ou decimal"),
+        default: ts!("auto (la plus courte)"),
     },
     ExportOption {
         name: "frames",
-        description: "frames exportées de chaque sprite, « a-b » (numéros à partir de 0)",
-        default: "toutes",
+        description: ts!("frames exportées de chaque sprite, « a-b » (numéros à partir de 0)"),
+        default: ts!("toutes"),
     },
     ExportOption {
         name: "fonds",
-        description: "tampons de fond (0 à 16) : sauvegarde de ce que recouvre un affichage, pour l'effacer",
+        description: ts!(
+            "tampons de fond (0 à 16) : sauvegarde de ce que recouvre un affichage, pour l'effacer"
+        ),
         default: "1",
     },
 ];
@@ -5843,13 +6043,14 @@ impl Exporter for MsxBasic {
         "msx-basic"
     }
     fn name(&self) -> &'static str {
-        "MSX2 et suivants : programme MSX-BASIC des modes bitmap (routine en DATA, DEFUSR/USR)"
+        t("MSX2 et suivants : programme MSX-BASIC des modes bitmap (routine en DATA, DEFUSR/USR)")
     }
     fn status(&self) -> ExportStatus {
         ExportStatus::EmulatorVerified
     }
     fn description(&self) -> &'static str {
-        "Programme MSX-BASIC ASCII (.bas) et disquette 720 Ko (.dsk : SPRITES.BAS et AUTOEXEC.BAS). SCREEN 5 \
+        t(
+            "Programme MSX-BASIC ASCII (.bas) et disquette 720 Ko (.dsk : SPRITES.BAS et AUTOEXEC.BAS). SCREEN 5 \
          à 8 (MSX2), 10 et 12 (MSX2+, turbo R) ; palette par COLOR= quand le mode en a une. Le programme \
          abaisse HIMEM (CLEAR), charge depuis des DATA à somme de contrôle un bloc Z80 (préambule, \
          msx2_bmp_draw, table des sprites, frames masquées au format de msx2-bitmap, msx2plus-yae ou \
@@ -5858,7 +6059,8 @@ impl Exporter for MsxBasic {
          U=USR1(0) restaure le fond sauvé (option fonds). x arrondi à l'octet (au groupe de 4 pixels en SCREEN 10 et 12) ; \
          un sprite qui sortirait de l'écran n'est pas dessiné. Exemple : premier sprite au centre, effacé \
          par la restauration du fond (LINE …,BF sans tampon). Vérifié dans msxec (ROM MSX BASIC 1985 et 1988, Disk BASIC 1.0) et openMSX \
-         (turbo R) : sprite-verify msx-basic-bitmap."
+         (turbo R) : sprite-verify msx-basic-bitmap.",
+        )
     }
     fn supports(&self, machine: &str, mode: &str) -> bool {
         is_msx2_family(machine) && crate::basic::msx_bmp::BmpMode::from_mode(mode).is_some()
@@ -5883,7 +6085,7 @@ impl Exporter for MsxBasic {
                 .map(|(_, f)| f)
                 .collect();
             if frames.is_empty() {
-                return Err(FormatError::Unsupported(format!(
+                return Err(FormatError::Unsupported(tr!(
                     "sprite « {} » : aucune frame dans l'intervalle demandé",
                     sprite.name
                 )));
@@ -5904,7 +6106,7 @@ impl Exporter for MsxBasic {
                 })
                 .collect::<Result<Vec<_>, _>>()?;
             let width_bytes = sprite.size.width / mode.pixels_per_byte;
-            manifest.push(format!(
+            manifest.push(tr!(
                 "sprite {n} : « {} », {}×{} pixels, {width_bytes} octet(s) par ligne, {} frame(s), {} octets par frame (masque, octet VRAM)",
                 sprite.name,
                 sprite.size.width,
@@ -5915,16 +6117,13 @@ impl Exporter for MsxBasic {
             sprites.push(SpriteData {
                 frames: encoded,
                 width_bytes: u8::try_from(width_bytes).map_err(|_| {
-                    FormatError::Unsupported(format!(
+                    FormatError::Unsupported(tr!(
                         "sprite « {} » : {width_bytes} octets de large (255 au plus)",
                         sprite.name
                     ))
                 })?,
                 height: u8::try_from(sprite.size.height).map_err(|_| {
-                    FormatError::Unsupported(format!(
-                        "sprite « {} » : plus de 212 lignes",
-                        sprite.name
-                    ))
+                    FormatError::Unsupported(tr!("sprite « {} » : plus de 212 lignes", sprite.name))
                 })?,
             });
         }
@@ -5933,7 +6132,7 @@ impl Exporter for MsxBasic {
             .first()
             .map(|r| ctx.project.sprite(*r))
             .transpose()?
-            .ok_or_else(|| FormatError::Unsupported("aucun sprite".into()))?;
+            .ok_or_else(|| FormatError::Unsupported(tr!("aucun sprite")))?;
         let cc = ColorContext::for_sprite(ctx.mode, ctx.project, first);
         let codes: Vec<HwColor> = if ctx.mode.id == "sw-yae" {
             cc.base.iter().take(16).copied().collect()
@@ -5958,7 +6157,7 @@ impl Exporter for MsxBasic {
         let title = format!(
             "{} - {}",
             crate::basic::ascii_text(&ctx.project.name),
-            crate::basic::ascii_text(ctx.machine.name)
+            crate::basic::basic_ascii(t(ctx.machine.name))
         );
         let g = program(&Params {
             start,
@@ -5992,7 +6191,7 @@ impl Exporter for MsxBasic {
         ])?;
         manifest.insert(
             0,
-            format!(
+            tr!(
                 "{}.bas : MSX-BASIC, SCREEN {} ; bloc de {} octets ({} mots relogés au chargement) placé sous HIMEM, tampon de 256 octets dessous ; DEFUSR=B puis POKE B+6,sprite:POKE B+7,x MOD 256:POKE B+8,x\\256:POKE B+9,y:POKE B+10,frame:U=USR(0) ; DATA en {} ({} caractères, {} en {}).",
                 ctx.base,
                 mode.screen,
@@ -6002,29 +6201,29 @@ impl Exporter for MsxBasic {
                 g.text.len(),
                 g.other_len,
                 match g.data {
-                    crate::basic::DataFormat::Hex => "décimal",
-                    crate::basic::DataFormat::Decimal => "hexadécimal",
+                    crate::basic::DataFormat::Hex => t("décimal"),
+                    crate::basic::DataFormat::Decimal => t("hexadécimal"),
                 }
             ),
         );
-        manifest.push(format!(
+        manifest.push(tr!(
             "{}.dsk : disquette 720 Ko, SPRITES.BAS et AUTOEXEC.BAS (RUN\"SPRITES.BAS\") lancé au démarrage du Disk BASIC.",
             ctx.base
         ));
         let slots = crate::basic::slots(ctx.options)?;
         if slots > 0 {
-            manifest.push(format!(
+            manifest.push(tr!(
                 "fonds : {slots} tampon(s) de {} octets en fin de bloc ; POKE B+11,tampon avant U=USR(0) sauve le fond puis affiche (255 : sans sauvegarde), POKE B+11,tampon : U=USR1(0) le restaure.",
                 crate::basic::msx_bmp::slot_size(&sprites)
             ));
         }
         if let Some(l) = g.example_line {
-            manifest.push(format!(
+            manifest.push(tr!(
                 "exemple à partir de la ligne {l} : premier sprite au centre, frames enchaînées (TIME), {}.",
                 if slots > 0 {
-                    "le tampon de fond 0 restaure ce que la frame précédente recouvrait"
+                    t("le tampon de fond 0 restaure ce que la frame précédente recouvrait")
                 } else {
-                    "effacées par LINE …,0,BF"
+                    t("effacées par LINE …,0,BF")
                 }
             ));
         }
@@ -6049,38 +6248,38 @@ impl Exporter for MsxBasic {
 const MSX_BASIC_SPRITES_OPTIONS: &[ExportOption] = &[
     ExportOption {
         name: "screen",
-        description: "mode d'écran : 1, 2 ou 3 (MSX1) ; 4, 5 ou 7 (MSX2 et suivants)",
-        default: "2 (MSX1), 5 (MSX2 et suivants)",
+        description: ts!("mode d'écran : 1, 2 ou 3 (MSX1) ; 4, 5 ou 7 (MSX2 et suivants)"),
+        default: ts!("2 (MSX1), 5 (MSX2 et suivants)"),
     },
     ExportOption {
         name: "agrandi",
-        description: "sprites agrandis ×2 (oui/non)",
-        default: "non",
+        description: ts!("sprites agrandis ×2 (oui/non)"),
+        default: ts!("non"),
     },
     ExportOption {
         name: "ligne",
-        description: "premier numéro de ligne",
+        description: ts!("premier numéro de ligne"),
         default: "10",
     },
     ExportOption {
         name: "pas",
-        description: "pas de numérotation",
+        description: ts!("pas de numérotation"),
         default: "10",
     },
     ExportOption {
         name: "exemple",
-        description: "ajouter le programme d'exemple (oui/non)",
-        default: "oui",
+        description: ts!("ajouter le programme d'exemple (oui/non)"),
+        default: ts!("oui"),
     },
     ExportOption {
         name: "data",
-        description: "forme des DATA : auto, hex ou decimal",
-        default: "auto (la plus courte)",
+        description: ts!("forme des DATA : auto, hex ou decimal"),
+        default: ts!("auto (la plus courte)"),
     },
     ExportOption {
         name: "frames",
-        description: "frames exportées de chaque sprite, « a-b » (numéros à partir de 0)",
-        default: "toutes",
+        description: ts!("frames exportées de chaque sprite, « a-b » (numéros à partir de 0)"),
+        default: ts!("toutes"),
     },
 ];
 
@@ -6096,20 +6295,22 @@ impl Exporter for MsxBasicSprites {
         "msx-basic-sprites"
     }
     fn name(&self) -> &'static str {
-        "MSX : programme MSX-BASIC à sprites matériels (SPRITE$, PUT SPRITE)"
+        t("MSX : programme MSX-BASIC à sprites matériels (SPRITE$, PUT SPRITE)")
     }
     fn status(&self) -> ExportStatus {
         ExportStatus::EmulatorVerified
     }
     fn description(&self) -> &'static str {
-        "Programme MSX-BASIC ASCII (.bas) et disquette 720 Ko (.dsk : SPRITES.BAS et AUTOEXEC.BAS qui le \
+        t(
+            "Programme MSX-BASIC ASCII (.bas) et disquette 720 Ko (.dsk : SPRITES.BAS et AUTOEXEC.BAS qui le \
          lance au démarrage du Disk BASIC). SCREEN m,taille ; chaque frame est chargée depuis des DATA à \
          somme de contrôle (hexadécimal ou décimal, le plus court) dans SPRITE$(motif), les frames de \
          chaque sprite ayant des numéros de motif consécutifs (listés en tête du programme). MSX1 : \
          PUT SPRITE plan,(x,y),couleur,motif. MSX2 et suivants (sprites mode 2) : palette par COLOR=(i,r,g,b), \
          16 octets de couleur par frame dans C$(motif), COLOR SPRITE$(plan)=C$(motif) puis \
          PUT SPRITE plan,(x,y),,motif. Exemple : premier sprite animé au centre. Vérifié dans msxec \
-         (ROM MSX BASIC 1983, 1985 et 1988 avec Disk BASIC 1.0) et openMSX (turbo R) : sprite-verify msx-basic."
+         (ROM MSX BASIC 1983, 1985 et 1988 avec Disk BASIC 1.0) et openMSX (turbo R) : sprite-verify msx-basic.",
+        )
     }
     fn supports(&self, machine: &str, mode: &str) -> bool {
         (machine == "msx1" && mode == "hw-sprite")
@@ -6131,7 +6332,7 @@ impl Exporter for MsxBasicSprites {
         for &sref in &ctx.sprites {
             let sprite = ctx.project.sprite(sref)?;
             if *size.get_or_insert(sprite.size) != sprite.size {
-                return Err(FormatError::Unsupported(format!(
+                return Err(FormatError::Unsupported(tr!(
                     "sprite « {} » : tous les sprites doivent avoir la même taille (registre global du VDP)",
                     sprite.name
                 )));
@@ -6144,7 +6345,7 @@ impl Exporter for MsxBasicSprites {
                 .map(|(_, f)| f)
                 .collect();
             if frames.is_empty() {
-                return Err(FormatError::Unsupported(format!(
+                return Err(FormatError::Unsupported(tr!(
                     "sprite « {} » : aucune frame dans l'intervalle demandé",
                     sprite.name
                 )));
@@ -6171,7 +6372,7 @@ impl Exporter for MsxBasicSprites {
             .first()
             .map(|r| ctx.project.sprite(*r))
             .transpose()?
-            .ok_or_else(|| FormatError::Unsupported("aucun sprite".into()))?;
+            .ok_or_else(|| FormatError::Unsupported(tr!("aucun sprite")))?;
         let palette: Vec<(u8, u8, u8)> = ColorContext::for_sprite(ctx.mode, ctx.project, first)
             .codes
             .iter()
@@ -6191,7 +6392,7 @@ impl Exporter for MsxBasicSprites {
         let title = format!(
             "{} - {}",
             crate::basic::ascii_text(&ctx.project.name),
-            crate::basic::ascii_text(ctx.machine.name)
+            crate::basic::basic_ascii(t(ctx.machine.name))
         );
         let g = program(&Params {
             start,
@@ -6223,44 +6424,46 @@ impl Exporter for MsxBasicSprites {
                 bytes: ascii,
             },
         ])?;
-        let mut manifest = vec![format!(
+        let mut manifest = vec![tr!(
             "{}.bas : MSX-BASIC ({}) ; DATA en {} ({} caractères, {} en {}).",
             ctx.base,
             match mode {
-                SpriteMode::Mode1 => "MSX1 et suivants, PUT SPRITE plan,(x,y),couleur,motif",
-                SpriteMode::Mode2 =>
-                    "MSX2 et suivants, COLOR SPRITE$(plan)=C$(motif):PUT SPRITE plan,(x,y),,motif",
+                SpriteMode::Mode1 => t("MSX1 et suivants, PUT SPRITE plan,(x,y),couleur,motif"),
+                SpriteMode::Mode2 => t(
+                    "MSX2 et suivants, COLOR SPRITE$(plan)=C$(motif):PUT SPRITE plan,(x,y),,motif"
+                ),
             },
             g.data.label(),
             g.text.len(),
             g.other_len,
             match g.data {
-                crate::basic::DataFormat::Hex => "décimal",
-                crate::basic::DataFormat::Decimal => "hexadécimal",
+                crate::basic::DataFormat::Hex => t("décimal"),
+                crate::basic::DataFormat::Decimal => t("hexadécimal"),
             }
         )];
         for (n, s) in sprites.iter().enumerate() {
-            manifest.push(format!(
+            manifest.push(tr!(
                 "sprite {n} : « {} », motifs {} à {}{}",
                 s.name,
                 g.first_patterns[n],
                 g.first_patterns[n] + s.patterns.len() as u32 - 1,
                 match mode {
-                    SpriteMode::Mode1 => format!(", couleur {}", s.color),
+                    SpriteMode::Mode1 => tr!(", couleur {}", s.color),
                     SpriteMode::Mode2 => String::new(),
                 }
             ));
         }
-        manifest.push(format!(
+        manifest.push(tr!(
             "{}.dsk : disquette 720 Ko, SPRITES.BAS et AUTOEXEC.BAS (RUN\"SPRITES.BAS\") lancé au démarrage du Disk BASIC.",
             ctx.base
         ));
         if mode == SpriteMode::Mode2 {
-            manifest
-                .push("palette : celle du premier sprite (COLOR=), partagée avec l'écran.".into());
+            manifest.push(tr!(
+                "palette : celle du premier sprite (COLOR=), partagée avec l'écran."
+            ));
         }
         if let Some(l) = g.example_line {
-            manifest.push(format!(
+            manifest.push(tr!(
                 "exemple à partir de la ligne {l} : premier sprite au centre (plan 0), frames enchaînées (TIME)."
             ));
         }
@@ -6285,33 +6488,33 @@ impl Exporter for MsxBasicSprites {
 const C64_BASIC_OPTIONS: &[ExportOption] = &[
     ExportOption {
         name: "agrandi",
-        description: "sprites agrandis ×2 en largeur et en hauteur (oui/non)",
-        default: "non",
+        description: ts!("sprites agrandis ×2 en largeur et en hauteur (oui/non)"),
+        default: ts!("non"),
     },
     ExportOption {
         name: "ligne",
-        description: "premier numéro de ligne",
+        description: ts!("premier numéro de ligne"),
         default: "10",
     },
     ExportOption {
         name: "pas",
-        description: "pas de numérotation",
+        description: ts!("pas de numérotation"),
         default: "10",
     },
     ExportOption {
         name: "exemple",
-        description: "ajouter le programme d'exemple (oui/non)",
-        default: "oui",
+        description: ts!("ajouter le programme d'exemple (oui/non)"),
+        default: ts!("oui"),
     },
     ExportOption {
         name: "data",
-        description: "forme des DATA : auto, hex ou decimal",
-        default: "auto (la plus compacte une fois tokenisée)",
+        description: ts!("forme des DATA : auto, hex ou decimal"),
+        default: ts!("auto (la plus compacte une fois tokenisée)"),
     },
     ExportOption {
         name: "frames",
-        description: "frames exportées de chaque sprite, « a-b » (numéros à partir de 0)",
-        default: "toutes",
+        description: ts!("frames exportées de chaque sprite, « a-b » (numéros à partir de 0)"),
+        default: ts!("toutes"),
     },
 ];
 
@@ -6332,7 +6535,7 @@ fn c64_basic_export(
         if multicolor {
             let pair = (code(1), code(3));
             if *shared.get_or_insert(pair) != pair {
-                return Err(FormatError::Unsupported(format!(
+                return Err(FormatError::Unsupported(tr!(
                     "sprite « {} » : couleurs partagées $D025/$D026 différentes de celles du premier sprite (registres communs à tous les sprites)",
                     sprite.name
                 )));
@@ -6345,7 +6548,7 @@ fn c64_basic_export(
             .map(|(_, f)| f)
             .collect();
         if frames.is_empty() {
-            return Err(FormatError::Unsupported(format!(
+            return Err(FormatError::Unsupported(tr!(
                 "sprite « {} » : aucune frame dans l'intervalle demandé",
                 sprite.name
             )));
@@ -6364,7 +6567,7 @@ fn c64_basic_export(
         .first()
         .map(|r| ctx.project.sprite(*r))
         .transpose()?
-        .ok_or_else(|| FormatError::Unsupported("aucun sprite".into()))?;
+        .ok_or_else(|| FormatError::Unsupported(tr!("aucun sprite")))?;
     let (start, step) = crate::basic::numbering(ctx.options, 63999)?;
     let title = format!(
         "{} - commodore 64",
@@ -6388,27 +6591,29 @@ fn c64_basic_export(
         sprites: &sprites,
         title: &title,
     })?;
-    let mut manifest = vec![format!(
+    let mut manifest = vec![tr!(
         "{}.bas : BASIC V2 (texte petcat, minuscules) ; {} ; blocs en ${:04X}–$3FFF (fin du BASIC abaissée par POKE 52/56) ; DATA en {} ({} octets tokenisés, {} en {}).",
         ctx.base,
         match family {
-            Family::Vic => format!(
+            Family::Vic => tr!(
                 "h=sprite matériel, b=bloc, c=couleur, x, y puis GOSUB {}",
                 g.show_line.unwrap_or(0)
             ),
-            Family::Sys => "routine en $C000 : POKE 49155 sprite matériel, 49156 sprite, 49157/49158 x, 49159 y, 49160 frame, puis SYS 49152".to_owned(),
+            Family::Sys => tr!(
+                "routine en $C000 : POKE 49155 sprite matériel, 49156 sprite, 49157/49158 x, 49159 y, 49160 frame, puis SYS 49152"
+            ),
         },
         g.blocks,
         g.data.label(),
         g.prg.len() - 2,
         g.other_len - 2,
         match g.data {
-            crate::basic::DataFormat::Hex => "décimal",
-            crate::basic::DataFormat::Decimal => "hexadécimal",
+            crate::basic::DataFormat::Hex => t("décimal"),
+            crate::basic::DataFormat::Decimal => t("hexadécimal"),
         }
     )];
     for (n, s) in sprites.iter().enumerate() {
-        manifest.push(format!(
+        manifest.push(tr!(
             "sprite {n} : « {} », blocs (pointeurs VIC) {} à {}, couleur propre {}",
             s.name,
             g.first_blocks[n],
@@ -6418,14 +6623,14 @@ fn c64_basic_export(
     }
     if multicolor {
         let (a, b) = shared.unwrap_or((0, 0));
-        manifest.push(format!("couleurs partagées : $D025 = {a}, $D026 = {b}."));
+        manifest.push(tr!("couleurs partagées : $D025 = {a}, $D026 = {b}."));
     }
-    manifest.push(format!(
+    manifest.push(tr!(
         "{}.prg : programme tokenisé (chargé en $0801) ; LOAD\"*\",8 puis RUN, ou x64sc -autostart.",
         ctx.base
     ));
     if let Some(l) = g.example_line {
-        manifest.push(format!(
+        manifest.push(tr!(
             "exemple à partir de la ligne {l} : premier sprite (sprite matériel 0) au centre, frames enchaînées (TI)."
         ));
     }
@@ -6456,18 +6661,20 @@ impl Exporter for C64BasicSprites {
         "c64-basic-sprites"
     }
     fn name(&self) -> &'static str {
-        "Commodore 64 : programme BASIC V2 pilotant les sprites du VIC-II (POKE, GOSUB)"
+        t("Commodore 64 : programme BASIC V2 pilotant les sprites du VIC-II (POKE, GOSUB)")
     }
     fn status(&self) -> ExportStatus {
         ExportStatus::EmulatorVerified
     }
     fn description(&self) -> &'static str {
-        "Programme BASIC V2 (.bas au format petcat, en minuscules) et .prg tokenisé. Les frames (blocs de \
+        t(
+            "Programme BASIC V2 (.bas au format petcat, en minuscules) et .prg tokenisé. Les frames (blocs de \
          64 octets de c64-raw) sont chargées depuis des DATA à somme de contrôle dans le haut de $2000–$3FFF \
          (banque VIC 0), sous la fin du BASIC abaissée par POKE 52/56 ; registres communs (multicolore \
          $D01C, couleurs partagées $D025/$D026, agrandissement $D017/$D01D) ; sous-programme d'affichage : \
          h = sprite matériel 0–7, b = bloc, c = couleur, x = 0–511 (bit 8 dans $D010), y, puis GOSUB. \
-         Exemple : premier sprite au centre, frames enchaînées. Vérifié dans VICE (x64sc) : sprite-verify c64-basic."
+         Exemple : premier sprite au centre, frames enchaînées. Vérifié dans VICE (x64sc) : sprite-verify c64-basic.",
+        )
     }
     fn supports(&self, machine: &str, mode: &str) -> bool {
         machine == "c64" && matches!(mode, "hw-hires" | "hw-multicolor")
@@ -6491,17 +6698,19 @@ impl Exporter for C64Basic {
         "c64-basic"
     }
     fn name(&self) -> &'static str {
-        "Commodore 64 : programme BASIC V2 avec routine en DATA (SYS 49152)"
+        t("Commodore 64 : programme BASIC V2 avec routine en DATA (SYS 49152)")
     }
     fn status(&self) -> ExportStatus {
         ExportStatus::EmulatorVerified
     }
     fn description(&self) -> &'static str {
-        "Comme c64-basic-sprites (.bas petcat, .prg, blocs dans $2000–$3FFF), plus la routine 6502 c64b \
+        t(
+            "Comme c64-basic-sprites (.bas petcat, .prg, blocs dans $2000–$3FFF), plus la routine 6502 c64b \
          (vasm6502_oldstyle) chargée en $C000 avec la table des sprites (premier bloc, frames, couleur) : \
          POKE 49155 sprite matériel, 49156 sprite du projet, 49157/49158 x, 49159 y, 49160 frame, puis \
          SYS 49152 (pointeur, couleur, X avec son bit 8, Y, activation ; paramètre hors limites ignoré). \
-         Vérifié dans VICE (x64sc) : sprite-verify c64-basic."
+         Vérifié dans VICE (x64sc) : sprite-verify c64-basic.",
+        )
     }
     fn supports(&self, machine: &str, mode: &str) -> bool {
         C64BasicSprites.supports(machine, mode)
@@ -6518,32 +6727,34 @@ impl Exporter for C64Basic {
 const QL_BASIC_OPTIONS: &[ExportOption] = &[
     ExportOption {
         name: "ligne",
-        description: "premier numéro de ligne (32 767 au plus)",
+        description: ts!("premier numéro de ligne (32 767 au plus)"),
         default: "10",
     },
     ExportOption {
         name: "pas",
-        description: "pas de numérotation",
+        description: ts!("pas de numérotation"),
         default: "10",
     },
     ExportOption {
         name: "exemple",
-        description: "ajouter le programme d'exemple (oui/non)",
-        default: "oui",
+        description: ts!("ajouter le programme d'exemple (oui/non)"),
+        default: ts!("oui"),
     },
     ExportOption {
         name: "data",
-        description: "forme des DATA : auto, hex ou decimal",
-        default: "auto (la plus courte)",
+        description: ts!("forme des DATA : auto, hex ou decimal"),
+        default: ts!("auto (la plus courte)"),
     },
     ExportOption {
         name: "frames",
-        description: "frames exportées de chaque sprite, « a-b » (numéros à partir de 0)",
-        default: "toutes",
+        description: ts!("frames exportées de chaque sprite, « a-b » (numéros à partir de 0)"),
+        default: ts!("toutes"),
     },
     ExportOption {
         name: "fonds",
-        description: "tampons de fond (0 à 16) : sauvegarde de ce que recouvre un affichage, pour l'effacer",
+        description: ts!(
+            "tampons de fond (0 à 16) : sauvegarde de ce que recouvre un affichage, pour l'effacer"
+        ),
         default: "1",
     },
 ];
@@ -6569,7 +6780,7 @@ fn ql_basic_export(
             .map(|(_, f)| f)
             .collect();
         if frames.is_empty() {
-            return Err(FormatError::Unsupported(format!(
+            return Err(FormatError::Unsupported(tr!(
                 "sprite « {} » : aucune frame dans l'intervalle demandé",
                 sprite.name
             )));
@@ -6579,7 +6790,7 @@ fn ql_basic_export(
             .map(|f| ql::encode_frame(f.frame, mode8, &codes, ctx.mode.transparency))
             .collect::<Result<Vec<_>, _>>()?;
         let words = sprite.size.width / per;
-        manifest.push(format!(
+        manifest.push(tr!(
             "sprite {n} : « {} », {}×{} points, {words} mot(s) par ligne, {} frame(s), {} octets par frame (masque, données)",
             sprite.name,
             sprite.size.width,
@@ -6598,7 +6809,7 @@ fn ql_basic_export(
         .first()
         .map(|r| ctx.project.sprite(*r))
         .transpose()?
-        .ok_or_else(|| FormatError::Unsupported("aucun sprite".into()))?;
+        .ok_or_else(|| FormatError::Unsupported(tr!("aucun sprite")))?;
     let (start, step) = crate::basic::numbering(ctx.options, 32767)?;
     let title = format!(
         "{} - Sinclair QL",
@@ -6626,46 +6837,46 @@ fn ql_basic_export(
     })?;
     manifest.insert(
         0,
-        format!(
+        tr!(
             "{}_bas : SuperBASIC (QL, MODE {}) ; bloc de {} octets (code 68008 indépendant de la position) en a=RESPR({}) ; {} ; DATA en {} ({} caractères, {} en {}).",
             ctx.base,
             if mode8 { 8 } else { 4 },
             g.blob_len,
             g.blob_len,
             match family {
-                Family::Call => "CALL a+4,sprite,x,y,frame",
-                Family::Procedure => "CALL a installe la procédure ; SPRITE sprite,x,y,frame",
+                Family::Call => t("CALL a+4,sprite,x,y,frame"),
+                Family::Procedure => t("CALL a installe la procédure ; SPRITE sprite,x,y,frame"),
             },
             g.data.label(),
             g.text.len(),
             g.other_len,
             match g.data {
-                crate::basic::DataFormat::Hex => "décimal",
-                crate::basic::DataFormat::Decimal => "hexadécimal",
+                crate::basic::DataFormat::Hex => t("décimal"),
+                crate::basic::DataFormat::Decimal => t("hexadécimal"),
             }
         ),
     );
     manifest.push(
-        "chargement : copier le fichier sur un microdrive ou une disquette (nom QDOS en _bas), puis LRUN mdv1_<nom>_bas ; RESPR réserve la mémoire jusqu'à la réinitialisation (RUN une seule fois par session).".into(),
+        tr!("chargement : copier le fichier sur un microdrive ou une disquette (nom QDOS en _bas), puis LRUN mdv1_<nom>_bas ; RESPR réserve la mémoire jusqu'à la réinitialisation (RUN une seule fois par session)."),
     );
     let slots = crate::basic::slots(ctx.options)?;
     if slots > 0 {
-        manifest.push(format!(
+        manifest.push(tr!(
             "fonds : {slots} tampon(s) de {} octets en fin de zone RESPR ; {}.",
             crate::basic::ql::slot_size(&sprites),
             match family {
-                Family::Call => "CALL a+8,tampon,sprite,x,y,frame sauve le fond puis affiche, CALL a+12,tampon le restaure",
-                Family::Procedure => "SPRITE tampon,sprite,x,y,frame sauve le fond puis affiche, EFFACE tampon le restaure",
+                Family::Call => t("CALL a+8,tampon,sprite,x,y,frame sauve le fond puis affiche, CALL a+12,tampon le restaure"),
+                Family::Procedure => t("SPRITE tampon,sprite,x,y,frame sauve le fond puis affiche, EFFACE tampon le restaure"),
             }
         ));
     }
     if let Some(l) = g.example_line {
-        manifest.push(format!(
+        manifest.push(tr!(
             "exemple à partir de la ligne {l} : premier sprite au centre, frames enchaînées (PAUSE), {}.",
             if slots > 0 {
-                "le tampon de fond 0 restaure ce que la frame précédente recouvrait"
+                t("le tampon de fond 0 restaure ce que la frame précédente recouvrait")
             } else {
-                "effacées par BLOCK"
+                t("effacées par BLOCK")
             }
         ));
     }
@@ -6690,19 +6901,21 @@ impl Exporter for QlBasic {
         "ql-basic"
     }
     fn name(&self) -> &'static str {
-        "Sinclair QL : programme SuperBASIC (routine en DATA, CALL)"
+        t("Sinclair QL : programme SuperBASIC (routine en DATA, CALL)")
     }
     fn status(&self) -> ExportStatus {
         ExportStatus::EmulatorVerified
     }
     fn description(&self) -> &'static str {
-        "Programme SuperBASIC (fichier texte <nom>_bas, fins de ligne LF) : MODE 4 ou 8, a=RESPR(n), \
+        t(
+            "Programme SuperBASIC (fichier texte <nom>_bas, fins de ligne LF) : MODE 4 ou 8, a=RESPR(n), \
          chargeur des DATA (somme de contrôle par ligne, hexadécimal ou décimal), bloc 68008 indépendant \
          de la position (préambule qlb, ql_draw_masked, table des sprites, frames ql-linear masquées) ; \
          CALL a+4,sprite,x,y,frame (D1–D4), x en points du mode arrondi au mot, y = ligne ; un sprite qui \
          sortirait de l'écran n'est pas dessiné. CALL a+8,tampon,… sauve le fond, CALL a+12,tampon le restaure. \
          Exemple : premier sprite au centre, animé par restauration du fond. \
-         Vérifié dans sQLux (ROM Minerva 1.98) : sprite-verify ql-basic."
+         Vérifié dans sQLux (ROM Minerva 1.98) : sprite-verify ql-basic.",
+        )
     }
     fn supports(&self, machine: &str, mode: &str) -> bool {
         machine == "sinclair-ql" && matches!(mode, "sw-mode4" | "sw-mode8")
@@ -6726,16 +6939,18 @@ impl Exporter for QlBasicExt {
         "ql-basic-ext"
     }
     fn name(&self) -> &'static str {
-        "Sinclair QL : programme SuperBASIC avec la procédure résidente SPRITE"
+        t("Sinclair QL : programme SuperBASIC avec la procédure résidente SPRITE")
     }
     fn status(&self) -> ExportStatus {
         ExportStatus::EmulatorVerified
     }
     fn description(&self) -> &'static str {
-        "Comme ql-basic, puis CALL a relie au SuperBASIC la procédure SPRITE (vecteur BP.INIT, $110) ; \
+        t(
+            "Comme ql-basic, puis CALL a relie au SuperBASIC la procédure SPRITE (vecteur BP.INIT, $110) ; \
          SPRITE sprite,x,y,frame (4 entiers) ou SPRITE tampon,sprite,x,y,frame (5 : sauve le fond puis \
          affiche) lit ses paramètres par CA.GTINT ($112) et refuse un autre nombre (« bad parameter ») ; \
-         la procédure EFFACE tampon, reliée par le même BP.INIT, restaure le fond. Vérifié dans sQLux (ROM Minerva 1.98) : sprite-verify ql-basic."
+         la procédure EFFACE tampon, reliée par le même BP.INIT, restaure le fond. Vérifié dans sQLux (ROM Minerva 1.98) : sprite-verify ql-basic.",
+        )
     }
     fn supports(&self, machine: &str, mode: &str) -> bool {
         QlBasic.supports(machine, mode)
@@ -6752,32 +6967,34 @@ impl Exporter for QlBasicExt {
 const A2_BASIC_OPTIONS: &[ExportOption] = &[
     ExportOption {
         name: "ligne",
-        description: "premier numéro de ligne",
+        description: ts!("premier numéro de ligne"),
         default: "10",
     },
     ExportOption {
         name: "pas",
-        description: "pas de numérotation",
+        description: ts!("pas de numérotation"),
         default: "10",
     },
     ExportOption {
         name: "exemple",
-        description: "ajouter le programme d'exemple (oui/non)",
-        default: "oui",
+        description: ts!("ajouter le programme d'exemple (oui/non)"),
+        default: ts!("oui"),
     },
     ExportOption {
         name: "data",
-        description: "forme des DATA : auto, hex ou decimal",
-        default: "auto (la plus courte)",
+        description: ts!("forme des DATA : auto, hex ou decimal"),
+        default: ts!("auto (la plus courte)"),
     },
     ExportOption {
         name: "frames",
-        description: "frames exportées de chaque sprite, « a-b » (numéros à partir de 0)",
-        default: "toutes",
+        description: ts!("frames exportées de chaque sprite, « a-b » (numéros à partir de 0)"),
+        default: ts!("toutes"),
     },
     ExportOption {
         name: "fonds",
-        description: "tampons de fond (0 à 16) : sauvegarde de ce que recouvre un affichage, pour l'effacer",
+        description: ts!(
+            "tampons de fond (0 à 16) : sauvegarde de ce que recouvre un affichage, pour l'effacer"
+        ),
         default: "1",
     },
 ];
@@ -6803,7 +7020,7 @@ fn a2_basic_export(
             .map(|(_, f)| f)
             .collect();
         if frames.is_empty() {
-            return Err(FormatError::Unsupported(format!(
+            return Err(FormatError::Unsupported(tr!(
                 "sprite « {} » : aucune frame dans l'intervalle demandé",
                 sprite.name
             )));
@@ -6823,16 +7040,19 @@ fn a2_basic_export(
             })
             .collect::<Result<Vec<_>, _>>()?;
         let too_big = |v: u32| {
-            u8::try_from(v).map_err(|_| {
-                FormatError::Unsupported(format!("sprite « {} » trop grand", sprite.name))
-            })
+            u8::try_from(v)
+                .map_err(|_| FormatError::Unsupported(tr!("sprite « {} » trop grand", sprite.name)))
         };
-        manifest.push(format!(
+        manifest.push(tr!(
             "sprite {n} : « {} », {}×{}, {width} colonne(s), {height} {}, {} frame(s), {} octets par frame",
             sprite.name,
             sprite.size.width,
             sprite.size.height,
-            if mode == A2Mode::Hgr { "ligne(s)" } else { "rangée(s) de texte" },
+            if mode == A2Mode::Hgr {
+                t("ligne(s)")
+            } else {
+                t("rangée(s) de texte")
+            },
             encoded.len(),
             encoded[0].len()
         ));
@@ -6847,7 +7067,7 @@ fn a2_basic_export(
         .first()
         .map(|r| ctx.project.sprite(*r))
         .transpose()?
-        .ok_or_else(|| FormatError::Unsupported("aucun sprite".into()))?;
+        .ok_or_else(|| FormatError::Unsupported(tr!("aucun sprite")))?;
     let (start, step) = crate::basic::numbering(ctx.options, 63999)?;
     let slots = crate::basic::slots(ctx.options)?;
     let title = format!(
@@ -6877,48 +7097,48 @@ fn a2_basic_export(
     if slots > 0 {
         let size = crate::basic::apple2::slot_size(mode, &sprites);
         let at = usize::from(crate::basic::apple2::BASE) + g.blob_len - usize::from(slots) * size;
-        manifest.push(format!(
+        manifest.push(tr!(
             "fonds : {slots} tampon(s) de {size} octets en ${at:04X} ; {}.",
             match family {
-                Family::Call => "POKE 24587,tampon avant CALL 24576 sauve le fond puis affiche (255 : sans sauvegarde), POKE 24587,tampon : CALL 24579 le restaure",
-                Family::Ampersand => "& sprite,x,y,frame,tampon sauve le fond puis affiche, & tampon le restaure",
+                Family::Call => t("POKE 24587,tampon avant CALL 24576 sauve le fond puis affiche (255 : sans sauvegarde), POKE 24587,tampon : CALL 24579 le restaure"),
+                Family::Ampersand => t("& sprite,x,y,frame,tampon sauve le fond puis affiche, & tampon le restaure"),
             }
         ));
     }
     manifest.insert(
         0,
-        format!(
+        tr!(
             "{}.bas : Applesoft (Apple //e) ; bloc de {} octets en $6000 (HIMEM: 24576) ; {} ; DATA en {} ({} caractères, {} en {}).",
             ctx.base,
             g.blob_len,
             match family {
-                Family::Call => "POKE 24582 sprite, 24583/24584 x, 24585 y, 24586 frame, 24587 tampon (255 : aucun), puis CALL 24576",
-                Family::Ampersand => "vecteur & ($3F5 → $600C) ; & sprite,x,y,frame",
+                Family::Call => t("POKE 24582 sprite, 24583/24584 x, 24585 y, 24586 frame, 24587 tampon (255 : aucun), puis CALL 24576"),
+                Family::Ampersand => t("vecteur & ($3F5 → $600C) ; & sprite,x,y,frame"),
             },
             g.data.label(),
             g.text.len(),
             g.other_len,
             match g.data {
-                crate::basic::DataFormat::Hex => "décimal",
-                crate::basic::DataFormat::Decimal => "hexadécimal",
+                crate::basic::DataFormat::Hex => t("décimal"),
+                crate::basic::DataFormat::Decimal => t("hexadécimal"),
             }
         ),
     );
     manifest.push(
-        "chargement : saisir le texte ou le coller dans un émulateur (MAME : clavier naturel ; AppleWin : coller), puis RUN.".into(),
+        tr!("chargement : saisir le texte ou le coller dans un émulateur (MAME : clavier naturel ; AppleWin : coller), puis RUN."),
     );
     if let Some(l) = g.example_line {
-        manifest.push(format!(
+        manifest.push(tr!(
             "exemple à partir de la ligne {l} : premier sprite au centre{}.",
             match (slots > 0, mode) {
                 (true, _) => {
-                    ", frames enchaînées ; le tampon de fond 0 restaure ce que la frame précédente recouvrait"
+                    t(", frames enchaînées ; le tampon de fond 0 restaure ce que la frame précédente recouvrait")
                 }
                 (false, A2Mode::Dlgr) => {
-                    " (frames côte à côte, sans animation : pas de primitive de tracé en double basse résolution)"
+                    t(" (frames côte à côte, sans animation : pas de primitive de tracé en double basse résolution)")
                 }
-                (false, A2Mode::Hgr) => ", frames enchaînées, effacées par HCOLOR=0 et HPLOT",
-                (false, A2Mode::Lgr) => ", frames enchaînées, effacées par COLOR=0 et HLIN",
+                (false, A2Mode::Hgr) => t(", frames enchaînées, effacées par HCOLOR=0 et HPLOT"),
+                (false, A2Mode::Lgr) => t(", frames enchaînées, effacées par COLOR=0 et HLIN"),
             }
         ));
     }
@@ -6943,19 +7163,21 @@ impl Exporter for A2Basic {
         "a2-basic"
     }
     fn name(&self) -> &'static str {
-        "Apple //e : programme Applesoft (routine en DATA, CALL 24576)"
+        t("Apple //e : programme Applesoft (routine en DATA, CALL 24576)")
     }
     fn status(&self) -> ExportStatus {
         ExportStatus::EmulatorVerified
     }
     fn description(&self) -> &'static str {
-        "Programme Applesoft texte (.bas, majuscules) : HIMEM: 24576, mise en place de l'écran (HGR, GR ou \
+        t(
+            "Programme Applesoft texte (.bas, majuscules) : HIMEM: 24576, mise en place de l'écran (HGR, GR ou \
          double basse résolution), chargeur des DATA (somme de contrôle par ligne) qui copie en $6000 le \
          préambule a2b, la routine du mode (a2_draw_masked ou a2_lores_draw), la table des sprites et les \
          frames masquées ; POKE 24582 sprite, 24583/24584 x, 24585 y, 24586 frame, 24587 tampon de fond \
          (255 : aucun), puis CALL 24576 ; CALL 24579 restaure le fond du tampon 24587. Haute résolution : x en points logiques (par 7), y en lignes ; basse et double basse résolution : \
          x et y en blocs (y par 2). Double haute résolution non proposée. Vérifié dans MAME (apple2e, saisie \
-         par le clavier naturel) : sprite-verify a2-basic."
+         par le clavier naturel) : sprite-verify a2-basic.",
+        )
     }
     fn supports(&self, machine: &str, mode: &str) -> bool {
         machine == "apple2e" && crate::basic::apple2::A2Mode::from_mode(mode).is_some()
@@ -6979,17 +7201,19 @@ impl Exporter for A2BasicExt {
         "a2-basic-ext"
     }
     fn name(&self) -> &'static str {
-        "Apple //e : programme Applesoft avec l'extension & (& sprite,x,y,frame)"
+        t("Apple //e : programme Applesoft avec l'extension & (& sprite,x,y,frame)")
     }
     fn status(&self) -> ExportStatus {
         ExportStatus::EmulatorVerified
     }
     fn description(&self) -> &'static str {
-        "Comme a2-basic, puis POKE 1013,76 : POKE 1014,12 : POKE 1015,96 dirige le vecteur & ($3F5) vers \
+        t(
+            "Comme a2-basic, puis POKE 1013,76 : POKE 1014,12 : POKE 1015,96 dirige le vecteur & ($3F5) vers \
          $600C ; & sprite,x,y,frame affiche, & sprite,x,y,frame,tampon sauve le fond puis affiche, & tampon \
          le restaure ; la routine lit ses paramètres par les routines de l'Applesoft (GETBYT, CHKCOM, \
          FRMNUM, GETADR, COMBYTE). Vérifié dans MAME (apple2e, saisie par le clavier naturel) : \
-         sprite-verify a2-basic."
+         sprite-verify a2-basic.",
+        )
     }
     fn supports(&self, machine: &str, mode: &str) -> bool {
         A2Basic.supports(machine, mode)
@@ -7020,7 +7244,7 @@ fn oric_basic_export(
             .map(|(_, f)| f)
             .collect();
         if frames.is_empty() {
-            return Err(FormatError::Unsupported(format!(
+            return Err(FormatError::Unsupported(tr!(
                 "sprite « {} » : aucune frame dans l'intervalle demandé",
                 sprite.name
             )));
@@ -7030,12 +7254,11 @@ fn oric_basic_export(
             .map(|f| oric::encode_frame(f.frame, ctx.mode.transparency))
             .collect::<Result<Vec<_>, _>>()?;
         let too_big = |v: u32| {
-            u8::try_from(v).map_err(|_| {
-                FormatError::Unsupported(format!("sprite « {} » trop grand", sprite.name))
-            })
+            u8::try_from(v)
+                .map_err(|_| FormatError::Unsupported(tr!("sprite « {} » trop grand", sprite.name)))
         };
         let cells = sprite.size.width / 6;
-        manifest.push(format!(
+        manifest.push(tr!(
             "sprite {n} : « {} », {}×{}, {cells} cellule(s), {} frame(s), {} octets par frame",
             sprite.name,
             sprite.size.width,
@@ -7054,7 +7277,7 @@ fn oric_basic_export(
         .first()
         .map(|r| ctx.project.sprite(*r))
         .transpose()?
-        .ok_or_else(|| FormatError::Unsupported("aucun sprite".into()))?;
+        .ok_or_else(|| FormatError::Unsupported(tr!("aucun sprite")))?;
     let (start, step) = crate::basic::numbering(ctx.options, crate::native::oric_tap::MAX_LINE)?;
     let slots = crate::basic::slots(ctx.options)?;
     let title = format!("{} - Oric", crate::basic::ascii_text(&ctx.project.name));
@@ -7079,7 +7302,7 @@ fn oric_basic_export(
     })?;
     manifest.insert(
         0,
-        format!(
+        tr!(
             "{}.bas et {}.tap : BASIC de l'Oric ; bloc de {} octets en {} (#{:04X}, sous HIMEM, avant $9800) ; {} ; DATA en {} ({} octets tokenisés, {} en {}).",
             ctx.base,
             ctx.base,
@@ -7087,38 +7310,38 @@ fn oric_basic_export(
             g.base,
             g.base,
             match family {
-                Family::Call => "POKE B+6 sprite, B+7 x, B+8 y, B+9 frame, B+10 tampon (255 : aucun), puis CALL B",
-                Family::Bang => "DOKE 757,B+11 (vecteur !) ; ! sprite,x,y,frame (Atmos, BASIC 1.1)",
+                Family::Call => t("POKE B+6 sprite, B+7 x, B+8 y, B+9 frame, B+10 tampon (255 : aucun), puis CALL B"),
+                Family::Bang => t("DOKE 757,B+11 (vecteur !) ; ! sprite,x,y,frame (Atmos, BASIC 1.1)"),
             },
             g.data.label(),
             g.program_len,
             g.other_len,
             match g.data {
-                crate::basic::DataFormat::Hex => "décimal",
-                crate::basic::DataFormat::Decimal => "hexadécimal",
+                crate::basic::DataFormat::Hex => t("décimal"),
+                crate::basic::DataFormat::Decimal => t("hexadécimal"),
             }
         ),
     );
     if let Some((at, size)) = g.slots_at {
-        manifest.push(format!(
+        manifest.push(tr!(
             "fonds : {slots} tampon(s) de {size} octets en {at} ; {}.",
             match family {
-                Family::Call => "POKE B+10,tampon avant CALL B sauve le fond puis affiche, POKE B+10,tampon : CALL B+3 le restaure",
-                Family::Bang => "! sprite,x,y,frame,tampon sauve le fond puis affiche, ! tampon le restaure",
+                Family::Call => t("POKE B+10,tampon avant CALL B sauve le fond puis affiche, POKE B+10,tampon : CALL B+3 le restaure"),
+                Family::Bang => t("! sprite,x,y,frame,tampon sauve le fond puis affiche, ! tampon le restaure"),
             }
         ));
     }
-    manifest.push(format!(
+    manifest.push(tr!(
         "chargement : CLOAD \"\" de {}.tap (lancement automatique) ; le .bas se saisit tel quel (lignes de 78 caractères au plus).",
         ctx.base
     ));
     if let Some(l) = g.example_line {
-        manifest.push(format!(
+        manifest.push(tr!(
             "exemple à partir de la ligne {l} : premier sprite au centre, frames enchaînées{}.",
             if g.slots_at.is_some() {
-                " ; le tampon de fond 0 restaure ce que la frame précédente recouvrait"
+                t(" ; le tampon de fond 0 restaure ce que la frame précédente recouvrait")
             } else {
-                ", effacées par CURSET et FILL (octets $40, papier)"
+                t(", effacées par CURSET et FILL (octets $40, papier)")
             }
         ));
     }
@@ -7149,19 +7372,23 @@ impl Exporter for OricBasic {
         "oric-basic"
     }
     fn name(&self) -> &'static str {
-        "Oric Atmos (Oric-1 non vérifié) : programme BASIC (routine en DATA, CALL) + cassette .tap"
+        t(
+            "Oric Atmos (Oric-1 non vérifié) : programme BASIC (routine en DATA, CALL) + cassette .tap",
+        )
     }
     fn status(&self) -> ExportStatus {
         ExportStatus::EmulatorVerified
     }
     fn description(&self) -> &'static str {
-        "Programme BASIC texte (.bas, majuscules, lignes de 78 caractères au plus) et cassette .tap \
+        t(
+            "Programme BASIC texte (.bas, majuscules, lignes de 78 caractères au plus) et cassette .tap \
          tokenisée à lancement automatique : HIMEM sous le bloc (aligné sur une page, juste sous $9800), \
          HIRES, chargeur des DATA (somme de contrôle par ligne) qui copie le préambule ob relogé, la \
          routine oric_draw_masked, la table et les frames oric-hires ; POKE B+6 sprite, B+7 x (0-239, \
          par 6), B+8 y, B+9 frame, B+10 tampon de fond (255 : aucun), puis CALL B ; CALL B+3 restaure \
          le fond. Vérifié dans Oricutron (Atmos, ROM 1.1b) : sprite-verify oric-basic ; Oric-1 \
-         (ROM 1.0) non vérifié."
+         (ROM 1.0) non vérifié.",
+        )
     }
     fn supports(&self, machine: &str, mode: &str) -> bool {
         machine == "oric" && mode == "sw-hires"
@@ -7185,16 +7412,18 @@ impl Exporter for OricBasicExt {
         "oric-basic-ext"
     }
     fn name(&self) -> &'static str {
-        "Oric Atmos : programme BASIC avec l'instruction ! (! sprite,x,y,frame) + cassette .tap"
+        t("Oric Atmos : programme BASIC avec l'instruction ! (! sprite,x,y,frame) + cassette .tap")
     }
     fn status(&self) -> ExportStatus {
         ExportStatus::EmulatorVerified
     }
     fn description(&self) -> &'static str {
-        "Comme oric-basic, puis DOKE 757,B+11 dirige le vecteur de l'instruction ! ($02F5) vers le \
+        t(
+            "Comme oric-basic, puis DOKE 757,B+11 dirige le vecteur de l'instruction ! ($02F5) vers le \
          préambule ; ! sprite,x,y,frame affiche, ! sprite,x,y,frame,tampon sauve le fond puis affiche, \
          ! tampon le restaure ; paramètres lus par les sous-programmes de la ROM BASIC 1.1 ($D8C8, \
-         $D065) : Atmos seulement. Vérifié dans Oricutron : sprite-verify oric-basic."
+         $D065) : Atmos seulement. Vérifié dans Oricutron : sprite-verify oric-basic.",
+        )
     }
     fn supports(&self, machine: &str, mode: &str) -> bool {
         OricBasic.supports(machine, mode)
@@ -7227,7 +7456,7 @@ fn sam_basic_export(
             .map(|(_, f)| f)
             .collect();
         if frames.is_empty() {
-            return Err(FormatError::Unsupported(format!(
+            return Err(FormatError::Unsupported(tr!(
                 "sprite « {} » : aucune frame dans l'intervalle demandé",
                 sprite.name
             )));
@@ -7244,12 +7473,11 @@ fn sam_basic_export(
             })
             .collect::<Result<Vec<_>, _>>()?;
         let too_big = |v: u32| {
-            u8::try_from(v).map_err(|_| {
-                FormatError::Unsupported(format!("sprite « {} » trop grand", sprite.name))
-            })
+            u8::try_from(v)
+                .map_err(|_| FormatError::Unsupported(tr!("sprite « {} » trop grand", sprite.name)))
         };
         let width_bytes = encoded[0].1;
-        manifest.push(format!(
+        manifest.push(tr!(
             "sprite {n} : « {} », {}×{}, {width_bytes} octet(s) d'écran par ligne, {} frame(s), {} octets par frame",
             sprite.name,
             sprite.size.width,
@@ -7268,7 +7496,7 @@ fn sam_basic_export(
         .first()
         .map(|r| ctx.project.sprite(*r))
         .transpose()?
-        .ok_or_else(|| FormatError::Unsupported("aucun sprite".into()))?;
+        .ok_or_else(|| FormatError::Unsupported(tr!("aucun sprite")))?;
     let codes = ColorContext::for_sprite(ctx.mode, ctx.project, first).codes;
     let entries = if mode == 3 { 4 } else { 16 };
     let palette: Vec<u8> = codes
@@ -7305,7 +7533,7 @@ fn sam_basic_export(
     })?;
     manifest.insert(
         0,
-        format!(
+        tr!(
             "{}.bas et {}.mgt : SAM BASIC, MODE {mode} ; bloc de {} octets en {} (CLEAR {}) ; {} ; DATA en {} ({} octets tokenisés, {} en {}).",
             ctx.base,
             ctx.base,
@@ -7313,38 +7541,38 @@ fn sam_basic_export(
             g.base,
             g.base - 1,
             match family {
-                Family::Call => "CALL b,sprite,x,y,frame",
-                Family::Procedure => "procédure sprite n,x,y,f (DEF PROC)",
+                Family::Call => t("CALL b,sprite,x,y,frame"),
+                Family::Procedure => t("procédure sprite n,x,y,f (DEF PROC)"),
             },
             g.data.label(),
             g.program_len,
             g.other_len,
             match g.data {
-                crate::basic::DataFormat::Hex => "décimal",
-                crate::basic::DataFormat::Decimal => "hexadécimal",
+                crate::basic::DataFormat::Hex => t("décimal"),
+                crate::basic::DataFormat::Decimal => t("hexadécimal"),
             }
         ),
     );
     if let Some((at, size)) = g.slots_at {
-        manifest.push(format!(
+        manifest.push(tr!(
             "fonds : {slots} tampon(s) de {size} octets en {at} ; {}.",
             match family {
-                Family::Call => "CALL b,sprite,x,y,frame,tampon sauve le fond puis affiche, CALL b,tampon le restaure",
-                Family::Procedure => "spritef tampon,sprite,x,y,frame sauve le fond puis affiche, efface tampon le restaure",
+                Family::Call => t("CALL b,sprite,x,y,frame,tampon sauve le fond puis affiche, CALL b,tampon le restaure"),
+                Family::Procedure => t("spritef tampon,sprite,x,y,frame sauve le fond puis affiche, efface tampon le restaure"),
             }
         ));
     }
-    manifest.push(format!(
+    manifest.push(tr!(
         "chargement : disquette {}.mgt dans le lecteur 1, puis BOOT : SAMDOS charge et lance le fichier « auto » ; sans DOS sur la disquette, SimCoupe fournit le sien.",
         ctx.base
     ));
     if let Some(l) = g.example_line {
-        manifest.push(format!(
+        manifest.push(tr!(
             "exemple à partir de la ligne {l} : premier sprite au centre, frames enchaînées (PAUSE){}.",
             if g.slots_at.is_some() {
-                " ; le tampon de fond 0 restaure ce que la frame précédente recouvrait"
+                t(" ; le tampon de fond 0 restaure ce que la frame précédente recouvrait")
             } else {
-                ", écran effacé par CLS"
+                t(", écran effacé par CLS")
             }
         ));
     }
@@ -7375,18 +7603,22 @@ impl Exporter for SamBasic {
         "sam-basic"
     }
     fn name(&self) -> &'static str {
-        "SAM Coupé : programme SAM BASIC (routine en DATA, CALL avec paramètres) + disquette .mgt"
+        t(
+            "SAM Coupé : programme SAM BASIC (routine en DATA, CALL avec paramètres) + disquette .mgt",
+        )
     }
     fn status(&self) -> ExportStatus {
         ExportStatus::EmulatorVerified
     }
     fn description(&self) -> &'static str {
-        "Programme SAM BASIC texte (.bas) et disquette .mgt (fichier « auto » tokenisé, lancé par SAMDOS) : \
+        t(
+            "Programme SAM BASIC texte (.bas) et disquette .mgt (fichier « auto » tokenisé, lancé par SAMDOS) : \
          CLEAR sous le bloc (adresse linéaire 65536, ou 49152 au-delà de 16 Kio), MODE, PALETTE, chargeur \
          des DATA (somme de contrôle par ligne) qui copie le préambule sb, les routines de sam-asm, la \
          table et les frames sam-linear ; CALL b,sprite,x,y,frame affiche, CALL b,sprite,x,y,frame,tampon \
          sauve le fond puis affiche, CALL b,tampon le restaure. MODE 1 à 4 ; x en points (par octet \
-         d'écran), y en lignes. Vérifié dans SimCoupe (ROM 3.0, SAMDOS intégré) : sprite-verify sam-basic."
+         d'écran), y en lignes. Vérifié dans SimCoupe (ROM 3.0, SAMDOS intégré) : sprite-verify sam-basic.",
+        )
     }
     fn supports(&self, machine: &str, mode: &str) -> bool {
         machine == "sam-coupe" && sam_mode_number(mode).is_some()
@@ -7410,16 +7642,20 @@ impl Exporter for SamBasicExt {
         "sam-basic-ext"
     }
     fn name(&self) -> &'static str {
-        "SAM Coupé : programme SAM BASIC avec les procédures sprite, spritef et efface + disquette .mgt"
+        t(
+            "SAM Coupé : programme SAM BASIC avec les procédures sprite, spritef et efface + disquette .mgt",
+        )
     }
     fn status(&self) -> ExportStatus {
         ExportStatus::EmulatorVerified
     }
     fn description(&self) -> &'static str {
-        "Comme sam-basic, avec trois procédures (DEF PROC) qui appellent le bloc : sprite n,x,y,f \
+        t(
+            "Comme sam-basic, avec trois procédures (DEF PROC) qui appellent le bloc : sprite n,x,y,f \
          affiche, spritef t,n,x,y,f sauve le fond puis affiche, efface t le restaure. Les appels de \
          l'exemple portent le pointeur caché sur leur DEF PROC, calculé pour un programme chargé en \
-         &5CD5 (ROM 3.0). Vérifié dans SimCoupe : sprite-verify sam-basic."
+         &5CD5 (ROM 3.0). Vérifié dans SimCoupe : sprite-verify sam-basic.",
+        )
     }
     fn supports(&self, machine: &str, mode: &str) -> bool {
         SamBasic.supports(machine, mode)
@@ -7455,7 +7691,7 @@ fn thomson_basic_export(ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatE
             .map(|(_, f)| f)
             .collect();
         if frames.is_empty() {
-            return Err(FormatError::Unsupported(format!(
+            return Err(FormatError::Unsupported(tr!(
                 "sprite « {} » : aucune frame dans l'intervalle demandé",
                 sprite.name
             )));
@@ -7466,11 +7702,10 @@ fn thomson_basic_export(ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatE
             .collect::<Result<Vec<_>, _>>()?;
         let units = sprite.size.width / format.pixels_per_unit();
         let too_big = |v: u32| {
-            u8::try_from(v).map_err(|_| {
-                FormatError::Unsupported(format!("sprite « {} » trop grand", sprite.name))
-            })
+            u8::try_from(v)
+                .map_err(|_| FormatError::Unsupported(tr!("sprite « {} » trop grand", sprite.name)))
         };
-        manifest.push(format!(
+        manifest.push(tr!(
             "sprite {n} : « {} », {}×{}, {units} unité(s) de {} points, {} frame(s), {} octets par frame",
             sprite.name,
             sprite.size.width,
@@ -7490,7 +7725,7 @@ fn thomson_basic_export(ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatE
         .first()
         .map(|r| ctx.project.sprite(*r))
         .transpose()?
-        .ok_or_else(|| FormatError::Unsupported("aucun sprite".into()))?;
+        .ok_or_else(|| FormatError::Unsupported(tr!("aucun sprite")))?;
     let palette =
         to8.map(|_| ef9369_palette(&ColorContext::for_sprite(ctx.mode, ctx.project, first).codes));
     let (start, step) = crate::basic::numbering(ctx.options, 63_999)?;
@@ -7498,7 +7733,7 @@ fn thomson_basic_export(ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatE
     let title = format!(
         "{} - {}",
         crate::basic::ascii_text(&ctx.project.name),
-        crate::basic::ascii_text(ctx.machine.name)
+        crate::basic::basic_ascii(t(ctx.machine.name))
     );
     let g = program(&Params {
         variant,
@@ -7523,46 +7758,46 @@ fn thomson_basic_export(ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatE
     })?;
     manifest.insert(
         0,
-        format!(
+        tr!(
             "{}.bas : BASIC 1.0 ; bloc de {} octets (indépendant de la position) en {} (CLEAR 300,{}) ; POKE B+4 sprite, B+5/B+6 x (fort, faible), B+7 y, B+8 frame, B+9 tampon (255 : aucun), puis EXEC B{} ; DATA en {} ({} caractères, {} en {}).",
             ctx.base,
             g.blob_len,
             g.base,
             g.base - 1,
             match to8 {
-                Some(mode) => format!(" ; palette ($E7DB, $E7DA) et mode ($E7DC = {mode}) écrits par le programme"),
+                Some(mode) => tr!(" ; palette ($E7DB, $E7DA) et mode ($E7DC = {mode}) écrits par le programme"),
                 None => String::new(),
             },
             g.data.label(),
             g.text.len(),
             g.other_len,
             match g.data {
-                crate::basic::DataFormat::Hex => "décimal",
-                crate::basic::DataFormat::Decimal => "hexadécimal",
+                crate::basic::DataFormat::Hex => t("décimal"),
+                crate::basic::DataFormat::Decimal => t("hexadécimal"),
             }
         ),
     );
     if let Some((at, size)) = g.slots_at {
-        manifest.push(format!(
+        manifest.push(tr!(
             "fonds : {slots} tampon(s) de {size} octets en {at} ; POKE B+9,tampon avant EXEC B sauve le fond puis affiche, POKE B+9,tampon : EXEC B+2 le restaure."
         ));
     }
-    manifest.push(format!(
+    manifest.push(tr!(
         "chargement : {} ; taper le texte, ou le faire taper par dcmoto (Fichier, Simuler le clavier), puis RUN.",
         match ctx.machine.id {
-            "thomson-mo5" => "MO5, BASIC 1.0 au démarrage",
-            "thomson-to8" => "TO8, BASIC 1.0 (touche 2 du menu)",
-            "thomson-to9" => "TO9, BASIC 1.0 (touche 4 du menu)",
+            "thomson-mo5" => t("MO5, BASIC 1.0 au démarrage"),
+            "thomson-to8" => t("TO8, BASIC 1.0 (touche 2 du menu)"),
+            "thomson-to9" => t("TO9, BASIC 1.0 (touche 4 du menu)"),
             _ => "TO7/70, cartouche BASIC 1.0",
         }
     ));
     if let Some(l) = g.example_line {
-        manifest.push(format!(
+        manifest.push(tr!(
             "exemple à partir de la ligne {l} : premier sprite au centre, frames enchaînées{}.",
             if g.slots_at.is_some() {
-                " ; le tampon de fond 0 restaure ce que la frame précédente recouvrait"
+                t(" ; le tampon de fond 0 restaure ce que la frame précédente recouvrait")
             } else {
-                ", écran effacé par CLS"
+                t(", écran effacé par CLS")
             }
         ));
     }
@@ -7598,7 +7833,7 @@ impl Exporter for ThomsonBasic {
         "thomson-basic"
     }
     fn name(&self) -> &'static str {
-        "Thomson MO5/TO7/70/TO8/TO9 : programme BASIC 1.0 (routine en DATA, EXEC)"
+        t("Thomson MO5/TO7/70/TO8/TO9 : programme BASIC 1.0 (routine en DATA, EXEC)")
     }
     fn status(&self) -> ExportStatus {
         ExportStatus::EmulatorVerified
@@ -7613,13 +7848,15 @@ impl Exporter for ThomsonBasic {
         }
     }
     fn description(&self) -> &'static str {
-        "Programme BASIC 1.0 texte (.bas, majuscules) à saisir ou à faire taper par dcmoto : CLEAR sous le \
+        t(
+            "Programme BASIC 1.0 texte (.bas, majuscules) à saisir ou à faire taper par dcmoto : CLEAR sous le \
          bloc (juste sous &H9FFF sur MO5, &HDFFF sur TO8 et TO9, supposé aussi sur TO7/70), CLS, TO8/TO9 : palette et mode \
          vidéo, chargeur des DATA (somme de contrôle par ligne) qui copie le préambule ts (6809, \
          indépendant de la position), la routine de thomson-asm, la table et les frames thomson-linear ; \
          POKE B+4 sprite, B+5/B+6 x en points, B+7 y, B+8 frame, B+9 tampon de fond (255 : aucun), puis \
          EXEC B ; EXEC B+2 restaure le fond. Vérifié dans dcmoto 2026.01.14 (MO5, TO8 en attributs, \
-         bitmap 4 et bitmap 16, TO9) : sprite-verify thomson-basic ; TO7/70 non vérifié (cartouche BASIC)."
+         bitmap 4 et bitmap 16, TO9) : sprite-verify thomson-basic ; TO7/70 non vérifié (cartouche BASIC).",
+        )
     }
     fn supports(&self, machine: &str, mode: &str) -> bool {
         thomson_basic_setup(machine, mode).is_some()
@@ -7636,37 +7873,39 @@ impl Exporter for ThomsonBasic {
 const CPC_BASIC_OPTIONS: &[ExportOption] = &[
     ExportOption {
         name: "adresse",
-        description: "adresse de chargement du bloc (décimal ou &hex)",
-        default: "la plus haute sous HIMEM (&A67B)",
+        description: ts!("adresse de chargement du bloc (décimal ou &hex)"),
+        default: ts!("la plus haute sous HIMEM (&A67B)"),
     },
     ExportOption {
         name: "ligne",
-        description: "premier numéro de ligne",
+        description: ts!("premier numéro de ligne"),
         default: "10",
     },
     ExportOption {
         name: "pas",
-        description: "pas de numérotation",
+        description: ts!("pas de numérotation"),
         default: "10",
     },
     ExportOption {
         name: "exemple",
-        description: "ajouter le programme d'exemple (oui/non)",
-        default: "oui",
+        description: ts!("ajouter le programme d'exemple (oui/non)"),
+        default: ts!("oui"),
     },
     ExportOption {
         name: "data",
-        description: "forme des DATA : auto, hex ou decimal",
-        default: "auto (la plus compacte)",
+        description: ts!("forme des DATA : auto, hex ou decimal"),
+        default: ts!("auto (la plus compacte)"),
     },
     ExportOption {
         name: "frames",
-        description: "frames exportées de chaque sprite, « a-b » (numéros à partir de 0)",
-        default: "toutes",
+        description: ts!("frames exportées de chaque sprite, « a-b » (numéros à partir de 0)"),
+        default: ts!("toutes"),
     },
     ExportOption {
         name: "fonds",
-        description: "tampons de fond (0 à 16) : sauvegarde de ce que recouvre un affichage, pour l'effacer",
+        description: ts!(
+            "tampons de fond (0 à 16) : sauvegarde de ce que recouvre un affichage, pour l'effacer"
+        ),
         default: "1",
     },
 ];
@@ -7676,8 +7915,7 @@ fn frame_range(options: &ExportOptions) -> Result<Option<(usize, usize)>, Format
     let Some(text) = options.get("frames") else {
         return Ok(None);
     };
-    let bad =
-        || FormatError::Unsupported(format!("option frames : « {text} » (forme a-b attendue)"));
+    let bad = || FormatError::Unsupported(tr!("option frames : « {text} » (forme a-b attendue)"));
     let (a, b) = text.split_once('-').unwrap_or((text, text));
     let a: usize = a.trim().parse().map_err(|_| bad())?;
     let b: usize = b.trim().parse().map_err(|_| bad())?;
@@ -7712,14 +7950,14 @@ fn cpc_basic_export(
             .map(|(_, f)| f)
             .collect();
         if frames.is_empty() {
-            return Err(FormatError::Unsupported(format!(
+            return Err(FormatError::Unsupported(tr!(
                 "sprite « {} » : aucune frame dans l'intervalle demandé",
                 sprite.name
             )));
         }
         let wb = sprite.size.width / mode.pixels_per_byte();
         if wb > 80 || sprite.size.height > 200 {
-            return Err(FormatError::Unsupported(format!(
+            return Err(FormatError::Unsupported(tr!(
                 "sprite « {} » plus grand que l'écran",
                 sprite.name
             )));
@@ -7728,7 +7966,7 @@ fn cpc_basic_export(
             .iter()
             .map(|f| cpc::encode_frame(mode, f.frame, true, ctx.mode.transparency))
             .collect::<Result<Vec<_>, _>>()?;
-        manifest.push(format!(
+        manifest.push(tr!(
             "sprite {n} : « {} », {}×{} points, {} frame(s), {} octets par frame (masque, donnée)",
             sprite.name,
             sprite.size.width,
@@ -7748,7 +7986,7 @@ fn cpc_basic_export(
         .first()
         .map(|r| ctx.project.sprite(*r))
         .transpose()?
-        .ok_or_else(|| FormatError::Unsupported("aucun sprite".into()))?;
+        .ok_or_else(|| FormatError::Unsupported(tr!("aucun sprite")))?;
     let example = if ctx.options.flag("exemple", true)? {
         let cc = ColorContext::for_sprite(ctx.mode, ctx.project, first);
         Some(Example {
@@ -7790,13 +8028,13 @@ fn cpc_basic_export(
     let bas_name = format!("{}.bas", ctx.base);
     manifest.insert(
         0,
-        format!(
+        tr!(
             "{bas_name} : Locomotive BASIC (CPC 464/664/6128), {} ; bloc de {} octets en &{:04X}–&{:04X} (MEMORY &{:04X}) ; DATA en {} ({} caractères, {} en {}).",
             match family {
                 crate::basic::cpc::Family::Call =>
-                    format!("CALL &{:04X},sprite,x,y,frame", g.base.wrapping_add(3)),
+                    tr!("CALL &{:04X},sprite,x,y,frame", g.base.wrapping_add(3)),
                 crate::basic::cpc::Family::Rsx =>
-                    format!("CALL &{:04X} installe |SPRITE ; |SPRITE,sprite,x,y,frame", g.base),
+                    tr!("CALL &{:04X} installe |SPRITE ; |SPRITE,sprite,x,y,frame", g.base),
             },
             g.blob_len,
             g.base,
@@ -7806,38 +8044,38 @@ fn cpc_basic_export(
             g.text.len(),
             g.other_len,
             match g.data {
-                crate::basic::DataFormat::Hex => "décimal",
-                crate::basic::DataFormat::Decimal => "hexadécimal",
+                crate::basic::DataFormat::Hex => t("décimal"),
+                crate::basic::DataFormat::Decimal => t("hexadécimal"),
             }
         ),
     );
-    manifest.push(format!(
+    manifest.push(tr!(
         "{}.dsk : disquette au format DATA contenant SPRITES.BAS (ASCII) ; RUN\"SPRITES lance le programme (cpcec le lance seul).",
         ctx.base
     ));
     if let Some((at, size)) = g.slots_at {
-        manifest.push(format!(
+        manifest.push(tr!(
             "fonds : {} tampon(s) de {size} octets en &{at:04X} ; {}.",
             crate::basic::slots(ctx.options)?,
             match family {
-                crate::basic::cpc::Family::Call => format!(
+                crate::basic::cpc::Family::Call => tr!(
                     "CALL &{:04X},fond,sprite,x,y,frame sauve le fond puis affiche, CALL &{:04X},fond le restaure",
                     g.base.wrapping_add(3),
                     g.base.wrapping_add(6)
                 ),
                 crate::basic::cpc::Family::Rsx => {
-                    "|SPRITE,fond,sprite,x,y,frame sauve le fond puis affiche, |EFFACE,fond le restaure".to_owned()
+                    tr!("|SPRITE,fond,sprite,x,y,frame sauve le fond puis affiche, |EFFACE,fond le restaure")
                 }
             }
         ));
     }
     if let Some(l) = g.example_line {
-        manifest.push(format!(
+        manifest.push(tr!(
             "exemple à partir de la ligne {l} : premier sprite au centre, frames enchaînées ; {}.",
             if g.slots_at.is_some() {
-                "le tampon de fond 0 restaure ce que la frame précédente recouvrait"
+                t("le tampon de fond 0 restaure ce que la frame précédente recouvrait")
             } else {
-                "la fenêtre #1 (CLS #1) efface la frame précédente"
+                t("la fenêtre #1 (CLS #1) efface la frame précédente")
             }
         ));
     }
@@ -7868,19 +8106,21 @@ impl Exporter for CpcBasic {
         "cpc-basic"
     }
     fn name(&self) -> &'static str {
-        "Amstrad CPC : programme Locomotive BASIC (routine en DATA, CALL)"
+        t("Amstrad CPC : programme Locomotive BASIC (routine en DATA, CALL)")
     }
     fn status(&self) -> ExportStatus {
         ExportStatus::EmulatorVerified
     }
     fn description(&self) -> &'static str {
-        "Programme BASIC texte (.bas, CR LF) et disquette .dsk : chargeur des DATA (somme de contrôle par \
+        t(
+            "Programme BASIC texte (.bas, CR LF) et disquette .dsk : chargeur des DATA (somme de contrôle par \
          ligne, hexadécimal ou décimal selon l'empreinte), MEMORY, puis CALL base+3,sprite,x,y,frame (x en \
          points du mode, y = ligne 0–199 depuis le haut) ; CALL base+3,tampon,sprite,x,y,frame sauve le \
          fond puis affiche, CALL base+6,tampon le restaure. Binaire Z80 relogé : préambule, cpc_draw_masked, \
          cpc_scr_addr, table des sprites et frames cpc-linear masquées. Un sprite qui sortirait de \
          l'écran n'est pas dessiné. Exemple : mode, encres, animation du premier sprite au centre. \
-         Vérifié dans cpcec (sprite-verify cpc-basic, modes 0 à 2)."
+         Vérifié dans cpcec (sprite-verify cpc-basic, modes 0 à 2).",
+        )
     }
     fn supports(&self, machine: &str, mode: &str) -> bool {
         machine == "cpc" && cpc::CpcMode::from_profile(mode).is_some()
@@ -7904,15 +8144,17 @@ impl Exporter for CpcBasicExt {
         "cpc-basic-ext"
     }
     fn name(&self) -> &'static str {
-        "Amstrad CPC : programme Locomotive BASIC avec l'extension |SPRITE (RSX)"
+        t("Amstrad CPC : programme Locomotive BASIC avec l'extension |SPRITE (RSX)")
     }
     fn status(&self) -> ExportStatus {
         ExportStatus::EmulatorVerified
     }
     fn description(&self) -> &'static str {
-        "Comme cpc-basic, mais CALL base installe la commande RSX |SPRITE (KL LOG EXT, &BCD1) : \
+        t(
+            "Comme cpc-basic, mais CALL base installe la commande RSX |SPRITE (KL LOG EXT, &BCD1) : \
          |SPRITE,sprite,x,y,frame affiche la frame, |SPRITE,tampon,sprite,x,y,frame sauve le fond puis \
-         affiche, |EFFACE,tampon le restaure (même binaire, même convention de paramètres)."
+         affiche, |EFFACE,tampon le restaure (même binaire, même convention de paramètres).",
+        )
     }
     fn supports(&self, machine: &str, mode: &str) -> bool {
         CpcBasic.supports(machine, mode)
@@ -7933,13 +8175,14 @@ impl Exporter for SamLinear {
         "sam-linear"
     }
     fn name(&self) -> &'static str {
-        "SAM Coupé MODE 1 à 4 : sprite masqué (+ attributs en MODE 1/2) et CLUT"
+        t("SAM Coupé MODE 1 à 4 : sprite masqué (+ attributs en MODE 1/2) et CLUT")
     }
     fn status(&self) -> ExportStatus {
         ExportStatus::EmulatorVerified
     }
     fn description(&self) -> &'static str {
-        "MODE 4 : par frame, lignes consécutives de largeur/2 octets, quartet fort = pixel de gauche \
+        t(
+            "MODE 4 : par frame, lignes consécutives de largeur/2 octets, quartet fort = pixel de gauche \
          (comme l'écran MODE 4, 128 octets par ligne) ; sprite masqué : chaque octet précédé de son \
          masque (quartet F = transparent ; écran = (écran AND masque) OR donnée). MODE 1 : format \
          zx-linear masqué (masque puis graphique par octet, bit 7 = pixel de gauche, puis un attribut \
@@ -7948,7 +8191,8 @@ impl Exporter for SamLinear {
          (11 = transparent) puis données par octet ; valeurs 1 et 2 permutées (entrées 2 et 1 de la \
          CLUT). Fichier .clut : 16 octets, valeurs CLUT (b6 G1, b5 R1, b4 B1, b3 demi-teinte, b2 G0, \
          b1 R0, b0 B0) à écrire sur les ports n×256 + &F8. Vérifié dans SimCoupe 1.2.15 \
-         (sprite-verify)."
+         (sprite-verify).",
+        )
     }
     fn status_for(&self, _machine: &str, mode: &str) -> ExportStatus {
         sam_mode_status(mode)
@@ -7958,7 +8202,7 @@ impl Exporter for SamLinear {
     }
     fn export(&self, ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatError> {
         let n = sam_mode_number(ctx.mode.id)
-            .ok_or_else(|| FormatError::Unsupported("mode SAM inconnu".into()))?;
+            .ok_or_else(|| FormatError::Unsupported(tr!("mode SAM inconnu")))?;
         if n != 4 {
             return export_sam_mode(ctx, n);
         }
@@ -7976,15 +8220,15 @@ impl Exporter for SamLinear {
                 bytes.extend(sam::encode_frame(f.frame, masked, ctx.mode.transparency)?);
             }
             let name = format!("{}_{}.sam4", ctx.base, sanitize(&sprite.name));
-            manifest.push(format!(
+            manifest.push(tr!(
                 "{name} : « {} » {}×{}, {}, {len} octets par frame",
                 sprite.name,
                 sprite.size.width,
                 sprite.size.height,
                 if masked {
-                    "masqué (masque, donnée)"
+                    t("masqué (masque, donnée)")
                 } else {
-                    "sans masque"
+                    t("sans masque")
                 }
             ));
             records.push((name.clone(), offsets(frames.iter().map(|_| len))));
@@ -8000,7 +8244,7 @@ impl Exporter for SamLinear {
                 name: format!("{}.clut", ctx.base),
                 bytes: sam::encode_palette(&cc.codes),
             });
-            manifest.push("CLUT (premier sprite) : .clut, 16 octets.".into());
+            manifest.push(tr!("CLUT (premier sprite) : .clut, 16 octets."));
         }
         Ok(ExportOutput {
             files,
@@ -8058,7 +8302,7 @@ fn export_sam_mode(ctx: &ExportContext<'_>, n: u8) -> Result<ExportOutput, Forma
             bytes.extend(b);
         }
         let name = format!("{}_{}.sam{n}", ctx.base, sanitize(&sprite.name));
-        manifest.push(format!(
+        manifest.push(tr!(
             "{name} : « {} » {}×{}, MODE {n}, {} octets par frame",
             sprite.name,
             sprite.size.width,
@@ -8078,7 +8322,7 @@ fn export_sam_mode(ctx: &ExportContext<'_>, n: u8) -> Result<ExportOutput, Forma
             name: format!("{}.clut", ctx.base),
             bytes: sam::encode_palette(&cc.codes),
         });
-        manifest.push("CLUT (premier sprite) : .clut, 16 octets.".into());
+        manifest.push(tr!("CLUT (premier sprite) : .clut, 16 octets."));
     }
     Ok(ExportOutput {
         files,
@@ -8095,19 +8339,21 @@ impl Exporter for SamAsm {
         "sam-asm"
     }
     fn name(&self) -> &'static str {
-        "SAM Coupé : routine Z80 d'affichage masqué MODE 1 à 4 (sjasmplus) + exemple .sbt"
+        t("SAM Coupé : routine Z80 d'affichage masqué MODE 1 à 4 (sjasmplus) + exemple .sbt")
     }
     fn status(&self) -> ExportStatus {
         ExportStatus::EmulatorVerified
     }
     fn description(&self) -> &'static str {
-        "sam_draw.asm : routines sam_draw_masked (IX = données sam-linear masquées d'une frame, B = hauteur, \
+        t(
+            "sam_draw.asm : routines sam_draw_masked (IX = données sam-linear masquées d'une frame, B = hauteur, \
          C = largeur en octets, HL = adresse dans l'écran mappé en &0000 ; ligne suivante +128) et \
          sam_scr_addr (D = ligne, E = octet → HL = D×128 + E). Détruisent AF, BC, DE, HL, IX. exemple.asm : \
          CLUT, écran MODE 4 en page 4, affichage de la première frame, fichier exemple.sbt (chargé en &8000 \
          et lancé par SimCoupe/SAMDOS). MODE 1 : routine zx_draw_masked (écran en &4000, disposition du \
          Spectrum) ; MODE 2 : sam_mode2_draw (bitmap en &0000, attributs 8×1 en &2000) ; MODE 3 : \
-         sam_draw_masked. Vérifié dans SimCoupe 1.2.15."
+         sam_draw_masked. Vérifié dans SimCoupe 1.2.15.",
+        )
     }
     fn status_for(&self, _machine: &str, mode: &str) -> ExportStatus {
         sam_mode_status(mode)
@@ -8119,9 +8365,9 @@ impl Exporter for SamAsm {
         let f = scoped_frames(ctx.project, &ctx.sprites)
             .into_iter()
             .next()
-            .ok_or_else(|| FormatError::Unsupported("aucun sprite".into()))?;
+            .ok_or_else(|| FormatError::Unsupported(tr!("aucun sprite")))?;
         let n = sam_mode_number(ctx.mode.id)
-            .ok_or_else(|| FormatError::Unsupported("mode SAM inconnu".into()))?;
+            .ok_or_else(|| FormatError::Unsupported(tr!("mode SAM inconnu")))?;
         if n != 4 {
             let (data, width_bytes) = sam_encode_mode(f.frame, n, ctx.mode.transparency)?;
             let cc = ColorContext::for_sprite(ctx.mode, ctx.project, f.sprite);
@@ -8161,9 +8407,10 @@ impl Exporter for SamAsm {
                         bytes: program.into_bytes(),
                     },
                 ],
-                manifest: vec![format!(
+                manifest: vec![tr!(
                     "exemple.asm (MODE {n}) : « {} », frame {}, ligne 40, octet 4.",
-                    f.sprite.name, f.frame_index
+                    f.sprite.name,
+                    f.frame_index
                 )],
                 records: Vec::new(),
             });
@@ -8200,9 +8447,10 @@ impl Exporter for SamAsm {
                     bytes: program.into_bytes(),
                 },
             ],
-            manifest: vec![format!(
+            manifest: vec![tr!(
                 "exemple.asm : « {} », frame {}, en ligne 40, octet 20.",
-                f.sprite.name, f.frame_index
+                f.sprite.name,
+                f.frame_index
             )],
             records: Vec::new(),
         })
@@ -8221,19 +8469,21 @@ impl Exporter for Msx2Sprites {
         "msx2-sprites"
     }
     fn name(&self) -> &'static str {
-        "MSX2 : sprites mode 2 (motifs, couleurs par ligne, palette V9938)"
+        t("MSX2 : sprites mode 2 (motifs, couleurs par ligne, palette V9938)")
     }
     fn status(&self) -> ExportStatus {
         ExportStatus::EmulatorVerified
     }
     fn description(&self) -> &'static str {
-        "Fichier .pat : motifs comme le TMS9918 (8 ou 32 octets, blocs HG, BG, HD, BD). Fichier .col : \
+        t(
+            "Fichier .pat : motifs comme le TMS9918 (8 ou 32 octets, blocs HG, BG, HD, BD). Fichier .col : \
          16 octets par sprite, un par ligne, bits 3–0 = code couleur (EC, CC, IC à 0), à placer dans la \
          table de couleurs des sprites (512 octets avant la table d'attributs). Fichier .pal : 16 entrées \
          × 2 octets (0RRR0BBB, 00000GGG) à envoyer sur le port #9A après R#16 = 0. Code 0 transparent \
          (TP de R#8 à 0). Limite : 8 sprites par ligne. Scènes : le manifeste indique les plans combinés \
          par OU, dont il faut mettre le bit 6 (CC) des 16 octets de couleur. MSX2, MSX2+ et turbo R (mêmes sprites \
-         sur V9938 et V9958). Vérifié dans msxec et openMSX 19.1 (C-BIOS MSX2, C-BIOS MSX2+, Panasonic FS-A1GT)."
+         sur V9938 et V9958). Vérifié dans msxec et openMSX 19.1 (C-BIOS MSX2, C-BIOS MSX2+, Panasonic FS-A1GT).",
+        )
     }
     fn supports(&self, machine: &str, mode: &str) -> bool {
         is_msx2_family(machine) && mode == "hw-sprite-m2"
@@ -8246,7 +8496,7 @@ impl Exporter for Msx2Sprites {
         for (i, f) in frames.iter().enumerate() {
             let p = msx2::encode_pattern(f.frame)?;
             sizes.push(p.len());
-            manifest.push(format!(
+            manifest.push(tr!(
                 "  sprite #{i:<3} {:<32} motif {:>3}, couleurs à l'offset {}",
                 f.label(),
                 pat.len() / 8,
@@ -8273,7 +8523,7 @@ impl Exporter for Msx2Sprites {
         {
             let cc = ColorContext::for_sprite(ctx.mode, ctx.project, sprite);
             let pal = msx2::encode_palette(&cc.codes);
-            manifest.push(format!(
+            manifest.push(tr!(
                 "Palette (premier sprite) : .pal, {} entrée(s), {} octets.",
                 cc.codes.len(),
                 pal.len()
@@ -8286,7 +8536,7 @@ impl Exporter for Msx2Sprites {
         // Sprites composites (scènes) : plans à combiner par OU (bit CC).
         for sc in &ctx.project.scenes {
             for (plane, _) in sc.placements.iter().enumerate().filter(|(_, p)| p.combine) {
-                manifest.push(format!(
+                manifest.push(tr!(
                     "scène « {} », plan {plane} : combiné par OU (CC), mettre le bit 6 de ses 16 octets de couleur",
                     sc.name
                 ));
@@ -8319,16 +8569,18 @@ impl Exporter for CpcPlusAsic {
         "cpcplus-asic"
     }
     fn name(&self) -> &'static str {
-        "CPC Plus : sprites ASIC (256 octets) et palette des sprites"
+        t("CPC Plus : sprites ASIC (256 octets) et palette des sprites")
     }
     fn status(&self) -> ExportStatus {
         ExportStatus::EmulatorVerified
     }
     fn description(&self) -> &'static str {
-        "Fichier .asp : 256 octets par frame, un pixel par octet (quartet bas), 16 octets par ligne, à \
+        t(
+            "Fichier .asp : 256 octets par frame, un pixel par octet (quartet bas), 16 octets par ligne, à \
          copier en &4000 + &100·n (ASIC déverrouillé, registres connectés par RMR2). Fichier .pal : couleurs \
          des sprites 1 à 15, 2 octets chacune (RRRRBBBB puis 0000GGGG), à écrire à partir de &6422. \
-         Registre d'agrandissement (&6004 + 8·n) indiqué ci-dessous, à écrire en dernier."
+         Registre d'agrandissement (&6004 + 8·n) indiqué ci-dessous, à écrire en dernier.",
+        )
     }
     fn supports(&self, machine: &str, mode: &str) -> bool {
         machine == "cpc-plus"
@@ -8342,7 +8594,7 @@ impl Exporter for CpcPlusAsic {
         }
         let mut manifest = frame_index_lines(&frames, |_| cpcplus::SPRITE_BYTES);
         if let Some(mag) = sprite_hardware::profiles::cpcplus::magnification_register(ctx.mode.id) {
-            manifest.push(format!(
+            manifest.push(tr!(
                 "Registre d'agrandissement : &{mag:02X} (X et Y codés sur 2 bits)."
             ));
         }
@@ -8386,19 +8638,21 @@ impl Exporter for AmigaSprites {
         "amiga-sprite"
     }
     fn name(&self) -> &'static str {
-        "Amiga OCS : structures de sprites DMA (mots de contrôle + données)"
+        t("Amiga OCS : structures de sprites DMA (mots de contrôle + données)")
     }
     fn status(&self) -> ExportStatus {
         ExportStatus::EmulatorVerified
     }
     fn description(&self) -> &'static str {
-        "Une structure par frame, mots de 16 bits gros-boutistes, à placer en mémoire Chip (alignée sur un \
+        t(
+            "Une structure par frame, mots de 16 bits gros-boutistes, à placer en mémoire Chip (alignée sur un \
          mot) : SPRxPOS, SPRxCTL (VSTART $2C, HSTART $80, VSTOP = VSTART + hauteur), puis pour chaque ligne \
          SPRxDATA (bit faible) et SPRxDATB (bit fort), bit 15 = gauche, puis deux mots nuls. Couleurs : \
          registres 17–19 (paire 0/1), 21–23, 25–27 ou 29–31 selon la paire, valeurs 12 bits listées \
          ci-dessous. Mode attaché : par frame, structure du sprite pair (bits 0–1) puis du sprite impair \
          (bits 2–3, ATTACH = bit 7 de SPRxCTL), registres 17–31. Vérifié dans FS-UAE 3.0.3 (A500, Kickstart 1.3) : \
-         structure exportée telle quelle et mots de contrôle réécrits (H0, bits 8), simple et attaché."
+         structure exportée telle quelle et mots de contrôle réécrits (H0, bits 8), simple et attaché.",
+        )
     }
     fn supports(&self, machine: &str, mode: &str) -> bool {
         machine == "amiga-ocs" && (mode == "hw-sprite" || mode == "hw-sprite-attached")
@@ -8425,11 +8679,11 @@ impl Exporter for AmigaSprites {
         }
         let mut manifest = Vec::new();
         if attached {
-            manifest.push("Sprites attachés : chaque frame = structure du sprite pair (bits 0–1, canal 0/2/4/6) suivie de celle du sprite impair (bits 2–3, bit ATTACH, canal 1/3/5/7) ; couleurs COLOR17–31.".into());
+            manifest.push(tr!("Sprites attachés : chaque frame = structure du sprite pair (bits 0–1, canal 0/2/4/6) suivie de celle du sprite impair (bits 2–3, bit ATTACH, canal 1/3/5/7) ; couleurs COLOR17–31."));
         }
         let mut offset = 0;
         for (i, (f, n)) in frames.iter().zip(&sizes).enumerate() {
-            manifest.push(format!(
+            manifest.push(tr!(
                 "  frame #{i:<3} {:<32} décalage {offset:>6} (0x{offset:04X}), {n} octets",
                 f.label()
             ));
@@ -8437,13 +8691,13 @@ impl Exporter for AmigaSprites {
         }
         for &sref in &ctx.sprites {
             let s = ctx.project.sprite(sref)?;
-            manifest.push(format!(
+            manifest.push(tr!(
                 "couleurs du sprite « {} » ({}) :",
                 s.name,
                 if attached {
-                    "COLOR17–31, toutes les paires attachées"
+                    t("COLOR17–31, toutes les paires attachées")
                 } else {
-                    "COLOR17–19 pour la paire 0/1"
+                    t("COLOR17–19 pour la paire 0/1")
                 }
             ));
             manifest.extend(palette_lines(ctx, sref));

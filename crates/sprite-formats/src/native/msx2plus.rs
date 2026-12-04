@@ -22,6 +22,7 @@
 use crate::error::FormatError;
 use sprite_core::{Frame, Point, Rgba8, Transparency};
 use sprite_hardware::{yae, yjk};
+use sprite_i18n::tr;
 
 /// Encode une frame.
 ///
@@ -31,7 +32,7 @@ use sprite_hardware::{yae, yjk};
 pub fn encode_frame(frame: &Frame, t: Transparency) -> Result<Vec<u8>, FormatError> {
     let size = frame.size();
     if !size.width.is_multiple_of(4) {
-        return Err(FormatError::Unsupported(format!(
+        return Err(FormatError::Unsupported(tr!(
             "largeur {} : multiple de 4 requis",
             size.width
         )));
@@ -53,7 +54,7 @@ pub fn encode_frame(frame: &Frame, t: Transparency) -> Result<Vec<u8>, FormatErr
                         .collect();
                     let grp = yjk::solve(&cols).ok_or_else(|| FormatError::NotCompliant {
                         count: 1,
-                        first: format!(
+                        first: tr!(
                             "groupe ({}, {y}) : couleurs sans chrominance YJK commune",
                             g * 4
                         ),
@@ -87,7 +88,7 @@ pub fn encode_frame_yae(
 ) -> Result<Vec<u8>, FormatError> {
     let size = frame.size();
     if !size.width.is_multiple_of(4) {
-        return Err(FormatError::Unsupported(format!(
+        return Err(FormatError::Unsupported(tr!(
             "largeur {} : multiple de 4 requis",
             size.width
         )));
@@ -105,11 +106,11 @@ pub fn encode_frame_yae(
                 FormatError::NotCompliant {
                     count: 1,
                     first: match e {
-                        yae::GroupProblem::PartialMask => format!(
+                        yae::GroupProblem::PartialMask => tr!(
                             "groupe ({}, {y}) : couleur YJK (hors palette) à côté d'un pixel transparent",
                             g * 4
                         ),
-                        yae::GroupProblem::Colors => format!(
+                        yae::GroupProblem::Colors => tr!(
                             "groupe ({}, {y}) : couleurs YJK sans chrominance commune à luminance paire",
                             g * 4
                         ),

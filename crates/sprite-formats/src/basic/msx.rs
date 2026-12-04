@@ -25,6 +25,7 @@
 
 use super::{DataFormat, Program, data_payloads};
 use crate::error::FormatError;
+use sprite_i18n::{t, tr};
 
 /// Sprite exporté : frames (motif de 8 ou 32 octets ; couleurs par ligne en
 /// mode 2).
@@ -112,7 +113,7 @@ fn pattern_capacity(size: u32) -> usize {
 /// de ligne au-delà de 65 529.
 pub fn program(p: &Params<'_>) -> Result<Generated, FormatError> {
     if p.size != 8 && p.size != 16 {
-        return Err(FormatError::Unsupported(format!(
+        return Err(FormatError::Unsupported(tr!(
             "sprites de {0}×{0} (8×8 ou 16×16 attendus)",
             p.size
         )));
@@ -120,10 +121,10 @@ pub fn program(p: &Params<'_>) -> Result<Generated, FormatError> {
     let pattern_len = if p.size == 16 { 32 } else { 8 };
     let frames: usize = p.sprites.iter().map(|s| s.patterns.len()).sum();
     if frames == 0 {
-        return Err(FormatError::Unsupported("aucune frame à exporter".into()));
+        return Err(FormatError::Unsupported(tr!("aucune frame à exporter")));
     }
     if frames > pattern_capacity(p.size) {
-        return Err(FormatError::Unsupported(format!(
+        return Err(FormatError::Unsupported(tr!(
             "{frames} frames : la table des motifs en contient {} en {1}×{1}",
             pattern_capacity(p.size),
             p.size
@@ -133,9 +134,10 @@ pub fn program(p: &Params<'_>) -> Result<Generated, FormatError> {
         if s.patterns.iter().any(|q| q.len() != pattern_len)
             || (p.mode == SpriteMode::Mode2 && s.colors.len() != s.patterns.len())
         {
-            return Err(FormatError::Unsupported(format!(
+            return Err(FormatError::Unsupported(tr!(
                 "sprite « {} » : toutes les frames doivent mesurer {1}×{1}",
-                s.name, p.size
+                s.name,
+                p.size
             )));
         }
     }
@@ -144,12 +146,12 @@ pub fn program(p: &Params<'_>) -> Result<Generated, FormatError> {
         SpriteMode::Mode2 => matches!(p.screen, 4 | 5 | 7),
     };
     if !valid_screen {
-        return Err(FormatError::Unsupported(format!(
+        return Err(FormatError::Unsupported(tr!(
             "SCREEN {} : {} attendu",
             p.screen,
             match p.mode {
-                SpriteMode::Mode1 => "1, 2 ou 3 (sprites du MSX1)",
-                SpriteMode::Mode2 => "4, 5 ou 7 (sprites mode 2)",
+                SpriteMode::Mode1 => t("1, 2 ou 3 (sprites du MSX1)"),
+                SpriteMode::Mode2 => t("4, 5 ou 7 (sprites mode 2)"),
             }
         )));
     }
@@ -203,31 +205,29 @@ fn text(
     let record = pattern_len + colors_len(p.mode);
     let frames = bytes.len() / record;
     let mut prog = Program::new(p.start, p.step);
-    prog.line(format!(
+    prog.line(tr!(
         "' {} (famille D, sprites materiels {})",
         p.title,
         match p.mode {
             SpriteMode::Mode1 => "MSX1",
-            SpriteMode::Mode2 => "MSX2 mode 2",
+            SpriteMode::Mode2 => t("MSX2 mode 2"),
         }
     ));
     match p.mode {
-        SpriteMode::Mode1 => prog.line(
+        SpriteMode::Mode1 => prog.line(tr!(
             "' Afficher : PUT SPRITE plan,(x,y),couleur,motif (plan 0-31, haut du sprite en y+1)"
-                .to_owned(),
-        ),
-        SpriteMode::Mode2 => prog.line(
+        )),
+        SpriteMode::Mode2 => prog.line(tr!(
             "' Afficher : COLOR SPRITE$(plan)=C$(motif):PUT SPRITE plan,(x,y),,motif (haut en y+1)"
-                .to_owned(),
-        ),
+        )),
     };
     for (n, s) in p.sprites.iter().enumerate() {
         let a = first_patterns[n];
         let colour = match p.mode {
-            SpriteMode::Mode1 => format!(", couleur {}", s.color),
+            SpriteMode::Mode1 => tr!(", couleur {}", s.color),
             SpriteMode::Mode2 => String::new(),
         };
-        prog.line(format!(
+        prog.line(tr!(
             "' sprite {n} {} : motifs {a} a {}{colour}",
             s.name,
             a + s.patterns.len() as u32 - 1
@@ -313,9 +313,9 @@ fn text(
         prog.line(format!("DATA {payload}"));
     }
     if prog.last_number().unwrap_or(0) > 65529 {
-        return Err(FormatError::Unsupported(
-            "numéros de ligne au-delà de 65 529 : réduire --opt pas ou --opt ligne".into(),
-        ));
+        return Err(FormatError::Unsupported(tr!(
+            "numéros de ligne au-delà de 65 529 : réduire --opt pas ou --opt ligne"
+        )));
     }
     let mut text = prog.text();
     text = text.replacen(
@@ -326,7 +326,8 @@ fn text(
     text = text.replacen(
         &format!("{check_at} \n"),
         &format!(
-            "{check_at} IF S<>C THEN PRINT \"Erreur dans la ligne DATA\";{data_first}+L*{}:END\n",
+            "{check_at} IF S<>C THEN PRINT \"{}\";{data_first}+L*{}:END\n",
+            super::basic_ascii(t("Erreur dans la ligne DATA")),
             p.step
         ),
         1,

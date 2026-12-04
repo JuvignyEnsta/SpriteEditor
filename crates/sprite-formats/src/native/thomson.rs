@@ -25,6 +25,7 @@
 
 use crate::error::FormatError;
 use sprite_core::{Frame, Point, Transparency};
+use sprite_i18n::tr;
 
 /// Format d'encodage.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -119,7 +120,7 @@ pub fn encode_frame(
     let size = frame.size();
     let ppu = format.pixels_per_unit();
     if !size.width.is_multiple_of(ppu) {
-        return Err(FormatError::Unsupported(format!(
+        return Err(FormatError::Unsupported(tr!(
             "largeur {} : multiple de {ppu} requis",
             size.width
         )));
@@ -173,7 +174,7 @@ pub fn encode_frame(
                         _ => {
                             return Err(FormatError::NotCompliant {
                                 count: 1,
-                                first: format!(
+                                first: tr!(
                                     "groupe 8×1 (octet {u}, ligne {y}) : {} couleurs (2 au plus)",
                                     colours.len()
                                 ),

@@ -25,6 +25,7 @@
 
 use crate::error::FormatError;
 use sprite_core::{Frame, Point, Transparency};
+use sprite_i18n::tr;
 
 /// Bits de l'octet, du pixel de gauche au pixel de droite, en mode 2.
 const MODE2_BITS: [u8; 8] = [7, 6, 5, 4, 3, 2, 1, 0];
@@ -129,7 +130,7 @@ pub fn encode_frame(
     let ppb = mode.pixels_per_byte();
     let size = frame.size();
     if !size.width.is_multiple_of(ppb) {
-        return Err(FormatError::Unsupported(format!(
+        return Err(FormatError::Unsupported(tr!(
             "largeur {} non multiple de {ppb}",
             size.width
         )));
@@ -146,7 +147,7 @@ pub fn encode_frame(
                     if v > mode.max_ink() {
                         return Err(FormatError::NotCompliant {
                             count: 1,
-                            first: format!("pixel ({}, {y}) : encre {v} > {}", p.x, mode.max_ink()),
+                            first: tr!("pixel ({}, {y}) : encre {v} > {}", p.x, mode.max_ink()),
                         });
                     }
                     inks.push(v);

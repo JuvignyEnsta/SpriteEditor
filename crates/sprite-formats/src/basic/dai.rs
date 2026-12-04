@@ -38,6 +38,7 @@
 
 use super::{DataFormat, Program};
 use crate::error::FormatError;
+use sprite_i18n::{t, tr};
 
 /// Source sjasmplus (`--i8080`) du préambule, modèle : `{FIELDS}` (champs
 /// d'une ligne de l'image), `{LINES}` (lignes de l'image) ; suivi de la
@@ -522,14 +523,14 @@ pub struct Block {
 /// descendrait sous le programme BASIC.
 pub fn blob(res: Resolution, sprites: &[SpriteData], slots: u8) -> Result<Block, FormatError> {
     if sprites.is_empty() || sprites.len() > 31 {
-        return Err(FormatError::Unsupported(format!(
+        return Err(FormatError::Unsupported(tr!(
             "{} sprite(s) : 1 à 31 par programme",
             sprites.len()
         )));
     }
     for (n, s) in sprites.iter().enumerate() {
         if s.frames.is_empty() || s.frames.len() > 255 {
-            return Err(FormatError::Unsupported(format!(
+            return Err(FormatError::Unsupported(tr!(
                 "sprite {n} : {} frame(s), 1 à 255",
                 s.frames.len()
             )));
@@ -539,7 +540,7 @@ pub fn blob(res: Resolution, sprites: &[SpriteData], slots: u8) -> Result<Block,
             || s.height == 0
             || u32::from(s.height) > res.lines()
         {
-            return Err(FormatError::Unsupported(format!(
+            return Err(FormatError::Unsupported(tr!(
                 "sprite {n} : {} champ(s) × {} ligne(s), plus grand que l'image du BASIC ({} × {})",
                 s.fields,
                 s.height,
@@ -549,7 +550,7 @@ pub fn blob(res: Resolution, sprites: &[SpriteData], slots: u8) -> Result<Block,
         }
         let size = 3 * usize::from(s.fields) * usize::from(s.height);
         if s.frames.iter().any(|f| f.len() != size) {
-            return Err(FormatError::Unsupported(format!(
+            return Err(FormatError::Unsupported(tr!(
                 "sprite {n} : frame de taille différente de {size} octets"
             )));
         }
@@ -562,7 +563,7 @@ pub fn blob(res: Resolution, sprites: &[SpriteData], slots: u8) -> Result<Block,
     let below = table + frames + usize::from(slots) * size;
     let room = org - usize::from(PROGRAM_START);
     if below >= room {
-        return Err(FormatError::Unsupported(format!(
+        return Err(FormatError::Unsupported(tr!(
             "bloc de {} octets : trop gros pour la mémoire du BASIC dans ce mode (réduire frames, sprites ou tampons)",
             below + code.len()
         )));
@@ -687,7 +688,7 @@ pub fn program(p: &Params<'_>) -> Result<Generated, FormatError> {
     // texte ; marge de 1 Kio pour les variables.
     let room = usize::from(block.slots_at - PROGRAM_START);
     if text.len() + 1024 > room {
-        return Err(FormatError::Unsupported(format!(
+        return Err(FormatError::Unsupported(tr!(
             "programme de {} caractères pour {room} octets libres sous le bloc : trop gros pour la mémoire du BASIC dans ce mode ; réduire le nombre de frames (--opt frames=) ou de sprites",
             text.len()
         )));
@@ -728,19 +729,22 @@ fn text(
         .take(60)
         .collect();
     prog.line(format!("REM {title}"));
-    prog.line("REM CALLM B : POKE B+6,SPRITE:POKE B+7,INT(X/256)");
+    prog.line(t("REM CALLM B : POKE B+6,SPRITE:POKE B+7,INT(X/256)").to_uppercase());
     prog.line("REM POKE B+8,X MOD 256:POKE B+9,Y:POKE B+10,FRAME");
-    prog.line("REM POKE B+11,TAMPON (255 : SANS FOND)");
+    prog.line(t("REM POKE B+11,TAMPON (255 : SANS FOND)").to_uppercase());
     if p.slots > 0 {
-        prog.line("REM FOND : POKE B+11,TAMPON:CALLM B+3 LE RESTAURE");
+        prog.line(t("REM FOND : POKE B+11,TAMPON:CALLM B+3 LE RESTAURE").to_uppercase());
     }
     let width = 8 * res.fields();
     let blob_len = usize::from(res.block_end() - block.slots_at);
-    prog.line(format!(
-        "REM X 0-{} (PAR 8), Y 0-{} ; BLOC DE {blob_len} OCTETS",
-        width - 1,
-        res.lines() - 1
-    ));
+    prog.line(
+        tr!(
+            "REM X 0-{} (PAR 8), Y 0-{} ; BLOC DE {blob_len} OCTETS",
+            width - 1,
+            res.lines() - 1
+        )
+        .to_uppercase(),
+    );
     let mode = res.mode_number(p.sixteen);
     let colorg = (!p.sixteen).then(|| {
         let [a, b, c, d] = p.registers;
@@ -752,8 +756,9 @@ fn text(
     };
     // Chargement en mode texte : le bloc finit sous l'écran texte.
     prog.line(format!(
-        "IF PEEK(#2A3)+256*PEEK(#2A4)>{} THEN PRINT \"PROGRAMME TROP GROS\":STOP",
-        block.slots_at - 256
+        "IF PEEK(#2A3)+256*PEEK(#2A4)>{} THEN PRINT \"{}\":STOP",
+        block.slots_at - 256,
+        super::basic_ascii(t("PROGRAMME TROP GROS")).to_uppercase()
     ));
     prog.line(format!("B={base}:A={}:READ N", block.table_at));
     prog.line("FOR L=1 TO N");
@@ -769,12 +774,16 @@ fn text(
             prog.line("READ K:S=0:FOR I=1 TO K:READ V:POKE A,V:A=A+1:S=S+V:NEXT I:READ C");
         }
     }
-    prog.line("IF S<>C THEN PRINT \"ERREUR DATA\";L:STOP");
+    prog.line(format!(
+        "IF S<>C THEN PRINT \"{}\";L:STOP",
+        super::basic_ascii(t("ERREUR DATA")).to_uppercase()
+    ));
     prog.line("NEXT L");
     prog.line(open.clone());
     prog.line(format!(
-        "IF PEEK(#2A5)+256*PEEK(#2A6)<{} THEN MODE 0:PRINT \"ECRAN TROP GRAND\":STOP",
-        res.block_end()
+        "IF PEEK(#2A5)+256*PEEK(#2A6)<{} THEN MODE 0:PRINT \"{}\":STOP",
+        res.block_end(),
+        super::basic_ascii(t("ECRAN TROP GRAND")).to_uppercase()
     ));
     if p.slots > 0 {
         prog.line(format!(
@@ -808,13 +817,13 @@ fn text(
     }
     let text = prog.text();
     if let Some(l) = text.lines().find(|l| l.len() > MAX_LINE_LEN) {
-        return Err(FormatError::Unsupported(format!(
+        return Err(FormatError::Unsupported(tr!(
             "ligne de {} caractères (au plus {MAX_LINE_LEN}) : {l}",
             l.len()
         )));
     }
     if prog.last_number().unwrap_or(0) > MAX_LINE {
-        return Err(FormatError::Unsupported(format!(
+        return Err(FormatError::Unsupported(tr!(
             "numéros de ligne au-delà de {MAX_LINE} (réduire --opt ligne= ou --opt pas=)"
         )));
     }
