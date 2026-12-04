@@ -123,6 +123,8 @@ pub enum Dialog {
     Shortcuts,
     /// À propos.
     About,
+    /// Préférences (langue) ; l'état est la langue choisie.
+    Preferences(sprite_i18n::Lang),
 }
 
 impl Dialog {
@@ -479,6 +481,7 @@ pub fn show(app: &mut EditorApp, ctx: &egui::Context) {
         Dialog::ModeInfo => "Mode cible",
         Dialog::Shortcuts => "Raccourcis clavier",
         Dialog::About => "À propos",
+        Dialog::Preferences(_) => "Préférences",
     };
     egui::Window::new(title)
         .open(&mut open)
@@ -718,6 +721,34 @@ fn dialog_body(app: &mut EditorApp, ui: &mut egui::Ui, dialog: &mut Dialog) -> b
                 }
             });
             ui.button("Fermer").clicked()
+        }
+        Dialog::Preferences(choice) => {
+            ui.label(sprite_i18n::t(
+                "Langue de l'interface et des textes produits :",
+            ));
+            for lang in sprite_i18n::Lang::ALL {
+                ui.radio_value(choice, lang, lang.native_name());
+            }
+            ui.separator();
+            let mut close = false;
+            ui.horizontal(|ui| {
+                if ui.button("OK").clicked() {
+                    sprite_i18n::set_lang(*choice);
+                    let config = crate::config::Config { language: *choice };
+                    app.status = match config.save() {
+                        Ok(()) => sprite_i18n::tr!("Langue : {}", choice.native_name()),
+                        Err(e) => sprite_i18n::tr!(
+                            "Langue : {} (configuration non enregistrée : {e})",
+                            choice.native_name()
+                        ),
+                    };
+                    close = true;
+                }
+                if ui.button(sprite_i18n::t("Annuler")).clicked() {
+                    close = true;
+                }
+            });
+            close
         }
         Dialog::About => {
             ui.label(RichText::new("Éditeur de sprites rétro").heading());

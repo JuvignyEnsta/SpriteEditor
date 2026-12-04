@@ -8,6 +8,7 @@ rust-version.workspace = true
 publish = false
 
 [dependencies]
+sprite-i18n.workspace = true
 sprite-core.workspace = true
 sprite-hardware.workspace = true
 sprite-render.workspace = true

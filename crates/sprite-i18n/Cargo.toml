@@ -1,0 +1,13 @@
+[package]
+name = "sprite-i18n"
+description = "Traduction de l'éditeur de sprites rétro : langue courante, catalogues (français source ; anglais, allemand, espagnol), macro tr!."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+sprite-i18n-macros = { path = "../sprite-i18n-macros" }
+
+[lints]
+workspace = true

@@ -3106,6 +3106,7 @@ dependencies = [
  "sprite-core",
  "sprite-formats",
  "sprite-hardware",
+ "sprite-i18n",
  "sprite-render",
 ]
 
@@ -3117,6 +3118,7 @@ dependencies = [
  "sprite-core",
  "sprite-formats",
  "sprite-hardware",
+ "sprite-i18n",
 ]
 
 [[package]]
@@ -3127,6 +3129,7 @@ dependencies = [
  "proptest",
  "serde",
  "serde_json",
+ "sprite-i18n",
  "thiserror 2.0.21",
 ]
 
@@ -3140,6 +3143,7 @@ dependencies = [
  "serde_json",
  "sprite-core",
  "sprite-hardware",
+ "sprite-i18n",
  "sprite-render",
  "thiserror 2.0.21",
 ]
@@ -3150,7 +3154,19 @@ version = "0.1.0"
 dependencies = [
  "proptest",
  "sprite-core",
+ "sprite-i18n",
 ]
+
+[[package]]
+name = "sprite-i18n"
+version = "0.1.0"
+dependencies = [
+ "sprite-i18n-macros",
+]
+
+[[package]]
+name = "sprite-i18n-macros"
+version = "0.1.0"
 
 [[package]]
 name = "sprite-render"
@@ -3158,6 +3174,7 @@ version = "0.1.0"
 dependencies = [
  "sprite-core",
  "sprite-hardware",
+ "sprite-i18n",
 ]
 
 [[package]]
@@ -3167,6 +3184,7 @@ dependencies = [
  "sprite-core",
  "sprite-formats",
  "sprite-hardware",
+ "sprite-i18n",
  "sprite-render",
 ]
 

@@ -15,6 +15,7 @@
 
 mod app;
 mod canvas;
+mod config;
 mod dialogs;
 mod document;
 mod icons;
@@ -25,6 +26,8 @@ mod tools;
 use eframe::egui;
 
 fn main() -> eframe::Result<()> {
+    // Langue : celle de la configuration (anglais par défaut).
+    sprite_i18n::set_lang(config::Config::load().language);
     // Arguments : [fichier.rsprite] [--scenes] (ouvre la fenêtre des scènes).
     let args: Vec<String> = std::env::args().skip(1).collect();
     let open_scenes = args.iter().any(|a| a == "--scenes");

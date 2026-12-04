@@ -1,6 +1,8 @@
 [workspace]
 resolver = "3"
 members = [
+    "crates/sprite-i18n-macros",
+    "crates/sprite-i18n",
     "crates/sprite-core",
     "crates/sprite-hardware",
     "crates/sprite-render",
@@ -18,6 +20,7 @@ authors = ["Projet Éditeur de sprites rétro"]
 rust-version = "1.88"
 
 [workspace.dependencies]
+sprite-i18n = { path = "crates/sprite-i18n" }
 sprite-core = { path = "crates/sprite-core" }
 sprite-hardware = { path = "crates/sprite-hardware" }
 sprite-render = { path = "crates/sprite-render" }

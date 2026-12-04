@@ -592,6 +592,11 @@ impl EditorApp {
                     ui.close();
                 }
                 ui.separator();
+                if ui.button(sprite_i18n::t("Préférences…")).clicked() {
+                    self.dialog = Some(Dialog::Preferences(sprite_i18n::lang()));
+                    ui.close();
+                }
+                ui.separator();
                 if ui.button("Quitter").clicked() {
                     self.request(PendingAction::Quit);
                     ui.close();

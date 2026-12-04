@@ -1,0 +1,2 @@
+# Catalogue « hardware » (de). Source : textes français du code (msgid).
+# Entrées ajoutées par « cargo run -p sprite-i18n --bin i18n-extract ».
