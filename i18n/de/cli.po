@@ -1,2 +1,233 @@
 # Catalogue « cli » (de). Source : textes français du code (msgid).
 # Entrées ajoutées par « cargo run -p sprite-i18n --bin i18n-extract ».
+
+msgid "langue « {code} » inconnue ; codes admis : {codes}"
+msgstr "unbekannte Sprache „{code}“; gültige Codes: {codes}"
+
+msgid "option --lang : {e}"
+msgstr "Option --lang: {e}"
+
+msgid "variable {LANG_ENV} : {e}"
+msgstr "Variable {LANG_ENV}: {e}"
+
+msgid "taille « {s} » : format attendu LxH (par exemple 16x16)"
+msgstr "Größe „{s}“: erwartetes Format BxH (zum Beispiel 16x16)"
+
+msgid "largeur invalide : {w}"
+msgstr "ungültige Breite: {w}"
+
+msgid "hauteur invalide : {h}"
+msgstr "ungültige Höhe: {h}"
+
+msgid "taille {w}×{h} invalide"
+msgstr "ungültige Größe {w}×{h}"
+
+msgid "sprite « {s} » : format attendu planche:index (par exemple 0:1)"
+msgstr "Sprite „{s}“: erwartetes Format Blatt:Index (zum Beispiel 0:1)"
+
+msgid "planche invalide : {a}"
+msgstr "ungültiges Blatt: {a}"
+
+msgid "index invalide : {b}"
+msgstr "ungültiger Index: {b}"
+
+msgid "--opt {name}=…  {description} (défaut : {default})"
+msgstr "--opt {name}=…  {description} (Standard: {default})"
+
+msgid "mode inconnu {machine}/{mode} (voir « sprite-cli profiles »)"
+msgstr "unbekannter Modus {machine}/{mode} (siehe „sprite-cli profiles“)"
+
+msgid "mode {name} au statut « {status} » : création impossible"
+msgstr "Modus {name} hat den Status „{status}“: Erstellen nicht möglich"
+
+msgid "taille {w}×{h} non permise par le mode ({rule})"
+msgstr "Größe {w}×{h} vom Modus nicht zulässig ({rule})"
+
+msgid "projet créé : {}"
+msgstr "Projekt erstellt: {}"
+
+msgid "projet  : {}"
+msgstr "Projekt : {}"
+
+msgid "cible   : {}/{}"
+msgstr "Ziel    : {}/{}"
+
+msgid "palettes: {}"
+msgstr "Paletten: {}"
+
+msgid "[{sheet}:{index}] {name} {w}×{h} palette {palette} — {anims} animation(s), {frames} frame(s)"
+msgstr "[{sheet}:{index}] {name} {w}×{h} Palette {palette} — {anims} Animation(en), {frames} Frame(s)"
+
+msgid "« {name} » : {frames} frame(s), {fps} fps, {playback}"
+msgstr "„{name}“: {frames} Frame(s), {fps} fps, {playback}"
+
+msgid "scène {n} « {name} » {w}×{h} : {count} placement(s)"
+msgstr "Szene {n} „{name}“ {w}×{h}: {count} Platzierung(en)"
+
+msgid "{errors} erreur(s), {warnings} avertissement(s)"
+msgstr "{errors} Fehler, {warnings} Warnung(en)"
+
+msgid "{} ({bytes} octets)"
+msgstr "{} ({bytes} Bytes)"
+
+msgid "perte : {l}"
+msgstr "Verlust: {l}"
+
+msgid "projet converti : {}"
+msgstr "Projekt konvertiert: {}"
+
+msgid "note : {n}"
+msgstr "Hinweis: {n}"
+
+msgid "{errors} erreur(s) de conformité après import"
+msgstr "{errors} Konformitätsfehler nach dem Import"
+
+msgid "écriture de {} : {e}"
+msgstr "Schreiben von {}: {e}"
+
+msgid "erreur : {e}"
+msgstr "Fehler: {e}"
+
+msgid "Éditeur de sprites rétro — outils en ligne de commande"
+msgstr "Retro-Sprite-Editor — Kommandozeilenwerkzeuge"
+
+msgid "Langue des messages et de l'aide : en, fr, de, es (sinon variable SPRITE_EDITOR_LANG, puis configuration, puis anglais)"
+msgstr "Sprache der Meldungen und der Hilfe: en, fr, de, es (sonst Variable SPRITE_EDITOR_LANG, dann Konfiguration, dann Englisch)"
+
+msgid "Liste les machines et modes (statut de prise en charge)."
+msgstr "Listet Maschinen und Modi auf (Unterstützungsstatus)."
+
+msgid "Inclut les familles prévues non éditables."
+msgstr "Schließt geplante, nicht bearbeitbare Familien ein."
+
+msgid "Liste les exporteurs (tous, ou ceux compatibles avec un projet)."
+msgstr "Listet die Exporter auf (alle oder die mit einem Projekt kompatiblen)."
+
+msgid "Projet facultatif."
+msgstr "Optionales Projekt."
+
+msgid "Affiche aussi les options de chaque exporteur."
+msgstr "Zeigt auch die Optionen jedes Exporters an."
+
+msgid "Crée un projet vide."
+msgstr "Erstellt ein leeres Projekt."
+
+msgid "Fichier de sortie."
+msgstr "Ausgabedatei."
+
+msgid "Identifiant de machine."
+msgstr "Maschinenkennung."
+
+msgid "Identifiant de mode."
+msgstr "Moduskennung."
+
+msgid "Taille du premier sprite (LxH), sinon taille par défaut du mode."
+msgstr "Größe des ersten Sprites (BxH), sonst die Standardgröße des Modus."
+
+msgid "Nom du projet."
+msgstr "Projektname."
+
+msgid "Affiche le contenu d'un projet."
+msgstr "Zeigt den Inhalt eines Projekts an."
+
+msgid "Projet."
+msgstr "Projekt."
+
+msgid "Valide un projet contre sa machine cible."
+msgstr "Prüft ein Projekt gegen seine Zielmaschine."
+
+msgid "Exporte un projet."
+msgstr "Exportiert ein Projekt."
+
+msgid "Identifiant d'exporteur (voir « exporters »)."
+msgstr "Exporter-Kennung (siehe „exporters“)."
+
+msgid "Répertoire de sortie."
+msgstr "Ausgabeverzeichnis."
+
+msgid "Sprite unique « planche:index » (à partir de 0)."
+msgstr "Einzelnes Sprite „Blatt:Index“ (ab 0)."
+
+msgid "Option de l'exporteur « clé=valeur » (répétable ; voir « exporters --options »)."
+msgstr "Exporter-Option „Schlüssel=Wert“ (wiederholbar; siehe „exporters --options“)."
+
+msgid "Convertit un projet vers une autre machine/mode."
+msgstr "Konvertiert ein Projekt in eine andere Maschine/einen anderen Modus."
+
+msgid "Projet source."
+msgstr "Quellprojekt."
+
+msgid "Projet de sortie."
+msgstr "Ausgabeprojekt."
+
+msgid "Machine cible."
+msgstr "Zielmaschine."
+
+msgid "Mode cible."
+msgstr "Zielmodus."
+
+msgid "Répare automatiquement les contraintes de bloc."
+msgstr "Repariert Blockbeschränkungen automatisch."
+
+msgid "Crée un projet à partir d'un PNG."
+msgstr "Erstellt ein Projekt aus einer PNG-Datei."
+
+msgid "Image PNG."
+msgstr "PNG-Bild."
+
+msgid "Découpe en cellules LxH (une frame par cellule)."
+msgstr "Zerlegt in BxH-Zellen (ein Frame pro Zelle)."
+
+msgid "Reconstruit la palette depuis l'image (palettes libres)."
+msgstr "Baut die Palette aus dem Bild neu auf (freie Paletten)."
+
+msgid "Génère la matrice de support."
+msgstr "Erzeugt die Unterstützungsmatrix."
+
+msgid "Format."
+msgstr "Format."
+
+msgid "Fichier de sortie (sinon sortie standard)."
+msgstr "Ausgabedatei (sonst Standardausgabe)."
+
+msgid "Utilisation"
+msgstr "Aufruf"
+
+msgid "Commandes"
+msgstr "Befehle"
+
+msgid "Arguments"
+msgstr "Argumente"
+
+msgid "Options"
+msgstr "Optionen"
+
+msgid "Affiche l'aide."
+msgstr "Zeigt die Hilfe an."
+
+msgid "Affiche la version."
+msgstr "Zeigt die Version an."
+
+msgid "Affiche l'aide générale ou celle des sous-commandes indiquées."
+msgstr "Zeigt die allgemeine Hilfe oder die der angegebenen Unterbefehle an."
+
+msgid "boucle"
+msgstr "Schleife"
+
+msgid "boucle, sens inverse"
+msgstr "Schleife, rückwärts"
+
+msgid "ping-pong"
+msgstr "Ping-Pong"
+
+msgid "une fois"
+msgstr "einmal"
+
+msgid "une fois, sens inverse"
+msgstr "einmal, rückwärts"
+
+msgid "(prévu)"
+msgstr "(geplant)"
+
+msgid "aucune frame importée"
+msgstr "kein Frame importiert"

@@ -25,8 +25,8 @@ check:
 
 matrix:
 	mkdir -p docs/user-manual/generated
-	cargo run -q -p sprite-cli -- matrix --format markdown --output docs/hardware/support-matrix.md
-	cargo run -q -p sprite-cli -- matrix --format latex --output docs/user-manual/generated/support-table.tex
+	cargo run -q -p sprite-cli -- --lang fr matrix --format markdown --output docs/hardware/support-matrix.md
+	cargo run -q -p sprite-cli -- --lang fr matrix --format latex --output docs/user-manual/generated/support-table.tex
 
 manuals:
 	scripts/build-manuals.sh

@@ -10,11 +10,28 @@
 //! sprite-cli convert heros.rsprite --machine cpc --mode sw-mode0 heros-cpc.rsprite
 //! sprite-cli import-png perso.png --machine c64 --mode hw-multicolor --cell 12x21 perso.rsprite
 //! sprite-cli matrix --format markdown --output docs/hardware/support-matrix.md
+//! sprite-cli --lang fr --help
 //! ```
 //!
 //! Codes de sortie : 0 succès, 1 projet non conforme (validate), 2 erreur.
+//!
+//! # Langue
+//!
+//! Messages et aide sont en anglais, français, allemand ou espagnol
+//! (ADR-052). La langue vient, par ordre de priorité, de l'option
+//! `--lang <en|fr|de|es>` (acceptée partout sur la ligne), de la variable
+//! d'environnement `SPRITE_EDITOR_LANG`, de la clé `language` du fichier de
+//! configuration partagé avec l'application ([`sprite_i18n::config`]), et à
+//! défaut de l'anglais. Une valeur inconnue de l'option ou de la variable
+//! est une erreur (code 2) qui liste les codes admis.
+//!
+//! Les textes d'aide de clap sont construits à l'exécution : la langue est
+//! donc fixée **avant** de construire la commande, par une pré-analyse des
+//! arguments ([`lang_arg`]), afin que `--lang de --help` soit traduit.
+//! Les messages d'erreur propres à clap (argument inconnu, valeur
+//! manquante…) restent en anglais.
 
-use clap::{Parser, Subcommand, ValueEnum};
+use clap::{Arg, ArgAction, CommandFactory, FromArgMatches, Parser, Subcommand, ValueEnum};
 use sprite_core::{LoopMode, PlayDirection, Project, Size, SpriteRef};
 use sprite_formats::export::{
     ExportOptions, ExportScope, exporters_for, run_export_with, write_outputs,
@@ -25,18 +42,37 @@ use sprite_hardware::convert::{ConversionOptions, convert_project};
 use sprite_hardware::model::{default_fill, default_palette};
 use sprite_hardware::validate::validate_project;
 use sprite_hardware::{Severity, find_mode, machines};
+use sprite_i18n::config::Config;
+use sprite_i18n::{Lang, t, tr};
+use std::ffi::OsString;
 use std::path::PathBuf;
 use std::process::ExitCode;
 
+/// Variable d'environnement de la langue (après `--lang`, avant la
+/// configuration).
+const LANG_ENV: &str = "SPRITE_EDITOR_LANG";
+
+// Les textes d'aide sont des expressions `t(…)` évaluées par
+// `Cli::command()`, donc dans la langue courante. Dans chaque sous-commande,
+// les arguments positionnels précèdent les options : clap ordonne les
+// rubriques personnalisées (voir `localize`) par première apparition.
 #[derive(Parser)]
 #[command(
     name = "sprite-cli",
     version,
-    about = "Éditeur de sprites rétro — outils en ligne de commande"
+    about = t("Éditeur de sprites rétro — outils en ligne de commande")
 )]
 struct Cli {
     #[command(subcommand)]
     command: Command,
+    #[arg(
+        long,
+        global = true,
+        value_name = "CODE",
+        value_parser = parse_lang,
+        help = t("Langue des messages et de l'aide : en, fr, de, es (sinon variable SPRITE_EDITOR_LANG, puis configuration, puis anglais)")
+    )]
+    lang: Option<Lang>,
 }
 
 #[derive(Clone, Copy, ValueEnum)]
@@ -47,126 +83,221 @@ enum MatrixFormat {
 
 #[derive(Subcommand)]
 enum Command {
-    /// Liste les machines et modes (statut de prise en charge).
+    #[command(about = t("Liste les machines et modes (statut de prise en charge)."))]
     Profiles {
-        /// Inclut les familles prévues non éditables.
-        #[arg(long)]
+        #[arg(long, help = t("Inclut les familles prévues non éditables."))]
         all: bool,
     },
-    /// Liste les exporteurs (tous, ou ceux compatibles avec un projet).
+    #[command(about = t("Liste les exporteurs (tous, ou ceux compatibles avec un projet)."))]
     Exporters {
-        /// Projet facultatif.
+        #[arg(help = t("Projet facultatif."))]
         project: Option<PathBuf>,
-        /// Affiche aussi les options de chaque exporteur.
-        #[arg(long)]
+        #[arg(long, help = t("Affiche aussi les options de chaque exporteur."))]
         options: bool,
     },
-    /// Crée un projet vide.
+    #[command(about = t("Crée un projet vide."))]
     New {
-        /// Identifiant de machine.
-        #[arg(long)]
-        machine: String,
-        /// Identifiant de mode.
-        #[arg(long)]
-        mode: String,
-        /// Taille du premier sprite (LxH), sinon taille par défaut du mode.
-        #[arg(long)]
-        size: Option<String>,
-        /// Nom du projet.
-        #[arg(long, default_value = "Nouveau projet")]
-        name: String,
-        /// Fichier de sortie.
+        #[arg(help = t("Fichier de sortie."))]
         output: PathBuf,
+        #[arg(long, help = t("Identifiant de machine."))]
+        machine: String,
+        #[arg(long, help = t("Identifiant de mode."))]
+        mode: String,
+        #[arg(
+            long,
+            help = t("Taille du premier sprite (LxH), sinon taille par défaut du mode.")
+        )]
+        size: Option<String>,
+        #[arg(long, default_value = t("Nouveau projet"), help = t("Nom du projet."))]
+        name: String,
     },
-    /// Affiche le contenu d'un projet.
+    #[command(about = t("Affiche le contenu d'un projet."))]
     Info {
-        /// Projet.
+        #[arg(help = t("Projet."))]
         project: PathBuf,
     },
-    /// Valide un projet contre sa machine cible.
+    #[command(about = t("Valide un projet contre sa machine cible."))]
     Validate {
-        /// Projet.
+        #[arg(help = t("Projet."))]
         project: PathBuf,
     },
-    /// Exporte un projet.
+    #[command(about = t("Exporte un projet."))]
     Export {
-        /// Projet.
+        #[arg(help = t("Projet."))]
         project: PathBuf,
-        /// Identifiant d'exporteur (voir `exporters`).
-        #[arg(long)]
+        #[arg(long, help = t("Identifiant d'exporteur (voir « exporters »)."))]
         format: String,
-        /// Répertoire de sortie.
-        #[arg(long)]
+        #[arg(long, help = t("Répertoire de sortie."))]
         out: PathBuf,
-        /// Sprite unique « planche:index » (à partir de 0).
-        #[arg(long)]
+        #[arg(long, help = t("Sprite unique « planche:index » (à partir de 0)."))]
         sprite: Option<String>,
-        /// Option de l'exporteur « clé=valeur » (répétable ; voir
-        /// `exporters --options`).
-        #[arg(long = "opt")]
+        #[arg(
+            long = "opt",
+            help = t("Option de l'exporteur « clé=valeur » (répétable ; voir « exporters --options »).")
+        )]
         opt: Vec<String>,
     },
-    /// Convertit un projet vers une autre machine/mode.
+    #[command(about = t("Convertit un projet vers une autre machine/mode."))]
     Convert {
-        /// Projet source.
+        #[arg(help = t("Projet source."))]
         project: PathBuf,
-        /// Machine cible.
-        #[arg(long)]
+        #[arg(help = t("Projet de sortie."))]
+        output: PathBuf,
+        #[arg(long, help = t("Machine cible."))]
         machine: String,
-        /// Mode cible.
-        #[arg(long)]
+        #[arg(long, help = t("Mode cible."))]
         mode: String,
-        /// Répare automatiquement les contraintes de bloc.
-        #[arg(long)]
+        #[arg(long, help = t("Répare automatiquement les contraintes de bloc."))]
         repair: bool,
-        /// Projet de sortie.
-        output: PathBuf,
     },
-    /// Crée un projet à partir d'un PNG.
+    #[command(about = t("Crée un projet à partir d'un PNG."))]
     ImportPng {
-        /// Image PNG.
+        #[arg(help = t("Image PNG."))]
         png: PathBuf,
-        /// Machine cible.
-        #[arg(long)]
-        machine: String,
-        /// Mode cible.
-        #[arg(long)]
-        mode: String,
-        /// Découpe en cellules LxH (une frame par cellule).
-        #[arg(long)]
-        cell: Option<String>,
-        /// Reconstruit la palette depuis l'image (palettes libres).
-        #[arg(long)]
-        rebuild_palette: bool,
-        /// Projet de sortie.
+        #[arg(help = t("Projet de sortie."))]
         output: PathBuf,
+        #[arg(long, help = t("Machine cible."))]
+        machine: String,
+        #[arg(long, help = t("Mode cible."))]
+        mode: String,
+        #[arg(long, help = t("Découpe en cellules LxH (une frame par cellule)."))]
+        cell: Option<String>,
+        #[arg(long, help = t("Reconstruit la palette depuis l'image (palettes libres)."))]
+        rebuild_palette: bool,
     },
-    /// Génère la matrice de support.
+    #[command(about = t("Génère la matrice de support."))]
     Matrix {
-        /// Format.
-        #[arg(long, value_enum, default_value = "markdown")]
+        #[arg(long, value_enum, default_value = "markdown", help = t("Format."))]
         format: MatrixFormat,
-        /// Fichier de sortie (sinon sortie standard).
-        #[arg(long)]
+        #[arg(long, help = t("Fichier de sortie (sinon sortie standard)."))]
         output: Option<PathBuf>,
     },
+}
+
+/// Langue d'un code de `--lang` ou de `SPRITE_EDITOR_LANG` (`fr`, `DE`,
+/// `es_ES.UTF-8`… : voir [`Lang::from_code`]).
+fn parse_lang(code: &str) -> Result<Lang, String> {
+    Lang::from_code(code).ok_or_else(|| {
+        let codes = Lang::ALL.map(Lang::code).join(", ");
+        tr!("langue « {code} » inconnue ; codes admis : {codes}")
+    })
+}
+
+/// Valeur brute de `--lang` (`--lang de` ou `--lang=de`) relevée avant
+/// l'analyse par clap, à n'importe quelle position avant `--`.
+fn lang_arg(args: &[OsString]) -> Option<String> {
+    let mut it = args.iter().skip(1).map(|a| a.to_str());
+    while let Some(arg) = it.next() {
+        match arg {
+            Some("--") => return None,
+            Some("--lang") => return it.next().flatten().map(str::to_owned),
+            Some(a) => {
+                if let Some(v) = a.strip_prefix("--lang=") {
+                    return Some(v.to_owned());
+                }
+            }
+            None => {}
+        }
+    }
+    None
+}
+
+/// Langue du programme : `--lang`, sinon `SPRITE_EDITOR_LANG`, sinon la
+/// configuration (anglais par défaut). Fixe la langue de la configuration
+/// avant d'examiner les deux autres sources, pour qu'une erreur sur l'une
+/// d'elles soit déjà traduite.
+///
+/// # Erreurs
+/// Code de langue inconnu dans l'option ou dans la variable.
+fn startup_lang(args: &[OsString]) -> Result<Lang, String> {
+    let configured = Config::load().language;
+    sprite_i18n::set_lang(configured);
+    if let Some(code) = lang_arg(args) {
+        return parse_lang(&code).map_err(|e| tr!("option --lang : {e}"));
+    }
+    match std::env::var_os(LANG_ENV) {
+        Some(v) if !v.is_empty() => {
+            let code = v.to_string_lossy();
+            parse_lang(&code).map_err(|e| tr!("variable {LANG_ENV} : {e}"))
+        }
+        _ => Ok(configured),
+    }
+}
+
+/// Rubriques et ligne d'utilisation de l'aide dans la langue courante
+/// (clap les écrit sinon en anglais), pour une commande et ses
+/// sous-commandes.
+fn localize(cmd: clap::Command) -> clap::Command {
+    let usage = *cmd.get_styles().get_usage();
+    let template = format!(
+        "{{before-help}}{{about-with-newline}}\n{usage}{}:{usage:#} {{usage}}\n\n{{all-args}}{{after-help}}",
+        t("Utilisation")
+    );
+    // Sous une rubrique personnalisée, clap trie les arguments par ordre
+    // d'affichage puis par nom : on numérote les positionnels pour garder
+    // leur ordre d'appel.
+    let mut position = 0;
+    cmd.help_template(template)
+        .subcommand_help_heading(t("Commandes"))
+        .mut_args(|a| {
+            if a.is_positional() {
+                position += 1;
+                a.help_heading(t("Arguments")).display_order(position)
+            } else {
+                a.help_heading(t("Options"))
+            }
+        })
+        .mut_subcommands(localize)
+}
+
+/// Commande clap complète, textes dans la langue courante : aide des
+/// arguments (attributs `t(…)`), drapeaux `--help` et `--version`,
+/// rubriques et sous-commande `help`.
+fn command() -> clap::Command {
+    let cmd = Cli::command()
+        .disable_help_flag(true)
+        .disable_version_flag(true)
+        .arg(
+            Arg::new("help")
+                .short('h')
+                .long("help")
+                .global(true)
+                .action(ArgAction::Help)
+                .help(t("Affiche l'aide.")),
+        )
+        .arg(
+            Arg::new("version")
+                .short('V')
+                .long("version")
+                .action(ArgAction::Version)
+                .help(t("Affiche la version.")),
+        );
+    let mut cmd = localize(cmd);
+    // La sous-commande `help` n'existe qu'une fois la commande construite :
+    // on la traduit ensuite (clap ne reconstruit pas une commande construite).
+    cmd.build();
+    cmd.mut_subcommand("help", |h| {
+        localize(h.about(t(
+            "Affiche l'aide générale ou celle des sous-commandes indiquées.",
+        )))
+    })
 }
 
 fn parse_size(s: &str) -> Result<Size, String> {
     let (w, h) = s
         .split_once(['x', 'X', '×'])
-        .ok_or_else(|| format!("taille « {s} » : format attendu LxH"))?;
+        .ok_or_else(|| tr!("taille « {s} » : format attendu LxH (par exemple 16x16)"))?;
     let w: u32 = w
         .trim()
         .parse()
-        .map_err(|_| format!("largeur invalide : {w}"))?;
+        .map_err(|_| tr!("largeur invalide : {w}"))?;
     let h: u32 = h
         .trim()
         .parse()
-        .map_err(|_| format!("hauteur invalide : {h}"))?;
+        .map_err(|_| tr!("hauteur invalide : {h}"))?;
     let size = Size::new(w, h);
     if !size.is_valid() {
-        return Err(format!("taille {w}×{h} invalide"));
+        return Err(tr!("taille {w}×{h} invalide"));
     }
     Ok(size)
 }
@@ -174,11 +305,22 @@ fn parse_size(s: &str) -> Result<Size, String> {
 fn parse_sprite(s: &str) -> Result<SpriteRef, String> {
     let (a, b) = s
         .split_once(':')
-        .ok_or("sprite : format attendu planche:index")?;
+        .ok_or_else(|| tr!("sprite « {s} » : format attendu planche:index (par exemple 0:1)"))?;
     Ok(SpriteRef::new(
-        a.parse().map_err(|_| "planche invalide")?,
-        b.parse().map_err(|_| "index invalide")?,
+        a.parse().map_err(|_| tr!("planche invalide : {a}"))?,
+        b.parse().map_err(|_| tr!("index invalide : {b}"))?,
     ))
+}
+
+/// Libellé du mode de lecture d'une animation.
+fn playback_label(loop_mode: LoopMode, direction: PlayDirection) -> &'static str {
+    match (loop_mode, direction) {
+        (LoopMode::Loop, PlayDirection::Forward) => t("boucle"),
+        (LoopMode::Loop, PlayDirection::Reverse) => t("boucle, sens inverse"),
+        (LoopMode::PingPong, _) => t("ping-pong"),
+        (LoopMode::Once, PlayDirection::Forward) => t("une fois"),
+        (LoopMode::Once, PlayDirection::Reverse) => t("une fois, sens inverse"),
+    }
 }
 
 fn run(cli: Cli) -> Result<ExitCode, String> {
@@ -188,18 +330,18 @@ fn run(cli: Cli) -> Result<ExitCode, String> {
                 if m.modes.is_empty() && !all {
                     continue;
                 }
-                println!("{} [{}] — {}", m.name, m.id, m.support().label());
+                println!("{} [{}] — {}", t(m.name), m.id, m.support().label());
                 for mode in m.modes {
                     println!(
                         "    {:<16} {:<55} {}",
                         mode.id,
-                        mode.name,
+                        t(mode.name),
                         mode.support.label()
                     );
                 }
                 if all {
                     for p in m.planned {
-                        println!("    (prévu)          {}", p.name);
+                        println!("    {:<16} {}", t("(prévu)"), t(p.name));
                     }
                 }
             }
@@ -218,12 +360,16 @@ fn run(cli: Cli) -> Result<ExitCode, String> {
                     Some((machine, mode)) => e.status_for(machine, mode),
                     None => e.status(),
                 };
-                println!("{:<14} {:<60} {}", e.id(), e.name(), status.label());
+                // Noms, statuts et options des exporteurs : textes français
+                // de sprite-formats, traduits à l'affichage comme dans
+                // l'application.
+                println!("{:<14} {:<60} {}", e.id(), t(e.name()), t(status.label()));
                 if options {
                     for o in e.options() {
+                        let (name, description, default) = (o.name, t(o.description), t(o.default));
                         println!(
-                            "    --opt {}=…  {} (défaut : {})",
-                            o.name, o.description, o.default
+                            "    {}",
+                            tr!("--opt {name}=…  {description} (défaut : {default})")
                         );
                     }
                 }
@@ -237,13 +383,14 @@ fn run(cli: Cli) -> Result<ExitCode, String> {
             name,
             output,
         } => {
-            let (_, m) = find_mode(&machine, &mode)
-                .ok_or_else(|| format!("mode inconnu {machine}/{mode}"))?;
+            let (_, m) = find_mode(&machine, &mode).ok_or_else(|| {
+                tr!("mode inconnu {machine}/{mode} (voir « sprite-cli profiles »)")
+            })?;
             if !m.support.is_editable() {
-                return Err(format!(
-                    "mode {} au statut « {} »",
-                    m.name,
-                    m.support.label()
+                return Err(tr!(
+                    "mode {name} au statut « {status} » : création impossible",
+                    name = t(m.name),
+                    status = m.support.label()
                 ));
             }
             let size = size
@@ -252,11 +399,11 @@ fn run(cli: Cli) -> Result<ExitCode, String> {
                 .transpose()?
                 .unwrap_or(m.default_size);
             if !m.size_rule.accepts(size) {
-                return Err(format!(
-                    "taille {}×{} non permise par le mode ({})",
-                    size.width,
-                    size.height,
-                    m.size_rule.describe()
+                return Err(tr!(
+                    "taille {w}×{h} non permise par le mode ({rule})",
+                    w = size.width,
+                    h = size.height,
+                    rule = m.size_rule.describe()
                 ));
             }
             let p = Project::new(
@@ -269,50 +416,53 @@ fn run(cli: Cli) -> Result<ExitCode, String> {
             )
             .map_err(|e| e.to_string())?;
             save_project(&output, &p).map_err(|e| e.to_string())?;
-            println!("projet créé : {}", output.display());
+            println!("{}", tr!("projet créé : {}", output.display()));
             Ok(ExitCode::SUCCESS)
         }
         Command::Info { project } => {
             let p = load_project(&project).map_err(|e| e.to_string())?;
-            println!("projet  : {}", p.name);
-            println!("cible   : {}/{}", p.machine, p.mode);
-            println!("palettes: {}", p.palettes.len());
+            println!("{}", tr!("projet  : {}", p.name));
+            println!("{}", tr!("cible   : {}/{}", p.machine, p.mode));
+            println!("{}", tr!("palettes: {}", p.palettes.len()));
             for (r, s) in p.sprites() {
                 println!(
-                    "  [{}:{}] {} {}×{} palette {} — {} animation(s), {} frame(s)",
-                    r.sheet,
-                    r.sprite,
-                    s.name,
-                    s.size.width,
-                    s.size.height,
-                    s.palette,
-                    s.animations.len(),
-                    s.frame_count()
+                    "  {}",
+                    tr!(
+                        "[{sheet}:{index}] {name} {w}×{h} palette {palette} — {anims} animation(s), {frames} frame(s)",
+                        sheet = r.sheet,
+                        index = r.sprite,
+                        name = s.name,
+                        w = s.size.width,
+                        h = s.size.height,
+                        palette = s.palette,
+                        anims = s.animations.len(),
+                        frames = s.frame_count()
+                    )
                 );
                 for a in &s.animations {
                     println!(
-                        "      « {} » : {} frame(s), {} fps, {}",
-                        a.name,
-                        a.len(),
-                        a.fps,
-                        match (a.loop_mode, a.direction) {
-                            (LoopMode::Loop, PlayDirection::Forward) => "boucle",
-                            (LoopMode::Loop, PlayDirection::Reverse) => "boucle, sens inverse",
-                            (LoopMode::PingPong, _) => "ping-pong",
-                            (LoopMode::Once, PlayDirection::Forward) => "une fois",
-                            (LoopMode::Once, PlayDirection::Reverse) => "une fois, sens inverse",
-                        }
+                        "      {}",
+                        tr!(
+                            "« {name} » : {frames} frame(s), {fps} fps, {playback}",
+                            name = a.name,
+                            frames = a.len(),
+                            fps = a.fps,
+                            playback = playback_label(a.loop_mode, a.direction)
+                        )
                     );
                 }
             }
             for (i, sc) in p.scenes.iter().enumerate() {
                 println!(
-                    "  scène {} « {} » {}×{} : {} placement(s)",
-                    i + 1,
-                    sc.name,
-                    sc.size.width,
-                    sc.size.height,
-                    sc.placements.len()
+                    "  {}",
+                    tr!(
+                        "scène {n} « {name} » {w}×{h} : {count} placement(s)",
+                        n = i + 1,
+                        name = sc.name,
+                        w = sc.size.width,
+                        h = sc.size.height,
+                        count = sc.placements.len()
+                    )
                 );
             }
             Ok(ExitCode::SUCCESS)
@@ -323,11 +473,8 @@ fn run(cli: Cli) -> Result<ExitCode, String> {
             for d in &r.diagnostics {
                 println!("{} [{}] {}", d, d.code, d.location.describe(Some(&p)));
             }
-            println!(
-                "{} erreur(s), {} avertissement(s)",
-                r.error_count(),
-                r.count(Severity::Warning)
-            );
+            let (errors, warnings) = (r.error_count(), r.count(Severity::Warning));
+            println!("{}", tr!("{errors} erreur(s), {warnings} avertissement(s)"));
             Ok(if r.has_errors() {
                 ExitCode::from(1)
             } else {
@@ -352,7 +499,8 @@ fn run(cli: Cli) -> Result<ExitCode, String> {
                 run_export_with(&p, &format, &scope, &options).map_err(|e| e.to_string())?;
             write_outputs(&out, &files).map_err(|e| e.to_string())?;
             for f in &files {
-                println!("{} ({} octets)", out.join(&f.name).display(), f.bytes.len());
+                let (path, bytes) = (out.join(&f.name), f.bytes.len());
+                println!("{}", tr!("{} ({bytes} octets)", path.display()));
             }
             Ok(ExitCode::SUCCESS)
         }
@@ -374,13 +522,13 @@ fn run(cli: Cli) -> Result<ExitCode, String> {
             )
             .map_err(|e| e.to_string())?;
             for l in &c.losses {
-                println!("perte : {l}");
+                println!("{}", tr!("perte : {l}"));
             }
             for d in &c.report.diagnostics {
                 println!("{d} {}", d.location.describe(Some(&c.project)));
             }
             save_project(&output, &c.project).map_err(|e| e.to_string())?;
-            println!("projet converti : {}", output.display());
+            println!("{}", tr!("projet converti : {}", output.display()));
             Ok(ExitCode::SUCCESS)
         }
         Command::ImportPng {
@@ -391,9 +539,11 @@ fn run(cli: Cli) -> Result<ExitCode, String> {
             rebuild_palette,
             output,
         } => {
-            let (_, m) = find_mode(&machine, &mode)
-                .ok_or_else(|| format!("mode inconnu {machine}/{mode}"))?;
-            let bytes = std::fs::read(&png).map_err(|e| e.to_string())?;
+            let (_, m) = find_mode(&machine, &mode).ok_or_else(|| {
+                tr!("mode inconnu {machine}/{mode} (voir « sprite-cli profiles »)")
+            })?;
+            let bytes =
+                std::fs::read(&png).map_err(|e| tr!("lecture de {} : {e}", png.display()))?;
             let opts = ImportOptions {
                 cell: cell.as_deref().map(parse_size).transpose()?,
                 palette: if rebuild_palette {
@@ -405,7 +555,10 @@ fn run(cli: Cli) -> Result<ExitCode, String> {
             };
             let r = import_png(&bytes, m, &default_palette(m), None, &opts)
                 .map_err(|e| e.to_string())?;
-            let first = r.frames.first().ok_or("aucune frame importée")?;
+            let first = r
+                .frames
+                .first()
+                .ok_or_else(|| t("aucune frame importée").to_owned())?;
             let name = png
                 .file_stem()
                 .and_then(|s| s.to_str())
@@ -424,15 +577,12 @@ fn run(cli: Cli) -> Result<ExitCode, String> {
             sprite.name = name;
             sprite.animations[0].frames = r.frames;
             for n in &r.notes {
-                println!("note : {n}");
+                println!("{}", tr!("note : {n}"));
             }
-            let report = validate_project(&p);
-            println!(
-                "{} erreur(s) de conformité après import",
-                report.error_count()
-            );
+            let errors = validate_project(&p).error_count();
+            println!("{}", tr!("{errors} erreur(s) de conformité après import"));
             save_project(&output, &p).map_err(|e| e.to_string())?;
-            println!("projet créé : {}", output.display());
+            println!("{}", tr!("projet créé : {}", output.display()));
             Ok(ExitCode::SUCCESS)
         }
         Command::Matrix { format, output } => {
@@ -441,7 +591,8 @@ fn run(cli: Cli) -> Result<ExitCode, String> {
                 MatrixFormat::Latex => matrix::latex(),
             };
             match output {
-                Some(path) => std::fs::write(&path, text).map_err(|e| e.to_string())?,
+                Some(path) => std::fs::write(&path, text)
+                    .map_err(|e| tr!("écriture de {} : {e}", path.display()))?,
                 None => print!("{text}"),
             }
             Ok(ExitCode::SUCCESS)
@@ -450,10 +601,26 @@ fn run(cli: Cli) -> Result<ExitCode, String> {
 }
 
 fn main() -> ExitCode {
-    match run(Cli::parse()) {
+    let args: Vec<OsString> = std::env::args_os().collect();
+    match startup_lang(&args) {
+        Ok(lang) => sprite_i18n::set_lang(lang),
+        Err(e) => {
+            eprintln!("{}", tr!("erreur : {e}"));
+            return ExitCode::from(2);
+        }
+    }
+    let matches = command().get_matches_from(args);
+    let cli = match Cli::from_arg_matches(&matches) {
+        Ok(cli) => cli,
+        Err(e) => e.exit(),
+    };
+    // `--lang` a déjà été appliquée par la pré-analyse ; clap l'a validée à
+    // nouveau avec le même analyseur.
+    debug_assert!(cli.lang.is_none_or(|l| l == sprite_i18n::lang()));
+    match run(cli) {
         Ok(code) => code,
         Err(e) => {
-            eprintln!("erreur : {e}");
+            eprintln!("{}", tr!("erreur : {e}"));
             ExitCode::from(2)
         }
     }

@@ -744,7 +744,7 @@ fn dialog_body(app: &mut EditorApp, ui: &mut egui::Ui, dialog: &mut Dialog) -> b
             ui.horizontal(|ui| {
                 if ui.button(t("OK")).clicked() {
                     sprite_i18n::set_lang(*choice);
-                    let config = crate::config::Config { language: *choice };
+                    let config = sprite_i18n::config::Config { language: *choice };
                     app.status = match config.save() {
                         Ok(()) => sprite_i18n::tr!("Langue : {}", choice.native_name()),
                         Err(e) => sprite_i18n::tr!(

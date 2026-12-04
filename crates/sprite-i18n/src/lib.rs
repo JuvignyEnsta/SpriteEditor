@@ -16,7 +16,8 @@
 //! n'est pas fixée, elle vaut [`Lang::Fr`] : les bibliothèques et leurs
 //! tests produisent les textes source. L'application et la ligne de
 //! commande la fixent au démarrage ([`Lang::DEFAULT`] = anglais, ou la
-//! configuration de l'utilisateur).
+//! configuration de l'utilisateur, lue et écrite par [`config`] avec les
+//! mêmes chemins pour les deux programmes).
 //!
 //! ```
 //! use sprite_i18n::{Lang, t_in, tr};
@@ -25,6 +26,7 @@
 //! assert_eq!(t_in(Lang::Fr, "Fichier"), "Fichier");
 //! ```
 
+pub mod config;
 pub mod po;
 
 use std::collections::HashMap;

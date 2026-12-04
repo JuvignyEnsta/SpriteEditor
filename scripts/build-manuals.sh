@@ -24,8 +24,8 @@ done
 
 # Tableau des machines/modes généré depuis le catalogue (jamais à la main).
 mkdir -p docs/user-manual/generated
-cargo run --quiet -p sprite-cli -- matrix --format latex --output docs/user-manual/generated/support-table.tex
-cargo run --quiet -p sprite-cli -- matrix --format markdown --output docs/hardware/support-matrix.md
+cargo run --quiet -p sprite-cli -- --lang fr matrix --format latex --output docs/user-manual/generated/support-table.tex
+cargo run --quiet -p sprite-cli -- --lang fr matrix --format markdown --output docs/hardware/support-matrix.md
 
 for d in docs/user-manual docs/developer-manual; do
   echo "== $d"
