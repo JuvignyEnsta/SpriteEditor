@@ -306,10 +306,21 @@ $n \neq 0$). Une frame non représentable fait échouer l'export avec le
 premier diagnostic.
 
 Les exports BASIC \id{c64-basic-sprites} et \id{c64-basic}
-(section~\ref{sec:basic-c64}) acceptent les sprites d'\textbf{une} couche
-(le programme est alors celui d'un sprite simple, statut \enquote{validé par
-tests}) et refusent un sprite de plusieurs couches en renvoyant vers
-\id{c64-raw}. En ligne de commande, \lstinline{sprite-cli layers} affiche ou
+(section~\ref{sec:basic-c64-compose}) placent chaque couche sur un sprite
+matériel : un sous-programme \enquote{composer} (famille~D) ou la routine
+\texttt{c64c} (famille~A) affiche toutes les couches d'une frame aux mêmes
+X et Y, à partir du sprite matériel \texttt{h}. Pour le sprite
+\texttt{hires1,mc,hires2} (sortie réelle) :
+\begin{lstlisting}
+40 rem composer : h=1er sprite mat., s=sprite, f=frame, x, y : gosub 190
+50 rem sprite 0 sprite1 : blocs 252 a 254, 3 couche(s)
+60 rem   couleurs 0,1m,1 (m = multicolore)
+…
+190 for r=0 to n(s)-1:b=q(s)+f*n(s)+r:i=p(s)+r:c=k(i):u=w(i)
+200 gosub 160:h=h+1:next r:h=h-n(s):return
+\end{lstlisting}
+Statut : \enquote{validé par émulateur}
+(\lstinline{sprite-verify c64-basic-composite}, VICE~3.7.1, 0~écart). En ligne de commande, \lstinline{sprite-cli layers} affiche ou
 modifie les couches (chapitre~\ref{chap:cli}).
 
 \begin{verif}
@@ -325,7 +336,7 @@ entre couches ; le manifeste demande donc la même pour toutes.
 \begin{attention}[Limites]
 Une seule couche multicolore par sprite (deux couches multicolores
 partageraient \texttt{\$D025}/\texttt{\$D026}) ; pas de décalage entre
-couches ; pas d'export BASIC des sprites de plusieurs couches. Le MSX1 et
+couches. Le MSX1 et
 le TI-99/4A ont leurs propres sprites composés
 (section~\ref{sec:tms-compose}) ; les autres machines (Amiga, MSX2,
 Spectrum Next\ldots) n'en ont pas encore : utilisez une scène
@@ -489,10 +500,12 @@ l'export avec le premier diagnostic. L'export \id{msx1-rom} (MSX1) produit
 une cartouche d'exemple qui affiche chaque objet, ses plans superposés,
 sur des rangées de 4 plans au plus.
 
-L'export \id{msx-basic-sprites} (chapitre~\ref{chap:basic}) accepte les
-sprites d'\textbf{un} plan (le programme est celui d'un sprite simple,
-statut \enquote{validé par tests}) et refuse un sprite de plusieurs plans
-en renvoyant vers \id{msx1-patterns}. En ligne de commande,
+L'export \id{msx-basic-sprites} (section~\ref{sec:basic-msx-compose})
+place chaque plan sur un plan du VDP par un sous-programme
+\enquote{composer} : \texttt{PUT SPRITE H+R,(X,Y),K(O(S)+R),Q(S)+F*N(S)+R}
+pour chaque plan \texttt{R}, avec la couleur du plan (statut
+\enquote{validé par émulateur}, \lstinline{sprite-verify msx-basic-composite}, MSX1 dans msxec et sur le turbo~R d'openMSX). Le
+TI-99/4A n'a pas d'export BASIC (aucun exporteur TI Extended BASIC). En ligne de commande,
 \lstinline{sprite-cli layers} affiche ou modifie les plans
 (\lstinline{--set plan1,plan2,plan3}, chapitre~\ref{chap:cli}) et affiche
 l'avertissement au-delà de 4 plans :
@@ -518,8 +531,7 @@ exports et le même processeur vidéo, mais n'a pas été émulé : statut
 
 \begin{attention}[Limites]
 Pas de multiplexage (alternance de plans d'une image à l'autre pour
-dépasser 4 sprites par ligne) ; pas de décalage entre plans ; pas d'export
-BASIC des sprites de plusieurs plans ; l'agrandissement n'est pas modélisé
+dépasser 4 sprites par ligne) ; pas de décalage entre plans ; l'agrandissement n'est pas modélisé
 dans les scènes. Le comptage d'un sprite sur toute sa hauteur est vérifié
 dans des émulateurs, pas sur une machine réelle.
 \end{attention}
@@ -740,9 +752,19 @@ affiche chaque objet, ses plans superposés, sur des rangées de 8 plans au
 plus. Pour les scènes, \id{msx2-sprites} écrit aussi la table de couleurs
 de la scène, bit CC posé (section~\ref{sec:scene-ou}).
 
-L'export \id{msx-basic-sprites} (chapitre~\ref{chap:basic}) accepte les
-sprites d'\textbf{un} plan (statut \enquote{validé par tests}) et refuse un
-sprite de plusieurs plans en renvoyant vers \id{msx2-sprites}.
+L'export \id{msx-basic-sprites} (section~\ref{sec:basic-msx-compose})
+écrit les 16~octets de couleur de chaque plan, bit CC compris, par
+\texttt{COLOR SPRITE\$} avant de le placer (sortie réelle pour
+\enquote{gemme}) :
+\begin{lstlisting}
+40 ' Plans en OU : bit 6 (CC) des couleurs de C$ ; ils suivent leur plan de base (CC=0)
+50 ' sprite 0 sprite1 : motifs 0 a 3, 4 plan(s) (motif 0+4*F+R)
+…
+210 FOR R=0 TO N(S)-1:M=Q(S)+F*N(S)+R:COLOR SPRITE$(H+R)=C$(M):PUT SPRITE H+R,(X,Y),,M:NEXT R:RETURN
+\end{lstlisting}
+Statut \enquote{validé par émulateur} : \lstinline{sprite-verify msx-basic-composite} exécute ces programmes dans le BASIC de Microsoft
+(MSX2 de 1985 et MSX2+ de 1988 dans msxec) et sur le turbo~R d'openMSX
+(OU à 4 et 3~plans, superposition) : 0~écart.
 
 \begin{verif}
 \id{msx2-sprites} et \id{msx2-rom} en mode composé sont \textbf{validés par
@@ -756,14 +778,14 @@ premières lignes : les deux émulateurs confirment que les plans à CC~=~1
 comptent dans la limite de 8 par ligne et qu'ils s'affichent au-dessus d'un
 plan de base au motif vide ; les lignes où un sprite disparaît sont celles
 que signale \id{scene.per-line}. Le turbo~R utilise les mêmes exports et le
-même VDP que le MSX2+, mais n'a pas été émulé dans ce mode : statut
-\enquote{validé par tests (vecteurs)}.
+même VDP que le MSX2+, mais n'a pas été émulé avec ces deux exports : statut
+\enquote{validé par tests (vecteurs)} ; l'export BASIC, lui, a été exécuté
+sur le turbo~R d'openMSX.
 \end{verif}
 
 \begin{attention}[Limites]
 Pas de décalage EC (32 pixels à gauche) ni de bit IC ; pas de décalage entre
-plans ; pas de multiplexage ; pas d'export BASIC des sprites de plusieurs
-plans. La règle d'affichage des plans à CC~=~1 suit openMSX ; elle est
+plans ; pas de multiplexage. La règle d'affichage des plans à CC~=~1 suit openMSX ; elle est
 vérifiée dans deux émulateurs, pas sur une machine réelle.
 \end{attention}
 
@@ -966,7 +988,9 @@ les relatifs doivent suivre leur ancre. L'export \id{next-nex} produit un
 programme d'exemple (sjasmplus) qui affiche les frames côte à côte, chacune
 avec son ancre et ses relatifs (51 sprites au plus). Une frame non
 affichable telle quelle fait échouer l'export avec le premier diagnostic.
-Le Next n'a pas d'export BASIC.
+Le Next n'a pas d'export BASIC : aucun exporteur BASIC ne prend en charge
+ses modes, sprites simples compris (limite connue) ; utilisez
+\id{next-sprites} ou \id{next-nex}.
 
 \begin{verif}
 \id{next-sprites} et \id{next-nex} en sprites relatifs sont \textbf{validés

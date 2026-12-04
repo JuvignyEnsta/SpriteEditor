@@ -4800,20 +4800,17 @@ la première animation du premier sprite (8 à défaut). Comme tout export
 natif, l'exporteur n'est atteint qu'avec un projet conforme
 (section~\ref{sec:run-export}).
 
-\paragraph{Mode composé (ADR-055).} En \code{c64/hw-composite},
-\code{composite\_single\_layer} accepte un sprite d'\textbf{une} couche :
-le programme est réglé en multicolore ou en haute résolution selon cette
-couche (couleur propre : index~2, ou $3 + k$ pour la couche haute
-résolution~$k$), et chaque frame est décomposée
-(\code{composite\_layer\_block}, qui appelle \code{compose::decompose}) avant
-\code{c64::encode\_sprite}. Le programme est alors identique, octet pour
-octet, à celui du sprite simple équivalent (test
-\code{c64\_basic\_composite\_single\_layer\_only}). Un sprite de plusieurs
-couches est refusé (\code{Unsupported}, message qui renvoie vers
-\code{c64-raw}), de même qu'un mélange de sprites multicolores et haute
-résolution, puisque le générateur règle ce choix pour tout le programme.
-\code{status\_for} rend \code{TestedByVectors} pour ce mode : le chemin n'a
-pas été exécuté dans VICE.
+\paragraph{Mode composé (ADR-055, ADR-059).} En \code{c64/hw-composite},
+\code{c64\_basic\_export} appelle d'abord \code{c64\_needs\_composite\_program} :
+si aucun sprite n'a plusieurs couches et que les couches uniques sont toutes
+multicolores ou toutes haute résolution, \code{composite\_single\_layer}
+règle le programme en multicolore ou en haute résolution selon cette couche
+(couleur propre : index~2, ou $3 + k$ pour la couche haute résolution~$k$),
+chaque frame est décomposée (\code{composite\_layer\_block}, qui appelle
+\code{compose::decompose}) avant \code{c64::encode\_sprite}, et le programme
+est identique, octet pour octet, à celui du sprite simple équivalent. Sinon
+l'export passe par \code{c64\_composite\_basic\_export}, qui produit la forme
+\enquote{composée} décrite à la section~\ref{sec:basic-compose}.
 
 Le manifeste donne : le texte et sa convention (petcat, minuscules), la
 syntaxe d'appel de la famille (\enquote{\code{h=sprite matériel, b=bloc,
@@ -5516,6 +5513,129 @@ le décompte, un test sans outil réussissant aussi) ; la cible a donné
     vérifier en émulateur au-delà des valeurs simples (ici, X au-delà
     de~255 et chevauchement).
 \end{itemize}
+
+% ---------------------------------------------------------------------------
+\subsection{Sprites composés : forme composée des programmes (ADR-059)}
+\label{sec:basic-compose}
+
+Tranche~6 de la composition de sprites : \code{c64-basic-sprites},
+\code{c64-basic} et \code{msx-basic-sprites} acceptent les sprites de
+plusieurs couches des modes \code{hw-composite}. Principe commun : une
+couche = un sprite matériel (C64) ou un plan du VDP (MSX), placés sur des
+numéros \textbf{consécutifs} \code{h} à \code{h+N-1} aux mêmes coordonnées,
+la couche de devant sur le plus petit numéro (priorité du VIC-II, du
+TMS9918A et du V9938 ; règle d'association du bit CC). Les frames de chaque
+sprite sont rangées frame après frame, couche de devant d'abord : bloc ou
+motif $= q + N f + r$.
+
+\paragraph{Choix de la forme.} \code{c64\_needs\_composite\_program} et
+\code{msx\_needs\_composite\_program} (\fichier{export.rs}) décomposent la pile
+effective (\code{compose::effective\_stack}) de chaque sprite de la portée :
+la forme composée est retenue dès qu'un sprite a au moins deux couches ; pour
+le C64, aussi quand les couches uniques mêlent multicolore et haute
+résolution (le bit de \hex{\$D01C} devient propre à chaque sprite). Sinon
+l'ancien chemin est suivi sans changement : c'est ce qui garantit la
+non-régression octet pour octet.
+
+\paragraph{C64 (\code{basic::c64}).} \code{SpriteData::layers}
+(\code{Vec<Layer>}, \code{Layer \{ multicolor, color \}}) est vide pour un
+sprite simple ; en forme composée, tous les sprites en ont (1 à 8), et
+\code{frames} contient $N$ blocs par frame (\code{layer\_count},
+\code{frame\_count} ; un nombre de blocs non multiple de $N$ est refusé).
+\code{c64\_composite\_basic\_export} lit pour chaque couche la couleur
+propre dans la palette de la couche (\code{LayerFrame::palette} :
+\code{[transp, \$D027]} en haute résolution, \code{[transp, \$D025, \$D027,
+\$D026]} en multicolore), exige les mêmes \hex{\$D025}/\hex{\$D026} pour
+toutes les couches multicolores du projet et la même pile pour toutes les
+frames d'un sprite (\code{basic\_frames} donne les frames retenues par
+l'option \code{frames}). Famille~D : tableaux \code{q()}, \code{n()},
+\code{p()}, \code{k()}, \code{w()} et sous-programme \enquote{composer}
+(\code{Generated::compose\_line}) :
+\begin{lstlisting}
+190 for r=0 to n(s)-1:b=q(s)+f*n(s)+r:i=p(s)+r:c=k(i):u=w(i)
+200 gosub 160:h=h+1:next r:h=h-n(s):return
+\end{lstlisting}
+Le sous-programme d'affichage gagne une ligne (bit \code{u} dans
+\hex{\$D01C}) ; la factorisation \code{loader\_and\_data} partage le
+chargeur et les \code{DATA} avec la forme simple, sans changer sa sortie.
+Famille~A : routine \code{C64C\_ROUTINE} (source vasm), assemblée en
+\hex{\$C000} dans \code{C64C\_CODE} (185~octets), même interface que
+\code{c64b} (49155 = premier sprite matériel), suivie de la table de
+\code{composite\_table} (256~octets au plus, sinon \code{FormatError}) :
+nombre de sprites ; par sprite, premier bloc, frames, $N$, position de la
+première couche ; un octet par couche (bits~3--0 couleur, bit~7
+multicolore). Pour le projet de test \code{composite\_programs} (sprite de
+trois couches en deux frames, puis sprite d'une couche haute résolution),
+la table vaut \code{02 F8 02 03 09 FE 01 01 0C 01 85 03 0A}. Si
+\code{h + N > 8}, si la frame ou le sprite sont hors table, la routine
+revient par \code{RTS} sans rien modifier.
+
+\paragraph{MSX (\code{basic::msx}).} \code{SpriteData::planes} donne, en
+mode~1, la couleur de chaque plan (0 en mode~2, où les couleurs et le bit
+CC sont dans les 16~octets de chaque motif, \code{v9938\_colour\_table}).
+\code{msx\_composite\_sprite} décompose chaque frame et range motifs et
+couleurs plan de devant d'abord. Sous-programmes produits :
+\begin{lstlisting}
+170 FOR R=0 TO N(S)-1:PUT SPRITE H+R,(X,Y),K(O(S)+R),Q(S)+F*N(S)+R:NEXT R:RETURN
+210 FOR R=0 TO N(S)-1:M=Q(S)+F*N(S)+R:COLOR SPRITE$(H+R)=C$(M):PUT SPRITE H+R,(X,Y),,M:NEXT R:RETURN
+\end{lstlisting}
+(mode~1, puis mode~2). Le BASIC écrit l'octet de \code{C\$} tel quel dans la
+table des couleurs du plan, bit~6 (CC) compris : c'est ce que la
+vérification en émulateur a établi sur les ROM MSX2 et MSX2+ de Microsoft et
+sur le turbo~R (\emph{MSX2 Technical Handbook}, chap.~2, tableau~2.11).
+
+\paragraph{Traductions et déterminisme.} Les REM passent par \code{tr!} ;
+les données, les numéros de ligne et la ligne du sous-programme sont
+identiques dans les quatre langues. \fichier{tests/i18n\_exports.rs}
+ajoute un projet à couches par mode composé (\code{layered\_project} : C64
+\code{[hires1, mc, hires2]}, TMS9918A trois plans, V9938
+\code{v9938\_or\_stack}) et vérifie longueurs de ligne (80 sur C64, 255 sur
+MSX), numéros de ligne et \code{DATA} dans les quatre langues. Le Spectrum
+Next n'a pas d'exporteur BASIC : rien n'est ajouté (limite).
+
+\paragraph{Statuts.} Les surcharges \code{status\_for} qui ramenaient
+\code{c64-basic-sprites}, \code{c64-basic} et \code{msx-basic-sprites} à
+\code{TestedByVectors} dans les modes composés sont supprimées :
+\code{EmulatorVerified} partout (matrice régénérée).
+
+\begin{table}[htbp]
+  \centering
+  \caption{Tests de la tranche~6 (exports BASIC des sprites composés).}
+  \label{tab:basic-compose-tests}
+  \begin{tabularx}{\linewidth}{@{}p{6cm}X@{}}
+    \toprule
+    Test (fichier) & Vérifie \\
+    \midrule
+    \code{basic::c64::tests::composite\_programs} (\fichier{basic/c64.rs}) & blocs en \hex{\$3E00} (pointeurs 248 et 254), REM \enquote{composer} et \enquote{couleurs 1,5m,3}, tableaux \code{q n p k w}, sous-programme, exemple, registres communs, lignes de 80~caractères ; famille~A et table ci-dessus ; refus d'un sprite sans couches, de blocs non multiples de $N$, d'une table de plus de 256~octets \\
+    \code{basic::c64::tests::routine\_matches\_vasm} (\fichier{basic/c64.rs}) & \code{C64B\_CODE} \emph{et} \code{C64C\_CODE} = sortie de \code{vasm6502\_oldstyle} (rien n'est vérifié s'il est absent) \\
+    \code{basic::msx::tests::composite\_programs} (\fichier{basic/msx.rs}) & mode~1 : motifs 0 et~4, \code{DIM Q(1),N(1),O(1),K(2)}, tableaux, exemple, sous-programme, \code{END} avant lui ; mode~2 : \code{DIM C\$(4)}, \code{COLOR SPRITE\$(H+R)=C\$(M)}, REM du bit CC ; refus d'un sprite sans plans \\
+    \code{export::tests::c64\_basic\_composite\_programs} (\fichier{export.rs}) & blocs relus dans les \code{DATA} = blocs de \code{c64-raw} ; tableaux et registres ; famille~A : \code{C64C\_CODE}, table et blocs ; statuts ; couche unique = programme (\fichier{.bas} et \fichier{.prg}) du sprite simple équivalent, octet pour octet ; couches uniques mélangées : forme composée ; refus de couleurs partagées différentes \\
+    \code{export::tests::msx\_basic\_composite\_programs} (\fichier{export.rs}) & motifs relus dans les \code{DATA} = ceux de \code{msx1-patterns}, couleurs des plans dans l'ordre de la pile, sous-programme, statut ; plan unique = programme du sprite simple équivalent, octet pour octet \\
+    \code{export::tests::msx\_basic\_v9938\_composite\_programs} (\fichier{export.rs}) & OU de deux plans : motifs et octets de couleur relus dans les \code{DATA} = ceux de \code{msx2-sprites} (\hex{42} : code~2 avec CC) ; sous-programme ; statut \code{EmulatorVerified} sur MSX2, MSX2+ et turbo~R ; sprite d'un plan = programme du mode \code{hw-sprite-m2}, octet pour octet \\
+    \code{tests/i18n\_exports.rs} & projets à couches dans les quatre langues (voir ci-dessus) \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\paragraph{Vérification en émulateur.} La cible
+\code{c64-basic-composite} de \crate{sprite-verify}
+(\fichier{c64\_basic\_composite.rs}) remplace le \code{end} du programme exporté par un saut vers des lignes qui
+placent les objets, lance le \fichier{.prg} dans VICE (\code{x64sc}) et
+compare l'écran à l'image composée éditée (modèle indépendant de la
+décomposition) : famille~D à trois couches (frame~1 à X impair au-delà
+de~255), famille~A agrandie avec trois appels hors limites, couches uniques
+mélangées, couches uniques multicolores (forme simple) ; 0~pixel différent
+dans les quatre cas. \code{sprite-verify msx-basic-composite}
+(\fichier{msx\_basic\_composite.rs}) fait de même sur disquette
+(\code{AUTOEXEC.BAS}) : MSX1 dans msxec \code{-m0} et sur le turbo~R
+d'openMSX~19.1 (variable \code{OPENMSX\_SYSTEMROMS} pour les ROM système),
+MSX2 (OU à 4 et 3~plans, superposition, frame~1) dans msxec \code{-m1},
+\code{-m2} et sur le turbo~R, sprites d'un plan (forme simple) dans msxec ;
+0~pixel différent dans les sept cas. Non-régression : \code{cmp.py}
+(exports de tous les modes par la CLI de ef8ed09 et par la nouvelle) : 791
+exports des 120 modes identiques ; dans les modes composés, pour des couches
+uniques, \fichier{.bas}, \fichier{.prg} et \fichier{.dsk} identiques, seule la
+ligne de statut du manifeste change.
 
 % ---------------------------------------------------------------------------
 \subsection{Sinclair QL : architecture de la tranche (familles~A et~B)}

@@ -4398,9 +4398,6 @@ msgstr "Index layout of the composite mode: 0 transparent; 1, 2, 3 = multicolour
 msgid "sprite « {} » : les sprites exportés mélangent multicolore et haute résolution ; l'export BASIC règle ce choix pour tout le programme"
 msgstr "sprite “{}”: the exported sprites mix multicolour and high resolution; the BASIC export sets this choice for the whole program"
 
-msgid "sprite « {} » : sprite composé de {} couches ; l'export BASIC des sprites composés n'est pas encore disponible (tranche 6 de la proposition) : utiliser c64-raw, qui produit un bloc par couche et décrit les registres dans le manifeste"
-msgstr "sprite “{}”: composite sprite with {} layers; BASIC export of composite sprites is not available yet (slice 6 of the proposal): use c64-raw, which produces one block per layer and describes the registers in the manifest"
-
 msgid "frame sans couche"
 msgstr "frame without a layer"
 
@@ -4442,12 +4439,6 @@ msgstr "Index layout of the composite mode: 0 transparent; k = plane k (own attr
 
 msgid "exemple.asm : {shown} objet(s) composé(s) affiché(s), {} plan(s) ; plans d'un objet à la même position (plan de devant d'abord), au plus 4 plans par rangée (4 sprites par ligne)."
 msgstr "exemple.asm: {shown} composite object(s) shown, {} plane(s); planes of an object at the same position (front plane first), at most 4 planes per row (4 sprites per line)."
-
-msgid "sprite « {} » : sprite composé de {} plans ; l'export BASIC des sprites composés n'est pas encore disponible (tranche 6 de la proposition) : utiliser msx1-patterns, qui produit un motif par plan et décrit les attributs dans le manifeste"
-msgstr "sprite \"{}\": composite sprite of {} planes; BASIC export of composite sprites is not available yet (slice 6 of the proposal): use msx1-patterns, which produces one pattern per plane and describes the attributes in the manifest"
-
-msgid "sprite « {} » : sprite composé de {} plans ; l'export BASIC des sprites composés n'est pas encore disponible (tranche 6 de la proposition) : utiliser msx2-sprites, qui produit un motif et 16 octets de couleur par plan (bit CC posé) et décrit les attributs dans le manifeste"
-msgstr "sprite “{}”: composite sprite of {} planes; BASIC export of composite sprites is not available yet (slice 6 of the proposal): use msx2-sprites, which produces one pattern and 16 color bytes per plane (CC bit set) and describes the attributes in the manifest"
 
 msgid "Mode composé : chaque frame donne, pour chaque plan (du plan de devant, plus petit numéro de sprite, à celui de derrière), un motif dans .pat et 16 octets de couleur dans .col ; bit 6 (CC) posé sur les plans combinés par OU, EC et IC à 0."
 msgstr "Composite mode: each frame gives, for each plane (from the front plane, lowest sprite number, to the back one), one pattern in .pat and 16 color bytes in .col; bit 6 (CC) set on the planes combined by OR, EC and IC at 0."
@@ -4533,9 +4524,6 @@ msgstr "exemple.asm: {} frame(s) shown ({} sprite(s): anchors and relatives), pa
 msgid "sprite « {} » : tuile du Spectrum Next dans un export BASIC"
 msgstr "sprite “{}”: Spectrum Next tile in a BASIC export"
 
-msgid "sprite « {} » : sprite composé de {} tuiles ; l'export BASIC des sprites composés n'est pas encore disponible (tranche 6 de la proposition) : utiliser next-sprites, qui produit un motif par tuile et les attributs de l'ancre et des relatifs"
-msgstr "sprite “{}”: composite sprite of {} tiles; the BASIC export of composite sprites is not available yet (slice 6 of the proposal): use next-sprites, which produces one pattern per tile and the attributes of the anchor and the relatives"
-
 msgid "Fichier .spr : motifs concaténés, une frame par motif ; 8 bits : 256 octets (un index par pixel, $E3 transparent) ; 4 bits : 128 octets (quartet fort = pixel de gauche, 3 transparent). À envoyer sur le port $5B après avoir écrit le numéro du premier motif sur le port $303B. Fichier .nxp : deux octets par entrée (RRRGGGBB puis 0000000B) à écrire dans NextReg $44 après $43 = %00100000 et $40 = première entrée (offset × 16 pour un sprite 4 bits). Vérifié dans CSpect 4.5.1 (8 et 4 bits, offset de palette, X8, priorité). Sprites relatifs (hw-composite-8bit, hw-composite-4bit) : un motif par tuile (ancre d'abord), et un fichier .att de 5 octets par tuile : ancre (X, Y de sa tuile, offset de palette, bit T du groupe) puis relatifs (décalages signés, attr3 bit 6 = 1, attr4 = 01 N6 …, PR = PO = 0). Vérifié dans CSpect 4.5.1 (offsets par tuile, groupe unifié avec miroir et agrandissement de l'ancre, tuile omise)."
 msgstr ".spr file: concatenated patterns, one frame per pattern; 8 bits: 256 bytes (one index per pixel, $E3 transparent); 4 bits: 128 bytes (high nibble = left pixel, 3 transparent). To send to port $5B after writing the number of the first pattern to port $303B. .nxp file: two bytes per entry (RRRGGGBB then 0000000B) to write to NextReg $44 after $43 = %00100000 and $40 = first entry (offset × 16 for a 4-bit sprite). Checked in CSpect 4.5.1 (8 and 4 bits, palette offset, X8, priority). Relative sprites (hw-composite-8bit, hw-composite-4bit): one pattern per tile (anchor first), and a .att file of 5 bytes per tile: anchor (X, Y of its tile, palette offset, group bit T) then relatives (signed offsets, attr3 bit 6 = 1, attr4 = 01 N6 …, PR = PO = 0). Checked in CSpect 4.5.1 (per-tile offsets, unified group with mirroring and magnification of the anchor, omitted tile)."
 
@@ -4550,3 +4538,96 @@ msgstr "composite: each tile keeps its own rotation, mirroring and magnification
 
 msgid " (16 tranches de 16 : la tuile d'offset k emploie les entrées 16·k à 16·k + 15)"
 msgstr " (16 slices of 16: the tile with offset k uses entries 16·k to 16·k + 15)"
+
+msgid "table de la routine de {len} octets (256 au plus) : réduire le nombre de sprites ou de couches"
+msgstr "routine table of {len} bytes (256 at most): reduce the number of sprites or layers"
+
+msgid "sprite « {} » : {} couche(s) ; un programme à sprites composés attend de 1 à 8 couches pour chaque sprite"
+msgstr "sprite \"{}\": {} layer(s); a composite sprite program expects 1 to 8 layers for each sprite"
+
+msgid "sprite « {} » : {} bloc(s) pour {} couche(s) (un bloc par couche et par frame attendu)"
+msgstr "sprite \"{}\": {} block(s) for {} layer(s) (one block per layer and per frame expected)"
+
+msgid " a {last}, {} couche(s)"
+msgstr " to {last}, {} layer(s)"
+
+msgid "u=1 : couche multicolore, u=0 : haute resolution ($d01c)"
+msgstr "u=1: multicolor layer, u=0: hires layer ($d01c)"
+
+msgid "composer"
+msgstr "compose"
+
+msgid "h=1er sprite mat., s=sprite, f=frame, x, y"
+msgstr "h=1st hw sprite, s=sprite, f=frame, x, y"
+
+msgid "(h=1er sprite mat., f=frame)"
+msgstr "(h=1st hw sprite, f=frame)"
+
+msgid "couleurs"
+msgstr "colors"
+
+msgid "(m = multicolore)"
+msgstr "(m = multicolor)"
+
+msgid "sprite « {} » : {} motif(s) pour {} plan(s) (un motif par plan et par frame, 1 à 32 plans)"
+msgstr "sprite \"{}\": {} pattern(s) for {} plane(s) (one pattern per plane and per frame, 1 to 32 planes)"
+
+msgid "' Composer : H=premier plan, S=sprite, F=frame, X, Y : GOSUB {} (plans H a H+N(S)-1, devant d'abord)"
+msgstr "' Compose: H=first plane, S=sprite, F=frame, X, Y: GOSUB {} (planes H to H+N(S)-1, front first)"
+
+msgid "' Plans en OU : bit 6 (CC) des couleurs de C$ ; ils suivent leur plan de base (CC=0)"
+msgstr "' OR planes: bit 6 (CC) of the C$ colors; they follow their base plane (CC=0)"
+
+msgid ", couleurs {}"
+msgstr ", colors {}"
+
+msgid "' sprite {n} {} : motifs {a} a {}, {} plan(s) (motif {a}+{}*F+R){colour}"
+msgstr "' sprite {n} {}: patterns {a} to {}, {} plane(s) (pattern {a}+{}*F+R){colour}"
+
+msgid "sprite {n} : « {} », {} plan(s), motifs {} à {} : plan r de la frame f = {} + {}·f + r{}"
+msgstr "sprite {n}: \"{}\", {} plane(s), patterns {} to {}: plane r of frame f = {} + {}·f + r{}"
+
+msgid ", couleurs des plans {}"
+msgstr ", plane colors {}"
+
+msgid "sprites composés : H=premier plan, S=sprite, F=frame, X, Y puis GOSUB {l} ; les plans H à H+N−1 reçoivent la même position (plan de devant d'abord) ; 4 sprites par ligne au plus, plans des autres objets compris."
+msgstr "composite sprites: H=first plane, S=sprite, F=frame, X, Y then GOSUB {l}; planes H to H+N−1 get the same position (front plane first); at most 4 sprites per line, planes of other objects included."
+
+msgid "sprites composés : H=premier plan, S=sprite, F=frame, X, Y puis GOSUB {l} ; pour chaque plan, COLOR SPRITE$(H+r)=C$(motif) écrit les 16 octets de couleur, bit 6 (CC) posé sur les plans combinés par OU, qui suivent leur plan de base (CC = 0) ; 8 sprites par ligne au plus, plans à CC = 1 compris."
+msgstr "composite sprites: H=first plane, S=sprite, F=frame, X, Y then GOSUB {l}; for each plane, COLOR SPRITE$(H+r)=C$(pattern) writes the 16 color bytes, bit 6 (CC) set on the planes combined by OR, which follow their base plane (CC = 0); at most 8 sprites per line, CC = 1 planes included."
+
+msgid "exemple à partir de la ligne {l} : premier sprite au centre (plans 0 à N−1), frames enchaînées (TIME)."
+msgstr "example from line {l}: first sprite centered (planes 0 to N−1), frames in sequence (TIME)."
+
+msgid "sprite « {} » : plans différents d'une frame à l'autre"
+msgstr "sprite \"{}\": planes differ from one frame to another"
+
+msgid "sprite « {} » : couleurs partagées $D025/$D026 différentes de celles des sprites précédents (registres communs à tous les sprites)"
+msgstr "sprite \"{}\": shared colors $D025/$D026 differ from those of the previous sprites (registers common to all sprites)"
+
+msgid "sprite « {} » : couches différentes d'une frame à l'autre"
+msgstr "sprite \"{}\": layers differ from one frame to another"
+
+msgid "{}.bas : BASIC V2 (texte petcat, minuscules), sprites composés ; {} ; blocs en ${:04X}–$3FFF (fin du BASIC abaissée par POKE 52/56) ; DATA en {} ({} octets tokenisés, {} en {})."
+msgstr "{}.bas: BASIC V2 (petcat text, lowercase), composite sprites; {}; blocks at ${:04X}–$3FFF (BASIC end lowered by POKE 52/56); DATA in {} ({} tokenized bytes, {} in {})."
+
+msgid "h=premier sprite matériel, s=sprite, f=frame, x, y puis GOSUB {} (couches sur les sprites matériels h à h+N−1) ; une couche seule : h, b=bloc, c=couleur, u=multicolore, x, y puis GOSUB {}"
+msgstr "h=first hardware sprite, s=sprite, f=frame, x, y then GOSUB {} (layers on hardware sprites h to h+N−1); a single layer: h, b=block, c=color, u=multicolor, x, y then GOSUB {}"
+
+msgid "routine c64c en $C000 : POKE 49155 premier sprite matériel, 49156 sprite, 49157/49158 x, 49159 y, 49160 frame, puis SYS 49152 (couches sur les sprites matériels h à h+N−1)"
+msgstr "c64c routine at $C000: POKE 49155 first hardware sprite, 49156 sprite, 49157/49158 x, 49159 y, 49160 frame, then SYS 49152 (layers on hardware sprites h to h+N−1)"
+
+msgid "h+{r} : {} {}"
+msgstr "h+{r}: {} {}"
+
+msgid "sprite {n} : « {} », {} couche(s) ({}), blocs (pointeurs VIC) {} à {} : couche r de la frame f = {} + {}·f + r"
+msgstr "sprite {n}: \"{}\", {} layer(s) ({}), blocks (VIC pointers) {} to {}: layer r of frame f = {} + {}·f + r"
+
+msgid "registres communs : $D01B = 0 (sprites devant le décor) et même agrandissement ($D017, $D01D) pour toutes les couches ; $D01C réglé couche par couche ; le sprite matériel de plus petit numéro est devant."
+msgstr "common registers: $D01B = 0 (sprites in front of the background) and same expansion ($D017, $D01D) for all layers; $D01C set layer by layer; the lowest-numbered hardware sprite is in front."
+
+msgid "exemple à partir de la ligne {l} : premier sprite (sprites matériels 0 à N−1) au centre, frames enchaînées (TI)."
+msgstr "example from line {l}: first sprite (hardware sprites 0 to N−1) centered, frames in sequence (TI)."
+
+msgid "sprite « {} » : sprite composé de {} couches dans un programme BASIC de sprites simples (erreur interne)"
+msgstr "sprite \"{}\": composite sprite of {} layers in a simple-sprite BASIC program (internal error)"

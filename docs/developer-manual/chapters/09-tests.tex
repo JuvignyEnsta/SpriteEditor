@@ -901,9 +901,9 @@ Ajoutés avec les sprites composés du C64 (4~décembre 2026) :
     \code{c64\_composite\_raw\_reference\_vector} (vecteur octet par octet,
     \code{\$D01C} du manifeste, statut),
     \code{c64\_composite\_raw\_refuses\_an\_unrepresentable\_pair},
-    \code{c64\_basic\_composite\_single\_layer\_only} (programme identique à
-    celui du sprite simple équivalent, refus des sprites de plusieurs
-    couches et du mélange multicolore/haute résolution).
+    \code{c64\_basic\_composite\_programs} (renommé à la tranche~6, voir
+    plus bas ; il s'appelait \code{c64\_basic\_composite\_single\_layer\_only}
+    et refusait les sprites de plusieurs couches).
   \item[\fichier{sprite-app/src/layers\_ui.rs}]
     \code{palette\_is\_grouped\_by\_layer},
     \code{converting\_a\_sprite\_is\_one\_undo\_step\_and\_erases\_orphans},
@@ -962,7 +962,8 @@ section~\ref{sec:compose-tms}) :
     vide ; index sans plan refusé),
     \code{msx1\_composite\_rom\_keeps\_four\_planes\_per\_row}
     (\code{composite\_rom\_layout}),
-    \code{msx\_basic\_composite\_single\_plane\_only}.
+    \code{msx\_basic\_composite\_programs} (anciennement
+    \code{msx\_basic\_composite\_single\_plane\_only}, tranche~6).
   \item[\fichier{sprite-app/src/layers\_ui.rs}]
     \code{tms\_palette\_groups\_list\_planes\_and\_used\_orphans\_only},
     \code{tms\_dialog\_adds\_planes\_and\_warns\_beyond\_four},
@@ -1021,7 +1022,8 @@ et turbo~R, ADR-057, section~\ref{sec:compose-v9938}) :
     \code{msx2\_composite\_rom\_places\_planes\_and\_copies\_cc\_colours},
     \code{msx2\_scene\_colour\_table\_sets\_cc} (scène sans OU : pas de
     fichier ; placement combiné et objet composé : \hex{0x40}),
-    \code{msx\_basic\_v9938\_composite\_single\_plane\_only}.
+    \code{msx\_basic\_v9938\_composite\_programs} (anciennement
+    \code{msx\_basic\_v9938\_composite\_single\_plane\_only}, tranche~6).
   \item[\fichier{sprite-app/src/layers\_ui.rs}]
     \code{v9938\_dialog\_defaults\_to\_or\_1\_2\_4\_8\_and\_switches\_technique},
     \code{v9938\_palette\_groups\_follow\_the\_technique},
@@ -1105,6 +1107,41 @@ section~\ref{sec:compose-next}) :
 
 L'interface n'a pas été vue à l'écran : les tests vérifient qu'elle
 s'affiche et agit sans erreur, pas sa mise en page.
+
+Ajoutés avec les exports BASIC des sprites composés (ADR-059,
+section~\ref{sec:basic-compose}) :
+
+\begin{description}[style=nextline]
+  \item[\fichier{sprite-formats/src/basic/c64.rs}]
+    \code{composite\_programs} (forme composée des familles D et~A, table
+    de \code{c64c}, refus) ; \code{routine\_matches\_vasm} compare aussi
+    \code{C64C\_CODE} à vasm.
+  \item[\fichier{sprite-formats/src/basic/msx.rs}]
+    \code{composite\_programs} (modes 1 et~2).
+  \item[\fichier{sprite-formats/src/export.rs}]
+    \code{c64\_basic\_composite\_programs},
+    \code{msx\_basic\_composite\_programs},
+    \code{msx\_basic\_v9938\_composite\_programs} (données relues dans les
+    \code{DATA} égales à celles de \code{c64-raw}, \code{msx1-patterns}
+    et \code{msx2-sprites} ; couche unique : programme du sprite simple,
+    octet pour octet ; statuts).
+  \item[\fichier{sprite-formats/tests/i18n\_exports.rs}]
+    projets à couches des modes composés (C64, MSX1, MSX2) : longueurs de
+    ligne, numéros de ligne et données identiques dans les quatre langues.
+  \item[\fichier{sprite-verify/src/c64\_basic\_composite.rs}]
+    \code{test\_projects\_are\_compliant} ; la cible
+    \code{c64-basic-composite} (section~\ref{sec:verif-basic-compose}).
+  \item[\fichier{sprite-verify/src/msx\_basic\_composite.rs}]
+    \code{test\_projects\_are\_compliant\_and\_programs\_compose} ; la cible
+    \code{msx-basic-composite}.
+\end{description}
+
+Exécution du 4~décembre 2026 : \code{cargo test -{}-workspace} donne
+614~tests, 0~échec (610 avant la tranche~6 : 2 tests de
+\crate{sprite-formats} et 2 de \crate{sprite-verify} de plus, les trois
+tests d'export ayant été renommés) ; \code{vasm6502\_oldstyle} étant
+installé, \code{routine\_matches\_vasm} a réellement comparé les deux
+routines.
 
 \section{Vecteurs de référence}
 
@@ -1270,8 +1307,10 @@ cargo run -p sprite-verify -- cpc-basic  # cpcec, disquette BASIC, familles A et
 cargo run -p sprite-verify -- zx-basic   # ZXSEC (ROM 48K), cassette Sinclair BASIC, famille A
 cargo run -p sprite-verify -- zx-boriel  # ZXSEC (ROM 48K), Boriel ZX Basic compilé par zxbc, famille C
 cargo run -p sprite-verify -- msx-basic  # msxec -m0/-m1/-m2 et openMSX (FS-A1GT), disquette MSX-BASIC, famille D
+cargo run -p sprite-verify -- msx-basic-composite # msxec et openMSX (FS-A1GT), sprites composés MSX1/MSX2 (ADR-059)
 cargo run -p sprite-verify -- msx-basic-bitmap # msxec -m1/-m2 et openMSX (FS-A1GT, VRAM relue), famille A
 cargo run -p sprite-verify -- c64-basic  # VICE (x64sc), .prg BASIC V2, familles D et A, hires et multicolore
+cargo run -p sprite-verify -- c64-basic-composite # VICE, sprites composés : couches, routine c64c (ADR-059)
 cargo run -p sprite-verify -- ql-basic   # sQLux (ROM Minerva), SuperBASIC dans MDV1, familles A et B, MODE 4 et 8
 cargo run -p sprite-verify -- a2-basic   # MAME (apple2e), Applesoft saisi au clavier, familles A et B, HGR, LGR, DLGR
 cargo run -p sprite-verify -- oric-basic # Oricutron, cassette tokenisée par l'éditeur, familles A et B
@@ -2068,6 +2107,41 @@ dessiné et que l'image de test est asymétrique (sans quoi un miroir ne
 serait pas discriminé). Résultat consigné le 4~décembre 2026 dans
 \fichier{verification.md} (\code{[next-relative]}) : \textbf{0~pixel
 différent} dans toutes les zones, en 4 et en 8~bits.
+
+\subsection{Programmes BASIC des sprites composés dans VICE, msxec et openMSX (ADR-059)}
+\label{sec:verif-basic-compose}
+
+\fichier{c64\_basic\_composite.rs} (cible \code{c64-basic-composite},
+4~décembre 2026) exporte quatre programmes sans exemple, remplace leur
+\code{end} par un saut vers des lignes ajoutées (bordure~14, fond~6,
+placements par le sous-programme \enquote{composer} ou par les \code{POKE}
+et \code{SYS 49152}) et lance le \fichier{.prg} dans \code{x64sc} :
+\begin{enumerate}
+  \item famille~D, sprite de trois couches (contour haute résolution,
+    corps multicolore, couche haute résolution derrière, projet de la
+    cible \code{c64-composite} complété d'une frame~1 décalée de deux
+    pixels) sur les sprites matériels 0--2, sprite d'une couche sur le
+    sprite matériel~3 en $x = 300$, frame~1 sur les sprites matériels 4--6
+    en $x = 263$ ;
+  \item famille~A, même projet, \code{agrandi=oui}, puis trois appels hors
+    limites (\code{h}~=~6 pour trois couches, frame~9, sprite~7) qui ne
+    doivent rien modifier ;
+  \item couches uniques de types mélangés (forme composée) ;
+  \item couches uniques multicolores (forme simple, sans \enquote{composer}).
+\end{enumerate}
+\fichier{msx\_basic\_composite.rs} (cible \code{msx-basic-composite}) place
+les objets par \enquote{composer} sur une disquette lancée par
+\code{AUTOEXEC.BAS} : MSX1 (objets de 3 et 2~plans, frame~1 ; plans 0 à~7)
+dans msxec \code{-m0} et sur le turbo~R d'openMSX~19.1 ; MSX2 (OU à 4 et
+3~plans, superposition à 3~plans en frames 0 et~1 ; plans 0 à~12) dans
+msxec \code{-m1} et \code{-m2} et sur le turbo~R ; sprites d'un plan (forme
+simple) dans msxec \code{-m0} et \code{-m1}. Le turbo~R demande les ROM
+système de l'utilisateur (\code{OPENMSX\_SYSTEMROMS}). Dans les deux cibles,
+le modèle dessine l'\emph{image composée} éditée de chaque placement
+(couleur de chaque index ou code), indépendamment de la décomposition ;
+haut de l'objet en $y + 1$ sur MSX. Résultat consigné le 4~décembre 2026
+dans \fichier{verification.md} (\code{[composite-basic]}) : \textbf{0~pixel
+différent} dans les quatre cas du C64 et les sept cas du MSX.
 
 \subsection{Programmes SuperBASIC du Sinclair QL dans sQLux (hors cahier)}
 \label{sec:verif-ql-basic}

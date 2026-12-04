@@ -43,7 +43,7 @@ const BEHIND: u32 = 3; // cyan
 /// construction (une paire multicolore ne contient que sa valeur ou le
 /// contour, qui est devant ; la couche de derrière n'occupe que des paires
 /// sans valeur multicolore).
-fn pattern(x: i32, y: i32) -> Px {
+pub(crate) fn pattern(x: i32, y: i32) -> Px {
     let pair = x / 2;
     let m = ((pair + y) % 5) as Px; // 0 à 4 ; 4 → paire transparente
     if (x * 3 + y) % 7 == 0 {

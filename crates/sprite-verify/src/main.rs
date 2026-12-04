@@ -67,7 +67,11 @@
 //!   cassette `.tap`), `msx-basic` et `msx-basic-bitmap` (msxec avec les ROM
 //!   de Microsoft, openMSX turbo R ; disquette `.dsk`), `c64-basic` (VICE,
 //!   `.prg`), `ql-basic` (sQLux, répertoire `MDV1`), `a2-basic` (MAME,
-//!   saisie par le clavier naturel).
+//!   saisie par le clavier naturel) ; sprites composés (tranche 6) :
+//!   `c64-basic-composite` (VICE, trois couches, familles D et A, couches
+//!   uniques) et `msx-basic-composite` (msxec avec les ROM de Microsoft,
+//!   openMSX turbo R : plans superposés du MSX1, OU à 4 et 3 plans et
+//!   superposition du MSX2).
 //!
 //! Tous les émulateurs à fenêtre tournent dans un serveur Xephyr dédié
 //! ([`capture::display`]) : rien n'apparaît ni n'est capturé sur le bureau
@@ -89,6 +93,7 @@ mod archimedes;
 mod atari;
 mod c64;
 mod c64_basic;
+mod c64_basic_composite;
 mod c64_composite;
 mod capture;
 mod cpc;
@@ -105,6 +110,7 @@ mod msx2_sw;
 mod msx2plus;
 mod msx2plus_yae;
 mod msx_basic;
+mod msx_basic_composite;
 mod msxemu;
 mod next;
 mod next_composite;
@@ -227,6 +233,20 @@ fn main() -> ExitCode {
     if what == "c64-basic" || what == "all" {
         results.push(c64_basic::run().unwrap_or_else(|e| Outcome {
             name: "c64-basic",
+            ok: false,
+            details: vec![e],
+        }));
+    }
+    if what == "c64-basic-composite" || what == "all" {
+        results.push(c64_basic_composite::run().unwrap_or_else(|e| Outcome {
+            name: "c64-basic-composite",
+            ok: false,
+            details: vec![e],
+        }));
+    }
+    if what == "msx-basic-composite" || what == "all" {
+        results.push(msx_basic_composite::run().unwrap_or_else(|e| Outcome {
+            name: "msx-basic-composite",
             ok: false,
             details: vec![e],
         }));
@@ -479,7 +499,7 @@ fn main() -> ExitCode {
     capture::shutdown();
     if results.is_empty() {
         eprintln!(
-            "usage : sprite-verify [spectrum|zx-basic|zx-boriel|c64|c64-composite|c64-basic|cpc|cpc-basic|cpcplus|msx1|msx1-composite|msx-basic|msx-basic-bitmap|msx2|msx2-or|msx2-composite|msx2-sw|msx2plus|turbor|sam|sam-basic|amiga|aga|amiga-sw|apple2|a2-basic|apple2gs|archimedes|dai|dai-basic|enterprise|ep-basic|rp6502|rp6502-basic|atari|next|next-composite|oric|oric-basic|ql|ql-basic|thomson|thomson-basic|vga|all]"
+            "usage : sprite-verify [spectrum|zx-basic|zx-boriel|c64|c64-composite|c64-basic|c64-basic-composite|cpc|cpc-basic|cpcplus|msx1|msx1-composite|msx-basic|msx-basic-bitmap|msx-basic-composite|msx2|msx2-or|msx2-composite|msx2-sw|msx2plus|turbor|sam|sam-basic|amiga|aga|amiga-sw|apple2|a2-basic|apple2gs|archimedes|dai|dai-basic|enterprise|ep-basic|rp6502|rp6502-basic|atari|next|next-composite|oric|oric-basic|ql|ql-basic|thomson|thomson-basic|vga|all]"
         );
         return ExitCode::from(2);
     }

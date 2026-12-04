@@ -13,6 +13,21 @@
 //!   hors de la mémoire du BASIC : aucun relogement) ; paramètres par `POKE`
 //!   en 49155–49160, puis `SYS 49152`.
 //!
+//! **Forme composée** (mode `c64/hw-composite`, dès qu'un sprite a
+//! plusieurs couches ou que les couches uniques mêlent multicolore et haute
+//! résolution) : une couche = un sprite matériel. Les blocs d'un sprite sont
+//! rangés frame après frame, couche de devant d'abord (bloc = premier +
+//! N·frame + rang) ; les couches occupent les sprites matériels `h` à
+//! `h+N-1` aux mêmes X/Y, la couche de devant sur le plus petit numéro (le
+//! VIC-II affiche le sprite 0 devant le sprite 7). Famille D : tableaux
+//! `q()` (premier bloc), `n()` (couches), `p()` (première couche),
+//! `k()` (couleur propre `$D027+n`), `w()` (1 = multicolore, bit de
+//! `$D01C`) et sous-programme « composer » qui appelle le sous-programme
+//! d'affichage pour chaque couche ; famille A : routine [`C64C_ROUTINE`]
+//! (mêmes `POKE` qu'en forme simple, 49155 = premier sprite matériel).
+//! `$D025`/`$D026`, `$D017`/`$D01D` et `$D01B` restent communs à toutes les
+//! couches. Les autres programmes gardent la forme simple, octet pour octet.
+//!
 //! **Mémoire** : les blocs occupent le haut de `$2000–$3FFF` (le VIC voit
 //! l'image de la ROM des caractères en `$1000–$1FFF` de la banque 0 : les
 //! blocs ne peuvent pas y être). Le programme abaisse la fin de la mémoire
@@ -102,6 +117,133 @@ pub const C64B_CODE: [u8; 108] = [
     0x8D, 0x10, 0xD0, 0x60, 0x01, 0x02, 0x04, 0x08, 0x10, 0x20, 0x40, 0x80,
 ];
 
+/// Source vasm (`vasm6502_oldstyle`) de la routine de la famille A pour les
+/// programmes à **sprites composés** (`c64/hw-composite`, tranche 6), à
+/// assembler en `$C000`, suivie de l'étiquette `c64c_table`. Même interface
+/// que [`C64B_ROUTINE`] (paramètres en 49155–49160, `SYS 49152`), mais le
+/// sprite matériel donné est le **premier** des couches, et chaque couche
+/// reçoit son pointeur, sa couleur et son bit de `$D01C`.
+pub const C64C_ROUTINE: &str = r#"; c64c : affichage d'un sprite composé (couches superposées) depuis le BASIC (SYS 49152).
+;   CPU 6502, vasm6502_oldstyle ; code en $C000 (RAM libre du C64).
+;   Paramètres (POKE) : 49155 premier sprite matériel h (0-7), 49156 sprite
+;   du projet, 49157/49158 x (bas, haut), 49159 y, 49160 frame.
+;   Table (c64c_table) : nombre de sprites, puis 4 octets par sprite :
+;   premier bloc (pointeur VIC), frames, couches N, position de la première
+;   couche dans la table ; puis un octet par couche : couleur propre
+;   (bits 3-0), bit 7 = couche multicolore.
+;   Effet, pour chaque couche r (0 = devant) : sprite matériel h+r, pointeur
+;   $07F8+h+r = premier bloc + N*frame + r, couleur $D027+h+r, bit de $D01C,
+;   X (bit 8 dans $D010), Y, sprite activé ($D015). Paramètre hors limites
+;   (h + N > 8 compris) : rien n'est modifié.
+;   Détruit A, X, Y.
+c64c_entry:
+        jmp c64c_go
+c64c_par:
+        byte 0,0,0,0,0,0        ; h, sprite, x bas, x haut, y, frame
+c64c_blk:
+        byte 0                  ; bloc de la couche courante
+c64c_end:
+        byte 0                  ; h + N (premier sprite matériel non utilisé)
+c64c_out:
+        rts                     ; paramètre hors limites : rien n'est modifié
+c64c_go:
+        lda c64c_par+1          ; sprite du projet
+        cmp c64c_table
+        bcs c64c_out
+        asl
+        asl
+        tax                     ; 4 × sprite
+        lda c64c_par+5          ; frame
+        cmp c64c_table+2,x
+        bcs c64c_out
+        lda c64c_par            ; premier sprite matériel
+        cmp #8
+        bcs c64c_out
+        clc
+        adc c64c_table+3,x      ; h + N
+        cmp #9
+        bcs c64c_out
+        sta c64c_end
+        lda c64c_table+1,x      ; premier bloc
+        ldy c64c_par+5
+        beq c64c_first
+c64c_mul:
+        clc
+        adc c64c_table+3,x      ; + N par frame
+        dey
+        bne c64c_mul
+c64c_first:
+        sta c64c_blk
+        lda c64c_table+4,x
+        tax                     ; X = position de la couche dans la table
+        ldy c64c_par            ; Y = sprite matériel
+c64c_layer:
+        lda c64c_blk
+        sta $07F8,y             ; pointeur
+        inc c64c_blk
+        lda c64c_table,x
+        and #$0F
+        sta $D027,y             ; couleur propre
+        lda c64c_bits,y
+        eor #$FF
+        and $D01C
+        sta $D01C               ; haute résolution par défaut
+        lda c64c_table,x
+        bpl c64c_hires
+        lda c64c_bits,y
+        ora $D01C
+        sta $D01C               ; couche multicolore
+c64c_hires:
+        lda c64c_bits,y
+        ora $D015
+        sta $D015               ; sprite activé
+        lda c64c_bits,y
+        eor #$FF
+        and $D010
+        sta $D010               ; bit 8 de X à 0
+        lda c64c_par+3
+        lsr                     ; retenue = bit 8 de X
+        bcc c64c_low
+        lda c64c_bits,y
+        ora $D010
+        sta $D010
+c64c_low:
+        tya
+        asl
+        tay                     ; 2 × n
+        lda c64c_par+2
+        sta $D000,y             ; X, bits 7-0
+        lda c64c_par+4
+        sta $D001,y             ; Y
+        tya
+        lsr
+        tay                     ; n
+        inx
+        iny
+        cpy c64c_end
+        bne c64c_layer
+        rts
+c64c_bits:
+        byte 1,2,4,8,16,32,64,128
+"#;
+
+/// Octets de [`C64C_ROUTINE`] assemblée en `$C000` (vasm6502_oldstyle),
+/// sans la table.
+pub const C64C_CODE: [u8; 185] = [
+    0x4C, 0x0C, 0xC0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x60, 0xAD, 0x04, 0xC0, 0xCD,
+    0xB9, 0xC0, 0xB0, 0xF7, 0x0A, 0x0A, 0xAA, 0xAD, 0x08, 0xC0, 0xDD, 0xBB, 0xC0, 0xB0, 0xEC, 0xAD,
+    0x03, 0xC0, 0xC9, 0x08, 0xB0, 0xE5, 0x18, 0x7D, 0xBC, 0xC0, 0xC9, 0x09, 0xB0, 0xDD, 0x8D, 0x0A,
+    0xC0, 0xBD, 0xBA, 0xC0, 0xAC, 0x08, 0xC0, 0xF0, 0x07, 0x18, 0x7D, 0xBC, 0xC0, 0x88, 0xD0, 0xF9,
+    0x8D, 0x09, 0xC0, 0xBD, 0xBD, 0xC0, 0xAA, 0xAC, 0x03, 0xC0, 0xAD, 0x09, 0xC0, 0x99, 0xF8, 0x07,
+    0xEE, 0x09, 0xC0, 0xBD, 0xB9, 0xC0, 0x29, 0x0F, 0x99, 0x27, 0xD0, 0xB9, 0xB1, 0xC0, 0x49, 0xFF,
+    0x2D, 0x1C, 0xD0, 0x8D, 0x1C, 0xD0, 0xBD, 0xB9, 0xC0, 0x10, 0x09, 0xB9, 0xB1, 0xC0, 0x0D, 0x1C,
+    0xD0, 0x8D, 0x1C, 0xD0, 0xB9, 0xB1, 0xC0, 0x0D, 0x15, 0xD0, 0x8D, 0x15, 0xD0, 0xB9, 0xB1, 0xC0,
+    0x49, 0xFF, 0x2D, 0x10, 0xD0, 0x8D, 0x10, 0xD0, 0xAD, 0x06, 0xC0, 0x4A, 0x90, 0x09, 0xB9, 0xB1,
+    0xC0, 0x0D, 0x10, 0xD0, 0x8D, 0x10, 0xD0, 0x98, 0x0A, 0xA8, 0xAD, 0x05, 0xC0, 0x99, 0x00, 0xD0,
+    0xAD, 0x07, 0xC0, 0x99, 0x01, 0xD0, 0x98, 0x4A, 0xA8, 0xE8, 0xC8, 0xCC, 0x0A, 0xC0, 0xD0, 0x9A,
+    0x60, 0x01, 0x02, 0x04, 0x08, 0x10, 0x20, 0x40, 0x80,
+];
+
 /// Adresse de la routine (`SYS 49152`).
 pub const ROUTINE_ADDR: u16 = 0xC000;
 /// Fin de la zone des blocs (exclue) : fin de la banque VIC 0.
@@ -121,15 +263,48 @@ pub enum Family {
     Sys,
 }
 
+/// Couche d'un sprite composé (`c64/hw-composite`) : un sprite matériel.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Layer {
+    /// Couche multicolore (bit de `$D01C` à 1) ; sinon haute résolution.
+    pub multicolor: bool,
+    /// Couleur propre (`$D027+n`, code 0–15).
+    pub color: u8,
+}
+
 /// Sprite exporté.
 #[derive(Debug, Clone)]
 pub struct SpriteData {
     /// Nom (ASCII, minuscules) pour les commentaires.
     pub name: String,
-    /// Blocs de 64 octets (un par frame).
+    /// Blocs de 64 octets : un par frame pour un sprite simple ; pour un
+    /// sprite à couches, un par couche et par frame, **frame après frame**,
+    /// couche de devant d'abord (bloc de la couche `r` de la frame `f` :
+    /// `f × couches + r`).
     pub frames: Vec<[u8; 64]>,
-    /// Couleur propre (`$D027+n`, code 0–15).
+    /// Couleur propre (`$D027+n`, code 0–15) d'un sprite simple.
     pub color: u8,
+    /// Couches, de la couche de devant (plus petit numéro de sprite
+    /// matériel, prioritaire sur le VIC-II) à celle de derrière. **Vide**
+    /// pour un sprite simple : le programme garde alors la forme des modes
+    /// simples (multicolore ou haute résolution pour tout le programme). Dès
+    /// qu'un sprite a des couches, tous doivent en avoir (une au moins) et le
+    /// programme prend la forme « composée » : réglages par sprite matériel
+    /// (`$D027+n`, bit de `$D01C`), sous-programme `composer` (famille D) ou
+    /// routine [`C64C_ROUTINE`] (famille A).
+    pub layers: Vec<Layer>,
+}
+
+impl SpriteData {
+    /// Nombre de sprites matériels par frame (1 pour un sprite simple).
+    pub fn layer_count(&self) -> usize {
+        self.layers.len().max(1)
+    }
+
+    /// Nombre de frames.
+    pub fn frame_count(&self) -> usize {
+        self.frames.len() / self.layer_count()
+    }
 }
 
 /// Exemple : premier sprite animé au centre (sprite matériel 0).
@@ -150,7 +325,8 @@ pub struct Params<'a> {
     pub step: u32,
     /// Forme des `DATA` (sinon la plus courte une fois tokenisée).
     pub data: Option<DataFormat>,
-    /// Sprites multicolores.
+    /// Sprites multicolores (programme sans couches ; ignoré sinon, chaque
+    /// couche portant son type).
     pub multicolor: bool,
     /// Couleurs partagées `$D025` et `$D026` (multicolore).
     pub shared: (u8, u8),
@@ -181,6 +357,8 @@ pub struct Generated {
     pub first_blocks: Vec<u8>,
     /// Ligne du sous-programme d'affichage (famille D).
     pub show_line: Option<u32>,
+    /// Ligne du sous-programme `composer` (famille D, programme à couches).
+    pub compose_line: Option<u32>,
     /// Première ligne de l'exemple.
     pub example_line: Option<u32>,
 }
@@ -208,6 +386,41 @@ pub fn routine_table(sprites: &[SpriteData], first_blocks: &[u8]) -> Vec<u8> {
     t
 }
 
+/// Table de la routine [`C64C_ROUTINE`] (programme à couches) : nombre de
+/// sprites ; puis, par sprite, premier bloc, frames, couches `N` et position
+/// (en octets depuis le début de la table) de sa première couche ; puis un
+/// octet par couche : couleur propre (bits 3–0) et bit 7 à 1 pour une couche
+/// multicolore.
+///
+/// # Erreurs
+/// Table de plus de 256 octets (positions sur 8 bits).
+pub fn composite_table(
+    sprites: &[SpriteData],
+    first_blocks: &[u8],
+) -> Result<Vec<u8>, FormatError> {
+    let layers: usize = sprites.iter().map(|s| s.layers.len()).sum();
+    let len = 1 + 4 * sprites.len() + layers;
+    if len > 256 {
+        return Err(FormatError::Unsupported(tr!(
+            "table de la routine de {len} octets (256 au plus) : réduire le nombre de sprites ou de couches"
+        )));
+    }
+    let mut t = vec![sprites.len() as u8];
+    let mut at = 1 + 4 * sprites.len();
+    for (s, &b) in sprites.iter().zip(first_blocks) {
+        t.extend([b, s.frame_count() as u8, s.layers.len() as u8, at as u8]);
+        at += s.layers.len();
+    }
+    for s in sprites {
+        t.extend(
+            s.layers
+                .iter()
+                .map(|l| (l.color & 0x0F) | if l.multicolor { 0x80 } else { 0 }),
+        );
+    }
+    Ok(t)
+}
+
 /// Engendre le programme.
 ///
 /// # Erreurs
@@ -226,6 +439,26 @@ pub fn program(p: &Params<'_>) -> Result<Generated, FormatError> {
             p.sprites.len()
         )));
     }
+    let composite = p.sprites.iter().any(|s| !s.layers.is_empty());
+    if composite {
+        for s in p.sprites {
+            if s.layers.is_empty() || s.layers.len() > 8 {
+                return Err(FormatError::Unsupported(tr!(
+                    "sprite « {} » : {} couche(s) ; un programme à sprites composés attend de 1 à 8 couches pour chaque sprite",
+                    s.name,
+                    s.layers.len()
+                )));
+            }
+            if s.frames.is_empty() || s.frames.len() % s.layers.len() != 0 {
+                return Err(FormatError::Unsupported(tr!(
+                    "sprite « {} » : {} bloc(s) pour {} couche(s) (un bloc par couche et par frame attendu)",
+                    s.name,
+                    s.frames.len(),
+                    s.layers.len()
+                )));
+            }
+        }
+    }
     let blocks = (BLOCKS_END - 64 * frames) & !0xFF;
     if blocks < BLOCKS_MIN {
         return Err(FormatError::Unsupported(tr!(
@@ -242,13 +475,25 @@ pub fn program(p: &Params<'_>) -> Result<Generated, FormatError> {
     }
     let routine = match p.family {
         Family::Vic => None,
+        Family::Sys if composite => {
+            let mut r = C64C_CODE.to_vec();
+            r.extend(composite_table(p.sprites, &first_blocks)?);
+            Some(r)
+        }
         Family::Sys => {
             let mut r = C64B_CODE.to_vec();
             r.extend(routine_table(p.sprites, &first_blocks));
             Some(r)
         }
     };
-    let build = |format| text(p, blocks, &bytes, routine.as_deref(), &first_blocks, format);
+    let build = |format| {
+        if composite {
+            composite_text(p, blocks, &bytes, routine.as_deref(), &first_blocks, format)
+        } else {
+            text(p, blocks, &bytes, routine.as_deref(), &first_blocks, format)
+                .map(|(t, (show, example))| (t, (show, example, None)))
+        }
+    };
     let (hex, hex_lines) = build(DataFormat::Hex)?;
     let (dec, dec_lines) = build(DataFormat::Decimal)?;
     let hex_prg = c64_prg::tokenize(&hex)?;
@@ -277,6 +522,7 @@ pub fn program(p: &Params<'_>) -> Result<Generated, FormatError> {
         blocks: blocks as u16,
         first_blocks,
         show_line: lines.0,
+        compose_line: lines.2,
         example_line: lines.1,
     })
 }
@@ -382,6 +628,38 @@ fn text(
     } else {
         None
     };
+    let mut streams = Vec::new();
+    if let Some(r) = routine {
+        streams.push((usize::from(ROUTINE_ADDR), r.to_vec()));
+    }
+    streams.push((blocks, bytes.to_vec()));
+    let calls = loader_and_data(&mut prog, p.step, format, &streams);
+    if prog.last_number().unwrap_or(0) > 63999 {
+        return Err(FormatError::Unsupported(tr!(
+            "numéros de ligne au-delà de 63 999 : réduire --opt pas ou --opt ligne"
+        )));
+    }
+    let mut text = prog.text();
+    text = text.replacen(
+        &format!("{load_at} \n"),
+        &format!("{load_at} {}\n", calls.join(":")),
+        1,
+    );
+    if let Some(l) = show_line {
+        text = text.replace("{show}", &l.to_string());
+    }
+    Ok((text, (show_line, example_line)))
+}
+
+/// Chargeur commun (z = numéro de la ligne « data n » du flux) et lignes
+/// `DATA` de chaque flux `(adresse, octets)` ; renvoie les appels
+/// `a=…:z=…:gosub …` à placer dans la ligne réservée du début.
+fn loader_and_data(
+    prog: &mut Program,
+    step: u32,
+    format: DataFormat,
+    streams: &[(usize, Vec<u8>)],
+) -> Vec<String> {
     // Chargeur commun : z = numéro de la ligne « data n » du flux.
     let loader = prog.next_number();
     match format {
@@ -400,7 +678,7 @@ fn text(
     prog.line(format!(
         "if s<>k then print \"{}\";z+l*{}:end",
         c64_text(t("erreur data ligne"), 24),
-        p.step
+        step
     ));
     prog.line("next l:return");
     let (per_hex, per_dec) = (24, 12);
@@ -408,13 +686,8 @@ fn text(
         DataFormat::Hex => per_hex,
         DataFormat::Decimal => per_dec,
     };
-    let mut streams = Vec::new();
-    if let Some(r) = routine {
-        streams.push((usize::from(ROUTINE_ADDR), r.to_vec()));
-    }
-    streams.push((blocks, bytes.to_vec()));
     let mut calls = Vec::new();
-    for (addr, data) in &streams {
+    for (addr, data) in streams {
         let payloads = data_payloads_per_line(data, format, per);
         let first = prog.line(format!("data {}", payloads.len()));
         for pl in &payloads {
@@ -424,6 +697,195 @@ fn text(
         }
         calls.push(format!("a={addr}:z={first}:gosub {loader}"));
     }
+    calls
+}
+
+/// Lignes du sous-programme d'affichage, de l'exemple et du sous-programme
+/// `composer` (si présents).
+type CompositeLines = (Option<u32>, Option<u32>, Option<u32>);
+
+/// Lignes de la forme `a:b:c` d'au plus `max` caractères (sans le numéro).
+fn pack(items: &[String], max: usize) -> Vec<String> {
+    let mut lines: Vec<String> = Vec::new();
+    for it in items {
+        match lines.last_mut() {
+            Some(l) if l.len() + 1 + it.len() <= max => {
+                l.push(':');
+                l.push_str(it);
+            }
+            _ => lines.push(it.clone()),
+        }
+    }
+    lines
+}
+
+/// Texte d'un programme à **sprites composés** (au moins un sprite a des
+/// couches) ; renvoie aussi les lignes du sous-programme d'affichage, de
+/// l'exemple et du sous-programme `composer`.
+///
+/// Famille D : tableaux `q(s)` (premier bloc), `n(s)` (couches), `p(s)`
+/// (première couche dans `k` et `w`), `k(i)` (couleur propre de la couche),
+/// `w(i)` (1 = multicolore) ; le sous-programme d'affichage règle en plus le
+/// bit de `$D01C` du sprite matériel (`u`), et `composer` l'appelle pour
+/// chaque couche, du sprite matériel `h` (devant) à `h + n(s) − 1`. Famille
+/// A : routine [`C64C_ROUTINE`], mêmes `POKE` que la routine simple.
+fn composite_text(
+    p: &Params<'_>,
+    blocks: usize,
+    bytes: &[u8],
+    routine: Option<&[u8]>,
+    first_blocks: &[u8],
+    format: DataFormat,
+) -> Result<(String, CompositeLines), FormatError> {
+    let mut prog = Program::new(p.start, p.step);
+    // Repères lus par `sprite-verify` (sortie française) : `rem afficher`,
+    // `rem composer` et `rem sprite n … : blocs`.
+    let family = c64_text(
+        match p.family {
+            Family::Vic => t("famille d, registres du vic-ii"),
+            Family::Sys => t("famille a, routine en $c000"),
+        },
+        36,
+    );
+    prog.line(format!("rem {} ({family})", c64_text(p.title, 40)));
+    match p.family {
+        Family::Vic => {
+            prog.line(format!(
+                "rem {} : {} : gosub {{show}}",
+                c64_text(t("afficher"), 8),
+                c64_text(t("h=sprite mat. 0-7, b=bloc, c=couleur, x, y"), 46)
+            ));
+            prog.line(format!(
+                "rem   {}",
+                c64_text(
+                    t("u=1 : couche multicolore, u=0 : haute resolution ($d01c)"),
+                    64
+                )
+            ));
+            prog.line(format!(
+                "rem {} : {} : gosub {{comp}}",
+                c64_text(t("composer"), 8),
+                c64_text(t("h=1er sprite mat., s=sprite, f=frame, x, y"), 46)
+            ));
+        }
+        Family::Sys => {
+            prog.line(
+                "rem poke 49155,h:poke 49156,s:poke 49157,x and 255:poke 49158,-(x>255)".to_owned(),
+            );
+            prog.line(format!(
+                "rem poke 49159,y:poke 49160,f:sys 49152 {}",
+                c64_text(t("(h=1er sprite mat., f=frame)"), 30)
+            ));
+        }
+    }
+    for (n, s) in p.sprites.iter().enumerate() {
+        let last = u32::from(first_blocks[n]) + s.frames.len() as u32 - 1;
+        prog.line(format!(
+            "rem sprite {n} {} : {} {}{}",
+            c64_text(&s.name, 30),
+            c64_text(t("blocs"), 7),
+            first_blocks[n],
+            c64_text(&tr!(" a {last}, {} couche(s)", s.layers.len()), 24)
+        ));
+        let colours: Vec<String> = s
+            .layers
+            .iter()
+            .map(|l| format!("{}{}", l.color, if l.multicolor { "m" } else { "" }))
+            .collect();
+        prog.line(format!(
+            "rem   {} {} {}",
+            c64_text(t("couleurs"), 10),
+            colours.join(","),
+            c64_text(t("(m = multicolore)"), 24)
+        ));
+    }
+    let hi = blocks / 256;
+    let layers: usize = p.sprites.iter().map(|s| s.layers.len()).sum();
+    match p.family {
+        Family::Vic => {
+            let last = p.sprites.len() - 1;
+            prog.line(format!(
+                "poke 52,{hi}:poke 56,{hi}:clr:v=53248:dim q({last}),n({last}),p({last}),k({}),w({})",
+                layers - 1,
+                layers - 1
+            ));
+            let mut items = Vec::new();
+            let mut at = 0;
+            for (n, s) in p.sprites.iter().enumerate() {
+                items.push(format!("q({n})={}", first_blocks[n]));
+                items.push(format!("n({n})={}", s.layers.len()));
+                items.push(format!("p({n})={at}"));
+                at += s.layers.len();
+            }
+            let mut i = 0;
+            for s in p.sprites {
+                for l in &s.layers {
+                    items.push(format!("k({i})={}", l.color));
+                    items.push(format!("w({i})={}", u8::from(l.multicolor)));
+                    i += 1;
+                }
+            }
+            // 80 caractères au plus, numéro de ligne (5 chiffres) compris.
+            for l in pack(&items, 73) {
+                prog.line(l);
+            }
+        }
+        Family::Sys => {
+            prog.line(format!("poke 52,{hi}:poke 56,{hi}:clr:v=53248"));
+        }
+    }
+    let load_at = prog.line(String::new());
+    // Même priorité sur le décor ($D01B) et même agrandissement pour toutes
+    // les couches ; $D01C est réglé couche par couche.
+    prog.line(format!(
+        "poke v+27,0:poke v+28,0:poke v+37,{}:poke v+38,{}:poke v+23,{e}:poke v+29,{e}",
+        p.shared.0,
+        p.shared.1,
+        e = if p.expand { 255 } else { 0 }
+    ));
+    let mut example_line = None;
+    let shown_w = 24 * if p.expand { 2 } else { 1 };
+    let shown_h = 21 * if p.expand { 2 } else { 1 };
+    if let Some(ex) = &p.example {
+        let (x, y) = (24 + (320 - shown_w) / 2, 50 + (200 - shown_h) / 2);
+        let delay = (60.0 / ex.fps.max(0.5)).round().max(1.0) as u32;
+        let frames = p.sprites[0].frame_count();
+        prog.line("print chr$(147):poke 53280,0:poke 53281,0");
+        let loop_at = prog.next_number();
+        example_line = Some(loop_at);
+        let show = match p.family {
+            Family::Vic => format!("h=0:s=0:x={x}:y={y}:gosub {{comp}}"),
+            Family::Sys => "poke 49160,f:sys 49152".to_owned(),
+        };
+        if p.family == Family::Sys {
+            prog.line(format!(
+                "poke 49155,0:poke 49156,0:poke 49157,{}:poke 49158,{}:poke 49159,{y}",
+                x % 256,
+                x / 256
+            ));
+        }
+        prog.line(format!("for f=0 to {}:{show}:t=ti", frames - 1));
+        let wait = prog.next_number();
+        prog.line(format!("if ti-t<{delay} then {wait}"));
+        prog.line(format!("next f:goto {loop_at}"));
+    }
+    prog.line("end");
+    let (show_line, compose_line) = if p.family == Family::Vic {
+        let l = prog.line("poke 2040+h,b:poke v+39+h,c:poke v+2*h,x and 255:poke v+1+2*h,y");
+        prog.line("m=int(2^h+.5):poke v+16,(peek(v+16)and(255-m))or(-(x>255)*m)");
+        prog.line("poke v+28,(peek(v+28)and(255-m))or(u*m):poke v+21,peek(v+21)or m:return");
+        let c = prog.line("for r=0 to n(s)-1:b=q(s)+f*n(s)+r:i=p(s)+r:c=k(i):u=w(i)");
+        prog.line(format!("gosub {l}:h=h+1:next r:h=h-n(s):return"));
+        (Some(l), Some(c))
+    } else {
+        (None, None)
+    };
+    let mut streams = Vec::new();
+    if let Some(r) = routine {
+        streams.push((usize::from(ROUTINE_ADDR), r.to_vec()));
+    }
+    streams.push((blocks, bytes.to_vec()));
+    let calls = loader_and_data(&mut prog, p.step, format, &streams);
     if prog.last_number().unwrap_or(0) > 63999 {
         return Err(FormatError::Unsupported(tr!(
             "numéros de ligne au-delà de 63 999 : réduire --opt pas ou --opt ligne"
@@ -438,7 +900,10 @@ fn text(
     if let Some(l) = show_line {
         text = text.replace("{show}", &l.to_string());
     }
-    Ok((text, (show_line, example_line)))
+    if let Some(l) = compose_line {
+        text = text.replace("{comp}", &l.to_string());
+    }
+    Ok((text, (show_line, example_line, compose_line)))
 }
 
 #[cfg(test)]
@@ -451,11 +916,13 @@ mod tests {
                 name: "a".into(),
                 frames: vec![[0xFF; 64], [0x0F; 64]],
                 color: 5,
+                layers: Vec::new(),
             },
             SpriteData {
                 name: "b".into(),
                 frames: vec![[0x81; 64]],
                 color: 10,
+                layers: Vec::new(),
             },
         ]
     }
@@ -520,6 +987,7 @@ mod tests {
             name: "x".into(),
             frames: vec![[0; 64]; 129],
             color: 1,
+            layers: Vec::new(),
         }];
         assert!(program(&params(Family::Vic, &many)).is_err());
         // Plus de 63 sprites.
@@ -528,6 +996,7 @@ mod tests {
                 name: format!("s{i}"),
                 frames: vec![[0; 64]],
                 color: 1,
+                layers: Vec::new(),
             })
             .collect();
         assert!(program(&params(Family::Vic, &lots)).is_err());
@@ -540,6 +1009,7 @@ mod tests {
             name: "x".into(),
             frames: vec![[0x55; 64]; 60],
             color: 1,
+            layers: Vec::new(),
         }];
         let err = program(&params(Family::Vic, &sixty))
             .unwrap_err()
@@ -553,6 +1023,7 @@ mod tests {
             ),
             frames: vec![[1; 64]],
             color: 1,
+            layers: Vec::new(),
         }];
         let mut q = params(Family::Sys, &named);
         let title = c64_text(
@@ -563,6 +1034,101 @@ mod tests {
         let g = program(&q).unwrap();
         assert!(g.text.lines().all(|l| l.len() <= 80), "{}", g.text);
         assert!(g.text.contains("rem mon-jeu"));
+    }
+
+    fn composed() -> Vec<SpriteData> {
+        vec![
+            SpriteData {
+                name: "objet".into(),
+                // 2 frames × 3 couches.
+                frames: vec![[1; 64], [2; 64], [3; 64], [4; 64], [5; 64], [6; 64]],
+                color: 1,
+                layers: vec![
+                    Layer {
+                        multicolor: false,
+                        color: 1,
+                    },
+                    Layer {
+                        multicolor: true,
+                        color: 5,
+                    },
+                    Layer {
+                        multicolor: false,
+                        color: 3,
+                    },
+                ],
+            },
+            SpriteData {
+                name: "seul".into(),
+                frames: vec![[7; 64]],
+                color: 10,
+                layers: vec![Layer {
+                    multicolor: false,
+                    color: 10,
+                }],
+            },
+        ]
+    }
+
+    #[test]
+    fn composite_programs() {
+        let s = composed();
+        assert_eq!((s[0].layer_count(), s[0].frame_count()), (3, 2));
+        let mut q = params(Family::Vic, &s);
+        q.data = Some(DataFormat::Hex);
+        let g = program(&q).unwrap();
+        // 7 blocs : $4000 − 448 arrondi à 256 → $3E00 (pointeur 248).
+        assert_eq!(g.blocks, 0x3E00);
+        assert_eq!(g.first_blocks, vec![248, 254]);
+        let c = g.compose_line.unwrap();
+        for want in [
+            format!("rem composer : h=1er sprite mat., s=sprite, f=frame, x, y : gosub {c}"),
+            "rem sprite 0 objet : blocs 248 a 253, 3 couche(s)".to_owned(),
+            "rem   couleurs 1,5m,3 (m = multicolore)".to_owned(),
+            "dim q(1),n(1),p(1),k(3),w(3)".to_owned(),
+            "q(0)=248:n(0)=3:p(0)=0:q(1)=254:n(1)=1:p(1)=3:k(0)=1:w(0)=0".to_owned(),
+            format!("{c} for r=0 to n(s)-1:b=q(s)+f*n(s)+r:i=p(s)+r:c=k(i):u=w(i)"),
+            format!("for f=0 to 1:h=0:s=0:x=172:y=139:gosub {c}:t=ti"),
+            "poke v+27,0:poke v+28,0:poke v+37,2:poke v+38,7".to_owned(),
+        ] {
+            assert!(g.text.contains(&want), "{want}\n{}", g.text);
+        }
+        assert!(g.text.lines().all(|l| l.len() <= 80), "{}", g.text);
+        // Famille A : routine c64c et sa table.
+        let g = program(&params(Family::Sys, &s)).unwrap();
+        assert!(g.compose_line.is_none() && g.show_line.is_none());
+        assert!(
+            g.text.contains("(h=1er sprite mat., f=frame)"),
+            "{}",
+            g.text
+        );
+        let t = composite_table(&s, &g.first_blocks).unwrap();
+        assert_eq!(t, vec![2, 248, 2, 3, 9, 254, 1, 1, 12, 1, 0x85, 3, 10]);
+        // Un sprite sans couches dans un programme composé : refusé.
+        let mut bad = s.clone();
+        bad[1].layers.clear();
+        assert!(program(&params(Family::Vic, &bad)).is_err());
+        // Blocs non multiples du nombre de couches : refusé.
+        let mut bad = s.clone();
+        bad[0].frames.pop();
+        assert!(program(&params(Family::Vic, &bad)).is_err());
+        // Table de la routine au-delà de 256 octets : refusée.
+        let lots: Vec<SpriteData> = (0..60)
+            .map(|i| SpriteData {
+                name: format!("s{i}"),
+                frames: vec![[0; 64]; 2],
+                color: 1,
+                layers: vec![
+                    Layer {
+                        multicolor: false,
+                        color: 1
+                    };
+                    2
+                ],
+            })
+            .collect();
+        let fb: Vec<u8> = (0..60).collect();
+        assert!(composite_table(&lots, &fb).is_err());
     }
 
     /// La routine correspond à vasm (si `vasm6502_oldstyle` est disponible).
@@ -590,21 +1156,29 @@ mod tests {
         };
         let dir = std::env::temp_dir().join(format!("c64b-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
-        std::fs::write(
-            dir.join("b.s"),
-            format!("        org $C000\n{C64B_ROUTINE}c64b_table:\n"),
-        )
-        .unwrap();
-        let r = std::process::Command::new(vasm)
-            .args(["-quiet", "-Fbin", "-o", "b.bin", "b.s"])
-            .current_dir(&dir)
-            .output()
+        for (name, source, table, code) in [
+            ("b", C64B_ROUTINE, "c64b_table", &C64B_CODE[..]),
+            ("c", C64C_ROUTINE, "c64c_table", &C64C_CODE[..]),
+        ] {
+            std::fs::write(
+                dir.join(format!("{name}.s")),
+                format!("        org $C000\n{source}{table}:\n"),
+            )
             .unwrap();
-        assert!(r.status.success(), "{}", String::from_utf8_lossy(&r.stderr));
-        assert_eq!(
-            std::fs::read(dir.join("b.bin")).unwrap(),
-            C64B_CODE.to_vec()
-        );
+            let r = std::process::Command::new(&vasm)
+                .args(["-quiet", "-Fbin", "-o"])
+                .arg(format!("{name}.bin"))
+                .arg(format!("{name}.s"))
+                .current_dir(&dir)
+                .output()
+                .unwrap();
+            assert!(r.status.success(), "{}", String::from_utf8_lossy(&r.stderr));
+            assert_eq!(
+                std::fs::read(dir.join(format!("{name}.bin"))).unwrap(),
+                code.to_vec(),
+                "{name}"
+            );
+        }
         std::fs::remove_dir_all(&dir).unwrap();
     }
 }

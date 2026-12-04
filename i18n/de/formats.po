@@ -4398,9 +4398,6 @@ msgstr "Indexbelegung des zusammengesetzten Modus: 0 transparent; 1, 2, 3 = Mehr
 msgid "sprite « {} » : les sprites exportés mélangent multicolore et haute résolution ; l'export BASIC règle ce choix pour tout le programme"
 msgstr "Sprite „{}“: Die exportierten Sprites mischen mehrfarbig und hochauflösend; der BASIC-Export legt diese Wahl für das ganze Programm fest"
 
-msgid "sprite « {} » : sprite composé de {} couches ; l'export BASIC des sprites composés n'est pas encore disponible (tranche 6 de la proposition) : utiliser c64-raw, qui produit un bloc par couche et décrit les registres dans le manifeste"
-msgstr "Sprite „{}“: zusammengesetztes Sprite mit {} Ebenen; der BASIC-Export zusammengesetzter Sprites ist noch nicht verfügbar (Abschnitt 6 des Vorschlags): c64-raw verwenden, das einen Block pro Ebene erzeugt und die Register im Manifest beschreibt"
-
 msgid "frame sans couche"
 msgstr "Frame ohne Ebene"
 
@@ -4442,12 +4439,6 @@ msgstr "Index-Belegung des zusammengesetzten Modus: 0 transparent; k = Ebene k (
 
 msgid "exemple.asm : {shown} objet(s) composé(s) affiché(s), {} plan(s) ; plans d'un objet à la même position (plan de devant d'abord), au plus 4 plans par rangée (4 sprites par ligne)."
 msgstr "exemple.asm: {shown} zusammengesetzte(s) Objekt(e) angezeigt, {} Ebene(n); Ebenen eines Objekts an derselben Position (vordere Ebene zuerst), höchstens 4 Ebenen pro Reihe (4 Sprites pro Zeile)."
-
-msgid "sprite « {} » : sprite composé de {} plans ; l'export BASIC des sprites composés n'est pas encore disponible (tranche 6 de la proposition) : utiliser msx1-patterns, qui produit un motif par plan et décrit les attributs dans le manifeste"
-msgstr "Sprite „{}“: aus {} Ebenen zusammengesetzter Sprite; der BASIC-Export zusammengesetzter Sprites ist noch nicht verfügbar (Abschnitt 6 des Vorschlags): msx1-patterns verwenden, das ein Muster pro Ebene erzeugt und die Attribute im Manifest beschreibt"
-
-msgid "sprite « {} » : sprite composé de {} plans ; l'export BASIC des sprites composés n'est pas encore disponible (tranche 6 de la proposition) : utiliser msx2-sprites, qui produit un motif et 16 octets de couleur par plan (bit CC posé) et décrit les attributs dans le manifeste"
-msgstr "Sprite „{}“: aus {} Ebenen zusammengesetztes Sprite; der BASIC-Export zusammengesetzter Sprites ist noch nicht verfügbar (Abschnitt 6 des Vorschlags): msx2-sprites verwenden, das pro Ebene ein Muster und 16 Farbbytes (CC-Bit gesetzt) erzeugt und die Attribute im Manifest beschreibt"
 
 msgid "Mode composé : chaque frame donne, pour chaque plan (du plan de devant, plus petit numéro de sprite, à celui de derrière), un motif dans .pat et 16 octets de couleur dans .col ; bit 6 (CC) posé sur les plans combinés par OU, EC et IC à 0."
 msgstr "Zusammengesetzter Modus: jeder Frame liefert für jede Ebene (von der vorderen, kleinste Sprite-Nummer, bis zur hinteren) ein Muster in .pat und 16 Farbbytes in .col; Bit 6 (CC) gesetzt bei den per ODER kombinierten Ebenen, EC und IC auf 0."
@@ -4533,9 +4524,6 @@ msgstr "exemple.asm: {} Frame(s) angezeigt ({} Sprite(s): Anker und relative Spr
 msgid "sprite « {} » : tuile du Spectrum Next dans un export BASIC"
 msgstr "Sprite „{}“: Kachel des Spectrum Next in einem BASIC-Export"
 
-msgid "sprite « {} » : sprite composé de {} tuiles ; l'export BASIC des sprites composés n'est pas encore disponible (tranche 6 de la proposition) : utiliser next-sprites, qui produit un motif par tuile et les attributs de l'ancre et des relatifs"
-msgstr "Sprite „{}“: zusammengesetztes Sprite aus {} Kacheln; der BASIC-Export zusammengesetzter Sprites ist noch nicht verfügbar (Stufe 6 des Vorschlags): next-sprites verwenden, das ein Muster pro Kachel und die Attribute des Ankers und der relativen Sprites erzeugt"
-
 msgid "Fichier .spr : motifs concaténés, une frame par motif ; 8 bits : 256 octets (un index par pixel, $E3 transparent) ; 4 bits : 128 octets (quartet fort = pixel de gauche, 3 transparent). À envoyer sur le port $5B après avoir écrit le numéro du premier motif sur le port $303B. Fichier .nxp : deux octets par entrée (RRRGGGBB puis 0000000B) à écrire dans NextReg $44 après $43 = %00100000 et $40 = première entrée (offset × 16 pour un sprite 4 bits). Vérifié dans CSpect 4.5.1 (8 et 4 bits, offset de palette, X8, priorité). Sprites relatifs (hw-composite-8bit, hw-composite-4bit) : un motif par tuile (ancre d'abord), et un fichier .att de 5 octets par tuile : ancre (X, Y de sa tuile, offset de palette, bit T du groupe) puis relatifs (décalages signés, attr3 bit 6 = 1, attr4 = 01 N6 …, PR = PO = 0). Vérifié dans CSpect 4.5.1 (offsets par tuile, groupe unifié avec miroir et agrandissement de l'ancre, tuile omise)."
 msgstr "Datei .spr: aneinandergehängte Muster, ein Frame pro Muster; 8 Bit: 256 Bytes (ein Index pro Pixel, $E3 transparent); 4 Bit: 128 Bytes (oberes Nibble = linkes Pixel, 3 transparent). An Port $5B zu senden, nachdem die Nummer des ersten Musters auf Port $303B geschrieben wurde. Datei .nxp: zwei Bytes pro Eintrag (RRRGGGBB, dann 0000000B), in NextReg $44 zu schreiben nach $43 = %00100000 und $40 = erster Eintrag (Offset × 16 für ein 4-Bit-Sprite). Geprüft in CSpect 4.5.1 (8 und 4 Bit, Paletten-Offset, X8, Priorität). Relative Sprites (hw-composite-8bit, hw-composite-4bit): ein Muster pro Kachel (Anker zuerst) und eine Datei .att mit 5 Bytes pro Kachel: Anker (X, Y seiner Kachel, Paletten-Offset, Gruppenbit T), dann relative Sprites (vorzeichenbehaftete Versätze, attr3 Bit 6 = 1, attr4 = 01 N6 …, PR = PO = 0). Geprüft in CSpect 4.5.1 (Offsets pro Kachel, vereinheitlichte Gruppe mit Spiegelung und Vergrößerung des Ankers, weggelassene Kachel)."
 
@@ -4550,3 +4538,96 @@ msgstr "Komposit: jede Kachel behält eigene Drehung, Spiegelung und Vergrößer
 
 msgid " (16 tranches de 16 : la tuile d'offset k emploie les entrées 16·k à 16·k + 15)"
 msgstr " (16 Abschnitte zu 16: die Kachel mit Offset k benutzt die Einträge 16·k bis 16·k + 15)"
+
+msgid "table de la routine de {len} octets (256 au plus) : réduire le nombre de sprites ou de couches"
+msgstr "Routinentabelle mit {len} Bytes (höchstens 256): weniger Sprites oder Ebenen verwenden"
+
+msgid "sprite « {} » : {} couche(s) ; un programme à sprites composés attend de 1 à 8 couches pour chaque sprite"
+msgstr "Sprite „{}“: {} Ebene(n); ein Programm mit zusammengesetzten Sprites erwartet 1 bis 8 Ebenen je Sprite"
+
+msgid "sprite « {} » : {} bloc(s) pour {} couche(s) (un bloc par couche et par frame attendu)"
+msgstr "Sprite „{}“: {} Block/Blöcke für {} Ebene(n) (ein Block je Ebene und Frame erwartet)"
+
+msgid " a {last}, {} couche(s)"
+msgstr " bis {last}, {} ebene(n)"
+
+msgid "u=1 : couche multicolore, u=0 : haute resolution ($d01c)"
+msgstr "u=1: mehrfarbige ebene, u=0: hires-ebene ($d01c)"
+
+msgid "composer"
+msgstr "kombi"
+
+msgid "h=1er sprite mat., s=sprite, f=frame, x, y"
+msgstr "h=1. hw-sprite, s=sprite, f=frame, x, y"
+
+msgid "(h=1er sprite mat., f=frame)"
+msgstr "(h=1. hw-sprite, f=frame)"
+
+msgid "couleurs"
+msgstr "farben"
+
+msgid "(m = multicolore)"
+msgstr "(m = mehrfarbig)"
+
+msgid "sprite « {} » : {} motif(s) pour {} plan(s) (un motif par plan et par frame, 1 à 32 plans)"
+msgstr "Sprite „{}“: {} Muster für {} Ebene(n) (ein Muster je Ebene und Frame, 1 bis 32 Ebenen)"
+
+msgid "' Composer : H=premier plan, S=sprite, F=frame, X, Y : GOSUB {} (plans H a H+N(S)-1, devant d'abord)"
+msgstr "' Kombinieren: H=erste Ebene, S=Sprite, F=Frame, X, Y: GOSUB {} (Ebenen H bis H+N(S)-1, vorderste zuerst)"
+
+msgid "' Plans en OU : bit 6 (CC) des couleurs de C$ ; ils suivent leur plan de base (CC=0)"
+msgstr "' ODER-Ebenen: Bit 6 (CC) der Farben in C$; sie folgen ihrer Basisebene (CC=0)"
+
+msgid ", couleurs {}"
+msgstr ", Farben {}"
+
+msgid "' sprite {n} {} : motifs {a} a {}, {} plan(s) (motif {a}+{}*F+R){colour}"
+msgstr "' Sprite {n} {}: Muster {a} bis {}, {} Ebene(n) (Muster {a}+{}*F+R){colour}"
+
+msgid "sprite {n} : « {} », {} plan(s), motifs {} à {} : plan r de la frame f = {} + {}·f + r{}"
+msgstr "Sprite {n}: „{}“, {} Ebene(n), Muster {} bis {}: Ebene r von Frame f = {} + {}·f + r{}"
+
+msgid ", couleurs des plans {}"
+msgstr ", Ebenenfarben {}"
+
+msgid "sprites composés : H=premier plan, S=sprite, F=frame, X, Y puis GOSUB {l} ; les plans H à H+N−1 reçoivent la même position (plan de devant d'abord) ; 4 sprites par ligne au plus, plans des autres objets compris."
+msgstr "zusammengesetzte Sprites: H=erste Ebene, S=Sprite, F=Frame, X, Y, dann GOSUB {l}; die Ebenen H bis H+N−1 erhalten dieselbe Position (vorderste Ebene zuerst); höchstens 4 Sprites je Zeile, Ebenen anderer Objekte eingeschlossen."
+
+msgid "sprites composés : H=premier plan, S=sprite, F=frame, X, Y puis GOSUB {l} ; pour chaque plan, COLOR SPRITE$(H+r)=C$(motif) écrit les 16 octets de couleur, bit 6 (CC) posé sur les plans combinés par OU, qui suivent leur plan de base (CC = 0) ; 8 sprites par ligne au plus, plans à CC = 1 compris."
+msgstr "zusammengesetzte Sprites: H=erste Ebene, S=Sprite, F=Frame, X, Y, dann GOSUB {l}; für jede Ebene schreibt COLOR SPRITE$(H+r)=C$(Muster) die 16 Farbbytes, Bit 6 (CC) gesetzt bei den per ODER kombinierten Ebenen, die ihrer Basisebene (CC = 0) folgen; höchstens 8 Sprites je Zeile, Ebenen mit CC = 1 eingeschlossen."
+
+msgid "exemple à partir de la ligne {l} : premier sprite au centre (plans 0 à N−1), frames enchaînées (TIME)."
+msgstr "Beispiel ab Zeile {l}: erstes Sprite in der Mitte (Ebenen 0 bis N−1), Frames nacheinander (TIME)."
+
+msgid "sprite « {} » : plans différents d'une frame à l'autre"
+msgstr "Sprite „{}“: Ebenen unterscheiden sich von Frame zu Frame"
+
+msgid "sprite « {} » : couleurs partagées $D025/$D026 différentes de celles des sprites précédents (registres communs à tous les sprites)"
+msgstr "Sprite „{}“: gemeinsame Farben $D025/$D026 weichen von denen der vorherigen Sprites ab (Register für alle Sprites gemeinsam)"
+
+msgid "sprite « {} » : couches différentes d'une frame à l'autre"
+msgstr "Sprite „{}“: Ebenen unterscheiden sich von Frame zu Frame"
+
+msgid "{}.bas : BASIC V2 (texte petcat, minuscules), sprites composés ; {} ; blocs en ${:04X}–$3FFF (fin du BASIC abaissée par POKE 52/56) ; DATA en {} ({} octets tokenisés, {} en {})."
+msgstr "{}.bas: BASIC V2 (petcat-Text, Kleinbuchstaben), zusammengesetzte Sprites; {}; Blöcke bei ${:04X}–$3FFF (BASIC-Ende per POKE 52/56 abgesenkt); DATA in {} ({} tokenisierte Bytes, {} in {})."
+
+msgid "h=premier sprite matériel, s=sprite, f=frame, x, y puis GOSUB {} (couches sur les sprites matériels h à h+N−1) ; une couche seule : h, b=bloc, c=couleur, u=multicolore, x, y puis GOSUB {}"
+msgstr "h=erstes Hardware-Sprite, s=Sprite, f=Frame, x, y, dann GOSUB {} (Ebenen auf den Hardware-Sprites h bis h+N−1); eine einzelne Ebene: h, b=Block, c=Farbe, u=mehrfarbig, x, y, dann GOSUB {}"
+
+msgid "routine c64c en $C000 : POKE 49155 premier sprite matériel, 49156 sprite, 49157/49158 x, 49159 y, 49160 frame, puis SYS 49152 (couches sur les sprites matériels h à h+N−1)"
+msgstr "Routine c64c bei $C000: POKE 49155 erstes Hardware-Sprite, 49156 Sprite, 49157/49158 x, 49159 y, 49160 Frame, dann SYS 49152 (Ebenen auf den Hardware-Sprites h bis h+N−1)"
+
+msgid "h+{r} : {} {}"
+msgstr "h+{r}: {} {}"
+
+msgid "sprite {n} : « {} », {} couche(s) ({}), blocs (pointeurs VIC) {} à {} : couche r de la frame f = {} + {}·f + r"
+msgstr "Sprite {n}: „{}“, {} Ebene(n) ({}), Blöcke (VIC-Zeiger) {} bis {}: Ebene r von Frame f = {} + {}·f + r"
+
+msgid "registres communs : $D01B = 0 (sprites devant le décor) et même agrandissement ($D017, $D01D) pour toutes les couches ; $D01C réglé couche par couche ; le sprite matériel de plus petit numéro est devant."
+msgstr "gemeinsame Register: $D01B = 0 (Sprites vor dem Hintergrund) und gleiche Vergrößerung ($D017, $D01D) für alle Ebenen; $D01C Ebene für Ebene gesetzt; das Hardware-Sprite mit der kleinsten Nummer liegt vorne."
+
+msgid "exemple à partir de la ligne {l} : premier sprite (sprites matériels 0 à N−1) au centre, frames enchaînées (TI)."
+msgstr "Beispiel ab Zeile {l}: erstes Sprite (Hardware-Sprites 0 bis N−1) in der Mitte, Frames nacheinander (TI)."
+
+msgid "sprite « {} » : sprite composé de {} couches dans un programme BASIC de sprites simples (erreur interne)"
+msgstr "Sprite „{}“: zusammengesetztes Sprite aus {} Ebenen in einem BASIC-Programm für einfache Sprites (interner Fehler)"

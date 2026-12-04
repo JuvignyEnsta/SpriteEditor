@@ -677,6 +677,51 @@ programmes d'exemple des deux familles affichent le sprite centré, et
 les `.prg` exportés sont identiques à ceux que petcat produit à partir
 des `.bas` (`cmp`).
 
+### [composite-basic] C64, MSX1, MSX2, MSX2+ et turbo R — programmes BASIC des sprites composés (2026-12-04, ADR-059)
+
+Tranche 6 de `docs/requirements/proposition-composition-sprites.md` : les
+exporteurs BASIC existants acceptent les sprites composés des modes
+`hw-composite` (ADR-055 à 057). Une couche = un sprite matériel (C64) ou un
+plan du VDP (MSX), aux mêmes coordonnées, dans l'ordre de la pile.
+
+| Point | Valeur retenue | Confiance |
+|---|---|---|
+| Priorité VIC-II | sprite matériel de plus petit numéro devant : couche de rang `r` sur le sprite matériel `h + r` (couche 0 = devant) | haute : *Programmer's Reference Guide*, chap. 3 ; vérifiée (déjà par `c64-composite`) |
+| Registres par couche (C64) | pointeur `2040+h+r`, couleur propre `$D027+h+r`, bit `h+r` de `$D01C` (1 = multicolore), X/Y et bit 8 de X (`$D010`), activation `$D015` | haute ; vérifiée |
+| Registres communs (C64) | `$D025`/`$D026` (couleurs partagées : identiques pour toutes les couches multicolores du projet, sinon refus), `$D017`/`$D01D` (même agrandissement pour toutes les couches, option `agrandi`), `$D01B` (priorité sur le décor : 0 pour tous les sprites) | haute ; vérifiée (cas agrandi) |
+| Blocs (C64) | rangés frame après frame, couche de devant d'abord : bloc = premier + N·frame + r | décision de l'éditeur (tests `composite_programs`) |
+| Routine `c64c` (famille A) | mêmes `POKE` 49155–49160 que `c64b` (49155 = **premier** sprite matériel `h`) ; table : nombre de sprites, puis (premier bloc, frames, N, position de la première couche), puis un octet par couche (couleur en bits 3–0, bit 7 = multicolore) ; 185 octets de code + table (256 octets au plus) ; `h + N > 8`, frame ou sprite hors table : `RTS` sans rien modifier | test `routine_matches_vasm` (vasm6502_oldstyle) ; vérifiée (trois appels hors limites) |
+| Plans TMS9918A (MSX1) | `PUT SPRITE H+R,(X,Y),couleur,motif`, une couleur par plan, plus petit numéro devant ; ligne du haut affichée en `Y + 1` comme en forme simple | haute ; vérifiée |
+| `COLOR SPRITE$` et bit CC (V9938/V9958, mode 2) | `COLOR SPRITE$(plan)=c$` écrit les 16 octets de la table des couleurs **du plan** ; bit 7 = EC, bit 6 = CC, bit 5 = IC, bits 3–0 = couleur ; le BASIC écrit l'octet tel quel, CC compris ; un plan à CC = 1 est combiné par OU avec le plan à CC = 0 de numéro inférieur le plus proche : les plans d'un sprite sont consécutifs, plan de base (CC = 0) en tête | haute : *MSX2 Technical Handbook*, chap. 2 (tableau 2.11) ; **vérifiée dans le BASIC réel** (MSX2 1985 et MSX2+ 1988 de Microsoft dans msxec, turbo R dans openMSX) |
+| Plans en superposition (mode 2) | même programme, CC = 0 partout : une couleur par plan et par ligne | vérifiée |
+
+Décision : la forme **composée** du programme n'est produite que si un
+sprite au moins a plusieurs couches (C64 : ou si les couches uniques mêlent
+multicolore et haute résolution) ; sinon le programme garde la forme des
+modes simples, **octet pour octet** (comparaison avec ef8ed09 : 791 exports
+des 120 modes de `cmp.py`, 0 différence ; couches uniques C64, MSX1, MSX2,
+MSX2+, turbo R : `.bas`, `.prg` et `.dsk` identiques, seule la ligne de
+statut du manifeste change). Sous-programme « composer » : C64 famille D
+`h` (premier sprite matériel), `s`, `f`, `x`, `y` puis `gosub` ; MSX
+`H`, `S`, `F`, `X`, `Y` puis `GOSUB`. Spectrum Next : aucun exporteur BASIC
+(refus inchangé, limite documentée).
+
+Vérification (2026-12-04) : `sprite-verify c64-basic-composite` (VICE
+3.7.1, `x64sc`, palette Pepto) : quatre cas, **0 pixel différent** :
+famille D à trois couches (frame 0, frame 1 à X impair au-delà de 255,
+sprite d'une couche sur le sprite matériel 3) ; famille A agrandie, avec
+trois appels hors limites (sprite matériel 6 pour trois couches, frame 9,
+sprite 7) ; couches uniques de types mélangés (forme composée) ; couches
+uniques multicolores (forme simple). `sprite-verify msx-basic-composite` :
+**0 pixel différent** dans les sept cas : MSX1 (objet de 3 plans,
+objet de 2 plans à pile permutée, frame 1 ; plans 0 à 7) dans msxec `-m0`
+et openMSX 19.1 (Panasonic FS-A1GT, turbo R) ; MSX2 (OU 1-2-4-8 à 4 plans,
+OU à codes libres à 3 plans, superposition à 3 plans en frames 0 et 1 ;
+plans 0 à 12) dans msxec `-m1` (MSX2), `-m2` (MSX2+) et openMSX (FS-A1GT) ; sprites d'un plan
+(forme simple) en MSX1 et MSX2 dans msxec. Modèle tiré de l'**image
+composée** éditée (indépendant de la décomposition). Les cibles
+`c64-basic` et `msx-basic` (forme simple) restent à 0 écart.
+
 ### [ql-basic] Sinclair QL — programmes SuperBASIC (2026-11-28)
 
 | Point | Valeur retenue | Confiance |
@@ -2060,6 +2105,8 @@ rapport : `target/verify/<cible>/`. Résultats du **2026-11-22** :
 | `oric-basic` (famille A) et `oric-basic-ext` (famille B), HIRES (2026-11-28) | Oricutron (Atmos, ROM 1.1b) | cassette BASIC tokenisée par l'éditeur, lancement automatique : chargement des `DATA`, `CALL B` ou `!`, fond, frames 0 et 1, appels hors écran et hors table (zones témoins), sauvegarde et restauration du fond | **0 point différent** dans les trois cas |
 | `ql-basic` (famille A) et `ql-basic-ext` (famille B), MODE 4 et MODE 8 (2026-11-28) | sQLux (ROM Minerva 1.98) | programme dans `MDV1`, `LRUN` : `RESPR`, chargement des `DATA`, `CALL` ou procédure `SPRITE`, fond, frames 0 et 1, appels hors écran (zones témoins) | **0 point différent** dans les quatre cas |
 | `c64-basic-sprites` (famille D) et `c64-basic` (famille A), haute résolution et multicolore (2026-11-28) | VICE 3.7.1 (`x64sc`, palette Pepto) | `.prg` de l'export (tokenisation identique à petcat) : chargement des `DATA`, quatre sprites matériels (x > 255, chevauchement, frame 1), agrandissement, `DATA` décimales, appels hors limites | **0 pixel différent** dans les cinq cas |
+| `c64-basic-sprites` (famille D) et `c64-basic` (famille A), mode composé `hw-composite` (`sprite-verify c64-basic-composite`, 2026-12-04) | VICE 3.7.1 (`x64sc`, palette Pepto) | `.prg` de l'export : trois couches sur les sprites matériels 0–2, 4–6 (frame 1, X impair > 255), sprite d'une couche ; famille A agrandie (routine `c64c`) et trois appels hors limites ; couches uniques mélangées (forme composée) et multicolores (forme simple) | **0 pixel différent** dans les quatre cas |
+| `msx-basic-sprites` (famille D), mode composé `hw-composite` de MSX1, MSX2, MSX2+, turbo R (`sprite-verify msx-basic-composite`, 2026-12-04) | msxec 20241224 (`-m0`, `-m1`, `-m2`, Disk BASIC 1.0) ; openMSX 19.1 (FS-A1GT, ROM de l'utilisateur) | disquette `.dsk` lancée par `AUTOEXEC.BAS` : sous-programme « composer » ; MSX1 objets de 3 et 2 plans ; MSX2 OU à 4 et 3 plans (bit CC par `COLOR SPRITE$`), superposition à 3 plans, frame 1 ; sprites d'un plan (forme simple) | **0 pixel différent** dans les sept cas |
 | `msx-basic` (famille A), SCREEN 5–8, 10, 12 (2026-11-28) | msxec 20241224 (ROM MSX2 et MSX2+ de Microsoft, Disk BASIC 1.0) ; openMSX 19.1 (FS-A1GT) | disquette `.dsk` : chargement et relogement du bloc sous `HIMEM`, fond `&5A`, frames 0 et 1, appels hors écran ; capture (msxec) ou VRAM relue (openMSX) | **0 écart** dans les 11 cas |
 | `msx-basic-sprites` (famille D), MSX1, MSX2, MSX2+, turbo R (2026-11-28) | msxec 20241224 (ROM MSX BASIC 1983/1985/1988, Disk BASIC 1.0) ; openMSX 19.1 (FS-A1GT) | disquette `.dsk` lancée par `AUTOEXEC.BAS` : chargement des `DATA`, trois plans dont deux qui se chevauchent | **0 pixel différent** dans les quatre cas |
 | `zx-basic` (famille A) et `zx-boriel` (famille C, Boriel 1.18.7), ZX Spectrum 48K (2026-11-28) | ZXSEC 20241224 (ROM 48K de Sinclair) | cassette `.tap` lancée seule : chargement, fond à motif, frames 0 et 1 en deux positions, appel hors écran | **0 point différent** dans les deux cas |

@@ -4398,9 +4398,6 @@ msgstr "Disposición de los índices del modo compuesto: 0 transparente; 1, 2, 3
 msgid "sprite « {} » : les sprites exportés mélangent multicolore et haute résolution ; l'export BASIC règle ce choix pour tout le programme"
 msgstr "sprite «{}»: los sprites exportados mezclan multicolor y alta resolución; la exportación BASIC fija esta elección para todo el programa"
 
-msgid "sprite « {} » : sprite composé de {} couches ; l'export BASIC des sprites composés n'est pas encore disponible (tranche 6 de la proposition) : utiliser c64-raw, qui produit un bloc par couche et décrit les registres dans le manifeste"
-msgstr "sprite «{}»: sprite compuesto de {} capas; la exportación BASIC de sprites compuestos aún no está disponible (tramo 6 de la propuesta): usar c64-raw, que produce un bloque por capa y describe los registros en el manifiesto"
-
 msgid "frame sans couche"
 msgstr "frame sin capa"
 
@@ -4442,12 +4439,6 @@ msgstr "Disposición de los índices del modo compuesto: 0 transparente; k = pla
 
 msgid "exemple.asm : {shown} objet(s) composé(s) affiché(s), {} plan(s) ; plans d'un objet à la même position (plan de devant d'abord), au plus 4 plans par rangée (4 sprites par ligne)."
 msgstr "exemple.asm: {shown} objeto(s) compuesto(s) mostrado(s), {} plano(s); planos de un objeto en la misma posición (plano delantero primero), como máximo 4 planos por fila (4 sprites por línea)."
-
-msgid "sprite « {} » : sprite composé de {} plans ; l'export BASIC des sprites composés n'est pas encore disponible (tranche 6 de la proposition) : utiliser msx1-patterns, qui produit un motif par plan et décrit les attributs dans le manifeste"
-msgstr "sprite «{}»: sprite compuesto de {} planos; la exportación BASIC de sprites compuestos aún no está disponible (tramo 6 de la propuesta): usar msx1-patterns, que produce un patrón por plano y describe los atributos en el manifiesto"
-
-msgid "sprite « {} » : sprite composé de {} plans ; l'export BASIC des sprites composés n'est pas encore disponible (tranche 6 de la proposition) : utiliser msx2-sprites, qui produit un motif et 16 octets de couleur par plan (bit CC posé) et décrit les attributs dans le manifeste"
-msgstr "sprite «{}»: sprite compuesto de {} planos; la exportación BASIC de los sprites compuestos aún no está disponible (tramo 6 de la propuesta): usar msx2-sprites, que produce un patrón y 16 bytes de color por plano (bit CC puesto) y describe los atributos en el manifiesto"
 
 msgid "Mode composé : chaque frame donne, pour chaque plan (du plan de devant, plus petit numéro de sprite, à celui de derrière), un motif dans .pat et 16 octets de couleur dans .col ; bit 6 (CC) posé sur les plans combinés par OU, EC et IC à 0."
 msgstr "Modo compuesto: cada frame da, para cada plano (del plano delantero, número de sprite más bajo, al trasero), un patrón en .pat y 16 bytes de color en .col; bit 6 (CC) puesto en los planos combinados por O, EC e IC a 0."
@@ -4533,9 +4524,6 @@ msgstr "exemple.asm: {} fotograma(s) mostrado(s) ({} sprite(s): anclas y relativ
 msgid "sprite « {} » : tuile du Spectrum Next dans un export BASIC"
 msgstr "sprite «{}»: tesela del Spectrum Next en una exportación BASIC"
 
-msgid "sprite « {} » : sprite composé de {} tuiles ; l'export BASIC des sprites composés n'est pas encore disponible (tranche 6 de la proposition) : utiliser next-sprites, qui produit un motif par tuile et les attributs de l'ancre et des relatifs"
-msgstr "sprite «{}»: sprite compuesto de {} teselas; la exportación BASIC de los sprites compuestos aún no está disponible (etapa 6 de la propuesta): usar next-sprites, que produce un patrón por tesela y los atributos del ancla y de los relativos"
-
 msgid "Fichier .spr : motifs concaténés, une frame par motif ; 8 bits : 256 octets (un index par pixel, $E3 transparent) ; 4 bits : 128 octets (quartet fort = pixel de gauche, 3 transparent). À envoyer sur le port $5B après avoir écrit le numéro du premier motif sur le port $303B. Fichier .nxp : deux octets par entrée (RRRGGGBB puis 0000000B) à écrire dans NextReg $44 après $43 = %00100000 et $40 = première entrée (offset × 16 pour un sprite 4 bits). Vérifié dans CSpect 4.5.1 (8 et 4 bits, offset de palette, X8, priorité). Sprites relatifs (hw-composite-8bit, hw-composite-4bit) : un motif par tuile (ancre d'abord), et un fichier .att de 5 octets par tuile : ancre (X, Y de sa tuile, offset de palette, bit T du groupe) puis relatifs (décalages signés, attr3 bit 6 = 1, attr4 = 01 N6 …, PR = PO = 0). Vérifié dans CSpect 4.5.1 (offsets par tuile, groupe unifié avec miroir et agrandissement de l'ancre, tuile omise)."
 msgstr "Archivo .spr: patrones concatenados, un fotograma por patrón; 8 bits: 256 bytes (un índice por píxel, $E3 transparente); 4 bits: 128 bytes (cuarteto alto = píxel izquierdo, 3 transparente). Se envían al puerto $5B tras escribir el número del primer patrón en el puerto $303B. Archivo .nxp: dos bytes por entrada (RRRGGGBB y luego 0000000B) que escribir en NextReg $44 tras $43 = %00100000 y $40 = primera entrada (offset × 16 para un sprite de 4 bits). Verificado en CSpect 4.5.1 (8 y 4 bits, offset de paleta, X8, prioridad). Sprites relativos (hw-composite-8bit, hw-composite-4bit): un patrón por tesela (primero el ancla), y un archivo .att de 5 bytes por tesela: ancla (X, Y de su tesela, offset de paleta, bit T del grupo) y luego relativos (desplazamientos con signo, attr3 bit 6 = 1, attr4 = 01 N6 …, PR = PO = 0). Verificado en CSpect 4.5.1 (offsets por tesela, grupo unificado con espejo y ampliación del ancla, tesela omitida)."
 
@@ -4550,3 +4538,96 @@ msgstr "compuesto: cada tesela conserva su propia rotación, espejos y ampliaci�
 
 msgid " (16 tranches de 16 : la tuile d'offset k emploie les entrées 16·k à 16·k + 15)"
 msgstr " (16 tramos de 16: la tesela de offset k usa las entradas 16·k a 16·k + 15)"
+
+msgid "table de la routine de {len} octets (256 au plus) : réduire le nombre de sprites ou de couches"
+msgstr "tabla de la rutina de {len} bytes (256 como máximo): reducir el número de sprites o de capas"
+
+msgid "sprite « {} » : {} couche(s) ; un programme à sprites composés attend de 1 à 8 couches pour chaque sprite"
+msgstr "sprite «{}»: {} capa(s); un programa de sprites compuestos espera de 1 a 8 capas por sprite"
+
+msgid "sprite « {} » : {} bloc(s) pour {} couche(s) (un bloc par couche et par frame attendu)"
+msgstr "sprite «{}»: {} bloque(s) para {} capa(s) (se espera un bloque por capa y por fotograma)"
+
+msgid " a {last}, {} couche(s)"
+msgstr " a {last}, {} capa(s)"
+
+msgid "u=1 : couche multicolore, u=0 : haute resolution ($d01c)"
+msgstr "u=1: capa multicolor, u=0: capa hires ($d01c)"
+
+msgid "composer"
+msgstr "componer"
+
+msgid "h=1er sprite mat., s=sprite, f=frame, x, y"
+msgstr "h=1er sprite hw, s=sprite, f=fotog., x, y"
+
+msgid "(h=1er sprite mat., f=frame)"
+msgstr "(h=1er sprite hw, f=fotog.)"
+
+msgid "couleurs"
+msgstr "colores"
+
+msgid "(m = multicolore)"
+msgstr "(m = multicolor)"
+
+msgid "sprite « {} » : {} motif(s) pour {} plan(s) (un motif par plan et par frame, 1 à 32 plans)"
+msgstr "sprite «{}»: {} patrón(es) para {} plano(s) (un patrón por plano y por fotograma, de 1 a 32 planos)"
+
+msgid "' Composer : H=premier plan, S=sprite, F=frame, X, Y : GOSUB {} (plans H a H+N(S)-1, devant d'abord)"
+msgstr "' Componer: H=primer plano, S=sprite, F=fotograma, X, Y: GOSUB {} (planos H a H+N(S)-1, delantero primero)"
+
+msgid "' Plans en OU : bit 6 (CC) des couleurs de C$ ; ils suivent leur plan de base (CC=0)"
+msgstr "' Planos en O: bit 6 (CC) de los colores de C$; siguen a su plano base (CC=0)"
+
+msgid ", couleurs {}"
+msgstr ", colores {}"
+
+msgid "' sprite {n} {} : motifs {a} a {}, {} plan(s) (motif {a}+{}*F+R){colour}"
+msgstr "' sprite {n} {}: patrones {a} a {}, {} plano(s) (patrón {a}+{}*F+R){colour}"
+
+msgid "sprite {n} : « {} », {} plan(s), motifs {} à {} : plan r de la frame f = {} + {}·f + r{}"
+msgstr "sprite {n}: «{}», {} plano(s), patrones {} a {}: plano r del fotograma f = {} + {}·f + r{}"
+
+msgid ", couleurs des plans {}"
+msgstr ", colores de los planos {}"
+
+msgid "sprites composés : H=premier plan, S=sprite, F=frame, X, Y puis GOSUB {l} ; les plans H à H+N−1 reçoivent la même position (plan de devant d'abord) ; 4 sprites par ligne au plus, plans des autres objets compris."
+msgstr "sprites compuestos: H=primer plano, S=sprite, F=fotograma, X, Y y luego GOSUB {l}; los planos H a H+N−1 reciben la misma posición (plano delantero primero); 4 sprites por línea como máximo, incluidos los planos de otros objetos."
+
+msgid "sprites composés : H=premier plan, S=sprite, F=frame, X, Y puis GOSUB {l} ; pour chaque plan, COLOR SPRITE$(H+r)=C$(motif) écrit les 16 octets de couleur, bit 6 (CC) posé sur les plans combinés par OU, qui suivent leur plan de base (CC = 0) ; 8 sprites par ligne au plus, plans à CC = 1 compris."
+msgstr "sprites compuestos: H=primer plano, S=sprite, F=fotograma, X, Y y luego GOSUB {l}; para cada plano, COLOR SPRITE$(H+r)=C$(patrón) escribe los 16 bytes de color, bit 6 (CC) activado en los planos combinados por O, que siguen a su plano base (CC = 0); 8 sprites por línea como máximo, incluidos los planos con CC = 1."
+
+msgid "exemple à partir de la ligne {l} : premier sprite au centre (plans 0 à N−1), frames enchaînées (TIME)."
+msgstr "ejemplo a partir de la línea {l}: primer sprite en el centro (planos 0 a N−1), fotogramas encadenados (TIME)."
+
+msgid "sprite « {} » : plans différents d'une frame à l'autre"
+msgstr "sprite «{}»: los planos difieren de un fotograma a otro"
+
+msgid "sprite « {} » : couleurs partagées $D025/$D026 différentes de celles des sprites précédents (registres communs à tous les sprites)"
+msgstr "sprite «{}»: colores compartidos $D025/$D026 distintos de los de los sprites anteriores (registros comunes a todos los sprites)"
+
+msgid "sprite « {} » : couches différentes d'une frame à l'autre"
+msgstr "sprite «{}»: las capas difieren de un fotograma a otro"
+
+msgid "{}.bas : BASIC V2 (texte petcat, minuscules), sprites composés ; {} ; blocs en ${:04X}–$3FFF (fin du BASIC abaissée par POKE 52/56) ; DATA en {} ({} octets tokenisés, {} en {})."
+msgstr "{}.bas: BASIC V2 (texto petcat, minúsculas), sprites compuestos; {}; bloques en ${:04X}–$3FFF (fin del BASIC bajado con POKE 52/56); DATA en {} ({} bytes tokenizados, {} en {})."
+
+msgid "h=premier sprite matériel, s=sprite, f=frame, x, y puis GOSUB {} (couches sur les sprites matériels h à h+N−1) ; une couche seule : h, b=bloc, c=couleur, u=multicolore, x, y puis GOSUB {}"
+msgstr "h=primer sprite hardware, s=sprite, f=fotograma, x, y y luego GOSUB {} (capas en los sprites hardware h a h+N−1); una sola capa: h, b=bloque, c=color, u=multicolor, x, y y luego GOSUB {}"
+
+msgid "routine c64c en $C000 : POKE 49155 premier sprite matériel, 49156 sprite, 49157/49158 x, 49159 y, 49160 frame, puis SYS 49152 (couches sur les sprites matériels h à h+N−1)"
+msgstr "rutina c64c en $C000: POKE 49155 primer sprite hardware, 49156 sprite, 49157/49158 x, 49159 y, 49160 fotograma, y luego SYS 49152 (capas en los sprites hardware h a h+N−1)"
+
+msgid "h+{r} : {} {}"
+msgstr "h+{r}: {} {}"
+
+msgid "sprite {n} : « {} », {} couche(s) ({}), blocs (pointeurs VIC) {} à {} : couche r de la frame f = {} + {}·f + r"
+msgstr "sprite {n}: «{}», {} capa(s) ({}), bloques (punteros VIC) {} a {}: capa r del fotograma f = {} + {}·f + r"
+
+msgid "registres communs : $D01B = 0 (sprites devant le décor) et même agrandissement ($D017, $D01D) pour toutes les couches ; $D01C réglé couche par couche ; le sprite matériel de plus petit numéro est devant."
+msgstr "registros comunes: $D01B = 0 (sprites delante del fondo) y misma ampliación ($D017, $D01D) para todas las capas; $D01C ajustado capa por capa; el sprite hardware de número más bajo queda delante."
+
+msgid "exemple à partir de la ligne {l} : premier sprite (sprites matériels 0 à N−1) au centre, frames enchaînées (TI)."
+msgstr "ejemplo a partir de la línea {l}: primer sprite (sprites hardware 0 a N−1) en el centro, fotogramas encadenados (TI)."
+
+msgid "sprite « {} » : sprite composé de {} couches dans un programme BASIC de sprites simples (erreur interne)"
+msgstr "sprite «{}»: sprite compuesto de {} capas en un programa BASIC de sprites simples (error interno)"

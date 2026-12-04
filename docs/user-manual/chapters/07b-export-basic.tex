@@ -2008,6 +2008,67 @@ projet). Trois précautions :
   \item en mode~2, gardez \texttt{C\$} intact et ne réutilisez pas ce nom.
 \end{itemize}
 
+\subsection{Sprites composés (mode \id{hw-composite})}
+\label{sec:basic-msx-compose}
+
+Dans le mode composé du MSX1 (section~\ref{sec:tms-compose}) et des MSX2,
+MSX2+ et turbo~R (section~\ref{sec:v9938-compose}), chaque \textbf{plan}
+d'un sprite devient un plan du VDP. Dès qu'un sprite a plusieurs plans, le
+programme prend une forme \enquote{composée} ; sinon il est identique,
+octet pour octet, à celui des modes simples. Les motifs d'un sprite sont
+rangés frame après frame, plan de devant d'abord : le plan $r$ de la frame
+$f$ a le motif \texttt{Q(S)+F*N(S)+R}. Le sous-programme \enquote{composer}
+place les plans \texttt{H} à \texttt{H+N(S)-1} aux mêmes \texttt{X} et
+\texttt{Y}, le plan de devant sur le plus petit numéro.
+
+\paragraph{MSX1.} Une couleur par plan, dans le tableau \texttt{K} (sortie
+réelle pour un sprite 16×16 de trois plans, sans les \texttt{DATA}) :
+\begin{lstlisting}
+30 ' Composer : H=premier plan, S=sprite, F=frame, X, Y : GOSUB 170 (plans H a H+N(S)-1, devant d'abord)
+40 ' sprite 0 sprite1 : motifs 0 a 2, 3 plan(s) (motif 0+3*F+R), couleurs 15,8,3
+50 SCREEN 2,2:COLOR 15,1,1:CLS:DEFINT A-Z
+60 DIM Q(0),N(0),O(0),K(2)
+70 Q(0)=0:N(0)=3:O(0)=0:K(0)=15:K(1)=8:K(2)=3
+…
+130 FOR F=0 TO 0:H=0:S=0:X=120:Y=87:GOSUB 170:TIME=0
+…
+170 FOR R=0 TO N(S)-1:PUT SPRITE H+R,(X,Y),K(O(S)+R),Q(S)+F*N(S)+R:NEXT R:RETURN
+\end{lstlisting}
+Le VDP n'affiche que 4~sprites par ligne : un objet de plus de 4~plans, ou
+plusieurs objets sur les mêmes lignes, perdent des plans
+(section~\ref{sec:tms-compose}).
+
+\paragraph{MSX2 et suivants (mode~2).} Les 16~octets de couleur de chaque
+motif portent le \textbf{bit~6 (CC)} des plans combinés par OU ;
+\texttt{COLOR SPRITE\$} les écrit tels quels dans la table des couleurs du
+plan. Un plan à CC~=~1 se combine avec le plan à CC~=~0 de numéro
+inférieur le plus proche : c'est pourquoi les plans d'un sprite sont
+consécutifs, plan de base en tête (sortie réelle pour un OU à quatre plans
+de codes 1, 2, 4 et~8) :
+\begin{lstlisting}
+40 ' Plans en OU : bit 6 (CC) des couleurs de C$ ; ils suivent leur plan de base (CC=0)
+50 ' sprite 0 sprite1 : motifs 0 a 3, 4 plan(s) (motif 0+4*F+R)
+60 CLEAR 280:SCREEN 5,2:COLOR 15,0,0:CLS:DEFINT A-Z:DIM C$(3)
+…
+110 Q(0)=0:N(0)=4
+…
+170 FOR F=0 TO 0:H=0:S=0:X=120:Y=87:GOSUB 210:TIME=0
+…
+210 FOR R=0 TO N(S)-1:M=Q(S)+F*N(S)+R:COLOR SPRITE$(H+R)=C$(M):PUT SPRITE H+R,(X,Y),,M:NEXT R:RETURN
+\end{lstlisting}
+Les plans superposés (\texttt{sup1}\ldots) utilisent le même programme,
+sans bit CC. Les plans à CC~=~1 comptent dans la limite de 8~sprites par
+ligne.
+
+Ces programmes sont \textbf{validés par émulateur} :
+\lstinline{sprite-verify msx-basic-composite} lance la disquette exportée
+(objets de 3 et 2~plans sur MSX1 ; OU à 4 et 3~plans et superposition à
+3~plans sur MSX2) dans msxec (ROM MSX BASIC de 1983, 1985 et 1988) et dans
+openMSX~19.1 (turbo~R Panasonic FS-A1GT), et compare l'écran aux images
+composées : 0~pixel différent dans les sept cas, dont deux programmes de
+sprites d'un plan (forme simple). Le TI-99/4A partage le mode composé du
+MSX1 mais n'a pas d'export BASIC.
+
 \subsection{Options de \id{msx-basic-sprites}}
 \label{sec:basic-msx-options}
 
@@ -3259,6 +3320,79 @@ l'ordinateur et refaire le \fichier{.prg} par petcat
     taille que l'exporteur a contrôlée, à 1024~octets près pour les
     variables : un programme beaucoup plus long atteindrait les blocs.
 \end{itemize}
+
+\subsection{Sprites composés (mode \id{hw-composite})}
+\label{sec:basic-c64-compose}
+
+Dans le mode composé (section~\ref{sec:c64-compose}), chaque
+\textbf{couche} d'un sprite devient \textbf{un sprite matériel}. Dès qu'un
+sprite a plusieurs couches (ou que les sprites d'une couche mêlent
+multicolore et haute résolution), le programme prend une forme
+\enquote{composée} ; sinon il est identique, octet pour octet, à celui des
+modes simples. Pour le sprite \texttt{hires1,mc,hires2} du tutoriel
+(couleurs par défaut, sortie réelle sans les \texttt{DATA}) :
+\begin{lstlisting}
+$ sprite-cli layers balle.rsprite --sprite 0:0 --set hires1,mc,hires2 balle3.rsprite
+$ sprite-cli export balle3.rsprite --format c64-basic-sprites --out out3
+\end{lstlisting}
+\begin{lstlisting}
+20 rem afficher : h=sprite mat. 0-7, b=bloc, c=couleur, x, y : gosub 160
+30 rem   u=1 : couche multicolore, u=0 : haute resolution ($d01c)
+40 rem composer : h=1er sprite mat., s=sprite, f=frame, x, y : gosub 190
+50 rem sprite 0 sprite1 : blocs 252 a 254, 3 couche(s)
+60 rem   couleurs 0,1m,1 (m = multicolore)
+70 poke 52,63:poke 56,63:clr:v=53248:dim q(0),n(0),p(0),k(2),w(2)
+80 q(0)=252:n(0)=3:p(0)=0:k(0)=0:w(0)=0:k(1)=1:w(1)=1:k(2)=1:w(2)=0
+90 a=16128:z=260:gosub 210
+100 poke v+27,0:poke v+28,0:poke v+37,11:poke v+38,12:poke v+23,0:poke v+29,0
+…
+120 for f=0 to 0:h=0:s=0:x=172:y=139:gosub 190:t=ti
+…
+160 poke 2040+h,b:poke v+39+h,c:poke v+2*h,x and 255:poke v+1+2*h,y
+170 m=int(2^h+.5):poke v+16,(peek(v+16)and(255-m))or(-(x>255)*m)
+180 poke v+28,(peek(v+28)and(255-m))or(u*m):poke v+21,peek(v+21)or m:return
+190 for r=0 to n(s)-1:b=q(s)+f*n(s)+r:i=p(s)+r:c=k(i):u=w(i)
+200 gosub 160:h=h+1:next r:h=h-n(s):return
+\end{lstlisting}
+\begin{itemize}
+  \item Les blocs d'un sprite sont rangés frame après frame, couche de
+    devant d'abord : la couche $r$ de la frame $f$ est au bloc
+    \texttt{q(s)+f*n(s)+r}. Le REM \enquote{couleurs} donne la couleur
+    propre de chaque couche (\texttt{\$D027+n}), suivie de \texttt{m} pour
+    la couche multicolore.
+  \item Le sous-programme \enquote{composer} (ligne~190) place les couches
+    sur les sprites matériels \texttt{h} à \texttt{h+n(s)-1}, aux mêmes
+    \texttt{x} et \texttt{y} ; la couche de devant est sur le plus petit
+    numéro, que le VIC-II affiche devant les autres. Il appelle le
+    sous-programme d'affichage, qui règle aussi le bit de la couche dans
+    \texttt{\$D01C} (\texttt{u}).
+  \item La ligne~100 règle les registres communs à toutes les couches :
+    \texttt{\$D01B} (\texttt{v+27}, sprites devant le décor), les couleurs
+    partagées \texttt{\$D025}/\texttt{\$D026} (identiques pour toutes les
+    couches multicolores du projet, sinon l'export est refusé) et
+    l'agrandissement (\texttt{v+23}, \texttt{v+29} : tous les sprites ou
+    aucun, option \texttt{agrandi}).
+  \item Choisissez \texttt{h} pour que \texttt{h+n(s)} ne dépasse pas~8.
+\end{itemize}
+Avec \id{c64-basic} (famille A), les \texttt{POKE} sont les mêmes qu'en
+forme simple, mais 49155 désigne le \textbf{premier} sprite matériel ; la
+routine (\texttt{c64c}, 185~octets en \texttt{\$C000}) traite toutes les
+couches et ne modifie rien si \texttt{h} plus le nombre de couches dépasse~8
+ou si la frame ou le sprite n'existent pas :
+\begin{lstlisting}
+20 rem poke 49155,h:poke 49156,s:poke 49157,x and 255:poke 49158,-(x>255)
+30 rem poke 49159,y:poke 49160,f:sys 49152 (h=1er sprite mat., f=frame)
+…
+100 poke 49155,0:poke 49156,0:poke 49157,172:poke 49158,0:poke 49159,139
+110 for f=0 to 0:poke 49160,f:sys 49152:t=ti
+\end{lstlisting}
+Ces programmes sont \textbf{validés par émulateur} :
+\lstinline{sprite-verify c64-basic-composite} exécute dans VICE~3.7.1
+quatre programmes exportés (trois couches en frames 0 et~1, au-delà de
+$x = 255$ ; famille~A agrandie avec trois appels hors limites ; sprites
+d'une couche mêlant multicolore et haute résolution ; sprites
+multicolores d'une couche, forme simple) et compare l'écran à l'image
+composée : 0~pixel différent.
 
 \subsection{Options de \id{c64-basic-sprites} et \id{c64-basic}}
 \label{sec:basic-c64-options}

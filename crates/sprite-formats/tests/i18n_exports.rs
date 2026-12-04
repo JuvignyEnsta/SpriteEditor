@@ -48,6 +48,44 @@ fn project(machine: &str, mode: &str) -> Project {
     p
 }
 
+/// Projet d'un sprite composé de **plusieurs** couches (tranche 6 : forme
+/// « composée » des programmes BASIC), pour les modes composés du C64, du
+/// TMS9918A et du V9938 ; `None` pour les autres modes.
+fn layered_project(machine: &str, mode: &str) -> Option<Project> {
+    use sprite_core::{LayerKind, LayerStack, Point};
+    let (_, m) = find_mode(machine, mode).unwrap();
+    let rule = m.composition?;
+    let (stack, pixels): (LayerStack, &[(i32, u32)]) = match rule {
+        sprite_hardware::model::CompositionRule::C64MulticolorHires { .. } => (
+            LayerStack::new([
+                LayerKind::C64Hires { slot: 1 },
+                LayerKind::C64Multicolor,
+                LayerKind::C64Hires { slot: 2 },
+            ]),
+            &[(0, 4), (2, 1), (3, 1), (4, 5), (6, 2), (7, 2)],
+        ),
+        sprite_hardware::model::CompositionRule::PriorityOverlay { .. } => (
+            LayerStack::new((1..=3).map(|slot| LayerKind::TmsPlane { slot })),
+            &[(0, 1), (1, 2), (2, 3)],
+        ),
+        sprite_hardware::model::CompositionRule::V9938Planes { .. } => (
+            sprite_hardware::compose::v9938_or_stack(),
+            &[(0, 3), (1, 12), (2, 15)],
+        ),
+        sprite_hardware::model::CompositionRule::NextRelative { .. } => return None,
+    };
+    let mut p = project(machine, mode);
+    p.name = "Layers".into();
+    let s = &mut p.sheets[0].sprites[0];
+    s.layers = Some(stack);
+    for f in &mut s.animations[0].frames {
+        for &(x, v) in pixels {
+            f.pixels.set(Point::new(x, 0), v);
+        }
+    }
+    Some(p)
+}
+
 /// Nature d'un fichier produit.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Kind {
@@ -237,6 +275,9 @@ fn exports_in_every_language() {
     for machine in sprite_hardware::machines() {
         for mode in machine.modes.iter().filter(|m| m.support.is_editable()) {
             cases.push((machine.id, mode.id, project(machine.id, mode.id)));
+            if let Some(p) = layered_project(machine.id, mode.id) {
+                cases.push((machine.id, mode.id, p));
+            }
         }
     }
     let mut french: HashMap<(String, String), Vec<u8>> = HashMap::new();
@@ -255,7 +296,10 @@ fn exports_in_every_language() {
                     }
                 };
                 for f in files {
-                    let key = (format!("{machine}/{mode}/{}", e.id()), f.name.clone());
+                    let key = (
+                        format!("{machine}/{mode}/{}/{}", p.name, e.id()),
+                        f.name.clone(),
+                    );
                     let what = format!("{lang:?} {} {}", key.0, f.name);
                     let k = kind(&f.name, e.is_basic_program());
                     if lang == Lang::Fr {

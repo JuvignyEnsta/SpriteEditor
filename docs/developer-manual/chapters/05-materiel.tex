@@ -5043,8 +5043,8 @@ et l'égalité des X, Y, agrandissements et \code{\$D01B}. Vecteur de référenc
 n'a pas changé, pour garder identiques les manifestes des modes existants.
 \code{sprite-verify c64-composite} (section~\ref{sec:verif-c64-composite}) charge les
 trois blocs dans VICE et compare la capture à l'image composée, à X = 160 et
-161. Les exports BASIC n'acceptent que les sprites d'une couche
-(\code{composite\_single\_layer}).
+161. Les exports BASIC placent une couche par sprite matériel (forme
+composée, section~\ref{sec:basic-compose}, ADR-059).
 
 \subsection{TMS9918A : plans monochromes superposés (ADR-056)}
 \label{sec:compose-tms}
@@ -5132,8 +5132,8 @@ avec la couleur de chaque plan (octet~3), la table d'attributs à écrire
 au-delà de 4 plans et au-delà de 2048~octets de motifs. Statut :
 \code{EmulatorVerified} sur MSX1, \code{TestedByVectors} sur TI-99/4A.
 \code{msx1-rom} place les objets par \code{composite\_rom\_layout} (rangées
-de 4 plans au plus). \code{msx-basic-sprites} n'accepte que les sprites
-d'un plan (\code{composite\_single\_layer}, statut \code{TestedByVectors}).
+de 4 plans au plus). \code{msx-basic-sprites} place un plan du VDP par
+couche (section~\ref{sec:basic-compose}, statut \code{EmulatorVerified}).
 Vecteur : \code{export::tests::msx1\_composite\_patterns\_reference\_vector}.
 
 \paragraph{Vérification.} \code{sprite-verify msx1-composite}
@@ -5276,7 +5276,8 @@ plans combinés (\code{msx2\_placement\_planes}), et le manifeste des plans
 (placement numéroté à partir de 1, motif, position, CC). \code{msx2-rom}
 (\code{msx2\_composite\_rom}) place les plans d'un objet à la même position
 par \code{composite\_rom\_layout} (8 plans par rangée) et copie leur table de
-couleurs. \code{msx-basic-sprites} n'accepte que les sprites d'un plan.
+couleurs. \code{msx-basic-sprites} écrit les couleurs de chaque plan, bit CC
+compris, par \code{COLOR SPRITE\$} (section~\ref{sec:basic-compose}).
 Statuts : \code{EmulatorVerified}, sauf \code{status\_for("msx-turbo-r",
 "hw-composite")} = \code{TestedByVectors} (non émulé). Exemple hexadécimal
 validé (\code{export::tests::msx2\_composite\_sprites\_reference\_vector} et
@@ -5452,9 +5453,9 @@ l'ancre en (0,~0) + position de sa tuile, puis les relatifs) et
 (\code{next\_composite\_nex}) place les frames de gauche à droite
 (\code{next\_example\_layout} : à partir de (40,~40), 51~sprites au plus) et
 réutilise le générateur \code{.nex} par \code{asm::next\_example\_nex\_attrs}.
-L'export BASIC n'existe pas sur le Next : \code{composite\_single\_layer}
-refuse un sprite de plusieurs tuiles avec un message qui renvoie à
-\code{next-sprites}, et une tuile seule comme sans objet. Statut :
+L'export BASIC n'existe pas sur le Next : aucun exporteur BASIC ne déclare
+ses modes (limite maintenue par l'ADR-059) ; \code{composite\_single\_layer}
+refuse une tuile par sécurité. Statut :
 \code{EmulatorVerified}. Exemple hexadécimal validé
 (\code{export::tests::manual\_figure\_vector\_next}, figure
 \fichier{figures/next-relatifs.tex} du manuel utilisateur et sortie réelle
