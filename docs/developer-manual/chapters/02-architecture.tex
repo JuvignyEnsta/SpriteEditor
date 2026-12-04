@@ -3,10 +3,13 @@
 
 \section{Workspace Cargo}
 
-Le dépôt est un workspace Cargo \cite{cargo-book} de sept crates déclarés dans
+Le dépôt est un workspace Cargo \cite{cargo-book} de neuf crates déclarés dans
 \fichier{Cargo.toml} (\code{members}) : quatre bibliothèques, deux binaires
-destinés aux utilisateurs et, depuis le jalon~2, l'outil de vérification
-\crate{sprite-verify} (\code{publish = false}). Les dépendances sont orientées
+destinés aux utilisateurs, depuis le jalon~2 l'outil de vérification
+\crate{sprite-verify} (\code{publish = false}) et, depuis le 4~décembre
+2026, les deux crates de traduction \crate{sprite-i18n} et
+\crate{sprite-i18n-macros} (section~\ref{sec:i18n}), dont dépendent tous
+les autres. Les dépendances sont orientées
 \emph{vers le noyau} : un crate ne dépend jamais d'un crate situé
 \enquote{au-dessus} de lui dans la figure~\ref{fig:architecture}. Cette
 orientation, imposée par \fichier{CLAUDE.md} §3, garantit qu'un validateur ou un
@@ -18,13 +21,16 @@ encodeur fonctionne sans interface graphique.
   \caption[Dépendances entre crates]{Dépendances entre crates du workspace,
     relevées dans les fichiers \fichier{crates/*/Cargo.toml}. \crate{sprite-cli}
     ne dépend pas de \crate{sprite-render} ; \crate{sprite-app} et
-    \crate{sprite-verify} dépendent des quatre bibliothèques.}
+    \crate{sprite-verify} dépendent des quatre bibliothèques. Tous les crates
+    dépendent de \crate{sprite-i18n} (une seule flèche dessinée).}
   \label{fig:architecture}
 \end{figure}
 
 \begin{table}[htbp]
   \centering
-  \caption{Dépendances internes déclarées (colonne : dépend de).}
+  \caption{Dépendances internes déclarées (colonne : dépend de). Tous les
+    crates dépendent en plus de \crate{sprite-i18n}, qui dépend de
+    \crate{sprite-i18n-macros}.}
   \label{tab:crate-deps}
   \begin{tabular}{@{}lcccc@{}}
     \toprule
@@ -43,10 +49,14 @@ encodeur fonctionne sans interface graphique.
 
 L'arborescence réelle diffère légèrement de la proposition de
 \fichier{CLAUDE.md} §3 : le répertoire racine \fichier{tests/} existe mais est
-vide ; le seul test d'intégration est
-\fichier{crates/sprite-formats/tests/workflow.rs}. Les décisions
+vide ; les tests d'intégration sont dans les crates :
+\fichier{crates/sprite-formats/tests/workflow.rs} (parcours complet),
+\fichier{crates/sprite-formats/tests/i18n\_exports.rs},
+\fichier{crates/sprite-hardware/tests/i18n.rs} et
+\fichier{crates/sprite-cli/tests/lang.rs} (traduction,
+section~\ref{sec:i18n-tests}). Les décisions
 d'architecture sont consignées dans
-\fichier{docs/developer/architecture-decisions.md} (ADR-001 à ADR-050) et la
+\fichier{docs/developer/architecture-decisions.md} (ADR-001 à ADR-052) et la
 traçabilité des exigences dans \fichier{docs/requirements/traceability.md}.
 Le répertoire \fichier{examples/} contient trois projets d'exemple
 (\fichier{c64-multicolore.rsprite}, \fichier{msx1-scene.rsprite},
@@ -168,6 +178,67 @@ Trois niveaux strictement séparés (\fichier{crates/sprite-formats/src/lib.rs})
 S'y ajoutent \code{matrix} (génération de la matrice de support en Markdown et
 LaTeX) et \code{error} (\code{FormatError}).
 
+\subsection{\crate{sprite-i18n} et \crate{sprite-i18n-macros} : traduction}
+\label{sec:i18n}
+
+Ces deux crates rendent tout le logiciel traduisible (ADR-052) : interface,
+diagnostics, profils de machines, exporteurs, commentaires des fichiers
+exportés et ligne de commande. Les manuels restent en français.
+
+\begin{description}
+  \item[Langue source] Le français reste la langue du code. Chaque texte
+    français sert de clé (\code{msgid}) dans les catalogues PO
+    \fichier{i18n/<en|de|es>/<domaine>.po}, un domaine par groupe de crates
+    (\code{app}, \code{core} pour \crate{sprite-core} et
+    \crate{sprite-render}, \code{hardware}, \code{formats}, \code{cli}). Les
+    catalogues sont inclus dans le binaire (\code{include\_str!}) : rien à
+    installer à côté.
+  \item[Langue courante] \code{Lang} (\code{Fr}, \code{En}, \code{De},
+    \code{Es} ; \code{Lang::DEFAULT} = \code{En}), globale
+    (\code{AtomicU8}) : \code{set\_lang}, \code{lang}. Tant que
+    \code{set\_lang} n'est pas appelée, la langue est le \textbf{français} :
+    les bibliothèques, leurs tests et \crate{sprite-verify} produisent le
+    texte source, celui qui a été vérifié dans les émulateurs. L'application
+    et \crate{sprite-cli} fixent la langue au démarrage.
+  \item[\code{tr!}] Macro procédurale de \crate{sprite-i18n-macros}, qui
+    remplace \code{format!}. Elle lit les catalogues \emph{à la compilation}
+    et produit un \code{match} sur la langue courante dont chaque bras est un
+    \code{format!} du texte traduit. Une traduction dont les champs
+    \code{\{\ldots\}} diffèrent de l'original est une \textbf{erreur de
+    compilation}. La comparaison porte sur l'ensemble des champs : deux
+    \code{\{\}} positionnels inversés dans une traduction ne seraient pas
+    détectés et échangeraient leurs valeurs ; on garde donc leur ordre, ou
+    on nomme les champs. Un texte sans traduction reste en français.
+  \item[\code{t} et \code{ts!}] \code{t(texte)} traduit à l'exécution un
+    texte sans champ ; \code{t\_in(langue, texte)} fait de même pour une
+    langue donnée (tests). \code{ts!("…")} rend le littéral inchangé mais le
+    marque pour l'extraction : il sert dans les tables constantes (noms de
+    modes, notes, commentaires assembleur), traduites à l'affichage par
+    \code{t}.
+  \item[Configuration] \code{sprite\_i18n::config::Config} lit et écrit
+    \fichier{config.toml} (clé \code{language}) dans
+    \fichier{\$XDG\_CONFIG\_HOME/sprite-editor/} ou
+    \fichier{\textasciitilde/.config/sprite-editor/}, et dans
+    \fichier{\%APPDATA\%\textbackslash SpriteEditor\textbackslash} sous
+    Windows. L'application la lit au lancement et l'écrit depuis
+    \enquote{Fichier > Préférences} ; \crate{sprite-cli} la lit seulement, après
+    \code{-{}-lang} et \code{SPRITE\_EDITOR\_LANG}.
+  \item[Outil d'extraction] \lstinline{cargo run -p sprite-i18n --bin i18n-extract}
+    relève les littéraux de \code{tr!}, \code{ts!} et \code{t} dans les
+    sources de chaque domaine et ajoute les \code{msgid} manquants (avec un
+    \code{msgstr} vide) ; \code{-{}-check} compte les textes non traduits et
+    les entrées inutilisées et sort avec le code~1 s'il en reste ;
+    \code{-{}-domain} limite le travail à un domaine. Un texte employé dans
+    plusieurs domaines n'est rangé qu'une fois.
+\end{description}
+
+Les exports suivent la langue courante pour leurs commentaires seulement :
+la fonction \code{basic\_ascii} de \fichier{basic/mod.rs} garde les
+programmes rétro en ASCII, et \code{asm::localize\_comments} traduit les
+commentaires assembleur à partir de la table \fichier{asm\_comments.rs}
+sans toucher au code ni à l'alignement. La procédure pour ajouter un texte
+ou une langue est à la section~\ref{sec:contrib-i18n}.
+
 \subsection{\crate{sprite-cli} : outils non interactifs}
 
 Binaire \code{sprite-cli} (\fichier{crates/sprite-cli/src/main.rs}, \crate{clap})
@@ -176,7 +247,10 @@ exposant les sous-commandes \code{profiles}, \code{exporters}, \code{new},
 et \code{matrix} (section~\ref{sec:cli}) ; depuis le 28~novembre 2026,
 \code{export} accepte des options d'exporteur (\code{-{}-opt clé=valeur},
 répétable) et \code{exporters -{}-options} les liste
-(section~\ref{sec:export-options}).
+(section~\ref{sec:export-options}). Depuis le 4~décembre 2026, l'option
+globale \code{-{}-lang} choisit la langue des messages et de l'aide ; une
+pré-analyse des arguments la lit avant la construction de la commande
+\crate{clap}, pour que \code{-{}-help} soit lui-même traduit.
 
 \subsection{\crate{sprite-app} : application de bureau}
 
@@ -198,7 +272,7 @@ bibliothèques.
     \code{canvas} & canevas zoomé, cache de texture, interactions des outils (\code{press}, \code{drag}, \code{release}, \code{commit\_points}) \\
     \code{tools} & \code{Tool} (16 outils), \code{ToolSettings} \\
     \code{panels} & barres, arbre du projet, propriétés, couleurs, diagnostics, timeline, vignettes \\
-    \code{dialogs} & \code{Dialog} : nouveau projet, conversion, export, import, réparation, redimensionnement, décalage, rotation, palette, informations \\
+    \code{dialogs} & \code{Dialog} : nouveau projet, conversion, export, import, réparation, redimensionnement, décalage, rotation, palette, informations, préférences (langue) \\
     \code{icons} & planche \fichier{assets/icons.png} (cases 32×32) et pictogrammes vectoriels \\
     \code{scene\_view} & \code{SceneState} : fenêtre « Scènes et sprites composites » (jalon~2, section~\ref{sec:scene-window}) \\
     \bottomrule

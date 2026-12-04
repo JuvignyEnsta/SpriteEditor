@@ -66,8 +66,12 @@ Ces règles reprennent \fichier{CLAUDE.md} §4 et les références
   \item erreurs structurées distinguant problème utilisateur, corruption de
     fichier, profil invalide, export non supporté et erreur interne
     (\code{CoreError}, \code{FormatError}, \code{ConvertError}) ;
-  \item messages d'interface en français qui nomment sprite, frame, bloc ou
-    ligne et proposent une piste (\code{Diagnostic::suggestion}) ;
+  \item messages d'interface rédigés en français (langue source), passés
+    par \code{tr!} ou \code{t} (section~\ref{sec:contrib-i18n}), qui
+    nomment sprite, frame, bloc ou ligne et proposent une piste
+    (\code{Diagnostic::suggestion}) ; les types d'erreur implémentent
+    \code{Display} à la main avec \code{tr!} (\crate{thiserror} n'est plus
+    employé, son attribut \code{\#[error]} n'accepte qu'un littéral) ;
   \item \textbf{aucune erreur avalée} (\code{let \_ = \dots}) sans commentaire
     justifiant la décision (exemple conforme :
     \code{save\_project}, nettoyage \enquote{best effort} commenté) ;
@@ -340,6 +344,59 @@ sprites logiciels : un sprite matériel ne touche pas l'écran.
     modèle attendu ne contient que les affichages laissés. Exiger
     0~écart, puis consigner le résultat dans \fichier{verification.md}
     (paragraphe \enquote{Sauvegarde du fond}) et la proposition (§~9).
+\end{enumerate}
+
+\section{Procédure : ajouter ou traduire un texte, ajouter une langue}
+\label{sec:contrib-i18n}
+
+Mécanisme : section~\ref{sec:i18n} et ADR-052.
+
+\paragraph{Ajouter un texte visible.}
+\begin{enumerate}[label=\textbf{Étape \arabic*.}, leftmargin=*, align=left]
+  \item \textbf{Écrire le texte en français} dans le code :
+    \code{tr!("… \{nom\} …")} à la place de \code{format!},
+    \code{t("…")} pour un texte sans champ, \code{ts!("…")} dans une table
+    constante (puis \code{t(champ)} à l'affichage). Préférer des champs
+    nommés ; si des \code{\{\}} positionnels sont inévitables, les
+    traductions doivent garder leur ordre.
+  \item \textbf{Ne pas traduire} les identifiants (machines, modes,
+    exporteurs, options, codes de diagnostic), les clés JSON, les noms de
+    fichiers, les mots-clés BASIC et assembleur, les étiquettes, ni un
+    repère lu par \crate{sprite-verify} ou par un autre programme (en-têtes
+    du TXT de \code{png-atlas}, \texttt{-> POSITION} du RP6502).
+  \item \textbf{Compléter les catalogues} :
+    \lstinline{cargo run -p sprite-i18n --bin i18n-extract} ajoute le
+    \code{msgid} dans \fichier{i18n/<en|de|es>/<domaine>.po} ; remplir les
+    trois \code{msgstr}. Pour un commentaire de programme rétro, écrire
+    une traduction ASCII dans la casse de la machine et vérifier la
+    longueur de ligne.
+  \item \textbf{Vérifier} : \lstinline{cargo build} (champs contrôlés par
+    \code{tr!}), \lstinline{i18n-extract --check} (aucun texte non traduit
+    ni entrée inutilisée), \lstinline{cargo test --workspace}
+    (\fichier{tests/i18n\_exports.rs} pour un export,
+    \fichier{tests/i18n.rs} pour un profil).
+\end{enumerate}
+
+\paragraph{Changer un texte français.} Le texte est la clé : le modifier
+crée un nouveau \code{msgid}. Relancer l'extraction, reporter les
+traductions sur la nouvelle entrée et supprimer l'ancienne
+(\code{-{}-check} la signale comme inutilisée). La sortie française d'un
+export vérifié en émulateur ne doit changer que si la vérification est
+refaite.
+
+\paragraph{Ajouter une langue.}
+\begin{enumerate}[label=\textbf{Étape \arabic*.}, leftmargin=*, align=left]
+  \item Ajouter la variante à \code{Lang} (\code{code}, \code{native\_name},
+    \code{from\_code}, \code{ALL}) dans \fichier{crates/sprite-i18n/src/lib.rs},
+    et le code à \code{TARGETS} dans \fichier{po.rs}.
+  \item Créer \fichier{i18n/<code>/} avec les cinq domaines, puis lancer
+    l'extraction et traduire.
+  \item Étendre la macro \code{tr!} de \crate{sprite-i18n-macros} (un bras
+    du \code{match} par langue) et la boucle des tests
+    \fichier{i18n\_exports.rs} ; contrôler la translittération ASCII des
+    nouvelles lettres dans \code{basic\_ascii}.
+  \item Documenter la langue dans le manuel utilisateur
+    (section \enquote{Configuration}) et dans l'ADR-052.
 \end{enumerate}
 
 \section{Limitations connues}
@@ -737,8 +794,11 @@ sprites logiciels : un sprite matériel ne touche pas l'écran.
     texte seulement, délai de l'exemple calculé sur la vitesse d'une
     boucle vide (sections~\ref{sec:basic-ep-memory},
     \ref{sec:basic-ep-stub} et~\ref{sec:basic-ep-verif}) ;
-  \item interface uniquement en français, chaînes écrites en dur dans le code
-    (pas de mécanisme d'internationalisation) ;
+  \item traductions anglaise, allemande et espagnole sans relecture par un
+    locuteur natif ; mise en page avec les textes plus longs non vérifiée
+    sur toutes les fenêtres ; exports traduits vérifiés par tests
+    statiques seulement, pas en émulateur ; messages internes de
+    \crate{clap} en anglais (ADR-052) ;
   \item pas d'intégration continue (section~\ref{sec:ci}).
 \end{itemize}
 
@@ -1764,8 +1824,9 @@ code :
     CPC Plus (sprites de l'ASIC) ;
     saisie des options dans la boîte d'export de l'application ;
     découpage aux bords de l'écran.
-  \item[Interface] traduction de l'interface (extraction des chaînes
-    françaises).
+  \item[Interface] relecture des traductions par des locuteurs natifs ;
+    vérification à l'écran des fenêtres en allemand et en espagnol
+    (libellés plus longs) ; exécution en émulateur d'exports traduits.
 \end{description}
 
 Restent en outre, d'après ce manuel : la correction des écarts de la

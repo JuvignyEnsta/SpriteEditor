@@ -61,6 +61,7 @@ Les niveaux de vérification :
 - **Import PNG** avec quantification (projection sur la palette, ou nouvelle palette par *median cut*) et découpe en cellules.
 - **Format de projet** `.rsprite` : JSON versionné, sauvegarde atomique, refus explicite des versions futures.
 - **CLI** `sprite-cli` : profils, validation, conversion, import et export, sans interface graphique.
+- **Langues** : anglais (par défaut), français, allemand et espagnol, au choix dans Fichier > Préférences (enregistré dans `~/.config/sprite-editor/config.toml`, ou `%APPDATA%\SpriteEditor\config.toml` sous Windows) ; la langue s'applique à l'interface, aux diagnostics et aux commentaires des fichiers exportés (BASIC en ASCII, limites de ligne respectées).
 
 ## Installation
 
@@ -127,8 +128,10 @@ sprite-cli export ep.rsprite --format ep-basic --out build/          # IS-BASIC 
 sprite-cli export pico.rsprite --format rp6502-basic --out build/    # Microsoft BASIC du Picocomputer : GOSUB position/image
 sprite-cli convert heros.rsprite --machine cpc --mode sw-mode0 --repair heros-cpc.rsprite
 sprite-cli import-png perso.png --machine c64 --mode hw-multicolor --rebuild-palette perso.rsprite
-sprite-cli matrix --format markdown --output docs/hardware/support-matrix.md
+sprite-cli --lang fr matrix --format markdown --output docs/hardware/support-matrix.md
 ```
+
+Langue des messages, de l'aide et des commentaires exportés : `--lang en|fr|de|es`, sinon la variable `SPRITE_EDITOR_LANG`, sinon la langue choisie dans l'éditeur, sinon l'anglais.
 
 ### Vérification en émulateur
 
@@ -207,7 +210,7 @@ Les icônes de la barre d'outils proviennent de `imgs/icons.png`.
 - Non gérés : décalage EC des sprites MSX2, pose automatique du bit CC dans l'export d'une scène (le manifeste indique les plans), réutilisation verticale des canaux Amiga ; dans une scène, règles propres au sprite (Hold-And-Modify, groupes SCREEN 10/11, groupes HGR de l'Apple //e) non vérifiées sur l'image composée.
 - Routines assembleur Z80 (Spectrum, CPC et CPC Plus, SAM Coupé, MSX2, MSX2+, Enterprise), 68000 (Atari ST, Falcon, Amiga), 68008 (Sinclair QL), 6809 (Thomson), 6502 (Oric, Apple //e), 65816 (Apple IIGS), 8080 (DAI), x86 (PC VGA) et ARM2 (Archimedes), cartouches ou programmes d'exemple (CPC Plus, MSX1, MSX2, MSX2+, Next, Thomson, Oric, Atari, Amiga, PC VGA, Archimedes, SAM Coupé).
 - Vérification en émulateur : tous les exports natifs rétro sauf `zx-scr`, le TI-99/4A (non émulé), et le TO7 8 couleurs ; aucun export n'est validé sur matériel réel. La règle OU du MSX2 suit openMSX (msxec diverge, voir `verification.md`).
-- Interface en français uniquement ; l'extraction des chaînes pour la traduction n'est pas encore faite.
+- Traductions anglaise, allemande et espagnole non relues par des locuteurs natifs ; mise en page des textes longs non vérifiée sur toutes les fenêtres ; exports traduits vérifiés par tests seulement (pas en émulateur) ; manuels en français.
 - Les boîtes de dialogue de fichiers passent par le portail XDG (`rfd`). Sans portail : passez le projet en argument de la ligne de commande pour l'ouvrir, et saisissez les chemins dans les champs texte des dialogues d'import et d'export. « Enregistrer sous » nécessite le portail.
 
 ## Feuille de route
@@ -215,7 +218,7 @@ Les icônes de la barre d'outils proviennent de `imgs/icons.png`.
 1. **Jalon 2 (fait)** : CPC Plus, MSX2, Amiga OCS, TI-99/4A ; scènes et validation par ligne de balayage ; générateurs Rust/C/Python ; routine Z80 Spectrum ; vérification Fuse et VICE.
 2. **Jalon 3 (fait)** : vérification en émulateur de CPC et CPC Plus (cpcec), MSX1/MSX2 (msxec et openMSX), SAM Coupé (SimCoupe) et Amiga (FS-UAE) ; routines Z80 CPC et SAM, cartouches d'exemple ; combinaison OU MSX2 ; sprites attachés Amiga ; SAM Coupé MODE 4.
 3. **Jalon 4 (fait)** : Atari ST/STE (Hatari), Spectrum Next (CSpect), Thomson MO5/TO7/TO7-70/TO8 (dcmoto), Amiga AGA (FS-UAE A1200), Oric-1/Atmos (Oricutron) ; routines 68000, 6809, 6502 ; tous les émulateurs dans un affichage Xephyr isolé.
-4. **Jalon 5 (en cours)** : MCGA/VGA (fait, DOSBox), TO9 en mode attributs (fait, dcmoto), Atari Falcon (fait, Hatari), Archimedes (fait, MAME), MSX2+ SCREEN 12 (fait, openMSX), turbo R (fait, modes du MSX2+ ; vérifié dans openMSX sur FS-A1GT), Enterprise mode PIXEL (fait, MAME), DAI modes graphiques (fait, MAME) ; SAM MODE 1–3 (fait, SimCoupe) ; modes bitmap du TO9 ; bitplans Amiga OCS/AGA et exemple 68000 exporté (fait, FS-UAE) ; modes logiciels CPC Plus (fait, cpcec) ; modes logiciels MSX2 SCREEN 5–8 (fait, openMSX) ; traduction de l'interface.
+4. **Jalon 5 (en cours)** : MCGA/VGA (fait, DOSBox), TO9 en mode attributs (fait, dcmoto), Atari Falcon (fait, Hatari), Archimedes (fait, MAME), MSX2+ SCREEN 12 (fait, openMSX), turbo R (fait, modes du MSX2+ ; vérifié dans openMSX sur FS-A1GT), Enterprise mode PIXEL (fait, MAME), DAI modes graphiques (fait, MAME) ; SAM MODE 1–3 (fait, SimCoupe) ; modes bitmap du TO9 ; bitplans Amiga OCS/AGA et exemple 68000 exporté (fait, FS-UAE) ; modes logiciels CPC Plus (fait, cpcec) ; modes logiciels MSX2 SCREEN 5–8 (fait, openMSX) ; traduction en anglais (par défaut), allemand et espagnol (fait : interface, diagnostics, exports, CLI).
 
 ## Licence
 

@@ -68,6 +68,14 @@ Ces raccourcis sont rappelés par \menu{Aide}{Raccourcis clavier} ;
 \label{sec:depannage}
 
 \begin{description}
+  \item[L'interface est en anglais]
+    C'est la langue par défaut. Choisissez la langue dans
+    \menu{File}{Preferences…} (\menu{Fichier}{Préférences…}) ; le choix est
+    enregistré dans \fichier{config.toml} (section~\ref{sec:configuration}).
+    Si ce fichier ne peut pas être écrit (dossier protégé), la langue change
+    pour la session et la barre d'état l'indique. Pour la ligne de
+    commande : \lstinline{--lang fr} ou \lstinline{SPRITE_EDITOR_LANG=fr}
+    (section~\ref{sec:cli-langue}).
   \item[\enquote{Export refusé : N erreur(s) de conformité\ldots}]
     Un export natif exige un projet sans erreur. Ouvrez \ui{Diagnostics},
     cliquez sur chaque erreur pour la localiser, corrigez à la main ou avec
@@ -1490,9 +1498,15 @@ Ces raccourcis sont rappelés par \menu{Aide}{Raccourcis clavier} ;
     sont un peu plus hauts que larges sur un écran 4:3). Le mode 13 de
     l'Archimedes n'accepte que la palette par défaut, et le pointeur de
     souris (seul sprite matériel du VIDC1) n'est pas proposé.
-  \item \textbf{Interface en français uniquement} (y compris les messages de
-    la ligne de commande, hormis l'aide générée par la bibliothèque de
-    l'analyseur d'arguments).
+  \item \textbf{Traductions} : anglais (par défaut), français, allemand et
+    espagnol (section~\ref{sec:configuration}). Les traductions n'ont pas
+    été relues par des locuteurs natifs ; la mise en page avec les textes
+    plus longs n'a pas été vérifiée sur toutes les fenêtres (la barre
+    d'outils, de largeur fixe, peut tronquer un libellé). Les exports
+    traduits ne sont vérifiés que par des tests automatiques
+    (section~\ref{sec:export-langue}). Les manuels restent en français.
+    Quelques messages internes de l'analyseur d'arguments de
+    \id{sprite-cli} restent en anglais (section~\ref{sec:cli-langue}).
   \item Les \textbf{durées par frame} et les \textbf{événements} de frame
     existent dans le format de projet et dans les métadonnées d'export, mais ne
     sont pas modifiables dans l'interface : la cadence se règle par animation

@@ -1,5 +1,6 @@
 % Dépendances entre crates du workspace (source : crates/*/Cargo.toml).
 % Une flèche A -> B signifie « A dépend de B ».
+% sprite-i18n est une dépendance de tous les autres crates (une seule flèche dessinée).
 \begin{tikzpicture}[
     crate/.style={draw, rounded corners=3pt, thick, fill=classhead, minimum width=3.4cm,
       minimum height=1.1cm, align=center, font=\small},
@@ -16,6 +17,8 @@
   \node[appcrate, above left=1.4cm and 0.4cm of formats] (cli) {\texttt{sprite-cli}\\[-1pt]{\scriptsize binaire \texttt{sprite-cli}}};
   \node[appcrate, above right=1.4cm and 0.4cm of formats] (app) {\texttt{sprite-app}\\[-1pt]{\scriptsize binaire \texttt{sprite-editor}}};
   \node[toolcrate, above=1.4cm of formats] (verify) {\texttt{sprite-verify}\\[-1pt]{\scriptsize outil, émulateurs}};
+  \node[crate, below=of core] (i18n) {\texttt{sprite-i18n}\\[-1pt]{\scriptsize langue, catalogues, \texttt{t}, \texttt{ts!}}};
+  \node[crate, right=1.6cm of i18n] (macros) {\texttt{sprite-i18n-macros}\\[-1pt]{\scriptsize macro \texttt{tr!} (proc-macro)}};
 
   % Dépendances internes
   \draw[dep] (hw) -- (core);
@@ -32,10 +35,12 @@
   \draw[dep] (app.east) to[bend left=38] (hw.east);
   \draw[dep] (app.east) to[bend left=45] (core.east);
   \draw[dep] (verify) -- node[right, font=\tiny, align=left]{+ core, hardware,\\render} (formats);
+  \draw[dep] (core) -- node[left, font=\tiny, align=right]{tous les crates\\(autres flèches omises)} (i18n);
+  \draw[dep] (i18n) -- (macros);
 
   % Dépendances externes principales
-  \node[ext, right=4.3cm of core] (ecore) {serde, thiserror, base64};
-  \node[ext, right=4.3cm of formats] (eformats) {serde, serde\_json,\\thiserror, png};
+  \node[ext, right=4.3cm of core] (ecore) {serde, base64};
+  \node[ext, right=4.3cm of formats] (eformats) {serde, serde\_json,\\png};
   \node[ext, above=0.35cm of cli] (ecli) {clap};
   \node[ext, above=0.35cm of app] (eapp) {eframe (egui), rfd};
   \node[ext, above=0.35cm of verify] (everify) {(exécutables) sjasmplus, vasm,\\13 émulateurs, wine, Xephyr,\\import, xwininfo, ilbmtoppm};
@@ -47,7 +52,7 @@
 
   % Légende
   \node[draw, fill=white, font=\scriptsize, align=left, anchor=north west]
-    at ($(core.south west)+(-2.6,-0.4)$) {%
+    at ($(i18n.south west)+(-2.6,-0.4)$) {%
     \tikz[baseline=-0.5ex]\draw[dep] (0,0) -- (0.6,0); : dépend de (Cargo.toml)\quad
     \tikz[baseline=-0.5ex]\draw[dotted, thick] (0,0) -- (0.6,0); : dépendances externes\quad
     rose : binaires, vert : outil, bleu : bibliothèques};

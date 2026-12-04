@@ -425,7 +425,8 @@ racine, ce qui régénère aussi le tableau des machines. Paquets nécessaires
 Au démarrage, la fenêtre (1400×900 pixels par défaut, 900×600 au minimum)
 s'ouvre sur un projet \enquote{Sans titre} ciblant le \textbf{PC moderne en
 RGBA 32 bits}, avec un sprite de 32×32 pixels entièrement transparent. La barre
-d'état affiche :
+d'état affiche (ici en français, voir la section~\ref{sec:configuration}
+pour choisir la langue) :
 
 \begin{center}
 \ui{Bienvenue : Fichier > Nouveau pour choisir une machine cible.}
@@ -450,11 +451,44 @@ Une courte note sur le mode choisi est affichée sous les listes. Changer de
 machine ou de mode propose la taille par défaut du mode.
 
 \subsection{Configuration}
+\label{sec:configuration}
 
-L'éditeur ne possède pas de fichier de configuration ni de préférences
-enregistrées : les réglages d'affichage (zoom, grille, fond, table lumineuse,
-mode strict ou assisté) valent pour la session en cours et reprennent leurs
-valeurs par défaut au lancement suivant. Par défaut : zoom ×16 (ajusté à
+\paragraph{Langue.} L'éditeur existe en \textbf{anglais} (langue par
+défaut), en \textbf{français}, en \textbf{allemand} et en \textbf{espagnol}.
+Au premier lancement, l'interface est donc en anglais : le message
+d'accueil est \ui{Welcome: File > New to choose a target machine.} Pour
+changer de langue, ouvrez \menu{Fichier}{Préférences…} (\menu{File}{Preferences…}
+en anglais), choisissez la langue, puis \ui{OK}. L'interface change
+immédiatement, sans redémarrage, et le choix est enregistré dans un petit
+fichier texte :
+\begin{itemize}
+  \item sous Linux, \fichier{\$XDG\_CONFIG\_HOME/sprite-editor/config.toml},
+    c'est-à-dire en général \fichier{\textasciitilde/.config/sprite-editor/config.toml} ;
+  \item sous Windows, \fichier{\%APPDATA\%\textbackslash SpriteEditor\textbackslash config.toml}.
+\end{itemize}
+Ce fichier contient une seule ligne, par exemple
+\lstinline{language = "fr"} (codes \id{en}, \id{fr}, \id{de}, \id{es}). La
+ligne de commande lit le même fichier (section~\ref{sec:cli-langue}).
+
+La langue s'applique aussi :
+\begin{itemize}
+  \item aux \textbf{diagnostics}, aux noms des modes et des couleurs, aux
+    notes des machines et aux descriptions des exporteurs ;
+  \item aux \textbf{noms proposés par défaut} (\enquote{Sans titre},
+    \enquote{Planche~1}, \enquote{Palette~1}\ldots) : ils sont écrits dans le
+    projet dans la langue du moment et ne changent plus ensuite ;
+  \item aux \textbf{commentaires des fichiers exportés} (REM des programmes
+    BASIC, commentaires assembleur, en-têtes du code généré, manifestes),
+    section~\ref{sec:export-langue}.
+\end{itemize}
+Les identifiants (machines, modes, exporteurs, options, clés JSON) ne sont
+jamais traduits. Les manuels restent en français. Les traductions anglaise,
+allemande et espagnole n'ont pas été relues par des locuteurs natifs.
+
+\paragraph{Réglages d'affichage.} Ils ne sont pas enregistrés : zoom,
+grille, fond, table lumineuse, mode strict ou assisté valent pour la session
+en cours et reprennent leurs valeurs par défaut au lancement suivant. Par
+défaut : zoom ×16 (ajusté à
 l'ouverture d'un projet selon la taille du sprite), grille visible, fond en
 damier, table lumineuse désactivée, blocs non conformes encadrés, ratio des
 pixels respecté, \textbf{mode assisté} (\textbf{mode attributs}, damier

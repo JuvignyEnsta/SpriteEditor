@@ -159,6 +159,45 @@ leurs options par défaut : la fenêtre ne permet pas encore de les
 modifier ; utilisez \lstinline{sprite-cli export --opt}
 (section~\ref{sec:cli-export}).
 
+\subsection{Langue des fichiers exportés}
+\label{sec:export-langue}
+
+Les textes destinés à être lus dans les fichiers exportés suivent la langue
+choisie (section~\ref{sec:configuration}, ou \lstinline{--lang} pour la
+ligne de commande) : commentaires \texttt{REM} des programmes BASIC,
+commentaires des sources assembleur, en-têtes du code C, Rust et Python
+généré, textes des manifestes. Seuls les commentaires changent :
+\begin{itemize}
+  \item les \textbf{données} (octets, \texttt{DATA}, palettes, masques) et
+    les fichiers binaires sont identiques dans toutes les langues ;
+  \item les \textbf{numéros de ligne} des programmes BASIC, les instructions,
+    les étiquettes et noms de procédures (\texttt{EFFACE}, \texttt{spritef}
+    \ldots), les noms de fichiers et les clés JSON ne changent pas ;
+  \item sur les machines rétro, les commentaires restent en \textbf{ASCII}
+    et respectent la casse imposée par la machine (majuscules de
+    l'Applesoft, de l'Oric, des Thomson, du DAI, de l'Enterprise et du
+    Picocomputer ; minuscules du format \id{petcat} du C64). Les lettres
+    accentuées sont translittérées (\enquote{ä} devient \enquote{ae},
+    \enquote{ß} devient \enquote{ss}, \enquote{ñ} devient \enquote{n}) ;
+  \item aucune ligne ne dépasse la limite de la machine (80~caractères pour
+    le C64, 78 pour l'Oric, 100 pour le DAI, l'Enterprise et le
+    Picocomputer, 238 pour l'Applesoft, 255 ailleurs).
+\end{itemize}
+Quelques repères restent en français dans toutes les langues parce qu'ils
+font partie du format : en-têtes de colonnes et valeurs de boucle du TXT de
+\id{png-atlas}, lignes \texttt{-> POSITION} et \texttt{-> IMAGE} des
+programmes du Picocomputer.
+
+\begin{verif}[Exports traduits]
+Les exports en \textbf{français} sont ceux qui ont été exécutés dans les
+émulateurs (section~\ref{sec:verif-emulateur}) ; la traduction n'a changé
+aucun de leurs octets (601~exports comparés au binaire précédent). Les
+variantes anglaise, allemande et espagnole ne sont vérifiées que par des
+tests automatiques : données identiques au français, mêmes numéros de
+ligne, ASCII, casse, longueurs de ligne. Elles n'ont pas été relancées
+dans les émulateurs.
+\end{verif}
+
 \subsection{Générique ou natif, et niveau de vérification}
 
 \begin{verif}[Statuts des exports]

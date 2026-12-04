@@ -4,8 +4,10 @@
 \section{Organisation des tests}
 
 Les tests unitaires vivent dans le module \code{\#[cfg(test)] mod tests} de
-chaque fichier source, au plus près du code testé. Il existe un seul test
-d'intégration, \fichier{crates/sprite-formats/tests/workflow.rs}, et quelques
+chaque fichier source, au plus près du code testé. Les tests d'intégration
+sont \fichier{crates/sprite-formats/tests/workflow.rs} (parcours complet,
+section suivante) et les trois tests de la traduction
+(section~\ref{sec:i18n-tests}) ; s'y ajoutent quelques
 doctests (exemples de la documentation rustdoc exécutés par
 \code{cargo test} \cite{rustdoc-book}). Les tests de propriétés utilisent
 \code{proptest} \cite{proptest} (\emph{dev-dependency} de
@@ -13,16 +15,11 @@ doctests (exemples de la documentation rustdoc exécutés par
 
 \begin{table}[htbp]
   \centering
-  \caption{Résultat de \code{cargo test --workspace} lors de la rédaction
-    (29 novembre 2026, \code{rustc 1.93.0}, jalon~5, Sinclair QL,
-    Apple //e avec ses quatre modes, Apple IIGS avec sa palette par ligne,
-    son mode remplissage et son mode 640, sprites matériels, modes bitmap et
-    SCREEN~10/11 du MSX2+ et du turbo~R, exports BASIC du CPC, du Spectrum,
-    du MSX (familles~D et~A), du C64 (familles~D et~A), du Sinclair QL,
-    de l'Apple //e, de l'Oric Atmos et du SAM Coupé (familles~A et~B),
-    des Thomson, du DAI et de l'Enterprise (famille~A), sauvegarde du
-    fond comprise ; arbre de travail du commit \code{daedcdd} avec le
-    correctif NMOS d'\code{eb\_map}, voir le texte).}
+  \caption{Résultat de \code{cargo test --workspace} lors de la dernière
+    mise à jour (4 décembre 2026, \code{rustc 1.93.0}, commit \code{8ef1d20} :
+    jalon~5 complet, Picocomputer 6502, traduction en anglais, allemand et
+    espagnol). Les chiffres de la rédaction initiale (29 novembre 2026,
+    406 tests) sont détaillés dans le texte.}
   \label{tab:test-counts}
   \begin{tabular}{@{}lrr@{}}
     \toprule
@@ -30,17 +27,21 @@ doctests (exemples de la documentation rustdoc exécutés par
     \midrule
     \crate{sprite-core} (unitaires) & 57 & ok \\
     \crate{sprite-hardware} (unitaires) & 107 & ok \\
+    \crate{sprite-hardware} (intégration \fichier{i18n.rs}) & 4 & ok \\
     \crate{sprite-render} (unitaires) & 7 & ok \\
-    \crate{sprite-formats} (unitaires) & 182 & ok \\
+    \crate{sprite-formats} (unitaires) & 183 & ok \\
     \crate{sprite-formats} (intégration \fichier{workflow.rs}) & 3 & ok \\
-    \crate{sprite-app} (binaire \code{sprite-editor}) & 7 & ok \\
-    \crate{sprite-cli} & 0 & --- \\
+    \crate{sprite-formats} (intégration \fichier{i18n\_exports.rs}) & 1 & ok \\
+    \crate{sprite-i18n} (unitaires) & 7 & ok \\
+    \crate{sprite-app} (binaire \code{sprite-editor}) & 9 & ok \\
+    \crate{sprite-cli} (intégration \fichier{lang.rs}) & 3 & ok \\
     \crate{sprite-verify} (binaire, sans émulateur) & 38 & ok \\
     doctests \crate{sprite-core} & 4 & ok \\
-    doctests \crate{sprite-formats} & 1 & ok \\
+    doctests \crate{sprite-formats} & 3 & ok \\
+    doctests \crate{sprite-i18n} & 2 & ok \\
     doctests \crate{sprite-hardware}, \crate{sprite-render} & 0 & --- \\
     \midrule
-    Total & 406 & 0 échec \\
+    Total & 428 & 0 échec \\
     \bottomrule
   \end{tabular}
 \end{table}
@@ -847,6 +848,60 @@ Le fichier active \code{\#![allow(clippy::unwrap\_used)]} : l'option
 \code{allow-unwrap-in-tests} de \fichier{clippy.toml} couvre les fonctions
 \code{\#[test]} mais pas les fonctions utilitaires d'un fichier de test
 d'intégration.
+
+\section{Tests de la traduction}
+\label{sec:i18n-tests}
+
+La langue courante est un état global (section~\ref{sec:i18n}). Les tests
+unitaires, exécutés en parallèle dans un même processus, n'appellent donc
+jamais \code{set\_lang} : ils restent en français, la langue source, et
+interrogent les catalogues avec \code{t\_in(langue, texte)}. Les tests qui
+doivent changer de langue sont des tests d'intégration (un processus par
+fichier), écrits en \emph{une seule} fonction \code{\#[test]}, ou qui lancent
+le binaire.
+
+\begin{description}[style=nextline]
+  \item[\fichier{crates/sprite-i18n/src/lib.rs}, \fichier{config.rs}]
+    champs \code{\{\ldots\}} identiques entre chaque texte et ses
+    traductions (\code{catalog\_placeholders\_match}), codes de langue,
+    aller-retour de \fichier{config.toml} et chemins (fonction pure, sans
+    toucher à l'environnement).
+  \item[\fichier{crates/sprite-hardware/tests/i18n.rs}]
+    chaque nom de mode, note de machine, de mode ou de limites et chaque nom
+    de couleur a une traduction dans les trois langues, différente du
+    français hors quelques sigles ; les noms propres de machines ne sont
+    pas traduits ; les niveaux de prise en charge suivent le glossaire ; un
+    diagnostic sort en français quand la langue n'est pas fixée.
+  \item[\fichier{crates/sprite-formats/tests/i18n\_exports.rs}]
+    pour les quatre langues, chaque mode éditable et chaque exporteur
+    compatible sur un petit projet de test : fichiers binaires identiques au
+    français ; pour un programme BASIC, mêmes numéros de ligne, ASCII,
+    casse de la machine et \textbf{aucune ligne au-delà de la limite de la
+    machine} (C64 80, Oric 78, DAI, Enterprise et RP6502 100, Applesoft 238,
+    255 ailleurs), français compris ; absence de mots français résiduels
+    dans les autres langues.
+  \item[\fichier{crates/sprite-cli/tests/lang.rs}]
+    lance le binaire avec un \code{XDG\_CONFIG\_HOME} et un \code{APPDATA}
+    temporaires (sous \code{CARGO\_TARGET\_TMPDIR}) : aide traduite,
+    priorité \code{-{}-lang} > \code{SPRITE\_EDITOR\_LANG} > configuration
+    > anglais, code inconnu refusé avec le code de sortie~2.
+  \item[\fichier{crates/sprite-app/src/app.rs}]
+    textes clés de l'interface et libellés des outils et des modes
+    d'édition dans les quatre langues (\code{t\_in}).
+\end{description}
+
+\paragraph{Sortie française inchangée.} La traduction ne devait changer
+aucun octet des exports français, qui sont ceux vérifiés dans les
+émulateurs. Cela a été contrôlé le 4~décembre 2026 en comparant, octet par
+octet, 601 exports produits par le binaire d'avant et d'après la
+traduction (112 modes et les trois projets d'exemple) : aucune différence.
+Seule exception voulue, la correction de la ligne de 81 caractères du
+chargeur décimal C64 (commit \code{8ef1d20}), revérifiée dans VICE.
+
+\paragraph{Contrôle des catalogues.}
+\lstinline{cargo run -p sprite-i18n --bin i18n-extract -- --check} doit
+afficher \enquote{0 non traduit(s), 0 entrée(s) inutilisée(s)} pour chaque
+langue et chaque domaine ; il sort avec le code~1 sinon.
 
 \section{Vérification en émulateur : \crate{sprite-verify}}
 \label{sec:sprite-verify}

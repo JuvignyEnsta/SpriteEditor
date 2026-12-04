@@ -4,25 +4,33 @@
 \id{sprite-cli} réutilise le noyau de l'éditeur (validateurs, convertisseurs,
 importeur, exporteurs) sans interface graphique. Il sert à automatiser des
 exports, à contrôler des projets dans une chaîne de construction ou à créer
-des projets en série. Ses messages sont en français.
+des projets en série. Ses messages et son aide existent en anglais (par
+défaut), en français, en allemand et en espagnol
+(section~\ref{sec:cli-langue}) ; les exemples de ce chapitre sont en
+français.
 
 \begin{lstlisting}
-$ sprite-cli --help
+$ sprite-cli --lang fr --help
 Éditeur de sprites rétro — outils en ligne de commande
 
-Usage: sprite-cli <COMMAND>
+Utilisation: sprite-cli [OPTIONS] <COMMAND>
 
-Commands:
-  profiles    Liste les machines et modes (statut de prise en charge)
-  exporters   Liste les exporteurs (tous, ou ceux compatibles avec un projet)
-  new         Crée un projet vide
-  info        Affiche le contenu d'un projet
-  validate    Valide un projet contre sa machine cible
-  export      Exporte un projet
-  convert     Convertit un projet vers une autre machine/mode
-  import-png  Crée un projet à partir d'un PNG
-  matrix      Génère la matrice de support
-  help        Print this message or the help of the given subcommand(s)
+Commandes:
+  profiles    Liste les machines et modes (statut de prise en charge).
+  exporters   Liste les exporteurs (tous, ou ceux compatibles avec un projet).
+  new         Crée un projet vide.
+  info        Affiche le contenu d'un projet.
+  validate    Valide un projet contre sa machine cible.
+  export      Exporte un projet.
+  convert     Convertit un projet vers une autre machine/mode.
+  import-png  Crée un projet à partir d'un PNG.
+  matrix      Génère la matrice de support.
+  help        Affiche l'aide générale ou celle des sous-commandes indiquées.
+
+Options:
+      --lang <CODE>  Langue des messages et de l'aide : en, fr, de, es (...)
+  -h, --help         Affiche l'aide.
+  -V, --version      Affiche la version.
 \end{lstlisting}
 
 \paragraph{Codes de sortie.} 0 en cas de succès ; 1 si \id{validate} trouve au
@@ -32,6 +40,40 @@ sur la sortie d'erreur.
 
 Depuis les sources, remplacez \texttt{sprite-cli} par
 \lstinline{cargo run --release -p sprite-cli --}.
+
+\section{Langue des messages}
+\label{sec:cli-langue}
+
+La langue est choisie dans cet ordre :
+\begin{enumerate}
+  \item l'option \lstinline{--lang <code>}, placée avant ou après la
+    sous-commande (\lstinline{--lang de} ou \lstinline{--lang=de}) ;
+  \item sinon la variable d'environnement \id{SPRITE\_EDITOR\_LANG} (une
+    valeur vide est ignorée) ;
+  \item sinon la langue choisie dans l'éditeur, lue dans
+    \fichier{config.toml} (section~\ref{sec:configuration}) ;
+  \item sinon l'anglais.
+\end{enumerate}
+Les codes valides sont \id{en}, \id{fr}, \id{de} et \id{es} ; une forme
+de locale comme \id{de\_DE.UTF-8} est aussi acceptée. Un code inconnu
+arrête la commande avec le code de sortie~2 :
+\begin{lstlisting}
+$ sprite-cli --lang xx profiles
+error: option --lang: unknown language "xx"; valid codes: en, fr, de, es
+\end{lstlisting}
+\id{sprite-cli} lit la configuration mais ne l'écrit jamais. Dans un script
+dont la sortie est analysée, fixez la langue (\lstinline{--lang fr} ou
+\lstinline{SPRITE_EDITOR_LANG=fr}) pour ne pas dépendre du réglage de
+l'utilisateur ; c'est ce que font le \fichier{Makefile} et
+\fichier{scripts/build-manuals.sh} pour régénérer la matrice de support en
+français. La langue choisie s'applique aussi aux commentaires des fichiers
+exportés (section~\ref{sec:export-langue}).
+
+Quelques textes restent en anglais quelle que soit la langue : les messages
+d'erreur internes de la bibliothèque d'analyse des arguments (argument
+inconnu, valeur manquante), les mentions \lstinline{[default: ...]} et
+\lstinline{[possible values: ...]}, et les noms de valeurs comme
+\lstinline{<MACHINE>}.
 
 \section{Lister machines, modes et exporteurs}
 
