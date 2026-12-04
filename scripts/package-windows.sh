@@ -65,7 +65,8 @@ rm -f "$DIST/$NAME.zip" "$DIST/sprite-editor-${VERSION}-src.zip"
 (cd "$DIST" && zip -q -r -X "$NAME.zip" "$NAME")
 git archive --format=zip --prefix="sprite-editor-${VERSION}-src/" \
   -o "$DIST/sprite-editor-${VERSION}-src.zip" HEAD
-(cd "$DIST" && sha256sum ./*.tar.gz ./*.zip 2>/dev/null | sed 's# \./# #' > SHA256SUMS)
+# nullglob : l'autre script n'a peut-être pas encore produit ses archives.
+(cd "$DIST" && shopt -s nullglob && sha256sum ./*.tar.gz ./*.zip | sed 's# \./# #' > SHA256SUMS)
 
 echo "Archives dans $DIST :"
 ls -l "$DIST/$NAME.zip" "$DIST/sprite-editor-${VERSION}-src.zip"
