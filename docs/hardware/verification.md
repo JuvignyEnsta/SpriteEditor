@@ -309,10 +309,10 @@ en (80, 108), sprite simple E en (120, 112) : 9 sprites sur les lignes
 112–115 ; **0 pixel différent** avec la règle retenue dans les deux
 émulateurs, 42 avec « CC hors des 8 », 237 avec « recouvrement
 seulement » ; la validation de la scène équivalente signale
-`scene.per-line` sur y = 112, hauteur 4. **Turbo R non émulé** (ROM
-système FS-A1GT/FS-A1ST absentes) : `msx2-sprites` et `msx2-rom` y sont
-« validés par tests (vecteurs) » en mode composé (même V9958 que le
-MSX2+).
+`scene.per-line` sur y = 112, hauteur 4. **Turbo R** : cas 1 exécuté
+dans openMSX 19.1 (Panasonic FS-A1GT, ROM système de l'utilisateur via
+`OPENMSX_SYSTEMROMS`, 2026-12-04), 0 pixel différent ; `msx2-sprites` et
+`msx2-rom` y sont donc « validés par émulateur » en mode composé.
 
 Non géré : décalage EC, bit IC, décalage entre plans, multiplexage.
 
@@ -2117,7 +2117,7 @@ rapport : `target/verify/<cible>/`. Résultats du **2026-11-22** :
 | `msx1-rom` et `msx1-patterns`, mode composé `hw-composite` (`sprite-verify msx1-composite`, 2026-12-04) | msxec 20241224 (`-m0`) **et** openMSX 19.1 (C-BIOS MSX1) | cas 1 : cartouche exportée, objets de 3 et 2 plans (pile permutée) ; cas 2 : 5 plans sur les lignes 108–115, règle « un sprite compte sur toute sa hauteur » | **0 pixel différent** dans les deux cas et les deux émulateurs ; règle concurrente : 51 pixels d'écart ; lignes = région `scene.per-line` |
 | `msx2-sprites` + exemple `msx2-rom` | msxec (`-m1`) **et** openMSX 19.1 (C-BIOS MSX2) | Graphic 4, sprites mode 2, une couleur par ligne, palette personnalisée (R#16, port `#9A`) | **0 pixel différent** dans les deux émulateurs |
 | `msx2-sprites`, combinaison OU (scène, bit CC) | openMSX 19.1 et msxec | scène de trois sprites dont un combiné (5 OU 10 = 15) ; comparaison avec `render_scene` ; depuis le 2026-12-04, table de couleurs `-scene1.col` exportée (bit CC posé par l'export) | openMSX : **0 pixel différent** sur tout l'écran ; msxec : 0 écart sur les lignes avec sprite CC = 0, 85 pixels divergents ailleurs (voir [v9938]) |
-| `msx2-rom` et `msx2-sprites`, mode composé `hw-composite` (`sprite-verify msx2-composite`, 2026-12-04) | msxec 20241224 (`-m1`) **et** openMSX 19.1 (C-BIOS MSX2 et MSX2+) | cas 1 : cartouche exportée, OU 1-2-4-8 (4 plans), OU à codes libres (3 plans), superposition (3 plans) ; cas 2 : 9 sprites sur les lignes 112–115, plan de base vide sur 4 lignes | **0 pixel différent** dans les deux cas et les deux émulateurs (cas 1 aussi sur MSX2+) ; règles concurrentes : 42 et 237 pixels d'écart ; lignes = région `scene.per-line` ; turbo R non émulé |
+| `msx2-rom` et `msx2-sprites`, mode composé `hw-composite` (`sprite-verify msx2-composite`, 2026-12-04) | msxec 20241224 (`-m1`) **et** openMSX 19.1 (C-BIOS MSX2 et MSX2+) | cas 1 : cartouche exportée, OU 1-2-4-8 (4 plans), OU à codes libres (3 plans), superposition (3 plans) ; cas 2 : 9 sprites sur les lignes 112–115, plan de base vide sur 4 lignes | **0 pixel différent** dans les deux cas et les deux émulateurs (cas 1 aussi sur MSX2+) ; règles concurrentes : 42 et 237 pixels d'écart ; lignes = région `scene.per-line` ; cas 1 aussi sur turbo R (openMSX, Panasonic FS-A1GT, `OPENMSX_SYSTEMROMS`), 0 pixel différent |
 | `msx2plus-yjk` + `yjk_draw` (`msx2plus-rom`) | openMSX 19.1 (C-BIOS MSX2+, `HOME` jetable) | cartouche : SCREEN 12 par les registres du VDP, fond YJK (J = 3, K = −4), ligne 0 d'étalonnage (Y = 0…31, J = K = 0), sprite 32×24 (chrominance différente par groupe, groupes transparents) en trois positions dont deux qui se chevauchent ; capture brute, écran en (36, 14) ; niveaux 5 → 8 bits lus sur la ligne d'étalonnage | **0 pixel différent** (256×212) |
 | même cartouche sur MSX turbo R (2026-11-26) | openMSX 19.1 (Panasonic FS-A1GT, ROM système de l'utilisateur) | exécutée en Z80 (lancement par le BIOS) puis en R800 ROM (`CHGCPU`) ; processeur et `too_fast_vram_access` (`real`) relevés à la capture | **0 pixel différent** dans les deux cas |
 | `msx2-sprites` + exemple `msx2-rom`, et combinaison OU, sur MSX2+ et turbo R (2026-11-26) | openMSX 19.1 (C-BIOS MSX2+ ; Panasonic FS-A1GT) | cartouches de `msx2` et `msx2-or` sur les deux machines | **0 pixel différent** dans les quatre cas |

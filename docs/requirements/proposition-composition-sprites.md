@@ -223,7 +223,7 @@ TI VDP Programmer's Guide (déjà cité dans `[tms9918]`).
   s'afficher, et les deux émulateurs concordent sur ce cas ; l'écart de
   msxec ne concerne que les lignes **sans** plan à CC = 0, qui ne se
   présentent pas dans un objet composé (ADR-057). Non vérifié sur
-  matériel ; turbo R non émulé.
+  matériel ; turbo R émulé (Panasonic FS-A1GT, openMSX).
 - **Cahier d'inception.** Il est conforme (« possibilité superposition ou
   fusion de sprites pour plus de nuances »).
 

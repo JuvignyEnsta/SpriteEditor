@@ -4211,16 +4211,6 @@ impl Exporter for MsxRom {
     fn status(&self) -> ExportStatus {
         ExportStatus::EmulatorVerified
     }
-    fn status_for(&self, machine: &str, mode: &str) -> ExportStatus {
-        // Mode composé (ADR-057) : exécuté dans msxec et openMSX sur MSX2
-        // et MSX2+ (C-BIOS) ; le turbo R n'a pas été émulé (ROM système
-        // absentes lors de la vérification), même V9958 que le MSX2+.
-        if machine == "msx-turbo-r" && mode == "hw-composite" {
-            ExportStatus::TestedByVectors
-        } else {
-            self.status()
-        }
-    }
     fn description(&self) -> &'static str {
         t(
             "exemple.asm (sjasmplus → exemple.rom, cartouche 16 Ko en &4000, en-tête « AB ») : programme le VDP \
@@ -9644,16 +9634,6 @@ impl Exporter for Msx2Sprites {
     fn status(&self) -> ExportStatus {
         ExportStatus::EmulatorVerified
     }
-    fn status_for(&self, machine: &str, mode: &str) -> ExportStatus {
-        // Mode composé (ADR-057) : exécuté dans msxec et openMSX sur MSX2
-        // et MSX2+ (C-BIOS) ; le turbo R n'a pas été émulé (ROM système
-        // absentes lors de la vérification), même V9958 que le MSX2+.
-        if machine == "msx-turbo-r" && mode == "hw-composite" {
-            ExportStatus::TestedByVectors
-        } else {
-            self.status()
-        }
-    }
     fn description(&self) -> &'static str {
         t(
             "Fichier .pat : motifs comme le TMS9918 (8 ou 32 octets, blocs HG, BG, HD, BD). Fichier .col : \
@@ -9664,8 +9644,8 @@ impl Exporter for Msx2Sprites {
          de couleur par plan, plan de devant d'abord, bit 6 (CC) posé sur les plans combinés par OU. Scènes \
          à placements combinés par OU ou à sprites composés : fichier <base>-sceneK.col, table de couleurs \
          des plans de la scène avec le bit CC posé. MSX2, MSX2+ et turbo R (mêmes sprites sur V9938 et V9958). \
-         Vérifié dans msxec et openMSX 19.1 (C-BIOS MSX2, C-BIOS MSX2+, Panasonic FS-A1GT) ; mode \
-         composé vérifié sur MSX2 et MSX2+ seulement (turbo R : validé par tests).",
+         Vérifié dans msxec et openMSX 19.1 (C-BIOS MSX2, C-BIOS MSX2+, Panasonic FS-A1GT), mode \
+         composé compris.",
         )
     }
     fn supports(&self, machine: &str, mode: &str) -> bool {
@@ -13272,12 +13252,10 @@ mod tests {
                 manifest.contains("couche 2 → plan n+2 : Plan 3 (OU, code 4) ; CC = 1"),
                 "{manifest}"
             );
-            // Turbo R non émulé en mode composé (ADR-057).
-            let want = if machine == "msx-turbo-r" {
-                ExportStatus::TestedByVectors
-            } else {
-                ExportStatus::EmulatorVerified
-            };
+            // Mode composé vérifié en émulateur sur les trois machines,
+            // turbo R compris (Panasonic FS-A1GT, sprite-verify
+            // msx2-composite).
+            let want = ExportStatus::EmulatorVerified;
             assert_eq!(
                 find_exporter("msx2-sprites")
                     .unwrap()
