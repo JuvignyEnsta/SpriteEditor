@@ -1,8 +1,17 @@
 [Desktop Entry]
 Type=Application
-Name=Éditeur de sprites rétro
-GenericName=Éditeur de sprites
-Comment=Éditer, animer et exporter des sprites pour les machines rétro, en respectant leurs contraintes
+Name=Retro sprite editor
+Name[fr]=Éditeur de sprites rétro
+Name[de]=Retro-Sprite-Editor
+Name[es]=Editor de sprites retro
+GenericName=Sprite editor
+GenericName[fr]=Éditeur de sprites
+GenericName[de]=Sprite-Editor
+GenericName[es]=Editor de sprites
+Comment=Edit, animate and export sprites for retro computers, within their hardware constraints
+Comment[fr]=Éditer, animer et exporter des sprites pour les machines rétro, en respectant leurs contraintes
+Comment[de]=Sprites für Retro-Computer bearbeiten, animieren und exportieren, unter Einhaltung ihrer Hardwaregrenzen
+Comment[es]=Editar, animar y exportar sprites para ordenadores retro, respetando sus limitaciones
 Exec=sprite-editor %f
 Icon=sprite-editor
 Terminal=false

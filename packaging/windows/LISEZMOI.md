@@ -63,6 +63,11 @@ sprite-cli export mon-projet.rsprite --format zx-basic --out build
 sprite-editor mon-projet.rsprite  & rem ouvre un projet dans l'éditeur
 ```
 
+**Langue** : l'éditeur démarre en anglais ; choisissez français, allemand ou
+espagnol dans *File > Preferences* (le choix est enregistré dans
+`%APPDATA%\SpriteEditor\config.toml`). `sprite-cli` suit ce choix, ou
+l'option `--lang fr` / la variable `SPRITE_EDITOR_LANG=fr`.
+
 Le manuel utilisateur (`doc\manuel-utilisateur.pdf`) décrit l'interface,
 les contraintes de chaque machine, les exports et contient des tutoriels.
 

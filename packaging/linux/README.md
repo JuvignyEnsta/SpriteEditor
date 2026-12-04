@@ -102,6 +102,11 @@ sprite-cli new --help            # créer un projet en ligne de commande
 sprite-cli export mon-projet.rsprite --format zx-basic --out build/
 ```
 
+**Langue** : l'éditeur démarre en anglais ; choisissez français, allemand ou
+espagnol dans *File > Preferences* (le choix est enregistré dans
+`~/.config/sprite-editor/config.toml`). `sprite-cli` suit ce choix, ou
+l'option `--lang fr` / la variable `SPRITE_EDITOR_LANG=fr`.
+
 Le manuel utilisateur (`share/doc/manuel-utilisateur.pdf`, installé dans
 `~/.local/share/doc/sprite-editor/`) décrit l'interface, les contraintes de
 chaque machine, les exports et contient des tutoriels complets.
