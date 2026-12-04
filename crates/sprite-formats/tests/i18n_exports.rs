@@ -76,7 +76,7 @@ fn layered_project(machine: &str, mode: &str) -> Option<Project> {
         // Méta-sprite (tranche 7) : grille complète, pixels dans deux tuiles.
         sprite_hardware::model::CompositionRule::Tiles { target } => (
             sprite_hardware::compose::tile_grid(rule, m.default_size),
-            if target.tile_side() == 16 {
+            if target.tile_size().width == 16 {
                 &[(0, 1), (17, 1), (31, 1)]
             } else {
                 &[(0, 1), (70, 1), (127, 1)]

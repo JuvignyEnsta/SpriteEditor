@@ -335,7 +335,11 @@ répartit les bits sur les deux canaux.
     orange et vert clair.
   \item Limite de scène : chaque sprite attaché occupe deux canaux, il y en a
     donc \textbf{4 au plus} (\id{scene.too-many-sprites} au-delà) ; aucune
-    limite par ligne.
+    limite par ligne. Deux sprites attachés de la scène dont les couleurs 1
+    à 15 diffèrent sont une erreur (\id{scene.amiga-attached-colors}) : la
+    table COLOR17--31 est commune.
+  \item Objets plus larges (32 à 64 pixels) : mode des paires attachées
+    juxtaposées, section~\ref{sec:amiga-colonnes}.
 \end{itemize}
 
 \begin{figure}[htbp]

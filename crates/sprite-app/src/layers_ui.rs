@@ -11,7 +11,9 @@
 //!   codes, ADR-057 ; Spectrum Next : tuiles 16×16 de l'image, ancre et
 //!   relatifs, groupe composite ou unifié, offset de palette par tuile en
 //!   4 bits, ADR-058 ; méta-sprites du CPC Plus et du RP6502 : tuiles de
-//!   16×16 ou de 64×64 au plus, ADR-060 ; ordre libre) ; l'application est
+//!   16×16 ou de 64×64 au plus, ADR-060 ; colonnes de paires attachées de
+//!   l'Amiga OCS/ECS : 16 pixels de large, toute la hauteur, ADR-061 ; ordre
+//!   libre) ; l'application est
 //!   **une** étape
 //!   annulable ; les erreurs de la pile bloquent, les avertissements (plus de
 //!   4 plans TMS9918A) sont seulement affichés ;
@@ -20,7 +22,8 @@
 //!   représentables) ;
 //! - V9938 : tableau des codes et du bit CC de chaque plan, ligne par ligne,
 //!   pour la frame courante (affichage seulement) ;
-//! - tuiles (Spectrum Next, CPC Plus, RP6502) : carte des cases (ajouter ou
+//! - tuiles (Spectrum Next, CPC Plus, RP6502, colonnes de l'Amiga) : carte
+//!   des cases (ajouter ou
 //!   omettre une tuile), liste des tuiles avec leur position (Next :
 //!   décalage par rapport à l'ancre et offset de palette ; palette groupée
 //!   par tranche de 16 entrées).
@@ -214,7 +217,7 @@ fn cost_text(rule: CompositionRule, k: usize) -> String {
 /// affiche au moins 100 sprites non agrandis par ligne (voir
 /// `profiles::next`) ; CPC Plus, 16 sprites et aucune limite par ligne
 /// documentée ; RP6502, pas de nombre fixe de sprites (budget de cycles par
-/// ligne non modélisé).
+/// ligne non modélisé) ; Amiga, deux canaux DMA sur 8 par colonne attachée.
 fn tiles_cost_text(rule: CompositionRule, stack: &LayerStack) -> String {
     let max = rule.total_sprites();
     let tiles = stack_tiles(stack);
@@ -224,6 +227,13 @@ fn tiles_cost_text(rule: CompositionRule, stack: &LayerStack) -> String {
         .max()
         .unwrap_or(0);
     match rule {
+        CompositionRule::Tiles {
+            target: TileTarget::AmigaAttached { .. },
+        } => tr!(
+            "{k} colonne(s) attachée(s) = {} canaux DMA sur {max} (une paire de sprites par colonne), soit {} objet(s) de ce type au plus ; les registres 17–31 sont communs à toutes les colonnes",
+            2 * k,
+            max / (2 * k).max(1)
+        ),
         CompositionRule::Tiles {
             target: TileTarget::Rp6502 { .. },
         } => tr!(
@@ -511,9 +521,20 @@ fn tiles_layers_body(app: &mut EditorApp, ui: &mut egui::Ui, st: &mut LayersStat
         st.rule,
         CompositionRule::NextRelative { four_bit: true, .. }
     );
-    let side = st.rule.tile_side().unwrap_or(16);
+    let tile = st.rule.tile_size().unwrap_or(Size::new(16, 16));
+    let amiga = matches!(
+        st.rule,
+        CompositionRule::Tiles {
+            target: TileTarget::AmigaAttached { .. }
+        }
+    );
     ui.label(
         RichText::new(match st.rule {
+            CompositionRule::Tiles {
+                target: TileTarget::AmigaAttached { .. },
+            } => t(
+                "L'image est découpée en colonnes de 16 pixels sur toute sa hauteur : chaque colonne est une paire de sprites attachés (sprite pair et sprite impair, deux canaux DMA sur 8), placée à HSTART + 16 × colonne, au même VSTART que les autres. Toutes les colonnes affichent les registres 17–31, communs à toutes les paires attachées : 4 colonnes au plus. Une colonne omise n'est pas affichée.",
+            ),
             CompositionRule::Tiles {
                 target: TileTarget::CpcPlus { .. },
             } => t(
@@ -603,8 +624,8 @@ fn tiles_layers_body(app: &mut EditorApp, ui: &mut egui::Ui, st: &mut LayersStat
     });
     // Carte des cases : « ancre » (Next), rang de la tuile, ou « — » (case
     // omise).
-    let cols = st.size.width.div_ceil(side).min(255) as u8;
-    let rows = st.size.height.div_ceil(side).min(255) as u8;
+    let cols = st.size.width.div_ceil(tile.width).min(255) as u8;
+    let rows = st.size.height.div_ceil(tile.height).min(255) as u8;
     egui::Grid::new("tuiles-carte").show(ui, |ui| {
         for row in 0..rows {
             for col in 0..cols {
@@ -642,33 +663,44 @@ fn tiles_layers_body(app: &mut EditorApp, ui: &mut egui::Ui, st: &mut LayersStat
     let mut action: Option<(usize, isize)> = None; // (rang, −1 avant, +1 après, 0 omettre)
     egui::Grid::new("tuiles-liste").striped(true).show(ui, |ui| {
         let n = tiles.len();
-        for (r, tile) in tiles.iter_mut().enumerate() {
-            ui.label(tr!("sprite n+{r}"));
-            let (x, y) = (u32::from(tile.0) * side, u32::from(tile.1) * side);
+        for (r, cell) in tiles.iter_mut().enumerate() {
+            if amiga {
+                ui.label(tr!("paire n+{r}"));
+            } else {
+                ui.label(tr!("sprite n+{r}"));
+            }
+            let (x, y) = (
+                u32::from(cell.0) * tile.width,
+                u32::from(cell.1) * tile.height,
+            );
             match (anchor.filter(|_| r > 0), next, x_mag) {
-                (None, true, _) => ui.label(tr!("Ancre ({}, {})", tile.0, tile.1)),
+                (None, false, None) if amiga => ui.label(tr!(
+                    "Colonne {} : HSTART + {x} pixels basse résolution, même VSTART",
+                    cell.0
+                )),
+                (None, true, _) => ui.label(tr!("Ancre ({}, {})", cell.0, cell.1)),
                 (Some((ac, ar)), _, _) => ui.label(tr!(
                     "Relatif ({}, {}) : décalage ({}, {})",
-                    tile.0,
-                    tile.1,
-                    (i32::from(tile.0) - i32::from(ac)) * 16,
-                    (i32::from(tile.1) - i32::from(ar)) * 16
+                    cell.0,
+                    cell.1,
+                    (i32::from(cell.0) - i32::from(ac)) * 16,
+                    (i32::from(cell.1) - i32::from(ar)) * 16
                 )),
                 (None, false, Some(m)) => ui.label(tr!(
                     "Tuile ({}, {}) : X + {} pixels du mode 2, Y + {} lignes",
-                    tile.0,
-                    tile.1,
+                    cell.0,
+                    cell.1,
                     x * m,
                     y
                 )),
                 (None, false, None) => ui.label(tr!(
                     "Tuile ({}, {}) : position + ({x}, {y})",
-                    tile.0,
-                    tile.1
+                    cell.0,
+                    cell.1
                 )),
             };
             if four_bit {
-                ui.add(egui::DragValue::new(&mut tile.2).range(0..=15).prefix(t("offset ")))
+                ui.add(egui::DragValue::new(&mut cell.2).range(0..=15).prefix(t("offset ")))
                     .on_hover_text(t("Offset de palette de la tuile (4 bits) : ses pixels emploient les entrées 16·offset à 16·offset + 15"));
             }
             if ui
@@ -1016,10 +1048,19 @@ impl EditorApp {
                     ui.painter()
                         .rect_filled(rect, 0.0, Color32::from_rgb(c.r, c.g, c.b));
                 }
-                ui.label(tr!(
-                    "sprite n+{r} : {}",
-                    layer_label(layer.kind, &layer.name)
-                ));
+                if rule.sprites_per_layer() == 2 {
+                    // Amiga : une colonne = la paire attachée n+r (sprites
+                    // 2(n+r) et 2(n+r)+1).
+                    ui.label(tr!(
+                        "paire n+{r} : {} (sprites pair et impair attachés)",
+                        layer_label(layer.kind, &layer.name)
+                    ));
+                } else {
+                    ui.label(tr!(
+                        "sprite n+{r} : {}",
+                        layer_label(layer.kind, &layer.name)
+                    ));
+                }
                 if let LayerKind::V9938Plane { combine, .. } = layer.kind {
                     ui.label(if combine.is_or() && r > 0 {
                         "CC = 1"
@@ -1688,6 +1729,36 @@ mod tests {
         }
     }
 
+    fn amiga_rule() -> CompositionRule {
+        CompositionRule::Tiles {
+            target: TileTarget::AmigaAttached { width: 16 },
+        }
+    }
+
+    /// Amiga (ADR-061) : colonnes de 16 pixels sur toute la hauteur, deux
+    /// canaux par colonne, palette commune.
+    #[test]
+    fn amiga_column_dialog_counts_channels() {
+        let st = LayersState::for_new(amiga_rule(), sprite_core::Size::new(48, 40));
+        assert_eq!(
+            st.draft,
+            vec![
+                LayerKind::Tile { col: 0, row: 0 },
+                LayerKind::Tile { col: 1, row: 0 },
+                LayerKind::Tile { col: 2, row: 0 }
+            ]
+        );
+        let text = tiles_cost_text(st.rule, &LayerStack::new(st.draft.iter().copied()));
+        assert!(
+            text.starts_with("3 colonne(s) attachée(s) = 6 canaux DMA sur 8"),
+            "{text}"
+        );
+        assert!(text.contains("1 objet(s)"), "{text}");
+        let (_, mode) = find_mode("amiga-ocs", "hw-composite").unwrap();
+        let s = Sprite::new("s", sprite_core::Size::new(64, 16), 0).unwrap();
+        assert_eq!(palette_groups(mode, Some(&s), 16).len(), 1);
+    }
+
     #[test]
     fn meta_sprite_dialog_defaults_to_the_full_grid_and_counts_sprites() {
         let st = LayersState::for_new(cpc_rule(), sprite_core::Size::new(48, 32));
@@ -1722,6 +1793,7 @@ mod tests {
         for (machine, mode_id, rule, side, tiles) in [
             ("cpc-plus", "hw-composite-x2", cpc_rule(), 16, 4),
             ("rp6502", "hw-composite-4bpp", rp_rule(), 64, 2),
+            ("amiga-ocs", "hw-composite", amiga_rule(), 16, 2),
         ] {
             let (ctx, mut app) = tms_app_mode(machine, mode_id);
             let r = app.doc.cursor.sprite;

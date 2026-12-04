@@ -483,7 +483,12 @@ l'identique, variante inconnue refusée. La règle de composition
 (\code{CompositionRule::Tiles}) n'est pas sérialisée : elle vient du mode
 du projet. Test \code{version\_4\_keeps\_meta\_sprite\_tiles} (projet
 \code{cpc-plus/hw-composite-x2}, deux tuiles, aller-retour, refus d'une
-variante inconnue).
+variante inconnue). Les colonnes de paires attachées de l'Amiga (ADR-061,
+section~\ref{sec:compose-amiga}) emploient la même variante, avec
+\code{row} = 0 : aucune nouvelle forme JSON ; test
+\code{version\_4\_keeps\_amiga\_attached\_columns} (projet
+\code{amiga-ocs/hw-composite}, pile des colonnes 3 puis~0,
+aller-retour en version~4).
 
 \subsection{Faire évoluer le format}
 

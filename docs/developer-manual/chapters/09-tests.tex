@@ -1166,6 +1166,52 @@ section~\ref{sec:compose-tiles}) :
     (section~\ref{sec:verif-meta-sprites}).
 \end{description}
 
+Ajoutés avec les paires attachées juxtaposées de l'Amiga (ADR-061,
+section~\ref{sec:compose-amiga}) :
+
+\begin{description}[style=nextline]
+  \item[\fichier{sprite-hardware/src/model.rs}, \fichier{compose.rs}
+    (tests de documentation)]
+    \code{CompositionRule::tile\_size} (16×256, 4~couches, 8~sprites,
+    2~sprites par couche), \code{tile\_grid} (48×100 : 3~colonnes),
+    \code{tile\_cell}, \code{channels} (48×16 : 6~canaux).
+  \item[\fichier{sprite-hardware/src/compose.rs}]
+    \code{amiga\_columns\_geometry\_and\_cost} (grille d'une rangée,
+    cases de toute la hauteur, 2~canaux par colonne),
+    \code{amiga\_column\_stack\_rules} (positif : 4~colonnes ; négatif :
+    5~colonnes = 10~canaux, colonne en double, colonne hors de l'image ou en
+    rangée~1, couche étrangère),
+    \code{amiga\_decompose\_builds\_attached\_pairs} (mode simple
+    \code{hw-sprite-attached}, décalages de 16, colonne omise).
+  \item[\fichier{sprite-hardware/src/scene.rs}]
+    \code{amiga\_attached\_columns\_channels\_and\_shared\_colours}
+    (positif : deux objets = 8~canaux ; négatif : une colonne de plus =
+    10~canaux, couleur différente → \code{scene.amiga-attached-colors}
+    sur COLOR20, aussi pour \code{hw-sprite-attached} ; aucun conflit en
+    \code{hw-sprite}).
+  \item[\fichier{sprite-hardware/src/convert.rs}]
+    \code{amiga\_attached\_conversions\_to\_and\_from\_columns}
+    (aller-retour sans perte à 16~pixels, recadrage annoncé à 32).
+  \item[\fichier{sprite-render/src/lib.rs}]
+    \code{amiga\_hidden\_column\_is\_transparent\_over\_the\_full\_height}.
+  \item[\fichier{sprite-formats/src/project\_file.rs}]
+    \code{version\_4\_keeps\_amiga\_attached\_columns}.
+  \item[\fichier{sprite-formats/src/export.rs}]
+    \code{amiga\_attached\_columns\_reference\_vectors} (vecteur de
+    48~mots, décodage inverse, manifeste, refus d'une colonne omise non
+    vide, identité avec \code{hw-sprite-attached} à 16~pixels).
+  \item[\fichier{sprite-app/src/layers\_ui.rs}]
+    \code{amiga\_column\_dialog\_counts\_channels} ; le cas Amiga
+    s'ajoute à \code{meta\_sprite\_omitted\_tile\_panel\_and\_strict\_mode}.
+  \item[\fichier{sprite-cli/tests/layers\_tiles.rs}]
+    \code{amiga\_attached\_columns\_layers\_and\_export} (64×10 :
+    4~colonnes ; \code{t3.0,t1.0} : $2 \cdot 2 \cdot 48$~octets ; 5~colonnes
+    refusées).
+  \item[\fichier{sprite-verify/src/amiga\_composite.rs}]
+    \code{test\_projects\_are\_compliant} ; la cible elle-même
+    (section~\ref{sec:verif-amiga-colonnes}).
+\end{description}
+
 Ajoutés avec les exports BASIC des sprites composés (ADR-059,
 section~\ref{sec:basic-compose}) :
 
@@ -1397,6 +1443,7 @@ cargo run -p sprite-verify -- next       # CSpect, 8 et 4 bits
 cargo run -p sprite-verify -- next-composite # CSpect, ancre + relatifs (ADR-058)
 cargo run -p sprite-verify -- cpcplus-composite # cpcec, méta-sprites ASIC (ADR-060)
 cargo run -p sprite-verify -- rp6502-composite  # RP6502-EMU, méta-sprites, ROM et BASIC (ADR-060)
+cargo run -p sprite-verify -- amiga-composite   # FS-UAE (A500), paires attachées juxtaposées (ADR-061)
 cargo run -p sprite-verify -- oric       # Oricutron (copie privée), cassette .tap
 cargo run -p sprite-verify -- apple2     # MAME (apple2e), HGR (rendu NTSC de MAME), LGR, DLGR, DHGR (hors cahier)
 cargo run -p sprite-verify -- apple2gs   # MAME (apple2gs, apple2gsr1), SHR 320 (palette 0, par ligne, remplissage) et 640 (hors cahier)
@@ -2236,6 +2283,29 @@ Microsoft BASIC (\code{rp6502\_basic::basic\_rom} et \code{run\_program},
 désormais \code{pub(crate)}) : tuiles du premier objet déplacées ensemble
 en (10,~8), 0~pixel différent. Résultats consignés le 4~décembre 2026 dans
 \fichier{verification.md} (\code{[meta-sprites]}).
+
+\subsection{Paires attachées juxtaposées de l'Amiga (ADR-061)}
+\label{sec:verif-amiga-colonnes}
+
+\fichier{amiga\_composite.rs} (cible \code{amiga-composite}, 4~décembre
+2026) reprend le dispositif de la cible \code{amiga}, dont les étapes sont
+désormais des fonctions \code{pub(crate)} de \fichier{amiga.rs} :
+\code{boot\_source} (bloc d'amorçage vasm, liste Copper, 1~bitplan à deux
+repères), \code{build\_adf}, \code{run\_fsuae} (FS-UAE 3.0.3, A500,
+Kickstart~1.3, serveur Xephyr) et \code{compare\_screen} (échelle mesurée
+sur les repères). Trois projets de 12~lignes, dont les pixels dépendent de
+la colonne pour qu'un décalage se voie : 32×12 exporté tel quel en (0,~0)
+sur les paires 0/1 et 2/3, et recopié sur les paires 4/5 et 6/7 avec des
+mots de contrôle réécrits en (117,~201) --- \code{HSTART} 245 et 261
+(bit~H0 ; H8 sur la seconde colonne seulement), \code{VSTOP} = 257 ---,
+64×12 (les huit canaux), 64×12 dont la colonne~2 est omise. Les structures
+de la frame~0 sont prises telles qu'exportées par \code{amiga-sprite} ;
+\code{decode\_attached} redonne chaque colonne (0~écart) ; la capture est
+comparée pixel par pixel à l'écran attendu (fond, repères, image composée à
+sa place) : \textbf{0~pixel différent} sur 320×256 dans les trois cas. La
+hauteur de 12~lignes est imposée par le bloc d'amorçage de 1\,024~octets
+(huit structures de 56~octets). Résultats consignés le 4~décembre 2026 dans
+\fichier{verification.md} (\code{[amiga-attached-columns]}).
 
 \subsection{Programmes SuperBASIC du Sinclair QL dans sQLux (hors cahier)}
 \label{sec:verif-ql-basic}

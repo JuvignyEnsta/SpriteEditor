@@ -1683,3 +1683,18 @@ msgstr "keine Kachel: mindestens eine Kachel hinzufügen (Feldkarte)"
 
 msgid "Montre ce que les sprites matériels afficheront (tuiles omises transparentes) ; un pixel surligné en magenta ne peut pas être représenté (voir les diagnostics)."
 msgstr "Zeigt, was die Hardware-Sprites anzeigen werden (ausgelassene Kacheln transparent); ein magenta hervorgehobenes Pixel ist nicht darstellbar (siehe Diagnosen)."
+
+msgid "{k} colonne(s) attachée(s) = {} canaux DMA sur {max} (une paire de sprites par colonne), soit {} objet(s) de ce type au plus ; les registres 17–31 sont communs à toutes les colonnes"
+msgstr "{k} angehängte Spalte(n) = {} DMA-Kanäle von {max} (ein Sprite-Paar pro Spalte), also höchstens {} Objekt(e) dieser Art; die Register 17–31 sind allen Spalten gemeinsam"
+
+msgid "paire n+{r}"
+msgstr "Paar n+{r}"
+
+msgid "Colonne {} : HSTART + {x} pixels basse résolution, même VSTART"
+msgstr "Spalte {}: HSTART + {x} Lowres-Pixel, gleiches VSTART"
+
+msgid "paire n+{r} : {} (sprites pair et impair attachés)"
+msgstr "Paar n+{r}: {} (angehängter gerader und ungerader Sprite)"
+
+msgid "L'image est découpée en colonnes de 16 pixels sur toute sa hauteur : chaque colonne est une paire de sprites attachés (sprite pair et sprite impair, deux canaux DMA sur 8), placée à HSTART + 16 × colonne, au même VSTART que les autres. Toutes les colonnes affichent les registres 17–31, communs à toutes les paires attachées : 4 colonnes au plus. Une colonne omise n'est pas affichée."
+msgstr "Das Bild wird in Spalten von 16 Pixeln über seine ganze Höhe zerlegt: jede Spalte ist ein Paar angehängter Sprites (gerader und ungerader Sprite, zwei von 8 DMA-Kanälen), platziert bei HSTART + 16 × Spalte, mit demselben VSTART wie die anderen. Alle Spalten zeigen die Register 17–31, die allen angehängten Paaren gemeinsam sind: höchstens 4 Spalten. Eine weggelassene Spalte wird nicht angezeigt."

@@ -26,7 +26,7 @@
 //! combinaison OU (bit CC) ; `sam-linear` et `sam-asm` (SimCoupe 1.2.15,
 //! comparaison octet par octet de l'écran MODE 4 et de la CLUT) ;
 //! `amiga-sprite` (FS-UAE 3.0.3, A500 + Kickstart 1.3, sprites simples et
-//! attachés) ; `atari-planar` et `atari-asm` (Hatari 2.4.1, ST et STE) ;
+//! attachés ; colonnes attachées juxtaposées : cible `amiga-composite`) ; `atari-planar` et `atari-asm` (Hatari 2.4.1, ST et STE) ;
 //! `next-sprites` et `next-nex` (CSpect 4.5.1, sprites simples et sprites
 //! relatifs : cible `next-composite`) ; `thomson-linear` et
 //! `thomson-asm` (dcmoto 2026.01.14 sous wine, MO5, TO7/70, TO8) ;
@@ -10488,9 +10488,13 @@ impl Exporter for AmigaSprites {
         )
     }
     fn supports(&self, machine: &str, mode: &str) -> bool {
-        machine == "amiga-ocs" && (mode == "hw-sprite" || mode == "hw-sprite-attached")
+        machine == "amiga-ocs"
+            && matches!(mode, "hw-sprite" | "hw-sprite-attached" | "hw-composite")
     }
     fn export(&self, ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatError> {
+        if sprite_hardware::profiles::amiga::is_composite_mode(ctx.mode.id) {
+            return amiga_columns(ctx);
+        }
         let frames = scoped_frames(ctx.project, &ctx.sprites);
         let mut bytes = Vec::new();
         let mut sizes = Vec::new();
@@ -10544,6 +10548,100 @@ impl Exporter for AmigaSprites {
             records: vec![(format!("{}.spr", ctx.base), offsets(sizes))],
         })
     }
+}
+
+/// `amiga-sprite` en mode `hw-composite` (colonnes de paires attachées
+/// juxtaposées, ADR-061) : chaque frame est décomposée par
+/// `sprite_hardware::compose::decompose` ; la colonne de rang `r` de la pile
+/// (décalage `16·c` de sa case `c`) est encodée par
+/// [`amiga::encode_attached`] en deux structures : sprite pair `2r` (bits 0–1
+/// de chaque pixel), puis sprite impair `2r + 1` (bits 2–3, bit ATTACH = bit
+/// 7 de `SPRxCTL`), toutes deux à `HSTART = $80 + 16·c`, `VSTART = $2C`,
+/// `VSTOP = VSTART + hauteur` (mots gros-boutistes, voir le module
+/// [`amiga`]). Le fichier `.spr` contient, frame après frame, les paires de
+/// structures dans l'ordre de la pile. Couleurs : registres 17–31, communs à
+/// toutes les paires attachées (HRM, nœud 00C6) ; une seule palette.
+fn amiga_columns(ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatError> {
+    use sprite_hardware::compose::{effective_stack, layer_label, stack_tiles};
+    let Some(rule) = ctx.mode.composition else {
+        return Err(FormatError::Unsupported(tr!(
+            "le mode {} n'a pas de colonnes attachées",
+            ctx.mode.id
+        )));
+    };
+    let frames = scoped_frames(ctx.project, &ctx.sprites);
+    let mut bytes = Vec::new();
+    let mut sizes = Vec::with_capacity(frames.len());
+    let mut columns = Vec::with_capacity(frames.len());
+    for f in &frames {
+        let layers = decompose_scoped(ctx, f)?;
+        let mut n = 0;
+        for l in &layers {
+            let dx = u16::try_from(l.offset.x).map_err(|_| {
+                FormatError::Unsupported(tr!("décalage de colonne {} invalide", l.offset.x))
+            })?;
+            let (even, odd) = amiga::encode_attached(
+                &l.frame,
+                amiga::DEFAULT_HSTART + dx,
+                amiga::DEFAULT_VSTART,
+            )?;
+            n += even.len() + odd.len();
+            bytes.extend(even);
+            bytes.extend(odd);
+        }
+        sizes.push(n);
+        columns.push(layers.len());
+    }
+    let mut manifest = vec![tr!(
+        "Colonnes attachées : chaque frame est découpée en colonnes de 16 pixels (colonnes vides omises si demandé) ; la colonne de rang r de la pile = structure du sprite pair 2(n+r) (bits 0–1) suivie de celle du sprite impair 2(n+r)+1 (bits 2–3, bit ATTACH), n = 0 pour un objet seul ; même VSTART ${:02X} pour toutes, HSTART = ${:02X} + 16·colonne (pixels basse résolution). Couleurs COLOR17–31, communes à toutes les paires attachées. Priorité : le sprite de plus petit numéro est devant (les colonnes ne se recouvrent pas). 8 canaux DMA : 4 colonnes au plus.",
+        amiga::DEFAULT_VSTART,
+        amiga::DEFAULT_HSTART
+    )];
+    let mut offset = 0;
+    for (i, ((f, n), k)) in frames.iter().zip(&sizes).zip(&columns).enumerate() {
+        manifest.push(tr!(
+            "  frame #{i:<3} {:<32} décalage {offset:>6} (0x{offset:04X}), {n} octets ({k} colonne(s))",
+            f.label()
+        ));
+        offset += n;
+    }
+    for &sref in &ctx.sprites {
+        let sprite = ctx.project.sprite(sref)?;
+        let stack = effective_stack(rule, sprite);
+        let height = sprite.size.height as usize;
+        manifest.push(tr!(
+            "sprite « {} » ({}×{}) : {} colonne(s) = {} canaux DMA ; structures de {} octets chacune",
+            sprite.name,
+            sprite.size.width,
+            sprite.size.height,
+            stack.len(),
+            2 * stack.len(),
+            4 + 4 * height + 4
+        ));
+        for (r, (layer, (c, _))) in stack.layers.iter().zip(stack_tiles(&stack)).enumerate() {
+            let dx = 16 * u16::from(c);
+            manifest.push(tr!(
+                "  colonne {r} → sprites 2(n+{r}) et 2(n+{r})+1 (ATTACH) : {} ; HSTART = ${:03X} (+{dx}), VSTART = ${:02X}",
+                layer_label(layer.kind, &layer.name),
+                amiga::DEFAULT_HSTART + dx,
+                amiga::DEFAULT_VSTART
+            ));
+        }
+        manifest.push(tr!(
+            "couleurs du sprite « {} » ({}) :",
+            sprite.name,
+            t("COLOR17–31, toutes les paires attachées")
+        ));
+        manifest.extend(palette_lines(ctx, sref));
+    }
+    Ok(ExportOutput {
+        files: vec![OutputFile {
+            name: format!("{}.spr", ctx.base),
+            bytes,
+        }],
+        manifest,
+        records: vec![(format!("{}.spr", ctx.base), offsets(sizes))],
+    })
 }
 
 #[cfg(test)]
@@ -11423,7 +11521,7 @@ mod tests {
     fn meta_project(machine: &str, mode: &str, omit: bool) -> Project {
         let (_, m) = find_mode(machine, mode).unwrap();
         let rule = m.composition.unwrap();
-        let side = rule.tile_side().unwrap() as i32;
+        let side = rule.tile_size().unwrap().width as i32;
         let size = sprite_core::Size::new(2 * side as u32, 2 * side as u32);
         let mut p = Project::new("Démo", machine, mode, default_palette(m), size, 0).unwrap();
         p.sheets[0].sprites[0].animations[0]
@@ -11443,6 +11541,107 @@ mod tests {
             f.pixels.set(Point::new(side + 3, side + 3), 1);
         }
         p
+    }
+
+    /// Amiga, colonnes attachées (ADR-061) : objet de 64×2 dont la colonne 2
+    /// (vide) est omise ; vecteur de référence des mots de contrôle et des
+    /// données de chaque paire, décodage inverse, manifeste ; un sprite de 16
+    /// pixels donne les mêmes octets que le mode `hw-sprite-attached`.
+    #[test]
+    fn amiga_attached_columns_reference_vectors() {
+        let mut p = project("amiga-ocs", "hw-composite");
+        let rule = find_mode("amiga-ocs", "hw-composite")
+            .unwrap()
+            .1
+            .composition
+            .unwrap();
+        {
+            let s = &mut p.sheets[0].sprites[0];
+            *s = sprite_core::Sprite::new("objet", sprite_core::Size::new(64, 2), 0).unwrap();
+            let f = &mut s.animations[0].frames[0];
+            f.pixels.set(Point::new(0, 0), 1);
+            f.pixels.set(Point::new(17, 1), 6);
+            f.pixels.set(Point::new(63, 0), 15);
+            s.animations[0].duplicate_frame(0).unwrap();
+            let kept = sprite_hardware::compose::omit_empty_tiles(
+                rule,
+                &sprite_hardware::compose::tile_grid(rule, s.size),
+                s,
+            );
+            s.layers = Some(kept);
+        }
+        p.assign_ids();
+        let files = run_export(&p, "amiga-sprite", &ExportScope::Project).unwrap();
+        let spr = &files
+            .iter()
+            .find(|f| f.name.ends_with(".spr"))
+            .unwrap()
+            .bytes;
+        // 2 frames × 3 colonnes × 2 structures × (2 + 2·2 + 2 mots).
+        assert_eq!(spr.len(), 2 * 3 * 2 * 16);
+        let words: Vec<u16> = spr
+            .chunks(2)
+            .map(|c| u16::from_be_bytes([c[0], c[1]]))
+            .collect();
+        #[rustfmt::skip]
+        let frame: [u16; 48] = [
+            // Colonne 0 (HSTART $80) : pair, impair (ATTACH).
+            0x2C40, 0x2E00, 0x8000, 0x0000, 0x0000, 0x0000, 0, 0,
+            0x2C40, 0x2E80, 0x0000, 0x0000, 0x0000, 0x0000, 0, 0,
+            // Colonne 1 (HSTART $90) : pixel (1, 1) d'index 6 = %0110.
+            0x2C48, 0x2E00, 0x0000, 0x0000, 0x0000, 0x4000, 0, 0,
+            0x2C48, 0x2E80, 0x0000, 0x0000, 0x4000, 0x0000, 0, 0,
+            // Colonne de la case 3 (HSTART $B0) : pixel (15, 0) d'index 15.
+            0x2C58, 0x2E00, 0x0001, 0x0001, 0x0000, 0x0000, 0, 0,
+            0x2C58, 0x2E80, 0x0001, 0x0001, 0x0000, 0x0000, 0, 0,
+        ];
+        assert_eq!(&words[..48], &frame);
+        assert_eq!(&words[48..], &frame);
+        // Décodeur inverse : la paire de la case 3 redonne sa colonne.
+        let decoded = amiga::decode_attached(&spr[64..80], &spr[80..96]).unwrap();
+        assert_eq!(decoded[15], 15);
+        assert_eq!(decoded.iter().filter(|&&v| v != 0).count(), 1);
+        let manifest = files
+            .iter()
+            .find(|f| f.name.ends_with(".manifest.txt"))
+            .map(|f| String::from_utf8_lossy(&f.bytes).into_owned())
+            .unwrap();
+        assert!(
+            manifest.contains(
+                "colonne 2 → sprites 2(n+2) et 2(n+2)+1 (ATTACH) : Tuile (3, 0) ; HSTART = $0B0 (+48), VSTART = $2C"
+            ),
+            "{manifest}"
+        );
+        assert!(
+            manifest.contains("3 colonne(s) = 6 canaux DMA"),
+            "{manifest}"
+        );
+        assert!(manifest.contains("COLOR17–31"), "{manifest}");
+        // Colonne omise contenant un pixel : export refusé.
+        let mut bad = p.clone();
+        bad.sheets[0].sprites[0].animations[0].frames[1]
+            .pixels
+            .set(Point::new(40, 0), 2);
+        assert!(run_export(&bad, "amiga-sprite", &ExportScope::Project).is_err());
+        // Sprite de 16 pixels : mêmes octets que la paire attachée simple.
+        let mut one = project("amiga-ocs", "hw-composite");
+        one.sheets[0].sprites[0] =
+            sprite_core::Sprite::new("s", sprite_core::Size::new(16, 3), 0).unwrap();
+        one.sheets[0].sprites[0].animations[0].frames[0]
+            .pixels
+            .set(Point::new(5, 2), 9);
+        one.assign_ids();
+        let mut attached = one.clone();
+        attached.mode = "hw-sprite-attached".into();
+        let spr = |p: &Project| {
+            run_export(p, "amiga-sprite", &ExportScope::Project)
+                .unwrap()
+                .into_iter()
+                .find(|f| f.name.ends_with(".spr"))
+                .unwrap()
+                .bytes
+        };
+        assert_eq!(spr(&one), spr(&attached));
     }
 
     #[test]

@@ -4679,3 +4679,21 @@ msgstr "X von Sprite {k}"
 
 msgid "Y du sprite {k}"
 msgstr "Y von Sprite {k}"
+
+msgid "le mode {} n'a pas de colonnes attachées"
+msgstr "Modus {} hat keine angehängten Spalten"
+
+msgid "décalage de colonne {} invalide"
+msgstr "ungültiger Spaltenversatz {}"
+
+msgid "Colonnes attachées : chaque frame est découpée en colonnes de 16 pixels (colonnes vides omises si demandé) ; la colonne de rang r de la pile = structure du sprite pair 2(n+r) (bits 0–1) suivie de celle du sprite impair 2(n+r)+1 (bits 2–3, bit ATTACH), n = 0 pour un objet seul ; même VSTART ${:02X} pour toutes, HSTART = ${:02X} + 16·colonne (pixels basse résolution). Couleurs COLOR17–31, communes à toutes les paires attachées. Priorité : le sprite de plus petit numéro est devant (les colonnes ne se recouvrent pas). 8 canaux DMA : 4 colonnes au plus."
+msgstr "Angehängte Spalten: jedes Frame wird in Spalten von 16 Pixeln zerlegt (leere Spalten auf Wunsch weggelassen); die Spalte mit Rang r im Stapel = Struktur des geraden Sprites 2(n+r) (Bits 0–1), gefolgt von der des ungeraden Sprites 2(n+r)+1 (Bits 2–3, ATTACH-Bit), n = 0 für ein einzelnes Objekt; gleiches VSTART ${:02X} für alle, HSTART = ${:02X} + 16·Spalte (Lowres-Pixel). Farben COLOR17–31, allen angehängten Paaren gemeinsam. Priorität: der Sprite mit der kleinsten Nummer liegt vorn (die Spalten überlappen sich nicht). 8 DMA-Kanäle: höchstens 4 Spalten."
+
+msgid "  frame #{i:<3} {:<32} décalage {offset:>6} (0x{offset:04X}), {n} octets ({k} colonne(s))"
+msgstr "  Frame #{i:<3} {:<32} Versatz {offset:>6} (0x{offset:04X}), {n} Bytes ({k} Spalte(n))"
+
+msgid "sprite « {} » ({}×{}) : {} colonne(s) = {} canaux DMA ; structures de {} octets chacune"
+msgstr "Sprite „{}“ ({}×{}): {} Spalte(n) = {} DMA-Kanäle; Strukturen von je {} Bytes"
+
+msgid "  colonne {r} → sprites 2(n+{r}) et 2(n+{r})+1 (ATTACH) : {} ; HSTART = ${:03X} (+{dx}), VSTART = ${:02X}"
+msgstr "  Spalte {r} → Sprites 2(n+{r}) und 2(n+{r})+1 (ATTACH): {}; HSTART = ${:03X} (+{dx}), VSTART = ${:02X}"

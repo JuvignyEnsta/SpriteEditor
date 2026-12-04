@@ -1683,3 +1683,18 @@ msgstr "no tile: add at least one tile (cell map)"
 
 msgid "Montre ce que les sprites matériels afficheront (tuiles omises transparentes) ; un pixel surligné en magenta ne peut pas être représenté (voir les diagnostics)."
 msgstr "Shows what the hardware sprites will display (omitted tiles transparent); a pixel highlighted in magenta cannot be represented (see the diagnostics)."
+
+msgid "{k} colonne(s) attachée(s) = {} canaux DMA sur {max} (une paire de sprites par colonne), soit {} objet(s) de ce type au plus ; les registres 17–31 sont communs à toutes les colonnes"
+msgstr "{k} attached column(s) = {} DMA channels out of {max} (one sprite pair per column), i.e. at most {} object(s) of this kind; registers 17–31 are shared by all columns"
+
+msgid "paire n+{r}"
+msgstr "pair n+{r}"
+
+msgid "Colonne {} : HSTART + {x} pixels basse résolution, même VSTART"
+msgstr "Column {}: HSTART + {x} low-resolution pixels, same VSTART"
+
+msgid "paire n+{r} : {} (sprites pair et impair attachés)"
+msgstr "pair n+{r}: {} (attached even and odd sprites)"
+
+msgid "L'image est découpée en colonnes de 16 pixels sur toute sa hauteur : chaque colonne est une paire de sprites attachés (sprite pair et sprite impair, deux canaux DMA sur 8), placée à HSTART + 16 × colonne, au même VSTART que les autres. Toutes les colonnes affichent les registres 17–31, communs à toutes les paires attachées : 4 colonnes au plus. Une colonne omise n'est pas affichée."
+msgstr "The image is cut into 16-pixel columns over its full height: each column is a pair of attached sprites (even sprite and odd sprite, two DMA channels out of 8), placed at HSTART + 16 × column, at the same VSTART as the others. All columns display registers 17–31, shared by all attached pairs: at most 4 columns. An omitted column is not displayed."

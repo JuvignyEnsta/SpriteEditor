@@ -489,7 +489,12 @@ Deux combinaisons propres à un circuit sont prises en charge :
     15 couleurs) : ils ne se construisent pas dans une scène mais forment un
     \textbf{mode à part}, \id{amiga-ocs/hw-sprite-attached}, dans lequel
     chaque sprite du projet est dessiné directement en 15 couleurs ;
-    l'export répartit ses bits sur les deux canaux (section~\ref{sec:amiga-attache}).
+    l'export répartit ses bits sur les deux canaux (section~\ref{sec:amiga-attache}) ;
+    le mode \id{amiga-ocs/hw-composite} juxtapose 2 à 4 paires pour un objet
+    de 32 à 64 pixels (section~\ref{sec:amiga-colonnes}). Dans une scène,
+    chaque colonne attachée compte deux canaux, et deux sprites attachés de
+    couleurs 1 à 15 différentes sont une erreur
+    (\id{scene.amiga-attached-colors}) : les registres 17--31 sont communs.
 \end{itemize}
 Pour toutes les autres machines, l'aperçu superpose simplement les pixels
 opaques selon la priorité.

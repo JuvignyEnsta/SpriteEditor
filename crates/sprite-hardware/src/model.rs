@@ -737,11 +737,12 @@ pub enum CompositionRule {
         /// Sprites matériels : 128.
         max_sprites: u8,
     },
-    /// **Méta-sprite juxtaposé** (CPC Plus, Picocomputer 6502 ; ADR-060) :
-    /// l'image composée est découpée en tuiles (`sprite_core::LayerKind::
-    /// Tile`) aux positions adjacentes, chacune étant un sprite matériel
-    /// ordinaire du mode simple de la cible, placé à la position de l'objet
-    /// plus celle de sa case. Les pixels sont des index de la palette du mode
+    /// **Méta-sprite juxtaposé** (CPC Plus, Picocomputer 6502 ; ADR-060 ;
+    /// colonnes de paires attachées de l'Amiga, ADR-061) : l'image composée
+    /// est découpée en tuiles (`sprite_core::LayerKind::Tile`) aux positions
+    /// adjacentes, chacune étant un sprite matériel ordinaire (sur l'Amiga,
+    /// une paire attachée) du mode simple de la cible, placé à la position de
+    /// l'objet plus celle de sa case. Les pixels sont des index de la palette du mode
     /// (0 transparent) ; les tuiles ne se recouvrent jamais, donc la priorité
     /// entre sprites ne change pas l'image. Aucune couleur n'est gagnée : la
     /// technique n'agrandit que l'objet. Géométrie, nombre de sprites et
@@ -784,25 +785,75 @@ pub enum TileTarget {
         /// Profondeur des tuiles : 1, 2, 4 ou 8 bits par pixel.
         bpp: u8,
     },
+    /// Amiga, **paires de sprites attachés juxtaposées** (référence
+    /// `amiga-hrm`, nœuds 00C3 à 00C6 du *Hardware Reference Manual* ;
+    /// ADR-061). Chaque tuile est une **colonne** de `width` pixels de large
+    /// sur toute la hauteur de l'image ([`AMIGA_COLUMN_HEIGHT`] au plus) :
+    /// une paire attachée (sprite pair `2k`, bits 0–1 de la couleur ; sprite
+    /// impair `2k + 1`, bits 2–3 et bit ATTACH, bit 7 du second mot de
+    /// contrôle), donc **deux** canaux DMA sur 8. Les paires possibles sont
+    /// 0/1, 2/3, 4/5 et 6/7 (« sprite 1 to sprite 0 […] sprite 7 to sprite
+    /// 6 », nœud 00C6) : 4 colonnes au plus. Les colonnes partagent la table
+    /// de couleurs 17–31 (« any or all of these attachments can be active
+    /// during the same display field », même nœud), donc les 15 couleurs de
+    /// la palette du sprite ; la colonne `c` est placée en `HSTART + width·c`
+    /// (pixels basse résolution), toutes au même `VSTART`/`VSTOP`. Le plus
+    /// petit numéro est devant (nœud 00C3), mais les colonnes ne se
+    /// recouvrent pas : l'ordre ne change pas l'image (« placing two sprites
+    /// next to each other », nœud 00C5, figure 4-12). OCS/ECS : `width` =
+    /// 16 ; la valeur reste un paramètre pour les colonnes de 32 ou 64
+    /// pixels de l'AGA (`FMODE`), non proposées pour l'instant.
+    AmigaAttached {
+        /// Largeur d'une colonne en pixels basse résolution : 16 (OCS/ECS).
+        width: u8,
+    },
 }
 
+/// Hauteur d'une colonne attachée de l'Amiga ([`TileTarget::AmigaAttached`]) :
+/// la hauteur maximale des modes à sprites matériels de l'éditeur (256 lignes,
+/// écran PAL), donc une seule rangée de colonnes. Le matériel admet des
+/// sprites plus hauts (VSTOP sur 9 bits), non proposés.
+pub const AMIGA_COLUMN_HEIGHT: u32 = 256;
+
 impl TileTarget {
-    /// Côté maximal d'une tuile, en pixels de l'image : 16 sur le CPC Plus,
-    /// 64 sur le RP6502.
-    pub fn tile_side(self) -> u32 {
+    /// Taille maximale d'une tuile, en pixels de l'image : 16×16 sur le CPC
+    /// Plus, 64×64 sur le RP6502 ; colonne de `width` × 256 (toute la
+    /// hauteur de l'image) sur l'Amiga.
+    pub fn tile_size(self) -> sprite_core::Size {
         match self {
-            TileTarget::CpcPlus { .. } => 16,
-            TileTarget::Rp6502 { .. } => 64,
+            TileTarget::CpcPlus { .. } => sprite_core::Size::new(16, 16),
+            TileTarget::Rp6502 { .. } => sprite_core::Size::new(64, 64),
+            TileTarget::AmigaAttached { width } => {
+                sprite_core::Size::new(u32::from(width), AMIGA_COLUMN_HEIGHT)
+            }
         }
     }
 
-    /// Nombre de sprites matériels de la machine (`None` : pas de nombre
-    /// fixe, RP6502).
+    /// Nombre de sprites matériels (canaux) de la machine (`None` : pas de
+    /// nombre fixe, RP6502) : 16 sur le CPC Plus, 8 canaux DMA sur l'Amiga.
     pub fn max_sprites(self) -> Option<u8> {
         match self {
             TileTarget::CpcPlus { .. } => Some(16),
             TileTarget::Rp6502 { .. } => None,
+            TileTarget::AmigaAttached { .. } => Some(8),
         }
+    }
+
+    /// Sprites matériels (canaux) occupés par une tuile : 2 pour une colonne
+    /// attachée de l'Amiga (sprite pair + sprite impair), 1 ailleurs.
+    pub fn sprites_per_tile(self) -> usize {
+        match self {
+            TileTarget::AmigaAttached { .. } => 2,
+            TileTarget::CpcPlus { .. } | TileTarget::Rp6502 { .. } => 1,
+        }
+    }
+
+    /// Nombre maximal de tuiles d'un objet : `max_sprites / sprites_per_tile`
+    /// (16 sur le CPC Plus, 4 colonnes sur l'Amiga) ; `None` sans nombre fixe
+    /// (RP6502).
+    pub fn max_tiles(self) -> Option<usize> {
+        self.max_sprites()
+            .map(|n| usize::from(n) / self.sprites_per_tile())
     }
 
     /// Identifiant de la machine et du mode **simple** dont l'encodeur sert
@@ -816,21 +867,26 @@ impl TileTarget {
             TileTarget::Rp6502 { bpp: 2 } => ("rp6502", "hw-m5c-2bpp"),
             TileTarget::Rp6502 { bpp: 4 } => ("rp6502", "hw-m5c-4bpp"),
             TileTarget::Rp6502 { .. } => ("rp6502", "hw-m5c-8bpp"),
+            TileTarget::AmigaAttached { width: 32 } => ("amiga-aga", "hw-sprite-attached-32"),
+            TileTarget::AmigaAttached { width: 64 } => ("amiga-aga", "hw-sprite-attached-64"),
+            TileTarget::AmigaAttached { .. } => ("amiga-ocs", "hw-sprite-attached"),
         }
     }
 
-    /// Plus grand index de l'image : 15 sur le CPC Plus, `2^bpp − 1` sur le
-    /// RP6502.
+    /// Plus grand index de l'image : 15 sur le CPC Plus et l'Amiga (registres
+    /// 17–31), `2^bpp − 1` sur le RP6502.
     pub fn max_index(self) -> sprite_core::Px {
         match self {
             TileTarget::CpcPlus { .. } => 15,
             TileTarget::Rp6502 { bpp } => (1 << u32::from(bpp.min(8))) - 1,
+            TileTarget::AmigaAttached { .. } => 15,
         }
     }
 }
 
 impl CompositionRule {
-    /// Nombre maximal de couches d'un sprite composé.
+    /// Nombre maximal de couches d'un sprite composé (Amiga : 4 colonnes
+    /// attachées, deux canaux chacune).
     pub fn max_layers(self) -> usize {
         match self {
             CompositionRule::C64MulticolorHires { max_sprites }
@@ -838,24 +894,37 @@ impl CompositionRule {
             | CompositionRule::NextRelative { max_sprites, .. } => usize::from(max_sprites),
             CompositionRule::V9938Planes { per_line, .. } => usize::from(per_line),
             CompositionRule::Tiles { target } => target
-                .max_sprites()
-                .map_or(sprite_core::layers::MAX_LAYERS, usize::from),
+                .max_tiles()
+                .unwrap_or(sprite_core::layers::MAX_LAYERS),
         }
     }
 
     /// Nombre de sprites matériels du VDP, pour le coût d'un objet : 8 au C64,
     /// 32 sur le TMS9918A et le V9938 (sprite mode 2 : 32 plans, *MSX2
     /// Technical Handbook*, ch. 4 § 5.3), 128 sur le Spectrum Next, 16 sur le
-    /// CPC Plus. Diffère de [`Self::max_layers`] sur le V9938, où un objet n'a
-    /// pas plus de plans que de sprites par ligne. RP6502 (pas de nombre
-    /// fixe) : la borne de sûreté `sprite_core::layers::MAX_LAYERS`.
+    /// CPC Plus, 8 canaux DMA sur l'Amiga. Diffère de [`Self::max_layers`] sur
+    /// le V9938, où un objet n'a pas plus de plans que de sprites par ligne, et
+    /// sur l'Amiga, où une colonne attachée occupe deux canaux
+    /// ([`Self::sprites_per_layer`]). RP6502 (pas de nombre fixe) : la borne
+    /// de sûreté `sprite_core::layers::MAX_LAYERS`.
     pub fn total_sprites(self) -> usize {
         match self {
             CompositionRule::C64MulticolorHires { max_sprites }
             | CompositionRule::PriorityOverlay { max_sprites, .. }
             | CompositionRule::NextRelative { max_sprites, .. } => usize::from(max_sprites),
             CompositionRule::V9938Planes { .. } => 32,
-            CompositionRule::Tiles { .. } => self.max_layers(),
+            CompositionRule::Tiles { target } => target
+                .max_sprites()
+                .map_or(sprite_core::layers::MAX_LAYERS, usize::from),
+        }
+    }
+
+    /// Sprites matériels (canaux) occupés par **une** couche : 2 pour une
+    /// colonne attachée de l'Amiga (paire pair + impair), 1 ailleurs.
+    pub fn sprites_per_layer(self) -> usize {
+        match self {
+            CompositionRule::Tiles { target } => target.sprites_per_tile(),
+            _ => 1,
         }
     }
 
@@ -901,7 +970,8 @@ impl CompositionRule {
     }
 
     /// Vrai si les couches sont des **tuiles** de l'image (sprites relatifs
-    /// du Spectrum Next, méta-sprites juxtaposés du CPC Plus et du RP6502).
+    /// du Spectrum Next, méta-sprites juxtaposés du CPC Plus et du RP6502,
+    /// colonnes attachées de l'Amiga).
     pub fn is_tiled(self) -> bool {
         matches!(
             self,
@@ -909,12 +979,23 @@ impl CompositionRule {
         )
     }
 
-    /// Côté maximal d'une tuile en pixels (16 sur le Spectrum Next et le CPC
-    /// Plus, 64 sur le RP6502) ; `None` pour les couches superposées.
-    pub fn tile_side(self) -> Option<u32> {
+    /// Taille maximale d'une tuile en pixels (16×16 sur le Spectrum Next et
+    /// le CPC Plus, 64×64 sur le RP6502, colonne de 16 × 256 sur l'Amiga) ;
+    /// `None` pour les couches superposées.
+    ///
+    /// ```
+    /// use sprite_core::Size;
+    /// use sprite_hardware::model::{CompositionRule, TileTarget};
+    /// let amiga = CompositionRule::Tiles { target: TileTarget::AmigaAttached { width: 16 } };
+    /// assert_eq!(amiga.tile_size(), Some(Size::new(16, 256)));
+    /// assert_eq!(amiga.max_layers(), 4);
+    /// assert_eq!(amiga.total_sprites(), 8);
+    /// assert_eq!(amiga.sprites_per_layer(), 2);
+    /// ```
+    pub fn tile_size(self) -> Option<sprite_core::Size> {
         match self {
-            CompositionRule::NextRelative { .. } => Some(16),
-            CompositionRule::Tiles { target } => Some(target.tile_side()),
+            CompositionRule::NextRelative { .. } => Some(sprite_core::Size::new(16, 16)),
+            CompositionRule::Tiles { target } => Some(target.tile_size()),
             _ => None,
         }
     }

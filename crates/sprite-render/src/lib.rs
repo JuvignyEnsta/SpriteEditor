@@ -1107,4 +1107,36 @@ mod tests {
         p.sheets[0].sprites[0].layers = None;
         assert_eq!(p, before);
     }
+
+    /// Colonnes attachées de l'Amiga (ADR-061) : masquer une colonne la rend
+    /// transparente sur toute la hauteur ; les données ne changent pas.
+    #[test]
+    fn amiga_hidden_column_is_transparent_over_the_full_height() {
+        let (_, mode) = find_mode("amiga-ocs", "hw-composite").unwrap();
+        let mut p = Project::new(
+            "a",
+            "amiga-ocs",
+            "hw-composite",
+            default_palette(mode),
+            Size::new(48, 40),
+            0,
+        )
+        .unwrap();
+        let f = &mut p.sheets[0].sprites[0].animations[0].frames[0];
+        f.pixels.set(Point::new(3, 39), 5);
+        f.pixels.set(Point::new(20, 30), 11);
+        let before = p.clone();
+        let ctx = ColorContext::for_sprite(mode, &p, &p.sheets[0].sprites[0]);
+        let hidden = view(
+            &p,
+            mode,
+            LayerView {
+                hidden: 1 << 1,
+                hardware: true,
+            },
+        );
+        assert_eq!(hidden.get(3, 39), Some(ctx.rgba(5)));
+        assert_ne!(hidden.get(20, 30), Some(ctx.rgba(11)));
+        assert_eq!(p, before);
+    }
 }

@@ -63,7 +63,8 @@ section~\ref{sec:sprite-verify}) :
   \item \code{sam-linear}, \code{sam-asm} : SimCoupe 1.2.15, comparaison
     octet par octet de l'écran MODE~4 et de la CLUT ;
   \item \code{amiga-sprite} : FS-UAE 3.0.3 (A500, Kickstart 1.3), sprites
-    simples et attachés ;
+    simples et attachés ; paires attachées juxtaposées (cible
+    \code{amiga-composite}, ADR-061) ;
   \item \code{atari-planar}, \code{atari-asm} (jalon~4) : Hatari 2.4.1, ST
     (TOS 1.02) en basse et moyenne résolution, STE (TOS 2.06) avec une palette
     à niveaux impairs ;
@@ -418,7 +419,7 @@ compatible (section~\ref{sec:codegen}).
   \code{rp6502-basic} & idem (29~novembre 2026) & \code{base.bas} (Microsoft BASIC en texte, majuscules : \code{DATA} chargées en XRAM par \code{POKE 65508}, \code{xreg} par \code{POKE 65516}, \code{POKE 65519,1} et \code{WAIT 65522,128,128}, sous-programmes \emph{position} et \emph{image}, exemple) ; options \code{ligne}, \code{pas}, \code{exemple}, \code{data} ; \code{EmulatorVerified} (section~\ref{sec:basic-rp6502-archi}) \\
   \code{cpcplus-asic} & \code{cpc-plus/hw-sprite-x1}, \code{x2}, \code{x4}, \code{hw-composite-x1}, \code{x2}, \code{x4} & \code{base.asp} (256 octets par frame ; méta-sprite : 256 octets par tuile, tuiles de chaque frame à la suite, section~\ref{sec:compose-tiles}), \code{base.pal} (30 octets : couleurs 1 à 15 du premier sprite) ; \code{EmulatorVerified} \\
   \code{cpcplus-cpr} & idem & \code{base.asp} (première frame), \code{base.pal}, \code{exemple.asm} (→ \code{exemple.cpr} ; méta-sprite : un sprite de l'ASIC par tuile) ; \code{EmulatorVerified} (jalon~3 ; ADR-060) \\
-  \code{amiga-sprite} & \code{amiga-ocs/hw-sprite}, \code{hw-sprite-attached} & \code{base.spr} (une structure DMA par frame, ou une paire pair + impair en mode attaché) ; \code{EmulatorVerified} \\
+  \code{amiga-sprite} & \code{amiga-ocs/hw-sprite}, \code{hw-sprite-attached}, \code{hw-composite} (paires attachées juxtaposées, ADR-061) & \code{base.spr} (une structure DMA par frame, ou une paire pair + impair en mode attaché ; \code{hw-composite} : une paire par colonne, colonnes de chaque frame à la suite, section~\ref{sec:amiga-attached}) ; \code{EmulatorVerified} (colonnes : cible \code{amiga-composite}) \\
   \code{amiga-aga-}\allowbreak\code{sprite} & \code{amiga-aga/*} (six modes, \code{aga::layout}) & \code{base.spr} (structures de $w$~pixels), \code{base.pal} (deux mots par entrée, premier sprite) ; \code{EmulatorVerified} (jalon~4, section~\ref{sec:aga-format}) \\
   \code{code-c} & tout mode ayant un exporteur natif & un en-tête \code{.h} par fichier binaire de l'exporteur natif de base ; fichiers texte recopiés (section~\ref{sec:codegen}) ; \code{TestedByVectors} \\
   \code{code-rust} & idem & un module \code{.rs} par fichier binaire ; \code{TestedByVectors} \\
@@ -1029,6 +1030,15 @@ manifeste rappelle le canal de chacune et titre la liste des couleurs
 \code{decode\_attached(even, odd)} refuse une paire dont le sprite impair n'a
 pas le bit ATTACH (\code{Corrupt}), l'efface puis recombine
 \code{lo | hi << 2}.
+
+En mode \code{hw-composite} (paires attachées juxtaposées, ADR-061,
+section~\ref{sec:compose-amiga}), \code{amiga\_columns} applique
+\code{encode\_attached} à chaque colonne de la pile avec
+\code{HSTART} = \hex{\$80} + 16·$c$ : pour chaque frame, les paires des
+colonnes à la suite ($2 \times (8 + 4h)$ octets par colonne) ; le
+manifeste donne pour chaque colonne les sprites $2(n+r)$ et $2(n+r)+1$,
+\code{HSTART} et \code{VSTART} (vecteur de référence à la
+section~\ref{sec:compose-amiga}).
 
 \begin{table}[htbp]
   \centering

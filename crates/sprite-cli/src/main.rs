@@ -179,7 +179,7 @@ enum Command {
         sprite: String,
         #[arg(
             long,
-            help = t("Nouvelles couches, de l'avant vers l'arrière, séparées par des virgules : mc (multicolore) et hires1 à hires7 sur le C64, plan1 à plan32 sur le MSX1 et le TI-99/4A, sup1 à sup8 (superposition), or1=code à or4=code (OU, code fixe) ou or1 à or4 (OU, code par ligne) sur les MSX2, MSX2+ et turbo R ; sur le Spectrum Next, aC.L (ancre en colonne C, ligne L), uC.L (ancre d'un groupe unifié) et rC.L (tuile relative), suivis au besoin de /O (offset de palette), ou les mots grid (grille complète), grid-unified, omit-empty (omettre les tuiles vides) et auto-offsets (offsets déduits des pixels) ; pour les méta-sprites du CPC Plus et du RP6502, tC.L (tuile en colonne C, ligne L), ou grid et omit-empty ; les pixels des couches retirées sont effacés (sauf sur le V9938 et dans les modes à tuiles, où la validation signale les pixels non représentables).")
+            help = t("Nouvelles couches, de l'avant vers l'arrière, séparées par des virgules : mc (multicolore) et hires1 à hires7 sur le C64, plan1 à plan32 sur le MSX1 et le TI-99/4A, sup1 à sup8 (superposition), or1=code à or4=code (OU, code fixe) ou or1 à or4 (OU, code par ligne) sur les MSX2, MSX2+ et turbo R ; sur le Spectrum Next, aC.L (ancre en colonne C, ligne L), uC.L (ancre d'un groupe unifié) et rC.L (tuile relative), suivis au besoin de /O (offset de palette), ou les mots grid (grille complète), grid-unified, omit-empty (omettre les tuiles vides) et auto-offsets (offsets déduits des pixels) ; pour les méta-sprites du CPC Plus et du RP6502, tC.L (tuile en colonne C, ligne L), ou grid et omit-empty ; pour les colonnes attachées de l'Amiga, tC.0 (colonne C), ou grid et omit-empty ; les pixels des couches retirées sont effacés (sauf sur le V9938 et dans les modes à tuiles, où la validation signale les pixels non représentables).")
         )]
         set: Option<String>,
     },
@@ -323,7 +323,7 @@ fn parse_size(s: &str) -> Result<Size, String> {
 /// Pile demandée par `layers --set` : liste lue par
 /// [`sprite_hardware::compose::parse_stack`], ou, pour les modes à tuiles
 /// (sprites relatifs du Spectrum Next, méta-sprites du CPC Plus et du
-/// RP6502), le mot `grid` (grille complète des tuiles de l'image), suivi au
+/// RP6502, colonnes attachées de l'Amiga), le mot `grid` (grille complète des tuiles de l'image), suivi au
 /// besoin de `omit-empty` (tuiles vides omises) ; `grid-unified` (groupe
 /// unifié) et `auto-offsets` (offsets de palette déduits des pixels, 4 bits)
 /// sont propres au Next. `omit-empty` et `auto-offsets` seuls s'appliquent à
@@ -351,7 +351,7 @@ fn layers_spec(
         .collect();
     if words.iter().any(|w| WORDS.contains(w)) && !rule.is_tiled() {
         return Err(
-            t("grid, grid-unified, omit-empty et auto-offsets sont réservés aux modes à tuiles (Spectrum Next, méta-sprites du CPC Plus et du RP6502)").to_owned(),
+            t("grid, grid-unified, omit-empty et auto-offsets sont réservés aux modes à tuiles (Spectrum Next, méta-sprites du CPC Plus et du RP6502, colonnes attachées de l'Amiga)").to_owned(),
         );
     }
     let next = matches!(rule, CompositionRule::NextRelative { .. });
@@ -603,7 +603,7 @@ fn run(cli: Cli) -> Result<ExitCode, String> {
                 .ok_or_else(|| tr!("mode {}/{} inconnu", p.machine, p.mode))?;
             let rule = mode.composition.ok_or_else(|| {
                 tr!(
-                    "le mode {}/{} n'a pas de sprites composés (convertir vers c64/hw-composite, msx1/hw-composite, ti99/hw-composite, msx2/hw-composite ou spectrum-next/hw-composite-4bit)",
+                    "le mode {}/{} n'a pas de sprites composés (convertir vers c64/hw-composite, msx1/hw-composite, ti99/hw-composite, msx2/hw-composite, spectrum-next/hw-composite-4bit, cpc-plus/hw-composite-x2, rp6502/hw-composite-8bpp ou amiga-ocs/hw-composite)",
                     p.machine,
                     p.mode
                 )
@@ -659,13 +659,15 @@ fn run(cli: Cli) -> Result<ExitCode, String> {
                 )
             );
             for (i, l) in stack.layers.iter().enumerate() {
-                println!(
-                    "  {}",
-                    tr!(
-                        "sprite n+{i} : {}",
-                        sprite_hardware::compose::layer_label(l.kind, &l.name)
-                    )
-                );
+                let label = sprite_hardware::compose::layer_label(l.kind, &l.name);
+                let line = if rule.sprites_per_layer() == 2 {
+                    // Amiga : une colonne = la paire attachée n+i (sprites
+                    // 2(n+i) et 2(n+i)+1).
+                    tr!("paire n+{i} : {} (sprites pair et impair attachés)", label)
+                } else {
+                    tr!("sprite n+{i} : {}", label)
+                };
+                println!("  {line}");
             }
             Ok(ExitCode::SUCCESS)
         }

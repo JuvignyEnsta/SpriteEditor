@@ -5543,12 +5543,13 @@ case, sans index ni attribut (\code{indices()} vide, \code{owns} faux,
 \code{(col, row)} pour les tuiles du Next \emph{et} les tuiles génériques,
 ce qui permet de partager le code de carte, de rang et d'omission.
 \code{TileTarget} (\fichier{crates/sprite-hardware/src/model.rs}) porte la
-géométrie : \code{tile\_side()} (16 ou~64), \code{max\_sprites()}
+géométrie : \code{tile\_size()} (16×16 ou~64×64 ; \code{tile\_side()}
+avant l'ADR-061, section~\ref{sec:compose-amiga}), \code{max\_sprites()}
 (\code{Some(16)} ou \code{None}), \code{simple\_mode()}
 (\code{cpc-plus/hw-sprite-x}$n$ ou \code{rp6502/hw-m5c-}$b$\code{bpp} :
 mode dont l'encodeur sert pour chaque tuile) et \code{max\_index()} (15 ou
 $2^{b} - 1$). Pour \code{Tiles} : \code{is\_tiled()} vrai,
-\code{tile\_side()} celui de la cible, \code{max\_layers} =
+\code{tile\_size()} celui de la cible, \code{max\_layers} =
 \code{total\_sprites} = 16 sur le CPC Plus et \code{MAX\_LAYERS} (borne de
 sûreté) sur le RP6502, \code{per\_line} \code{None},
 \code{index\_per\_layer} faux, \code{admits} n'accepte que
@@ -5561,11 +5562,11 @@ pas de 16 (défaut 32×32) sur le CPC Plus, de 4 à 256 par pas de~4 (défaut
 \fichier{compose.rs} : \code{tile\_grid(rule, size)} (grille complète,
 rangée par rangée ; Next : \code{next\_grid}), \code{default\_stack\_for}
 (grille complète pour toute règle à tuiles), \code{stack\_tiles(stack)},
-\code{tile\_cell(side, col, row, size)} (case rognée à l'image),
+\code{tile\_cell(tile, col, row, size)} (case rognée à l'image),
 \code{tile\_rank(rule, stack, p)} et \code{omit\_empty\_tiles(rule, stack,
 sprite)} (Next : \code{next\_omit\_empty} ; sinon, l'ordre des tuiles
 restantes est conservé et une pile entièrement vide garde sa première
-tuile). \code{decompose\_tiles(side, stack, frame)} range chaque pixel, tel
+tuile). \code{decompose\_tiles(tile, stack, frame)} range chaque pixel, tel
 quel, dans la tuile qui le contient ; chaque \code{LayerFrame} a pour
 \code{origin} le coin de sa case (nouveau champ, (0,~0) pour les couches
 superposées). Problème : \code{ComposeProblem::NoTile \{ index, col, row
@@ -5649,11 +5650,145 @@ réduites, tuile omise, deux frames) puis le programme \code{rp6502-basic}
 avec son exemple : 0~pixel différent. Détails à la
 section~\ref{sec:verif-meta-sprites}.
 
+\subsection{Amiga OCS/ECS : paires attachées juxtaposées (ADR-061)}
+\label{sec:compose-amiga}
+
+Tranche~2, reprise le 4~décembre 2026 avec une portée réduite (décision~6
+de la proposition) : mode \code{hw-composite} de \code{amiga-ocs}
+(\fichier{profiles/amiga.rs}, \code{amiga::is\_composite\_mode}). Un objet
+de 16 à 64~pixels de large est découpé en \textbf{colonnes} de 16~pixels ;
+chaque colonne est une \textbf{paire attachée} (sprite pair + sprite impair
+avec le bit ATTACH, section~\ref{sec:amiga-attached}). Plutôt qu'une
+variante \code{AmigaAttachedColumn} propre (envisagée par la proposition),
+la colonne est une \textbf{tuile} de la règle \code{Tiles}
+(section~\ref{sec:compose-tiles}) : la carte, le rang, l'omission, la
+pile \code{tC.L}, le rendu, la conversion et les diagnostics de position
+sont réutilisés. Le format de projet reste en v4.
+
+\paragraph{Règles et références.} Clé \code{amiga-attached-columns} de
+\fichier{verification.md}, HRM \cite{amiga-hrm}, nœuds 00C3 à 00C6.
+\begin{enumerate}
+  \item Paires 1→0, 3→2, 5→4, 7→6 ; \enquote{the ATTACH bit, bit~7 in
+    sprite control word~2, is set to~1 in the data structure for the
+    odd-numbered sprite} (nœud 00C6). La colonne de rang $r$ de la pile
+    occupe les sprites $2(n+r)$ et $2(n+r)+1$.
+  \item Juxtaposition : \enquote{You can create a wider sprite display by
+    placing two sprites next to each other} (nœud 00C5, fig.~4-12) ; la
+    colonne $c$ est à \code{HSTART} + $16c$ (pixels basse résolution), même
+    \code{VSTART} et \code{VSTOP} ; le plus petit numéro est devant
+    (nœud 00C3), sans effet visible puisque les colonnes sont disjointes.
+  \item 8 canaux DMA, 2 par colonne : 4~colonnes au plus. La table COLOR17
+    à COLOR31 est commune à toutes les paires attachées (\enquote{Any or all
+    of these attachments can be active during the same display field},
+    nœud 00C6) : aucune couleur n'est gagnée.
+  \item Réutilisation verticale d'un canal (au moins une ligne entre deux
+    usages, nœud 00C4) : non gérée.
+\end{enumerate}
+
+\paragraph{Types.} \code{TileTarget::AmigaAttached \{ width: u8 \}}
+(\fichier{model.rs}) : \code{width} = 16 sur l'OCS/ECS ; 32 et 64 sont
+réservés aux colonnes AGA (\code{FMODE}), sans profil :
+\code{simple\_mode()} les associerait à
+\code{amiga-aga/hw-sprite-attached-32} et \code{-64}. Pour accueillir des
+tuiles rectangulaires et des tuiles de plusieurs sprites, la cible change
+d'API : \code{tile\_size() -> Size} remplace \code{tile\_side()} (16×16,
+64×64, \code{width} × \code{AMIGA\_COLUMN\_HEIGHT} = 256, d'où une seule
+rangée : \code{row} vaut toujours~0) ; \code{sprites\_per\_tile()} (2 pour
+l'Amiga, 1 ailleurs) ; \code{max\_tiles()} = \code{max\_sprites() /
+sprites\_per\_tile()} (4 pour l'Amiga). Côté règle,
+\code{CompositionRule::tile\_size() -> Option<Size>} remplace
+\code{tile\_side()}, \code{sprites\_per\_layer()} est nouveau,
+\code{max\_layers} vient de \code{max\_tiles} et \code{total\_sprites} de
+\code{max\_sprites} (8). Profil : 16 entrées (index~0 transparent,
+\code{ATTACHED\_ROLES}), RGB444, \code{SizeRule::Aligned} (largeur multiple
+de 16, au plus 64×256), défaut 32×16. Extrait (test de documentation de
+\code{CompositionRule::tile\_size}, exécuté par \code{cargo test}) :
+\begin{lstlisting}[language=Rust]
+use sprite_core::Size;
+use sprite_hardware::model::{CompositionRule, TileTarget};
+let amiga = CompositionRule::Tiles { target: TileTarget::AmigaAttached { width: 16 } };
+assert_eq!(amiga.tile_size(), Some(Size::new(16, 256)));
+assert_eq!(amiga.max_layers(), 4);
+assert_eq!(amiga.total_sprites(), 8);
+assert_eq!(amiga.sprites_per_layer(), 2);
+\end{lstlisting}
+
+\paragraph{Pile, décomposition, diagnostics.} \code{tile\_cell(tile:
+Size, col, row, size)} et \code{decompose\_tiles(tile: Size, stack,
+frame)} reçoivent la taille de la tuile ; chaque colonne devient une
+\code{LayerFrame} de 16 pixels de large et de la hauteur de l'image, mode
+simple \code{amiga-ocs/hw-sprite-attached}, \code{offset} = $(16c, 0)$.
+\code{channels} et \code{channels\_per\_row} multiplient le nombre de
+couches par \code{sprites\_per\_layer()} (2 canaux par colonne sur toute la
+hauteur). \code{stack\_diagnostics} : colonne en double
+(\code{tile\_duplicates}, partagé avec les méta-sprites) et plus de
+4~colonnes (\enquote{5 colonnes attachées = 10 canaux DMA pour 8 : chaque
+colonne est une paire de sprites (0/1, 2/3, 4/5, 6/7), soit 4 colonnes au
+plus}) ; un pixel dans une colonne omise : \code{compose.no-tile}.
+\fichier{scene.rs} ajoute \code{amiga\_shared\_attached} : pour
+\code{amiga-ocs} en \code{hw-sprite-attached} ou \code{hw-composite}, deux
+placements dont les couleurs 1 à 15 (\code{ColorContext}) diffèrent donnent
+l'erreur \code{scene.amiga-attached-colors}, qui nomme le premier registre
+COLOR$(16+i)$ en désaccord.
+
+\paragraph{Application, CLI, conversion.} \code{tiles\_layers\_body}
+présente des colonnes (\enquote{paire n+r}, \enquote{Colonne c : HSTART +
+x pixels basse résolution, même VSTART}) ; \code{tiles\_cost\_text} compte
+les canaux DMA sur 8 et rappelle les registres 17--31 communs ; le panneau
+et \code{sprite-cli layers} affichent \enquote{paire n+r : … (sprites pair
+et impair attachés)}. \code{parse\_stack} accepte \code{tC.0}.
+\code{convert\_tile\_layers} fonctionne sans changement :
+\code{hw-sprite-attached} ↔ \code{hw-composite} sans perte à 16 pixels ;
+un objet plus large vers \code{hw-sprite-attached} est recadré (perte
+annoncée).
+
+\paragraph{Export.} \code{AmigaSprites::supports} accepte
+\code{hw-composite} ; \code{amiga\_columns(ctx)} décompose chaque frame
+(\code{decompose\_scoped}) et, pour chaque colonne, appelle
+\code{encode\_attached(frame, DEFAULT\_HSTART + offset.x,
+DEFAULT\_VSTART)} : structure paire puis impaire, $2 \times (8 + 4h)$
+octets par colonne, frames à la suite dans \fichier{base.spr}. Le
+manifeste ajoute une ligne par colonne (sprites, case, HSTART, VSTART) ;
+la description de l'exporteur ne change pas (contrôle \fichier{cmp.py} :
+837 exports de 127 modes identiques). Vecteur validé
+(\code{export::tests::amiga\_attached\_columns\_reference\_vectors}) :
+image 64×2, pixels (0,~0) = 1, (17,~1) = 6 et (63,~0) = 15, colonne~2
+omise, deux frames identiques ; 192~octets, la frame en mots de 16 bits :
+\begin{lstlisting}
+colonne 0 (HSTART $80) : 2C40 2E00 8000 0000 0000 0000 0000 0000
+                         2C40 2E80 0000 0000 0000 0000 0000 0000
+colonne 1 (HSTART $90) : 2C48 2E00 0000 0000 0000 4000 0000 0000
+                         2C48 2E80 0000 0000 4000 0000 0000 0000
+case 3    (HSTART $B0) : 2C58 2E00 0001 0001 0000 0000 0000 0000
+                         2C58 2E80 0001 0001 0000 0000 0000 0000
+\end{lstlisting}
+Lecture : \code{SPRxPOS} = \hex{2C48} pour \code{HSTART} = \hex{\$90}
+(\hex{\$90} $\gg$ 1 = \hex{\$48}) ; l'index 6 = \texttt{01\,10} du pixel
+(1,~1) de la colonne~1 met le bit~14 dans \code{DATB} du sprite pair
+(\hex{4000}) et dans \code{DATA} du sprite impair ; \code{CTL} impair =
+\hex{2E80} (\code{VSTOP} = \hex{\$2E}, ATTACH). La troisième paire porte la
+case~3 à \code{HSTART} + 48 : la case~2 omise n'occupe aucun canal. Un pixel
+dans la case omise fait échouer l'export ; un objet de 16 pixels donne les
+octets de \code{hw-sprite-attached}. Aucun exporteur d'exemple exécutable ni
+BASIC n'existe pour les sprites matériels Amiga (\code{amiga-asm} sert aux
+modes logiciels).
+
+\paragraph{Vérification.} \code{sprite-verify amiga-composite}
+(\fichier{amiga\_composite.rs}) réutilise le bloc d'amorçage et la capture
+de la cible \code{amiga}, factorisés dans \fichier{amiga.rs}
+(\code{build\_adf}, \code{run\_fsuae}, \code{compare\_screen}) : 2 colonnes
+(et une copie à un \code{HSTART} impair, \code{VSTOP} = 257), 4 colonnes,
+4 colonnes dont une omise ; 0~pixel différent. Détails à la
+section~\ref{sec:verif-amiga-colonnes}.
+
 \subsection{Ajouter une règle de composition}
 
 Pour une autre machine : si la technique est une simple juxtaposition de
 sprites ordinaires, ajouter une variante à \code{TileTarget}
-(section~\ref{sec:compose-tiles}) suffit le plus souvent ; sinon, ajouter une
+(section~\ref{sec:compose-tiles}) suffit le plus souvent, en renseignant
+\code{tile\_size}, \code{sprites\_per\_tile} (plusieurs sprites par
+tuile, comme les paires attachées de l'Amiga, section~\ref{sec:compose-amiga}),
+\code{max\_sprites}, \code{simple\_mode} et \code{max\_index} ; sinon, ajouter une
 variante à \code{CompositionRule} et, si besoin, à \code{LayerKind} (index
 de la couche, ou aucun index comme \code{V9938Plane} et les tuiles du
 Next) ; compléter

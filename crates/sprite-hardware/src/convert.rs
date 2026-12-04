@@ -113,6 +113,11 @@
 //!   par le mode cible (16×16 sur le CPC Plus, 4 à 64 par pas de 4 en mode 5
 //!   personnalisé…) et qu'aucun pixel ne tombe dans une tuile omise ; sinon
 //!   conversion générique (rognage signalé).
+//!
+//! Même règle pour les colonnes attachées de l'Amiga (ADR-061) :
+//! `hw-sprite-attached` ↔ `hw-composite` d'`amiga-ocs` (mêmes index 0–15,
+//! mêmes registres 17–31) ; le retour vers la paire attachée simple n'est
+//! sans perte que pour des sprites de 16 pixels de large.
 
 use crate::catalog::find_mode;
 use crate::context::ColorContext;
@@ -2316,6 +2321,66 @@ mod tests {
             !g.losses
                 .iter()
                 .any(|l| l.starts_with("conversion sans perte : chaque"))
+        );
+    }
+
+    /// Amiga (ADR-061) : paire attachée simple ↔ colonnes attachées, sans
+    /// perte ; objet de 32 pixels → paire simple : conversion générique.
+    #[test]
+    fn amiga_attached_conversions_to_and_from_columns() {
+        use sprite_core::Point;
+        let (_, simple) = find_mode("amiga-ocs", "hw-sprite-attached").unwrap();
+        let mut p = Project::new(
+            "p",
+            "amiga-ocs",
+            simple.id,
+            default_palette(simple),
+            Size::new(16, 20),
+            0,
+        )
+        .unwrap();
+        p.sheets[0].sprites[0].animations[0].frames[0]
+            .pixels
+            .set(Point::new(15, 19), 13);
+        let c = convert_project(
+            &p,
+            "amiga-ocs",
+            "hw-composite",
+            ConversionOptions::default(),
+        )
+        .unwrap();
+        assert_eq!(c.project.mode, "hw-composite");
+        assert_eq!(c.project.sheets[0].sprites[0], p.sheets[0].sprites[0]);
+        assert_eq!(c.project.palettes, p.palettes);
+        assert!(
+            c.losses[0].starts_with("conversion sans perte"),
+            "{:?}",
+            c.losses
+        );
+        assert!(!c.report.has_errors(), "{:?}", c.report);
+        let back = convert_project(
+            &c.project,
+            "amiga-ocs",
+            "hw-sprite-attached",
+            ConversionOptions::default(),
+        )
+        .unwrap();
+        assert_eq!(back.project.sheets[0].sprites[0], p.sheets[0].sprites[0]);
+        let mut wide = c.project.clone();
+        wide.sheets[0].sprites[0] = sprite_core::Sprite::new("w", Size::new(32, 16), 0).unwrap();
+        wide.assign_ids();
+        let crop = convert_project(
+            &wide,
+            "amiga-ocs",
+            "hw-sprite-attached",
+            ConversionOptions::default(),
+        )
+        .unwrap();
+        assert_eq!(crop.project.sheets[0].sprites[0].size, Size::new(16, 16));
+        assert!(
+            !crop.losses[0].starts_with("conversion sans perte"),
+            "{:?}",
+            crop.losses
         );
     }
 }

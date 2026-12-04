@@ -8,8 +8,11 @@
 > implémentée** le 2026-12-04 : mode `hw-composite` de `msx2` et `msx2plus`
 > (partagé par le turbo R), ADR-057, exigence F41. **Tranche 5 (Spectrum
 > Next) implémentée** le 2026-12-04 : modes `hw-composite-8bit` et
-> `hw-composite-4bit` du Next, ADR-058, exigence F42. La tranche 2 est
-> écartée (§ 8). **Tranche 6 (exports BASIC des sprites composés)
+> `hw-composite-4bit` du Next, ADR-058, exigence F42. La tranche 2, d'abord
+> écartée, est **reprise et implémentée le 2026-12-04 avec une portée
+> réduite** (décision 6 du § 8) : paires attachées juxtaposées de l'Amiga
+> OCS/ECS seulement, mode `amiga-ocs/hw-composite`, ADR-061, exigence F45 ;
+> l'AGA viendra plus tard. **Tranche 6 (exports BASIC des sprites composés)
 > implémentée** le 2026-12-04 : `c64-basic-sprites`, `c64-basic` et
 > `msx-basic-sprites` (MSX1, MSX2, MSX2+, turbo R), ADR-059, exigence F43 ;
 > pas d'export BASIC sur le Next ni sur le TI-99/4A (aucun exporteur).
@@ -163,6 +166,13 @@ Sources : <https://www.zimmers.net/cbmpics/cbm/c64/vic-ii.txt> (C. Bauer,
   n'est toujours pas gérée.
 - **« Semi hardware en 16 couleurs ».** C'est exactement une paire attachée
   (16 valeurs dont le transparent), déjà livrée : voir la question 1 (§ 7).
+- **Réalisé (2026-12-04, décision 6 du § 8, ADR-061).** Seul le point 1 est
+  traité, pour l'OCS/ECS : mode `amiga-ocs/hw-composite`, 1 à 4 colonnes de
+  16 pixels placées à `x`, `x + 16`, `x + 32`, `x + 48` (pixels basse
+  résolution) avec les mêmes VSTART/VSTOP, une paire attachée par colonne,
+  colonnes vides omissibles, table 17–31 commune vérifiée aussi dans les
+  scènes. Les points 2 et 3, les colonnes AGA de 32 ou 64 pixels et la
+  réutilisation verticale ne sont pas traités.
 
 Sources : HRM, nœuds 00C3 (*Sprite Priority*), 00C4 (*Reusing Sprite DMA
 Channels*), 00C5 (*Overlapped Sprites*), 00C6 (*Attached Sprites*),
@@ -467,7 +477,7 @@ combine }`, ADR-057).
 | Machine | Validation | Export (exporteurs existants étendus) | Vérification |
 |---|---|---|---|
 | C64 | paires multicolores, nombre de couches ≤ 8, agrandissement et `$D01B` communs | `c64-raw` : N + 1 blocs de 64 octets par frame, couche par couche ; le manifeste donne les numéros de sprites, les bits `$D01C`, les couleurs `$D027+n` et la position commune. Le programme de vérification de `sprite-verify` affiche l'objet composé ; `c64-basic-sprites` (`.prg` d'exemple) suit dans la tranche 6. **Réalisé** (ADR-059) : `c64-basic-sprites` et `c64-basic` (routine `c64c`), une couche par sprite matériel | `sprite-verify c64-composite` : VICE (`x64sc -exitscreenshot`), écran comparé au rendu de la décomposition, avec des cas « devant », « derrière » et X impair (point non vérifié (a) du § 2.2) |
-| Amiga OCS/ECS | colonnes ≤ 4, couleurs dans la table 17–31, partage avec les paires simples | `amiga-sprite` : une structure attachée par colonne (paire 2k/2k+1), `HSTART` décalé de 16·k, manifeste des canaux | `sprite-verify amiga` étendu : FS-UAE, A500, 2 et 4 colonnes |
+| Amiga OCS/ECS | colonnes ≤ 4, couleurs dans la table 17–31, partage avec les paires simples | `amiga-sprite` : une structure attachée par colonne (paire 2k/2k+1), `HSTART` décalé de 16·k, manifeste des canaux | `sprite-verify amiga` étendu : FS-UAE, A500, 2 et 4 colonnes. **Réalisé** (ADR-061, paires juxtaposées seulement) : mode `hw-composite`, au plus 4 colonnes (8 canaux), diagnostic `scene.amiga-attached-colors` des registres 17–31 entre placements d'une scène ; `amiga-sprite` : par frame et par colonne, structure du sprite pair puis de l'impair (ATTACH), manifeste des numéros de sprites, HSTART, VSTART et registres 17–31 ; cible dédiée `sprite-verify amiga-composite` (FS-UAE, A500 : 0 écart à 2 colonnes, 4 colonnes et 4 colonnes dont une omise). Pas de partage avec des paires simples (mélange non demandé) |
 | Amiga AGA | idem, colonnes de 16, 32 ou 64 px selon `FMODE` | `amiga-aga-sprite` | `sprite-verify aga` étendu : FS-UAE, A1200 |
 | MSX1, TI-99/4A | ≤ 4 plans par ligne, taille commune | `msx1-patterns` : motifs et couleurs de N plans consécutifs | `sprite-verify msx1` étendu : msxec et openMSX ; TI-99 validé par tests seulement, comme aujourd'hui. **Réalisé** (ADR-056) : plans de rang ≥ 4 avertis (`compose.tms-per-line`) et leurs pixels refusés (`compose.tms-line-limit`) ; `msx1-patterns` (un motif par plan, manifeste des attributs) et `msx1-rom` ; cible dédiée `sprite-verify msx1-composite` (msxec et openMSX, 0 écart, cas de la limite par ligne compris) ; TI-99 validé par tests (vecteurs). Tranche 6 (ADR-059) : `msx-basic-sprites`, `PUT SPRITE` par plan, `sprite-verify msx-basic-composite` |
 | MSX2, 2+, turbo R | ≤ 8 plans par ligne ; OU : existence d'une décomposition ligne par ligne, palette rangée par codes | `msx2-sprites` : **bit CC posé automatiquement** dans la table de couleurs des plans combinés, ce qui lève la limite du README pour les sprites composés | `sprite-verify msx2-or` étendu à 3 et 4 plans : openMSX en référence, msxec en écart documenté (ADR-018) **Réalisé** (ADR-057) : superposition, OU à codes fixes et OU à codes choisis ligne par ligne (recherche exhaustive) ; `msx2-sprites` (un motif et 16 octets de couleur par plan, bit CC posé, tables `-scene<k>.col` des scènes), `msx2-rom` ; cible dédiée `sprite-verify msx2-composite` (msxec et openMSX : 0 écart, OU à 4 et 3 plans, superposition, règle par ligne tranchée) ; turbo R validé par tests. Tranche 6 (ADR-059) : `msx-basic-sprites`, `COLOR SPRITE$` par plan avec le bit CC, `sprite-verify msx-basic-composite` (0 écart jusque sur le turbo R d'openMSX) |
@@ -490,7 +500,7 @@ mises à jour de `traceability.md` (F15), `support-matrix.md`,
 | # | Tranche | Contenu | Taille |
 |---|---|---|---|
 | 1 | **C64 : multicolore + couches haute résolution** | `Sprite::layers`, format v4 et migration, `CompositionRule`, `decompose`, mode `c64/hw-composite`, validation et réparations, aperçu matériel, dialogue de création, palette par couche, visibilité ; `c64-raw` ; scène comptant les canaux ; `sprite-verify c64-composite` ; tutoriel C64 dans le manuel utilisateur ; ADR-055 (ADR-054 : roue de couleurs) | L |
-| 2 | ~~Amiga : colonnes attachées et superposition de paires~~ (écartée, § 8) | règles `AmigaAttachedColumns` (OCS/ECS, AGA 16/32/64) et superposition de paires simples ; diagnostic de partage des registres ; `amiga-sprite` et `amiga-aga-sprite` ; `sprite-verify amiga` et `aga` étendus | M |
+| 2 | **Amiga OCS/ECS : paires attachées juxtaposées** — *reprise (2026-12-04), portée réduite aux paires juxtaposées OCS/ECS, implémentée (ADR-061)* ; ~~superposition de paires, mélange simple/attaché, AGA~~ (non demandés, décision 6 du § 8) | réalisé : `TileTarget::AmigaAttached { width }` sur la règle `Tiles` (colonne = tuile de 16 × 256, `row` toujours 0, 2 sprites par tuile), mode `amiga-ocs/hw-composite`, diagnostics de canaux et de registres 17–31, `amiga-sprite` étendu, dialogue « Couches », CLI `tC.0`, `sprite-verify amiga-composite`, format de projet inchangé (4) ; prévu au départ : règles `AmigaAttachedColumns` (OCS/ECS, AGA 16/32/64) et superposition de paires simples ; diagnostic de partage des registres ; `amiga-sprite` et `amiga-aga-sprite` ; `sprite-verify amiga` et `aga` étendus | M |
 | 3 | **MSX1 / TI-99/4A : plans superposés** — *implémentée le 2026-12-04 (ADR-056)* | règle `PriorityOverlay`, `msx1-patterns`, vérification msxec et openMSX ; réalisé : `LayerKind::TmsPlane`, mode `msx1/hw-composite` (et `ti99`), 32 plans dont 4 affichables, `msx1-rom`, BASIC limité aux sprites d'un plan, `sprite-verify msx1-composite`, format de projet inchangé (4) | S |
 | 4 | **MSX2 / 2+ / turbo R : superposition et OU** — *implémentée le 2026-12-04 (ADR-057)* | `V9938Or` (décomposition par ligne), bit CC posé à l'export, `msx2-or` à 3–4 plans ; correction des commentaires périmés (§ 1) ; réalisé : `LayerKind::V9938Plane`, `CompositionRule::V9938Planes`, mode `hw-composite` (MSX2, MSX2+, turbo R), trois techniques, image en codes de couleur, bit CC posé (sprites et scènes), `msx2-rom`, BASIC limité aux sprites d'un plan, `sprite-verify msx2-composite`, format de projet inchangé (4) | M |
 | 5 | **Spectrum Next : sprites relatifs** — *implémentée le 2026-12-04 (ADR-058)* | ancre et relatifs, composite ou unifié, offsets de palette en 4 bits ; `next-sprites` et `next-nex` ; CSpect ; réalisé : `LayerKind::NextAnchor`/`NextRelative` (case de la grille, offset, type du groupe), `CompositionRule::NextRelative`, modes `hw-composite-8bit` et `hw-composite-4bit`, image découpée en tuiles 16×16 (tuiles vides omissibles, offsets déduits), `next-sprites` (fichier `.att`) et `next-nex`, `sprite-verify next-composite`, format de projet inchangé (4) | M |
@@ -539,3 +549,14 @@ facultatives.
 4. **Ordre** : tranche 1 (C64), puis 3 (MSX1/TI), 4 (MSX2 et bit CC),
    5 (Next), 6 (BASIC), 7 (CPC Plus/RP6502).
 5. **Atari 8 bits** : non ajouté pour l'instant.
+6. **Amiga, reprise de la tranche 2 (2026-12-04)** : l'utilisateur reprend
+   l'Amiga, avec une portée réduite aux **paires attachées juxtaposées** de
+   l'OCS/ECS (option (a) de la question 1) : un objet de 32, 48 ou 64 pixels
+   fait de 2 à 4 colonnes de 16 pixels, une paire attachée par colonne
+   (0/1, 2/3, 4/5, 6/7), registres 17–31 communs à toutes les colonnes,
+   mêmes VSTART/VSTOP, colonnes vides omissibles. L'AGA (colonnes de 32 ou
+   64 pixels) viendra plus tard ; le modèle lui reste ouvert
+   (`TileTarget::AmigaAttached { width }`). La superposition de sprites
+   simples, le mélange simple/attaché et la réutilisation verticale des
+   canaux ne sont pas demandés ; la réutilisation verticale reste une
+   limite documentée. Réalisation : ADR-061, exigence F45.

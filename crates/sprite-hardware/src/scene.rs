@@ -18,6 +18,12 @@
 //!   multicolores (vic-ii.txt § 3.8) ; deux placements multicolores qui en
 //!   demandent des valeurs différentes sont une erreur
 //!   (`scene.c64-mc-shared`) ;
+//! - Amiga OCS/ECS, sprites attachés (`hw-sprite-attached` et colonnes
+//!   attachées de `hw-composite`) : la table de couleurs 17–31 est commune à
+//!   toutes les paires attachées (HRM, nœud 00C6, *Attached Sprites*) ; deux
+//!   placements qui en demandent des valeurs différentes sont une erreur
+//!   (`scene.amiga-attached-colors`) ; une colonne attachée occupe deux
+//!   canaux DMA sur 8 ;
 //! - taille commune (`HardwareLimits::uniform_size`) ;
 //! - écrans à attributs : le color clash est vérifié sur l'**image assemblée**
 //!   (pixels opaques de tous les sprites, le premier placement devant), avec
@@ -196,6 +202,10 @@ pub fn validate_scene(project: &Project, index: usize) -> Vec<Diagnostic> {
     if project.machine == "c64" {
         out.extend(c64_shared_multicolor(project, mode, &placed, base));
     }
+    // Amiga : registres 17–31 communs à toutes les paires attachées.
+    if project.machine == "amiga-ocs" && matches!(mode.id, "hw-sprite-attached" | "hw-composite") {
+        out.extend(amiga_shared_attached(project, mode, &placed, base));
+    }
 
     // 3. Écrans à attributs : clash sur l'image assemblée.
     if let Some(block) = mode.attribute_block() {
@@ -273,6 +283,50 @@ fn c64_shared_multicolor(
                     ..base
                 },
             )),
+            Some(_) => {}
+        }
+    }
+    out
+}
+
+/// `scene.amiga-attached-colors` : les placements de sprites attachés de
+/// l'Amiga doivent demander les mêmes registres 17–31 (index 1 à 15), table
+/// commune à toutes les paires attachées (HRM, nœud 00C6).
+fn amiga_shared_attached(
+    project: &Project,
+    mode: &'static crate::model::ModeProfile,
+    placed: &[Resolved<'_>],
+    base: Location,
+) -> Vec<Diagnostic> {
+    let mut first: Option<(&Resolved<'_>, Vec<HwColor>)> = None;
+    let mut out = Vec::new();
+    for p in placed {
+        let ctx = ColorContext::for_sprite(mode, project, p.sprite);
+        let codes: Vec<HwColor> = (1..16)
+            .map(|i| ctx.codes.get(i).copied().unwrap_or(HwColor(0)))
+            .collect();
+        match &first {
+            None => first = Some((p, codes)),
+            Some((f, fc)) if *fc != codes => {
+                let i = fc.iter().zip(&codes).position(|(a, b)| a != b).unwrap_or(0);
+                out.push(diag(
+                    Severity::Error,
+                    "scene.amiga-attached-colors",
+                    tr!(
+                        "« {} » demande COLOR{} = ${:03X}, mais « {} » demande ${:03X} : les registres 17–31 sont communs à toutes les paires de sprites attachés",
+                        p.sprite.name,
+                        17 + i,
+                        codes[i].0,
+                        f.sprite.name,
+                        fc[i].0
+                    ),
+                    Some(t("donner les mêmes couleurs (entrées 1 à 15) à tous les sprites attachés de la scène")),
+                    Location {
+                        placement: Some(p.index),
+                        ..base
+                    },
+                ));
+            }
             Some(_) => {}
         }
     }
@@ -707,6 +761,69 @@ mod tests {
             validate_scene(&m, 0)
                 .iter()
                 .any(|d| d.code == "scene.c64-mc-shared")
+        );
+    }
+
+    /// Amiga : une colonne attachée occupe deux canaux (4 colonnes au plus en
+    /// tout) ; la table 17–31 est commune à toutes les paires attachées.
+    #[test]
+    fn amiga_attached_columns_channels_and_shared_colours() {
+        let mut p = project("amiga-ocs", "hw-composite", 2);
+        // Deux objets de 32 pixels (2 colonnes chacun) : 8 canaux, admis.
+        place(&mut p, &[(1, 0, 0), (2, 100, 0)]);
+        let d = validate_scene(&p, 0);
+        assert!(
+            !d.iter().any(|d| d.code == "scene.too-many-sprites"),
+            "{d:?}"
+        );
+        // Un troisième objet : 12 canaux pour 8.
+        p.sheets[0]
+            .sprites
+            .push(Sprite::new("s3", Size::new(16, 16), 0).unwrap());
+        p.assign_ids();
+        place(&mut p, &[(1, 0, 0), (2, 100, 0), (3, 200, 0)]);
+        let d = validate_scene(&p, 0);
+        let too_many = d
+            .iter()
+            .find(|d| d.code == "scene.too-many-sprites")
+            .unwrap();
+        assert!(too_many.message.contains("10"), "{}", too_many.message);
+        assert!(!d.iter().any(|d| d.code == "scene.amiga-attached-colors"));
+        // Une autre palette pour le second sprite : registres en conflit.
+        let mut other = p.palettes[0].clone();
+        other.entries[4] = HwColor(0x123);
+        p.palettes.push(other);
+        p.sheets[0].sprites[1].palette = 1;
+        let d = validate_scene(&p, 0);
+        let shared = d
+            .iter()
+            .find(|d| d.code == "scene.amiga-attached-colors")
+            .unwrap();
+        assert_eq!(shared.location.placement, Some(1));
+        assert!(shared.message.contains("COLOR20"), "{}", shared.message);
+        // Même règle pour les sprites attachés simples.
+        let mut a = project("amiga-ocs", "hw-sprite-attached", 2);
+        let mut other = a.palettes[0].clone();
+        other.entries[15] = HwColor(0x321);
+        a.palettes.push(other);
+        a.sheets[0].sprites[1].palette = 1;
+        place(&mut a, &[(1, 0, 0), (2, 40, 0)]);
+        assert!(
+            validate_scene(&a, 0)
+                .iter()
+                .any(|d| d.code == "scene.amiga-attached-colors")
+        );
+        // Sprites simples : chaque paire a ses registres, pas de conflit.
+        let mut simple = project("amiga-ocs", "hw-sprite", 2);
+        let mut other = simple.palettes[0].clone();
+        other.entries[1] = HwColor(0x321);
+        simple.palettes.push(other);
+        simple.sheets[0].sprites[1].palette = 1;
+        place(&mut simple, &[(1, 0, 0), (2, 40, 0)]);
+        assert!(
+            !validate_scene(&simple, 0)
+                .iter()
+                .any(|d| d.code == "scene.amiga-attached-colors")
         );
     }
 

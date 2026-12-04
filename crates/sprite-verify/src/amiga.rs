@@ -38,10 +38,10 @@ use std::time::Duration;
 
 /// Couleur de fond (COLOR00) et des repères du bitplan (COLOR01), absentes
 /// des palettes de test.
-const BACKGROUND: u16 = 0x124;
-const MARKER: u16 = 0x963;
+pub(crate) const BACKGROUND: u16 = 0x124;
+pub(crate) const MARKER: u16 = 0x963;
 /// Repères du bitplan (pixels de l'écran 320×256).
-const MARKS: [(u32, u32); 2] = [(0, 40), (319, 255)];
+pub(crate) const MARKS: [(u32, u32); 2] = [(0, 40), (319, 255)];
 /// Placements réécrits (x, y) ; le placement par défaut est (0, 0).
 const MOVED: [(u32, u32); 2] = [(37, 21), (250, 200)];
 /// Taille de l'allocation Chip.
@@ -114,7 +114,7 @@ fn test_project(mode_id: &str) -> Result<Project, String> {
     Ok(p)
 }
 
-fn rgb12(c: u16) -> Rgba8 {
+pub(crate) fn rgb12(c: u16) -> Rgba8 {
     let k = |v: u16| ((v & 15) * 17) as u8;
     Rgba8::new(k(c >> 8), k(c >> 4), k(c), 255)
 }
@@ -128,7 +128,7 @@ fn push_w(v: &mut Vec<u8>, w: u16) {
 ///
 /// `channels[k]` = structure de sprite du canal `k` (ou `None`) ;
 /// `colors` = COLOR00–COLOR31.
-fn boot_source(channels: &[Option<Vec<u8>>; 8], colors: &[u16; 32]) -> String {
+pub(crate) fn boot_source(channels: &[Option<Vec<u8>>; 8], colors: &[u16; 32]) -> String {
     let mut blob = Vec::new();
     let mut relocs: Vec<(u16, u16)> = Vec::new();
     for (reg, val) in [
@@ -360,8 +360,47 @@ fn run_mode(
         channels[2] = Some(moved(&spr[..len], MOVED[0]));
         channels[4] = Some(moved(&spr[..len], MOVED[1]));
     }
+    let adf_path = build_adf(dir, tag, vasm, &boot_source(&channels, &colors))?;
+    let img = run_fsuae(dir, tag, fsuae, kick, &adf_path)?;
+    let screen = expected_screen(&want, &colors, attached);
+    let cmp = compare_screen(&img, &screen, &dir.join(format!("capture-fsuae-{tag}.png")))?;
+    let (sx, sy, ox, oy) = cmp.scale;
+    let (mismatches, first) = (cmp.mismatches, cmp.first);
+    let mut details = vec![
+        format!(
+            "{} : sprite 16×16, positions (0, 0) [structure exportée telle quelle], {:?}, {:?}",
+            if attached {
+                "sprites attachés (canaux 0+1, 2+3, 4+5)"
+            } else {
+                "sprite simple (canaux 0, 2, 4)"
+            },
+            MOVED[0],
+            MOVED[1]
+        ),
+        format!("  contrôle dessin ↔ décodage des données exportées : {drawing} écart(s)"),
+        format!("  échelle mesurée : {sx:.3} × {sy:.3}, origine ({ox:.1}, {oy:.1})"),
+        format!("  écran FS-UAE ↔ attendu (320×256) : {mismatches} pixel(s) différent(s)"),
+    ];
+    if let Some(f) = first {
+        details.push(format!("  premier écart (x, y, attendu, capturé) : {f:?}"));
+    }
+    Ok((mismatches == 0 && drawing == 0, details))
+}
+
+/// Assemble le bloc d'amorçage `source` (vasm, `-Fbin`), le complète à
+/// 1 024 octets, calcule sa somme de contrôle et écrit une disquette ADF
+/// (`verif-<tag>.adf`, 901 120 octets) dans `dir`.
+///
+/// # Erreurs
+/// Échec de vasm, bloc de plus de 1 024 octets, E/S.
+pub(crate) fn build_adf(
+    dir: &Path,
+    tag: &str,
+    vasm: &str,
+    source: &str,
+) -> Result<PathBuf, String> {
     let src = format!("boot-{tag}.s");
-    std::fs::write(dir.join(&src), boot_source(&channels, &colors)).map_err(|e| e.to_string())?;
+    std::fs::write(dir.join(&src), source).map_err(|e| e.to_string())?;
     let bin = format!("boot-{tag}.bin");
     let out = Command::new(vasm)
         .args(["-quiet", "-Fbin", "-o", &bin, &src])
@@ -383,8 +422,23 @@ fn run_mode(
     let adf_path =
         std::path::absolute(dir.join(format!("verif-{tag}.adf"))).map_err(|e| e.to_string())?;
     std::fs::write(&adf_path, adf).map_err(|e| e.to_string())?;
+    Ok(adf_path)
+}
 
-    // Exécution dans FS-UAE.
+/// Démarre FS-UAE (A500, Kickstart `kick`) sur la disquette `adf`, dans
+/// l'affichage isolé de `sprite-verify` (Xephyr, [`crate::capture`]), avec
+/// un `base_dir` jetable ; capture la fenêtre après 20 s
+/// (`capture-fsuae-<tag>.png`), ferme l'émulateur et retourne l'image.
+///
+/// # Erreurs
+/// Lancement, capture ou lecture de l'image impossibles.
+pub(crate) fn run_fsuae(
+    dir: &Path,
+    tag: &str,
+    fsuae: &str,
+    kick: &Path,
+    adf: &Path,
+) -> Result<sprite_render::Image, String> {
     let base = std::path::absolute(dir.join(format!("fsuae-{tag}"))).map_err(|e| e.to_string())?;
     std::fs::create_dir_all(&base).map_err(|e| e.to_string())?;
     close_windows("fs-uae");
@@ -393,7 +447,7 @@ fn run_mode(
         .arg("--amiga_model=A500")
         .arg(format!("--kickstart_file={}", kick.display()))
         .arg("--slow_memory=0")
-        .arg(format!("--floppy_drive_0={}", adf_path.display()))
+        .arg(format!("--floppy_drive_0={}", adf.display()))
         .args([
             "--floppy_drive_speed=0",
             "--floppy_drive_volume=0",
@@ -419,10 +473,32 @@ fn run_mode(
     let _ = child.kill();
     let _ = child.wait();
     captured?;
-    let img =
-        decode_png(&std::fs::read(&cap).map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
+    decode_png(&std::fs::read(&cap).map_err(|e| e.to_string())?).map_err(|e| e.to_string())
+}
 
-    // Repères → origine et échelle.
+/// Résultat de la comparaison d'une capture FS-UAE à l'écran attendu.
+pub(crate) struct ScreenComparison {
+    /// Pixels de l'écran 320×256 différents.
+    pub mismatches: usize,
+    /// Premier écart : (x, y, attendu, capturé).
+    pub first: Option<(u32, u32, String, Option<String>)>,
+    /// Échelle et origine mesurées : (sx, sy, ox, oy).
+    pub scale: (f64, f64, f64, f64),
+}
+
+/// Compare la capture `img` à l'écran attendu `screen` (320×256 couleurs
+/// 12 bits) : l'origine et l'échelle de la fenêtre sont déduites des deux
+/// pixels repères du bitplan ([`MARKS`]), puis chaque pixel de l'écran est
+/// lu au centre de son rectangle et ramené à la couleur attendue la plus
+/// proche. `cap` ne sert qu'aux messages.
+///
+/// # Erreurs
+/// Repères introuvables.
+pub(crate) fn compare_screen(
+    img: &sprite_render::Image,
+    screen: &[u16],
+    cap: &Path,
+) -> Result<ScreenComparison, String> {
     let marker = rgb12(MARKER);
     let (mut minx, mut miny, mut maxx, mut maxy) = (u32::MAX, u32::MAX, 0, 0);
     for y in 0..img.size.height {
@@ -443,9 +519,7 @@ fn run_mode(
     let sy = f64::from(maxy + 1 - miny) / f64::from(m1.1 + 1 - m0.1);
     let ox = f64::from(minx) - f64::from(m0.0) * sx;
     let oy = f64::from(miny) - f64::from(m0.1) * sy;
-
-    let screen = expected_screen(&want, &colors, attached);
-    let mut used: Vec<u16> = screen.clone();
+    let mut used: Vec<u16> = screen.to_vec();
     used.sort_unstable();
     used.dedup();
     let (mut mismatches, mut first) = (0, None);
@@ -463,25 +537,11 @@ fn run_mode(
             }
         }
     }
-    let mut details = vec![
-        format!(
-            "{} : sprite 16×16, positions (0, 0) [structure exportée telle quelle], {:?}, {:?}",
-            if attached {
-                "sprites attachés (canaux 0+1, 2+3, 4+5)"
-            } else {
-                "sprite simple (canaux 0, 2, 4)"
-            },
-            MOVED[0],
-            MOVED[1]
-        ),
-        format!("  contrôle dessin ↔ décodage des données exportées : {drawing} écart(s)"),
-        format!("  échelle mesurée : {sx:.3} × {sy:.3}, origine ({ox:.1}, {oy:.1})"),
-        format!("  écran FS-UAE ↔ attendu (320×256) : {mismatches} pixel(s) différent(s)"),
-    ];
-    if let Some(f) = first {
-        details.push(format!("  premier écart (x, y, attendu, capturé) : {f:?}"));
-    }
-    Ok((mismatches == 0 && drawing == 0, details))
+    Ok(ScreenComparison {
+        mismatches,
+        first,
+        scale: (sx, sy, ox, oy),
+    })
 }
 
 /// Exécute la vérification Amiga (sprites simples et attachés).

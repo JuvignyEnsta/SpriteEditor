@@ -1,7 +1,9 @@
 //! `sprite-cli layers` sur les méta-sprites du CPC Plus et du RP6502
-//! (ADR-060) : grille complète par défaut, mots `grid` et `omit-empty`,
-//! liste de tuiles `tC.L`, refus des mots propres au Next et d'une tuile
-//! hors de l'image, exports `cpcplus-asic` et `rp6502-xram` du résultat.
+//! (ADR-060) et les colonnes attachées de l'Amiga (ADR-061) : grille
+//! complète par défaut, mots `grid` et `omit-empty`, liste de tuiles `tC.L`,
+//! refus des mots propres au Next, d'une tuile hors de l'image et d'une
+//! cinquième colonne, exports `cpcplus-asic`, `rp6502-xram` et
+//! `amiga-sprite` du résultat.
 //!
 //! Le binaire est lancé avec `--lang fr` et un `XDG_CONFIG_HOME` propre au
 //! test (la configuration de l'utilisateur n'est jamais lue).
@@ -140,6 +142,73 @@ fn rp6502_meta_sprite_layers_and_export() {
     // palette de 16 mots.
     let xram = std::fs::read(dir.join("out/Nouveau_projet.xram")).unwrap();
     assert_eq!(xram.len(), 2048 + 1152 + 256 + 144 + 32);
+}
+
+#[test]
+fn amiga_attached_columns_layers_and_export() {
+    let dir = work("amiga");
+    let o = run(
+        &dir,
+        &[
+            "new",
+            "--machine",
+            "amiga-ocs",
+            "--mode",
+            "hw-composite",
+            "--size",
+            "64x10",
+            "a.rsprite",
+        ],
+    );
+    assert!(o.status.success(), "{o:?}");
+    let o = run(&dir, &["layers", "a.rsprite", "--sprite", "0:0"]);
+    assert!(
+        stdout(&o).contains("4 couche(s) (t0.0,t1.0,t2.0,t3.0)"),
+        "{}",
+        stdout(&o)
+    );
+    // Une colonne est une paire attachée, pas un sprite.
+    assert!(
+        stdout(&o).contains("  paire n+3 : Tuile (3, 0) (sprites pair et impair attachés)"),
+        "{}",
+        stdout(&o)
+    );
+    // Colonnes 3 et 1 seulement (paires 0 et 1), puis export : 2 colonnes ×
+    // 2 structures de 4 + 4·10 + 4 octets.
+    let o = set(&dir, "a.rsprite", "t3.0,t1.0", "b.rsprite");
+    assert!(o.status.success(), "{o:?}");
+    let o = run(
+        &dir,
+        &[
+            "export",
+            "b.rsprite",
+            "--format",
+            "amiga-sprite",
+            "--out",
+            "out",
+        ],
+    );
+    assert!(o.status.success(), "{o:?}");
+    let spr = std::fs::read(dir.join("out/Nouveau_projet.spr")).unwrap();
+    assert_eq!(spr.len(), 2 * 2 * 48);
+    // Première structure : colonne 3, HSTART = $80 + 48 = $B0.
+    assert_eq!(&spr[..4], &[0x2C, 0x58, 0x36, 0x00]);
+    let manifest = std::fs::read_to_string(dir.join("out/Nouveau_projet.manifest.txt")).unwrap();
+    assert!(
+        manifest.contains(
+            "colonne 1 → sprites 2(n+1) et 2(n+1)+1 (ATTACH) : Tuile (1, 0) ; HSTART = $090 (+16)"
+        ),
+        "{manifest}"
+    );
+    // Cinquième colonne (hors de l'image et au-delà de 8 canaux) : refusée.
+    let o = set(&dir, "a.rsprite", "t0.0,t1.0,t2.0,t3.0,t4.0", "x.rsprite");
+    assert_eq!(o.status.code(), Some(2));
+    let err = String::from_utf8_lossy(&o.stderr);
+    assert!(
+        err.contains("5 colonnes attachées = 10 canaux DMA pour 8"),
+        "{err}"
+    );
+    assert!(!dir.join("x.rsprite").exists());
 }
 
 #[test]

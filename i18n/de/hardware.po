@@ -1856,9 +1856,6 @@ msgstr "Bild in Indizes der Sprite-Palette (256 Einträge, 16 Abschnitte zu 16),
 msgid "Tuile ({col}, {row})"
 msgstr "Kachel ({col}, {row})"
 
-msgid "couche « {w} » inconnue (attendu : mc ou hires1 à hires7 sur le C64, plan1 à plan32 sur le TMS9918A, sup1 à sup8, or1 à or4 ou or1=code à or4=code sur le V9938, aC.L, uC.L ou rC.L, suivis de /offset, sur le Spectrum Next, tC.L sur le CPC Plus et le RP6502)"
-msgstr "unbekannte Ebene „{w}“ (erwartet: mc oder hires1 bis hires7 auf dem C64, plan1 bis plan32 auf dem TMS9918A, sup1 bis sup8, or1 bis or4 oder or1=Code bis or4=Code auf dem V9938, aC.L, uC.L oder rC.L, gefolgt von /Offset, auf dem Spectrum Next, tC.L auf dem CPC Plus und dem RP6502)"
-
 msgid "{} tuiles pour {max} sprites matériels : chaque tuile est un sprite"
 msgstr "{} Kacheln für {max} Hardware-Sprites: jede Kachel ist ein Sprite"
 
@@ -1912,3 +1909,27 @@ msgstr "Benutzerdefinierter Modus 5, Meta-Sprite mit 4 Farben (Kacheln von höch
 
 msgid "Mode 5 personnalisé, méta-sprite 2 couleurs (tuiles de 64×64 au plus)"
 msgstr "Benutzerdefinierter Modus 5, Meta-Sprite mit 2 Farben (Kacheln von höchstens 64×64)"
+
+msgid "couche « {w} » inconnue (attendu : mc ou hires1 à hires7 sur le C64, plan1 à plan32 sur le TMS9918A, sup1 à sup8, or1 à or4 ou or1=code à or4=code sur le V9938, aC.L, uC.L ou rC.L, suivis de /offset, sur le Spectrum Next, tC.L sur le CPC Plus et le RP6502, tC.0 sur l'Amiga)"
+msgstr "unbekannte Ebene „{w}“ (erwartet: mc oder hires1 bis hires7 auf dem C64, plan1 bis plan32 auf dem TMS9918A, sup1 bis sup8, or1 bis or4 oder or1=Code bis or4=Code auf dem V9938, aC.L, uC.L oder rC.L, gefolgt von /Offset, auf dem Spectrum Next, tC.L auf dem CPC Plus und dem RP6502, tC.0 auf dem Amiga)"
+
+msgid "{} colonnes attachées = {} canaux DMA pour {max} : chaque colonne est une paire de sprites (0/1, 2/3, 4/5, 6/7), soit {} colonnes au plus"
+msgstr "{} angehängte Spalten = {} DMA-Kanäle für {max}: jede Spalte ist ein Sprite-Paar (0/1, 2/3, 4/5, 6/7), also höchstens {} Spalten"
+
+msgid "réduire la largeur de l'objet ou omettre les colonnes vides"
+msgstr "die Breite des Objekts verringern oder die leeren Spalten weglassen"
+
+msgid "Paires attachées juxtaposées : 16 à 64 pixels (1 à 4 colonnes), 15 couleurs + transparent"
+msgstr "Nebeneinander angehängte Paare: 16 bis 64 Pixel (1 bis 4 Spalten), 15 Farben + transparent"
+
+msgid "8 canaux DMA : chaque colonne attachée en occupe deux (sprite pair + impair, paires 0/1, 2/3, 4/5, 6/7) ; 4 colonnes au plus en tout, réutilisation verticale non gérée. Table 17–31 commune à toutes les paires attachées."
+msgstr "8 DMA-Kanäle: jede angehängte Spalte belegt zwei (gerader + ungerader Sprite, Paare 0/1, 2/3, 4/5, 6/7); insgesamt höchstens 4 Spalten, vertikale Wiederverwendung nicht unterstützt. Tabelle 17–31 allen angehängten Paaren gemeinsam."
+
+msgid "Image de 16 à 64 pixels de large (pas de 16) découpée en colonnes de 16 pixels, une paire attachée par colonne (bits 0–1 dans le sprite pair, bits 2–3 et ATTACH dans l'impair) ; colonne c en HSTART + 16·c, même VSTART ; index 0 transparent, index 1–15 = registres 17–31 communs à toutes les colonnes."
+msgstr "Bild von 16 bis 64 Pixeln Breite (Schritt 16), in Spalten von 16 Pixeln zerlegt, ein angehängtes Paar pro Spalte (Bits 0–1 im geraden Sprite, Bits 2–3 und ATTACH im ungeraden); Spalte c bei HSTART + 16·c, gleiches VSTART; Index 0 transparent, Indizes 1–15 = Register 17–31, allen Spalten gemeinsam."
+
+msgid "« {} » demande COLOR{} = ${:03X}, mais « {} » demande ${:03X} : les registres 17–31 sont communs à toutes les paires de sprites attachés"
+msgstr "„{}“ verlangt COLOR{} = ${:03X}, aber „{}“ verlangt ${:03X}: die Register 17–31 sind allen Paaren angehängter Sprites gemeinsam"
+
+msgid "donner les mêmes couleurs (entrées 1 à 15) à tous les sprites attachés de la scène"
+msgstr "allen angehängten Sprites der Szene dieselben Farben (Einträge 1 bis 15) geben"

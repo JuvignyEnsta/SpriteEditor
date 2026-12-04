@@ -4679,3 +4679,21 @@ msgstr "X del sprite {k}"
 
 msgid "Y du sprite {k}"
 msgstr "Y del sprite {k}"
+
+msgid "le mode {} n'a pas de colonnes attachées"
+msgstr "el modo {} no tiene columnas adjuntas"
+
+msgid "décalage de colonne {} invalide"
+msgstr "desplazamiento de columna {} no válido"
+
+msgid "Colonnes attachées : chaque frame est découpée en colonnes de 16 pixels (colonnes vides omises si demandé) ; la colonne de rang r de la pile = structure du sprite pair 2(n+r) (bits 0–1) suivie de celle du sprite impair 2(n+r)+1 (bits 2–3, bit ATTACH), n = 0 pour un objet seul ; même VSTART ${:02X} pour toutes, HSTART = ${:02X} + 16·colonne (pixels basse résolution). Couleurs COLOR17–31, communes à toutes les paires attachées. Priorité : le sprite de plus petit numéro est devant (les colonnes ne se recouvrent pas). 8 canaux DMA : 4 colonnes au plus."
+msgstr "Columnas adjuntas: cada frame se divide en columnas de 16 píxeles (columnas vacías omitidas si se pide); la columna de rango r de la pila = estructura del sprite par 2(n+r) (bits 0–1) seguida de la del sprite impar 2(n+r)+1 (bits 2–3, bit ATTACH), n = 0 para un objeto solo; mismo VSTART ${:02X} para todas, HSTART = ${:02X} + 16·columna (píxeles de baja resolución). Colores COLOR17–31, comunes a todos los pares adjuntos. Prioridad: el sprite de número más bajo está delante (las columnas no se solapan). 8 canales DMA: 4 columnas como máximo."
+
+msgid "  frame #{i:<3} {:<32} décalage {offset:>6} (0x{offset:04X}), {n} octets ({k} colonne(s))"
+msgstr "  frame #{i:<3} {:<32} desplazamiento {offset:>6} (0x{offset:04X}), {n} bytes ({k} columna(s))"
+
+msgid "sprite « {} » ({}×{}) : {} colonne(s) = {} canaux DMA ; structures de {} octets chacune"
+msgstr "sprite «{}» ({}×{}): {} columna(s) = {} canales DMA; estructuras de {} bytes cada una"
+
+msgid "  colonne {r} → sprites 2(n+{r}) et 2(n+{r})+1 (ATTACH) : {} ; HSTART = ${:03X} (+{dx}), VSTART = ${:02X}"
+msgstr "  columna {r} → sprites 2(n+{r}) y 2(n+{r})+1 (ATTACH): {}; HSTART = ${:03X} (+{dx}), VSTART = ${:02X}"

@@ -12,8 +12,18 @@
 //! (pair + impair, bit ATTACH du sprite impair) forme un sprite de 4 bits
 //! par pixel, 15 couleurs + transparent, registres 17–31 (paire 0/1).
 //!
-//! Non géré pour l'instant : réutilisation verticale d'un canal, mode
-//! superhires ECS.
+//! Sprites **composés** (mode `hw-composite`, ADR-061) : 1 à 4 colonnes
+//! attachées juxtaposées, soit un objet de 16, 32, 48 ou 64 pixels de large
+//! en 15 couleurs + transparent. La colonne `c` de l'image est la paire
+//! attachée de rang `r` dans la pile (sprites `2r` et `2r + 1`), placée en
+//! `HSTART + 16·c`, au même `VSTART` que les autres ; deux canaux DMA par
+//! colonne, 8 en tout. Toutes les colonnes affichent la table 17–31,
+//! commune à toutes les paires attachées (HRM, nœud 00C6). Règles dans
+//! `crate::compose` (`CompositionRule::Tiles`, `TileTarget::AmigaAttached`).
+//!
+//! Non géré pour l'instant : réutilisation verticale d'un canal (HRM, nœud
+//! 00C4), mode superhires ECS, superposition de sprites simples de paires
+//! différentes et mélange de sprites simples et attachés dans un objet.
 //!
 //! Modes logiciels (bitplans, référence `amiga-planar`) : 320×256 en 16 ou
 //! 32 couleurs, 640×256 en 16 couleurs, et les deux modes à 6 bitplans de
@@ -144,6 +154,50 @@ pub const MODES: &[ModeProfile] = &[
         ),
         references: &["amiga-hrm"],
         composition: None,
+    },
+    ModeProfile {
+        id: "hw-composite",
+        name: ts!(
+            "Paires attachées juxtaposées : 16 à 64 pixels (1 à 4 colonnes), 15 couleurs + transparent"
+        ),
+        kind: SpriteKind::Hardware,
+        screen: Some(Size::new(320, 256)),
+        pixel_aspect: PixelAspect::SQUARE,
+        color: ColorModel::Indexed {
+            physical: PhysicalPalette::Rgb {
+                r_bits: 4,
+                g_bits: 4,
+                b_bits: 4,
+            },
+            max_entries: 16,
+            rule: PaletteRule::Roles(ATTACHED_ROLES),
+        },
+        transparency: Transparency::Index(0),
+        size_rule: SizeRule::Aligned {
+            width_multiple: 16,
+            max: Size::new(64, 256),
+        },
+        default_size: Size::new(32, 16),
+        grid: Size::new(16, 8),
+        constraints: &[],
+        limits: Some(HardwareLimits {
+            max_sprites: Some(8),
+            max_per_line: None,
+            uniform_size: false,
+            or_combine: false,
+            notes: ts!(
+                "8 canaux DMA : chaque colonne attachée en occupe deux (sprite pair + impair, paires 0/1, 2/3, 4/5, 6/7) ; 4 colonnes au plus en tout, réutilisation verticale non gérée. Table 17–31 commune à toutes les paires attachées."
+            ),
+        }),
+        default_palette: ATTACHED_DEFAULT,
+        support: SupportLevel::NativeExport,
+        notes: ts!(
+            "Image de 16 à 64 pixels de large (pas de 16) découpée en colonnes de 16 pixels, une paire attachée par colonne (bits 0–1 dans le sprite pair, bits 2–3 et ATTACH dans l'impair) ; colonne c en HSTART + 16·c, même VSTART ; index 0 transparent, index 1–15 = registres 17–31 communs à toutes les colonnes."
+        ),
+        references: &["amiga-hrm"],
+        composition: Some(CompositionRule::Tiles {
+            target: TileTarget::AmigaAttached { width: 16 },
+        }),
     },
     sw_mode(
         "sw-lores32",
@@ -325,6 +379,11 @@ pub fn palette_registers(mode: &str) -> Option<usize> {
         "sw-ham8" => Some(64),
         _ => planes(mode).map(|p| 1usize << p),
     }
+}
+
+/// Vrai pour le mode des colonnes attachées juxtaposées (`hw-composite`).
+pub fn is_composite_mode(mode: &str) -> bool {
+    mode == "hw-composite"
 }
 
 /// Mode logiciel haute résolution (640 pixels).

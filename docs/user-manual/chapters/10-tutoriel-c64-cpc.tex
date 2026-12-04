@@ -339,8 +339,11 @@ Une seule couche multicolore par sprite (deux couches multicolores
 partageraient \texttt{\$D025}/\texttt{\$D026}) ; pas de décalage entre
 couches. Le MSX1 et
 le TI-99/4A ont leurs propres sprites composés
-(section~\ref{sec:tms-compose}) ; les autres machines (Amiga, MSX2,
-Spectrum Next\ldots) n'en ont pas encore : utilisez une scène
+(section~\ref{sec:tms-compose}), comme le MSX2
+(section~\ref{sec:v9938-compose}), le Spectrum Next
+(section~\ref{sec:next-compose}), le CPC Plus et le Picocomputer~6502
+(section~\ref{sec:meta-sprites}) et l'Amiga OCS/ECS
+(section~\ref{sec:amiga-colonnes}) ; ailleurs, utilisez une scène
 (section~\ref{sec:composites}).
 \end{attention}
 
@@ -1230,6 +1233,206 @@ budget de cycles par ligne du VGA non modélisé ; méta-sprites limités au
 mode~5 personnalisé du Picocomputer (pas de méta-sprite en mode~5 standard
 ni en mode~4) ; agrandissement vertical du CPC Plus fixé à ×1. Vérifié dans
 des émulateurs, pas sur une machine réelle.
+\end{attention}
+
+\section{Amiga OCS/ECS : objets larges en paires attachées juxtaposées}
+\label{sec:amiga-colonnes}
+
+Un sprite matériel de l'Amiga OCS/ECS mesure 16 pixels de large ; deux
+sprites d'une même paire \textbf{attachés} donnent 15 couleurs plus la
+transparence (section~\ref{sec:amiga-attache}). Pour un objet plus large
+en 15 couleurs, le manuel du matériel indique de poser plusieurs sprites
+\textbf{côte à côte} \cite{amiga-hrm} : 2, 3 ou 4 paires attachées
+juxtaposées forment un objet de 32, 48 ou 64 pixels. Le mode \ui{Paires
+attachées juxtaposées : 16 à 64 pixels (1 à 4 colonnes), 15 couleurs +
+transparent} (\id{amiga-ocs/hw-composite}) permet de dessiner l'objet comme
+une seule image : l'éditeur la découpe en \textbf{colonnes} de 16 pixels
+sur toute sa hauteur, une paire attachée par colonne, et calcule la
+position de chacune.
+
+\begin{figure}[htbp]
+  \centering
+  \input{figures/amiga-colonnes}
+  \caption[Paires attachées juxtaposées de l'Amiga]{Découpage en colonnes
+    (session réelle du tutoriel) : une navette 64×24 en mode
+    \id{hw-composite}, trois colonnes de 16 pixels, la colonne~3, vide,
+    omise. Chaque colonne est une paire attachée (sprites $2(n+r)$ et
+    $2(n+r)+1$, ici avec $n = 0$), décalée de 16 pixels basse résolution ;
+    toutes lisent les registres COLOR17 à COLOR31 et partagent VSTART et
+    VSTOP. Trois colonnes occupent six des huit canaux DMA.}
+  \label{fig:amiga-colonnes}
+\end{figure}
+
+\subsection{Les règles}
+
+\begin{itemize}
+  \item \textbf{Une colonne = une paire attachée} : le sprite pair reçoit les
+    bits 0 et 1 de l'index, le sprite impair les bits 2 et 3 et le bit
+    ATTACH de son mot \texttt{SPRxCTL} ; les paires possibles sont 0/1,
+    2/3, 4/5 et 6/7 \cite{amiga-hrm}.
+  \item \textbf{Position} : la colonne $c$ est placée à $x + 16c$ en pixels
+    basse résolution (\texttt{HSTART} + 0, 16, 32 ou 48), toutes au même
+    \texttt{VSTART} et au même \texttt{VSTOP} ; la hauteur est libre (1 à
+    256 lignes). Les colonnes ne se recouvrent jamais ; le sprite de plus
+    petit numéro serait devant.
+  \item \textbf{Canaux} : l'Amiga a 8 canaux DMA de sprites et chaque
+    colonne en prend deux : \textbf{4 colonnes au plus}, que ce soit pour
+    un objet ou pour toute une scène. Un objet de 64 pixels occupe donc tous
+    les canaux.
+  \item \textbf{Couleurs} : les 15 couleurs viennent des registres COLOR17
+    à COLOR31, \textbf{communs à toutes les colonnes} et à tous les sprites
+    attachés affichés en même temps. Juxtaposer n'apporte aucune couleur :
+    seule la largeur augmente.
+  \item Une \textbf{colonne omise} n'est pas affichée : les colonnes vides
+    peuvent être retirées pour libérer une paire, mais un pixel opaque dans
+    une colonne omise est une erreur.
+  \item La \textbf{réutilisation verticale} d'un canal (une seconde
+    structure sous la première, séparée d'au moins une ligne) n'est pas
+    gérée : un canal sert à une seule colonne pour toute l'image.
+\end{itemize}
+
+\subsection{Créer le projet et les colonnes}
+
+\begin{enumerate}
+  \item \menu{Fichier}{Nouveau…}, machine \ui{Amiga OCS/ECS}, mode
+    \ui{Paires attachées juxtaposées : 16 à 64 pixels (1 à 4 colonnes),
+    15 couleurs + transparent}. Taille 32×16 par défaut ; largeur de 16 à
+    64 par pas de 16, hauteur de 1 à 256. Sans réglage, un sprite est fait
+    de toutes ses colonnes.
+  \item Pour un sprite existant, le bouton \ui{Couches…} du panneau
+    \ui{Couches} ouvre la fenêtre des méta-sprites
+    (section~\ref{sec:meta-sprites}), présentée en colonnes :
+    \begin{itemize}
+      \item \ui{Grille complète} et \ui{Omettre les tuiles vides} (colonnes
+        transparentes dans toutes les frames) ;
+      \item la carte des colonnes : un clic ajoute ou omet une colonne ;
+      \item la liste des colonnes, chacune avec sa paire et sa position :
+        \enquote{paire n+1}, \enquote{Colonne 1 : HSTART + 16 pixels basse
+        résolution, même VSTART} ; ↑ (\ui{Placer avant (numéro de sprite
+        plus petit)}), ↓ et ✕ ;
+      \item le coût : \enquote{3 colonne(s) attachée(s) = 6 canaux DMA sur
+        8 (une paire de sprites par colonne), soit 1 objet(s) de ce type au
+        plus ; les registres 17–31 sont communs à toutes les colonnes} et, en
+        rouge, ce qui rend la pile impossible (colonne en double, colonne hors
+        de l'image) ; \ui{Appliquer} est alors grisé.
+    \end{itemize}
+    Aucun pixel n'est effacé ; \ui{Appliquer} est \textbf{une} étape
+    annulable.
+\end{enumerate}
+
+Un projet \ui{Sprites attachés (paire de canaux)} (16 pixels de large) se
+convertit sans perte vers ce mode par \menu{Machine}{Convertir…} : chaque
+sprite devient une colonne. La conversion inverse est sans perte pour les
+sprites de 16 pixels ; un objet plus large est recadré à 16 pixels et la
+perte est annoncée.
+
+\subsection{Dessiner et vérifier}
+
+La section \ui{Couleurs} montre une seule palette de 16 entrées (index~0
+transparent, index 1 à 15 = COLOR17 à COLOR31). Le panneau \ui{Couches}
+liste les colonnes (\enquote{paire n+0 : Tuile (0, 0) (sprites pair et
+impair attachés)}) avec une case à cocher qui masque la colonne à
+l'affichage seulement ; \ui{Aperçu matériel (couches décomposées, écarts
+surlignés)} montre ce que les sprites afficheront (colonnes omises
+transparentes). Dans les diagnostics, la colonne $c$ s'appelle
+\enquote{case ($c$, 0)} ou \enquote{Tuile ($c$, 0)}. Session réelle en ligne
+de commande (diagnostic coupé sur plusieurs lignes pour la mise en page) :
+la navette de la figure~\ref{fig:amiga-colonnes} est importée d'un PNG de
+64×24, la colonne vide est omise, puis on essaie de ne garder que deux
+colonnes :
+\begin{lstlisting}
+$ sprite-cli import-png --machine amiga-ocs --mode hw-composite --rebuild-palette navette.png navette.rsprite
+0 erreur(s) de conformité après import
+projet créé : navette.rsprite
+$ sprite-cli layers navette.rsprite --sprite 0:0
+« navette » : 4 couche(s) (t0.0,t1.0,t2.0,t3.0), de l'avant vers l'arrière
+  paire n+0 : Tuile (0, 0) (sprites pair et impair attachés)
+[...]
+  paire n+3 : Tuile (3, 0) (sprites pair et impair attachés)
+$ sprite-cli layers navette.rsprite --sprite 0:0 --set grid,omit-empty navette-3.rsprite
+navette-3.rsprite : couches modifiées, 0 pixel(s) effacé(s)
+$ sprite-cli layers navette-3.rsprite --sprite 0:0
+« navette » : 3 couche(s) (t0.0,t1.0,t2.0), de l'avant vers l'arrière
+[...]
+$ sprite-cli validate navette-3.rsprite
+0 erreur(s), 0 avertissement(s)
+$ sprite-cli layers navette.rsprite --sprite 0:0 --set t0.0,t1.0 navette-2.rsprite
+navette-2.rsprite : couches modifiées, 0 pixel(s) effacé(s)
+$ sprite-cli validate navette-2.rsprite
+[erreur] ligne 6 : 1 pixel(s) dans une case sans tuile ; premier : pixel 32 (index 2,
+case (2, 0)) — une tuile omise n'est pas affichée — rajouter la tuile (dialogue
+« Couches… », « Grille complète »), effacer ces pixels, ou réparer (pixels rendus
+transparents) [compose.no-tile] sprite « navette », animation « défaut », frame 1,
+pixel (32, 6)
+[...]
+13 erreur(s), 0 avertissement(s)
+\end{lstlisting}
+Dans la liste de \lstinline{--set}, une colonne s'écrit \lstinline{tC.0}
+(colonne $C$, rangée toujours 0). En mode strict, un trait qui pose un pixel
+dans une colonne omise est refusé ; en mode assisté, \ui{Réparer la frame
+(mode assisté)…} (section~\ref{sec:reparation}) rend ces pixels
+transparents.
+
+\subsection{Scènes}
+
+Dans une scène (chapitre~\ref{chap:scenes}), un objet de $k$ colonnes compte
+$2k$ canaux : deux navettes de trois colonnes (12 canaux) dépassent les 8
+canaux et la scène le signale. Comme les registres 17--31 sont communs,
+deux sprites attachés (de ce mode ou du mode \id{hw-sprite-attached}) dont
+les couleurs 1 à 15 diffèrent sont une \textbf{erreur} de scène,
+\id{scene.amiga-attached-colors}, par exemple : \enquote{« navette » demande COLOR20 =
+\$F80, mais « sonde » demande \$0F0 : les registres 17–31 sont communs à
+toutes les paires de sprites attachés}, avec la piste \enquote{donner les
+mêmes couleurs (entrées 1 à 15) à tous les sprites attachés de la scène}.
+
+\subsection{Exporter}
+
+L'export \ui{Amiga OCS : structures de sprites DMA (mots de contrôle +
+données)} (\id{amiga-sprite}) écrit dans \fichier{<nom>.spr}, pour chaque
+frame et pour chaque colonne de la pile, la structure du sprite pair puis
+celle du sprite impair (bit ATTACH), comme pour un sprite attaché
+(figure~\ref{fig:amiga-attache}), avec \texttt{HSTART} augmenté de 16 par
+colonne. Une colonne de hauteur $h$ occupe $2 \times (4 + 4h + 4)$ octets :
+208 octets pour la navette (24 lignes), 624 octets pour ses trois colonnes.
+Le manifeste nomme les sprites et les positions (sortie réelle) :
+\begin{lstlisting}
+  frame #0   navette/défaut/0                 décalage      0 (0x0000), 624 octets (3 colonne(s))
+sprite « navette » (64×24) : 3 colonne(s) = 6 canaux DMA ; structures de 104 octets chacune
+  colonne 0 → sprites 2(n+0) et 2(n+0)+1 (ATTACH) : Tuile (0, 0) ; HSTART = $080 (+0), VSTART = $2C
+  colonne 1 → sprites 2(n+1) et 2(n+1)+1 (ATTACH) : Tuile (1, 0) ; HSTART = $090 (+16), VSTART = $2C
+  colonne 2 → sprites 2(n+2) et 2(n+2)+1 (ATTACH) : Tuile (2, 0) ; HSTART = $0A0 (+32), VSTART = $2C
+couleurs du sprite « navette » (COLOR17–31, toutes les paires attachées) :
+\end{lstlisting}
+Les premiers mots du fichier sont \texttt{2C40 4400} : \texttt{SPR0POS}
+(\texttt{VSTART} = \texttt{\$2C}, \texttt{HSTART} = \texttt{\$80}) et
+\texttt{SPR0CTL} (\texttt{VSTOP} = \texttt{\$44} = \texttt{\$2C} + 24, bit
+ATTACH à 0 pour le sprite pair). Côté programme : faire pointer
+\texttt{SPR0PT} à \texttt{SPR5PT} sur les six structures de la frame, écrire
+les 15 couleurs dans COLOR17 à COLOR31, et, pour déplacer l'objet, réécrire
+les mots de contrôle des six sprites en gardant l'écart de 16 pixels entre
+colonnes. L'éditeur ne fournit pas de programme d'exemple Amiga pour les
+sprites matériels, ni d'export BASIC (aucun exporteur de ce type pour
+l'Amiga) ; les générateurs C, Rust et Python et la planche PNG gardent
+l'image composée. Une frame non affichable telle quelle (pixel dans une
+colonne omise, plus de 4 colonnes) fait échouer l'export avec le premier
+diagnostic.
+
+\begin{verif}
+Les exports de ce mode sont \textbf{validés par émulateur}.
+\lstinline{sprite-verify amiga-composite} démarre dans FS-UAE~3.0.3
+(Amiga~500, Kickstart~1.3) un bloc d'amorçage qui affiche les structures
+\id{amiga-sprite} exportées : un objet de deux colonnes, aussi recopié sur
+d'autres paires à une position impaire, en bas de l'écran ; un objet de
+quatre colonnes (les huit canaux) ; un objet de quatre colonnes dont une est
+omise. La capture est comparée pixel par pixel à l'image composée : 0 pixel
+différent.
+\end{verif}
+
+\begin{attention}[Limites]
+Paires juxtaposées de l'OCS/ECS seulement : pas de colonnes AGA de 32 ou
+64 pixels, pas de superposition de sprites simples ni de mélange de sprites
+simples et attachés dans un objet ; pas de réutilisation verticale des
+canaux. Vérifié dans un émulateur, pas sur une machine réelle.
 \end{attention}
 
 \section{Amstrad CPC : sprite logiciel en mode 0}

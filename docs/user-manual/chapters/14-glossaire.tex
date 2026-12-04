@@ -678,7 +678,9 @@
     modes \id{hw-composite-x1}, \id{x2} et \id{x4} du CPC Plus (tuiles
     16×16, 16 au plus) et \id{hw-composite-1bpp} à \id{hw-composite-8bpp}
     du Picocomputer~6502 (tuiles de 64×64 au plus)
-    (section~\ref{sec:meta-sprites}).
+    (section~\ref{sec:meta-sprites}) ; sur l'Amiga OCS/ECS, colonnes de
+    paires attachées juxtaposées, mode \id{amiga-ocs/hw-composite}
+    (section~\ref{sec:amiga-colonnes}).
   \item[MEMO5, MEMO7] cartouches des Thomson MO5 (en \texttt{\$B000}) et TO
     (en \texttt{\$0000}) ; format du programme d'exemple de \id{thomson-asm}.
   \item[MEMORY] instruction du Locomotive BASIC qui fixe \texttt{HIMEM} :
@@ -1139,7 +1141,8 @@
     impair) placés au même endroit, le sprite impair ayant le bit ATTACH :
     leurs bits forment un index de 4 bits, soit 15 couleurs (COLOR17 à 31)
     plus la transparence. Mode \id{amiga-ocs/hw-sprite-attached}
-    (section~\ref{sec:amiga-attache}).
+    (section~\ref{sec:amiga-attache}) ; 2 à 4 paires juxtaposées forment
+    un objet de 32 à 64 pixels (section~\ref{sec:amiga-colonnes}).
   \item[Sprite composé] sprite du projet affiché par plusieurs sprites
     matériels superposés (ses couches), dessiné comme une seule image et
     exporté couche par couche ; modes \id{c64/hw-composite}

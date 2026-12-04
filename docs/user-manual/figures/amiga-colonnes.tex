@@ -1,0 +1,92 @@
+% Paires attachées juxtaposées de l'Amiga OCS/ECS (ADR-061, référence
+% [amiga-hrm], nœuds 00C3 à 00C6) : découpage d'une image en colonnes de
+% 16 pixels, une colonne = une paire attachée (sprite pair + sprite impair
+% avec le bit ATTACH) placée à HSTART + 16·c, même VSTART.
+% Image 64×24 du tutoriel (navette.png, pixels recalculés ici par la même
+% formule que le fichier de la session réelle) ; colonne 3 vide et omise
+% (« grid,omit-empty ») ; HSTART, VSTART et numéros de sprites du manifeste
+% amiga-sprite réel. Couleurs : index 1 $666, 2 $AAA, 3 $E22, 4 $F80,
+% 5 $FFF (registres COLOR17 à COLOR21).
+\definecolor{acSombre}{RGB}{102,102,102} % index 1, $666
+\definecolor{acGris}{RGB}{170,170,170}   % index 2, $AAA
+\definecolor{acRouge}{RGB}{238,34,34}    % index 3, $E22
+\definecolor{acOrange}{RGB}{255,136,0}   % index 4, $F80
+\begin{tikzpicture}[font=\footnotesize\sffamily]
+  \begin{scope}[x=0.115cm,y=-0.115cm]
+    \fill[gray!12] (0,0) rectangle (64,24);
+    \foreach \y in {0,...,23} {
+      \foreach \x in {0,...,47} {
+        \pgfmathtruncatemacro{\acCoque}{(\y>4)*(\y<20)*(\x>3)*(\x<=44-2*abs(\y-12))}
+        \pgfmathtruncatemacro{\acAileron}{(\y>0)*(\y<5)*(\x>7)*(\x<=9+3*\y)}
+        \pgfmathtruncatemacro{\acHublot}{(\y>8)*(\y<11)*(\x>21)*(\x<36)*(mod(\x,4)<2)}
+        \pgfmathtruncatemacro{\acFlamme}{(\y>9)*(\y<15)*(\x<4)*(abs(\y-12)<=\x)}
+        \ifnum\acCoque=1
+          \ifnum\acHublot=1 \def\acc{white}%
+          \else\ifnum\y=14 \def\acc{acRouge}%
+          \else\ifnum\y=15 \def\acc{acRouge}%
+          \else\ifnum\y>15 \def\acc{acSombre}%
+          \else \def\acc{acGris}\fi\fi\fi\fi
+          \fill[\acc] (\x,\y) rectangle ++(1,1);
+        \else\ifnum\acAileron=1
+          \fill[acRouge] (\x,\y) rectangle ++(1,1);
+        \else\ifnum\acFlamme=1
+          \fill[acOrange] (\x,\y) rectangle ++(1,1);
+        \fi\fi\fi
+      }
+    }
+    % Colonnes émises et colonne omise.
+    \foreach \c in {0,1,2}
+      \draw[very thick] (16*\c,0) rectangle ++(16,24);
+    \draw[thick,dashed,gray] (48,0) rectangle (64,24);
+    \node[gray,align=center,font=\scriptsize\sffamily] at (56,12) {vide :\\omise};
+    % Paires, sprites et positions de chaque colonne.
+    \foreach \c in {0,1,2} {
+      \pgfmathtruncatemacro{\acPair}{2*\c}
+      \pgfmathtruncatemacro{\acImpair}{2*\c+1}
+      \pgfmathtruncatemacro{\acDx}{16*\c}
+      \node[align=center,font=\scriptsize\sffamily,anchor=north] at (16*\c+8,25)
+        {paire $n+\c$\\sprites \acPair{} et \acImpair{}\\$x + \acDx$};
+    }
+    \draw[<->] (0,-1.5) -- node[above,font=\scriptsize\sffamily] {16 pixels basse résolution} (16,-1.5);
+    \draw[<->] (-1.5,0) -- node[left,font=\scriptsize\sffamily,align=right] {24 lignes :\\même VSTART\\et VSTOP} (-1.5,24);
+    \node[align=center] at (32,37)
+      {\textbf{Amiga OCS/ECS} (\texttt{hw-composite}) : image 64×24, colonnes de 16 pixels};
+    % Notes à droite.
+    \node[anchor=north west,align=left] at (68,-1)
+      {par frame et par colonne : structure du\\
+       sprite pair (bits 0--1 de l'index) puis\\
+       du sprite impair (bits 2--3, ATTACH) ;\\
+       HSTART = \texttt{\$080}, \texttt{\$090}, \texttt{\$0A0},\\
+       VSTART = \texttt{\$2C} pour toutes};
+    \node[anchor=north west,align=left] at (68,17.5)
+      {le plus petit numéro est devant ;\\
+       les colonnes ne se recouvrent pas ;\\
+       un pixel dans une colonne omise :\\
+       \texttt{compose.no-tile}};
+  \end{scope}
+  % ---------------------------------------------------- Canaux et registres
+  \begin{scope}[shift={(0,-6.1cm)},x=0.9cm,y=0.6cm]
+    \node[anchor=west,font=\small\sffamily\bfseries] at (0,1.6) {8 canaux DMA :};
+    \foreach \s in {0,...,7} {
+      \pgfmathtruncatemacro{\acUsed}{\s<6}
+      \ifnum\acUsed=1 \def\acf{teal!30}\else\def\acf{white}\fi
+      \fill[\acf] (\s,0) rectangle ++(0.95,0.9);
+      \draw (\s,0) rectangle ++(0.95,0.9);
+      \node[font=\scriptsize\sffamily] at (\s+0.475,0.45) {SPR\s};
+    }
+    \foreach \c in {0,1,2}
+      \draw[decorate,decoration={brace,mirror,amplitude=4pt}]
+        (2*\c+0.05,-0.15) -- node[below=4pt,font=\scriptsize\sffamily] {colonne \c} (2*\c+1.9,-0.15);
+    \node[font=\scriptsize\sffamily,align=center] at (7,-0.7) {paire libre};
+    \node[anchor=west,align=left] at (8.3,0.45)
+      {3 colonnes = 6 canaux sur 8 ;\\4 colonnes au plus (objet de 64 pixels)};
+    \node[anchor=west,font=\small\sffamily\bfseries] at (0,-2.2) {Couleurs :};
+    \foreach \i/\col in {0/gray!12,1/acSombre,2/acGris,3/acRouge,4/acOrange,5/white} {
+      \fill[\col] (2.4+0.55*\i,-2.6) rectangle ++(0.5,0.8);
+      \draw (2.4+0.55*\i,-2.6) rectangle ++(0.5,0.8);
+    }
+    \node[anchor=west,align=left] at (5.8,-2.2)
+      {index 0 transparent ; index $i$ = COLOR$(16+i)$, registres 17--31\\
+       \textbf{communs à toutes les colonnes} et à tous les sprites attachés};
+  \end{scope}
+\end{tikzpicture}

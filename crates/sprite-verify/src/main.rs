@@ -29,6 +29,9 @@
 //! - `sam` : `sam-linear`/`sam-asm`, SimCoupe (écran brut `SaveSSX`) ;
 //! - `amiga` : `amiga-sprite` simple et attaché, FS-UAE (bloc d'amorçage
 //!   ADF assemblé par vasm) ;
+//! - `amiga-composite` : `amiga-sprite` en mode `hw-composite` (colonnes de
+//!   paires attachées juxtaposées : 2 colonnes et copie déplacée, 4
+//!   colonnes, 4 colonnes dont une omise), FS-UAE ;
 //! - `aga` : `amiga-aga-sprite` 16/32/64 pixels, FS-UAE (A1200) ;
 //! - `dai` : `dai-linear` + `dai_draw_masked` (8080), MAME (dai, injection Lua,
 //!   sans fenêtre) ;
@@ -93,6 +96,7 @@
 mod a2_basic;
 mod aga;
 mod amiga;
+mod amiga_composite;
 mod amiga_sw;
 mod apple2;
 mod apple2gs;
@@ -358,6 +362,13 @@ fn main() -> ExitCode {
             details: vec![format!("erreur : {e}")],
         }));
     }
+    if what == "amiga-composite" || what == "all" {
+        results.push(amiga_composite::run().unwrap_or_else(|e| Outcome {
+            name: "amiga-composite",
+            ok: false,
+            details: vec![format!("erreur : {e}")],
+        }));
+    }
     if what == "aga" || what == "all" {
         results.push(aga::run().unwrap_or_else(|e| Outcome {
             name: "aga",
@@ -522,7 +533,7 @@ fn main() -> ExitCode {
     capture::shutdown();
     if results.is_empty() {
         eprintln!(
-            "usage : sprite-verify [spectrum|zx-basic|zx-boriel|c64|c64-composite|c64-basic|c64-basic-composite|cpc|cpc-basic|cpcplus|cpcplus-composite|msx1|msx1-composite|msx-basic|msx-basic-bitmap|msx-basic-composite|msx2|msx2-or|msx2-composite|msx2-sw|msx2plus|turbor|sam|sam-basic|amiga|aga|amiga-sw|apple2|a2-basic|apple2gs|archimedes|dai|dai-basic|enterprise|ep-basic|rp6502|rp6502-basic|rp6502-composite|atari|next|next-composite|oric|oric-basic|ql|ql-basic|thomson|thomson-basic|vga|all]"
+            "usage : sprite-verify [spectrum|zx-basic|zx-boriel|c64|c64-composite|c64-basic|c64-basic-composite|cpc|cpc-basic|cpcplus|cpcplus-composite|msx1|msx1-composite|msx-basic|msx-basic-bitmap|msx-basic-composite|msx2|msx2-or|msx2-composite|msx2-sw|msx2plus|turbor|sam|sam-basic|amiga|amiga-composite|aga|amiga-sw|apple2|a2-basic|apple2gs|archimedes|dai|dai-basic|enterprise|ep-basic|rp6502|rp6502-basic|rp6502-composite|atari|next|next-composite|oric|oric-basic|ql|ql-basic|thomson|thomson-basic|vga|all]"
         );
         return ExitCode::from(2);
     }

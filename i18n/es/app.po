@@ -1683,3 +1683,18 @@ msgstr "ninguna tesela: añadir al menos una tesela (mapa de casillas)"
 
 msgid "Montre ce que les sprites matériels afficheront (tuiles omises transparentes) ; un pixel surligné en magenta ne peut pas être représenté (voir les diagnostics)."
 msgstr "Muestra lo que mostrarán los sprites de hardware (teselas omitidas transparentes); un píxel resaltado en magenta no se puede representar (ver los diagnósticos)."
+
+msgid "{k} colonne(s) attachée(s) = {} canaux DMA sur {max} (une paire de sprites par colonne), soit {} objet(s) de ce type au plus ; les registres 17–31 sont communs à toutes les colonnes"
+msgstr "{k} columna(s) adjunta(s) = {} canales DMA de {max} (un par de sprites por columna), es decir, {} objeto(s) de este tipo como máximo; los registros 17–31 son comunes a todas las columnas"
+
+msgid "paire n+{r}"
+msgstr "par n+{r}"
+
+msgid "Colonne {} : HSTART + {x} pixels basse résolution, même VSTART"
+msgstr "Columna {}: HSTART + {x} píxeles de baja resolución, mismo VSTART"
+
+msgid "paire n+{r} : {} (sprites pair et impair attachés)"
+msgstr "par n+{r}: {} (sprites par e impar adjuntos)"
+
+msgid "L'image est découpée en colonnes de 16 pixels sur toute sa hauteur : chaque colonne est une paire de sprites attachés (sprite pair et sprite impair, deux canaux DMA sur 8), placée à HSTART + 16 × colonne, au même VSTART que les autres. Toutes les colonnes affichent les registres 17–31, communs à toutes les paires attachées : 4 colonnes au plus. Une colonne omise n'est pas affichée."
+msgstr "La imagen se divide en columnas de 16 píxeles en toda su altura: cada columna es un par de sprites adjuntos (sprite par y sprite impar, dos canales DMA de 8), colocado en HSTART + 16 × columna, con el mismo VSTART que las demás. Todas las columnas muestran los registros 17–31, comunes a todos los pares adjuntos: 4 columnas como máximo. Una columna omitida no se muestra."

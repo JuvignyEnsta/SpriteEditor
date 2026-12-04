@@ -216,9 +216,35 @@
 //!
 //! Propriété (testée) : pour toute frame sans problème, [`hardware_indices`]
 //! redonne exactement l'image composée.
+//!
+//! ## Colonnes de paires attachées, Amiga OCS/ECS (`TileTarget::AmigaAttached`)
+//!
+//! Références : *Amiga Hardware Reference Manual*, nœuds 00C3 (*Sprite
+//! Priority* : « the lowest numbered sprite has the highest priority »),
+//! 00C4 (*Reusing Sprite DMA Channels*), 00C5 (*Overlapped Sprites* :
+//! « placing two sprites next to each other », figure 4-12) et 00C6
+//! (*Attached Sprites* : paires 1→0, 3→2, 5→4, 7→6, bit ATTACH dans le
+//! second mot de contrôle du sprite impair, registres 17–31, « any or all of
+//! these attachments can be active during the same display field ») ; clé
+//! `amiga-hrm` de `docs/hardware/verification.md` ; ADR-061. Même règle
+//! [`CompositionRule::Tiles`] que les méta-sprites, avec des tuiles qui sont
+//! des **colonnes** de 16 pixels sur toute la hauteur de l'image (une seule
+//! rangée, `LayerKind::Tile { col, row: 0 }`). La couche de rang `r` devient
+//! la paire attachée `r` : sprite pair `2r` (bits 0–1 de chaque pixel),
+//! sprite impair `2r + 1` (bits 2–3, ATTACH), placée en `HSTART + 16·col`
+//! (pixels basse résolution, résolution de `HSTART`), au même `VSTART` et
+//! `VSTOP` que les autres colonnes. Une colonne coûte donc **deux** canaux
+//! DMA sur 8 ([`CompositionRule::sprites_per_layer`]) : 4 colonnes au plus,
+//! soit un objet de 64 pixels de large au plus. Toutes les colonnes affichent
+//! les registres 17–31, communs à toutes les paires attachées : elles ont la
+//! palette du sprite (15 couleurs + transparent) et n'ajoutent aucune
+//! couleur. Les colonnes ne se recouvrent pas : la priorité (le plus petit
+//! numéro devant) ne change pas l'image. La réutilisation verticale d'un
+//! canal (nœud 00C4 : au moins une ligne d'écart entre deux usages) n'est
+//! pas proposée.
 
 use crate::model::{CompositionRule, ModeProfile, TileTarget};
-use crate::profiles::{c64, cpcplus, msx1, msx2, next, rp6502};
+use crate::profiles::{amiga, c64, cpcplus, msx1, msx2, next, rp6502};
 use crate::repair::RepairOutcome;
 use crate::validate::{Diagnostic, Location, Severity, diag};
 use sprite_core::{
@@ -264,9 +290,10 @@ pub fn default_stack_for(rule: CompositionRule, size: Size) -> LayerStack {
 
 /// Grille complète des tuiles d'une image de taille `size` pour une règle à
 /// tuiles : [`next_grid`] (groupe composite) sur le Spectrum Next ; sinon une
-/// [`LayerKind::Tile`] par case de côté [`CompositionRule::tile_side`]
-/// (`⌈largeur / côté⌉` colonnes, `⌈hauteur / côté⌉` lignes), ligne par
-/// ligne. Pour une règle sans tuiles : [`default_stack`].
+/// [`LayerKind::Tile`] par case de la taille [`CompositionRule::tile_size`]
+/// (`⌈largeur / largeur de tuile⌉` colonnes, `⌈hauteur / hauteur de tuile⌉`
+/// lignes), ligne par ligne ; sur l'Amiga, une seule rangée de colonnes de
+/// 16 pixels. Pour une règle sans tuiles : [`default_stack`].
 ///
 /// ```
 /// use sprite_core::{LayerKind, Size};
@@ -277,14 +304,19 @@ pub fn default_stack_for(rule: CompositionRule, size: Size) -> LayerStack {
 /// let g = tile_grid(rule, Size::new(96, 64));
 /// assert_eq!(g.len(), 2);
 /// assert_eq!(g.layers[1].kind, LayerKind::Tile { col: 1, row: 0 });
+/// // Amiga : colonnes attachées de 16 pixels sur toute la hauteur.
+/// let amiga = CompositionRule::Tiles { target: TileTarget::AmigaAttached { width: 16 } };
+/// let g = tile_grid(amiga, Size::new(48, 100));
+/// assert_eq!(g.len(), 3);
+/// assert_eq!(g.layers[2].kind, LayerKind::Tile { col: 2, row: 0 });
 /// ```
 pub fn tile_grid(rule: CompositionRule, size: Size) -> LayerStack {
     match rule {
         CompositionRule::NextRelative { .. } => next_grid(size, false),
         CompositionRule::Tiles { target } => {
-            let side = target.tile_side();
-            let cols = size.width.div_ceil(side).clamp(1, 255) as u8;
-            let rows = size.height.div_ceil(side).clamp(1, 255) as u8;
+            let tile = target.tile_size();
+            let cols = size.width.div_ceil(tile.width).clamp(1, 255) as u8;
+            let rows = size.height.div_ceil(tile.height).clamp(1, 255) as u8;
             LayerStack::new(
                 (0..rows).flat_map(|row| (0..cols).map(move |col| LayerKind::Tile { col, row })),
             )
@@ -299,12 +331,21 @@ pub fn stack_tiles(stack: &LayerStack) -> Vec<(u8, u8)> {
     stack.layers.iter().filter_map(|l| l.kind.tile()).collect()
 }
 
-/// Pixels de la case (colonne, ligne) d'une grille de côté `side`, rognés à
-/// l'image de taille `size` (rectangle vide si la case est hors de l'image).
-pub fn tile_cell(side: u32, col: u8, row: u8, size: Size) -> Rect {
-    let (x0, y0) = (u32::from(col) * side, u32::from(row) * side);
-    let w = size.width.saturating_sub(x0).min(side);
-    let h = size.height.saturating_sub(y0).min(side);
+/// Pixels de la case (colonne, ligne) d'une grille de tuiles de taille
+/// `tile`, rognés à l'image de taille `size` (rectangle vide si la case est
+/// hors de l'image).
+///
+/// ```
+/// use sprite_core::{Rect, Size};
+/// use sprite_hardware::compose::tile_cell;
+/// // Colonne attachée de l'Amiga : 16 pixels de large, toute la hauteur.
+/// let c = tile_cell(Size::new(16, 256), 2, 0, Size::new(64, 40));
+/// assert_eq!(c, Rect::new(32, 0, 16, 40));
+/// ```
+pub fn tile_cell(tile: Size, col: u8, row: u8, size: Size) -> Rect {
+    let (x0, y0) = (u32::from(col) * tile.width, u32::from(row) * tile.height);
+    let w = size.width.saturating_sub(x0).min(tile.width);
+    let h = size.height.saturating_sub(y0).min(tile.height);
     Rect::new(x0 as i32, y0 as i32, w, h)
 }
 
@@ -312,11 +353,11 @@ pub fn tile_cell(side: u32, col: u8, row: u8, size: Size) -> Rect {
 /// tuiles ; `None` si la case est absente de la pile ou si la règle n'a pas
 /// de tuiles.
 pub fn tile_rank(rule: CompositionRule, stack: &LayerStack, p: Point) -> Option<usize> {
-    let side = rule.tile_side()?;
+    let tile = rule.tile_size()?;
     if p.x < 0 || p.y < 0 {
         return None;
     }
-    let (col, row) = (p.x as u32 / side, p.y as u32 / side);
+    let (col, row) = (p.x as u32 / tile.width, p.y as u32 / tile.height);
     stack.layers.iter().position(|l| {
         l.kind
             .tile()
@@ -346,9 +387,9 @@ pub fn omit_empty_tiles(rule: CompositionRule, stack: &LayerStack, sprite: &Spri
     match rule {
         CompositionRule::NextRelative { .. } => next_omit_empty(rule, stack, sprite),
         CompositionRule::Tiles { target } => {
-            let side = target.tile_side();
+            let tile = target.tile_size();
             let empty = |c: u8, r: u8| {
-                let cell = tile_cell(side, c, r, sprite.size);
+                let cell = tile_cell(tile, c, r, sprite.size);
                 sprite.animations.iter().flat_map(|a| &a.frames).all(|f| {
                     cell.points()
                         .all(|p| f.pixels.get(p).is_none_or(|v| v == 0))
@@ -545,25 +586,38 @@ pub fn next_deduce_offsets(
 }
 
 /// Nombre de sprites matériels (canaux) qu'occupe un sprite dans `mode` :
-/// le nombre de couches dans un mode composé, 1 sinon.
+/// dans un mode composé, le nombre de couches multiplié par
+/// [`CompositionRule::sprites_per_layer`] (une colonne attachée de l'Amiga
+/// occupe deux canaux, sprite pair et sprite impair) ; 1 sinon.
+///
+/// ```
+/// use sprite_core::{Size, Sprite};
+/// use sprite_hardware::{compose::channels, find_mode};
+/// let (_, mode) = find_mode("amiga-ocs", "hw-composite").unwrap();
+/// let s = Sprite::new("s", Size::new(48, 16), 0).unwrap();
+/// assert_eq!(channels(mode, &s), 6); // 3 colonnes × 2 canaux
+/// ```
 pub fn channels(mode: &ModeProfile, sprite: &Sprite) -> usize {
-    mode.composition
-        .map_or(1, |rule| effective_stack(rule, sprite).len().max(1))
+    mode.composition.map_or(1, |rule| {
+        effective_stack(rule, sprite).len().max(1) * rule.sprites_per_layer()
+    })
 }
 
 /// Sprites matériels qui couvrent chaque ligne de l'image d'un sprite (une
 /// entrée par ligne, `sprite.size.height` entrées) : [`channels`] sur toutes
 /// les lignes, sauf pour les règles à tuiles (Spectrum Next, CPC Plus,
-/// RP6502) où une tuile ne compte que sur les lignes de sa rangée.
+/// RP6502, Amiga) où une tuile ne compte que sur les lignes de sa rangée
+/// (une colonne attachée de l'Amiga : deux canaux sur toute la hauteur).
 pub fn channels_per_row(mode: &ModeProfile, sprite: &Sprite) -> Vec<usize> {
     let h = sprite.size.height as usize;
-    match mode.composition.and_then(|r| r.tile_side().map(|s| (r, s))) {
-        Some((rule, side)) => {
+    match mode.composition.and_then(|r| r.tile_size().map(|s| (r, s))) {
+        Some((rule, tile)) => {
             let tiles = stack_tiles(&effective_stack(rule, sprite));
-            let side = side as usize;
+            let side = tile.height as usize;
+            let per = rule.sprites_per_layer();
             (0..h)
                 .map(|y| {
-                    tiles
+                    per * tiles
                         .iter()
                         .filter(|&&(_, r)| y / side == usize::from(r))
                         .count()
@@ -659,7 +713,8 @@ pub fn set_layers(rule: CompositionRule, sprite: &mut Sprite, stack: LayerStack)
 /// (ancre en colonne C, ligne L, groupe composite), `uC.L` (ancre d'un
 /// groupe unifié) et `rC.L` (tuile relative), suivis au besoin de `/O`
 /// (offset de palette O, 0 à 15) ; pour les méta-sprites juxtaposés (CPC
-/// Plus, RP6502), `tC.L` (tuile en colonne C, ligne L). Exemples :
+/// Plus, RP6502), `tC.L` (tuile en colonne C, ligne L), et pour les colonnes
+/// attachées de l'Amiga, `tC.0` (colonne C). Exemples :
 /// `hires1,mc,hires2`, `plan1,plan2,plan3`, `or1=1,or2=2,or3=4,or4=8`,
 /// `sup1,sup2`, `a0.0/1,r1.0/2,r0.1,r1.1/3`, `t0.0,t1.0,t1.1`. Les types
 /// admis par le mode sont vérifiés par [`stack_diagnostics`].
@@ -749,7 +804,7 @@ pub fn parse_stack(text: &str) -> Result<LayerStack, String> {
                     .or_else(tile)
                     .ok_or_else(|| {
                         tr!(
-                            "couche « {w} » inconnue (attendu : mc ou hires1 à hires7 sur le C64, plan1 à plan32 sur le TMS9918A, sup1 à sup8, or1 à or4 ou or1=code à or4=code sur le V9938, aC.L, uC.L ou rC.L, suivis de /offset, sur le Spectrum Next, tC.L sur le CPC Plus et le RP6502)"
+                            "couche « {w} » inconnue (attendu : mc ou hires1 à hires7 sur le C64, plan1 à plan32 sur le TMS9918A, sup1 à sup8, or1 à or4 ou or1=code à or4=code sur le V9938, aC.L, uC.L ou rC.L, suivis de /offset, sur le Spectrum Next, tC.L sur le CPC Plus et le RP6502, tC.0 sur l'Amiga)"
                         )
                     })
             }
@@ -1041,14 +1096,14 @@ pub fn decompose_frame(rule: CompositionRule, stack: &LayerStack, frame: &Frame)
         }
         CompositionRule::V9938Planes { .. } => decompose_v9938(stack, frame),
         CompositionRule::NextRelative { four_bit, .. } => decompose_next(stack, frame, four_bit),
-        CompositionRule::Tiles { target } => decompose_tiles(target.tile_side(), stack, frame),
+        CompositionRule::Tiles { target } => decompose_tiles(target.tile_size(), stack, frame),
     }
 }
 
 /// Décomposition d'un méta-sprite juxtaposé (voir la documentation du
-/// module) : une tuile de côté `side` au plus par couche, prise à sa place
-/// dans l'image, index tels quels.
-fn decompose_tiles(side: u32, stack: &LayerStack, frame: &Frame) -> Decomposition {
+/// module) : une tuile de taille `tile` au plus par couche (colonne entière
+/// sur l'Amiga), prise à sa place dans l'image, index tels quels.
+fn decompose_tiles(tile: Size, stack: &LayerStack, frame: &Frame) -> Decomposition {
     let size = frame.size();
     let at = |p: Point| frame.pixels.get(p).unwrap_or(0);
     let mut layers = Vec::with_capacity(stack.len());
@@ -1056,7 +1111,7 @@ fn decompose_tiles(side: u32, stack: &LayerStack, frame: &Frame) -> Decompositio
         let Some((col, row)) = layer.kind.tile() else {
             continue;
         };
-        let cell = tile_cell(side, col, row, size);
+        let cell = tile_cell(tile, col, row, size);
         // Case hors de l'image : signalée par `tile_diagnostics`.
         let pixels = Raster::from_fn(Size::new(cell.width, cell.height), |p| {
             at(Point::new(cell.x + p.x, cell.y + p.y))
@@ -1079,7 +1134,7 @@ fn decompose_tiles(side: u32, stack: &LayerStack, frame: &Frame) -> Decompositio
         if v == 0 {
             continue;
         }
-        let (col, row) = (p.x as u32 / side, p.y as u32 / side);
+        let (col, row) = (p.x as u32 / tile.width, p.y as u32 / tile.height);
         if !tiles
             .iter()
             .any(|&(c, r)| (u32::from(c), u32::from(r)) == (col, row))
@@ -1795,7 +1850,8 @@ pub struct LayerFrame {
     /// Mode simple de la couche (`c64/hw-hires`, `c64/hw-multicolor`,
     /// `msx1/hw-sprite`, `msx2/hw-sprite-m2`, `spectrum-next/hw-sprite-8bit`
     /// ou `hw-sprite-4bit`, `cpc-plus/hw-sprite-x1/x2/x4`,
-    /// `rp6502/hw-m5c-1/2/4/8bpp`), dont l'encodeur existant sert tel quel.
+    /// `rp6502/hw-m5c-1/2/4/8bpp`, `amiga-ocs/hw-sprite-attached`), dont
+    /// l'encodeur existant sert tel quel.
     pub mode: &'static ModeProfile,
     /// Pixels dans le mode simple.
     pub frame: Frame,
@@ -1807,7 +1863,7 @@ pub struct LayerFrame {
     /// codes de couleur) ; tuile du Next : les 256 entrées (8 bits) ou les 16
     /// entrées de la tranche de la tuile (4 bits) ; tuile d'un méta-sprite :
     /// la palette entière du sprite (palette commune de l'ASIC, palette du
-    /// sprite sur le RP6502).
+    /// sprite sur le RP6502 ; registres 17–31 communs sur l'Amiga).
     pub palette: Palette,
     /// Décalage de la couche par rapport au coin supérieur gauche de l'image
     /// composée, en pixels : (0, 0) sur le C64, le TMS9918A et le V9938
@@ -1816,7 +1872,8 @@ pub struct LayerFrame {
     /// des deux) ; coin de la case de la tuile pour un méta-sprite juxtaposé
     /// (CPC Plus : `(16·col, 16·ligne)` en pixels de sprite, soit
     /// `16·agrandissement·col` pixels du mode 2 et `16·ligne` lignes ;
-    /// RP6502 : `(64·col, 64·ligne)` pixels du canevas).
+    /// RP6502 : `(64·col, 64·ligne)` pixels du canevas ; colonne attachée de
+    /// l'Amiga : `(16·col, 0)` pixels basse résolution, à ajouter à `HSTART`).
     pub offset: Point,
     /// V9938 : octet de la table de couleurs des sprites de chaque ligne
     /// (bit 6 CC, bits 3–0 code ; voir [`LayerPixels::line_attrs`]) ; vide
@@ -1835,8 +1892,13 @@ fn simple_mode(
         let modes = match target {
             TileTarget::CpcPlus { .. } => cpcplus::MODES,
             TileTarget::Rp6502 { .. } => rp6502::MODES,
+            TileTarget::AmigaAttached { width: 16 } => amiga::MODES,
+            TileTarget::AmigaAttached { .. } => amiga::aga::MODES,
         };
-        debug_assert!(matches!(machine, "cpc-plus" | "rp6502"));
+        debug_assert!(matches!(
+            machine,
+            "cpc-plus" | "rp6502" | "amiga-ocs" | "amiga-aga"
+        ));
         return (id, modes.iter().find(|m| m.id == id));
     }
     let (modes, id) = match kind {
@@ -1951,7 +2013,8 @@ pub fn decompose(
 /// 8 bits), décalages des relatifs dans −128…127 (la position des tuiles dans
 /// l'image est vérifiée par [`tile_diagnostics`]). Méta-sprite juxtaposé :
 /// tuiles distinctes, 16 au plus sur le CPC Plus (16 sprites de l'ASIC) ;
-/// aucun nombre fixe sur le RP6502.
+/// aucun nombre fixe sur le RP6502 ; Amiga, 4 colonnes au plus (deux canaux
+/// DMA sur 8 par colonne attachée).
 pub fn stack_diagnostics(
     rule: CompositionRule,
     stack: &LayerStack,
@@ -2103,6 +2166,23 @@ pub fn stack_diagnostics(
             four_bit,
             max_sprites,
         } => next_stack_rules(four_bit, max_sprites, stack, &mut push),
+        CompositionRule::Tiles {
+            target: target @ TileTarget::AmigaAttached { .. },
+        } => {
+            let max = target.max_sprites().map_or(8, usize::from);
+            if stack.len() * target.sprites_per_tile() > max {
+                push(
+                    tr!(
+                        "{} colonnes attachées = {} canaux DMA pour {max} : chaque colonne est une paire de sprites (0/1, 2/3, 4/5, 6/7), soit {} colonnes au plus",
+                        stack.len(),
+                        stack.len() * target.sprites_per_tile(),
+                        max / target.sprites_per_tile()
+                    ),
+                    t("réduire la largeur de l'objet ou omettre les colonnes vides"),
+                );
+            }
+            tile_duplicates(stack, &mut push);
+        }
         CompositionRule::Tiles { target } => {
             if let Some(max) = target.max_sprites()
                 && stack.len() > usize::from(max)
@@ -2115,18 +2195,23 @@ pub fn stack_diagnostics(
                     t("réduire l'image ou omettre les tuiles vides"),
                 );
             }
-            let tiles = stack_tiles(stack);
-            for (i, &(col, row)) in tiles.iter().enumerate() {
-                if tiles[..i].contains(&(col, row)) {
-                    push(
-                        tr!("tuile ({col}, {row}) en double"),
-                        t("recréer les tuiles dans le dialogue « Couches… »"),
-                    );
-                }
-            }
+            tile_duplicates(stack, &mut push);
         }
     }
     out
+}
+
+/// Tuiles en double d'une pile de méta-sprite (voir [`stack_diagnostics`]).
+fn tile_duplicates(stack: &LayerStack, push: &mut impl FnMut(String, &str)) {
+    let tiles = stack_tiles(stack);
+    for (i, &(col, row)) in tiles.iter().enumerate() {
+        if tiles[..i].contains(&(col, row)) {
+            push(
+                tr!("tuile ({col}, {row}) en double"),
+                t("recréer les tuiles dans le dialogue « Couches… »"),
+            );
+        }
+    }
 }
 
 /// Règles de pile du Spectrum Next (voir [`stack_diagnostics`]).
@@ -2210,12 +2295,14 @@ pub fn tile_diagnostics(
     size: Size,
     loc: Location,
 ) -> Vec<Diagnostic> {
-    let Some(side) = rule.tile_side() else {
+    let Some(tile) = rule.tile_size() else {
         return Vec::new();
     };
     stack_tiles(stack)
         .into_iter()
-        .filter(|&(c, r)| u32::from(c) * side >= size.width || u32::from(r) * side >= size.height)
+        .filter(|&(c, r)| {
+            u32::from(c) * tile.width >= size.width || u32::from(r) * tile.height >= size.height
+        })
         .map(|(c, r)| {
             diag(
                 Severity::Error,
@@ -3751,13 +3838,16 @@ mod tests {
         let g = tile_grid(RP4, Size::new(132, 64));
         assert_eq!(stack_tiles(&g), vec![(0, 0), (1, 0), (2, 0)]);
         assert_eq!(
-            tile_cell(64, 2, 0, Size::new(132, 64)),
+            tile_cell(Size::new(64, 64), 2, 0, Size::new(132, 64)),
             Rect::new(128, 0, 4, 64)
         );
-        assert_eq!(tile_cell(64, 3, 0, Size::new(132, 64)).width, 0);
+        assert_eq!(
+            tile_cell(Size::new(64, 64), 3, 0, Size::new(132, 64)).width,
+            0
+        );
         assert!(CPC1.is_tiled() && RP4.is_tiled());
-        assert_eq!(CPC1.tile_side(), Some(16));
-        assert_eq!(RP4.tile_side(), Some(64));
+        assert_eq!(CPC1.tile_size(), Some(Size::new(16, 16)));
+        assert_eq!(RP4.tile_size(), Some(Size::new(64, 64)));
         assert_eq!(CPC1.per_line(), None);
         assert_eq!(CPC1.total_sprites(), 16);
         assert_eq!(CPC1.max_index(), 15);
@@ -3957,6 +4047,121 @@ mod tests {
         assert_eq!(s.layers[1].kind, tile(2, 1));
         assert_eq!(stack_spec(&s), "t0.0,t2.1");
         assert!(parse_stack("t0").is_err());
+    }
+
+    const AMIGA: CompositionRule = CompositionRule::Tiles {
+        target: TileTarget::AmigaAttached { width: 16 },
+    };
+
+    /// Amiga : colonnes de 16 pixels sur toute la hauteur, une seule rangée ;
+    /// 4 colonnes au plus, deux canaux par colonne ; index 0 à 15.
+    #[test]
+    fn amiga_columns_geometry_and_cost() {
+        assert!(AMIGA.is_tiled());
+        assert_eq!(AMIGA.tile_size(), Some(Size::new(16, 256)));
+        assert_eq!(AMIGA.max_layers(), 4);
+        assert_eq!(AMIGA.total_sprites(), 8);
+        assert_eq!(AMIGA.sprites_per_layer(), 2);
+        assert_eq!(AMIGA.max_index(), 15);
+        assert_eq!(AMIGA.per_line(), None);
+        assert_eq!(CPC1.sprites_per_layer(), 1);
+        let g = default_stack_for(AMIGA, Size::new(64, 200));
+        assert_eq!(stack_tiles(&g), vec![(0, 0), (1, 0), (2, 0), (3, 0)]);
+        assert_eq!(
+            tile_cell(Size::new(16, 256), 3, 0, Size::new(64, 200)),
+            Rect::new(48, 0, 16, 200)
+        );
+        assert_eq!(
+            tile_rank(AMIGA, &g, Point::new(47, 199)),
+            Some(2),
+            "toute la hauteur appartient à la colonne"
+        );
+        let (_, mode) = find_mode("amiga-ocs", "hw-composite").unwrap();
+        assert_eq!(mode.composition, Some(AMIGA));
+        let mut s = Sprite::new("s", Size::new(48, 20), 0).unwrap();
+        assert_eq!(channels(mode, &s), 6);
+        assert_eq!(channels_per_row(mode, &s), vec![6; 20]);
+        s.layers = Some(LayerStack::new([tile(0, 0), tile(2, 0)]));
+        assert_eq!(channels(mode, &s), 4);
+        assert!(paintable(AMIGA, &g, 15) && !paintable(AMIGA, &g, 16));
+    }
+
+    /// Amiga : pile de plus de 4 colonnes (8 canaux), colonne hors de l'image
+    /// (y compris une rangée autre que 0), colonne en double.
+    #[test]
+    fn amiga_column_stack_rules() {
+        let loc = Location::default();
+        let four = LayerStack::new((0..4).map(|c| tile(c, 0)));
+        assert!(stack_diagnostics(AMIGA, &four, loc).is_empty());
+        let five = LayerStack::new((0..5).map(|c| tile(c, 0)));
+        let d = stack_diagnostics(AMIGA, &five, loc);
+        assert_eq!(d.len(), 1);
+        assert!(
+            d[0].message
+                .starts_with("5 colonnes attachées = 10 canaux DMA pour 8"),
+            "{}",
+            d[0].message
+        );
+        let dup = LayerStack::new([tile(1, 0), tile(1, 0)]);
+        assert_eq!(stack_diagnostics(AMIGA, &dup, loc).len(), 1);
+        let out = LayerStack::new([tile(0, 0), tile(2, 0), tile(0, 1)]);
+        assert_eq!(
+            tile_diagnostics(AMIGA, &out, Size::new(32, 256), loc).len(),
+            2
+        );
+        let foreign = LayerStack::new([LayerKind::C64Multicolor]);
+        assert!(!stack_diagnostics(AMIGA, &foreign, loc).is_empty());
+    }
+
+    /// Amiga : décomposition en paires attachées (mode simple
+    /// `hw-sprite-attached`), décalage `16·col`, colonne vide omise et pixel
+    /// dans une colonne omise signalé ; palette commune des 16 registres.
+    #[test]
+    fn amiga_decompose_builds_attached_pairs() {
+        let (_, mode) = find_mode("amiga-ocs", "hw-composite").unwrap();
+        let mut p = Project::new(
+            "t",
+            "amiga-ocs",
+            "hw-composite",
+            default_palette(mode),
+            Size::new(64, 10),
+            0,
+        )
+        .unwrap();
+        {
+            let f = &mut p.sheets[0].sprites[0].animations[0].frames[0];
+            f.pixels.set(Point::new(0, 0), 1);
+            f.pixels.set(Point::new(17, 9), 15);
+            f.pixels.set(Point::new(63, 5), 7);
+        }
+        let s = p.sheets[0].sprites[0].clone();
+        let kept = omit_empty_tiles(AMIGA, &tile_grid(AMIGA, s.size), &s);
+        assert_eq!(stack_tiles(&kept), vec![(0, 0), (1, 0), (3, 0)]);
+        p.sheets[0].sprites[0].layers = Some(kept);
+        let s = p.sheets[0].sprites[0].clone();
+        let f = &s.animations[0].frames[0];
+        let layers = decompose(mode, &p, &s, f, Location::default()).unwrap();
+        assert_eq!(layers.len(), 3);
+        assert!(layers.iter().all(|l| l.mode.id == "hw-sprite-attached"));
+        assert!(layers.iter().all(mode_accepts));
+        let offsets: Vec<Point> = layers.iter().map(|l| l.offset).collect();
+        assert_eq!(
+            offsets,
+            vec![Point::new(0, 0), Point::new(16, 0), Point::new(48, 0)]
+        );
+        assert_eq!(layers[2].frame.pixels.get(Point::new(15, 5)), Some(7));
+        assert_eq!(layers[1].frame.pixels.get(Point::new(1, 9)), Some(15));
+        assert!(layers.iter().all(|l| l.palette.entries.len() == 16));
+        assert_eq!(layers[0].palette.entries, layers[2].palette.entries);
+        let d = decompose_frame(AMIGA, &effective_stack(AMIGA, &s), f);
+        assert_eq!(hardware_indices(&d, f, |_| true), f.pixels);
+        // Un pixel dans la colonne omise : refusé à l'export, réparable.
+        let mut g = f.clone();
+        g.pixels.set(Point::new(40, 2), 3);
+        let err = decompose(mode, &p, &s, &g, Location::default()).unwrap_err();
+        assert_eq!(err[0].code, "compose.no-tile");
+        let fixed = repair(AMIGA, &effective_stack(AMIGA, &s), &g).unwrap();
+        assert_eq!(fixed.frame.pixels.get(Point::new(40, 2)), Some(0));
     }
 
     fn arb_stack() -> impl Strategy<Value = LayerStack> {
