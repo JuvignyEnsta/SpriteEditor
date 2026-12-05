@@ -137,6 +137,14 @@ pub fn repair_frame(
                     snapped += 1;
                 }
                 if !alpha && c.a != 255 {
+                    // Pixel déjà masqué (agrandissement, décalage… d'un mode
+                    // à masque) : sa valeur est rendue opaque sans être
+                    // comptée, comme la validation l'ignore.
+                    if !out.is_opaque(p, mode.transparency) {
+                        s.a = 255;
+                        out.pixels.set(p, s.to_u32());
+                        continue;
+                    }
                     thresholded += 1;
                     let visible = c.a >= 128;
                     s.a = 255;

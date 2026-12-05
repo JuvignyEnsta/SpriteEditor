@@ -698,7 +698,14 @@ pub fn validate_frame(
                 ));
             }
             if !alpha {
-                let partial = collect_points(frame, |_, v| Rgba8::from_u32(v).a != 255);
+                // Seuls les pixels affichés comptent : sous un masque binaire
+                // (HAM6/HAM8…), un pixel masqué n'est jamais tracé et sa valeur
+                // (noir d'alpha nul après un agrandissement, un décalage ou une
+                // rotation) est sans effet sur l'image ni sur l'export.
+                let shown = mode.transparency;
+                let partial = collect_points(frame, |p, v| {
+                    frame.is_opaque(p, shown) && Rgba8::from_u32(v).a != 255
+                });
                 if let Some((count, rect)) = partial {
                     out.push(diag(
                         Severity::Error,
@@ -2194,6 +2201,62 @@ mod tests {
         assert_eq!(d.location.palette_entry, Some(40));
         assert_eq!(crate::profiles::amiga::half_brite(0xFFF), 0x777);
         assert_eq!(crate::profiles::amiga::half_brite(0xE45), 0x722);
+    }
+
+    /// Agrandir le canevas d'un mode HAM (transparence par masque) : les
+    /// pixels ajoutés sont masqués ; leur valeur (noir d'alpha nul) n'est
+    /// jamais affichée et ne doit pas produire `frame.alpha` (bogue signalé :
+    /// une erreur « alpha partiel » par frame après agrandissement).
+    #[test]
+    fn ham_canvas_growth_keeps_masked_pixels_valid() {
+        use sprite_core::tools::transform::{Anchor, resize_canvas, rotate, shift};
+        for (machine, mode_id) in [("amiga-ocs", "sw-ham6"), ("amiga-aga", "sw-ham8")] {
+            let (_, mode) = find_mode(machine, mode_id).unwrap();
+            assert_eq!(mode.transparency, Transparency::Mask);
+            let mut p = Project::new(
+                "t",
+                machine,
+                mode_id,
+                default_palette(mode),
+                Size::new(16, 2),
+                crate::model::default_fill(mode),
+            )
+            .unwrap();
+            let anim = &mut p.sheets[0].sprites[0].animations[0];
+            anim.duplicate_frame(0).unwrap();
+            anim.duplicate_frame(0).unwrap();
+            assert!(!validate_project(&p).has_errors(), "{mode_id} : départ");
+            let size = Size::new(32, 8);
+            for f in &mut p.sheets[0].sprites[0].animations[0].frames {
+                *f = resize_canvas(f, size, Anchor::Center, Transparency::Mask).unwrap();
+                *f = shift(f, 3, 1, false, Transparency::Mask).unwrap();
+                *f = rotate(f, 30.0, Transparency::Mask).unwrap();
+            }
+            p.sheets[0].sprites[0].size = size;
+            let r = validate_project(&p);
+            assert!(
+                !r.has_errors(),
+                "{mode_id} : {:?}",
+                r.diagnostics
+                    .iter()
+                    .map(|d| (d.code, d.message.clone()))
+                    .collect::<Vec<_>>()
+            );
+            // Un pixel visible d'alpha partiel reste une erreur.
+            let f = p.frame_mut(SpriteRef::new(0, 0).anim(0).frame(0)).unwrap();
+            f.paint(
+                Point::new(10, 4),
+                Ink::Color(Rgba8::new(0, 0, 0, 128).to_u32()),
+                Transparency::Mask,
+            );
+            assert!(
+                validate_project(&p)
+                    .diagnostics
+                    .iter()
+                    .any(|d| d.code == "frame.alpha"),
+                "{mode_id} : alpha partiel visible"
+            );
+        }
     }
 
     #[test]
