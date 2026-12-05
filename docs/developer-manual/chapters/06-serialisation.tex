@@ -22,7 +22,7 @@ Fichier JSON UTF-8, extension conseillée \code{.rsprite}
     \midrule
     \code{format} & chaîne & doit valoir \code{FORMAT\_ID} = \code{"retro-sprite-editor/projet"} ; sinon \code{FormatError::NotAProject} \\
     \code{version} & entier non signé & version du format ; \code{CURRENT\_VERSION} = 4 depuis l'ajout des sprites composés (ADR-055, 4~décembre 2026), 3 depuis l'ajout de la palette temporaire (ADR-053), 2 depuis le jalon~2, 1 auparavant ; absente ou non entière : \code{NotAProject} \\
-    \code{generator} & chaîne & informatif (\code{"sprite-formats 0.2.0"}, issu de \code{CARGO\_PKG\_VERSION}) ; ignoré au chargement \\
+    \code{generator} & chaîne & informatif (\code{"sprite-formats 0.2.1"}, issu de \code{CARGO\_PKG\_VERSION}) ; ignoré au chargement \\
     \code{project} & objet & sérialisation serde de \code{sprite\_core::Project} ; absent : \code{Corrupt} \\
     \bottomrule
   \end{tabularx}
@@ -186,7 +186,7 @@ base64, est abrégée ; les tableaux courts sont remis sur une ligne) :
   \code{sprite-cli new} (données abrégées).},label={lst:json-full}]
 {
   "format": "retro-sprite-editor/projet",
-  "generator": "sprite-formats 0.2.0",
+  "generator": "sprite-formats 0.2.1",
   "project": {
     "machine": "c64",
     "mode": "hw-hires",
