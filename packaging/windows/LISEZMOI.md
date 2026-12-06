@@ -131,7 +131,7 @@ l'archive `sprite-editor-<version>-src.zip`.
 PowerShell, après l'installation de Rust) :
 
 ```bat
-cd sprite-editor-0.2.1-src
+cd sprite-editor-0.2.2-src
 cargo build --release -p sprite-app -p sprite-cli
 ```
 
