@@ -50,6 +50,11 @@
     dans \texttt{M}. Le programme de \id{ep-basic} réserve ainsi son bloc
     et en obtient l'adresse \texttt{B}
     (section~\ref{sec:basic-ep-programme}).
+  \item[AMOS Basic] BASIC de jeux de l'Amiga (AMOS The Creator,
+    1990), avec des instructions pour les sprites matériels et les bobs ;
+    ses programmes sont enregistrés tokenisés (\fichier{.AMOS}), avec
+    leurs banques. Langage de \id{amiga-amos}
+    (section~\ref{sec:basic-amos}).
   \item[AMSDOS] système de disquette de l'Amstrad CPC (ROM du lecteur) :
     commandes \texttt{CAT}, \texttt{LOAD}, \texttt{RUN"}\ldots{} Il réserve
     de la mémoire, ce qui abaisse \texttt{HIMEM} à \texttt{\&A67B}
@@ -122,6 +127,9 @@
     ligne ; masque par cellule entière, position à 8 points près
     (sections~\ref{sec:nick-attr} et~\ref{sec:ep-attr-contraintes},
     figure~\ref{fig:ep-attr}).
+  \item[AUTOEXEC.AMOS] programme qu'AMOS charge et lance seul au
+    démarrage s'il est à la racine de sa disquette ; \id{sprite-verify} y
+    place le programme exporté (section~\ref{sec:basic-amos-verif}).
   \item[AUTOEXEC.BAS] sur MSX, programme BASIC que le Disk BASIC exécute
     seul au démarrage s'il est sur la disquette. Celui de
     \id{msx-basic-sprites} et de \id{msx-basic} tient en une ligne,
@@ -137,6 +145,11 @@
   \item[Banque de couleurs (AGA)] groupe de 16 registres de couleur parmi
     les 256 de l'Amiga AGA, choisi pour les sprites pairs et impairs par
     \texttt{BPLCON4} (registres 17 à 31 par défaut).
+  \item[Banque de sprites (AMOS)] banque~1 d'un programme AMOS
+    (\texttt{AmSp}) : les images, plans l'un après l'autre, et une
+    palette de 32~couleurs ; la valeur~0 y est transparente. Le
+    \fichier{.abk} de \id{amiga-amos} la contient seule
+    (section~\ref{sec:basic-amos}).
   \item[Banque forme, banque couleur] sur les Thomson, les deux mémoires
     vidéo de 8000 octets qui partagent les mêmes adresses : un bit par pixel
     (forme) et un octet par groupe de 8×1 pixels (couleurs de forme et de
@@ -203,6 +216,10 @@
     résolution de l'Apple~//e, un bloc est le point de l'image lui-même
     (un quartet de 16 couleurs ; deux blocs superposés par octet,
     section~\ref{sec:a2-lores}).
+  \item[Bob] \emph{blitter object} : sprite logiciel d'AMOS, dessiné
+    dans l'écran par le blitter (\texttt{Bob n,x,y,image}), AMOS
+    restaurant lui-même le fond. Les modes logiciels de l'Amiga OCS sont
+    exportés en bobs par \id{amiga-amos} (section~\ref{sec:basic-amos}).
   \item[Boriel ZX Basic] compilateur BASIC moderne pour le ZX Spectrum
     (\texttt{zxbc}, version 1.18.7 essayée) \cite{boriel}, qui accepte de
     l'assembleur intégré (\texttt{ASM}\ldots\texttt{END ASM}) ; langage du
@@ -416,6 +433,10 @@
     d'\fichier{AUTOEXEC.BAS} au démarrage. La vérification de
     \id{msx-basic-sprites} et de \id{msx-basic} a employé la version~1.0
     (section~\ref{sec:basic-msx-charger}).
+  \item[Disquette \fichier{.adf}] image d'une disquette Amiga de
+    880~Kio (1\,760 blocs de 512~octets) ; celle de \id{amiga-amos} est
+    au format de fichiers OFS d'AmigaDOS~1.x, nommée \texttt{Sprites}
+    (section~\ref{sec:basic-amos-pas}).
   \item[Disquette \fichier{.d64}] image d'une disquette du lecteur
     Commodore 1541 (35 pistes), lisible par VICE ; les exports BASIC du C64
     n'en produisent pas, mais \texttt{c1541} en crée une à partir du
@@ -1251,7 +1272,9 @@
     SuperBASIC du QL tokenise lui-même le texte qu'il charge : les exports
     du QL ne produisent que le texte. Sur SAM Coupé, les exports BASIC
     écrivent la forme tokenisée sur la disquette \fichier{.mgt}
-    (section~\ref{sec:basic-sam}).
+    (section~\ref{sec:basic-sam}). En AMOS Basic, chaque mot-clé est un
+    jeton de 16~bits, et le fichier \fichier{.AMOS} de \id{amiga-amos}
+    est la seule forme que charge AMOS (section~\ref{sec:basic-amos}).
   \item[Tramage] (\emph{dithering}) alternance de points de couleurs
     différentes que l'œil mélange ; en mode 640 de l'Apple IIGS, seul
     moyen d'obtenir une teinte unie autre que le noir ou le blanc avec la

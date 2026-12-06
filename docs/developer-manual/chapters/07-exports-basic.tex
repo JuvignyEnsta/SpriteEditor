@@ -74,7 +74,7 @@ décision d'architecture est ADR-050 ; l'exigence est la ligne F34 de
 \code{[cpc-basic]}, \code{[zx-basic]}, \code{[msx-basic]},
 \code{[c64-basic]}, \code{[ql-basic]}, \code{[a2-basic]},
 \code{[oric-basic]}, \code{[sam-basic]}, \code{[thomson-basic]},
-\code{[dai-basic]}, \code{[ep-basic]}, \code{[rp6502-basic]} et \code{[cpcplus-basic]} dans \fichier{verification.md}. La
+\code{[dai-basic]}, \code{[ep-basic]}, \code{[rp6502-basic]}, \code{[cpcplus-basic]} et \code{[amiga-amos]} dans \fichier{verification.md}. La
 proposition distingue quatre familles de programmes
 (tableau~\ref{tab:basic-families}) ; la première machine traitée est
 l'Amstrad CPC (464, 664, 6128), dans les familles~A et~B, en modes 0, 1
@@ -99,8 +99,10 @@ LPIXEL (section~\ref{sec:basic-ep-archi}), la douzième le Picocomputer
 6502, dans la famille~D, sans code machine
 (section~\ref{sec:basic-rp6502-archi}), la treizième le CPC Plus, pour
 ses sprites de l'ASIC, dans la famille~D, sans code machine
-(section~\ref{sec:basic-cpcplus-archi}),
-toutes treize avec le statut
+(section~\ref{sec:basic-cpcplus-archi}), la quatorzième l'Amiga OCS, en
+AMOS Basic (programme tokenisé et banque de sprites), dans la famille~D,
+sans code machine (section~\ref{sec:basic-amos-archi}),
+toutes quatorze avec le statut
 \enquote{validé par émulateur} (cpcec,
 section~\ref{sec:verif-cpc-basic} ; ZXSEC,
 section~\ref{sec:basic-zx-verif} ; msxec et openMSX,
@@ -114,7 +116,8 @@ section~\ref{sec:basic-thomson-verif} ; MAME de nouveau pour le DAI,
 section~\ref{sec:basic-dai-verif}, et pour l'Enterprise,
 section~\ref{sec:basic-ep-verif} ; RP6502-EMU,
 section~\ref{sec:basic-rp6502-verif} ; cpcec en mode Plus,
-section~\ref{sec:basic-cpcplus-verif}), sauf le TO7/70, resté
+section~\ref{sec:basic-cpcplus-verif} ; AMOS The Creator V1.2 sous
+FS-UAE, section~\ref{sec:basic-amos-verif}), sauf le TO7/70, resté
 \enquote{expérimental} faute de cartouche BASIC dans dcmoto. La
 \textbf{seconde tranche}
 (28~novembre 2026, proposition §~9, ADR-050) ajoute à tous les exports
@@ -140,7 +143,7 @@ le CPC Plus).
     A.~Routine en \code{DATA} & la routine assembleur déjà validée et les données des sprites sont écrites en lignes \code{DATA} ; un chargeur les place en mémoire par \code{POKE}, puis le BASIC appelle la routine (\code{CALL}, \code{USR}, \code{SYS}\dots) avec n° de sprite, position et n° de frame & CPC : \code{cpc-basic} ; Spectrum : \code{zx-basic} ; MSX2 et suivants, modes bitmap : \code{msx-basic} (\code{DEFUSR}, \code{USR}) ; C64 : \code{c64-basic} (\code{SYS 49152}) ; QL : \code{ql-basic} (\code{CALL a+4}, \code{a+8}, \code{a+12}) ; Apple //e : \code{a2-basic} (\code{CALL 24576}, \code{24579}) ; Oric : \code{oric-basic} (\code{CALL B}, \code{B+3}) ; SAM : \code{sam-basic} (\code{CALL b,…}) ; Thomson : \code{thomson-basic} (\code{EXEC B}, \code{B+2}) ; DAI : \code{dai-basic} (\code{CALLM B}, \code{B+3}) ; Enterprise : \code{ep-basic} (\code{USR(B,0)}, \code{B+3}) \\
     B.~Extension du BASIC & la routine devient une nouvelle instruction, quand la machine le permet & CPC : \code{cpc-basic-ext} (RSX \code{|SPRITE}, \code{|EFFACE}) ; QL : \code{ql-basic-ext} (procédures résidentes \code{SPRITE}, \code{EFFACE}) ; Apple //e : \code{a2-basic-ext} (vecteur \code{\&}) ; Oric Atmos : \code{oric-basic-ext} (instruction \code{!}) ; SAM : \code{sam-basic-ext} (procédures \code{DEF PROC}) \\
     C.~BASIC \enquote{moderne} & source pour un compilateur (ugBASIC, Boriel ZX Basic\dots) & Spectrum : \code{zx-boriel} (Boriel ZX Basic) ; ugBASIC compilé pour la cible \code{cpc}, sans exporteur \\
-    D.~Instructions natives & instructions de sprites du BASIC d'origine (MSX \code{PUT SPRITE}, TI \code{CALL SPRITE}\dots), sans routine & MSX : \code{msx-basic-sprites} (\code{SPRITE\$}, \code{PUT SPRITE}, \code{COLOR SPRITE\$}) ; C64 : \code{c64-basic-sprites} (registres du VIC-II écrits par \code{POKE}, sous-programme \code{GOSUB}) ; Picocomputer 6502 : \code{rp6502-basic} (XRAM et \code{xreg} par \code{POKE}, \code{WAIT}) ; CPC Plus : \code{cpcplus-basic} (registres de l'ASIC par \code{POKE}, RMR2 par \code{OUT}) \\
+    D.~Instructions natives & instructions de sprites du BASIC d'origine (MSX \code{PUT SPRITE}, TI \code{CALL SPRITE}\dots), sans routine & MSX : \code{msx-basic-sprites} (\code{SPRITE\$}, \code{PUT SPRITE}, \code{COLOR SPRITE\$}) ; C64 : \code{c64-basic-sprites} (registres du VIC-II écrits par \code{POKE}, sous-programme \code{GOSUB}) ; Picocomputer 6502 : \code{rp6502-basic} (XRAM et \code{xreg} par \code{POKE}, \code{WAIT}) ; CPC Plus : \code{cpcplus-basic} (registres de l'ASIC par \code{POKE}, RMR2 par \code{OUT}) ; Amiga : \code{amiga-amos} (AMOS, \code{Sprite}/\code{Bob}) \\
     \bottomrule
   \end{tabularx}
 \end{table}
@@ -15786,6 +15789,331 @@ seulement, et précharger ce qui coûterait trop cher à réécrire en
 \code{POKE} ; une ligne témoin en RAM sous la fenêtre prouve, dans la
 vérification, que la fenêtre a bien été retirée.
 
+\subsection{Amiga : AMOS Basic, architecture de la tranche (famille~D)}
+\label{sec:basic-amos-archi}
+% Sources : ADR-064, [amiga-amos] de verification.md, sorties réelles de
+% sprite-cli et rapport de sprite-verify amos du 6 décembre 2026.
+
+La quatorzième machine traitée (6~décembre 2026, ADR-064, section
+\code{[amiga-amos]} de \fichier{verification.md}) est l'Amiga OCS, en
+\textbf{AMOS Basic}. Les disquettes fournies par l'utilisateur sont celles
+d'AMOS The Creator~\textbf{V1.2} (V1.21) ; elles sont \emph{lues}
+seulement (\code{AMOS\_DISKS}, sinon \fichier{\textasciitilde/Emulations/Amiga}),
+jamais copiées dans le dépôt. AMOS a des instructions de sprites et de
+bobs (\code{Sprite}, \code{Bob}, \code{Get Sprite Palette}) et range les
+images dans une \textbf{banque de sprites} enregistrée avec le programme
+\cite{amos-manual} : l'exporteur unique \code{amiga-amos} est de la
+\textbf{famille~D}, sans code machine. Contrairement aux autres exports
+BASIC, le livrable n'est pas un texte à charger mais un programme
+\textbf{tokenisé} : AMOS~1.x ne lit pas de programme texte (sauf par
+\emph{Merge Ascii}). Quatre modules, tous dans \crate{sprite-formats} :
+\begin{description}
+  \item[\code{basic::amos::tokens}] la table des 664~mots-clés (jeton,
+    nom, signature, variante), \emph{relue dans l'exécutable}
+    \fichier{AMOS1.2} de la disquette programme : origine des jetons
+    \hex{\$E4B4}, premier mot-clé en \hex{\$E3F2} ; chaque entrée = deux
+    mots de pointeurs, le nom (dernier octet $\geq$ \hex{\$80}), la
+    signature (\code{I} instruction, \code{0}/\code{2} fonction entière
+    ou chaîne, \code{V} variable réservée, \code{t} pour
+    \code{To}\dots, terminée par \hex{\$FD}--\hex{\$FF}), alignée sur un
+    mot. Un nom réduit à \hex{\$80} est une \emph{variante} du mot-clé
+    précédent si celui-ci se termine par \hex{\$FE} ou \hex{\$FD}
+    (\code{Cls}, \code{Cls 0}, \code{Cls 0,0,0 To 0,0}). La table ne
+    change jamais sans que \code{sprite-verify amos-tokens} le signale.
+  \item[\code{basic::amos::tokenize}] le tokeniseur
+    (\code{tokenize\_program}) et le lecteur de listing
+    (\code{list\_source}, portage de \code{AMOS\_print\_source} de
+    \code{listamos} \cite{amostools}) ;
+  \item[\code{basic::amos::bank}] la banque \code{AmSp}
+    (\code{SpriteImage}, \code{sprite\_bank}, \code{parse\_sprite\_bank})
+    et le fichier \fichier{.AMOS} (\code{amos\_file},
+    \code{parse\_amos\_file}) \cite{amos-formats} ;
+  \item[\code{basic::amos}] le générateur du programme (\code{Display},
+    \code{Object}, \code{Example}, \code{Params}, \code{program}) ;
+\end{description}
+et un cinquième, \code{native::adf}, écrivain et lecteur de disquettes
+AmigaDOS OFS sans dépendance (\code{build\_ofs}, \code{read\_ofs},
+\code{hash\_name}, \code{volume\_name}).
+
+\paragraph{Fichier \fichier{.AMOS}.} Tous les nombres sont gros-boutistes :
+16~octets d'en-tête (\code{AMOS Basic V1.00} pour AMOS~1.0 à~1.2 ; un
+\code{v} minuscule = programme \emph{non testé}), la longueur du code sur
+4~octets, les lignes, puis \code{AmBs}, le nombre de banques sur 16~bits
+et les banques. Une ligne commence par sa longueur \emph{en mots} et
+l'indentation (espaces saisies + 1), et se termine par \hex{0000}. Jetons
+particuliers : \hex{\$0006} variable (décalage sur 2~octets, longueur du
+nom arrondie au pair, drapeaux \hex{1}~\code{\#}, \hex{2}~\code{\$},
+\hex{\$40} tableau, \hex{\$80} procédure, nom en minuscules),
+\hex{\$000C} étiquette, \hex{\$0018} étiquette visée, \hex{\$001E},
+\hex{\$0036} et \hex{\$003E} entiers binaire, hexadécimal et décimal sur
+4~octets, \hex{\$0046} flottant FFP de Motorola, \hex{\$0026} chaîne
+(longueur sur 16~bits, octet nul si impaire), \hex{\$064A} \code{Rem} et
+\hex{\$0652} \code{'} (octet nul, longueur sur un octet,
+texte). Exemple validé (ligne~7 de l'export du vaisseau,
+section~\ref{sec:basic-amos-dev-programme}, décodée par \code{listamos} et
+exécutée dans AMOS) :
+\begin{lstlisting}[language={}]
+0601 1BC8 0036 FFFE0000 0000    Get Sprite Palette $FFFE0000
+\end{lstlisting}
+\hex{06} : 6~mots ; \hex{01} : pas d'indentation ; \hex{\$1BC8} : la
+variante \code{I0} de \code{Get Sprite Palette} (la tête \hex{\$1BAE}
+n'a pas de paramètre) ; \hex{\$0036} et la valeur hexadécimale sur
+4~octets ; fin de ligne.
+
+\paragraph{Champs de la phase de test.} AMOS \enquote{teste} un programme
+avant de le lancer et remplit alors des champs : 2~octets après
+\code{For}, \code{Repeat}, \code{While}, \code{Do}, \code{If},
+\code{Else}, \code{Data} et \code{Else If}, 4 après \code{Exit If},
+\code{Exit} et \code{On}, 8 après \code{Procedure} (distance jusqu'au
+\code{End Proc}, graine, drapeaux), le drapeau \hex{\$80} des noms de
+procédure. Le tokeniseur les écrit \emph{à zéro} et l'export est
+enregistré \textbf{non testé} (\code{v}) : AMOS les calcule au lancement
+(vérifié). Les décalages des variables sont écrits comme AMOS les écrit
+($6 \times$ rang de première apparition). Une \textbf{variante} de
+mot-clé est choisie d'après la forme des paramètres, \code{call\_shape}
+(\code{0} valeur, \code{,} séparateur, \code{t} pour \code{To}) : la
+première variante dont la signature a la même forme ; forme
+\enquote{fonction} hors tête d'instruction. Les commentaires impairs
+sont complétés par une espace (aucun des 3\,810~commentaires des
+disquettes n'est impair, et un commentaire impair suivi d'un octet nul
+fait planter AMOS~1.2 au chargement : \enquote{Software error -- task
+held}).
+
+\paragraph{Aller-retour sur les disquettes.} \code{sprite-verify
+amos-tokens} (sans émulateur) relit la table dans \fichier{AMOS1.2}
+(664~entrées, 0~différence avec \code{tokens.rs}), liste les
+123~programmes des disquettes, les retokenise et compare ligne à ligne,
+champs de test mis à zéro (\code{mask\_test\_fields}) : sur
+18\,402~lignes, 18\,174~identiques, 19~identiques à la variante près
+(l'original garde l'entrée de tête d'un mot-clé modifié après le test),
+209~employant une extension (\hex{\$004E}, non retokenisées), 0~autre
+écart. Les listings écrits dans \fichier{target/verify/amos-tokens/}
+sont identiques à ceux de \code{listamos} sur les 83~fichiers sans
+extension et diffèrent seulement par les 209~lignes à extension sur les
+40~autres.
+
+\paragraph{Banque \code{AmSp}.} \code{AmSp}, nombre d'images, puis par
+image : largeur en mots, hauteur, profondeur, point chaud $x$ et $y$,
+plans l'un après l'autre (plan~0 = bit faible ; lignes de haut en bas,
+bit~15 = pixel de gauche) ; enfin 32~mots de palette \hex{\$0RGB}. Pas de
+masque : la valeur~0 est transparente (masque calculé pour les bobs,
+motif \code{00} des sprites matériels). Début de la banque du vaisseau
+(validé : relu par \code{parse\_sprite\_bank}, extrait par
+\code{dumpamos}, affiché par AMOS) :
+\begin{lstlisting}[language={}]
+416D5370 0002            AmSp, 2 images
+0001 0010 0004 0000 0000  1 mot, 16 lignes, 4 plans, point chaud (0, 0)
+0300 0780 0CC0 ...        plan 0, lignes 0, 1, 2...
+\end{lstlisting}
+
+\paragraph{Choix de l'exporteur.} Images : toutes les frames retenues de
+tous les sprites exportés, dans l'ordre (numérotées à partir de~1),
+largeur arrondie à~16 (colonnes transparentes), profondeur 2 (\code{hw-sprite}),
+4 (\code{hw-sprite-attached}, \code{hw-composite} : AMOS attache les
+paires et place une image large sur des sprites consécutifs), sinon celle
+de l'écran (4, 5 ou 6~plans). Valeurs : \code{amiga\_planar::index\_values}
+(rendue publique) ou \code{ham\_values} (HAM6). Palette unique (refus
+sinon) : registres 17--31 des sprites (\code{MASK\_SPRITES\_3} =
+\hex{\$EEEE0000}, \code{MASK\_SPRITES\_15} = \hex{\$FFFE0000}) ou 0--31 de
+l'écran. Une valeur~0 opaque n'est admise que dans une frame sans pixel
+transparent (\code{No Mask n}). Sorties : \fichier{.AMOS},
+\fichier{.abk}, \fichier{\_amos.txt}, \fichier{.adf} (volume
+\code{Sprites}).
+
+\paragraph{Faits établis dans AMOS~1.2 (FS-UAE).} \code{Set Sprite
+Buffer}, avant comme après \code{Screen Open}, fait disparaître tous les
+sprites (même \code{Sprite 4,200,100,1}) : l'export ne l'emploie pas.
+\code{X Hard}/\code{Y Hard} ne sont justes qu'après un balayage
+vertical : juste après \code{Screen Open}, \code{X Hard(20)} vaut~20 et
+\code{Y Hard(20)} $-4076$ ; après \code{Wait Vbl}, 148 et~62 (l'écran
+commence en $x = 128$, $y = 42$ matériels). AMOS charge et lance
+\fichier{AUTOEXEC.AMOS} au démarrage, testé ou non.
+
+\paragraph{Hauteur des sprites matériels.} Le tampon garde donc sa
+hauteur d'origine, \code{SPRITE\_BUFFER\_LINES} = 128 : mot long à
+l'octet~16 des données de \fichier{AMOS\_System/AMOS1\_2.Env}
+(\enquote{Number of hardware sprite lines}, lu par
+\fichier{Config1\_2.AMOS}). Dans AMOS sous FS-UAE, un sprite attaché de
+16×120, 16×125 et 16×126 s'affiche ; de 16×127, 16×128, 16×129 et
+16×256, il n'apparaît pas du tout (le manuel annonce une troncature).
+Le générateur refuse donc une image de sprite de plus de
+\code{MAX\_SPRITE\_HEIGHT} = 126~lignes (deux lignes du tampon servant,
+selon toute vraisemblance, aux mots de contrôle et de fin de la liste
+DMA) ; les bobs n'ont pas cette limite.
+
+\subsection{Programme AMOS engendré}
+\label{sec:basic-amos-dev-programme}
+
+\code{program} écrit le texte \emph{tel qu'AMOS le liste} (casse des
+mots-clés, espaces autour de \code{:}, indentation de trois espaces par
+niveau), puis le tokenise ; le test \code{text\_is\_the\_amos\_listing}
+vérifie que \code{list\_source} du code rend exactement ce texte, qui est
+livré comme \fichier{\_amos.txt}. Export réel d'un vaisseau de 16×16 en
+\code{hw-sprite-attached}, deux frames à 8~images/s :
+\begin{lstlisting}[language={}]
+Rem vaisseau - Amiga OCS hw-sprite-attached : programme AMOS Basic genere par l'editeur de sprites
+Rem Banque 1 (sprites) integree : 2 image(s) et leur palette
+Rem Sprite 'vaisseau' : images 1 a 2
+Screen Open 0,320,256,16,Lowres
+Curs Off : Flash Off : Hide : Cls 0 : Wait Vbl
+Rem Couleurs 17 a 31 des sprites, lues dans la banque
+Get Sprite Palette $FFFE0000
+Rem Exemple : images 1 a 2 du sprite 'vaisseau' enchainees
+X=152 : Y=120 : D=6
+Do
+   For I=1 To 2
+      Sprite 0,X Hard(X),Y Hard(Y),I
+      Wait D
+   Next I
+Loop
+\end{lstlisting}
+Pour des bobs, la ligne~4 devient \code{Screen Open 0,320|640,256,}%
+\emph{couleurs}\code{,Lowres|Hires} (16, 32, 64 pour l'Extra Half-Brite,
+4096 pour le HAM), la ligne~7 \code{Get Sprite Palette} sans masque
+suivie de \code{Double Buffer}, puis éventuellement une ligne
+\code{No Mask n : \dots} (8~images par ligne, \code{NO\_MASK\_PER\_LINE}),
+et l'affichage \code{Bob 1,X,Y,I}. Sans exemple (\code{exemple=non}),
+les lignes~8 à~15 sont remplacées par un commentaire qui rappelle
+l'appel. \code{Generated::example\_line} donne le numéro de la ligne
+\code{Do} (10 ici), repris par le manifeste et par
+\crate{sprite-verify}.
+
+Début du fichier \fichier{vaisseau.AMOS} (970~octets, validé :
+\code{parse\_amos\_file}, \code{listamos}, et exécution dans AMOS d'un
+programme de même forme) :
+\begin{lstlisting}[language={}]
+414D4F53 20426173 69632076 312E3030   "AMOS Basic v1.00" (v : non testé)
+00000256                              598 octets de code
+3401 064A 00 60 2076 6169 ...         ligne 1 : 52 mots, Rem, 96 caractères
+...
+1C01 0006 0000 02 00 7800 FFA2 003E 00000098 0054 ...
+                                      ligne 9 : x (décalage 0) = 152 :
+0006 0006 02 00 7900 FFA2 003E 00000078 0054 ...
+                                      y (décalage 6) = 120 :
+...
+416D4273 0001                         AmBs, une banque (352 octets)
+\end{lstlisting}
+Ligne~12 (\code{Sprite 0,X Hard(X),Y Hard(Y),I}, indentée de six
+espaces) : \hex{1B07} (27~mots, indentation~7), \hex{1A94}
+\code{Sprite}, \hex{003E 00000000}, \hex{005C} (virgule), \hex{0BEE}
+\code{X Hard}, \hex{0074} et \hex{007C} (parenthèses), \hex{0C06}
+\code{Y Hard}.
+
+\paragraph{Palette et masques.} Les 32~mots de la banque sont la palette
+\emph{finale} : registres 17--31 pour les sprites (17--19 recopiés dans
+21--23, 25--27 et 29--31 en 3~couleurs), 0--31 de l'écran pour les bobs
+(16~registres de base en HAM6, 32 en Extra Half-Brite, les demi-teintes
+étant calculées par le circuit). \code{Get Sprite Palette} lit tout ou
+partie de ces mots selon le masque, bit~31 pour le registre~0
+\cite{amos-manual}.
+
+\subsection{Vérification dans AMOS sous FS-UAE}
+\label{sec:basic-amos-verif}
+
+La cible \code{amos} de \crate{sprite-verify} (\fichier{amos.rs}) commence
+par l'étape sans émulateur de \code{amos-tokens} (table et aller-retour,
+ci-dessus), puis exécute dix cas dans le vrai AMOS. Disquettes :
+variable \code{AMOS\_DISKS}, sinon \fichier{\textasciitilde/Emulations/Amiga}
+(\fichier{amos program disk.adf}, obligatoire). Pour chaque cas :
+\begin{enumerate}
+  \item le projet de test (\code{test\_project} : couleurs distinctes,
+    motif avec pixels transparents, couleurs de base seulement en HAM)
+    est exporté par \code{amiga-amos} \emph{avec} son exemple ;
+  \item une ligne de repères est tokenisée et insérée avant \code{Do}
+    (\code{splice}) : \code{Colour 0,\$124 : Colour 1,\$963 : Plot
+    0,40,1 : Plot 319,255,1} pour les sprites, \code{Plot 0,40,M : Plot
+    W-1,255,M} pour les bobs ($M$ = index des repères, la palette du
+    projet de test ayant \hex{\$124} en~0 et \hex{\$963} en~$M$) ;
+  \item le programme devient \fichier{AUTOEXEC.AMOS} d'une copie de la
+    disquette programme (\code{boot\_disk} : bloc d'amorçage et nom de
+    volume conservés, sans le manuel ni les utilitaires de la racine),
+    écrite dans \fichier{target/verify/amos/} et \textbf{effacée} après
+    le cas, avec l'état de FS-UAE ;
+  \item FS-UAE (A500, Kickstart~1.3, mêmes options que la cible
+    \code{amiga}, dans l'affichage isolé de \crate{sprite-verify})
+    démarre AMOS, qui charge, teste et lance le programme ; une capture
+    toutes les 2~secondes est comparée, point par point après mise à
+    l'échelle d'après les repères, à l'écran attendu de chaque frame,
+    calculé depuis le projet (\code{expected\_screen}) ; après la
+    première correspondance, 12~captures à 0,3~s comptent les frames
+    vues (animation).
+\end{enumerate}
+Variables de diagnostic : \code{AMOS\_CASES}, \code{AMOS\_WAIT} (150~s
+par défaut), \code{AMOS\_LISTING} (programme texte lancé à la place de
+l'export, avec la banque du cas).
+
+\begin{table}[htbp]
+  \centering
+  \caption{Cas de la cible \code{amos} et résultat (6~décembre 2026,
+    FS-UAE~3.0.3, A500, Kickstart~1.3, AMOS The Creator V1.2).}
+  \label{tab:basic-amos-verif}
+  \begin{tabularx}{\linewidth}{@{}p{2.2cm}p{3.6cm}Xr@{}}
+    \toprule
+    Cas & Mode & Contenu & Écarts \\
+    \midrule
+    \code{sprite3} & \code{hw-sprite} & 16×20, 3~couleurs, masque \hex{\$EEEE0000} & 0 \\
+    \code{attache15} & \code{hw-sprite-attached} & 16×24, 15~couleurs & 0 \\
+    \code{haut126} & \code{hw-sprite-attached} & 16×126, hauteur maximale & 0 \\
+    \code{compose64} & \code{hw-composite} & 64×18 sur les 8~canaux & 0 \\
+    \code{anim2} & \code{hw-sprite-attached} & 16×16, 2~frames vues 6 et 7~fois & 0 \\
+    \code{bob16} & \code{sw-lores16} & 32×20 & 0 \\
+    \code{bob32} & \code{sw-lores32} & 48×20 & 0 \\
+    \code{bobhires} & \code{sw-hires16} & 48×20, écran 640×256 & 0 \\
+    \code{bobehb} & \code{sw-ehb} & 48×20, demi-teintes & 0 \\
+    \code{bobham} & \code{sw-ham6} & 48×20 & 0 \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\noindent Correspondance obtenue 17 à 19~secondes après le lancement de
+FS-UAE dans chaque cas. Mises au point consignées : commentaires impairs
+(plantage au chargement, trouvé par bissection : programme d'exemple
+d'AMOS retokenisé sans erreur, nos seules lignes \code{Rem} fautives),
+\code{Wait Vbl} avant \code{X Hard}, \code{Set Sprite Buffer} retiré,
+hauteur mesurée (cas temporaires de 64 à 256~lignes), cas \code{bob16}
+ramené de 40 à 32~points (largeur multiple de 16 exigée par le mode).
+Non vérifiés : le matériel réel, AMOS~1.3 et AMOS Professional, le
+chargement par le menu \code{Load} depuis la disquette \fichier{.adf} de
+l'export, \code{Merge Ascii}, la banque \fichier{.abk} seule.
+
+\subsection{Tests de la tranche AMOS}
+\label{sec:basic-amos-tests}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Tests ajoutés avec l'export AMOS Basic (dix-sept attributs
+    \code{\#[test]} dans \crate{sprite-formats}, un dans
+    \crate{sprite-verify}).}
+  \label{tab:basic-amos-tests}
+  \begin{tabularx}{\linewidth}{@{}p{5.6cm}X@{}}
+    \toprule
+    Test (fichier) & Vérifie \\
+    \midrule
+    \code{basic::amos::tokenize::}\allowbreak\code{tests::}\allowbreak\code{keyword\_table\_is\_sorted\_and\_unique} & table triée par jeton, sans doublon \\
+    \code{\dots::}\allowbreak\code{vectors\_from\_real\_programs} & lignes de \fichier{Hithere.AMOS} et \fichier{Example11\_02.AMOS}, octet pour octet (\code{Rem} pair et impair complété, \code{If}, variables et leurs décalages, chaîne impaire) \\
+    \code{\dots::}\allowbreak\code{variants\_follow\_the\_parameters} & choix de la variante (\code{Cls}, \code{Get Sprite Palette}, \code{Colour}, \code{X Hard} à un ou deux paramètres) \\
+    \code{\dots::}\allowbreak\code{listing\_roundtrip\_and\_indentation} & \code{list\_source} $\circ$ \code{tokenize\_program} = identité, indentation \\
+    \code{\dots::}\allowbreak\code{procedures\_labels\_and\_floats} & procédures, étiquettes, flottants FFP \\
+    \code{\dots::}\allowbreak\code{refusals} & chaîne non terminée, caractère hors ISO-8859-1, caractère inattendu, commentaire trop long, ligne tokenisée illisible \\
+    \code{basic::amos::bank::}\allowbreak\code{tests::}\allowbreak\code{planar\_layout\_vector} & disposition des plans (vecteur écrit à la main) \\
+    \code{\dots::}\allowbreak\code{file\_roundtrip\_and\_refusals} & \fichier{.AMOS} et banque relus, en-tête non testé ; refus d'images invalides (largeur, index, profondeur), d'un en-tête \code{AMOS Pro}, d'un fichier tronqué \\
+    \code{basic::amos::}\allowbreak\code{tests::}\allowbreak\code{text\_is\_the\_amos\_listing} & texte = listing du code tokenisé \\
+    \code{\dots::}\allowbreak\code{sprite\_and\_bob\_programs} & jetons de \code{X Hard}, \code{Y Hard}, \code{Sprite}, \code{Get Sprite Palette}, \code{Hide}, \code{Wait Vbl}, \code{Bob}, \code{Double Buffer}, \code{No Mask} \\
+    \code{\dots::}\allowbreak\code{sprite\_buffer\_height} & 126~lignes admises, 127 refusées, bobs sans limite \\
+    \code{native::adf::}\allowbreak\code{tests::}\allowbreak\code{empty\_data\_disk\_layout}, \code{hash\_reference\_values}, \code{roundtrip\_with\_extension\_blocks\_and\_dirs}, \code{refusals} & disposition d'une disquette vide, hachage, aller-retour avec blocs d'extension et répertoires, noms et tailles refusés \\
+    \code{export::tests::}\allowbreak\code{amiga\_amos\_exports} & 8~modes : fichiers, en-tête non testé, banque relue = frames, palette, listing = \code{list\_source}, ADF relue, déterminisme \\
+    \code{export::tests::}\allowbreak\code{amiga\_amos\_refusals\_and\_options} & index~0 opaque refusé (point nommé) ou \code{No Mask}, \code{frames}, \code{exemple=non}, deux palettes refusées \\
+    \code{amos::tests::}\allowbreak\code{test\_projects\_export\_and\_splice} (\fichier{sprite-verify}) & projets des dix cas conformes, exportés, ligne de repères insérée avant \code{Do} \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\noindent \fichier{tests/i18n\_exports.rs} traite \fichier{\_amos.txt}
+comme un programme BASIC (ASCII, lignes de 255~caractères au plus, pas de
+français dans les commentaires traduits) et \fichier{.AMOS}/\fichier{.adf}
+comme des conteneurs ; la banque \fichier{.abk} est identique dans les
+quatre langues.
+
 \subsection{Suite}
 \label{sec:basic-next}
 
@@ -15861,6 +16189,12 @@ Locomotive BASIC~1.1 de la cartouche déverrouille l'ASIC, connecte sa
 page par RMR2 le temps des \code{POKE} et précharge toutes les frames
 dans les 16 sprites, sans code machine ; vérification dans cpcec avec la
 cartouche système (section~\ref{sec:basic-cpcplus-archi}).
+L'Amiga OCS a suivi le 6~décembre 2026, à la demande de l'utilisateur,
+en AMOS Basic (famille~D) : programme tokenisé par l'éditeur d'après la
+table relue dans l'exécutable d'AMOS~1.2, banque de sprites intégrée,
+sprites matériels ou bobs, disquette ADF, vérification dans le vrai AMOS
+sous FS-UAE (section~\ref{sec:basic-amos-archi}) ; l'AGA (AMOS~1.x ne le
+gère pas) et AMOS Professional restent à faire.
 Restent les machines que la proposition ne retient qu'à la demande de
 l'utilisateur (Archimedes, PC, Next\dots) ; la double haute résolution de l'Apple //e viendra plus tard
 (section~\ref{sec:basic-a2-tests}). Le défaut $x \geq 896$ du

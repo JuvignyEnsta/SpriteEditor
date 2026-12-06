@@ -14,8 +14,8 @@ mémoire de son circuit vidéo) : on peut le
 charger tel quel dans un émulateur ou sur la machine, le recopier au
 clavier, ou y ajouter son propre programme.
 
-\begin{verif}[État au 4 décembre 2026]
-Treize machines sont traitées pour l'instant, avec vingt et un exporteurs
+\begin{verif}[État au 6 décembre 2026]
+Quatorze machines sont traitées pour l'instant, avec vingt-deux exporteurs
 \textbf{validés par émulateur} (l'un d'eux restant \enquote{expérimental}
 sur le TO7/70 ; section~\ref{sec:basic-verif}) :
 \begin{itemize}
@@ -92,7 +92,14 @@ sur le TO7/70 ; section~\ref{sec:basic-verif}) :
     dans la XRAM et appelle \texttt{xreg} par \texttt{POKE} et
     \texttt{WAIT}, sans code machine (famille~D) ; RP6502-EMU, programme
     chargé depuis le disque de l'émulateur ;
-    section~\ref{sec:basic-rp6502}.
+    section~\ref{sec:basic-rp6502} ;
+  \item l'\textbf{Amiga OCS} (sprites matériels de 3 et 15~couleurs,
+    images larges, et bobs en 16, 32 et 64~couleurs, haute résolution et
+    HAM), en \textbf{AMOS Basic} (AMOS The Creator V1.2 ; 6~décembre
+    2026) : \id{amiga-amos}, programme \emph{tokenisé} avec sa banque de
+    sprites, qui emploie \texttt{Sprite} ou \texttt{Bob}, sans code
+    machine (famille~D) ; FS-UAE, programme lancé par AMOS lui-même ;
+    section~\ref{sec:basic-amos}.
 \end{itemize}
 Depuis la \textbf{seconde tranche} (même date), les exporteurs de sprites
 logiciels (CPC, Spectrum, modes bitmap du MSX, QL, Apple~//e)
@@ -1379,6 +1386,343 @@ sprite 0 : « fusee », 32×32 pixels, 2 frame(s), sprites 0 à 7 de l'ASIC (4/4
 fusee.dsk : disquette au format DATA contenant SPRITES.BAS (ASCII) ; RUN"SPRITES depuis le BASIC de la cartouche système (cpcec -m3 le lance seul).
 exemple à partir de la ligne 240 : MODE 1, fond noir, frames du premier sprite enchaînées, déplacement de gauche à droite et retour.
 \end{lstlisting}
+
+\section{Amiga OCS : AMOS Basic, \id{amiga-amos}}
+\label{sec:basic-amos}
+
+\textbf{AMOS The Creator} (Europress, 1990) est le BASIC de jeux de
+l'Amiga. Il a ses propres instructions pour les deux sortes d'objets que
+l'éditeur sait dessiner sur l'Amiga \cite{amos-manual} :
+\begin{itemize}
+  \item les \textbf{sprites matériels} (\texttt{Sprite}), affichés par
+    le circuit vidéo par-dessus l'écran (paires attachées :
+    section~\ref{sec:amiga-attache} ; images larges :
+    section~\ref{sec:amiga-colonnes}) ;
+  \item les \textbf{bobs} (\texttt{Bob}, \emph{blitter objects}), des
+    sprites logiciels dessinés dans l'écran par le blitter, dont AMOS
+    sauvegarde et restaure lui-même le fond (modes logiciels de
+    l'éditeur : section~\ref{sec:amiga-sw}).
+\end{itemize}
+Les images sont rangées dans une \textbf{banque de sprites}, enregistrée
+avec le programme. L'éditeur produit donc un programme de la
+\textbf{famille~D} (instructions natives,
+section~\ref{sec:basic-familles}), \textbf{sans code machine} : la banque
+contient toutes les frames, et le programme se contente d'ouvrir un
+écran, de charger les couleurs et d'afficher les images.
+
+Contrairement aux autres exports de ce chapitre, le livrable principal
+n'est pas un texte : AMOS~1.x enregistre ses programmes
+\textbf{tokenisés} (fichier \fichier{.AMOS}) et ne lit pas un programme
+texte, sauf par la commande \ui{Merge Ascii} de son éditeur. L'éditeur
+écrit donc lui-même le fichier \fichier{.AMOS}, banque comprise, d'après
+la table des mots-clés relue dans l'exécutable d'AMOS
+(section~\ref{sec:basic-amos-verif}). Le listing est fourni à côté, en
+texte, tel qu'AMOS l'affiche.
+
+Les disquettes utilisées sont celles d'\textbf{AMOS The Creator V1.2}
+(V1.21). Un programme enregistré par l'éditeur se charge aussi dans les
+versions suivantes d'AMOS The Creator (1.3, 1.34), qui lisent les
+programmes de la 1.2 ; ce n'a pas été essayé. AMOS Professional n'a pas
+été essayé non plus.
+
+L'exporteur est proposé, depuis la fenêtre d'export comme depuis
+\id{sprite-cli}, pour les huit modes du profil \id{amiga-ocs} :
+\begin{center}
+\small
+\begin{tabularx}{\linewidth}{@{}l l X@{}}
+  \toprule
+  Mode & Affichage & Programme \\
+  \midrule
+  \id{hw-sprite} & sprite matériel, 3~couleurs
+    & \texttt{Sprite}, \texttt{Get Sprite Palette \$EEEE0000} \\
+  \id{hw-sprite-attached} & sprite matériel, 15~couleurs
+    & \texttt{Sprite}, \texttt{Get Sprite Palette \$FFFE0000} \\
+  \id{hw-composite} & sprite matériel de 32 à 64~points, 15~couleurs
+    & idem ; AMOS place l'image sur des sprites consécutifs \\
+  \id{sw-lores16}, \id{sw-lores32} & bob, 16 ou 32~couleurs
+    & \texttt{Screen Open 0,320,256,16} (ou \texttt{32}), \texttt{Bob} \\
+  \id{sw-hires16} & bob, haute résolution
+    & \texttt{Screen Open 0,640,256,16,Hires}, \texttt{Bob} \\
+  \id{sw-ehb} & bob, Extra Half-Brite
+    & \texttt{Screen Open 0,320,256,64,Lowres}, \texttt{Bob} \\
+  \id{sw-ham6} & bob, HAM
+    & \texttt{Screen Open 0,320,256,4096,Lowres}, \texttt{Bob} \\
+  \bottomrule
+\end{tabularx}
+\end{center}
+L'AGA n'est pas proposé : AMOS~1.x ne connaît pas ses modes. C'est un
+export natif : un projet non conforme est refusé.
+
+\begin{verif}[Vérifié dans AMOS sous FS-UAE]
+L'exporteur est \textbf{validé par émulateur} dans les huit modes
+(6~décembre 2026, FS-UAE~3.0.3 en Amiga~500, Kickstart~1.3, AMOS The
+Creator V1.2 de l'utilisateur) : le programme exporté, \textbf{exemple
+compris}, est lancé par AMOS lui-même, et l'écran entier est identique,
+point pour point, à l'écran attendu
+(section~\ref{sec:basic-amos-verif}). Ni le matériel réel, ni le
+chargement depuis la disquette \fichier{.adf} produite, ni la commande
+\ui{Merge Ascii} n'ont été essayés.
+\end{verif}
+
+\subsection{Pas à pas}
+\label{sec:basic-amos-pas}
+
+L'exemple est un petit vaisseau de 16×16~points en sprite attaché
+(\id{hw-sprite-attached}, 15~couleurs), avec deux frames (la flamme du
+réacteur change), animé à 8~images par seconde. Toutes les sorties sont
+réelles.
+
+\paragraph{1. Ouvrir le projet.}
+\begin{lstlisting}
+$ sprite-cli info vaisseau.rsprite
+projet  : vaisseau
+cible   : amiga-ocs/hw-sprite-attached
+palettes: 1
+  [0:0] vaisseau 16×16 palette 0 — 1 animation(s), 2 frame(s)
+      « défaut » : 2 frame(s), 8 fps, boucle
+\end{lstlisting}
+
+\paragraph{2. Choisir l'exporteur.} \id{amiga-amos} figure dans la liste
+des exporteurs compatibles :
+\begin{lstlisting}
+$ sprite-cli exporters vaisseau.rsprite
+png-atlas      Planche PNG + métadonnées TXT/JSON                           générique
+amiga-sprite   Amiga OCS : structures de sprites DMA (mots de contrôle + données) validé par émulateur
+amiga-amos     Amiga OCS : programme AMOS Basic (sprites matériels ou bobs, banque de sprites intégrée) validé par émulateur
+code-c         Code C/C++ : données natives + fonction d'accès (en-tête .h) validé par tests (vecteurs)
+code-rust      Code Rust : données natives + fonction d'accès (module .rs)  validé par tests (vecteurs)
+code-python    Code Python : données natives + fonction d'accès (module .py) validé par tests (vecteurs)
+\end{lstlisting}
+
+\paragraph{3. Exporter.} Dans la fenêtre d'export, choisissez
+\ui{Amiga OCS : programme AMOS Basic (sprites matériels ou bobs, banque de
+sprites intégrée)}, ou :
+\begin{lstlisting}
+$ sprite-cli export vaisseau.rsprite --format amiga-amos --out b
+b/vaisseau.AMOS (970 octets)
+b/vaisseau.abk (346 octets)
+b/vaisseau_amos.txt (522 octets)
+b/vaisseau.adf (901120 octets)
+b/vaisseau.manifest.txt (3257 octets)
+\end{lstlisting}
+\begin{description}
+  \item[\fichier{vaisseau.AMOS}] le programme tokenisé, avec sa banque
+    de sprites (banque~1) ;
+  \item[\fichier{vaisseau.abk}] la même banque seule, pour l'ajouter à
+    un autre programme (instruction \texttt{Load} d'AMOS) ;
+  \item[\fichier{vaisseau\_amos.txt}] le listing, en texte ASCII ;
+  \item[\fichier{vaisseau.adf}] une disquette AmigaDOS (OFS \cite{adf-ofs}) de
+    880~Kio, nommée \texttt{Sprites}, qui contient les trois fichiers
+    précédents sous les noms \fichier{Sprites.AMOS},
+    \fichier{Sprites.abk} et \fichier{Sprites.txt} ; elle ne contient
+    pas AMOS ;
+  \item[\fichier{vaisseau.manifest.txt}] le manifeste
+    (section~\ref{sec:basic-amos-manifeste}).
+\end{description}
+
+\paragraph{4. Lancer.} Démarrez AMOS (disquette programme, ou un
+émulateur réglé en Amiga~500 avec le Kickstart~1.3), insérez la
+disquette \texttt{Sprites} dans le second lecteur, ouvrez le menu
+\ui{Load} (\kbd{Maj}+\kbd{F1}), choisissez \fichier{Sprites.AMOS} dans
+le sélecteur de fichiers, puis lancez par \ui{Run} (\kbd{F1}). AMOS
+\enquote{teste} le programme (il le vérifie et calcule ses sauts), puis
+l'exécute : le vaisseau apparaît au centre de l'écran et alterne
+ses deux frames. \kbd{Ctrl}+\kbd{C} rend la main à l'éditeur d'AMOS.
+Le programme du vaisseau n'a pas été lancé lui-même ; un programme de
+même forme, celui de l'animation de deux frames de la vérification, l'a
+été (section~\ref{sec:basic-amos-verif}).
+Autre possibilité : copier \fichier{Sprites.AMOS} sous le nom
+\fichier{AUTOEXEC.AMOS} sur une \emph{copie} de la disquette programme
+d'AMOS ; AMOS le charge et le lance alors dès son démarrage. C'est ce que
+fait \id{sprite-verify} ; le chargement par le menu, lui, n'a pas été
+essayé dans l'émulateur.
+
+\subsection{Le programme produit}
+\label{sec:basic-amos-programme}
+
+Voici \fichier{vaisseau\_amos.txt}, c'est-à-dire le programme tel
+qu'AMOS l'affiche :
+\begin{lstlisting}
+Rem vaisseau - Amiga OCS hw-sprite-attached : programme AMOS Basic genere par l'editeur de sprites
+Rem Banque 1 (sprites) integree : 2 image(s) et leur palette
+Rem Sprite 'vaisseau' : images 1 a 2
+Screen Open 0,320,256,16,Lowres
+Curs Off : Flash Off : Hide : Cls 0 : Wait Vbl
+Rem Couleurs 17 a 31 des sprites, lues dans la banque
+Get Sprite Palette $FFFE0000
+Rem Exemple : images 1 a 2 du sprite 'vaisseau' enchainees
+X=152 : Y=120 : D=6
+Do
+   For I=1 To 2
+      Sprite 0,X Hard(X),Y Hard(Y),I
+      Wait D
+   Next I
+Loop
+\end{lstlisting}
+\begin{description}
+  \item[Lignes 1 à 3] des commentaires : titre, contenu de la banque, et
+    pour chaque sprite du projet, les numéros de ses images dans la
+    banque (toutes les frames de tous les sprites, numérotées à partir
+    de~1). Ils sont traduits dans la langue de l'éditeur ; les
+    instructions et la banque, elles, ne changent pas.
+  \item[Ligne 4] un écran PAL de 320×256~points en 16~couleurs. Pour
+    les bobs, l'écran a la résolution et le nombre de couleurs du mode
+    (tableau ci-dessus).
+  \item[Ligne 5] ni curseur, ni clignotement de la couleur~3
+    (\texttt{Flash Off}), ni pointeur de la souris (\texttt{Hide}, qui
+    libère aussi le sprite matériel~0), écran effacé à la couleur~0. Le
+    \texttt{Wait Vbl} final est indispensable : AMOS ne calcule la
+    position d'un nouvel écran qu'au balayage suivant, et
+    \texttt{X Hard}/\texttt{Y Hard} donnent des valeurs fausses avant
+    (constaté : \texttt{Y Hard(20)} vaut $-4076$ juste après
+    \texttt{Screen Open}, 62 après \texttt{Wait Vbl}).
+  \item[Lignes 6 et 7] les couleurs des sprites, lues dans la banque :
+    \texttt{Get Sprite Palette} suivi d'un masque dont chaque bit
+    désigne un registre de couleur, le bit~31 pour le registre~0. Les
+    sprites matériels de l'Amiga prennent leurs couleurs dans les
+    registres 17 à~31 ; les registres 0 à~15 de l'écran gardent les
+    couleurs d'AMOS. Pour des sprites de 3~couleurs, le masque est
+    \texttt{\$EEEE0000} : les couleurs des registres 17--19 sont aussi
+    recopiées dans 21--23, 25--27 et 29--31, car AMOS peut afficher un
+    sprite sur n'importe quel canal. Pour des bobs, \texttt{Get Sprite
+    Palette} sans masque charge tous les registres de l'écran, puis
+    \texttt{Double Buffer} évite le scintillement.
+  \item[Lignes 8 à 15] l'exemple
+    (section~\ref{sec:basic-amos-exemple}).
+\end{description}
+Il n'y a pas de numéros de ligne en AMOS Basic. Le programme ne contient
+aucune donnée : les images sont dans la banque, qui suit le programme
+dans le fichier \fichier{.AMOS} (le développeur en trouvera le format
+dans son manuel).
+
+\subsection{Le programme d'exemple}
+\label{sec:basic-amos-exemple}
+
+\texttt{X} et \texttt{Y} placent le coin supérieur gauche de l'image au
+centre de l'écran ($(320 - 16) / 2 = 152$, $(256 - 16) / 2 = 120$) ;
+\texttt{D} est la pause entre deux frames, en 50\textsuperscript{e} de
+seconde ($50 / 8 \approx 6$ pour 8~images par seconde). La boucle
+\texttt{Do} \ldots{} \texttt{Loop} enchaîne les images du premier sprite
+sans fin :
+\begin{itemize}
+  \item pour un sprite matériel,
+    \texttt{Sprite 0,X Hard(X),Y Hard(Y),I} affiche l'image~\texttt{I}
+    sur le sprite~0 d'AMOS ; \texttt{X Hard} et \texttt{Y Hard}
+    convertissent les coordonnées de l'écran en coordonnées matérielles
+    (le haut gauche de l'écran est en $(128, 42)$ chez AMOS). Un sprite
+    de 15~couleurs occupe une paire de canaux attachés, une image de plus
+    de 16~points occupe plusieurs paires consécutives (64~points : les
+    huit canaux) ; AMOS les choisit lui-même ;
+  \item pour un bob, \texttt{Bob 1,X,Y,I} dessine l'image dans l'écran,
+    en coordonnées de l'écran ; AMOS restaure le fond quand le bob se
+    déplace ou change d'image.
+\end{itemize}
+L'option \lstinline{--opt exemple=non} retire l'exemple : le programme
+s'arrête après le chargement des couleurs, et une ligne de commentaire
+rappelle la forme de l'appel, par exemple
+\texttt{Rem Affichage : Sprite 0,X Hard(x),Y Hard(y),image (x, y :
+coordonnees de l'ecran)}.
+
+\subsection{Ajouter son propre programme}
+
+Exportez avec \lstinline{--opt exemple=non}, chargez le programme dans
+AMOS et ajoutez vos lignes à la fin ; par exemple, pour faire descendre
+le vaisseau en alternant ses deux images :
+\begin{lstlisting}
+For Y=0 To 200 Step 2
+   Sprite 0,X Hard(152),Y Hard(Y),1+(Y/2) mod 2
+   Wait Vbl
+Next Y
+\end{lstlisting}
+Ces lignes illustrent l'usage et n'ont pas été exécutées. Les numéros
+d'image sont rappelés dans les commentaires du début et dans le
+manifeste. N'ajoutez pas \texttt{Set Sprite Buffer} : dans AMOS~1.2
+sous FS-UAE, cette instruction a fait disparaître tous les sprites,
+qu'elle soit placée avant ou après \texttt{Screen Open}.
+
+\subsection{Couleurs, transparence et limites}
+\label{sec:basic-amos-limites}
+
+\begin{itemize}
+  \item \textbf{Une seule palette.} La banque de sprites d'AMOS n'a
+    qu'une palette de 32~couleurs : les sprites exportés ensemble
+    doivent avoir les mêmes couleurs, sinon l'export est refusé en
+    nommant les deux sprites.
+  \item \textbf{Transparence.} AMOS ne stocke pas de masque : la
+    valeur~0 d'une image est transparente. Pour un sprite matériel,
+    c'est toujours le cas. Pour un bob, AMOS calcule un masque d'après
+    la valeur~0 ; une frame qui emploie l'index~0 comme couleur
+    \emph{opaque} n'est admise que si elle n'a \emph{aucun} point
+    transparent : elle est alors dessinée sans masque (\texttt{No Mask
+    n}, ajouté par le programme). Sinon, l'export est refusé en nommant
+    la frame et le premier point fautif, avec la marche à suivre
+    (employer un autre index ou rendre la frame entièrement opaque). En
+    HAM, la même règle vaut pour l'opération \enquote{registre~0}.
+  \item \textbf{Largeur.} Les images de la banque ont une largeur
+    multiple de 16 : un sprite de 24~points de large est complété par
+    des colonnes transparentes.
+  \item \textbf{Hauteur des sprites matériels.} AMOS range les sprites
+    matériels dans un tampon de \textbf{128~lignes} (réglage
+    d'origine de la disquette, fichier \fichier{AMOS1\_2.Env}). Dans
+    l'émulateur, un sprite de 126~lignes s'affiche ; un sprite de
+    127~lignes ou plus \emph{n'apparaît pas du tout}. L'export
+    refuse donc un sprite matériel de plus de 126~lignes, en proposant
+    de réduire la hauteur ou d'employer des bobs (qui n'ont pas cette
+    limite).
+  \item \textbf{Nombre d'images.} Une banque contient au plus
+    65\,535~images.
+\end{itemize}
+
+\subsection{Options de \id{amiga-amos}}
+\label{sec:basic-amos-options}
+
+\begin{center}
+\small
+\begin{tabularx}{\linewidth}{@{}l l X@{}}
+  \toprule
+  Option & Défaut & Effet \\
+  \midrule
+  \id{exemple} & \texttt{oui} & ajouter le programme d'exemple
+    (\texttt{oui}/\texttt{non}) \\
+  \id{frames} & \texttt{toutes} & frames exportées de chaque sprite,
+    \enquote{\texttt{a-b}} (numéros à partir de~0) \\
+  \bottomrule
+\end{tabularx}
+\end{center}
+Il n'y a ni numéros de ligne, ni adresse, ni forme de \texttt{DATA}. Avec
+\lstinline{--opt frames=1-1 --opt exemple=non}, la banque du vaisseau ne
+contient plus que sa seconde frame, devenue l'image~1.
+
+\subsection{Le manifeste}
+\label{sec:basic-amos-manifeste}
+
+La partie \enquote{Contenu} du manifeste du vaisseau (sortie réelle) :
+\begin{lstlisting}
+vaisseau.AMOS : programme AMOS Basic tokenisé (15 lignes, 598 octets de code), enregistré non testé (en-tête « AMOS Basic v1.00 ») ; banque 1 intégrée (sprites, 2 image(s)) ; à charger dans AMOS The Creator 1.2 ou ultérieur (menu Load, Maj+F1) puis lancer (Run, F1).
+vaisseau.abk : la même banque de sprites seule (AmSp, 346 octets) ; vaisseau_amos.txt : listing du programme tel qu'AMOS l'affiche.
+sprites matériels 15 couleurs : images de 4 plans, affichées sur des paires attachées (0/1, 2/3…) choisies par AMOS ; une image de plus de 16 pixels prend des paires consécutives (64 pixels = les 8 sprites) ; Get Sprite Palette $FFFE0000 charge les registres 17–31
+sprite « vaisseau » : 16×16 pixels, 2 frame(s) = images 1 à 2 de la banque
+palette de la banque (registres non nuls) :
+    COLOR17 = $26C
+    COLOR18 = $6CF
+    COLOR19 = $889
+    COLOR20 = $D21
+    COLOR21 = $EEE
+    COLOR22 = $F70
+    COLOR23 = $FC0
+    COLOR24 = $F00
+    COLOR25 = $0F0
+    COLOR26 = $00F
+    COLOR27 = $FF0
+    COLOR28 = $0FF
+    COLOR29 = $F0F
+    COLOR30 = $F80
+    COLOR31 = $8F0
+vaisseau.adf : disquette de données AmigaDOS (OFS, volume « Sprites ») avec Sprites.AMOS, Sprites.abk et Sprites.txt ; dans AMOS : menu Load (Maj+F1), disquette Sprites, Sprites.AMOS, puis Run (F1) ; copié sous le nom AUTOEXEC.AMOS sur une disquette AMOS amorçable, le programme se lance au démarrage.
+exemple à partir de la ligne 10 (Do … Loop) : frames du premier sprite enchaînées au centre de l'écran ; Ctrl+C rend la main à l'éditeur.
+\end{lstlisting}
+Le manifeste donne aussi, comme pour les autres exports, la machine, le
+mode, le statut de vérification et la description du format.
 
 \section{ZX Spectrum : \id{zx-basic} et \id{zx-boriel}}
 \label{sec:basic-zx}
@@ -9179,6 +9523,50 @@ retrouvé par son premier point non noir). L'octet témoin a été relu
 intact dans les cinq cas qui l'emploient (l'exemple livré n'en a pas) ;
 un octet altéré aurait affiché un message, donc des écarts. Rien n'a été essayé sur un CPC Plus réel, ni
 sur une GX4000 (qui n'a pas de BASIC).
+\end{verif}
+
+\begin{verif}
+\label{sec:basic-amos-verif}
+\id{amiga-amos} est \textbf{validé par émulateur} dans les huit modes de
+l'Amiga OCS (6~décembre 2026, FS-UAE~3.0.3 en Amiga~500, Kickstart~1.3,
+AMOS The Creator V1.2 des disquettes de l'utilisateur, lues seulement).
+La commande \lstinline{cargo run -p sprite-verify -- amos} procède en
+deux étapes :
+\begin{enumerate}
+  \item \textbf{sans émulateur}, elle relit la table des mots-clés dans
+    l'exécutable \fichier{AMOS1.2} de la disquette programme
+    (664~mots-clés, aucune différence avec celle de l'éditeur), puis
+    liste, retokenise et compare ligne à ligne les 123~programmes
+    \fichier{.AMOS} des trois disquettes : sur 18\,402~lignes, aucune
+    différence autre que les champs qu'AMOS calcule lui-même au
+    lancement, 19~lignes où AMOS avait gardé une autre variante du même
+    mot-clé, et 209~lignes qui emploient une extension (non
+    retokenisées) ;
+  \item \textbf{dans AMOS}, pour dix projets de test, elle exporte le
+    programme \emph{avec} son exemple, lui ajoute avant la boucle une
+    ligne qui fixe le fond et place deux repères dans les coins, et
+    l'écrit sous le nom \fichier{AUTOEXEC.AMOS} sur une copie temporaire
+    de la disquette programme (effacée ensuite). AMOS démarre, charge le
+    programme, le teste et le lance ; l'écran capturé est comparé point
+    par point à l'écran attendu, calculé depuis le projet :
+    \textbf{0~point différent dans les dix cas}, à savoir un sprite de
+    3~couleurs, un sprite attaché de 15~couleurs, un sprite de
+    126~lignes, une image de 64~points sur les huit canaux, une
+    animation de deux frames (les deux frames vues tour à tour), et des
+    bobs en 16 et 32~couleurs, en haute résolution, en Extra Half-Brite
+    et en HAM.
+\end{enumerate}
+Trois faits ont été établis en chemin et sont pris en compte par
+l'export : un commentaire de longueur impaire fait planter AMOS~1.2 au
+chargement (l'éditeur les complète par une espace) ; \texttt{X Hard} et
+\texttt{Y Hard} sont faux avant le premier \texttt{Wait Vbl} ;
+\texttt{Set Sprite Buffer} fait disparaître les sprites. Un sprite
+matériel de 126~lignes s'affiche, un de 127, 128, 129 ou 256~lignes
+n'apparaît pas (d'où la limite de la
+section~\ref{sec:basic-amos-limites}). Rien n'a été essayé sur un Amiga
+réel, ni avec AMOS~1.3 ou AMOS Professional ; le chargement par le menu
+\ui{Load} depuis la disquette \fichier{.adf} produite et la commande
+\ui{Merge Ascii} n'ont pas été essayés.
 \end{verif}
 
 \begin{verif}

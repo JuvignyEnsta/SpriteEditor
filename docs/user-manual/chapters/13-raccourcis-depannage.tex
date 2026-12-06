@@ -139,6 +139,22 @@ Ces raccourcis sont rappelés par \menu{Aide}{Raccourcis clavier} ;
     CPC (\id{cpc}) en mode 0, 1 ou~2 ; pas pour les modes logiciels du CPC
     Plus. Pour les sprites de l'ASIC du CPC Plus, employez
     \id{cpcplus-basic} (section~\ref{sec:basic-cpcplus}).
+  \item[\id{amiga-amos} refuse l'export]
+    Trois causes, chacune nommée dans le message : un sprite matériel de
+    plus de 126~lignes (AMOS ne l'afficherait pas : réduisez la hauteur ou
+    passez en mode logiciel, où les bobs n'ont pas cette limite) ; des
+    sprites aux couleurs différentes (la banque n'a qu'une palette) ; en
+    mode logiciel, l'index~0 employé comme couleur opaque dans une frame
+    qui a aussi des points transparents (AMOS rend la valeur~0
+    transparente ; prenez un autre index ou rendez la frame entièrement
+    opaque). Sur l'AGA, l'exporteur n'est pas proposé
+    (section~\ref{sec:basic-amos-limites}).
+  \item[AMOS : le programme ne montre rien, ou les sprites disparaissent]
+    N'ajoutez pas \texttt{Set Sprite Buffer} au programme : dans AMOS~1.2,
+    il a fait disparaître tous les sprites. Laissez le \texttt{Wait Vbl}
+    qui suit \texttt{Screen Open} : sans lui, \texttt{X Hard} et
+    \texttt{Y Hard} placent les sprites hors de l'écran
+    (section~\ref{sec:basic-amos-programme}).
   \item[\id{ql-basic} ou \id{ql-basic-ext} n'est pas proposé]
     Les programmes SuperBASIC ne sont proposés que pour les projets
     Sinclair QL (\id{sinclair-ql}) en \id{sw-mode4} ou \id{sw-mode8}

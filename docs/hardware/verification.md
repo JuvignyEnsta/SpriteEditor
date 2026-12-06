@@ -1555,6 +1555,57 @@ après la factorisation : 0 pixel différent. Non vérifiés : le matériel
 réel, `SPRES` ≠ `00`, une fenêtre de lecture élargie (overscan, `DDFSTRT`
 < `$38`) qui pourrait priver de DMA certains canaux de sprites.
 
+### [amiga-amos] Amiga OCS — programmes AMOS Basic (2026-12-06, ADR-064)
+
+Demande de l'utilisateur : « rajouter la génération de code AMOS BASIC
+pour l'Amiga ». Disquettes fournies : AMOS The Creator **V1.2** (V1.21 ;
+`amos program disk.adf`, `amos data disk.adf`, `amos extras disk.adf`
+dans `~/Emulations/Amiga`), lues seulement, jamais copiées dans le dépôt.
+
+| Point | Valeur retenue | Source | Confiance |
+|---|---|---|---|
+| Fichier `.AMOS` | en-tête de 16 octets `AMOS Basic V1.00` (AMOS 1.0 à 1.2 ; `v` minuscule = non testé), longueur du code (32 bits), lignes, `AmBs`, nombre de banques (16 bits), banques ; gros-boutiste | [amos-formats] ; programmes des disquettes ; `listamos` [amostools] | haute ; **validé par émulateur** (programmes non testés chargés et lancés) |
+| Lignes et jetons | longueur en mots, indentation + 1, jetons de 16 bits, fin `$0000` ; variables `$0006`, étiquettes `$000C`/`$0018`, procédures `$0012`, entiers `$003E`/`$0036`/`$001E`, flottant FFP `$0046`, chaînes `$0026`/`$002E`, `Rem` `$064A`, `'` `$0652` | [amos-formats] ; `AMOS_print_source` de `listamos` ; 123 programmes des disquettes | haute ; 18 402 lignes retokenisées |
+| Table des mots-clés | 664 entrées relues dans l'exécutable `AMOS1.2` (origine `$E4B4`, premier mot-clé `$E3F2`) : deux mots de pointeurs, nom (dernier octet ≥ `$80`), signature terminée par `$FD`–`$FF`, alignement sur un mot ; variante = nom `$80` après une entrée terminée par `$FE`/`$FD` | exécutable de la disquette ; `sprite-verify amos-tokens` | haute (0 différence) |
+| Phase de test | sauts des `For`/`Repeat`/`While`/`Do`/`If`/`Else`/`Data`/`Else If` (2 octets), `Exit If`/`Exit`/`On` (4), `Procedure` (8), drapeau `$80` des procédures : écrits à zéro, fichier non testé ; AMOS les calcule au lancement | [amos-formats] ; comparaison avec les programmes testés des disquettes ; exécution | haute ; **validé par émulateur** |
+| Commentaires | longueur toujours paire : un texte impair est complété par une espace (les 3 810 commentaires des disquettes sont pairs ; un commentaire impair suivi d'un octet nul fait planter AMOS 1.2 au chargement, « Software error – task held ») | disquettes ; bissection sous FS-UAE | haute (constaté) |
+| Banque `AmSp` | `AmSp`, nombre d'images (16 bits), par image : largeur en mots, hauteur, profondeur, point chaud x et y, plans successifs (plan 0 = bit faible, bit 15 = pixel de gauche) ; puis 32 mots de palette `$0RGB` ; pas de masque (valeur 0 transparente) | [amos-formats] ; `dumpamos` [amostools] ; manuel ch. 11–12 [amos-manual] | haute ; **validé par émulateur** ; décodage inverse par `parse_sprite_bank` et `dumpamos` + `ilbmtoppm` (bobs) |
+| Couleurs des sprites | registres 17–31 ; `Get Sprite Palette masque` (bit 31 = registre 0) : `$FFFE0000` (15 couleurs), `$EEEE0000` (3 couleurs, 17–19 recopiés dans 21–23, 25–27, 29–31 car AMOS choisit le canal) | manuel (*GET SPRITE PALETTE*, sprites calculés) | haute ; **validé par émulateur** |
+| Bobs | `Screen Open 0,320/640,256,16/32/64/4096,Lowres/Hires` (64 = EHB, 4096 = HAM), `Get Sprite Palette`, `Double Buffer`, `Bob 1,x,y,image` ; masque calculé d'après la valeur 0, `No Mask n` pour une image entièrement opaque | manuel (*SCREEN OPEN*, *BOB*, *NO MASK*) | haute ; **validé par émulateur** (5 modes) |
+| `X Hard`/`Y Hard` | justes après un balayage : juste après `Screen Open`, `X Hard(20)` = 20 et `Y Hard(20)` = −4076 ; après `Wait Vbl`, 148 et 62 (écran en x = 128, y = 42 matériels) ; `Wait Vbl` ajouté | constaté sous FS-UAE | haute |
+| `Set Sprite Buffer` | avant ou après `Screen Open`, fait disparaître tous les sprites (même `Sprite 4,200,100,1`) ; non employé. Le manuel dit seulement qu'il « efface les affectations de sprites » | manuel ; constaté sous FS-UAE | haute (constaté) ; cause non établie |
+| Hauteur des sprites | tampon de 128 lignes (« Number of hardware sprite lines », mot long à l'octet 16 des données de `AMOS_System/AMOS1_2.Env`, lu par `Config1_2.AMOS`) ; 16×126 affiché, 16×127, 16×128, 16×129 et 16×256 **pas affichés du tout** (pas tronqués, contrairement à ce que dit le manuel pour `Set Sprite Buffer`) ; export limité à 126 lignes | disquette ; mesures sous FS-UAE (120, 125, 126 affichés) | haute (émulateur, réglage d'origine) |
+| Lancement | `AUTOEXEC.AMOS` à la racine de la disquette d'AMOS : chargé et lancé au démarrage, testé ou non | manuel (*Save As*) ; constaté | haute |
+| Disquette ADF | OFS, bloc racine 880, bitmap 881, hachage `(h·13 + toupper(c)) & $7FF` modulo 72, blocs de données de 488 octets, blocs d'extension au-delà de 72 blocs | [adf-ofs] ; relecture par `read_ofs` ; disquette amorçable lue par le Kickstart 1.3 | haute ; disquette amorçable **validée par émulateur** ; disquette de données de l'export non chargée dans AMOS |
+
+Sources :
+- [amos-manual] Stephen Hill, *AMOS The Creator — User Guide*, Mandarin
+  Software, 1990 ; texte publié sous licence Creative Commons (2018) :
+  <https://gitlab.com/amigasourcecodepreservation/amos-classic-documentation>.
+- [amos-formats] ExoticA, « AMOS file formats » (révision 92178)
+  <https://www.exotica.org.uk/w/index.php?title=AMOS_file_formats&oldid=92178>.
+- [amostools] Stuart Caie, *amostools* (`listamos`, `dumpamos`), commit
+  cf30aa5 du 13/01/2025 <https://github.com/kyz/amostools> ; construit
+  hors du dépôt, sert de décodeur indépendant.
+- [adf-ofs] Laurent Clévy, *The .ADF (Amiga Disk File) format FAQ*
+  <http://lclevy.free.fr/adflib/adf_info.html> (consulté le 2026-12-06),
+  d'après l'*AmigaDOS Technical Reference Manual* (chapitre *Disk
+  Structure*) : blocs d'amorçage, racine, bitmap, en-têtes de fichier,
+  blocs de données OFS et d'extension, fonction de hachage.
+
+Décision : exporteur `amiga-amos` (famille D) pour les huit modes de
+`amiga-ocs` ; voir ADR-064.
+
+Vérification (2026-12-06) : `sprite-verify amos` (FS-UAE 3.0.3, A500,
+Kickstart 1.3, Xephyr) : étape 1 sans émulateur (table : 0 différence ;
+18 402 lignes : 18 174 identiques, 19 à la variante près, 209 avec
+extension, 0 autre écart) ; étape 2, programme exporté avec son exemple
+et une ligne de repères, `AUTOEXEC.AMOS` d'une copie temporaire de la
+disquette programme : écran entier comparé au modèle, **0 pixel
+différent** dans les dix cas (sprite3 16×20, attache15 16×24, haut126
+16×126, compose64 64×18, anim2 2 frames, bob16, bob32, bobhires 640×256,
+bobehb, bobham).
+
 ### [thomson-video] Thomson MO5, TO7, TO7/70, TO8 — sprites logiciels (jalon 4)
 
 | Point | Valeur retenue | Confiance |

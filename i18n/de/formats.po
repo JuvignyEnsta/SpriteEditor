@@ -4778,3 +4778,195 @@ msgstr "1 (Register 17–31, BPLCON4 = $0011)"
 
 msgid "banque OSPRM, toutes les paires attachées"
 msgstr "OSPRM-Bank, alle angehängten Paare"
+
+msgid "image {width}×{height} : largeur multiple de 16 requise (mots des plans)"
+msgstr "Bild {width}×{height}: Breite muss ein Vielfaches von 16 sein (Plane-Wörter)"
+
+msgid "{depth} plans (1 à 6)"
+msgstr "{depth} Bitplanes (1 bis 6)"
+
+msgid "{} valeurs pour {width}×{height} pixels"
+msgstr "{} Werte für {width}×{height} Pixel"
+
+msgid "pixel ({}, {}) : index {v} > {max}"
+msgstr "Pixel ({}, {}): Index {v} > {max}"
+
+msgid "AMOS : données tronquées à l'octet {at}"
+msgstr "AMOS: Daten bei Byte {at} abgeschnitten"
+
+msgid "banque de sprites AMOS : identifiant AmSp attendu"
+msgstr "AMOS-Sprite-Bank: Kennung AmSp erwartet"
+
+msgid "banque de sprites AMOS tronquée"
+msgstr "AMOS-Sprite-Bank abgeschnitten"
+
+msgid "pas un programme AMOS 1.x (en-tête « AMOS Basic » attendu)"
+msgstr "kein AMOS-1.x-Programm (Kopf „AMOS Basic“ erwartet)"
+
+msgid "programme AMOS tronqué"
+msgstr "AMOS-Programm abgeschnitten"
+
+msgid "programme AMOS : section AmBs absente"
+msgstr "AMOS-Programm: AmBs-Abschnitt fehlt"
+
+msgid "programme AMOS : banque de type inconnu à l'octet {p}"
+msgstr "AMOS-Programm: Bank unbekannten Typs bei Byte {p}"
+
+msgid "programme AMOS : banque tronquée"
+msgstr "AMOS-Programm: Bank abgeschnitten"
+
+msgid "Banque 1 (sprites) integree : {} image(s) et leur palette"
+msgstr "Bank 1 (Sprites) enthalten: {} Bild(er) und ihre Palette"
+
+msgid "Sprite '{}' : images {} a {}"
+msgstr "Sprite '{}': Bilder {} bis {}"
+
+msgid "image {} : {} plans, {depth} attendus pour des sprites matériels"
+msgstr "Bild {}: {} Bitplanes, {depth} erwartet für Hardware-Sprites"
+
+msgid "Exemple : images {} a {} du sprite '{}' enchainees"
+msgstr "Beispiel: Bilder {} bis {} von Sprite '{}' nacheinander"
+
+msgid "programme AMOS Basic genere par l'editeur de sprites"
+msgstr "AMOS-Basic-Programm, erzeugt vom Sprite-Editor"
+
+msgid "Couleurs 17 a 31 des sprites, lues dans la banque"
+msgstr "Spritefarben 17 bis 31, aus der Bank gelesen"
+
+msgid "Couleurs 17-19, 21-23, 25-27 et 29-31 des sprites, lues dans la banque"
+msgstr "Spritefarben 17-19, 21-23, 25-27 und 29-31, aus der Bank gelesen"
+
+msgid "Couleurs de l'ecran (registres 0 a 31), lues dans la banque"
+msgstr "Bildschirmfarben (Register 0 bis 31), aus der Bank gelesen"
+
+msgid "Images sans pixel transparent : l'index 0 est dessine"
+msgstr "Bilder ohne transparente Pixel: Index 0 wird gezeichnet"
+
+msgid "Affichage : Sprite 0,X Hard(x),Y Hard(y),image (x, y : coordonnees de l'ecran)"
+msgstr "Anzeige: Sprite 0,X Hard(x),Y Hard(y),Bild (x, y: Bildschirmkoordinaten)"
+
+msgid "Affichage : Bob 1,x,y,image (x, y : coordonnees de l'ecran)"
+msgstr "Anzeige: Bob 1,x,y,Bild (x, y: Bildschirmkoordinaten)"
+
+msgid "AMOS : ligne tokenisée tronquée"
+msgstr "AMOS: tokenisierte Zeile abgeschnitten"
+
+msgid "AMOS : ligne de longueur invalide à l'octet {p}"
+msgstr "AMOS: Zeile mit ungültiger Länge bei Byte {p}"
+
+msgid "AMOS, ligne {line} : {why}"
+msgstr "AMOS, Zeile {line}: {why}"
+
+msgid "chaîne non terminée"
+msgstr "nicht abgeschlossene Zeichenkette"
+
+msgid "nombre « {t} » illisible"
+msgstr "unlesbare Zahl „{t}“"
+
+msgid "constante « {digits} » hors limites"
+msgstr "Konstante „{digits}“ außerhalb des Bereichs"
+
+msgid "caractère « {} » inattendu"
+msgstr "unerwartetes Zeichen „{}“"
+
+msgid "commentaire de plus de 254 caractères"
+msgstr "Kommentar länger als 254 Zeichen"
+
+msgid "caractère hors de l'ISO-8859-1 de l'Amiga"
+msgstr "Zeichen außerhalb des ISO-8859-1 des Amiga"
+
+msgid "{} caractères (l'éditeur d'AMOS en admet {MAX_LINE_CHARS})"
+msgstr "{} Zeichen (der AMOS-Editor erlaubt {MAX_LINE_CHARS})"
+
+msgid "ligne tokenisée de {words} mots (255 au plus) : la couper"
+msgstr "tokenisierte Zeile mit {words} Wörtern (höchstens 255): aufteilen"
+
+msgid "sprites « {} » et « {} » : couleurs différentes ; la banque de sprites d'AMOS n'a qu'une palette"
+msgstr "Sprites „{}“ und „{}“: unterschiedliche Farben; die AMOS-Sprite-Bank hat nur eine Palette"
+
+msgid "{}, pixel ({}, {}) : valeur 0 opaque dans une frame qui a des pixels transparents ; AMOS rend la valeur 0 transparente (masque des bobs) : employez un autre index ou rendez la frame entièrement opaque"
+msgstr "{}, Pixel ({}, {}): deckender Wert 0 in einem Frame mit transparenten Pixeln; AMOS macht den Wert 0 transparent (Bob-Maske): einen anderen Index verwenden oder den Frame ganz deckend machen"
+
+msgid "sprite « {} » : {}×{} pixels, {} frame(s) = images {start} à {} de la banque"
+msgstr "Sprite „{}“: {}×{} Pixel, {} Frame(s) = Bilder {start} bis {} der Bank"
+
+msgid "{} images : une banque de sprites AMOS en contient au plus 65535"
+msgstr "{} Bilder: eine AMOS-Sprite-Bank fasst höchstens 65535"
+
+msgid "{amos_name} : programme AMOS Basic tokenisé ({} lignes, {} octets de code), enregistré non testé (en-tête « AMOS Basic v1.00 ») ; banque 1 intégrée (sprites, {} image(s)) ; à charger dans AMOS The Creator 1.2 ou ultérieur (menu Load, Maj+F1) puis lancer (Run, F1)."
+msgstr "{amos_name}: tokenisiertes AMOS-Basic-Programm ({} Zeilen, {} Byte Code), ungetestet gespeichert (Kopf „AMOS Basic v1.00“); Bank 1 enthalten (Sprites, {} Bild(er)); in AMOS The Creator 1.2 oder neuer laden (Menü Load, Umschalt+F1) und starten (Run, F1)."
+
+msgid "{}.abk : la même banque de sprites seule (AmSp, {} octets) ; {}_amos.txt : listing du programme tel qu'AMOS l'affiche."
+msgstr "{}.abk: dieselbe Sprite-Bank allein (AmSp, {} Byte); {}_amos.txt: Programmlisting, wie AMOS es zeigt."
+
+msgid "sprites matériels 3 couleurs : images de 2 plans ; Get Sprite Palette $EEEE0000 charge les registres 17–19, 21–23, 25–27 et 29–31 (mêmes couleurs dans les quatre groupes, pour les sprites calculés d'AMOS)"
+msgstr "3-Farben-Hardware-Sprites: Bilder mit 2 Bitplanes; Get Sprite Palette $EEEE0000 lädt die Register 17–19, 21–23, 25–27 und 29–31 (gleiche Farben in allen vier Gruppen, für die berechneten Sprites von AMOS)"
+
+msgid "sprites matériels 15 couleurs : images de 4 plans, affichées sur des paires attachées (0/1, 2/3…) choisies par AMOS ; une image de plus de 16 pixels prend des paires consécutives (64 pixels = les 8 sprites) ; Get Sprite Palette $FFFE0000 charge les registres 17–31"
+msgstr "15-Farben-Hardware-Sprites: Bilder mit 4 Bitplanes, auf von AMOS gewählten verbundenen Paaren (0/1, 2/3…) angezeigt; ein Bild breiter als 16 Pixel belegt aufeinanderfolgende Paare (64 Pixel = alle 8 Sprites); Get Sprite Palette $FFFE0000 lädt die Register 17–31"
+
+msgid "bobs : écran Screen Open 0,{width},256,{colours} ({depth} plans), Double Buffer ; Get Sprite Palette charge les registres de l'écran ; valeur 0 transparente sauf pour les images {} (No Mask)"
+msgstr "Bobs: Bildschirm Screen Open 0,{width},256,{colours} ({depth} Bitplanes), Double Buffer; Get Sprite Palette lädt die Bildschirmregister; Wert 0 transparent außer bei den Bildern {} (No Mask)"
+
+msgid "palette de la banque (registres non nuls) :"
+msgstr "Palette der Bank (Register ungleich null):"
+
+msgid "{}.adf : disquette de données AmigaDOS (OFS, volume « Sprites ») avec Sprites.AMOS, Sprites.abk et Sprites.txt ; dans AMOS : menu Load (Maj+F1), disquette Sprites, Sprites.AMOS, puis Run (F1) ; copié sous le nom AUTOEXEC.AMOS sur une disquette AMOS amorçable, le programme se lance au démarrage."
+msgstr "{}.adf: AmigaDOS-Datendiskette (OFS, Volume „Sprites“) mit Sprites.AMOS, Sprites.abk und Sprites.txt; in AMOS: Menü Load (Umschalt+F1), Diskette Sprites, Sprites.AMOS, dann Run (F1); als AUTOEXEC.AMOS auf eine bootfähige AMOS-Diskette kopiert, startet das Programm beim Booten."
+
+msgid "exemple à partir de la ligne {l} (Do … Loop) : frames du premier sprite enchaînées au centre de l'écran ; Ctrl+C rend la main à l'éditeur."
+msgstr "Beispiel ab Zeile {l} (Do … Loop): Frames des ersten Sprites nacheinander in der Bildschirmmitte; Strg+C kehrt zum Editor zurück."
+
+msgid "Amiga OCS : programme AMOS Basic (sprites matériels ou bobs, banque de sprites intégrée)"
+msgstr "Amiga OCS: AMOS-Basic-Programm (Hardware-Sprites oder Bobs, eingebaute Sprite-Bank)"
+
+msgid "(aucune)"
+msgstr "(keine)"
+
+msgid "nom de fichier AmigaDOS invalide : « {name} » (1 à 30 caractères ASCII, ni « : » ni « / »)"
+msgstr "ungültiger AmigaDOS-Dateiname: „{name}“ (1 bis 30 ASCII-Zeichen, weder „:“ noch „/“)"
+
+msgid "disquette pleine : les fichiers dépassent les 880 Kio d'une disquette ADF"
+msgstr "Diskette voll: die Dateien überschreiten die 880 KiB einer ADF-Diskette"
+
+msgid "chemin vide sur la disquette"
+msgstr "leerer Pfad auf der Diskette"
+
+msgid "« {name} » figure deux fois dans le même répertoire de la disquette"
+msgstr "„{name}“ kommt zweimal im selben Verzeichnis der Diskette vor"
+
+msgid "répertoire parent introuvable"
+msgstr "übergeordnetes Verzeichnis nicht gefunden"
+
+msgid "« {name} » est à la fois un fichier et un répertoire"
+msgstr "„{name}“ ist zugleich Datei und Verzeichnis"
+
+msgid "ADF : bloc {n} hors de la disquette"
+msgstr "ADF: Block {n} außerhalb der Diskette"
+
+msgid "ADF : chaîne de blocs de données sans fin"
+msgstr "ADF: endlose Kette von Datenblöcken"
+
+msgid "ADF : fichier de {size} octets annoncés, {} lus"
+msgstr "ADF: Datei mit {size} angekündigten Byte, {} gelesen"
+
+msgid "ADF : répertoires imbriqués trop profondément"
+msgstr "ADF: Verzeichnisse zu tief verschachtelt"
+
+msgid "ADF : chaîne de hachage sans fin"
+msgstr "ADF: endlose Hash-Kette"
+
+msgid "ADF : bloc {b} de sous-type {t} inattendu"
+msgstr "ADF: Block {b} mit unerwartetem Untertyp {t}"
+
+msgid "ADF de {} octets ({ADF_SIZE} attendus)"
+msgstr "ADF mit {} Byte ({ADF_SIZE} erwartet)"
+
+msgid "disquette non OFS (seul l'Old File System est lu)"
+msgstr "keine OFS-Diskette (nur das Old File System wird gelesen)"
+
+msgid "sprite de {height} lignes : AMOS n'affiche pas un sprite matériel de plus de {MAX_SPRITE_HEIGHT} lignes (tampon de {SPRITE_BUFFER_LINES} lignes, AMOS1_2.Env) ; réduire la hauteur ou afficher des bobs"
+msgstr "Sprite mit {height} Zeilen: AMOS zeigt keinen Hardware-Sprite mit mehr als {MAX_SPRITE_HEIGHT} Zeilen an (Puffer mit {SPRITE_BUFFER_LINES} Zeilen, AMOS1_2.Env); die Höhe verringern oder Bobs anzeigen"
+
+msgid "Programme AMOS Basic tokenisé (.AMOS, AMOS The Creator 1.2 ou ultérieur) avec sa banque de sprites intégrée (banque 1, AmSp : images en plans successifs, point chaud (0, 0), palette de 32 couleurs $0RGB), la même banque seule (.abk), le listing (texte) et une disquette de données .adf (OFS) qui contient les trois fichiers. Modes matériels : Sprite 0,X Hard(x),Y Hard(y),image ; images de 2 plans (3 couleurs, registres 17–19 recopiés dans 21–23, 25–27 et 29–31) ou de 4 plans (15 couleurs, paires attachées choisies par AMOS, registres 17–31), une image de 32 à 64 pixels occupant des sprites consécutifs, 126 lignes au plus (tampon des sprites d'AMOS). Modes logiciels : Screen Open à la profondeur du mode (64 couleurs = Extra Half-Brite, 4096 = HAM6), Double Buffer, Bob 1,x,y,image ; l'index 0 est transparent (masque calculé par AMOS) sauf dans les images sans pixel transparent (No Mask). Toutes les frames de tous les sprites sont dans la banque ; exemple : frames du premier sprite enchaînées au centre de l'écran. Le programme est enregistré non testé : AMOS le teste au lancement."
+msgstr "Tokenisiertes AMOS-Basic-Programm (.AMOS, AMOS The Creator 1.2 oder neuer) mit eingebauter Sprite-Bank (Bank 1, AmSp: Bilder in aufeinanderfolgenden Bitplanes, Hotspot (0, 0), Palette mit 32 Farben $0RGB), dieselbe Bank allein (.abk), das Listing (Text) und eine .adf-Datendiskette (OFS) mit den drei Dateien. Hardware-Modi: Sprite 0,X Hard(x),Y Hard(y),Bild; Bilder mit 2 Bitplanes (3 Farben, Register 17–19 nach 21–23, 25–27 und 29–31 kopiert) oder mit 4 Bitplanes (15 Farben, von AMOS gewählte verbundene Paare, Register 17–31), ein Bild von 32 bis 64 Pixeln belegt aufeinanderfolgende Sprites, höchstens 126 Zeilen (Sprite-Puffer von AMOS). Software-Modi: Screen Open in der Tiefe des Modus (64 Farben = Extra Half-Brite, 4096 = HAM6), Double Buffer, Bob 1,x,y,Bild; Index 0 ist transparent (von AMOS berechnete Maske), außer in Bildern ohne transparente Pixel (No Mask). Alle Frames aller Sprites sind in der Bank; Beispiel: Frames des ersten Sprites nacheinander in der Bildschirmmitte. Das Programm wird ungetestet gespeichert: AMOS testet es beim Start."

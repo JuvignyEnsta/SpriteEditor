@@ -116,9 +116,11 @@ fn kind(name: &str, basic_exporter: bool) -> Kind {
     match ext {
         "bas" => Kind::Basic,
         _ if name.ends_with("_bas") => Kind::Basic,
+        // Listing du programme AMOS tokenisé (`amiga-amos`).
+        _ if name.ends_with("_amos.txt") => Kind::Basic,
         "asm" | "s" => Kind::Asm,
         "txt" | "json" | "h" | "rs" | "py" | "cfg" => Kind::Text,
-        "tap" | "prg" | "mgt" | "dsk" if basic_exporter => Kind::Container,
+        "tap" | "prg" | "mgt" | "dsk" | "AMOS" | "adf" if basic_exporter => Kind::Container,
         _ => Kind::Binary,
     }
 }

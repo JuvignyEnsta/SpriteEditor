@@ -127,8 +127,9 @@ pub fn encode_values(
     Ok(out)
 }
 
-/// Valeurs (`None` = transparent) d'une frame indexée.
-fn index_values(frame: &Frame, t: Transparency) -> Vec<Option<u32>> {
+/// Valeurs (`None` = transparent) d'une frame indexée, ligne par ligne
+/// (`width × height` éléments), selon la transparence `t` du mode.
+pub fn index_values(frame: &Frame, t: Transparency) -> Vec<Option<u32>> {
     frame
         .size()
         .rect()

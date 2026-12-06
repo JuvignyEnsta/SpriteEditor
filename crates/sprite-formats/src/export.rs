@@ -389,6 +389,7 @@ static EXPORTERS: &[&dyn Exporter] = &[
     &CpcPlusBasic,
     &AmigaSprites,
     &AmigaAgaSprites,
+    &AmigaAmos,
     &crate::codegen::CODE_C,
     &crate::codegen::CODE_RUST,
     &crate::codegen::CODE_PYTHON,
@@ -11037,6 +11038,397 @@ fn amiga_column_lines(
     Ok(out)
 }
 
+// ---------------------------------------------------------------------------
+// Amiga : AMOS Basic
+// ---------------------------------------------------------------------------
+
+/// Amiga OCS : programme AMOS Basic tokenisé avec sa banque de sprites
+/// (ADR-064, [`crate::basic::amos`]).
+pub struct AmigaAmos;
+
+impl Exporter for AmigaAmos {
+    fn is_basic_program(&self) -> bool {
+        true
+    }
+    fn id(&self) -> &'static str {
+        "amiga-amos"
+    }
+    fn name(&self) -> &'static str {
+        t(
+            "Amiga OCS : programme AMOS Basic (sprites matériels ou bobs, banque de sprites intégrée)",
+        )
+    }
+    /// Validé par émulateur dans les huit modes pris en charge : programme
+    /// exécuté dans AMOS The Creator V1.2 sous FS-UAE (`sprite-verify
+    /// amos`, ADR-064).
+    fn status(&self) -> ExportStatus {
+        ExportStatus::EmulatorVerified
+    }
+    fn description(&self) -> &'static str {
+        t(
+            "Programme AMOS Basic tokenisé (.AMOS, AMOS The Creator 1.2 ou ultérieur) avec sa banque de sprites \
+         intégrée (banque 1, AmSp : images en plans successifs, point chaud (0, 0), palette de 32 couleurs \
+         $0RGB), la même banque seule (.abk), le listing (texte) et une disquette de données .adf (OFS) qui \
+         contient les trois fichiers. Modes matériels : Sprite 0,X Hard(x),Y Hard(y),image ; images de 2 plans \
+         (3 couleurs, registres 17–19 recopiés dans 21–23, 25–27 et 29–31) ou de 4 plans (15 couleurs, \
+         paires attachées choisies par AMOS, registres 17–31), une image de 32 à 64 pixels occupant des \
+         sprites consécutifs, 126 lignes au plus (tampon des sprites d'AMOS). Modes logiciels : Screen Open à la profondeur du mode (64 couleurs = Extra \
+         Half-Brite, 4096 = HAM6), Double Buffer, Bob 1,x,y,image ; l'index 0 est transparent (masque \
+         calculé par AMOS) sauf dans les images sans pixel transparent (No Mask). Toutes les frames de tous \
+         les sprites sont dans la banque ; exemple : frames du premier sprite enchaînées au centre de \
+         l'écran. Le programme est enregistré non testé : AMOS le teste au lancement.",
+        )
+    }
+    fn supports(&self, machine: &str, mode: &str) -> bool {
+        machine == "amiga-ocs"
+            && (matches!(mode, "hw-sprite" | "hw-sprite-attached" | "hw-composite")
+                || amiga_sw(machine, mode).is_some())
+    }
+    fn options(&self) -> &'static [ExportOption] {
+        AMOS_OPTIONS
+    }
+    fn export(&self, ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatError> {
+        amiga_amos_export(ctx)
+    }
+}
+
+/// Options de l'export AMOS (pas de numéros de ligne en AMOS Basic).
+const AMOS_OPTIONS: &[ExportOption] = &[
+    ExportOption {
+        name: "exemple",
+        description: ts!("ajouter le programme d'exemple (oui/non)"),
+        default: ts!("oui"),
+    },
+    ExportOption {
+        name: "frames",
+        description: ts!("frames exportées de chaque sprite, « a-b » (numéros à partir de 0)"),
+        default: ts!("toutes"),
+    },
+];
+
+/// Valeurs de pixels d'une frame pour la banque AMOS (`None` =
+/// transparent) : index (modes indexés, Extra Half-Brite compris) ou
+/// opérations HAM6.
+fn amos_values(
+    ctx: &ExportContext<'_>,
+    cc: &ColorContext,
+    frame: &sprite_core::Frame,
+) -> Result<Vec<Option<u32>>, FormatError> {
+    match ctx.mode.ham() {
+        Some(ham) => amiga_planar::ham_values(
+            ham,
+            frame,
+            &sprite_hardware::ham::base_codes(ham, &cc.base),
+            ctx.mode.transparency,
+        ),
+        None => Ok(amiga_planar::index_values(frame, ctx.mode.transparency)),
+    }
+}
+
+/// Programme AMOS Basic, banque `.abk`, listing et disquette `.adf`.
+///
+/// Les images de la banque sont, dans l'ordre des sprites exportés, les
+/// frames retenues de chacun (numérotées à partir de 1). Une image a la
+/// largeur du sprite arrondie au multiple de 16 supérieur (colonnes
+/// ajoutées transparentes) et la profondeur du mode : 2 plans (sprites 3
+/// couleurs), 4 (sprites 15 couleurs, attachés ou composés), sinon celle de
+/// l'écran (4 à 6 plans). La palette de la banque est celle du premier
+/// sprite : registres 17–31 pour les sprites matériels (seuls ceux-là sont
+/// chargés par `Get Sprite Palette` avec masque), registres 0–31 de l'écran
+/// pour les bobs (16 registres de base en HAM6, les autres à 0) ; tous les
+/// sprites exportés doivent avoir les mêmes couleurs.
+///
+/// Transparence des bobs : AMOS rend l'index 0 transparent par un masque
+/// calculé ; un pixel opaque d'index 0 (ou d'opération HAM « registre 0 »)
+/// n'est donc admis que dans une frame sans pixel transparent, dessinée
+/// sans masque (`No Mask`).
+fn amiga_amos_export(ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatError> {
+    use crate::basic::amos::bank::{SpriteImage, amos_file, sprite_bank};
+    use crate::basic::amos::{Display, Example, Object, Params, program};
+    use crate::native::adf::{AdfEntry, build_ofs};
+    let range = frame_range(ctx.options)?;
+    let first = ctx
+        .sprites
+        .first()
+        .map(|r| ctx.project.sprite(*r))
+        .transpose()?
+        .ok_or_else(|| FormatError::Unsupported(tr!("aucun sprite")))?;
+    let sw = match ctx.mode.id {
+        "hw-sprite" | "hw-sprite-attached" | "hw-composite" => None,
+        _ => Some(
+            amiga_sw(ctx.machine.id, ctx.mode.id)
+                .ok_or_else(|| FormatError::Unsupported(ctx.mode.id.into()))?,
+        ),
+    };
+    let three_colours = ctx.mode.id == "hw-sprite";
+    // Couleurs qui vont dans la banque : index 1–3 ou 1–15 des sprites
+    // matériels, registres de l'écran des bobs.
+    let registers = |cc: &ColorContext| -> Vec<u32> {
+        match &sw {
+            None => cc
+                .codes
+                .iter()
+                .take(if three_colours { 4 } else { 16 })
+                .skip(1)
+                .map(|c| c.0)
+                .collect(),
+            Some(sw) => amiga_codes(ctx, cc)
+                .iter()
+                .take(sw.registers.min(32))
+                .map(|c| c.0)
+                .collect(),
+        }
+    };
+    let colours = registers(&ColorContext::for_sprite(ctx.mode, ctx.project, first));
+    let mut palette = [0u16; 32];
+    match &sw {
+        None if three_colours => {
+            for group in 0..4 {
+                for (k, &c) in colours.iter().enumerate() {
+                    palette[17 + 4 * group + k] = c as u16;
+                }
+            }
+        }
+        None => {
+            for (k, &c) in colours.iter().enumerate() {
+                palette[17 + k] = c as u16;
+            }
+        }
+        Some(_) => {
+            for (k, &c) in colours.iter().enumerate() {
+                palette[k] = c as u16;
+            }
+        }
+    }
+    let depth = match &sw {
+        None if three_colours => 2,
+        None => 4,
+        Some(sw) => sw.planes,
+    };
+    let (screen_width, display) = match &sw {
+        None => (
+            320,
+            Display::Sprites {
+                colours15: !three_colours,
+            },
+        ),
+        Some(sw) => {
+            let width = if sw.hires { 640 } else { 320 };
+            let colours = match sw.view {
+                amiga_planar::ViewMode::ExtraHalfBrite => 64,
+                amiga_planar::ViewMode::Ham(_) => 4096,
+                _ => 1 << sw.planes,
+            };
+            (width, Display::Bobs { width, colours })
+        }
+    };
+    let mut images = Vec::new();
+    let mut objects = Vec::new();
+    let mut no_mask = Vec::new();
+    let mut manifest = Vec::new();
+    for &sref in &ctx.sprites {
+        let sprite = ctx.project.sprite(sref)?;
+        let cc = ColorContext::for_sprite(ctx.mode, ctx.project, sprite);
+        if registers(&cc) != colours {
+            return Err(FormatError::Unsupported(tr!(
+                "sprites « {} » et « {} » : couleurs différentes ; la banque de sprites d'AMOS n'a qu'une palette",
+                first.name,
+                sprite.name
+            )));
+        }
+        let frames: Vec<_> = scoped_frames(ctx.project, &[sref])
+            .into_iter()
+            .enumerate()
+            .filter(|(i, _)| range.is_none_or(|(a, b)| (a..=b).contains(i)))
+            .map(|(_, f)| f)
+            .collect();
+        if frames.is_empty() {
+            return Err(FormatError::Unsupported(tr!(
+                "sprite « {} » : aucune frame dans l'intervalle demandé",
+                sprite.name
+            )));
+        }
+        let start = images.len() + 1;
+        for f in &frames {
+            let size = f.frame.size();
+            let values = amos_values(ctx, &cc, f.frame)?;
+            let opaque = values.iter().all(Option::is_some);
+            if !opaque
+                && sw.is_some()
+                && let Some(i) = values.iter().position(|v| *v == Some(0))
+            {
+                return Err(FormatError::NotCompliant {
+                    count: values.iter().filter(|v| **v == Some(0)).count(),
+                    first: tr!(
+                        "{}, pixel ({}, {}) : valeur 0 opaque dans une frame qui a des pixels transparents ; AMOS rend la valeur 0 transparente (masque des bobs) : employez un autre index ou rendez la frame entièrement opaque",
+                        f.label(),
+                        i as u32 % size.width,
+                        i as u32 / size.width
+                    ),
+                });
+            }
+            let width = size.width.div_ceil(16) * 16;
+            let mut padded = Vec::with_capacity((width * size.height) as usize);
+            for row in values.chunks(size.width as usize) {
+                padded.extend(row.iter().map(|v| v.unwrap_or(0)));
+                padded.resize(padded.len() + (width - size.width) as usize, 0);
+            }
+            images.push(SpriteImage::from_indices(
+                width,
+                size.height,
+                depth,
+                &padded,
+            )?);
+            if sw.is_some() && opaque && width == size.width {
+                no_mask.push(images.len());
+            }
+        }
+        manifest.push(tr!(
+            "sprite « {} » : {}×{} pixels, {} frame(s) = images {start} à {} de la banque",
+            sprite.name,
+            sprite.size.width,
+            sprite.size.height,
+            frames.len(),
+            images.len()
+        ));
+        objects.push(Object {
+            name: crate::basic::ascii_text(&sprite.name),
+            first: start,
+            count: frames.len(),
+        });
+    }
+    if images.len() > usize::from(u16::MAX) {
+        return Err(FormatError::Unsupported(tr!(
+            "{} images : une banque de sprites AMOS en contient au plus 65535",
+            images.len()
+        )));
+    }
+    let example = if ctx.options.flag("exemple", true)? {
+        let fps = first.animations.first().map_or(8.0, |a| a.fps);
+        let wait = if fps > 0.0 {
+            (50.0 / f64::from(fps)).round().clamp(1.0, 500.0) as u32
+        } else {
+            50
+        };
+        Some(Example {
+            x: (screen_width as i32 - first.size.width as i32).max(0) / 2,
+            y: (256 - first.size.height as i32).max(0) / 2,
+            wait,
+        })
+    } else {
+        None
+    };
+    let title = format!(
+        "{} - Amiga OCS {}",
+        crate::basic::ascii_text(&ctx.project.name),
+        ctx.mode.id
+    );
+    let g = program(&Params {
+        title: &title,
+        display,
+        images: &images,
+        objects: &objects,
+        no_mask: &no_mask,
+        example,
+    })?;
+    let bank = sprite_bank(&images, &palette);
+    let amos = amos_file(&g.source, std::slice::from_ref(&bank), false);
+    let adf = build_ofs(
+        "Sprites",
+        None,
+        &[
+            AdfEntry {
+                path: "Sprites.AMOS".into(),
+                data: Some(amos.clone()),
+            },
+            AdfEntry {
+                path: "Sprites.abk".into(),
+                data: Some(bank.clone()),
+            },
+            AdfEntry {
+                path: "Sprites.txt".into(),
+                data: Some(g.text.clone().into_bytes()),
+            },
+        ],
+    )?;
+    let amos_name = format!("{}.AMOS", ctx.base);
+    let mut head = vec![
+        tr!(
+            "{amos_name} : programme AMOS Basic tokenisé ({} lignes, {} octets de code), enregistré non testé (en-tête « AMOS Basic v1.00 ») ; banque 1 intégrée (sprites, {} image(s)) ; à charger dans AMOS The Creator 1.2 ou ultérieur (menu Load, Maj+F1) puis lancer (Run, F1).",
+            g.text.lines().count(),
+            g.source.len(),
+            images.len()
+        ),
+        tr!(
+            "{}.abk : la même banque de sprites seule (AmSp, {} octets) ; {}_amos.txt : listing du programme tel qu'AMOS l'affiche.",
+            ctx.base,
+            bank.len(),
+            ctx.base
+        ),
+        match display {
+            Display::Sprites { colours15: false } => tr!(
+                "sprites matériels 3 couleurs : images de 2 plans ; Get Sprite Palette $EEEE0000 charge les registres 17–19, 21–23, 25–27 et 29–31 (mêmes couleurs dans les quatre groupes, pour les sprites calculés d'AMOS)"
+            ),
+            Display::Sprites { colours15: true } => tr!(
+                "sprites matériels 15 couleurs : images de 4 plans, affichées sur des paires attachées (0/1, 2/3…) choisies par AMOS ; une image de plus de 16 pixels prend des paires consécutives (64 pixels = les 8 sprites) ; Get Sprite Palette $FFFE0000 charge les registres 17–31"
+            ),
+            Display::Bobs { width, colours } => tr!(
+                "bobs : écran Screen Open 0,{width},256,{colours} ({depth} plans), Double Buffer ; Get Sprite Palette charge les registres de l'écran ; valeur 0 transparente sauf pour les images {} (No Mask)",
+                if no_mask.is_empty() {
+                    t("(aucune)").to_owned()
+                } else {
+                    no_mask
+                        .iter()
+                        .map(usize::to_string)
+                        .collect::<Vec<_>>()
+                        .join(", ")
+                }
+            ),
+        },
+    ];
+    head.append(&mut manifest);
+    let mut manifest = head;
+    manifest.push(tr!("palette de la banque (registres non nuls) :"));
+    manifest.extend(
+        palette
+            .iter()
+            .enumerate()
+            .filter(|(_, c)| **c != 0)
+            .map(|(i, c)| format!("    COLOR{i:02} = ${c:03X}")),
+    );
+    manifest.push(tr!(
+        "{}.adf : disquette de données AmigaDOS (OFS, volume « Sprites ») avec Sprites.AMOS, Sprites.abk et Sprites.txt ; dans AMOS : menu Load (Maj+F1), disquette Sprites, Sprites.AMOS, puis Run (F1) ; copié sous le nom AUTOEXEC.AMOS sur une disquette AMOS amorçable, le programme se lance au démarrage.",
+        ctx.base
+    ));
+    if let Some(l) = g.example_line {
+        manifest.push(tr!(
+            "exemple à partir de la ligne {l} (Do … Loop) : frames du premier sprite enchaînées au centre de l'écran ; Ctrl+C rend la main à l'éditeur."
+        ));
+    }
+    Ok(ExportOutput {
+        files: vec![
+            OutputFile {
+                name: amos_name,
+                bytes: amos,
+            },
+            OutputFile {
+                name: format!("{}.abk", ctx.base),
+                bytes: bank,
+            },
+            OutputFile {
+                name: format!("{}_amos.txt", ctx.base),
+                bytes: g.text.into_bytes(),
+            },
+            OutputFile {
+                name: format!("{}.adf", ctx.base),
+                bytes: adf,
+            },
+        ],
+        manifest,
+        records: Vec::new(),
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -12218,6 +12610,193 @@ mod tests {
     /// `.asp` et le `.pal` de `cpcplus-asic` ; en-tête, nombre de tuiles par
     /// frame, décalages ; disquette ; limites (16 sprites de l'ASIC, palette
     /// commune, option frames).
+    /// Projet AMOS : 2 frames distinctes, pixels transparents et toutes les
+    /// valeurs non nulles du mode (index 1… ; couleurs directes en HAM6).
+    fn amos_project(mode: &str) -> Project {
+        let mut p = project("amiga-ocs", mode);
+        let t = find_mode("amiga-ocs", mode).unwrap().1.transparency;
+        let n = p.palettes[0].entries.len().max(2) as u32;
+        let ham = mode == "sw-ham6";
+        let base = p.palettes[0].entries.clone();
+        let size = p.sheets[0].sprites[0].size;
+        for (k, frame) in p.sheets[0].sprites[0].animations[0]
+            .frames
+            .iter_mut()
+            .enumerate()
+        {
+            for q in size.rect().points() {
+                let ink = if (q.x + 2 * q.y + k as i32) % 5 == 0 {
+                    Ink::Erase
+                } else if ham {
+                    // Couleurs de base (accessibles après tout pixel transparent).
+                    let c = base[1 + (q.x as usize + 3 * q.y as usize + k) % (base.len() - 1)].0;
+                    let v = |s: u32| ((c >> s & 15) * 17) as u8;
+                    Ink::Color(Rgba8::new(v(8), v(4), v(0), 255).to_u32())
+                } else {
+                    Ink::Color(1 + (q.x as u32 + 3 * q.y as u32 + k as u32) % (n - 1))
+                };
+                frame.paint(q, ink, t);
+            }
+        }
+        p
+    }
+
+    #[test]
+    fn amiga_amos_exports() {
+        use crate::basic::amos::bank::{parse_amos_file, parse_sprite_bank};
+        use crate::basic::amos::tokenize::list_source;
+        use crate::native::adf::read_ofs;
+        let e = find_exporter("amiga-amos").unwrap();
+        assert!(e.is_basic_program());
+        assert!(!e.supports("amiga-aga", "hw-sprite-16"));
+        assert!(!e.supports("amiga-aga", "sw-lores256"));
+        for (mode, depth, sprites) in [
+            ("hw-sprite", 2, true),
+            ("hw-sprite-attached", 4, true),
+            ("hw-composite", 4, true),
+            ("sw-lores16", 4, false),
+            ("sw-lores32", 5, false),
+            ("sw-hires16", 4, false),
+            ("sw-ehb", 6, false),
+            ("sw-ham6", 6, false),
+        ] {
+            assert!(e.supports("amiga-ocs", mode), "{mode}");
+            let p = amos_project(mode);
+            let files = run_export(&p, "amiga-amos", &ExportScope::Project).unwrap();
+            let get = |ext: &str| &files.iter().find(|f| f.name.ends_with(ext)).unwrap().bytes;
+            let amos = parse_amos_file(get(".AMOS")).unwrap();
+            assert!(!amos.tested(), "{mode}");
+            assert_eq!(amos.banks, vec![get(".abk").clone()], "{mode}");
+            let listing = String::from_utf8(get("_amos.txt").clone()).unwrap();
+            let listed: String = list_source(&amos.source)
+                .unwrap()
+                .lines()
+                .map(|l| format!("{}\n", l.trim_end()))
+                .collect();
+            assert_eq!(listed, listing, "{mode}");
+            assert!(listing.is_ascii());
+            // Banque : images = frames (décodeur inverse), largeur arrondie à 16.
+            let (images, palette, _) = parse_sprite_bank(get(".abk")).unwrap();
+            let sprite = &p.sheets[0].sprites[0];
+            let cc = ColorContext::for_sprite(find_mode("amiga-ocs", mode).unwrap().1, &p, sprite);
+            assert_eq!(images.len(), 2, "{mode}");
+            for (img, frame) in images.iter().zip(&sprite.animations[0].frames) {
+                assert_eq!(img.depth, depth, "{mode}");
+                let w = frame.size().width as usize;
+                assert_eq!(usize::from(img.width), w.div_ceil(16) * 16);
+                let got = img.indices();
+                let ctx_values: Vec<u32> = if mode == "sw-ham6" {
+                    amiga_planar::ham_values(
+                        sprite_hardware::ham::HamMode::Ham6,
+                        frame,
+                        &sprite_hardware::ham::base_codes(
+                            sprite_hardware::ham::HamMode::Ham6,
+                            &cc.base,
+                        ),
+                        Transparency::Mask,
+                    )
+                    .unwrap()
+                    .iter()
+                    .map(|v| v.unwrap_or(0))
+                    .collect()
+                } else {
+                    let t = find_mode("amiga-ocs", mode).unwrap().1.transparency;
+                    amiga_planar::index_values(frame, t)
+                        .iter()
+                        .map(|v| v.unwrap_or(0))
+                        .collect()
+                };
+                for (i, v) in ctx_values.iter().enumerate() {
+                    let row = i / w;
+                    assert_eq!(got[row * usize::from(img.width) + i % w], *v, "{mode} {i}");
+                }
+            }
+            // Palette : registres 17–31 (sprites) ou de l'écran (bobs).
+            if sprites {
+                assert!(palette[..17].iter().all(|&c| c == 0), "{mode}");
+                assert_eq!(u32::from(palette[17]), cc.codes[1].0, "{mode}");
+                if mode == "hw-sprite" {
+                    assert_eq!(palette[17..20], palette[29..32]);
+                    assert!(listing.contains("\nGet Sprite Palette $EEEE0000\n"));
+                } else {
+                    assert_eq!(u32::from(palette[31]), cc.codes[15].0, "{mode}");
+                    assert!(listing.contains("\nGet Sprite Palette $FFFE0000\n"));
+                }
+                assert!(listing.contains("Sprite 0,X Hard(X),Y Hard(Y),I"));
+            } else {
+                let regs = if mode == "sw-ham6" {
+                    &cc.base
+                } else {
+                    &cc.codes
+                };
+                assert_eq!(u32::from(palette[1]), regs[1].0, "{mode}");
+                assert!(listing.contains("\nGet Sprite Palette\nDouble Buffer\n"));
+                assert!(listing.contains("Bob 1,X,Y,I"));
+                // Toutes les frames ont des pixels transparents : pas de No Mask.
+                assert!(!listing.contains("No Mask"), "{mode}");
+            }
+            // Disquette de données : les trois fichiers, à l'identique.
+            let adf = read_ofs(get(".adf")).unwrap();
+            let file = |n: &str| {
+                adf.iter()
+                    .find(|x| x.path == n)
+                    .and_then(|x| x.data.clone())
+            };
+            assert_eq!(file("Sprites.AMOS").as_ref(), Some(get(".AMOS")), "{mode}");
+            assert_eq!(file("Sprites.abk").as_ref(), Some(get(".abk")));
+            assert_eq!(file("Sprites.txt").as_ref(), Some(get("_amos.txt")));
+            // Déterminisme.
+            let again = run_export(&p, "amiga-amos", &ExportScope::Project).unwrap();
+            assert_eq!(again, files, "{mode}");
+        }
+    }
+
+    #[test]
+    fn amiga_amos_refusals_and_options() {
+        // Index 0 opaque à côté de pixels transparents : refusé (masque des bobs).
+        let mut p = amos_project("sw-lores32");
+        let f = p.frame_mut(SpriteRef::new(0, 0).anim(0).frame(1)).unwrap();
+        f.paint(Point::new(1, 0), Ink::Color(0), Transparency::Mask);
+        let err = run_export(&p, "amiga-amos", &ExportScope::Project)
+            .unwrap_err()
+            .to_string();
+        assert!(err.contains("(1, 0)"), "{err}");
+        // Frame entièrement opaque : index 0 admis, image dessinée sans masque.
+        let size = p.sheets[0].sprites[0].size;
+        let f = p.frame_mut(SpriteRef::new(0, 0).anim(0).frame(1)).unwrap();
+        for q in size.rect().points() {
+            if !f.is_opaque(q, Transparency::Mask) {
+                f.paint(q, Ink::Color(0), Transparency::Mask);
+            }
+        }
+        let files = run_export(&p, "amiga-amos", &ExportScope::Project).unwrap();
+        let text = String::from_utf8_lossy(&files[2].bytes).into_owned();
+        assert!(text.contains("\nNo Mask 2\n"), "{text}");
+        // Sprites matériels : l'index 0 est toujours transparent.
+        let p = amos_project("hw-sprite-attached");
+        let o = ExportOptions::parse(["frames=1-1", "exemple=non"]).unwrap();
+        let files = run_export_with(&p, "amiga-amos", &ExportScope::Project, &o).unwrap();
+        let text = String::from_utf8_lossy(&files[2].bytes).into_owned();
+        assert!(
+            text.contains("images 1 a 1") && !text.contains("\nDo\n"),
+            "{text}"
+        );
+        // Deux sprites aux couleurs différentes : une seule palette par banque.
+        let mut p = amos_project("hw-sprite");
+        let mut other = p.sheets[0].sprites[0].clone();
+        other.name = "autre".into();
+        p.sheets[0].sprites.push(other);
+        assert!(run_export(&p, "amiga-amos", &ExportScope::Project).is_ok());
+        let mut pal = p.palettes[0].clone();
+        pal.entries[1] = HwColor(0x0F0);
+        p.palettes.push(pal);
+        p.sheets[0].sprites[1].palette = 1;
+        let err = run_export(&p, "amiga-amos", &ExportScope::Project)
+            .unwrap_err()
+            .to_string();
+        assert!(err.contains("autre"), "{err}");
+    }
+
     #[test]
     fn cpcplus_basic_exports() {
         let p = meta_project("cpc-plus", "hw-composite-x2", false);

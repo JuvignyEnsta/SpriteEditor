@@ -104,6 +104,7 @@ mod aga_composite;
 mod amiga;
 mod amiga_composite;
 mod amiga_sw;
+mod amos;
 mod apple2;
 mod apple2gs;
 mod archimedes;
@@ -551,10 +552,24 @@ fn main() -> ExitCode {
             details: vec![format!("erreur : {e}")],
         }));
     }
+    if what == "amos" || what == "all" {
+        results.push(amos::run().unwrap_or_else(|e| Outcome {
+            name: "amos",
+            ok: false,
+            details: vec![e],
+        }));
+    }
+    if what == "amos-tokens" {
+        results.push(amos::run_tokens().unwrap_or_else(|e| Outcome {
+            name: "amos-tokens",
+            ok: false,
+            details: vec![format!("erreur : {e}")],
+        }));
+    }
     capture::shutdown();
     if results.is_empty() {
         eprintln!(
-            "usage : sprite-verify [spectrum|zx-basic|zx-boriel|c64|c64-composite|c64-basic|c64-basic-composite|cpc|cpc-basic|cpcplus|cpcplus-composite|cpcplus-basic|msx1|msx1-composite|msx-basic|msx-basic-bitmap|msx-basic-composite|msx2|msx2-or|msx2-composite|msx2-sw|msx2plus|turbor|sam|sam-basic|amiga|amiga-composite|aga|aga-composite|amiga-sw|apple2|a2-basic|apple2gs|archimedes|dai|dai-basic|enterprise|ep-basic|rp6502|rp6502-basic|rp6502-composite|atari|next|next-composite|oric|oric-basic|ql|ql-basic|thomson|thomson-basic|vga|all]"
+            "usage : sprite-verify [spectrum|zx-basic|zx-boriel|c64|c64-composite|c64-basic|c64-basic-composite|cpc|cpc-basic|cpcplus|cpcplus-composite|cpcplus-basic|msx1|msx1-composite|msx-basic|msx-basic-bitmap|msx-basic-composite|msx2|msx2-or|msx2-composite|msx2-sw|msx2plus|turbor|sam|sam-basic|amiga|amiga-composite|aga|aga-composite|amiga-sw|amos|amos-tokens|apple2|a2-basic|apple2gs|archimedes|dai|dai-basic|enterprise|ep-basic|rp6502|rp6502-basic|rp6502-composite|atari|next|next-composite|oric|oric-basic|ql|ql-basic|thomson|thomson-basic|vga|all]"
         );
         return ExitCode::from(2);
     }

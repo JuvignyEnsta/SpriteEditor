@@ -778,7 +778,10 @@ carrés (basse résolution, ratio approché) ; grille 16×8 ; écran des scènes
     profil (\id{amiga-aga}, ci-dessous).
   \item Exports : \id{png-atlas}, \id{amiga-sprite} (simple, attaché et
     colonnes attachées), validé par émulateur (FS-UAE 3.0.3, A500,
-    Kickstart 1.3), générateurs de code.
+    Kickstart 1.3), \id{amiga-amos} (programme AMOS Basic avec sa banque
+    de sprites, 126~lignes au plus ; 6~décembre 2026,
+    section~\ref{sec:basic-amos}), validé par émulateur (AMOS The
+    Creator V1.2 sous FS-UAE), générateurs de code.
   \item Les modes en bitplans, y compris l'Extra Half-Brite et le HAM6,
     et les routines au 68000 et au blitter sont décrits à la
     section~\ref{sec:amiga-sw}.
@@ -916,7 +919,10 @@ comme pour les sprites matériels.
     Kickstart 3.1 pour l'AGA ; images \fichier{.iff} relues par
     \texttt{ilbmtoppm}, sauf en HAM8 : Netpbm y lit le contrôle dans les
     bits forts, contrairement au matériel), générateurs de code
-    (section~\ref{sec:sauv-amiga-sw}). La rangée de masque de
+    (section~\ref{sec:sauv-amiga-sw}). Sur l'OCS (cinq modes, AGA
+    exclu), \id{amiga-amos} produit un programme AMOS Basic qui affiche
+    les sprites en \emph{bobs} (section~\ref{sec:basic-amos}), validé par
+    émulateur. La rangée de masque de
     \id{amiga-planar} suit la convention \enquote{bit à~1 = opaque}, comme
     le mot de masque de l'Atari.
   \item Prévu : écrans entrelacés, modes à 1 à 3 bitplans, superhires de

@@ -17,6 +17,7 @@
 //! ligne de chaque BASIC (test `tests/i18n_exports.rs`). Les mots-clés,
 //! noms de variables et de procédures ne sont jamais traduits.
 
+pub mod amos;
 pub mod apple2;
 pub mod c64;
 pub mod cpc;
