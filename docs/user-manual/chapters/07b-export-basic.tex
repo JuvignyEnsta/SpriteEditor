@@ -1594,6 +1594,23 @@ Loop
   \item[Lignes 8 à 15] l'exemple
     (section~\ref{sec:basic-amos-exemple}).
 \end{description}
+\paragraph{Sprite de plus de 126~lignes.} AMOS range les sprites
+matériels dans un tampon dont la hauteur d'origine ne suffit qu'à
+126~lignes (section~\ref{sec:basic-amos-limites}). Si l'image la plus
+haute du projet dépasse cette hauteur, le programme agrandit le tampon,
+juste assez, par \texttt{Set Sprite Buffer} (hauteur~+~2), placé
+\emph{avant} \texttt{Screen Open} ; sinon, il n'emploie pas cette
+instruction et reste celui de l'exemple ci-dessus. Début du programme
+d'une fusée de 16×200~points (sortie réelle) :
+\begin{lstlisting}
+Rem Sprite 'sprite1' : images 1 a 1
+Rem Tampon des sprites agrandi pour 200 lignes (avant Screen Open)
+Set Sprite Buffer 202
+Screen Open 0,320,256,16,Lowres
+\end{lstlisting}
+Le manifeste le signale par une ligne \enquote{Set Sprite Buffer 202 avant
+Screen Open \dots}.
+
 Il n'y a pas de numéros de ligne en AMOS Basic. Le programme ne contient
 aucune donnée : les images sont dans la banque, qui suit le programme
 dans le fichier \fichier{.AMOS} (le développeur en trouvera le format
@@ -1640,13 +1657,11 @@ Next Y
 \end{lstlisting}
 Ces lignes illustrent l'usage et n'ont pas été exécutées. Les numéros
 d'image sont rappelés dans les commentaires du début et dans le
-manifeste. N'ajoutez pas \texttt{Set Sprite Buffer} après
-\texttt{Screen Open} : dans AMOS~1.2 sous FS-UAE, cette instruction y
-fait disparaître tous les sprites. Placée en toute première instruction
-du programme, avant \texttt{Screen Open}, elle agrandit au contraire le
-tampon des sprites (avec \texttt{Set Sprite Buffer 200}, un sprite de
-198~lignes s'affiche, un de 199 non) ; l'export ne s'en sert pas encore
-et garde la limite de 126~lignes.
+manifeste. Si vous modifiez le programme, gardez \texttt{Set Sprite
+Buffer} avant \texttt{Screen Open} : placée après \texttt{Screen Open} et
+\texttt{Hide}, cette instruction réaffiche le pointeur de la souris et
+les sprites n'apparaissent plus (constaté dans AMOS~1.2 et AMOS
+Professional sous FS-UAE).
 
 \subsection{Couleurs, transparence et limites}
 \label{sec:basic-amos-limites}
@@ -1671,12 +1686,20 @@ et garde la limite de 126~lignes.
     des colonnes transparentes.
   \item \textbf{Hauteur des sprites matériels.} AMOS range les sprites
     matériels dans un tampon de \textbf{128~lignes} (réglage
-    d'origine de la disquette, fichier \fichier{AMOS1\_2.Env}). Dans
-    l'émulateur, un sprite de 126~lignes s'affiche ; un sprite de
-    127~lignes ou plus \emph{n'apparaît pas du tout}. L'export
-    refuse donc un sprite matériel de plus de 126~lignes, en proposant
-    de réduire la hauteur ou d'employer des bobs (qui n'ont pas cette
-    limite).
+    d'origine de la disquette, fichier \fichier{AMOS1\_2.Env}) : un
+    sprite de 126~lignes s'affiche, un sprite de 127~lignes ou plus
+    \emph{n'apparaît pas du tout}. \texttt{Set Sprite Buffer n} agrandit
+    ce tampon pour des sprites de $n - 2$~lignes (mesuré dans
+    l'émulateur : 127~lignes avec 129, pas 128 ; 150 avec 152, pas 151 ;
+    254, 255 et 256~lignes avec 256, 257 et 258). Le programme exporté
+    l'emploie donc au-delà de 126~lignes
+    (section~\ref{sec:basic-amos-programme}), jusqu'à
+    \textbf{256~lignes}, la hauteur de l'écran PAL et celle que permettent
+    les modes de sprites matériels de l'Amiga dans l'éditeur. Un sprite
+    plus haut est refusé, en proposant de réduire la hauteur ou
+    d'employer des bobs (qui n'ont pas cette limite). Le manuel d'AMOS
+    annonce des valeurs de 16 à~256 pour \texttt{Set Sprite Buffer} ;
+    AMOS accepte en fait davantage (258, 400 et 1000 essayés).
   \item \textbf{Nombre d'images.} Une banque contient au plus
     65\,535~images.
 \end{itemize}
@@ -1763,11 +1786,12 @@ si vous travaillez dans AMOS Professional.
 L'exporteur est \textbf{validé par émulateur} dans les huit modes
 (6~décembre 2026, FS-UAE~3.0.3 en Amiga~500 avec 512~Kio de mémoire
 \emph{Chip} et 512~Kio de mémoire lente, Kickstart~1.3, disquettes
-d'AMOS Professional~2.00 de l'utilisateur) : les dix cas de la
+d'AMOS Professional~2.00 de l'utilisateur) : les treize cas de la
 vérification d'AMOS The Creator, exemple compris, donnent un écran
 identique, point pour point, à l'écran attendu
-(section~\ref{sec:basic-amos-verif}). Comme pour AMOS The Creator, la
-hauteur d'un sprite matériel reste limitée à 126~lignes. Ni le matériel
+(section~\ref{sec:basic-amos-verif}), y compris les sprites de 127 et
+256~lignes et l'image de 64×256~points, affichés grâce à \texttt{Set
+Sprite Buffer}. Ni le matériel
 réel, ni le chargement par le menu depuis la disquette \fichier{.adf}
 produite n'ont été essayés ; l'AGA n'est pas proposé : les sources
 d'AMOS Professional~2.00 ne contiennent aucun mode AGA.
@@ -9623,16 +9647,18 @@ deux étapes :
     lancement, 19~lignes où AMOS avait gardé une autre variante du même
     mot-clé, et 209~lignes qui emploient une extension (non
     retokenisées) ;
-  \item \textbf{dans AMOS}, pour dix projets de test, elle exporte le
+  \item \textbf{dans AMOS}, pour treize projets de test, elle exporte le
     programme \emph{avec} son exemple, lui ajoute avant la boucle une
     ligne qui fixe le fond et place deux repères dans les coins, et
     l'écrit sous le nom \fichier{AUTOEXEC.AMOS} sur une copie temporaire
     de la disquette programme (effacée ensuite). AMOS démarre, charge le
     programme, le teste et le lance ; l'écran capturé est comparé point
     par point à l'écran attendu, calculé depuis le projet :
-    \textbf{0~point différent dans les dix cas}, à savoir un sprite de
+    \textbf{0~point différent dans les treize cas}, à savoir un sprite de
     3~couleurs, un sprite attaché de 15~couleurs, un sprite de
-    126~lignes, une image de 64~points sur les huit canaux, une
+    126~lignes (tampon d'origine), des sprites de 127 et 256~lignes et
+    une image de 64×256~points (tampon agrandi par \texttt{Set Sprite
+    Buffer}), une image de 64~points sur les huit canaux, une
     animation de deux frames (les deux frames vues tour à tour), et des
     bobs en 16 et 32~couleurs, en haute résolution, en Extra Half-Brite
     et en HAM.
@@ -9642,11 +9668,10 @@ l'export : un commentaire de longueur impaire fait planter AMOS~1.2 au
 chargement (l'éditeur les complète par une espace) ; \texttt{X Hard} et
 \texttt{Y Hard} sont faux avant le premier \texttt{Wait Vbl} ;
 \texttt{Set Sprite Buffer}, placé après \texttt{Screen Open}, fait
-disparaître les sprites (en première instruction, il agrandit leur
-tampon : correction du 6~décembre 2026). Un sprite
-matériel de 126~lignes s'affiche, un de 127, 128, 129 ou 256~lignes
-n'apparaît pas (d'où la limite de la
-section~\ref{sec:basic-amos-limites}). Rien n'a été essayé sur un Amiga
+disparaître les sprites ; placé avant, il agrandit leur tampon pour des
+sprites de $n - 2$~lignes. Sans lui, un sprite matériel de 126~lignes
+s'affiche, un de 127, 128, 129 ou 256~lignes n'apparaît pas (d'où son
+emploi au-delà de 126~lignes, section~\ref{sec:basic-amos-limites}). Rien n'a été essayé sur un Amiga
 réel, ni avec AMOS~1.3 (AMOS Professional a sa propre vérification,
 section~\ref{sec:basic-amospro}) ; le chargement par le menu
 \ui{Load} depuis la disquette \fichier{.adf} produite et la commande

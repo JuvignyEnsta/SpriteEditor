@@ -1573,8 +1573,8 @@ dans `~/Emulations/Amiga`), lues seulement, jamais copiées dans le dépôt.
 | Couleurs des sprites | registres 17–31 ; `Get Sprite Palette masque` (bit 31 = registre 0) : `$FFFE0000` (15 couleurs), `$EEEE0000` (3 couleurs, 17–19 recopiés dans 21–23, 25–27, 29–31 car AMOS choisit le canal) | manuel (*GET SPRITE PALETTE*, sprites calculés) | haute ; **validé par émulateur** |
 | Bobs | `Screen Open 0,320/640,256,16/32/64/4096,Lowres/Hires` (64 = EHB, 4096 = HAM), `Get Sprite Palette`, `Double Buffer`, `Bob 1,x,y,image` ; masque calculé d'après la valeur 0, `No Mask n` pour une image entièrement opaque | manuel (*SCREEN OPEN*, *BOB*, *NO MASK*) | haute ; **validé par émulateur** (5 modes) |
 | `X Hard`/`Y Hard` | justes après un balayage : juste après `Screen Open`, `X Hard(20)` = 20 et `Y Hard(20)` = −4076 ; après `Wait Vbl`, 148 et 62 (écran en x = 128, y = 42 matériels) ; `Wait Vbl` ajouté | constaté sous FS-UAE | haute |
-| `Set Sprite Buffer` | après `Screen Open`/`Hide`, fait disparaître tous les sprites (même `Sprite 4,200,100,1`) ; **correction du 2026-12-06 (ADR-065)** : en première instruction, avant `Screen Open`, `Set Sprite Buffer 200` agrandit le tampon (16×127 et 16×198 affichés, 16×199 non) ; non employé par l'export. Le manuel dit seulement qu'il « efface les affectations de sprites » | manuel ; constaté sous FS-UAE | haute (constaté) ; cause de la disparition non établie |
-| Hauteur des sprites | tampon de 128 lignes (« Number of hardware sprite lines », mot long à l'octet 16 des données de `AMOS_System/AMOS1_2.Env`, lu par `Config1_2.AMOS`) ; 16×126 affiché, 16×127, 16×128, 16×129 et 16×256 **pas affichés du tout** (pas tronqués, contrairement à ce que dit le manuel pour `Set Sprite Buffer`) ; export limité à 126 lignes | disquette ; mesures sous FS-UAE (120, 125, 126 affichés) | haute (émulateur, réglage d'origine) |
+| `Set Sprite Buffer` | `Set Sprite Buffer n` (n ≥ 16) donne des sprites de **n − 2 lignes** au plus ; placé **avant** `Screen Open`, il agrandit le tampon (16×127 avec 129, pas 16×128 ; 16×150 avec 152, pas 16×151 ; 16×198 avec 200, pas 16×199 ; 16×254, 16×255, 16×256 avec 256, 257, 258 ; 16×256 aussi avec 400 et 1000, malgré le « 16 to 256 » du manuel) ; placé après `Screen Open`/`Hide`, il réaffiche le pointeur et fait disparaître tous les sprites (même `Sprite 4,200,100,1`). Écrit par l'export, à la valeur hauteur + 2, au-delà de 126 lignes (ADR-066) | manuel ; `HsSBuf`/`HsRBuf` de `+w.s`, `InSetSpriteBuffer` de `+lib.s` [amospro-source] ; mesures sous FS-UAE (2026-12-06) | haute ; **validé par émulateur** (cas `haut127`, `haut256`, `compose256`) |
+| Hauteur des sprites | tampon d'origine de 128 lignes (« Number of hardware sprite lines », mot long à l'octet 16 des données de `AMOS_System/AMOS1_2.Env`, lu par `Config1_2.AMOS`, installé au lancement par la même routine que `Set Sprite Buffer 128`) : 16×126 affiché, 16×127, 16×128, 16×129 et 16×256 **pas affichés du tout** (pas tronqués, contrairement à ce que dit le manuel) ; l'export garde ce tampon jusqu'à 126 lignes, l'agrandit au-delà, jusqu'à 256 lignes (hauteur de l'écran PAL et des modes `hw-*`) | disquette ; mesures sous FS-UAE | haute (émulateur) |
 | Lancement | `AUTOEXEC.AMOS` à la racine de la disquette d'AMOS : chargé et lancé au démarrage, testé ou non | manuel (*Save As*) ; constaté | haute |
 | Disquette ADF | OFS, bloc racine 880, bitmap 881, hachage `(h·13 + toupper(c)) & $7FF` modulo 72, blocs de données de 488 octets, blocs d'extension au-delà de 72 blocs | [adf-ofs] ; relecture par `read_ofs` ; disquette amorçable lue par le Kickstart 1.3 | haute ; disquette amorçable **validée par émulateur** ; disquette de données de l'export non chargée dans AMOS |
 
@@ -1606,6 +1606,14 @@ différent** dans les dix cas (sprite3 16×20, attache15 16×24, haut126
 16×126, compose64 64×18, anim2 2 frames, bob16, bob32, bobhires 640×256,
 bobehb, bobham).
 
+Vérification (2026-12-06, ADR-066, sprites de plus de 126 lignes) :
+sondes `AMOS_HEIGHT`/`AMOS_SSB` du cas `haut126` (voir la ligne
+`Set Sprite Buffer`), puis trois cas ajoutés, programme exporté avec
+`Set Sprite Buffer` hauteur + 2 avant `Screen Open` : haut127 (`hw-sprite`
+16×127, 129), haut256 (`hw-sprite-attached` 16×256, 258), compose256
+(`hw-composite` 64×256, 258) ; `sprite-verify amos` : **0 pixel
+différent dans les treize cas** (correspondance après 17 à 19 s).
+
 ### [amiga-amospro] Amiga OCS — programmes AMOS Professional 2.00 (2026-12-06, ADR-065)
 
 Demande de l'utilisateur : étendre l'export AMOS à AMOS Professional
@@ -1621,7 +1629,7 @@ v2.00 ; lues en mémoire, jamais copiées dans le dépôt.
 | Lignes, banques | comme AMOS 1.x (ADR-064) ; en plus : lignes vides enregistrées (2 mots), octet de longueur nul = fin du programme (`Prg_CptLines`), procédure compilée (drapeau `$10` à l'octet 10 de la ligne `Procedure`, code machine jusqu'au `End Proc`), flottant double `$2B6A` (8 octets), `Else If` `$25A4` (2 octets de test), `Equ`/`Lvo`/`Struc`/`Struc$` (6 octets) ; banques `AmBs`/`AmSp`/`AmBk` de `Bnk.SaveA0` | `+Token.s`, `+verif.s`, `+lib.s` [amospro-source] ; programmes des disquettes | haute ; 54 003 lignes retokenisées |
 | Table des mots-clés | `APSystem/AMOSPro.Lib` (en-tête `AP20`, origine `$C40`) : 646 entrées non opérateurs d'AMOS 1.2 au même jeton, même nom, même variante ; 19 signatures de type différent (`Sin`, `Sqr`, `Pi#`…), de même forme ; 117 mots-clés ajoutés `$24AA`–`$2BF4` (factices `$2562`, `$293A` et `$2B6A` sans nom écartés) ; 18 opérateurs dans `APSystem/AMOSPro_Editor` (`$FF3E`–`$FFF6`, table précédant `Dtk_OpFin`) | disquette System ; [amospro-source] ; noms comparés à `00_base.h` de [amostools] (deux signatures parasites dans amostools : `Disc Info$`, `Read Text`) ; `sprite-verify amospro-tokens` | haute (0 différence) |
 | Phase de test | l'éditeur n'écrit que les drapeaux 0, 1 (`#`) ou 2 (`$`) des variables (`TkV8`) ; `$40` (tableau), `$80` (procédure) et `$08` (`Def Fn`) sont posés au test, masqués pour comparer | `+Token.s` [amospro-source] | haute |
-| Hauteur des sprites | tampon de 128 lignes par défaut (mot long à l'octet 24 de `s/AMOSPro_Interpreter_Config`) ; 16×126 affiché, 16×127 non ; avec `Set Sprite Buffer 200` en première instruction : 16×198 affiché, 16×199 non (comme AMOS 1.2) ; export limité à 126 lignes | disquette System ; mesures sous FS-UAE | haute (émulateur, réglage d'origine) |
+| Hauteur des sprites | tampon de 128 lignes par défaut (mot long à l'octet 24 de `s/AMOSPro_Interpreter_Config`, installé au lancement du programme par `+ilib.s` comme par `Set Sprite Buffer 128`) ; 16×126 affiché, 16×127 non ; `Set Sprite Buffer n` en tête : n − 2 lignes (mêmes mesures qu'AMOS 1.2, voir [amiga-amos]) ; export : tampon d'origine jusqu'à 126 lignes, `Set Sprite Buffer` hauteur + 2 au-delà, jusqu'à 256 (ADR-066) | disquette System ; sources ; mesures sous FS-UAE | haute ; **validé par émulateur** |
 | AGA | pas de mode AGA dans AMOS Professional 2.00 : sur un Amiga AA (`$DFF07C` = `$F8`), la routine de `+w.s` remet seulement `FMODE` à 0 et `BPLCON3` à `$0C00` (sprites et palette compatibles ECS) ; l'avant-propos du compilateur annonçait un « AGA support » absent de ces sources ; non annoncé, non essayé dans l'émulateur | `+w.s`, `Docs/Compiler_Foreword.Asc` [amospro-source] | moyenne (lecture des sources) |
 | Lancement | `AutoExec.AMOS` (chaîne 5 de `s/AMOSPro_Interpreter_Config`) chargé dans le répertoire courant (racine de la disquette d'amorçage) par la routine de démarrage, avant l'éditeur, puis testé et lancé (`Prg_RunIt`) ; `s/Startup-Sequence` : `SetMap gb`, `Run >Nil: AMOSPro`, `EndCli` | `+b.s` [amospro-source] ; disquette System ; constaté | haute |
 | Machine | A500, Kickstart 1.3, 512 Kio Chip + 512 Kio de mémoire lente (1 Mio, réglage par défaut de FS-UAE) : AMOS Professional démarre et lance le programme | constaté sous FS-UAE | haute |
@@ -1647,7 +1655,9 @@ extension, 0 autre écart, 0 fichier illisible. `sprite-verify amospro`
 programme exporté, `AutoExec.AMOS` d'une copie temporaire de
 `AMOSPro_System` (sans `Install.AMOS` ni `Install_Data`), effacée après
 chaque cas : **0 pixel différent** dans les dix cas d'[amiga-amos]
-(correspondance après 21 à 24 s). Non vérifié : matériel réel, AMOS
+(correspondance après 21 à 24 s). Le 2026-12-06 (ADR-066), avec les trois cas
+de sprites hauts (`Set Sprite Buffer` 129 et 258) : **0 pixel différent
+dans les treize cas** (21 à 24 s). Non vérifié : matériel réel, AMOS
 Professional 1.x, chargement par le menu `Project`, `Load` depuis la
 disquette de l'export.
 

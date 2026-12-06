@@ -15923,9 +15923,9 @@ transparent (\code{No Mask n}). Sorties : \fichier{.AMOS},
 
 \paragraph{Faits établis dans AMOS~1.2 (FS-UAE).} \code{Set Sprite
 Buffer}, placé après \code{Screen Open}, fait disparaître tous les
-sprites (même \code{Sprite 4,200,100,1}) : l'export ne l'emploie pas
-(correction du 6~décembre 2026 : en première instruction, il agrandit le
-tampon, section~\ref{sec:basic-amospro-dev}).
+sprites (même \code{Sprite 4,200,100,1}) ; placé avant, il agrandit le
+tampon, ce que l'export emploie au-delà de 126~lignes depuis ADR-066
+(section~\ref{sec:basic-amos-ssb}).
 \code{X Hard}/\code{Y Hard} ne sont justes qu'après un balayage
 vertical : juste après \code{Screen Open}, \code{X Hard(20)} vaut~20 et
 \code{Y Hard(20)} $-4076$ ; après \code{Wait Vbl}, 148 et~62 (l'écran
@@ -15939,10 +15939,10 @@ l'octet~16 des données de \fichier{AMOS\_System/AMOS1\_2.Env}
 \fichier{Config1\_2.AMOS}). Dans AMOS sous FS-UAE, un sprite attaché de
 16×120, 16×125 et 16×126 s'affiche ; de 16×127, 16×128, 16×129 et
 16×256, il n'apparaît pas du tout (le manuel annonce une troncature).
-Le générateur refuse donc une image de sprite de plus de
-\code{MAX\_SPRITE\_HEIGHT} = 126~lignes (deux lignes du tampon servant,
-selon toute vraisemblance, aux mots de contrôle et de fin de la liste
-DMA) ; les bobs n'ont pas cette limite.
+Jusqu'à \code{DEFAULT\_SPRITE\_HEIGHT} = 126~lignes, le programme garde
+ce tampon ; au-delà, il l'agrandit (section~\ref{sec:basic-amos-ssb}),
+jusqu'à \code{MAX\_SPRITE\_HEIGHT} = 256~lignes ; les bobs n'ont pas cette
+limite.
 
 \subsection{Programme AMOS engendré}
 \label{sec:basic-amos-dev-programme}
@@ -16015,7 +16015,7 @@ partie de ces mots selon le masque, bit~31 pour le registre~0
 
 La cible \code{amos} de \crate{sprite-verify} (\fichier{amos.rs}) commence
 par l'étape sans émulateur de \code{amos-tokens} (table et aller-retour,
-ci-dessus), puis exécute dix cas dans le vrai AMOS. Disquettes :
+ci-dessus), puis exécute treize cas dans le vrai AMOS (dix à l'origine, trois ajoutés par ADR-066). Disquettes :
 variable \code{AMOS\_DISKS}, sinon \fichier{\textasciitilde/Emulations/Amiga}
 (\fichier{amos program disk.adf}, obligatoire). Pour chaque cas :
 \begin{enumerate}
@@ -16043,7 +16043,8 @@ variable \code{AMOS\_DISKS}, sinon \fichier{\textasciitilde/Emulations/Amiga}
 \end{enumerate}
 Variables de diagnostic : \code{AMOS\_CASES}, \code{AMOS\_WAIT} (150~s
 par défaut), \code{AMOS\_LISTING} (programme texte lancé à la place de
-l'export, avec la banque du cas).
+l'export, avec la banque du cas), \code{AMOS\_HEIGHT} et \code{AMOS\_SSB}
+(section~\ref{sec:basic-amos-ssb}).
 
 \begin{table}[htbp]
   \centering
@@ -16056,7 +16057,10 @@ l'export, avec la banque du cas).
     \midrule
     \code{sprite3} & \code{hw-sprite} & 16×20, 3~couleurs, masque \hex{\$EEEE0000} & 0 \\
     \code{attache15} & \code{hw-sprite-attached} & 16×24, 15~couleurs & 0 \\
-    \code{haut126} & \code{hw-sprite-attached} & 16×126, hauteur maximale & 0 \\
+    \code{haut126} & \code{hw-sprite-attached} & 16×126, tampon d'origine & 0 \\
+    \code{haut127} & \code{hw-sprite} & 16×127, \code{Set Sprite Buffer 129} (ADR-066) & 0 \\
+    \code{haut256} & \code{hw-sprite-attached} & 16×256, \code{Set Sprite Buffer 258} & 0 \\
+    \code{compose256} & \code{hw-composite} & 64×256 sur les 8~canaux, \code{Set Sprite Buffer 258} & 0 \\
     \code{compose64} & \code{hw-composite} & 64×18 sur les 8~canaux & 0 \\
     \code{anim2} & \code{hw-sprite-attached} & 16×16, 2~frames vues 6 et 7~fois & 0 \\
     \code{bob16} & \code{sw-lores16} & 32×20 & 0 \\
@@ -16072,8 +16076,9 @@ l'export, avec la banque du cas).
 FS-UAE dans chaque cas. Mises au point consignées : commentaires impairs
 (plantage au chargement, trouvé par bissection : programme d'exemple
 d'AMOS retokenisé sans erreur, nos seules lignes \code{Rem} fautives),
-\code{Wait Vbl} avant \code{X Hard}, \code{Set Sprite Buffer} retiré,
-hauteur mesurée (cas temporaires de 64 à 256~lignes), cas \code{bob16}
+\code{Wait Vbl} avant \code{X Hard}, \code{Set Sprite Buffer} retiré
+(puis rétabli avant \code{Screen Open} par ADR-066), hauteur mesurée
+(cas temporaires de 64 à 256~lignes), cas \code{bob16}
 ramené de 40 à 32~points (largeur multiple de 16 exigée par le mode).
 Non vérifiés : le matériel réel, AMOS~1.3 (AMOS Professional :
 section~\ref{sec:basic-amospro-dev}), le
@@ -16103,7 +16108,7 @@ l'export, \code{Merge Ascii}, la banque \fichier{.abk} seule.
     \code{\dots::}\allowbreak\code{file\_roundtrip\_and\_refusals} & \fichier{.AMOS} et banque relus, en-tête non testé ; refus d'images invalides (largeur, index, profondeur), d'un en-tête qui n'est ni \code{AMOS Basic} ni \code{AMOS Pro}, d'un fichier tronqué (en-têtes AMOS Professional : section~\ref{sec:basic-amospro-dev}) \\
     \code{basic::amos::}\allowbreak\code{tests::}\allowbreak\code{text\_is\_the\_amos\_listing} & texte = listing du code tokenisé \\
     \code{\dots::}\allowbreak\code{sprite\_and\_bob\_programs} & jetons de \code{X Hard}, \code{Y Hard}, \code{Sprite}, \code{Get Sprite Palette}, \code{Hide}, \code{Wait Vbl}, \code{Bob}, \code{Double Buffer}, \code{No Mask} \\
-    \code{\dots::}\allowbreak\code{sprite\_buffer\_height} & 126~lignes admises, 127 refusées, bobs sans limite \\
+    \code{\dots::}\allowbreak\code{sprite\_buffer\_height} & pas de \code{Set Sprite Buffer} jusqu'à 126~lignes ; 129 pour 127~lignes, avant \code{Screen Open} ; 258 pour 256 ; 257 refusées ; bobs sans limite (ADR-066) \\
     \code{native::adf::}\allowbreak\code{tests::}\allowbreak\code{empty\_data\_disk\_layout}, \code{hash\_reference\_values}, \code{roundtrip\_with\_extension\_blocks\_and\_dirs}, \code{refusals} & disposition d'une disquette vide, hachage, aller-retour avec blocs d'extension et répertoires, noms et tailles refusés \\
     \code{export::tests::}\allowbreak\code{amiga\_amos\_exports} & 8~modes : fichiers, en-tête non testé, banque relue = frames, palette, listing = \code{list\_source}, ADF relue, déterminisme \\
     \code{export::tests::}\allowbreak\code{amiga\_amos\_refusals\_and\_options} & index~0 opaque refusé (point nommé) ou \code{No Mask}, \code{frames}, \code{exemple=non}, deux palettes refusées \\
@@ -16142,8 +16147,7 @@ une seule fonction \code{amiga\_amos\_export(ctx, version)}. L'énumération
   \item \code{Params::version} : phrase du premier \code{Rem} (une
     phrase entière par version, pour la traduction allemande, qui
     compose \enquote{AMOS-Basic-Programm} ; le texte d'\code{amiga-amos}
-    n'a pas changé) et fichier de configuration nommé par le refus d'un
-    sprite de plus de 126~lignes ;
+    n'a pas changé) ;
   \item \code{tokenize\_program(text, version)} : mots-clés reconnus
     (\code{tokens::keywords(version)}) et lignes vides, conservées pour
     AMOS Professional ;
@@ -16224,15 +16228,14 @@ qu'avec AMOS~1.2. Machine : Amiga~500, Kickstart~1.3, 512~Kio de mémoire
 \paragraph{Hauteur des sprites, \code{Set Sprite Buffer} et AGA.} Le
 tampon des sprites a aussi 128~lignes (mot long à l'octet~24 de
 \fichier{s/AMOSPro\_Interpreter\_Config}) ; mesuré sous FS-UAE, 16×126
-s'affiche et 16×127 non : la limite de 126~lignes est gardée.
+s'affiche et 16×127 non.
 \textbf{Correction} de la section~\ref{sec:basic-amos-dev-programme} :
 \code{Set Sprite Buffer 200} placé en \emph{première} instruction, avant
 \code{Screen Open}, agrandit le tampon dans AMOS~1.2 comme dans AMOS
 Professional (16×127 et 16×198 affichés à l'identique, 16×199 non, dans
 les deux versions) ; c'est placé après \code{Screen Open} et \code{Hide}
-qu'il fait disparaître les sprites. L'export ne l'emploie pas encore :
-l'agrandissement vaudrait pour les deux exporteurs et devra être vérifié
-sur tous les cas. Pas de mode AGA : dans les sources d'AMOS
+qu'il fait disparaître les sprites. Les deux exporteurs l'emploient
+depuis ADR-066 (section~\ref{sec:basic-amos-ssb}). Pas de mode AGA : dans les sources d'AMOS
 Professional~2.00, un Amiga AA n'est reconnu que pour remettre
 \code{FMODE} à~0 et \code{BPLCON3} à \hex{\$0C00} (compatibilité ECS,
 \fichier{+w.s}).
@@ -16255,12 +16258,13 @@ extraire.
     n'arrondit pas toujours au plus proche), 3 identiques avec la table
     d'AMOS~1.2 (lignes saisies dans AMOS~1.3, où \code{Err\$} est une
     variable), 376 avec extension, 0~autre écart, 0~fichier illisible.
-  \item \code{amospro} rejoue les dix cas de la
+  \item \code{amospro} rejoue les cas de la
     section~\ref{sec:basic-amos-verif} : le programme exporté devient
     \fichier{AutoExec.AMOS} d'une copie de \code{AMOSPro\_System} dans
     \fichier{target/verify/amos/} (sans \fichier{Install.AMOS} ni
     \fichier{Install\_Data}, faute de place), effacée après chaque cas ;
-    \textbf{0~pixel différent} dans les dix cas, correspondance 21 à
+    \textbf{0~pixel différent} dans les dix cas, puis dans les treize
+    après ADR-066, correspondance 21 à
     24~secondes après le lancement de FS-UAE.
 \end{itemize}
 Les variables \code{AMOS\_CASES}, \code{AMOS\_WAIT}, \code{AMOS\_LISTING}
@@ -16282,13 +16286,77 @@ AMOS Professional~1.x, le chargement par le menu \code{Project},
     \code{basic::amos::tokenize::}\allowbreak\code{tests::}\allowbreak\code{professional\_keywords} & table de 664 + 117~entrées triée ; \code{Ntsc} mot-clé ou variable selon la version ; variante \hex{\$25E0} de \code{Frame Load} ; lignes vides \\
     \code{\dots::}\allowbreak\code{same\_name\_heads\_and\_test\_flags} & \code{Set Dir} à deux têtes ; drapeaux \hex{\$40}, \hex{\$08}, \hex{\$80} masqués \\
     \code{\dots::}\allowbreak\code{end\_marker\_and\_compiled\_procedure} & arrêt sur un octet de longueur nul ; procédure compilée sautée ; procédure sans fin refusée \\
-    \code{basic::amos::}\allowbreak\code{tests::}\allowbreak\code{professional\_program} & même programme hors premier \code{Rem} ; refus nommant \fichier{AMOSPro\_Interpreter\_Config} \\
+    \code{basic::amos::}\allowbreak\code{tests::}\allowbreak\code{professional\_program} & même programme hors premier \code{Rem}, aussi avec \code{Set Sprite Buffer 129} (ADR-066) \\
     \code{basic::amos::bank::}\allowbreak\code{tests::}\allowbreak\code{file\_roundtrip\_and\_refusals} (étendu) & en-têtes \code{AMOS Pro101v}/\code{V} relus, \code{AmosFile::version} \\
     \code{export::tests::}\allowbreak\code{amiga\_amospro\_exports} & 8~modes : mêmes fichiers et banques qu'\code{amiga-amos}, en-tête AMOS Professional, listing identique hors première ligne, ADF relue, déterminisme, refus \\
     \code{amos::tests::}\allowbreak\code{test\_projects\_export\_and\_splice} (\fichier{sprite-verify}, étendu) & dix cas exportés par les deux exporteurs, version de l'en-tête \\
     \bottomrule
   \end{tabularx}
 \end{table}
+
+\subsection{Sprites matériels de plus de 126~lignes : \code{Set Sprite Buffer}}
+\label{sec:basic-amos-ssb}
+
+Tranche du 6~décembre 2026, à la demande de l'utilisateur (ADR-066,
+F50), pour \code{amiga-amos} et \code{amiga-amospro}.
+
+\paragraph{Règle, d'après les sources.} \code{Set Sprite Buffer n}
+(\code{InSetSpriteBuffer} de \fichier{+lib.s} \cite{amospro-source})
+refuse $n < 16$ (\enquote{Illegal function call}) et appelle
+\code{HsSBuf} (\fichier{+w.s}), qui réserve en mémoire \emph{Chip} trois
+tampons de $n + 2$~lignes pour 8~colonnes ($96(n+2)$~octets) ; une
+image de $h$~lignes n'est copiée dans une colonne que si $h + 1 <
+\code{HsPMax} = n$, soit $h \leq n - 2$ (les deux mots longs de
+contrôle et de fin de la liste DMA). Au lancement d'un programme, la
+routine d'initialisation (\fichier{+ilib.s}) appelle la même fonction
+avec la valeur de la configuration, 128 : d'où 126~lignes sans
+instruction. Aucune borne supérieure n'est testée ; si la mémoire manque,
+le tampon retombe à 16~lignes et l'instruction échoue.
+\code{HsSBuf} réaffiche aussi le pointeur de la souris (\code{MShow}) :
+placée après \code{Hide}, l'instruction le fait revenir, comme constaté.
+
+\paragraph{Mesures.} Sous FS-UAE (A500, Kickstart~1.3), cas
+\code{haut126} sondé par \code{AMOS\_HEIGHT} (hauteur du sprite) et
+\code{AMOS\_SSB} (valeur imposée), mêmes résultats dans AMOS~1.2 et AMOS
+Professional~2.00 : 16×127 affiché avec \code{Set Sprite Buffer 129},
+16×128 non ; 16×150 avec 152, 16×151 non ; 16×198 avec 200, 16×199 non
+(tranche précédente) ; 16×254, 16×255 et 16×256 avec 256, 257 et~258 ;
+16×256 aussi avec 400 et~1000. La règle $h \leq n - 2$ vaut donc dans
+les deux versions, et AMOS~1.2 accepte plus que les 16 à~256 annoncés par
+son manuel \cite{amos-manual}.
+
+\paragraph{Décision.} \code{basic::amos::sprite\_buffer(height)} rend
+\code{None} jusqu'à \code{DEFAULT\_SPRITE\_HEIGHT} = 126 (le programme
+ne change pas, ni les exports existants, à l'octet près) et sinon
+\code{Some(height + 2)}, la plus petite valeur suffisante pour l'image
+la plus haute de la banque. \code{program} écrit alors un commentaire
+puis \code{Set Sprite Buffer n} juste avant \code{Screen Open} (les
+\code{Rem} qui précèdent ne sont pas des instructions) ; le manifeste
+ajoute une ligne. La borne de l'export, \code{MAX\_SPRITE\_HEIGHT} =
+256, est la hauteur de l'écran PAL et la hauteur maximale des modes
+\code{hw-sprite}, \code{hw-sprite-attached} et \code{hw-composite} du
+profil \code{amiga-ocs} : un projet plus haut est déjà refusé par la
+validation, et \code{program} refuse une image plus haute (message qui
+propose de réduire la hauteur ou d'employer des bobs). Début du
+programme d'une fusée de 16×200 (sortie réelle) :
+\begin{lstlisting}[language={}]
+Rem Sprite 'sprite1' : images 1 a 1
+Rem Tampon des sprites agrandi pour 200 lignes (avant Screen Open)
+Set Sprite Buffer 202
+Screen Open 0,320,256,16,Lowres
+\end{lstlisting}
+
+\paragraph{Vérification.} Trois cas ajoutés aux cibles \code{amos} et
+\code{amospro} (tableau~\ref{tab:basic-amos-verif}) : \code{haut127}
+(\code{hw-sprite}, plus petite valeur, 129), \code{haut256}
+(\code{hw-sprite-attached}, borne, 258) et \code{compose256}
+(\code{hw-composite} 64×256 sur les huit canaux, 258). Résultats :
+section~\ref{sec:verif-amos} et \fichier{docs/hardware/verification.md}.
+Le refus juste au-dessus de la borne (257~lignes) est vérifié par les
+tests \code{sprite\_buffer\_height} (générateur, deux versions) et
+\code{amiga\_amos\_tall\_sprites} (exporteurs : pas d'instruction à
+126~lignes, 129 à 127, 258 à 256, ordonnée de l'exemple, ligne du
+manifeste, projet de 257~lignes refusé).
 
 \subsection{Suite}
 \label{sec:basic-next}

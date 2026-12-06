@@ -34,7 +34,8 @@
 //!   `target/verify/amos-tokens/` ou `target/verify/amospro-tokens/`.
 //!
 //! Étape 2, dans AMOS sous FS-UAE ([`run`]) : pour chaque cas de [`CASES`]
-//! (sprites de 3 et 15 couleurs, sprite de 126 lignes, image de 64 pixels sur
+//! (sprites de 3 et 15 couleurs, sprite de 126 lignes, sprites de 127 et
+//! 256 lignes et image de 64×256 avec `Set Sprite Buffer`, image de 64 pixels sur
 //! sprites consécutifs, animation de deux frames, bobs en 16 et 32
 //! couleurs, haute résolution, Extra Half-Brite et HAM6), le projet de
 //! test est exporté **avec son exemple** ; une ligne de repères (couleur
@@ -58,8 +59,11 @@
 //! secondes, 150 par défaut), `AMOS_LISTING` (programme texte à tokeniser
 //! et lancer à la place du programme exporté, avec la banque du cas),
 //! `AMOS_HEIGHT` (hauteur du sprite du cas `haut126`, pour sonder la
-//! limite du tampon des sprites ; au-delà de 126 lignes, la banque est
-//! construite directement depuis le projet, l'export refusant le sprite).
+//! limite du tampon des sprites ; au-delà de ce que l'export admet, la
+//! banque est construite directement depuis le projet et le programme est
+//! celui du sprite de 126 lignes), `AMOS_SSB` (valeur de
+//! `Set Sprite Buffer` imposée, instruction ajoutée avant `Screen Open` si
+//! l'export ne l'écrit pas).
 
 use crate::amiga::{BACKGROUND, MARKER, find_fsuae, find_kickstart, rgb12};
 use crate::capture::{capture_window, close_windows};
@@ -675,7 +679,7 @@ struct Case {
     frames: usize,
 }
 
-const CASES: [Case; 10] = [
+const CASES: [Case; 13] = [
     Case {
         tag: "sprite3",
         mode: "hw-sprite",
@@ -692,6 +696,27 @@ const CASES: [Case; 10] = [
         tag: "haut126",
         mode: "hw-sprite-attached",
         size: Size::new(16, 126),
+        frames: 1,
+    },
+    // Au-delà de 126 lignes : `Set Sprite Buffer` avant `Screen Open`
+    // (ADR-066), à la plus petite valeur (129) et à la borne de l'export
+    // (256 lignes, `Set Sprite Buffer 258`), aussi sur huit canaux.
+    Case {
+        tag: "haut127",
+        mode: "hw-sprite",
+        size: Size::new(16, 127),
+        frames: 1,
+    },
+    Case {
+        tag: "haut256",
+        mode: "hw-sprite-attached",
+        size: Size::new(16, 256),
+        frames: 1,
+    },
+    Case {
+        tag: "compose256",
+        mode: "hw-composite",
+        size: Size::new(64, 256),
         frames: 1,
     },
     Case {
@@ -1049,8 +1074,9 @@ fn start_fsuae(
 }
 
 /// Sprite du cas `haut126` plus haut que l'export ne l'admet (sonde
-/// `AMOS_HEIGHT`) : banque construite directement depuis le projet, avec la
-/// palette de la banque exportée pour le même sprite réduit à 126 lignes.
+/// `AMOS_HEIGHT` au-delà de 256 lignes) : banque construite directement
+/// depuis le projet, avec la palette de la banque exportée pour le même
+/// sprite réduit à 126 lignes.
 fn probe_bank(p: &Project, exported: &[u8]) -> Result<Vec<u8>, String> {
     let (_, palette, _) = parse_sprite_bank(exported).map_err(|e| e.to_string())?;
     let (_, profile) = find_mode("amiga-ocs", p.mode.as_str()).ok_or("profil absent")?;
@@ -1097,18 +1123,22 @@ fn run_case(
     }
     let case = &case;
     let p = test_project(case)?;
-    let export_project = if case.size.height > exported_height {
-        let mut q = test_project(&Case {
-            size: Size::new(case.size.width, exported_height),
-            ..*case
-        })?;
-        q.name = p.name.clone();
-        q
-    } else {
-        p.clone()
+    // Sonde au-delà de ce que l'export admet : programme du sprite réduit à
+    // la hauteur du cas, banque du sprite sondé.
+    let (files, probed) = match run_export(&p, t.exporter, &ExportScope::Project) {
+        Ok(files) => (files, false),
+        Err(_) if case.size.height > exported_height => {
+            let mut q = test_project(&Case {
+                size: Size::new(case.size.width, exported_height),
+                ..*case
+            })?;
+            q.name = p.name.clone();
+            let files =
+                run_export(&q, t.exporter, &ExportScope::Project).map_err(|e| e.to_string())?;
+            (files, true)
+        }
+        Err(e) => return Err(e.to_string()),
     };
-    let files = run_export(&export_project, t.exporter, &ExportScope::Project)
-        .map_err(|e| e.to_string())?;
     let get = |suffix: &str| {
         files
             .iter()
@@ -1123,10 +1153,29 @@ fn run_case(
             String::from_utf8_lossy(&amos.header)
         ));
     }
-    if case.size.height > exported_height {
+    if probed {
         amos.banks = vec![probe_bank(&p, &amos.banks[0])?];
     }
-    let listing = String::from_utf8(get("_amos.txt")?).map_err(|e| e.to_string())?;
+    let mut listing = String::from_utf8(get("_amos.txt")?).map_err(|e| e.to_string())?;
+    // Sonde AMOS_SSB : valeur de `Set Sprite Buffer` imposée (instruction
+    // ajoutée avant `Screen Open` si l'export ne l'a pas écrite).
+    if let Some(n) = std::env::var("AMOS_SSB")
+        .ok()
+        .and_then(|v| v.parse::<u32>().ok())
+    {
+        let mut out: Vec<String> = Vec::new();
+        for l in listing.lines() {
+            if l.starts_with("Set Sprite Buffer ") {
+                continue;
+            }
+            if l.starts_with("Screen Open ") {
+                out.push(format!("Set Sprite Buffer {n}"));
+            }
+            out.push(l.to_owned());
+        }
+        listing = out.join("\n") + "\n";
+        amos.source = tokenize_program(&listing, t.version).map_err(|e| e.to_string())?;
+    }
     // Décodage inverse de la banque : images = frames.
     let (images, _, _) = parse_sprite_bank(&amos.banks[0]).map_err(|e| e.to_string())?;
     let do_line = listing
@@ -1154,7 +1203,12 @@ fn run_case(
         .map_err(|e| e.to_string())?;
     let x0 = (width - case.size.width) / 2;
     // Position de l'exemple : celle du sprite exporté (sonde comprise).
-    let y0 = (256 - exported_height.min(case.size.height)) / 2;
+    let shown = if probed {
+        exported_height
+    } else {
+        case.size.height
+    };
+    let y0 = (256 - shown.min(case.size.height)) / 2;
     let screens: Vec<Vec<u16>> = (0..case.frames)
         .map(|k| expected_screen(&p, k, width, x0, y0))
         .collect::<Result<_, _>>()?;

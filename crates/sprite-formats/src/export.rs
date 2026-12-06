@@ -11100,7 +11100,7 @@ impl Exporter for AmigaAmos {
              en plans successifs, point chaud (0, 0), palette de 32 couleurs $0RGB), avec la même banque seule \
              (.abk), le listing (texte) et une disquette de données .adf (OFS) qui contient les trois fichiers. \
              Modes matériels : Sprite 0,X Hard(x),Y Hard(y),image, images de 2 plans (3 couleurs) ou de 4 plans \
-             (15 couleurs, paires attachées choisies par AMOS), 126 lignes au plus ; modes logiciels : Screen Open \
+             (15 couleurs, paires attachées choisies par AMOS), 256 lignes au plus (Set Sprite Buffer au-delà de 126) ; modes logiciels : Screen Open \
              à la profondeur du mode (Extra Half-Brite, HAM6), Double Buffer, Bob 1,x,y,image, index 0 \
              transparent sauf dans les images sans pixel transparent (No Mask). Le programme est enregistré non \
              testé : AMOS Professional le teste au lancement ; nommé AutoExec.AMOS à la racine de la disquette \
@@ -11114,7 +11114,7 @@ impl Exporter for AmigaAmos {
          contient les trois fichiers. Modes matériels : Sprite 0,X Hard(x),Y Hard(y),image ; images de 2 plans \
          (3 couleurs, registres 17–19 recopiés dans 21–23, 25–27 et 29–31) ou de 4 plans (15 couleurs, \
          paires attachées choisies par AMOS, registres 17–31), une image de 32 à 64 pixels occupant des \
-         sprites consécutifs, 126 lignes au plus (tampon des sprites d'AMOS). Modes logiciels : Screen Open à la profondeur du mode (64 couleurs = Extra \
+         sprites consécutifs, 256 lignes au plus (au-delà de 126, Set Sprite Buffer agrandit le tampon des sprites d'AMOS avant Screen Open). Modes logiciels : Screen Open à la profondeur du mode (64 couleurs = Extra \
          Half-Brite, 4096 = HAM6), Double Buffer, Bob 1,x,y,image ; l'index 0 est transparent (masque \
          calculé par AMOS) sauf dans les images sans pixel transparent (No Mask). Toutes les frames de tous \
          les sprites sont dans la banque ; exemple : frames du premier sprite enchaînées au centre de \
@@ -11440,6 +11440,16 @@ fn amiga_amos_export(
             ),
         },
     ];
+    // Tampon des sprites agrandi : ligne ajoutée seulement dans ce cas (les
+    // manifestes des sprites de 126 lignes au plus ne changent pas).
+    let tallest = images.iter().map(|i| i.height).max().unwrap_or(0);
+    if let (Display::Sprites { .. }, Some(n)) =
+        (display, crate::basic::amos::sprite_buffer(tallest))
+    {
+        head.push(tr!(
+            "Set Sprite Buffer {n} avant Screen Open : tampon des sprites agrandi pour l'image la plus haute ({tallest} lignes ; 126 au plus avec le tampon d'origine de 128 lignes)"
+        ));
+    }
     head.append(&mut manifest);
     let mut manifest = head;
     manifest.push(tr!("palette de la banque (registres non nuls) :"));
@@ -12808,6 +12818,83 @@ mod tests {
             // Déterminisme.
             let again = run_export(&p, "amiga-amos", &ExportScope::Project).unwrap();
             assert_eq!(again, files, "{mode}");
+        }
+    }
+
+    /// Sprite matériel de plus de 126 lignes : `Set Sprite Buffer` à la plus
+    /// petite valeur suffisante, avant `Screen Open`, dans les deux
+    /// versions ; rien de changé jusqu'à 126 lignes.
+    #[test]
+    fn amiga_amos_tall_sprites() {
+        use crate::basic::amos::MAX_SPRITE_HEIGHT;
+        for id in ["amiga-amos", "amiga-amospro"] {
+            for (h, ssb) in [
+                (126, None),
+                (127, Some(129)),
+                (MAX_SPRITE_HEIGHT, Some(MAX_SPRITE_HEIGHT + 2)),
+            ] {
+                let (_, m) = find_mode("amiga-ocs", "hw-sprite").unwrap();
+                let fill = sprite_hardware::model::default_fill(m);
+                let size = sprite_core::Size::new(16, h.into());
+                let mut p = Project::new(
+                    "Haut",
+                    "amiga-ocs",
+                    "hw-sprite",
+                    default_palette(m),
+                    size,
+                    fill,
+                )
+                .unwrap();
+                let f = p.frame_mut(SpriteRef::new(0, 0).anim(0).frame(0)).unwrap();
+                f.paint(
+                    Point::new(3, i32::from(h) - 1),
+                    Ink::Color(1),
+                    m.transparency,
+                );
+                let files = run_export(&p, id, &ExportScope::Project).unwrap();
+                let text = String::from_utf8_lossy(&files[2].bytes).into_owned();
+                match ssb {
+                    None => assert!(!text.contains("Set Sprite Buffer"), "{text}"),
+                    Some(n) => assert!(
+                        text.contains(&format!("\nSet Sprite Buffer {n}\nScreen Open ")),
+                        "{text}"
+                    ),
+                }
+                let y = (256 - i32::from(h)) / 2;
+                assert!(text.contains(&format!(" : Y={y} : ")), "{text}");
+                let manifest = files
+                    .iter()
+                    .find(|f| f.name.ends_with("manifest.txt"))
+                    .unwrap();
+                let manifest = String::from_utf8_lossy(&manifest.bytes);
+                assert_eq!(
+                    manifest.contains(" avant Screen Open : tampon des sprites agrandi"),
+                    ssb.is_some(),
+                    "{manifest}"
+                );
+                if let Some(n) = ssb {
+                    assert!(manifest.contains(&format!("\nSet Sprite Buffer {n} avant")));
+                }
+            }
+        }
+        // Juste au-dessus de la borne : refusé (profil et exporteur).
+        let (_, m) = find_mode("amiga-ocs", "hw-sprite-attached").unwrap();
+        let fill = sprite_hardware::model::default_fill(m);
+        let size = sprite_core::Size::new(16, u32::from(MAX_SPRITE_HEIGHT) + 1);
+        let p = Project::new(
+            "Haut",
+            "amiga-ocs",
+            "hw-sprite-attached",
+            default_palette(m),
+            size,
+            fill,
+        );
+        let p = p.unwrap();
+        for id in ["amiga-amos", "amiga-amospro"] {
+            let err = run_export(&p, id, &ExportScope::Project)
+                .unwrap_err()
+                .to_string();
+            assert!(err.contains("257"), "{id} : {err}");
         }
     }
 

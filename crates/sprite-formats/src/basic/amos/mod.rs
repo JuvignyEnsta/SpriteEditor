@@ -33,14 +33,14 @@
 //!    les quatre groupes 17–19, 21–23, 25–27 et 29–31 recevant les mêmes
 //!    couleurs comme le recommande le manuel pour les sprites calculés ;
 //!    `$FFFE0000` en 15 couleurs). Les couleurs 0–15 de l'écran restent
-//!    celles d'AMOS. Pas de `Set Sprite Buffer` : le tampon garde sa
-//!    hauteur d'origine, [`SPRITE_BUFFER_LINES`], et un sprite ne dépasse
-//!    pas [`MAX_SPRITE_HEIGHT`] lignes. (Placée après `Screen Open` et
-//!    `Hide`, cette instruction fait disparaître tous les sprites dans AMOS
-//!    1.2 sous FS-UAE ; placée en **première** instruction, elle agrandit
-//!    le tampon dans AMOS 1.2 comme dans AMOS Professional : avec
-//!    `Set Sprite Buffer 200`, 198 lignes s'affichent, 199 non ; constaté le
-//!    2026-12-06, ADR-065, non exploité par l'export.)
+//!    celles d'AMOS. Tampon des sprites : jusqu'à
+//!    [`DEFAULT_SPRITE_HEIGHT`] lignes (126), celui d'origine
+//!    ([`SPRITE_BUFFER_LINES`]), sans instruction ; au-delà, et jusqu'à
+//!    [`MAX_SPRITE_HEIGHT`] (256), `Set Sprite Buffer n` à la plus petite
+//!    valeur suffisante ([`sprite_buffer`] : hauteur + 2), écrit **avant**
+//!    `Screen Open` (ADR-066). Placée après `Screen Open` et `Hide`,
+//!    l'instruction réaffiche le pointeur et les sprites n'apparaissent
+//!    pas (constaté sous FS-UAE dans AMOS 1.2 et AMOS Professional).
 //! 3. Bobs ([`Display::Bobs`]) : `Get Sprite Palette` (les 32 registres de la
 //!    banque), `Double Buffer`, et `No Mask n` pour chaque image entièrement
 //!    opaque : AMOS calcule sinon un masque qui rend l'index 0 transparent.
@@ -89,15 +89,52 @@ use sprite_i18n::{t, tr};
 /// « Nombre lignes sprites » de `+interpreter_config.s`).
 pub const SPRITE_BUFFER_LINES: u16 = 128;
 
-/// Hauteur maximale d'un sprite matériel affiché par le programme : le
-/// tampon moins deux lignes (mots de contrôle et fin de liste DMA, selon
-/// toute vraisemblance). Mesuré sous FS-UAE avec AMOS 1.2 : 16×126
-/// s'affiche, 16×127, 16×128, 16×129 et 16×256 **n'apparaissent pas du
-/// tout** ; avec AMOS Professional 2.00 : 16×126 s'affiche, 16×127 non.
-/// La même règle vaut pour un tampon agrandi par `Set Sprite Buffer 200`
-/// en première instruction (198 lignes affichées, 199 non), que l'export
-/// n'emploie pas (voir la documentation du module).
-pub const MAX_SPRITE_HEIGHT: u16 = SPRITE_BUFFER_LINES - 2;
+/// Hauteur maximale d'un sprite matériel avec le tampon d'origine
+/// ([`SPRITE_BUFFER_LINES`]), sans `Set Sprite Buffer` : le tampon moins
+/// deux lignes. Mesuré sous FS-UAE avec AMOS 1.2 : 16×126 s'affiche,
+/// 16×127, 16×128, 16×129 et 16×256 **n'apparaissent pas du tout** ; avec
+/// AMOS Professional 2.00 : 16×126 s'affiche, 16×127 non. Voir
+/// [`sprite_buffer`] au-delà.
+pub const DEFAULT_SPRITE_HEIGHT: u16 = SPRITE_BUFFER_LINES - 2;
+
+/// Hauteur maximale d'un sprite matériel accepté par l'export, avec
+/// `Set Sprite Buffer` ([`sprite_buffer`]) : 256 lignes, la hauteur de
+/// l'écran PAL (et celle des profils `hw-*` d'`amiga-ocs`). Mesuré sous
+/// FS-UAE dans AMOS 1.2 et AMOS Professional 2.00 : 16×254, 16×255 et
+/// 16×256 s'affichent (`Set Sprite Buffer` 256, 257 et 258) ; AMOS accepte
+/// aussi `Set Sprite Buffer 400` et `1000` (le manuel d'AMOS 1.2 annonce
+/// 16 à 256 ; les sources d'AMOS Professional ne bornent que le bas, à 16,
+/// la mémoire Chip faisant le reste : `n + 2` lignes × 96 octets). Un
+/// sprite plus haut que l'écran ne serait pas visible en entier : l'export
+/// s'arrête là.
+pub const MAX_SPRITE_HEIGHT: u16 = 256;
+
+/// Valeur de `Set Sprite Buffer` qu'il faut au programme pour afficher un
+/// sprite matériel de `height` lignes : `None` jusqu'à
+/// [`DEFAULT_SPRITE_HEIGHT`] (tampon d'origine, instruction omise : les
+/// exports restent ceux d'avant), sinon `height + 2`, la plus petite valeur
+/// suffisante.
+///
+/// Pourquoi « + 2 » : `Set Sprite Buffer n` réserve `n + 2` lignes par
+/// colonne (`HsSBuf` de `+w.s`, `[amospro-source]`), dont deux pour les mots
+/// de contrôle et la fin de liste du DMA ; une image de `h` lignes n'est
+/// copiée que si `h + 1 < n` (`HsPMax`). Le tampon d'origine est installé
+/// de la même façon au lancement du programme, avec la valeur 128 de la
+/// configuration (`+ilib.s`) : 126 lignes. Mesuré sous FS-UAE dans AMOS
+/// 1.2 et AMOS Professional 2.00 (ADR-066, `docs/hardware/verification.md`) :
+/// 16×127 s'affiche avec `Set Sprite Buffer 129`, 16×128 non ; 16×150 avec
+/// 152, 16×151 non ; 16×198 avec 200, 16×199 non ; 16×254, 16×255 et 16×256
+/// avec 256, 257 et 258.
+///
+/// ```
+/// use sprite_formats::basic::amos::sprite_buffer;
+/// assert_eq!(sprite_buffer(126), None);
+/// assert_eq!(sprite_buffer(127), Some(129));
+/// assert_eq!(sprite_buffer(200), Some(202));
+/// ```
+pub fn sprite_buffer(height: u16) -> Option<u16> {
+    (height > DEFAULT_SPRITE_HEIGHT).then(|| height + 2)
+}
 
 /// Affichage choisi par le programme.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -270,13 +307,23 @@ pub fn program(p: &Params<'_>) -> Result<Generated, FormatError> {
             }
             let height = p.images.iter().map(|i| i.height).max().unwrap_or(16);
             if height > MAX_SPRITE_HEIGHT {
-                let config = match p.version {
-                    Version::Creator => "AMOS1_2.Env",
-                    Version::Professional => "s/AMOSPro_Interpreter_Config",
-                };
                 return Err(FormatError::Unsupported(tr!(
-                    "sprite de {height} lignes : AMOS n'affiche pas un sprite matériel de plus de {MAX_SPRITE_HEIGHT} lignes (tampon de {SPRITE_BUFFER_LINES} lignes, {config}) ; réduire la hauteur ou afficher des bobs"
+                    "sprite de {height} lignes : l'export AMOS n'admet pas de sprite matériel de plus de {MAX_SPRITE_HEIGHT} lignes (hauteur de l'écran PAL) ; réduire la hauteur ou afficher des bobs"
                 )));
+            }
+            // Avant `Screen Open` et `Hide` : placée après, l'instruction
+            // réaffiche le pointeur de la souris (`MShow` à la fin de
+            // `HsSBuf`) et les sprites n'apparaissent pas (constaté sous
+            // FS-UAE dans les deux versions).
+            if let Some(buffer) = sprite_buffer(height) {
+                rem(
+                    &mut lines,
+                    tr!(
+                        "Tampon des sprites agrandi pour {} lignes (avant Screen Open)",
+                        height
+                    ),
+                );
+                lines.push(format!("Set Sprite Buffer {buffer}"));
             }
             lines.push("Screen Open 0,320,256,16,Lowres".into());
             lines.push("Curs Off : Flash Off : Hide : Cls 0 : Wait Vbl".into());
@@ -391,8 +438,10 @@ mod tests {
         }
     }
 
-    /// Tampon des sprites matériels : 126 lignes admises, 127 refusées
-    /// (AMOS n'afficherait rien) ; les bobs n'ont pas cette limite.
+    /// Tampon des sprites matériels : jusqu'à 126 lignes, pas de
+    /// `Set Sprite Buffer` (programme d'avant) ; au-delà, l'instruction, à la
+    /// plus petite valeur suffisante, avant `Screen Open` ; au-delà de
+    /// [`MAX_SPRITE_HEIGHT`], refus ; les bobs n'ont pas cette limite.
     #[test]
     fn sprite_buffer_height() {
         let objects = vec![Object {
@@ -401,18 +450,44 @@ mod tests {
             count: 1,
         }];
         let sprites = Display::Sprites { colours15: false };
-        let ok = vec![SpriteImage::from_indices(16, 126, 2, &[1; 16 * 126]).unwrap()];
-        assert!(program(&params(sprites, &ok, &objects, &[])).is_ok());
-        let tall = vec![SpriteImage::from_indices(16, 127, 2, &[1; 16 * 127]).unwrap()];
-        let err = program(&params(sprites, &tall, &objects, &[]))
-            .unwrap_err()
-            .to_string();
-        assert!(err.contains("127") && err.contains("126"), "{err}");
+        let image = |h: u16| {
+            vec![SpriteImage::from_indices(16, h.into(), 2, &vec![1; 16 * usize::from(h)]).unwrap()]
+        };
+        for version in [Version::Creator, Version::Professional] {
+            let run = |h: u16| {
+                let mut q = params(sprites, &[], &objects, &[]);
+                q.version = version;
+                let images = image(h);
+                program(&Params {
+                    images: &images,
+                    ..q
+                })
+            };
+            let g = run(DEFAULT_SPRITE_HEIGHT).unwrap();
+            assert!(!g.text.contains("Set Sprite Buffer"), "{}", g.text);
+            let g = run(DEFAULT_SPRITE_HEIGHT + 1).unwrap();
+            let lines: Vec<&str> = g.text.lines().collect();
+            let at = lines
+                .iter()
+                .position(|l| l.starts_with("Screen Open"))
+                .unwrap();
+            assert_eq!(lines[at - 1], "Set Sprite Buffer 129");
+            assert!(lines[at - 2].starts_with("Rem "), "{}", lines[at - 2]);
+            assert!(lines[..at - 2].iter().all(|l| l.starts_with("Rem ")));
+            let g = run(MAX_SPRITE_HEIGHT).unwrap();
+            let ssb = format!("\nSet Sprite Buffer {}\n", MAX_SPRITE_HEIGHT + 2);
+            assert!(g.text.contains(&ssb), "{}", g.text);
+            let err = run(MAX_SPRITE_HEIGHT + 1).unwrap_err().to_string();
+            let above = (MAX_SPRITE_HEIGHT + 1).to_string();
+            assert!(err.contains(&above) && err.contains("bobs"), "{err}");
+        }
+        let tall = image(MAX_SPRITE_HEIGHT + 1);
         let bobs = Display::Bobs {
             width: 320,
             colours: 4,
         };
-        assert!(program(&params(bobs, &tall, &objects, &[])).is_ok());
+        let g = program(&params(bobs, &tall, &objects, &[])).unwrap();
+        assert!(!g.text.contains("Set Sprite Buffer"));
     }
 
     /// Le texte produit est exactement le listing d'AMOS du code tokenisé
@@ -618,10 +693,16 @@ mod tests {
                 b.len()
             );
         }
+        // Même `Set Sprite Buffer` pour un sprite de 127 lignes.
         let tall = vec![SpriteImage::from_indices(16, 127, 2, &[1; 16 * 127]).unwrap()];
         let mut p = params(Display::Sprites { colours15: false }, &tall, &objects, &[]);
+        let creator = program(&p).unwrap();
         p.version = Version::Professional;
-        let err = program(&p).unwrap_err().to_string();
-        assert!(err.contains("AMOSPro_Interpreter_Config"), "{err}");
+        let pro = program(&p).unwrap();
+        assert!(pro.text.contains("\nSet Sprite Buffer 129\nScreen Open"));
+        assert_eq!(
+            pro.text.lines().skip(1).collect::<Vec<_>>(),
+            creator.text.lines().skip(1).collect::<Vec<_>>()
+        );
     }
 }

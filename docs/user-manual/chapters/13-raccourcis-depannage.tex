@@ -141,7 +141,7 @@ Ces raccourcis sont rappelés par \menu{Aide}{Raccourcis clavier} ;
     \id{cpcplus-basic} (section~\ref{sec:basic-cpcplus}).
   \item[\id{amiga-amos} refuse l'export]
     Trois causes, chacune nommée dans le message : un sprite matériel de
-    plus de 126~lignes (AMOS ne l'afficherait pas : réduisez la hauteur ou
+    plus de 256~lignes, la hauteur de l'écran (réduisez la hauteur ou
     passez en mode logiciel, où les bobs n'ont pas cette limite) ; des
     sprites aux couleurs différentes (la banque n'a qu'une palette) ; en
     mode logiciel, l'index~0 employé comme couleur opaque dans une frame
@@ -150,10 +150,11 @@ Ces raccourcis sont rappelés par \menu{Aide}{Raccourcis clavier} ;
     opaque). Sur l'AGA, l'exporteur n'est pas proposé
     (section~\ref{sec:basic-amos-limites}).
   \item[AMOS : le programme ne montre rien, ou les sprites disparaissent]
-    N'ajoutez pas \texttt{Set Sprite Buffer} après \texttt{Screen Open} :
-    dans AMOS~1.2 comme dans AMOS Professional, il fait alors disparaître
-    tous les sprites (en toute première instruction du programme, il
-    agrandit au contraire leur tampon). Laissez le \texttt{Wait Vbl}
+    Ne déplacez pas \texttt{Set Sprite Buffer} (écrit pour un sprite de
+    plus de 126~lignes) après \texttt{Screen Open}, et n'en ajoutez pas
+    là : dans AMOS~1.2 comme dans AMOS Professional, il fait alors
+    disparaître tous les sprites ; placé avant \texttt{Screen Open}, il
+    agrandit leur tampon. Laissez le \texttt{Wait Vbl}
     qui suit \texttt{Screen Open} : sans lui, \texttt{X Hard} et
     \texttt{Y Hard} placent les sprites hors de l'écran
     (section~\ref{sec:basic-amos-programme}).
