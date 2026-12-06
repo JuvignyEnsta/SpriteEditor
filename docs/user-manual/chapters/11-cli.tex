@@ -307,6 +307,7 @@ amiga-sprite   Amiga OCS : structures de sprites DMA (mots de contrôle + donné
 amiga-aga-sprite Amiga AGA : structures de sprites 16/32/64 pixels et palette 24 bits validé par émulateur
 amiga-amos     Amiga OCS : programme AMOS Basic (sprites matériels ou bobs, banque de sprites intégrée) validé par émulateur
 amiga-amospro  Amiga OCS : programme AMOS Professional (sprites matériels ou bobs, banque de sprites intégrée) validé par émulateur
+atari-stos     Atari ST/STE : programme STOS Basic (sprites, banque de sprites intégrée) validé par émulateur
 code-c         Code C/C++ : données natives + fonction d'accès (en-tête .h) validé par tests (vecteurs)
 code-rust      Code Rust : données natives + fonction d'accès (module .rs)  validé par tests (vecteurs)
 code-python    Code Python : données natives + fonction d'accès (module .py) validé par tests (vecteurs)
@@ -394,7 +395,9 @@ pour ses six modes de sprites de l'ASIC, \id{cpcplus-basic}
 (section~\ref{sec:basic-cpcplus}). L'Amiga OCS en a deux pour ses huit
 modes, \id{amiga-amos}, programme AMOS Basic tokenisé
 (section~\ref{sec:basic-amos}), et \id{amiga-amospro}, le même pour AMOS
-Professional (section~\ref{sec:basic-amospro}).
+Professional (section~\ref{sec:basic-amospro}). L'Atari ST et le STE en
+ont un pour leurs deux modes, \id{atari-stos}, programme STOS Basic
+tokenisé (section~\ref{sec:basic-stos}).
 
 \paragraph{Options des exporteurs.} Certains exporteurs acceptent des
 options, données à \lstinline{sprite-cli export} par
@@ -428,7 +431,8 @@ section~\ref{sec:basic-rp6502-options}), \id{cpcplus-basic} (\id{ligne},
 \id{pas}, \id{exemple}, \id{frames} ;
 section~\ref{sec:basic-cpcplus-options}), \id{amiga-amos} et
 \id{amiga-amospro} (\id{exemple}, \id{frames} ;
-section~\ref{sec:basic-amos-options}). L'option \id{fonds}, nombre de
+section~\ref{sec:basic-amos-options}), \id{atari-stos} (\id{exemple},
+\id{frames} ; section~\ref{sec:basic-stos-options}). L'option \id{fonds}, nombre de
 tampons de fond des sprites logiciels, est décrite à la
 section~\ref{sec:basic-fond}. Sortie réelle
 pour la balle de la section~\ref{sec:basic-cpc-pas}, importée en mode~1

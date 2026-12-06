@@ -391,6 +391,7 @@ static EXPORTERS: &[&dyn Exporter] = &[
     &AmigaAgaSprites,
     &AMIGA_AMOS,
     &AMIGA_AMOS_PRO,
+    &AtariStos,
     &crate::codegen::CODE_C,
     &crate::codegen::CODE_RUST,
     &crate::codegen::CODE_PYTHON,
@@ -11499,6 +11500,279 @@ fn amiga_amos_export(
     })
 }
 
+// ---------------------------------------------------------------------------
+// Atari ST/STE : STOS Basic
+// ---------------------------------------------------------------------------
+
+/// Atari ST et STE : programme STOS Basic tokenisé avec sa banque de
+/// sprites (ADR-067, [`crate::basic::stos`]).
+pub struct AtariStos;
+
+impl Exporter for AtariStos {
+    fn is_basic_program(&self) -> bool {
+        true
+    }
+    fn id(&self) -> &'static str {
+        "atari-stos"
+    }
+    fn name(&self) -> &'static str {
+        t("Atari ST/STE : programme STOS Basic (sprites, banque de sprites intégrée)")
+    }
+    /// Validé par émulateur : programme exécuté dans STOS Basic sous
+    /// Hatari (`sprite-verify stos`, ADR-067), sur ST et STE, en basse et
+    /// moyenne résolution.
+    fn status(&self) -> ExportStatus {
+        ExportStatus::EmulatorVerified
+    }
+    fn description(&self) -> &'static str {
+        t(
+            "Programme STOS Basic tokenisé (.BAS, STOS Basic 2.5 ou 2.6) avec sa banque de sprites intégrée (banque 1, \
+         signature $19861987 : masque puis plans entrelacés comme l'écran, point chaud (0, 0)), la même banque \
+         seule (.MBK), le listing (.ASC, fins de ligne CR LF) et une disquette de données .ST (FAT12, 720 Ko) \
+         qui contient les trois fichiers. Le programme passe en basse (mode 0) ou moyenne (mode 1) résolution, \
+         règle les couleurs du premier sprite (palette sur ST, colour avec les registres de 4 bits sur STE) et \
+         affiche les images par sprite 1,x,y,image ; toutes les frames de tous les sprites sont dans la banque. \
+         Exemple : frames du premier sprite enchaînées au centre de l'écran.",
+        )
+    }
+    fn supports(&self, machine: &str, mode: &str) -> bool {
+        matches!(machine, "atari-st" | "atari-ste") && matches!(mode, "sw-low" | "sw-med")
+    }
+    fn options(&self) -> &'static [ExportOption] {
+        AMOS_OPTIONS
+    }
+    fn export(&self, ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatError> {
+        atari_stos_export(ctx)
+    }
+}
+
+/// Programme STOS Basic, banque `.MBK`, listing `.ASC` et disquette `.ST`.
+///
+/// Les images de la banque sont, dans l'ordre des sprites exportés, les
+/// frames retenues de chacun (numérotées à partir de 1), dans la
+/// résolution du mode ; une image a la largeur du sprite arrondie au
+/// multiple de 16 supérieur (colonnes ajoutées transparentes). Les
+/// couleurs sont celles du premier sprite ; tous les sprites exportés
+/// doivent avoir les mêmes.
+fn atari_stos_export(ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatError> {
+    use crate::basic::stos::bank::{Resolution, SpriteImage, mbk_file, sprite_bank};
+    use crate::basic::stos::tokenize::{ProgramBank, program_file};
+    use crate::basic::stos::{
+        Colours, Example, Object, Params, SPRITE_BUFFER_WORDS, ascii_listing, buffer_words,
+        max_height, program,
+    };
+    use crate::native::fat12::{Fat12File, build_720k};
+    let range = frame_range(ctx.options)?;
+    let first = ctx
+        .sprites
+        .first()
+        .map(|r| ctx.project.sprite(*r))
+        .transpose()?
+        .ok_or_else(|| FormatError::Unsupported(tr!("aucun sprite")))?;
+    let ste = ctx.machine.id == "atari-ste";
+    let (resolution, registers, screen_width) = if ctx.mode.id == "sw-med" {
+        (Resolution::Medium, 4, 640)
+    } else {
+        (Resolution::Low, 16, 320)
+    };
+    let words = |cc: &ColorContext| -> Vec<u16> {
+        atari::encode_palette(&cc.codes, registers, ste)
+            .chunks_exact(2)
+            .map(|w| u16::from_be_bytes([w[0], w[1]]))
+            .collect()
+    };
+    let palette = words(&ColorContext::for_sprite(ctx.mode, ctx.project, first));
+    let mut images = Vec::new();
+    let mut objects = Vec::new();
+    let mut manifest = Vec::new();
+    for &sref in &ctx.sprites {
+        let sprite = ctx.project.sprite(sref)?;
+        let cc = ColorContext::for_sprite(ctx.mode, ctx.project, sprite);
+        if words(&cc) != palette {
+            return Err(FormatError::Unsupported(tr!(
+                "sprites « {} » et « {} » : couleurs différentes ; un programme STOS n'a qu'une palette",
+                first.name,
+                sprite.name
+            )));
+        }
+        let width = sprite.size.width.div_ceil(16) * 16;
+        let words = buffer_words(width, sprite.size.height, resolution);
+        if words > SPRITE_BUFFER_WORDS {
+            return Err(FormatError::Unsupported(tr!(
+                "sprite « {} » de {}×{} : {words} mots dans le tampon de dessin des sprites de STOS, qui en a {SPRITE_BUFFER_WORDS} ((largeur / 16 + 1) × hauteur × {} plans) ; à cette largeur, {} lignes au plus",
+                sprite.name,
+                sprite.size.width,
+                sprite.size.height,
+                resolution.planes(),
+                max_height(width, resolution)
+            )));
+        }
+        let frames: Vec<_> = scoped_frames(ctx.project, &[sref])
+            .into_iter()
+            .enumerate()
+            .filter(|(i, _)| range.is_none_or(|(a, b)| (a..=b).contains(i)))
+            .map(|(_, f)| f)
+            .collect();
+        if frames.is_empty() {
+            return Err(FormatError::Unsupported(tr!(
+                "sprite « {} » : aucune frame dans l'intervalle demandé",
+                sprite.name
+            )));
+        }
+        let start = images.len() + 1;
+        for f in &frames {
+            let size = f.frame.size();
+            let values = amiga_planar::index_values(f.frame, ctx.mode.transparency);
+            let mut padded = Vec::with_capacity((width * size.height) as usize);
+            for row in values.chunks(size.width as usize) {
+                padded.extend(row.iter().map(|v| v.map(|i| i as u8)));
+                padded.resize(padded.len() + (width - size.width) as usize, None);
+            }
+            images.push(SpriteImage::new(width as u16, size.height as u16, padded)?);
+        }
+        manifest.push(tr!(
+            "sprite « {} » : {}×{} pixels, {} frame(s) = images {start} à {} de la banque",
+            sprite.name,
+            sprite.size.width,
+            sprite.size.height,
+            frames.len(),
+            images.len()
+        ));
+        objects.push(Object {
+            name: crate::basic::ascii_text(&sprite.name),
+            first: start,
+            count: frames.len(),
+        });
+    }
+    let example = if ctx.options.flag("exemple", true)? {
+        let fps = first.animations.first().map_or(8.0, |a| a.fps);
+        let wait = if fps > 0.0 {
+            (50.0 / f64::from(fps)).round().clamp(1.0, 500.0) as u32
+        } else {
+            50
+        };
+        Some(Example {
+            x: (screen_width - first.size.width as i32).max(0) / 2,
+            y: (200 - first.size.height as i32).max(0) / 2,
+            wait,
+        })
+    } else {
+        None
+    };
+    let title = format!(
+        "{} - {} {}",
+        crate::basic::ascii_text(&ctx.project.name),
+        if ste { "Atari STE" } else { "Atari ST" },
+        ctx.mode.id
+    );
+    let g = program(&Params {
+        title: &title,
+        resolution,
+        colours: if ste {
+            Colours::Colour
+        } else {
+            Colours::Palette
+        },
+        palette: &palette,
+        images: images.len(),
+        objects: &objects,
+        example,
+    })?;
+    let mut full = [0u16; 16];
+    full[..palette.len()].copy_from_slice(&palette);
+    let bank = sprite_bank(resolution, &images, &full);
+    let bas = program_file(
+        &g.lines,
+        &[ProgramBank {
+            number: 1,
+            flag: crate::basic::stos::bank::BANK_FLAG,
+            bytes: bank.clone(),
+        }],
+    );
+    let mbk = mbk_file(1, &bank);
+    let asc = ascii_listing(&g.text);
+    let st = build_720k(
+        &[
+            Fat12File {
+                path: "SPRITES.BAS".into(),
+                bytes: bas.clone(),
+            },
+            Fat12File {
+                path: "SPRITES.MBK".into(),
+                bytes: mbk.clone(),
+            },
+            Fat12File {
+                path: "SPRITES.ASC".into(),
+                bytes: asc.clone(),
+            },
+        ],
+        |boot| {
+            // Pas de code d'amorçage (somme des mots différente de $1234) :
+            // nom OEM et numéro de série fixes, pour un export déterministe.
+            boot[2..8].copy_from_slice(b"SPRITE");
+            boot[8..11].copy_from_slice(b"STO");
+        },
+    )?;
+    let mut head = vec![
+        tr!(
+            "{}.BAS : programme STOS Basic tokenisé ({} lignes), banque 1 intégrée (sprites, {} image(s) en {}) ; nommé SPRITES.BAS sur la disquette .ST : load \"SPRITES.BAS\" puis run.",
+            ctx.base,
+            g.lines.len(),
+            images.len(),
+            match resolution {
+                Resolution::Low => t("basse résolution"),
+                _ => t("moyenne résolution"),
+            }
+        ),
+        tr!(
+            "{}.MBK : la même banque de sprites seule ({} octets ; load \"SPRITES.MBK\" la place en banque 1) ; {}.ASC : listing du programme, fins de ligne CR LF (load \"SPRITES.ASC\" le retokenise).",
+            ctx.base,
+            bank.len(),
+            ctx.base
+        ),
+        if ste {
+            tr!(
+                "couleurs : colour index,$xyz pour chaque registre (mot du registre de couleur du STE, 16 niveaux par composante)"
+            )
+        } else {
+            tr!("couleurs : palette (niveaux de 0 à 7 par composante)")
+        },
+    ];
+    head.append(&mut manifest);
+    let mut manifest = head;
+    manifest.push(tr!(
+        "{}.ST : disquette de données (FAT12, 720 Ko, non amorçable) avec SPRITES.BAS, SPRITES.MBK et SPRITES.ASC ; copié sous le nom AUTOEXEC.BAS à côté de STOS, le programme se lance au démarrage.",
+        ctx.base
+    ));
+    if let Some(l) = g.example_line {
+        manifest.push(tr!(
+            "exemple à partir de la ligne {l} (for … next, goto) : frames du premier sprite enchaînées au centre de l'écran ; Ctrl+C rend la main à l'éditeur."
+        ));
+    }
+    Ok(ExportOutput {
+        files: vec![
+            OutputFile {
+                name: format!("{}.BAS", ctx.base),
+                bytes: bas,
+            },
+            OutputFile {
+                name: format!("{}.MBK", ctx.base),
+                bytes: mbk,
+            },
+            OutputFile {
+                name: format!("{}.ASC", ctx.base),
+                bytes: asc,
+            },
+            OutputFile {
+                name: format!("{}.ST", ctx.base),
+                bytes: st,
+            },
+        ],
+        manifest,
+        records: Vec::new(),
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -12939,6 +13213,146 @@ mod tests {
         p.palettes.push(pal);
         p.sheets[0].sprites[1].palette = 1;
         let err = run_export(&p, "amiga-amos", &ExportScope::Project)
+            .unwrap_err()
+            .to_string();
+        assert!(err.contains("autre"), "{err}");
+    }
+
+    /// Projet STOS : deux frames, pixels transparents en motif, index 1 à
+    /// n − 1.
+    fn stos_project(machine: &str, mode: &str) -> Project {
+        let mut p = project(machine, mode);
+        let n = p.palettes[0].entries.len() as u32;
+        let size = p.sheets[0].sprites[0].size;
+        for (k, frame) in p.sheets[0].sprites[0].animations[0]
+            .frames
+            .iter_mut()
+            .enumerate()
+        {
+            for q in size.rect().points() {
+                let ink = if (q.x + 2 * q.y + k as i32) % 5 == 0 {
+                    Ink::Erase
+                } else {
+                    Ink::Color(1 + (q.x as u32 + 3 * q.y as u32 + k as u32) % (n - 1))
+                };
+                frame.paint(q, ink, Transparency::Mask);
+            }
+        }
+        p
+    }
+
+    /// `atari-stos` : quatre fichiers cohérents entre eux (banque du
+    /// programme = banque du `.MBK`, listing = lignes du programme listées
+    /// par STOS, disquette relue), images de la résolution du mode,
+    /// instruction des couleurs selon la machine, déterminisme.
+    #[test]
+    fn atari_stos_exports() {
+        use crate::basic::stos::bank::{BANK_FLAG, parse_mbk, parse_sprite_bank};
+        use crate::basic::stos::tokenize::{Extensions, list_line, parse_program};
+        use crate::native::fat12::read_files;
+        let e = find_exporter("atari-stos").unwrap();
+        assert!(e.is_basic_program());
+        assert_eq!(e.status(), ExportStatus::EmulatorVerified);
+        assert!(!e.supports("atari-falcon", "sw-low"));
+        for (machine, mode) in [
+            ("atari-st", "sw-low"),
+            ("atari-st", "sw-med"),
+            ("atari-ste", "sw-low"),
+            ("atari-ste", "sw-med"),
+        ] {
+            assert!(e.supports(machine, mode), "{machine} {mode}");
+            let p = stos_project(machine, mode);
+            let files = run_export(&p, "atari-stos", &ExportScope::Project).unwrap();
+            assert_eq!(
+                files,
+                run_export(&p, "atari-stos", &ExportScope::Project).unwrap()
+            );
+            let get = |ext: &str| {
+                &files
+                    .iter()
+                    .find(|f| f.name.ends_with(ext))
+                    .unwrap_or_else(|| panic!("{ext}"))
+                    .bytes
+            };
+            let prog = parse_program(get(".BAS")).unwrap();
+            assert_eq!(prog.banks.len(), 1);
+            assert_eq!((prog.banks[0].number, prog.banks[0].flag), (1, BANK_FLAG));
+            let (n, flag, body) = parse_mbk(get(".MBK")).unwrap();
+            assert_eq!((n, flag, body), (1, BANK_FLAG, &prog.banks[0].bytes[..]));
+            let bank = parse_sprite_bank(body).unwrap();
+            let r = usize::from(mode == "sw-med");
+            assert_eq!(bank.images[r].len(), 2, "{machine} {mode}");
+            assert!(bank.images[1 - r].is_empty() && bank.images[2].is_empty());
+            let size = p.sheets[0].sprites[0].size;
+            let frame = p.frame(SpriteRef::new(0, 0).anim(0).frame(1)).unwrap();
+            let img = &bank.images[r][1];
+            for q in size.rect().points() {
+                let want = frame
+                    .is_opaque(q, Transparency::Mask)
+                    .then(|| frame.pixels.get(q).unwrap() as u8);
+                assert_eq!(
+                    img.pixels[(q.y as u32 * u32::from(img.width) + q.x as u32) as usize],
+                    want
+                );
+            }
+            let mut listing = Vec::new();
+            for l in &prog.lines {
+                listing.extend(list_line(l, &Extensions::default()).unwrap());
+                listing.extend(b"\r\n");
+            }
+            assert_eq!(&listing, get(".ASC"));
+            let text = String::from_utf8(listing).unwrap();
+            let ste = machine == "atari-ste";
+            assert_eq!(text.contains(" colour 1,$"), ste, "{text}");
+            assert_eq!(text.contains(" palette $"), !ste, "{text}");
+            assert!(text.contains(&format!(" mode {r} : key off")), "{text}");
+            assert!(text.contains(" sprite 1,X,Y,I : wait D\r\n"), "{text}");
+            let disk = read_files(get(".ST")).unwrap();
+            let names: Vec<&str> = disk.iter().map(|(n, _)| n.as_str()).collect();
+            assert_eq!(names, ["SPRITES.ASC", "SPRITES.BAS", "SPRITES.MBK"]);
+            assert_eq!(&disk[1].1, get(".BAS"));
+            assert_eq!(&disk[2].1, get(".MBK"));
+            assert_eq!(&disk[0].1, get(".ASC"));
+        }
+    }
+
+    #[test]
+    fn atari_stos_refusals_and_options() {
+        use crate::basic::stos::tokenize::{Extensions, list_line, parse_program};
+        // Options : frames et exemple.
+        let p = stos_project("atari-st", "sw-low");
+        let o = ExportOptions::parse(["frames=1-1", "exemple=non"]).unwrap();
+        let files = run_export_with(&p, "atari-stos", &ExportScope::Project, &o).unwrap();
+        let prog = parse_program(&files[0].bytes).unwrap();
+        let text: Vec<String> = prog
+            .lines
+            .iter()
+            .map(|l| String::from_utf8(list_line(l, &Extensions::default()).unwrap()).unwrap())
+            .collect();
+        assert!(text.iter().any(|l| l.ends_with("images 1 a 1")), "{text:?}");
+        assert!(!text.iter().any(|l| l.contains(" sprite 1,X")), "{text:?}");
+        // Sprite plus grand que ce que STOS affiche.
+        let (_, m) = find_mode("atari-st", "sw-low").unwrap();
+        let big = sprite_core::Size::new(48, 157);
+        let q = Project::new("Démo", "atari-st", "sw-low", default_palette(m), big, 0).unwrap();
+        let err = run_export(&q, "atari-stos", &ExportScope::Project)
+            .unwrap_err()
+            .to_string();
+        assert!(err.contains("2512") && err.contains("156"), "{err}");
+        let ok = sprite_core::Size::new(48, 156);
+        let q = Project::new("Démo", "atari-st", "sw-low", default_palette(m), ok, 0).unwrap();
+        assert!(run_export(&q, "atari-stos", &ExportScope::Project).is_ok());
+        // Deux sprites aux couleurs différentes : une seule palette.
+        let mut p = stos_project("atari-ste", "sw-low");
+        let mut other = p.sheets[0].sprites[0].clone();
+        other.name = "autre".into();
+        p.sheets[0].sprites.push(other);
+        assert!(run_export(&p, "atari-stos", &ExportScope::Project).is_ok());
+        let mut pal = p.palettes[0].clone();
+        pal.entries[1] = HwColor(0x0F0);
+        p.palettes.push(pal);
+        p.sheets[0].sprites[1].palette = 1;
+        let err = run_export(&p, "atari-stos", &ExportScope::Project)
             .unwrap_err()
             .to_string();
         assert!(err.contains("autre"), "{err}");

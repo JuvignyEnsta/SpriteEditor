@@ -15,7 +15,7 @@ charger tel quel dans un émulateur ou sur la machine, le recopier au
 clavier, ou y ajouter son propre programme.
 
 \begin{verif}[État au 6 décembre 2026]
-Quatorze machines sont traitées pour l'instant, avec vingt-trois exporteurs
+Quinze machines sont traitées pour l'instant, avec vingt-quatre exporteurs
 \textbf{validés par émulateur} (l'un d'eux restant \enquote{expérimental}
 sur le TO7/70 ; section~\ref{sec:basic-verif}) :
 \begin{itemize}
@@ -101,7 +101,14 @@ sur le TO7/70 ; section~\ref{sec:basic-verif}) :
     machine (famille~D) ; FS-UAE, programme lancé par AMOS lui-même ;
     section~\ref{sec:basic-amos} ; et en \textbf{AMOS Professional}
     (version~2.00, même date) : \id{amiga-amospro}, même programme sous
-    la forme d'AMOS Professional ; section~\ref{sec:basic-amospro}.
+    la forme d'AMOS Professional ; section~\ref{sec:basic-amospro} ;
+  \item l'\textbf{Atari ST et STE} (basse et moyenne résolution), en
+    \textbf{STOS Basic} (versions~2.5 et~2.6 ; 6~décembre 2026) :
+    \id{atari-stos}, programme \emph{tokenisé} avec sa banque de
+    sprites, qui emploie l'instruction \texttt{sprite} de STOS, sans code
+    machine (famille~D) ; Hatari, programme lancé par STOS lui-même ou
+    chargé depuis la disquette \fichier{.ST} produite ;
+    section~\ref{sec:basic-stos}.
 \end{itemize}
 Depuis la \textbf{seconde tranche} (même date), les exporteurs de sprites
 logiciels (CPC, Spectrum, modes bitmap du MSX, QL, Apple~//e)
@@ -1828,6 +1835,342 @@ vérification : copier \fichier{Sprites.AMOS} sous le nom
 démarrage, avant même d'afficher son éditeur (s'il manque de place sur la
 copie, effacez-y le programme d'installation, \fichier{Install.AMOS}, et
 son dossier \fichier{Install\_Data}).
+
+\section{Atari ST et STE : STOS Basic, \id{atari-stos}}
+\label{sec:basic-stos}
+
+\textbf{STOS Basic} (Jawx, édité par Mandarin Software en 1988) est le
+BASIC de jeux de l'Atari~ST \cite{stos-manual}. Il gère lui-même
+jusqu'à \textbf{15~sprites logiciels}, redessinés sous interruption à
+chaque balayage, avec sauvegarde et restauration du fond : l'instruction
+\texttt{sprite n,x,y,image} suffit à afficher une image et à la déplacer.
+Les images sont rangées dans la \textbf{banque~1} (banque de sprites),
+enregistrée avec le programme. L'éditeur produit donc un programme de la
+\textbf{famille~D} (instructions natives,
+section~\ref{sec:basic-familles}), \textbf{sans code machine} : la banque
+contient toutes les frames, et le programme se contente de choisir la
+résolution, de régler les couleurs et d'afficher les images.
+
+Comme pour AMOS (section~\ref{sec:basic-amos}), le livrable principal est
+un programme \textbf{tokenisé} (fichier \fichier{.BAS}) : l'éditeur
+l'écrit lui-même, banque comprise, d'après la table des mots-clés relue
+dans l'interpréteur de STOS (section~\ref{sec:basic-stos-verif}). Le
+listing est fourni à côté, en texte, tel que STOS l'affiche ; STOS sait
+aussi le relire (\texttt{load "\ldots.ASC"}).
+
+Deux versions de STOS ont servi, toutes deux fournies par l'utilisateur :
+\textbf{STOS Basic~2.6} (paquet \enquote{STOS and Compiler}, chargeur
+\fichier{BASIC208.TOS}, prévu pour toutes les TOS, STE compris) et
+\textbf{STOS Basic~2.5} (version française de Mandarin, disquette
+\enquote{langage}). Le même programme convient aux deux.
+
+L'exporteur est proposé, depuis la fenêtre d'export comme depuis
+\id{sprite-cli}, pour les deux modes logiciels des profils \id{atari-st}
+et \id{atari-ste} :
+\begin{center}
+\small
+\begin{tabularx}{\linewidth}{@{}l l X@{}}
+  \toprule
+  Machine & Mode & Programme \\
+  \midrule
+  \id{atari-st} & \id{sw-low} (320×200, 16~couleurs)
+    & \texttt{mode 0}, \texttt{palette} (niveaux 0 à~7) \\
+  \id{atari-st} & \id{sw-med} (640×200, 4~couleurs)
+    & \texttt{mode 1}, \texttt{palette} \\
+  \id{atari-ste} & \id{sw-low}
+    & \texttt{mode 0}, \texttt{colour} (16~niveaux par composante) \\
+  \id{atari-ste} & \id{sw-med}
+    & \texttt{mode 1}, \texttt{colour} \\
+  \bottomrule
+\end{tabularx}
+\end{center}
+La haute résolution (monochrome) n'est pas proposée : l'éditeur n'a pas
+de mode correspondant. C'est un export natif : un projet non conforme
+est refusé.
+
+\begin{verif}[Vérifié dans STOS sous Hatari]
+L'exporteur est \textbf{validé par émulateur} sur ST et sur STE, en basse
+et en moyenne résolution (6~décembre 2026, Hatari~2.4.1 ; ST avec la
+TOS~1.02, STE avec la TOS~2.06) : le programme exporté, \textbf{exemple
+compris}, est lancé par STOS lui-même, et l'écran entier est identique,
+point pour point, à l'écran attendu, couleurs à 16~niveaux du STE
+comprises (section~\ref{sec:basic-stos-verif}). La disquette
+\fichier{.ST} produite a été lue par STOS dans le second lecteur, et le
+listing \fichier{.ASC} et la banque \fichier{.MBK} chargés par STOS
+donnent le même écran. Le matériel réel n'a pas été essayé.
+\end{verif}
+
+\subsection{Pas à pas}
+\label{sec:basic-stos-pas}
+
+L'exemple est le personnage de 32×32~points de
+\fichier{examples/spectrum-perso.rsprite}, converti pour l'Atari~ST en
+basse résolution (\id{sw-low}). Toutes les sorties sont réelles.
+
+\paragraph{1. Convertir le projet.}
+\begin{lstlisting}
+$ sprite-cli convert --machine atari-st --mode sw-low examples/spectrum-perso.rsprite perso.rsprite
+perte : 236 pixel(s) ont changé de couleur (couleur cible la plus proche)
+projet converti : perso.rsprite
+$ sprite-cli info perso.rsprite
+projet  : perso
+cible   : atari-st/sw-low
+palettes: 1
+  [0:0] perso 32×32 palette 0 — 1 animation(s), 1 frame(s)
+      « défaut » : 1 frame(s), 8 fps, boucle
+\end{lstlisting}
+
+\paragraph{2. Choisir l'exporteur.} \id{atari-stos} figure dans la liste
+des exporteurs compatibles :
+\begin{lstlisting}
+$ sprite-cli exporters perso.rsprite
+png-atlas      Planche PNG + métadonnées TXT/JSON                           générique
+atari-planar   Atari ST/STE : bitplans entrelacés + masque, palette         validé par émulateur
+atari-asm      Atari ST/STE : routine 68000 d'affichage masqué (vasm) + exemple .prg validé par émulateur
+atari-stos     Atari ST/STE : programme STOS Basic (sprites, banque de sprites intégrée) validé par émulateur
+code-c         Code C/C++ : données natives + fonction d'accès (en-tête .h) validé par tests (vecteurs)
+code-rust      Code Rust : données natives + fonction d'accès (module .rs)  validé par tests (vecteurs)
+code-python    Code Python : données natives + fonction d'accès (module .py) validé par tests (vecteurs)
+\end{lstlisting}
+
+\paragraph{3. Exporter.} Dans la fenêtre d'export, choisissez
+\ui{Atari ST/STE : programme STOS Basic (sprites, banque de sprites
+intégrée)}, ou :
+\begin{lstlisting}
+$ sprite-cli export perso.rsprite --format atari-stos --out b
+b/perso.BAS (1442 octets)
+b/perso.MBK (786 octets)
+b/perso.ASC (537 octets)
+b/perso.ST (737280 octets)
+b/perso.manifest.txt (2107 octets)
+\end{lstlisting}
+\begin{description}
+  \item[\fichier{perso.BAS}] le programme tokenisé, avec sa banque de
+    sprites (banque~1) ;
+  \item[\fichier{perso.MBK}] la même banque seule, pour l'ajouter à un
+    autre programme (\texttt{load "\ldots.MBK"} la place en banque~1) ;
+  \item[\fichier{perso.ASC}] le listing, en texte ASCII (fins de ligne
+    CR~LF, comme les listings que STOS enregistre) ;
+  \item[\fichier{perso.ST}] une disquette Atari de 720~Ko (FAT12,
+    double face, non amorçable), qui contient les trois fichiers
+    précédents sous les noms \fichier{SPRITES.BAS}, \fichier{SPRITES.MBK}
+    et \fichier{SPRITES.ASC} ; elle ne contient pas STOS ;
+  \item[\fichier{perso.manifest.txt}] le manifeste
+    (section~\ref{sec:basic-stos-manifeste}).
+\end{description}
+
+\paragraph{4. Lancer.} Démarrez STOS (votre disquette STOS, ou un
+émulateur), insérez la disquette \fichier{perso.ST} dans le second
+lecteur et tapez :
+\begin{lstlisting}
+load "B:\SPRITES.BAS"
+run
+\end{lstlisting}
+Le personnage apparaît au centre de l'écran (il n'a qu'une frame ; avec
+plusieurs frames, l'exemple les enchaîne). \kbd{Ctrl}+\kbd{C} rend la
+main à l'éditeur de STOS. Le programme du personnage n'a pas été lancé
+lui-même ; des programmes de même forme l'ont été, chargés de cette façon
+depuis la disquette de l'export (section~\ref{sec:basic-stos-verif}).
+Autre possibilité : copier \fichier{SPRITES.BAS} sous le nom
+\fichier{AUTOEXEC.BAS} à la racine d'une \emph{copie} de votre disquette
+STOS ; STOS le charge et le lance alors dès son démarrage. C'est ce que
+fait \id{sprite-verify}.
+
+\subsection{Le programme produit}
+\label{sec:basic-stos-programme}
+
+Voici \fichier{perso.ASC}, c'est-à-dire le programme tel que STOS
+l'affiche (\texttt{list}) :
+\begin{lstlisting}
+10 rem perso - Atari ST sw-low : programme STOS Basic genere par l'editeur de sprites
+20 rem Banque 1 (sprites) integree : 1 image(s) en basse resolution
+30 rem Sprite 'perso' : images 1 a 1
+40 mode 0 : key off : curs off : click off : flash off : hide on : cls
+50 rem Couleurs du sprite (palette, niveaux de 0 a 7)
+60 palette $0,$7,$660,$0,$0,$0,$0,$0,$0,$0,$0,$0,$0,$0,$0,$0
+70 rem Exemple : images 1 a 1 du sprite 'perso' enchainees
+80 X=144 : Y=84 : D=6
+90 for I=1 to 1
+100 sprite 1,X,Y,I : wait D
+110 next I
+120 goto 90
+\end{lstlisting}
+\begin{description}
+  \item[Lignes 10 à 30] des commentaires : titre, contenu de la banque,
+    et pour chaque sprite du projet, les numéros de ses images dans la
+    banque (toutes les frames de tous les sprites, numérotées à partir
+    de~1). Ils sont traduits dans la langue de l'éditeur ; les
+    instructions et la banque, elles, ne changent pas.
+  \item[Ligne 40] la résolution (\texttt{mode 0} : basse ;
+    \texttt{mode 1} : moyenne), puis ni menu des touches de fonction
+    (\texttt{key off}), ni curseur, ni clic du clavier, ni clignotement
+    de la couleur~2 (\texttt{flash off} : STOS la fait clignoter par
+    défaut), ni pointeur de la souris (\texttt{hide on}) ; écran effacé
+    à la couleur~0.
+  \item[Lignes 50 et 60] les couleurs du premier sprite, \emph{après}
+    \texttt{mode}. Sur ST, \texttt{palette} reçoit les 16 (ou~4)
+    registres, chaque composante de 0 à~7. Sur STE, le programme emploie
+    \texttt{colour index,\$xyz} pour chaque registre, quatre par ligne :
+    \texttt{palette} ne garde que 3~bits par composante, alors que
+    \texttt{colour} transmet le mot du registre du STE tel quel, et les
+    16~niveaux par composante s'affichent (vérifié). Le mot du STE range
+    le bit de poids faible du niveau en tête de chaque chiffre
+    (chapitre~\ref{chap:tuto-atari}) : le niveau~15 s'écrit \texttt{F}, le
+    niveau~1 s'écrit \texttt{8}. Version STE du même personnage en
+    moyenne résolution (sortie réelle) :
+\begin{lstlisting}
+40 mode 1 : key off : curs off : click off : flash off : hide on : cls
+50 rem Couleurs du sprite (colour, registres du STE, 16 niveaux)
+60 colour 0,$0 : colour 1,$F : colour 2,$EE0 : colour 3,$0
+\end{lstlisting}
+  \item[Lignes 70 à 120] l'exemple
+    (section~\ref{sec:basic-stos-exemple}).
+\end{description}
+Les nombres hexadécimaux sont écrits sans zéros de tête, comme STOS les
+liste (\texttt{\$0}, \texttt{\$7}). Le programme ne contient aucune
+donnée : les images sont dans la banque, qui suit le programme dans le
+fichier \fichier{.BAS} (le développeur en trouvera le format dans son
+manuel).
+
+\subsection{Le programme d'exemple}
+\label{sec:basic-stos-exemple}
+
+\texttt{X} et \texttt{Y} placent le coin supérieur gauche de l'image au
+centre de l'écran ($(320 - 32) / 2 = 144$, $(200 - 32) / 2 = 84$) ;
+\texttt{D} est la pause entre deux frames, en 50\textsuperscript{e} de
+seconde ($50 / 8 \approx 6$ pour 8~images par seconde).
+\texttt{sprite 1,X,Y,I} affiche l'image~\texttt{I} de la banque sur le
+sprite~1 de STOS, en coordonnées de l'écran (le point chaud des images
+est en haut à gauche) ; STOS redessine le sprite sous interruption et
+restaure le fond quand il change d'image ou de place. La boucle
+\texttt{for} \ldots{} \texttt{next}, relancée par \texttt{goto},
+enchaîne sans fin les images du premier sprite. L'option
+\lstinline{--opt exemple=non} retire l'exemple : le programme s'arrête
+après le réglage des couleurs, et un commentaire rappelle la forme de
+l'appel : \texttt{rem Affichage : sprite n,x,y,image (n de 1 a 15 ; x,
+y : pixels de l'ecran)}.
+
+\subsection{Ajouter son propre programme}
+
+Exportez avec \lstinline{--opt exemple=non}, chargez le programme dans
+STOS et ajoutez vos lignes ; par exemple, pour faire descendre le
+personnage :
+\begin{lstlisting}
+200 for Y=0 to 168 step 2
+210 sprite 1,144,Y,1 : wait vbl
+220 next Y
+\end{lstlisting}
+Ces lignes illustrent l'usage et n'ont pas été exécutées. STOS a de
+nombreuses autres instructions de sprites (\texttt{move x}, \texttt{anim},
+\texttt{collide}\ldots) ; voir son manuel \cite{stos-manual}. Les
+numéros d'image sont rappelés dans les commentaires du début et dans le
+manifeste.
+
+\subsection{Couleurs, transparence et limites}
+\label{sec:basic-stos-limites}
+
+\begin{itemize}
+  \item \textbf{Une seule palette.} Le programme règle les couleurs du
+    premier sprite : les sprites exportés ensemble doivent avoir les
+    mêmes couleurs, sinon l'export est refusé en nommant les deux
+    sprites.
+  \item \textbf{Transparence.} Chaque image de la banque a son
+    \textbf{masque} : un point transparent laisse voir le fond, et
+    l'index~0 peut servir de couleur \emph{opaque} (STOS dessine
+    \enquote{écran ET masque, OU image}).
+  \item \textbf{Largeur.} Les modes de l'Atari exigent déjà une largeur
+    multiple de~16.
+  \item \textbf{Taille des sprites.} STOS compose chaque sprite dans un
+    \textbf{tampon de dessin de 2\,500~mots} (valeur de STOS~2.5
+    et~2.6) : le sprite y occupe $(\text{largeur}/16 + 1)$~mots par
+    plan et par ligne (un mot de plus quand l'abscisse n'est pas
+    multiple de~16), soit, en basse résolution (4~plans),
+    $(\text{largeur}/16 + 1) \times \text{hauteur} \times 4 \leq 2\,500$,
+    et en moyenne résolution (2~plans), $\ldots \times 2 \leq 2\,500$.
+    Un sprite plus grand déborde sur la mémoire voisine : dans
+    l'émulateur, un sprite de 192×128 s'affiche encore, un de 256×150
+    ou de 320×200 n'apparaît plus du tout. L'export refuse donc tout
+    sprite qui ne tient pas dans le tampon, en indiquant la hauteur
+    maximale pour sa largeur (sortie réelle, sprite de 48×157 en basse
+    résolution) :
+\begin{lstlisting}
+erreur : export non pris en charge : sprite « sprite1 » de 48×157 : 2512 mots dans le tampon de dessin des sprites de STOS, qui en a 2500 ((largeur / 16 + 1) × hauteur × 4 plans) ; à cette largeur, 156 lignes au plus
+\end{lstlisting}
+    Hauteurs maximales :
+    \begin{center}
+    \small
+    \begin{tabular}{@{}lrrrrrrrrrrrr@{}}
+      \toprule
+      Largeur & 16 & 32 & 48 & 64 & 80 & 96 & 128 & 160 & 192 & 256 & 320 & 640 \\
+      \midrule
+      Basse & 200 & 200 & 156 & 125 & 104 & 89 & 69 & 56 & 48 & 36 & 29 & -- \\
+      Moyenne & 200 & 200 & 200 & 200 & 200 & 178 & 138 & 113 & 96 & 73 & 59 & 30 \\
+      \bottomrule
+    \end{tabular}
+    \end{center}
+    Le manuel de STOS annonce des sprites de 16×2 à 64×64~points pour
+    son éditeur de sprites ; la limite de l'export, celle du tampon, est
+    vérifiée dans l'émulateur à sa borne (48×156 en basse résolution,
+    112×156 en moyenne résolution, 2\,496~mots).
+  \item \textbf{Nombre de sprites.} STOS affiche au plus 15~sprites à la
+    fois (numéros 1 à~15) ; la banque, elle, peut contenir autant
+    d'images que la mémoire le permet.
+\end{itemize}
+
+\subsection{Options de \id{atari-stos}}
+\label{sec:basic-stos-options}
+
+\begin{center}
+\small
+\begin{tabularx}{\linewidth}{@{}l l X@{}}
+  \toprule
+  Option & Défaut & Effet \\
+  \midrule
+  \id{exemple} & \texttt{oui} & ajouter le programme d'exemple
+    (\texttt{oui}/\texttt{non}) \\
+  \id{frames} & \texttt{toutes} & frames exportées de chaque sprite,
+    \enquote{\texttt{a-b}} (numéros à partir de~0) \\
+  \bottomrule
+\end{tabularx}
+\end{center}
+Les numéros de ligne vont de 10 en~10 ; il n'y a ni adresse, ni forme de
+\texttt{DATA}.
+
+\subsection{Le manifeste}
+\label{sec:basic-stos-manifeste}
+
+La partie \enquote{Contenu} du manifeste du personnage (sortie réelle) :
+\begin{lstlisting}
+perso.BAS : programme STOS Basic tokenisé (12 lignes), banque 1 intégrée (sprites, 1 image(s) en basse résolution) ; nommé SPRITES.BAS sur la disquette .ST : load "SPRITES.BAS" puis run.
+perso.MBK : la même banque de sprites seule (768 octets ; load "SPRITES.MBK" la place en banque 1) ; perso.ASC : listing du programme, fins de ligne CR LF (load "SPRITES.ASC" le retokenise).
+couleurs : palette (niveaux de 0 à 7 par composante)
+sprite « perso » : 32×32 pixels, 1 frame(s) = images 1 à 1 de la banque
+perso.ST : disquette de données (FAT12, 720 Ko, non amorçable) avec SPRITES.BAS, SPRITES.MBK et SPRITES.ASC ; copié sous le nom AUTOEXEC.BAS à côté de STOS, le programme se lance au démarrage.
+exemple à partir de la ligne 90 (for … next, goto) : frames du premier sprite enchaînées au centre de l'écran ; Ctrl+C rend la main à l'éditeur.
+\end{lstlisting}
+Le manifeste donne aussi, comme pour les autres exports, la machine, le
+mode, le statut de vérification et la description du format.
+
+\subsection{Dépannage}
+\label{sec:basic-stos-depannage}
+
+\begin{description}
+  \item[\enquote{File not found} au \texttt{load}] Le fichier est sur la
+    disquette de l'export, dans le lecteur~B : précisez-le
+    (\texttt{load "B:\textbackslash SPRITES.BAS"}).
+  \item[Le sprite n'apparaît pas] Le programme a-t-il été modifié ? La
+    banque~1 doit être présente (un \texttt{erase 1} ou un
+    \texttt{load} d'un autre programme la retire) ; le numéro d'image
+    doit exister dans la résolution courante.
+  \item[Les couleurs du STE paraissent tronquées] Le programme a été
+    exporté pour l'ST (\texttt{palette}), ou lancé sur un ST : seuls
+    les niveaux pairs existent alors. Exportez depuis un projet
+    \id{atari-ste}.
+  \item[\enquote{\ldots{} mots dans le tampon de dessin des sprites de
+    STOS}] Le sprite est trop grand pour STOS
+    (section~\ref{sec:basic-stos-limites}) : réduisez sa hauteur ou sa
+    largeur, ou découpez-le en plusieurs sprites.
+\end{description}
 
 \section{ZX Spectrum : \id{zx-basic} et \id{zx-boriel}}
 \label{sec:basic-zx}
@@ -9679,6 +10022,49 @@ section~\ref{sec:basic-amospro}) ; le chargement par le menu
 \end{verif}
 
 \begin{verif}
+\label{sec:basic-stos-verif}
+\id{atari-stos} est \textbf{validé par émulateur} sur ST et sur STE, en
+basse et en moyenne résolution (6~décembre 2026, Hatari~2.4.1 ; ST avec
+la TOS~1.02, STE avec la TOS~2.06 ; STOS Basic~2.6 du paquet
+\enquote{STOS and Compiler} et STOS Basic~2.5 de Mandarin, fournis par
+l'utilisateur, lus dans leurs archives et jamais copiés). La commande
+\lstinline{cargo run -p sprite-verify -- stos} procède en deux étapes :
+\begin{enumerate}
+  \item \textbf{sans émulateur}, elle relit la table des mots-clés dans
+    les interpréteurs \fichier{BASIC206.BIN} et \fichier{BASIC205.BIN}
+    (362~mots-clés, aucune différence avec celle de l'éditeur, ni entre
+    les deux versions), puis liste, retokenise et compare ligne à ligne
+    les 28~programmes du paquet et des disquettes : sur 7\,138~lignes,
+    7\,133 identiques, 5 qui contiennent un nombre à virgule (que
+    l'export n'écrit jamais), aucune autre différence ; les 7~banques de
+    sprites trouvées sont relues et réécrites à l'identique ;
+  \item \textbf{dans STOS}, pour dix projets de test, elle exporte le
+    programme \emph{avec} son exemple, lui ajoute avant la boucle une
+    ligne qui place deux repères, et le fait lancer par STOS au
+    démarrage (nom \fichier{AUTOEXEC.BAS}, sur une disquette temporaire
+    effacée ensuite) ; l'écran capturé est comparé point par point à
+    l'écran attendu, calculé depuis le projet : \textbf{0~point
+    différent dans les dix cas}, à savoir un sprite en basse et en
+    moyenne résolution sur ST et sur STE (niveaux impairs du STE
+    compris), une animation de deux frames (les deux vues tour à tour),
+    le même programme sous STOS~2.5, les deux plus grands sprites admis
+    par le tampon de dessin (48×156 en basse résolution, 112×156 en
+    moyenne résolution), et deux cas où la disquette \fichier{.ST}
+    exportée est placée telle quelle dans le lecteur~B et les commandes
+    tapées au clavier dans STOS : \texttt{load} du listing
+    \fichier{SPRITES.ASC} puis de la banque \fichier{SPRITES.MBK}, et
+    \texttt{load} du programme \fichier{SPRITES.BAS}, suivis de
+    \texttt{run}.
+\end{enumerate}
+Des sprites plus grands que le tampon ont été essayés à part :
+192×128 s'affiche encore, 256×150 et 320×200 (et 640×200 en moyenne
+résolution) n'apparaissent pas ; d'où le refus de l'export
+(section~\ref{sec:basic-stos-limites}). Rien n'a été essayé sur un
+Atari réel, ni sur un STE avec une TOS~1.06 ou~1.62, ni avec STOS~2.5
+sur STE.
+\end{verif}
+
+\begin{verif}
 \id{zx-basic} et \id{zx-boriel} sont \textbf{validés par émulateur}
 (28 novembre 2026, ZXSEC 20241224 \cite{zxsec}, ROM 48K de Sinclair). Les
 commandes \lstinline{cargo run -p sprite-verify -- zx-basic} et
@@ -10102,6 +10488,12 @@ RP6502-FPGA) et sa limite de temps par ligne.
     Coupé,
     famille~C hors Spectrum, famille~D hors MSX, C64 et Picocomputer 6502, et autres
     machines : prévus.
+  \item \textbf{STOS Basic} (\id{atari-stos}, Atari ST et STE) : basse et
+    moyenne résolution seulement (la haute résolution n'est pas un mode
+    de l'éditeur) ; une seule palette pour tous les sprites exportés ;
+    sprites limités par le tampon de dessin de STOS (2\,500~mots,
+    section~\ref{sec:basic-stos-limites}) ; STE vérifié avec la TOS~2.06
+    seulement.
   \item \textbf{Pas de découpage} aux bords de l'écran : un sprite qui
     dépasserait n'est pas dessiné du tout (sauf les sprites matériels du
     Picocomputer 6502, que le VGA découpe lui-même).

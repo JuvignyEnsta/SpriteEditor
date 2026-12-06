@@ -16358,6 +16358,264 @@ tests \code{sprite\_buffer\_height} (générateur, deux versions) et
 126~lignes, 129 à 127, 258 à 256, ordonnée de l'exemple, ligne du
 manifeste, projet de 257~lignes refusé).
 
+\subsection{Atari ST et STE : STOS Basic (famille~D)}
+\label{sec:basic-stos-dev}
+% Sources : ADR-067, [atari-stos] de verification.md, sorties réelles de
+% sprite-cli et rapports de sprite-verify stos et stos-tokens du
+% 6 décembre 2026.
+
+L'export \code{atari-stos} (6~décembre 2026, ADR-067, F51, section
+\code{[atari-stos]} de \fichier{verification.md}) produit un programme
+\textbf{STOS Basic} \cite{stos-manual} pour l'Atari~ST et l'Atari~STE,
+en basse et moyenne résolution. STOS gère quinze sprites logiciels sous
+interruption et range leurs images dans la banque~1 : comme AMOS
+(section~\ref{sec:basic-amos-archi}), c'est un export de la
+\textbf{famille~D}, sans code machine, dont le livrable est un programme
+\textbf{tokenisé}. Les règles viennent des sources de STOS~2.06 publiées
+par Clickteam \cite{stos-source} (lues hors du dépôt, jamais copiées) et
+ont toutes été contrôlées sur les fichiers de l'utilisateur :
+l'archive \fichier{stoscompiler.zip} (STOS Basic~2.6, chargeur
+\fichier{BASIC208.TOS}) et les quatre disquettes \fichier{.STX} de la
+version française de Mandarin (STOS Basic~2.5), lues par \code{unzip -p}
+(\code{STOS\_DIR}, sinon \fichier{\textasciitilde/Emulations/Atari}).
+Modules :
+\begin{description}
+  \item[\code{basic::stos::tokens}] la table des 362~mots-clés du noyau
+    (\code{KEYWORDS}) et la table réduite \code{minitok} (25~entrées,
+    \code{MINI\_KEYWORDS}), relues dans \fichier{BASIC206.BIN} à l'octet
+    \hex{\$2B91} (et \hex{\$2B3C}), identiques dans \fichier{BASIC205.BIN} ;
+    format : nom en minuscules terminé par l'octet du jeton (bit~7 à~1),
+    second octet après \hex{\$A0} (instructions étendues) et \hex{\$B8}
+    (fonctions étendues), doublons conservés ;
+  \item[\code{basic::stos::tokenize}] le tokeniseur
+    (\code{tokenize\_line}, \code{tokenize\_program}), portage de la
+    routine \code{tokenise} de \fichier{BASIC.S}, le lecteur de listing
+    (\code{list\_line}, routine \code{detok}), le fichier programme
+    (\code{program\_file}, \code{parse\_program}), les tables des
+    extensions (\code{extension\_table}) et \code{mask\_runtime} ;
+  \item[\code{basic::stos::bank}] la banque de sprites
+    (\code{SpriteImage}, \code{sprite\_bank}, \code{sprite\_bank\_all},
+    \code{parse\_sprite\_bank}) et le fichier \fichier{.MBK}
+    (\code{mbk\_file}, \code{parse\_mbk}) ;
+  \item[\code{basic::stos}] le générateur (\code{Colours}, \code{Object},
+    \code{Example}, \code{Params}, \code{program}, \code{ascii\_listing})
+    et la limite du tampon de dessin (\code{SPRITE\_BUFFER\_WORDS},
+    \code{buffer\_words}, \code{fits\_buffer}, \code{max\_height}) ;
+  \item[\code{native::fat12}] l'image de disquette 720~Ko FAT12
+    (\code{build\_720k}, \code{read\_files}, \code{short\_name}),
+    \textbf{extraite} de \code{native::msx\_dsk} et partagée par les deux
+    machines (dossiers d'un niveau en plus, pour les disquettes de
+    \crate{sprite-verify}) ; les disquettes MSX restent identiques à
+    l'octet près (comparateur de non-régression, ci-dessous).
+\end{description}
+
+\paragraph{Fichier \fichier{.BAS}.} Gros-boutiste : \code{Lionpoulos}
+(10~octets), mot long \textbf{LPRG} (longueur du source plus celle des
+banques), 16~mots longs (longueur du source, mot nul final compris ; puis
+pour les banques 1 à~15 un octet de type et 24~bits de longueur : type
+\hex{\$81} = données enregistrées avec le programme, \hex{\$82} écran,
+\hex{\$83} programme, \hex{\$84} jeu de caractères), le source (lignes,
+mot nul), puis les banques présentes dans l'ordre de leur numéro.
+Une ligne : longueur en octets (paire, en-tête compris), numéro, jetons,
+octet nul. Variables \hex{\$FA} (alignement pair, mot long dont l'octet
+de poids fort est la longueur du nom, $+$\hex{\$80} pour \code{\$},
+$+$\hex{\$40} pour \code{\#}, $+$\hex{\$20} pour un tableau ; les trois
+autres octets, remplis à l'exécution, sont nuls ; nom en majuscules),
+entiers \hex{\$FE}, hexadécimaux \hex{\$FD}, binaires \hex{\$FB} (valeur
+sur 32~bits, alignée), chaînes \hex{\$FC}, \code{rem} \hex{\$8A} ;
+branchements \hex{\$98}--\hex{\$9F} suivis d'un mot long nul. Début du
+fichier \fichier{perso.BAS} du manuel utilisateur et deux de ses lignes
+(validés : programmes de même forme chargés et lancés par STOS) :
+\begin{lstlisting}[language={}]
+4C696F6E706F756C6F73 00000554       "Lionpoulos", LPRG = 1364
+00000254 81000300 00000000 ...      source 596 octets ; banque 1 : $81, 768 octets
+0030 0050 FA 00 01000000 58 F1 FE 00 00000090 3A ...
+                                    80 X=144 : ...  (après FA et FE : un octet nul d'alignement)
+0012 0078 98 00 00000000 FE 00 0000005A 00 00
+                                    120 goto 90
+\end{lstlisting}
+
+\paragraph{Particularités de la saisie.} Le tokeniseur reproduit celles
+de STOS pour que le programme exporté soit celui qu'on obtiendrait en
+tapant son listing : un mot-clé est reconnu où qu'il soit, espaces
+ignorés, première entrée qui correspond (\code{TOTAL} = \code{to} puis
+\code{TAL}) ; dans un nom de variable, seule la table \code{minitok} est
+explorée (\code{COLOR} = \code{COL} puis \code{or}) ; un nombre saute les
+espaces (\code{10 20} = \code{1020}). Les flottants ne sont pas produits
+(\code{TokenizeError::Float}). Le générateur n'écrit que des noms d'une
+lettre (\code{X}, \code{Y}, \code{D}, \code{I}) et vérifie que chaque
+ligne se relit à l'identique (\code{list\_line}) ; STOS liste les
+nombres hexadécimaux sans zéros de tête (\code{\$0}).
+
+\paragraph{Banque de sprites.} Signature \hex{\$19861987}, trois mots
+longs (position des blocs de paramètres des résolutions basse, moyenne
+et haute, comptée depuis l'octet~4), trois mots (nombre d'images) ; pour
+chaque résolution, un bloc de 8~octets par image (position des données
+depuis le début du bloc, largeur en groupes de 16~pixels, hauteur, point
+chaud $x$, $y$), puis les données ; l'éditeur de sprites de STOS écrit
+\code{PALT} et 16~mots de palette après les blocs de la basse
+résolution, ce que l'export imite. Image : masque sur un plan (bit à~1 =
+transparent), puis plans entrelacés comme l'écran (4, 2 ou~1~mot par
+groupe de 16~pixels) ; STOS dessine \enquote{écran ET masque, OU
+données}. Longueur arrondie au multiple de 256. Fichier \fichier{.MBK} :
+\code{Lionpoubnk}, numéro de banque, type et longueur, contenu. Début de
+\fichier{perso.MBK} :
+\begin{lstlisting}[language={}]
+4C696F6E706F7562 6E6B 00000001 81000300   "Lionpoubnk", banque 1, $81, 768 octets
+19861987 00000012 000002BE 000002BE        signature ; blocs basse, moyenne, haute (depuis l'octet 4)
+0001 0000 0000                             1 image en basse résolution
+0000002C 02 20 00 00                       données à +44 ; 2 groupes, 32 lignes, point chaud (0, 0)
+50414C54 0000 0007 0660 0000 ...           PALT et palette
+FFFF FFFF ...                              masque, ligne 0 (transparente)
+\end{lstlisting}
+
+\paragraph{Programme engendré.} Commentaires, \code{mode 0|1 : key off :
+curs off : click off : flash off : hide on : cls}, couleurs, exemple
+(texte complet et exemple commenté : manuel utilisateur, section
+\enquote{Atari ST et STE : STOS Basic}). Les couleurs suivent
+\code{mode}. Sur ST, \code{palette} (la routine du même nom
+masque chaque valeur par \hex{\$777}) ; sur STE, \code{colour
+index,\$xyz} (4 par ligne), dont la valeur va telle quelle à XBIOS
+\code{Setcolor} : les mots du registre du STE (bit de poids faible du
+niveau en tête de chaque quartet) s'affichent avec leurs 16~niveaux,
+vérifié sous Hatari avec des niveaux impairs.
+
+\paragraph{API.} Le générateur se pilote sans GUI ; extrait du doc-test
+de \code{program} (compilé et exécuté par \code{cargo test}) :
+\begin{lstlisting}[language=Rust]
+use sprite_formats::basic::stos::bank::Resolution;
+use sprite_formats::basic::stos::{Colours, Example, Object, Params, program};
+let g = program(&Params {
+    title: "demo",
+    resolution: Resolution::Low,
+    colours: Colours::Palette,
+    palette: &[0, 0x700, 0x070, 0x007, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x777],
+    images: 2,
+    objects: &[Object { name: "spr".into(), first: 1, count: 2 }],
+    example: Some(Example { x: 152, y: 92, wait: 10 }),
+})
+.unwrap();
+assert!(g.text.contains("\n100 sprite 1,X,Y,I : wait D\n"));
+\end{lstlisting}
+\code{g.lines} contient les lignes tokenisées, que
+\code{tokenize::program\_file} assemble avec la banque
+(\code{bank::sprite\_bank}) ; l'exporteur (\code{export::AtariStos})
+ajoute la validation, le \fichier{.MBK}, le listing et la disquette.
+
+\paragraph{Limite de taille.} STOS compose chaque sprite dans un tampon
+de \code{sizebuf} = 2\,500~mots (\fichier{SPRITES.S} ; même valeur après
+la marque \code{SpBuff} de \fichier{SPRIT101.BIN} en 2.5 et~2.6) : décor
+recopié (\code{getdecor}), sprite dessiné (\code{putsprite}), puis zone
+recopiée à l'écran (\code{balance}), sur $(\ell/16 + 1)$~mots par plan et
+par ligne quand l'abscisse n'est pas multiple de~16. Si la zone dépasse,
+STOS dessine quand même (\code{absolu}) et \emph{déborde} sur les tampons
+suivants. Sous Hatari, 64×64, 128×128, 128×150, 128×199, 192×128 et
+256×64 s'affichent (en débordant à partir de 128×128), 256×150 et 320×200
+n'apparaissent pas. Règle de l'export, la seule sûre :
+$(\lceil \ell/16 \rceil + 1) \times h \times \text{plans} \leq 2\,500$
+(\code{fits\_buffer}) ; bornes vérifiées : 48×156 en basse résolution et
+112×156 en moyenne résolution (2\,496~mots).
+
+\subsection{Vérification dans STOS sous Hatari}
+\label{sec:basic-stos-verif}
+
+La cible \code{stos-tokens} de \crate{sprite-verify} (\fichier{stos.rs},
+sans émulateur) relit les deux tables dans \fichier{BASIC206.BIN} et
+\fichier{BASIC205.BIN} (octet pour octet, 0~différence), puis, pour les
+28~programmes de l'archive et des disquettes (lues par le lecteur
+\fichier{.STX} de \fichier{stx.rs} et \code{fat12::read\_files}), liste
+chaque ligne, la retokenise avec les extensions du même dossier
+(\fichier{.EXA}, \fichier{.EXC}, \fichier{.EXF}) et la compare à
+l'originale, champs d'exécution masqués : sur 7\,138~lignes, 7\,133
+identiques, 5 avec un flottant (non produit par l'export), 0~autre
+écart ; les 7~banques de sprites (6 dans des programmes, une dans un
+fichier \fichier{.MBK}) sont réencodées à l'identique jusqu'à la fin de
+leurs données, et 27~fichiers sur 28 sont reconstruits à l'identique
+(\fichier{ORBIT.BAS} garde 368~octets sans objet après son source,
+comptés dans sa longueur).
+
+La cible \code{stos} exécute ensuite les cas du
+tableau~\ref{tab:basic-stos-verif} dans le vrai STOS : export du projet
+de test, ligne de repères \code{plot} insérée avant la boucle de
+l'exemple, disquette FAT12 \textbf{temporaire} avec STOS
+(\fichier{AUTO\textbackslash STOS.PRG} = \fichier{BASIC208.TOS}, ou
+\fichier{BASIC205.PRG}, dossier \fichier{STOS}) et le programme sous le
+nom \fichier{AUTOEXEC.BAS}, que STOS lance au démarrage (routine
+\code{cd11} de \fichier{BASIC.S}) ; Hatari piloté par \code{hconsole}
+comme pour \code{atari}, trois captures comparées point par point
+(couleurs : niveau STE $v \to 17v$, ST $v \to 34v$, à $\pm 4$). Deux cas
+\emph{tapent} des commandes dans l'éditeur de STOS (\code{hconsole},
+clavier US de la TOS~1.02 ; la virgule passe par son code de touche, 51,
+la table de \code{hconsole} de Hatari~2.4 étant fausse pour elle) avec la
+disquette \fichier{.ST} exportée, telle quelle, dans le lecteur~B. La
+disquette temporaire, qui contient les fichiers de STOS, est effacée
+après chaque cas. Variables : \code{STOS\_CASES}, \code{STOS\_SIZE}
+(sonde de taille, banque construite sans les limites de l'export),
+\code{STOS\_LISTING}, \code{STOS\_WAIT}, \code{STOS\_SHOTS}.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Cas de la cible \code{stos} et résultat (6~décembre 2026,
+    Hatari~2.4.1 ; ST : TOS~1.02 ; STE : TOS~2.06).}
+  \label{tab:basic-stos-verif}
+  \begin{tabularx}{\linewidth}{@{}p{2.2cm}p{2.9cm}Xr@{}}
+    \toprule
+    Cas & Machine, mode & Contenu & Écarts \\
+    \midrule
+    \code{st-basse} & ST, \code{sw-low} & 48×21, abscisse 136, STOS~2.6 & 0 \\
+    \code{st-moyenne} & ST, \code{sw-med} & 48×21, abscisse 296 & 0 \\
+    \code{st-anim} & ST, \code{sw-low} & 32×16, 2~frames vues tour à tour & 0 \\
+    \code{st-stos25} & ST, \code{sw-low} & 48×21, STOS~2.5 de Mandarin & 0 \\
+    \code{ste-basse} & STE, \code{sw-low} & 48×21, niveaux impairs (\code{colour}) & 0 \\
+    \code{ste-moyenne} & STE, \code{sw-med} & 48×21, niveaux impairs & 0 \\
+    \code{st-tampon} & ST, \code{sw-low} & 48×156, 2\,496~mots du tampon & 0 \\
+    \code{ste-tampon} & STE, \code{sw-med} & 112×156, 2\,496~mots & 0 \\
+    \code{st-asc-mbk} & ST, \code{sw-low} & \code{load "B:\textbackslash SPRITES.ASC"}, \code{load "B:\textbackslash SPRITES.MBK"}, \code{run} & 0 \\
+    \code{st-bas-b} & ST, \code{sw-med} & \code{load "B:\textbackslash SPRITES.BAS"}, \code{run} & 0 \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\noindent Non vérifiés : le matériel réel, le STE avec une TOS~1.06
+ou~1.62 (la disquette \enquote{TOS1.62\_updater} de Mandarin ne contient
+pas de TOS mais une mise à jour de STOS~2.5 pour le STE, non essayée),
+STOS~2.5 sur STE, la haute résolution.
+
+\subsection{Tests de la tranche STOS}
+\label{sec:basic-stos-tests}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Tests ajoutés avec l'export STOS Basic.}
+  \label{tab:basic-stos-tests}
+  \begin{tabularx}{\linewidth}{@{}p{5.6cm}X@{}}
+    \toprule
+    Test (fichier) & Vérifie \\
+    \midrule
+    \code{basic::stos::tokens::}\allowbreak\code{tests::}\allowbreak\code{table\_shape} & taille des tables, jetons à deux octets \\
+    \code{basic::stos::tokenize::}\allowbreak\code{tests::}\allowbreak\code{reference\_lines} & lignes de programmes réels (\fichier{ASCII.ACB}, \fichier{AUTOEXEC.BAS} du paquet), octet pour octet \\
+    \code{\dots::}\allowbreak\code{stos\_quirks} & \code{TOTAL}, \code{COLOR}, \code{10 20}, tableau de chaînes, flottant et numéro refusés \\
+    \code{\dots::}\allowbreak\code{listing\_round\_trip}, \code{program\_file\_layout} & listing $\circ$ tokenisation = identité ; en-tête et banques du fichier \\
+    \code{basic::stos::bank::}\allowbreak\code{tests::}\allowbreak\code{reference\_vector} & banque basse résolution écrite à la main (masque, plans, \code{PALT}), relue \\
+    \code{\dots::}\allowbreak\code{medium\_bank\_and\_mbk} & banque moyenne résolution, \fichier{.MBK}, tailles refusées \\
+    \code{basic::stos::}\allowbreak\code{tests::}\allowbreak\code{low\_resolution\_st}, \code{medium\_resolution\_ste} & texte complet du programme, \code{colour} du STE, refus (valeur STE pour \code{palette}, nombre de registres, aucun sprite) \\
+    \code{native::fat12::}\allowbreak\code{tests::}\allowbreak\code{folders\_and\_read\_back} & dossiers, relecture \\
+    \code{export::tests::}\allowbreak\code{atari\_stos\_exports} & 4~combinaisons : banque du programme = \fichier{.MBK}, images = frames, listing = \code{list\_line}, disquette relue, déterminisme \\
+    \code{export::tests::}\allowbreak\code{atari\_stos\_refusals\_and\_options} & \code{frames}, \code{exemple=non}, sprite trop grand pour le tampon (48×157 refusé, 48×156 admis), deux palettes refusées \\
+    \code{stos::tests::}\allowbreak\code{test\_projects\_and\_typing}, \code{stx::tests::}\allowbreak\code{plain\_track} (\crate{sprite-verify}) & projets des cas conformes et exportés, écrans attendus, frappe de la virgule, tables rangées comme dans l'interpréteur ; lecteur \fichier{.STX} \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\noindent S'y ajoutent cinq doc-tests (\code{buffer\_words}, \code{program},
+\code{sprite\_bank}, \code{tokenize\_line}, \code{build\_720k}).
+\noindent \fichier{tests/i18n\_exports.rs} traite \fichier{.ASC} comme un
+programme BASIC (ASCII, lignes de 255~caractères au plus, pas de français
+dans les commentaires traduits ; STOS relit jusqu'à 499~caractères par
+ligne d'un \fichier{.ASC}, tampon de \code{loadasc}) et
+\fichier{.BAS}/\fichier{.ST} comme des conteneurs ; la banque
+\fichier{.MBK} est identique dans les quatre langues.
+
 \subsection{Suite}
 \label{sec:basic-next}
 

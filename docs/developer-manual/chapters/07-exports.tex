@@ -61,6 +61,11 @@ section~\ref{sec:sprite-verify}) :
     Kickstart~1.3 ; 6~décembre 2026, ADR-065, cible \code{amospro}) :
     programme lancé par AMOS Professional (\fichier{AutoExec.AMOS}), mêmes
     treize cas (section~\ref{sec:basic-amospro-dev}) ;
+  \item \code{atari-stos} : STOS Basic~2.6 et~2.5 sous Hatari~2.4.1 (ST
+    avec TOS~1.02, STE avec TOS~2.06 ; 6~décembre 2026, ADR-067, cible
+    \code{stos}) : programme lancé par STOS (\fichier{AUTOEXEC.BAS}) ou
+    chargé par \code{load} depuis la disquette \fichier{.ST} exportée,
+    exemple compris, dix cas (section~\ref{sec:basic-stos-verif}) ;
   \item \code{msx1-patterns}, \code{msx1-rom}, \code{msx2-sprites},
     \code{msx2-rom} : msxec 20241224 \emph{et} openMSX 19.1 (C-BIOS), y compris
     la combinaison OU et, pour \code{msx1-patterns} et \code{msx1-rom}, les
@@ -442,6 +447,7 @@ compatible (section~\ref{sec:codegen}).
   \code{amiga-sprite} & \code{amiga-ocs/hw-sprite}, \code{hw-sprite-attached}, \code{hw-composite} (paires attachées juxtaposées, ADR-061) & \code{base.spr} (une structure DMA par frame, ou une paire pair + impair en mode attaché ; \code{hw-composite} : une paire par colonne, colonnes de chaque frame à la suite, section~\ref{sec:amiga-attached}) ; \code{EmulatorVerified} (colonnes : cible \code{amiga-composite}) \\
   \code{amiga-amos} & \code{amiga-ocs/hw-sprite}, \code{hw-sprite-attached}, \code{hw-composite}, \code{sw-lores16}, \code{sw-lores32}, \code{sw-hires16}, \code{sw-ehb}, \code{sw-ham6} (6~décembre 2026) & \code{base.AMOS} (programme AMOS Basic tokenisé, non testé, banque de sprites \code{AmSp} intégrée : toutes les frames, palette de 32~mots), \code{base.abk} (banque seule), \code{base\_amos.txt} (listing), \code{base.adf} (disquette OFS \code{Sprites}) ; options \code{exemple}, \code{frames} ; sprites matériels de 256~lignes au plus (\code{Set Sprite Buffer} au-delà de 126, ADR-066) ; \code{EmulatorVerified} (ADR-064, section~\ref{sec:basic-amos-archi}) \\
   \code{amiga-amospro} & mêmes modes (6~décembre 2026) & mêmes fichiers qu'\code{amiga-amos} ; en-tête \code{AMOS Pro101v} et table des jetons d'AMOS Professional~2.00, premier \code{Rem} propre ; même structure \code{AmigaAmos(Version)} ; \code{EmulatorVerified} (ADR-065, section~\ref{sec:basic-amospro-dev}) \\
+  \code{atari-stos} & \code{atari-st/sw-low}, \code{sw-med}, \code{atari-ste/sw-low}, \code{sw-med} (6~décembre 2026) & \code{base.BAS} (programme STOS Basic tokenisé, banque de sprites \hex{\$19861987} intégrée en banque~1, type \hex{\$81}), \code{base.MBK} (banque seule), \code{base.ASC} (listing CR LF), \code{base.ST} (disquette de données FAT12 720~Ko, non amorçable : \fichier{SPRITES.BAS}, \fichier{.MBK}, \fichier{.ASC}) ; refus au-delà du tampon de dessin de STOS (2\,500~mots) ; \code{EmulatorVerified} (ADR-067, section~\ref{sec:basic-stos-dev}) \\
   \code{amiga-aga-}\allowbreak\code{sprite} & \code{amiga-aga/*} (six modes, \code{aga::layout}) & \code{base.spr} (structures de $w$~pixels), \code{base.pal} (deux mots par entrée, premier sprite) ; \code{EmulatorVerified} (jalon~4, section~\ref{sec:aga-format}) \\
   \code{code-c} & tout mode ayant un exporteur natif & un en-tête \code{.h} par fichier binaire de l'exporteur natif de base ; fichiers texte recopiés (section~\ref{sec:codegen}) ; \code{TestedByVectors} \\
   \code{code-rust} & idem & un module \code{.rs} par fichier binaire ; \code{TestedByVectors} \\

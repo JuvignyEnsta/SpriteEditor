@@ -118,9 +118,13 @@ fn kind(name: &str, basic_exporter: bool) -> Kind {
         _ if name.ends_with("_bas") => Kind::Basic,
         // Listing du programme AMOS tokenisé (`amiga-amos`).
         _ if name.ends_with("_amos.txt") => Kind::Basic,
+        // Listing du programme STOS tokenisé (`atari-stos`).
+        "ASC" if basic_exporter => Kind::Basic,
         "asm" | "s" => Kind::Asm,
         "txt" | "json" | "h" | "rs" | "py" | "cfg" => Kind::Text,
-        "tap" | "prg" | "mgt" | "dsk" | "AMOS" | "adf" if basic_exporter => Kind::Container,
+        "tap" | "prg" | "mgt" | "dsk" | "AMOS" | "adf" | "BAS" | "ST" if basic_exporter => {
+            Kind::Container
+        }
         _ => Kind::Binary,
     }
 }

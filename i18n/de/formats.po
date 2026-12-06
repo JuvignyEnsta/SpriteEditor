@@ -4992,3 +4992,147 @@ msgstr "Amiga OCS: AMOS-Professional-Programm (Hardware-Sprites oder Bobs, einge
 
 msgid "Programme AMOS Professional tokenisé (.AMOS, en-tête « AMOS Pro101v », AMOS Professional 2.00) : même programme et même banque de sprites intégrée que l'export amiga-amos (banque 1, AmSp : images en plans successifs, point chaud (0, 0), palette de 32 couleurs $0RGB), avec la même banque seule (.abk), le listing (texte) et une disquette de données .adf (OFS) qui contient les trois fichiers. Modes matériels : Sprite 0,X Hard(x),Y Hard(y),image, images de 2 plans (3 couleurs) ou de 4 plans (15 couleurs, paires attachées choisies par AMOS), 256 lignes au plus (Set Sprite Buffer au-delà de 126) ; modes logiciels : Screen Open à la profondeur du mode (Extra Half-Brite, HAM6), Double Buffer, Bob 1,x,y,image, index 0 transparent sauf dans les images sans pixel transparent (No Mask). Le programme est enregistré non testé : AMOS Professional le teste au lancement ; nommé AutoExec.AMOS à la racine de la disquette AMOSPro_System, il se lance au démarrage."
 msgstr "Tokenisiertes AMOS-Professional-Programm (.AMOS, Kopf „AMOS Pro101v“, AMOS Professional 2.00): dasselbe Programm und dieselbe eingebaute Sprite-Bank wie beim Export amiga-amos (Bank 1, AmSp: Bilder in aufeinanderfolgenden Bitplanes, Hotspot (0, 0), Palette mit 32 Farben $0RGB), dazu dieselbe Bank allein (.abk), das Listing (Text) und eine .adf-Datendiskette (OFS) mit den drei Dateien. Hardware-Modi: Sprite 0,X Hard(x),Y Hard(y),Bild, Bilder mit 2 Bitplanes (3 Farben) oder 4 Bitplanes (15 Farben, von AMOS gewählte verbundene Paare), höchstens 256 Zeilen (Set Sprite Buffer über 126); Software-Modi: Screen Open in der Tiefe des Modus (Extra Half-Brite, HAM6), Double Buffer, Bob 1,x,y,Bild, Index 0 transparent außer in Bildern ohne transparente Pixel (No Mask). Das Programm wird ungetestet gespeichert: AMOS Professional testet es beim Start; als AutoExec.AMOS im Hauptverzeichnis der Diskette AMOSPro_System startet es beim Booten."
+
+msgid "image STOS de {width}×{height} : largeur multiple de 16 jusqu'à 4080, hauteur de 1 à 255"
+msgstr "STOS-Bild mit {width}×{height}: Breite ein Vielfaches von 16 bis 4080, Höhe 1 bis 255"
+
+msgid "image STOS : {} pixels pour {width}×{height}"
+msgstr "STOS-Bild: {} Pixel für {width}×{height}"
+
+msgid "banque de sprites STOS tronquée"
+msgstr "STOS-Sprite-Bank abgeschnitten"
+
+msgid "signature $19861987 absente"
+msgstr "Signatur $19861987 fehlt"
+
+msgid "image {} : pixel ({x}, {y}) transparent avec des données"
+msgstr "Bild {}: transparentes Pixel ({x}, {y}) mit Daten"
+
+msgid "signature « Lionpoubnk » absente"
+msgstr "Signatur „Lionpoubnk“ fehlt"
+
+msgid "banque {n} : numéro hors de 1 à 15"
+msgstr "Bank {n}: Nummer außerhalb von 1 bis 15"
+
+msgid "banque tronquée"
+msgstr "Bank abgeschnitten"
+
+msgid "haute résolution : non prise en charge par l'export STOS"
+msgstr "hohe Auflösung: vom STOS-Export nicht unterstützt"
+
+msgid "{} couleurs pour {registers} registres"
+msgstr "{} Farben für {registers} Register"
+
+msgid "Banque 1 (sprites) integree : {} image(s) en basse resolution"
+msgstr "Bank 1 (Sprites) enthalten: {} Bild(er) in niedriger Aufloesung"
+
+msgid "Banque 1 (sprites) integree : {} image(s) en moyenne resolution"
+msgstr "Bank 1 (Sprites) enthalten: {} Bild(er) in mittlerer Aufloesung"
+
+msgid "couleur {i} = ${c:03X} : palette n'admet que des niveaux de 0 à 7 ($777)"
+msgstr "Farbe {i} = ${c:03X}: palette akzeptiert nur Stufen 0 bis 7 ($777)"
+
+msgid "ligne {} du programme STOS : {} caractères ({} au plus)"
+msgstr "Zeile {} des STOS-Programms: {} Zeichen (höchstens {})"
+
+msgid "programme STOS Basic genere par l'editeur de sprites"
+msgstr "STOS-Basic-Programm, erzeugt vom Sprite-Editor"
+
+msgid "Couleurs du sprite (palette, niveaux de 0 a 7)"
+msgstr "Sprite-Farben (palette, Stufen 0 bis 7)"
+
+msgid "Couleurs du sprite (colour, registres du STE, 16 niveaux)"
+msgstr "Sprite-Farben (colour, STE-Register, 16 Stufen)"
+
+msgid "Affichage : sprite n,x,y,image (n de 1 a 15 ; x, y : pixels de l'ecran)"
+msgstr "Anzeige: sprite n,x,y,image (n von 1 bis 15; x, y: Bildschirmpixel)"
+
+msgid "numéro de ligne absent ou hors de 1 à 65535"
+msgstr "Zeilennummer fehlt oder außerhalb von 1 bis 65535"
+
+msgid "constante flottante (non prise en charge)"
+msgstr "Gleitkommakonstante (nicht unterstützt)"
+
+msgid "variable de fonction utilisateur (fn, non prise en charge)"
+msgstr "Variable einer Benutzerfunktion (fn, nicht unterstützt)"
+
+msgid "ligne tokenisée de plus de 736 octets (Line too long)"
+msgstr "tokenisierte Zeile länger als 736 Bytes (Line too long)"
+
+msgid "ligne tokenisée mal formée"
+msgstr "fehlerhafte tokenisierte Zeile"
+
+msgid "ligne {} du programme STOS : {}"
+msgstr "Zeile {} des STOS-Programms: {}"
+
+msgid "ligne {} du programme STOS : numéro {num} non croissant"
+msgstr "Zeile {} des STOS-Programms: Nummer {num} nicht aufsteigend"
+
+msgid "signature « Lionpoulos » absente"
+msgstr "Signatur „Lionpoulos“ fehlt"
+
+msgid "source tronqué"
+msgstr "Quelltext abgeschnitten"
+
+msgid "ligne mal formée à l'octet {i} du source"
+msgstr "fehlerhafte Zeile bei Byte {i} des Quelltexts"
+
+msgid "banque {n} tronquée"
+msgstr "Bank {n} abgeschnitten"
+
+msgid "table de mots-clés de l'extension absente ou tronquée"
+msgstr "Schlüsselworttabelle der Erweiterung fehlt oder ist abgeschnitten"
+
+msgid "sprites « {} » et « {} » : couleurs différentes ; un programme STOS n'a qu'une palette"
+msgstr "Sprites „{}“ und „{}“: unterschiedliche Farben; ein STOS-Programm hat nur eine Palette"
+
+msgid "couleurs : colour index,$xyz pour chaque registre (mot du registre de couleur du STE, 16 niveaux par composante)"
+msgstr "Farben: colour index,$xyz für jedes Register (Wort des STE-Farbregisters, 16 Stufen pro Komponente)"
+
+msgid "couleurs : palette (niveaux de 0 à 7 par composante)"
+msgstr "Farben: palette (Stufen 0 bis 7 pro Komponente)"
+
+msgid "{}.ST : disquette de données (FAT12, 720 Ko, non amorçable) avec SPRITES.BAS, SPRITES.MBK et SPRITES.ASC ; copié sous le nom AUTOEXEC.BAS à côté de STOS, le programme se lance au démarrage."
+msgstr "{}.ST: Datendiskette (FAT12, 720 KB, nicht bootfähig) mit SPRITES.BAS, SPRITES.MBK und SPRITES.ASC; als AUTOEXEC.BAS neben STOS kopiert, startet das Programm beim Booten."
+
+msgid "exemple à partir de la ligne {l} (for … next, goto) : frames du premier sprite enchaînées au centre de l'écran ; Ctrl+C rend la main à l'éditeur."
+msgstr "Beispiel ab Zeile {l} (for … next, goto): Frames des ersten Sprites nacheinander in der Bildschirmmitte; Strg+C kehrt zum Editor zurück."
+
+msgid "Atari ST/STE : programme STOS Basic (sprites, banque de sprites intégrée)"
+msgstr "Atari ST/STE: STOS-Basic-Programm (Sprites, eingebettete Sprite-Bank)"
+
+msgid "moyenne résolution"
+msgstr "mittlere Auflösung"
+
+msgid "nom de fichier « {p} » (8.3 en majuscules attendu, un seul niveau de dossier)"
+msgstr "Dateiname „{p}“ (8.3 in Großbuchstaben erwartet, nur eine Ordnerebene)"
+
+msgid "image FAT12 trop courte"
+msgstr "FAT12-Abbild zu kurz"
+
+msgid "BPB FAT12 invalide"
+msgstr "ungültiger FAT12-BPB"
+
+msgid "FAT hors de l'image"
+msgstr "FAT außerhalb des Abbilds"
+
+msgid "répertoire racine hors de l'image"
+msgstr "Stammverzeichnis außerhalb des Abbilds"
+
+msgid "grappe {c} hors de l'image"
+msgstr "Cluster {c} außerhalb des Abbilds"
+
+msgid "chaîne de grappes en boucle"
+msgstr "Cluster-Kette in einer Schleife"
+
+msgid "{full} : fichier tronqué"
+msgstr "{full}: Datei abgeschnitten"
+
+msgid "sprite « {} » de {}×{} : {words} mots dans le tampon de dessin des sprites de STOS, qui en a {SPRITE_BUFFER_WORDS} ((largeur / 16 + 1) × hauteur × {} plans) ; à cette largeur, {} lignes au plus"
+msgstr "Sprite „{}“ mit {}×{}: {words} Wörter im Sprite-Zeichenpuffer von STOS, der {SPRITE_BUFFER_WORDS} hat ((Breite / 16 + 1) × Höhe × {} Ebenen); bei dieser Breite höchstens {} Zeilen"
+msgid "{}.BAS : programme STOS Basic tokenisé ({} lignes), banque 1 intégrée (sprites, {} image(s) en {}) ; nommé SPRITES.BAS sur la disquette .ST : load \"SPRITES.BAS\" puis run."
+msgstr "{}.BAS: tokenisiertes STOS-Basic-Programm ({} Zeilen), Bank 1 enthalten (Sprites, {} Bild(er) in {}); auf der .ST-Diskette SPRITES.BAS genannt: load \"SPRITES.BAS\", dann run."
+msgid "{}.MBK : la même banque de sprites seule ({} octets ; load \"SPRITES.MBK\" la place en banque 1) ; {}.ASC : listing du programme, fins de ligne CR LF (load \"SPRITES.ASC\" le retokenise)."
+msgstr "{}.MBK: dieselbe Sprite-Bank allein ({} Bytes; load \"SPRITES.MBK\" legt sie in Bank 1); {}.ASC: Programmlisting, Zeilenenden CR LF (load \"SPRITES.ASC\" tokenisiert es neu)."
+msgid "Programme STOS Basic tokenisé (.BAS, STOS Basic 2.5 ou 2.6) avec sa banque de sprites intégrée (banque 1, signature $19861987 : masque puis plans entrelacés comme l'écran, point chaud (0, 0)), la même banque seule (.MBK), le listing (.ASC, fins de ligne CR LF) et une disquette de données .ST (FAT12, 720 Ko) qui contient les trois fichiers. Le programme passe en basse (mode 0) ou moyenne (mode 1) résolution, règle les couleurs du premier sprite (palette sur ST, colour avec les registres de 4 bits sur STE) et affiche les images par sprite 1,x,y,image ; toutes les frames de tous les sprites sont dans la banque. Exemple : frames du premier sprite enchaînées au centre de l'écran."
+msgstr "Tokenisiertes STOS-Basic-Programm (.BAS, STOS Basic 2.5 oder 2.6) mit eingebetteter Sprite-Bank (Bank 1, Signatur $19861987: Maske, dann Ebenen verschränkt wie der Bildschirm, Hotspot (0, 0)), dieselbe Bank allein (.MBK), das Listing (.ASC, Zeilenenden CR LF) und eine .ST-Datendiskette (FAT12, 720 KB) mit den drei Dateien. Das Programm schaltet in die niedrige (mode 0) oder mittlere (mode 1) Auflösung, setzt die Farben des ersten Sprites (palette auf dem ST, colour mit den 4-Bit-Registern auf dem STE) und zeigt die Bilder mit sprite 1,x,y,image an; alle Frames aller Sprites liegen in der Bank. Beispiel: Frames des ersten Sprites nacheinander in der Bildschirmmitte."

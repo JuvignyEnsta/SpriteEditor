@@ -66,7 +66,7 @@ fn find_tos_in_dirs(versions: std::ops::Range<u16>) -> Option<PathBuf> {
 
 /// TOS : variable `ATARI_TOS`, sinon `tos.img` du premier répertoire de
 /// [`tos_dirs`] qui en contient une.
-fn find_tos() -> Option<PathBuf> {
+pub(crate) fn find_tos() -> Option<PathBuf> {
     if let Ok(p) = std::env::var("ATARI_TOS") {
         return Some(PathBuf::from(p));
     }
@@ -77,7 +77,7 @@ fn find_tos() -> Option<PathBuf> {
 }
 
 /// Version d'une image TOS (octets 2–3, ex. `0x0206`).
-fn tos_version(path: &Path) -> Option<u16> {
+pub(crate) fn tos_version(path: &Path) -> Option<u16> {
     let mut head = [0u8; 4];
     use std::io::Read;
     std::fs::File::open(path).ok()?.read_exact(&mut head).ok()?;
@@ -87,7 +87,7 @@ fn tos_version(path: &Path) -> Option<u16> {
 /// Première image TOS 1.06 à 2.xx (STE et Mega STE ; EmuTOS s'annonce
 /// aussi 2.06) de [`tos_dirs`]. Les TOS 3.x (TT) et 4.x (Falcon) ne
 /// démarrent pas un STE.
-fn find_ste_tos() -> Option<PathBuf> {
+pub(crate) fn find_ste_tos() -> Option<PathBuf> {
     find_tos_in_dirs(0x0106..0x0300)
 }
 
@@ -104,7 +104,7 @@ fn find_vasm() -> Option<String> {
 }
 
 /// Console de Hatari (`hconsole`).
-fn find_hconsole() -> Option<PathBuf> {
+pub(crate) fn find_hconsole() -> Option<PathBuf> {
     [
         "/usr/share/hatari/hconsole/hconsole.py",
         "/usr/local/share/hatari/hconsole/hconsole.py",

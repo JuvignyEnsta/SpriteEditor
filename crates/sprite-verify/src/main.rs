@@ -42,6 +42,11 @@
 //!   Professional 2.00 (disquettes de l'utilisateur), FS-UAE (A500) ;
 //!   `amos-tokens` et `amospro-tokens` : tables des mots-clés et
 //!   retokenisation des programmes des disquettes, sans émulateur ;
+//! - `stos` : `atari-stos`, programmes STOS Basic lancés au démarrage par
+//!   STOS 2.6 (« STOS and Compiler ») ou STOS 2.5 (Mandarin) depuis une
+//!   disquette temporaire, Hatari (ST TOS 1.02, STE TOS 2.06) ;
+//!   `stos-tokens` : tables des mots-clés, retokenisation des programmes
+//!   et réencodage des banques de sprites des archives, sans émulateur ;
 //! - `dai` : `dai-linear` + `dai_draw_masked` (8080), MAME (dai, injection Lua,
 //!   sans fenêtre) ;
 //! - `dai-basic` : `dai-basic`, MAME (dai, programme tapé par `natkeyboard`,
@@ -149,6 +154,8 @@ mod rp6502_composite;
 mod sam;
 mod sam_basic;
 mod spectrum;
+mod stos;
+mod stx;
 mod thomson;
 mod thomson_basic;
 mod vga;
@@ -585,10 +592,24 @@ fn main() -> ExitCode {
             details: vec![format!("erreur : {e}")],
         }));
     }
+    if what == "stos" || what == "all" {
+        results.push(stos::run().unwrap_or_else(|e| Outcome {
+            name: "stos",
+            ok: false,
+            details: vec![format!("erreur : {e}")],
+        }));
+    }
+    if what == "stos-tokens" {
+        results.push(stos::run_tokens().unwrap_or_else(|e| Outcome {
+            name: "stos-tokens",
+            ok: false,
+            details: vec![format!("erreur : {e}")],
+        }));
+    }
     capture::shutdown();
     if results.is_empty() {
         eprintln!(
-            "usage : sprite-verify [spectrum|zx-basic|zx-boriel|c64|c64-composite|c64-basic|c64-basic-composite|cpc|cpc-basic|cpcplus|cpcplus-composite|cpcplus-basic|msx1|msx1-composite|msx-basic|msx-basic-bitmap|msx-basic-composite|msx2|msx2-or|msx2-composite|msx2-sw|msx2plus|turbor|sam|sam-basic|amiga|amiga-composite|aga|aga-composite|amiga-sw|amos|amos-tokens|amospro|amospro-tokens|apple2|a2-basic|apple2gs|archimedes|dai|dai-basic|enterprise|ep-basic|rp6502|rp6502-basic|rp6502-composite|atari|next|next-composite|oric|oric-basic|ql|ql-basic|thomson|thomson-basic|vga|all]"
+            "usage : sprite-verify [spectrum|zx-basic|zx-boriel|c64|c64-composite|c64-basic|c64-basic-composite|cpc|cpc-basic|cpcplus|cpcplus-composite|cpcplus-basic|msx1|msx1-composite|msx-basic|msx-basic-bitmap|msx-basic-composite|msx2|msx2-or|msx2-composite|msx2-sw|msx2plus|turbor|sam|sam-basic|amiga|amiga-composite|aga|aga-composite|amiga-sw|amos|amos-tokens|amospro|amospro-tokens|stos|stos-tokens|apple2|a2-basic|apple2gs|archimedes|dai|dai-basic|enterprise|ep-basic|rp6502|rp6502-basic|rp6502-composite|atari|next|next-composite|oric|oric-basic|ql|ql-basic|thomson|thomson-basic|vga|all]"
         );
         return ExitCode::from(2);
     }

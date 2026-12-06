@@ -2181,6 +2181,77 @@ Décision : modes `sw-low` et `sw-med` pour l'ST (`atari-st`) et l'STE
 pixel près (la routine 68000 décale les données à l'exécution). La haute
 résolution (640×400 monochrome) et le blitter restent prévus.
 
+### [atari-stos] Atari ST / STE — programmes STOS Basic (2026-12-06, ADR-067)
+
+Demande de l'utilisateur : générer des programmes STOS Basic pour l'Atari
+ST et le STE, sur le modèle d'AMOS. Fichiers fournis (dans
+`~/Emulations/Atari`, lus par `unzip -p`, jamais copiés dans le dépôt) :
+`stoscompiler.zip` (« STOS and Compiler » : STOS Basic **2.6**,
+`BASIC206.BIN`, chargeur `BASIC208.TOS`, compilateur, manuel numérisé) et
+l'archive de la version française de Mandarin (quatre disquettes `.STX` :
+STOS Basic **2.5**, `BASIC205.PRG`/`BASIC205.BIN`, jeux, accessoires,
+disquette « TOS1.62_updater »). Sources de STOS 2.06 publiées par
+Clickteam ([stos-source], `STOS206.zip`, SHA-256 `1fbade24…`, et
+`STOSCompiler206.zip`, `6488ca16…`), lues hors du dépôt.
+
+| Point | Valeur retenue | Source | Confiance |
+|---|---|---|---|
+| Fichier `.BAS` | `Lionpoulos`, mot long LPRG (source + banques), 16 mots longs (longueur du source avec le mot nul final ; banques 1 à 15 : type sur 8 bits + longueur sur 24 bits ; `$81` = données), source, banques ; gros-boutiste | [stos-source] (`BASIC.S`, `save`/`load`) ; 28 programmes de l'utilisateur | haute (27 fichiers sur 28 reconstruits à l'identique ; `ORBIT.BAS` a 368 octets sans objet après son source) |
+| Lignes et jetons | longueur paire (en-tête compris), numéro, jetons, `0` ; variable `$FA` (alignement, mot long : longueur du nom + `$80` pour `$`, `$40` pour `#`, `$20` pour un tableau ; nom en majuscules), entiers `$FE`, hexadécimaux `$FD`, binaires `$FB`, chaînes `$FC`, flottants `$FF` (non produits), branchements `$98`–`$9F` + mot long nul | [stos-source] (`tokenise`, `detok`) | haute (7 133 lignes sur 7 138 retokenisées à l'identique, 5 avec un flottant, 0 écart) |
+| Table des mots-clés | 362 entrées à l'octet `$2B91` de `BASIC206.BIN`, `minitok` (25) à `$2B3C` ; identiques dans `BASIC205.BIN` ; jetons `$A0xx` et `$B8xx` à deux octets ; extensions `.EXA`, `.EXC`, `.EXF` lues pour la retokenisation | interpréteurs de l'utilisateur | haute |
+| Particularités de la saisie | mot-clé reconnu en tête de nom (`TOTAL` = `to` + `TAL`), table `minitok` dans un nom (`COLOR` = `COL` + `or`), nombres qui sautent les espaces ; l'export n'écrit que des noms d'une lettre et vérifie le listing | [stos-source] ; retokenisation | haute |
+| Banque de sprites | `$19861987`, positions des blocs basse/moyenne/haute (depuis l'octet 4), nombres d'images ; blocs de 8 octets (position, largeur/16, hauteur, point chaud) ; masque (1 = transparent) puis plans entrelacés ; `PALT` + 16 mots après la basse résolution ; type `$81`, multiple de 256 | manuel ([stos-manual], annexe F) ; `SPRITES.S` ; accessoire `SPRITE.ACB` | haute (7 banques réencodées à l'identique) |
+| `.MBK` | `Lionpoubnk`, numéro (mot long), type et longueur, banque | `BASIC.S` (`savembk`) ; `.MBK` des disquettes | haute |
+| Couleurs | ST : `palette` (16 valeurs ; la routine masque par `$777`, 512 couleurs) ; STE : `colour i,$xyz`, valeur passée telle quelle à XBIOS `Setcolor` : mot du registre du STE, 4 096 couleurs | [stos-source] ; capture Hatari | haute (niveaux impairs vus dans les captures STE) |
+| Taille des sprites | tampon de dessin `sizebuf` = 2 500 mots (`(largeur/16 + 1) × hauteur × plans`) ; au-delà, débordement (`getdecor`/`absolu`) | `SPRITES.S` ; marque `SpBuff` de `SPRIT101.BIN` (2.5 et 2.6) ; sondes Hatari | haute pour la règle ; l'affichage au-delà dépend de la mémoire écrasée |
+| Lancement | `AUTOEXEC.BAS` du dossier courant lancé au démarrage (`cd11`) ; `BASIC208.TOS` fixe le chemin `\STOS` et charge `BASIC???.BIN` | `BASIC.S` ; Hatari | haute |
+| Longueur des lignes | `loadasc` lit 500 octets (499 caractères) ; tampon tokenisé de 736 octets ; l'export s'en tient à 255 caractères | `BASIC.S` | haute (marge propre au générateur) |
+
+Sondes de taille (`STOS_SIZE`, banque construite sans les limites de
+l'export ; Hatari, ST, STOS 2.6) : 64×64, 128×128, 128×150, 128×199,
+192×128 et 256×64 en basse résolution affichés sans écart (au-delà de
+2 500 mots à partir de 128×128 : débordement sans effet visible ici),
+256×150 et 320×200 (basse) et 640×200 (moyenne) **jamais affichés**.
+Décision : l'export refuse tout sprite de plus de 2 500 mots, en donnant
+la hauteur maximale à sa largeur (basse résolution : 16 et 32 → 200,
+48 → 156, 64 → 125, 96 → 89, 128 → 69, 320 → 29 ; moyenne : jusqu'à
+80 → 200, 96 → 178, 128 → 138, 320 → 59, 640 → 30).
+
+Vérification `sprite-verify stos-tokens` (sans émulateur) puis
+`sprite-verify stos` (Hatari 2.4.1 dans Xephyr ; ST : `tos.img`, TOS 1.02
+USA ; STE : `TOS v2.06 (1991)(Atari)(Mega-STE)(FR).img`) le 2026-12-06 :
+programme exporté, ligne de repères `plot` insérée avant la boucle,
+lancé comme `AUTOEXEC.BAS` depuis une disquette **temporaire** avec STOS
+(effacée après chaque cas), ou chargé en tapant `load` dans l'éditeur de
+STOS depuis la disquette `.ST` exportée placée telle quelle dans le
+lecteur B ; captures comparées point par point à l'écran attendu.
+
+| Cas | Machine, mode | Contenu | Résultat |
+|---|---|---|---|
+| `st-basse` | ST, `sw-low` | 48×21, STOS 2.6 | 0 pixel différent |
+| `st-moyenne` | ST, `sw-med` | 48×21 | 0 |
+| `st-anim` | ST, `sw-low` | 32×16, 2 frames, chacune vue | 0 |
+| `st-stos25` | ST, `sw-low` | 48×21, STOS 2.5 de Mandarin | 0 |
+| `ste-basse` | STE, `sw-low` | 48×21, niveaux impairs (`colour`) | 0 |
+| `ste-moyenne` | STE, `sw-med` | 48×21, niveaux impairs | 0 |
+| `st-tampon` | ST, `sw-low` | 48×156 (2 496 mots) | 0 |
+| `ste-tampon` | STE, `sw-med` | 112×156 (2 496 mots) | 0 |
+| `st-asc-mbk` | ST, `sw-low` | `load` du `.ASC` puis du `.MBK` (lecteur B), `run` | 0 |
+| `st-bas-b` | ST, `sw-med` | `load` du `.BAS` (lecteur B), `run` | 0 |
+
+Repli STE prévu par la demande (TOS 1.62 de la disquette de mise à jour) :
+non nécessaire, et impossible avec ce fichier : la disquette
+« TOS1.62_updater » ne contient pas de TOS mais `STOSNEW.PRG` et
+`STE_FIX.PRG`, une mise à jour de STOS 2.5 pour le STE (non essayée). Le
+STE a été vérifié avec la TOS 2.06, STOS 2.6.
+
+Statut : « validé par émulateur » (ST et STE, basse et moyenne
+résolution). Non vérifiés : matériel réel, STE avec TOS 1.06 ou 1.62,
+STOS 2.5 sur STE, haute résolution (non proposée). Disquettes MSX
+(`native::fat12` commun) identiques à l'octet près : `cmp.py` contre le
+CLI de 4bcd9ce, 1 599 exports identiques, 0 différent, 159 refus
+identiques.
+
 ### [archimedes-vidc] Acorn Archimedes — VIDC1 sous RISC OS (jalon 5)
 
 | Point | Valeur retenue | Confiance |

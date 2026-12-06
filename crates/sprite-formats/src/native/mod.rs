@@ -28,6 +28,7 @@ pub mod cpc_dsk;
 pub mod cpcplus;
 pub mod dai;
 pub mod enterprise;
+pub mod fat12;
 pub mod msx1;
 pub mod msx2;
 pub mod msx2_bitmap;
