@@ -253,8 +253,9 @@ BASIC (\id{cpc-basic}, \id{cpc-basic-ext}, \id{zx-basic},
 \id{oric-basic-ext}, \id{sam-basic}, \id{sam-basic-ext},
 \id{thomson-basic}, \id{dai-basic}, \id{ep-basic}, \id{rp6502-basic},
 \id{cpcplus-basic}, chapitre~\ref{chap:basic}) produisent
-du code source ; \id{amiga-amos} produit un programme AMOS Basic
-\emph{tokenisé} accompagné de son listing en texte.
+du code source ; \id{amiga-amos} et \id{amiga-amospro} produisent un
+programme AMOS Basic ou AMOS Professional \emph{tokenisé} accompagné de
+son listing en texte.
 
 \subsection{Le manifeste}
 
@@ -4658,6 +4659,7 @@ Du moins au plus sûr :
   \id{cpcplus-asic}, \id{cpcplus-cpr} & validé par émulateur & cpcec (CPC 6128 Plus), agrandissements ×1, ×2, ×4 \\
   \id{cpcplus-basic} & validé par émulateur & cpcec 20241224 en \texttt{-m3} avec la cartouche système (4 décembre 2026) : disquette \fichier{.dsk} lue par AMSDOS, programme complété d'appels d'affichage et d'un octet témoin en \texttt{\&4000} (page des registres bien retirée) ; sprite simple ×2, méta-sprites 32×32, 48×32 ×4 avec tuile omise et 64×64 (16 sprites de l'ASIC), animation de deux frames et exemple livré : écran entier comparé, 0 pixel différent dans les six cas (section~\ref{sec:basic-cpcplus}) \\
   \id{amiga-amos} & validé par émulateur & AMOS The Creator V1.2 sous FS-UAE~3.0.3 (A500, Kickstart~1.3 ; 6 décembre 2026) : programme exporté avec son exemple, lancé par AMOS (\fichier{AUTOEXEC.AMOS} d'une copie temporaire de la disquette programme), écran entier identique dans dix cas couvrant les huit modes de l'OCS (section~\ref{sec:basic-amos-verif}) \\
+  \id{amiga-amospro} & validé par émulateur & AMOS Professional~2.00 sous FS-UAE~3.0.3 (A500 avec 512~Kio de mémoire \emph{Chip} et 512~Kio de mémoire lente, Kickstart~1.3 ; 6 décembre 2026) : mêmes dix cas, programme lancé par AMOS Professional (\fichier{AutoExec.AMOS} d'une copie temporaire de la disquette \texttt{AMOSPro\_System}), écran entier identique (section~\ref{sec:basic-amospro}) \\
   \id{msx1-patterns}, \id{msx1-rom} & validé par émulateur & msxec 20241224 \emph{et} openMSX 19.1 (C-BIOS MSX1), sprites simples et composés (\id{hw-composite}, dont la limite de 4 sprites par ligne) ; le TI-99/4A, qui utilise le même export, n'a pas été émulé \\
   \id{msx2-sprites}, \id{msx2-rom} & validé par émulateur & msxec \emph{et} openMSX 19.1 (C-BIOS MSX2) ; combinaison OU arbitrée par openMSX (section~\ref{sec:scene-ou}) ; sur MSX2+ (C-BIOS MSX2+) et turbo~R (FS-A1GT, en Z80), openMSX 19.1 seul, sprites et combinaison OU, 26 novembre 2026 ; sprites composés (\id{hw-composite}) : msxec et openMSX sur MSX2, openMSX sur MSX2+, 4 décembre 2026 ; turbo~R non émulé dans ce mode (validé par tests) \\
   \id{msx2-bitmap}, \id{msx2-bitmap-asm} & validé par émulateur & openMSX 19.1 (C-BIOS MSX2, 23 novembre 2026), SCREEN~5 à~8, via la routine \id{msx2\_bmp\_draw} ; capture double (640×480) pour distinguer les 512 colonnes de SCREEN~6 et~7 ; msxec non utilisé ; sur MSX2+ (C-BIOS MSX2+) et turbo~R (FS-A1GT, en Z80), mêmes cartouches, YJK coupé (R\#25 non écrit), 28 novembre 2026 \\
@@ -4754,6 +4756,8 @@ cargo run -p sprite-verify -- cpcplus-basic # cpcplus-basic (disquette .dsk, car
                                          # dans cpcec : sprites simples et méta-sprites
 cargo run -p sprite-verify -- amos       # amiga-amos dans AMOS The Creator V1.2 (FS-UAE, A500) :
                                          # sprites matériels et bobs, exemple compris
+cargo run -p sprite-verify -- amospro    # amiga-amospro dans AMOS Professional 2.00 (FS-UAE,
+                                         # A500 1 Mio), mêmes cas
 cargo run -p sprite-verify -- msx1       # msx1-patterns + msx1-rom dans msxec et openMSX
 cargo run -p sprite-verify -- msx1-composite # sprites composés de plans et limite de 4 par ligne,
                                          # dans msxec et openMSX

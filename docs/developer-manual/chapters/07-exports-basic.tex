@@ -117,7 +117,8 @@ section~\ref{sec:basic-dai-verif}, et pour l'Enterprise,
 section~\ref{sec:basic-ep-verif} ; RP6502-EMU,
 section~\ref{sec:basic-rp6502-verif} ; cpcec en mode Plus,
 section~\ref{sec:basic-cpcplus-verif} ; AMOS The Creator V1.2 sous
-FS-UAE, section~\ref{sec:basic-amos-verif}), sauf le TO7/70, resté
+FS-UAE, section~\ref{sec:basic-amos-verif}, et AMOS Professional~2.00,
+section~\ref{sec:basic-amospro-dev}), sauf le TO7/70, resté
 \enquote{expérimental} faute de cartouche BASIC dans dcmoto. La
 \textbf{seconde tranche}
 (28~novembre 2026, proposition §~9, ADR-050) ajoute à tous les exports
@@ -15921,8 +15922,10 @@ transparent (\code{No Mask n}). Sorties : \fichier{.AMOS},
 \code{Sprites}).
 
 \paragraph{Faits établis dans AMOS~1.2 (FS-UAE).} \code{Set Sprite
-Buffer}, avant comme après \code{Screen Open}, fait disparaître tous les
-sprites (même \code{Sprite 4,200,100,1}) : l'export ne l'emploie pas.
+Buffer}, placé après \code{Screen Open}, fait disparaître tous les
+sprites (même \code{Sprite 4,200,100,1}) : l'export ne l'emploie pas
+(correction du 6~décembre 2026 : en première instruction, il agrandit le
+tampon, section~\ref{sec:basic-amospro-dev}).
 \code{X Hard}/\code{Y Hard} ne sont justes qu'après un balayage
 vertical : juste après \code{Screen Open}, \code{X Hard(20)} vaut~20 et
 \code{Y Hard(20)} $-4076$ ; après \code{Wait Vbl}, 148 et~62 (l'écran
@@ -16072,7 +16075,8 @@ d'AMOS retokenisé sans erreur, nos seules lignes \code{Rem} fautives),
 \code{Wait Vbl} avant \code{X Hard}, \code{Set Sprite Buffer} retiré,
 hauteur mesurée (cas temporaires de 64 à 256~lignes), cas \code{bob16}
 ramené de 40 à 32~points (largeur multiple de 16 exigée par le mode).
-Non vérifiés : le matériel réel, AMOS~1.3 et AMOS Professional, le
+Non vérifiés : le matériel réel, AMOS~1.3 (AMOS Professional :
+section~\ref{sec:basic-amospro-dev}), le
 chargement par le menu \code{Load} depuis la disquette \fichier{.adf} de
 l'export, \code{Merge Ascii}, la banque \fichier{.abk} seule.
 
@@ -16096,7 +16100,7 @@ l'export, \code{Merge Ascii}, la banque \fichier{.abk} seule.
     \code{\dots::}\allowbreak\code{procedures\_labels\_and\_floats} & procédures, étiquettes, flottants FFP \\
     \code{\dots::}\allowbreak\code{refusals} & chaîne non terminée, caractère hors ISO-8859-1, caractère inattendu, commentaire trop long, ligne tokenisée illisible \\
     \code{basic::amos::bank::}\allowbreak\code{tests::}\allowbreak\code{planar\_layout\_vector} & disposition des plans (vecteur écrit à la main) \\
-    \code{\dots::}\allowbreak\code{file\_roundtrip\_and\_refusals} & \fichier{.AMOS} et banque relus, en-tête non testé ; refus d'images invalides (largeur, index, profondeur), d'un en-tête \code{AMOS Pro}, d'un fichier tronqué \\
+    \code{\dots::}\allowbreak\code{file\_roundtrip\_and\_refusals} & \fichier{.AMOS} et banque relus, en-tête non testé ; refus d'images invalides (largeur, index, profondeur), d'un en-tête qui n'est ni \code{AMOS Basic} ni \code{AMOS Pro}, d'un fichier tronqué (en-têtes AMOS Professional : section~\ref{sec:basic-amospro-dev}) \\
     \code{basic::amos::}\allowbreak\code{tests::}\allowbreak\code{text\_is\_the\_amos\_listing} & texte = listing du code tokenisé \\
     \code{\dots::}\allowbreak\code{sprite\_and\_bob\_programs} & jetons de \code{X Hard}, \code{Y Hard}, \code{Sprite}, \code{Get Sprite Palette}, \code{Hide}, \code{Wait Vbl}, \code{Bob}, \code{Double Buffer}, \code{No Mask} \\
     \code{\dots::}\allowbreak\code{sprite\_buffer\_height} & 126~lignes admises, 127 refusées, bobs sans limite \\
@@ -16113,6 +16117,178 @@ comme un programme BASIC (ASCII, lignes de 255~caractères au plus, pas de
 français dans les commentaires traduits) et \fichier{.AMOS}/\fichier{.adf}
 comme des conteneurs ; la banque \fichier{.abk} est identique dans les
 quatre langues.
+
+\subsection{AMOS Professional : \code{amiga-amospro}}
+\label{sec:basic-amospro-dev}
+
+AMOS Professional~2.00 a été ajouté le 6~décembre 2026, à la demande de
+l'utilisateur (ADR-065, F49), d'après ses disquettes (les six d'AMOS
+Professional~v2.00 et la disquette~2 du compilateur, lues en mémoire,
+jamais copiées dans le dépôt) et les sources d'AMOS Professional publiées
+sous licence MIT \cite{amospro-source}.
+
+\paragraph{Un second exporteur, pas une option.} L'exporteur est l'unité
+qui porte un nom, un statut de vérification et une ligne de la matrice de
+support ; une option (chaîne libre) n'en a pas, et le dépôt donne déjà
+deux exporteurs à deux variantes d'un format (\code{cpc-basic} et
+\code{cpc-basic-ext}, \code{msx1-rom} et \code{msx2-rom}). Il n'y a pas
+de duplication pour autant : \code{AmigaAmos(pub Version)} a deux
+instances, \code{AMIGA\_AMOS} (\code{amiga-amos}) et
+\code{AMIGA\_AMOS\_PRO} (\code{amiga-amospro}), comme \code{MsxRom}, et
+une seule fonction \code{amiga\_amos\_export(ctx, version)}. L'énumération
+\code{basic::amos::Version} (\code{Creator} par défaut,
+\code{Professional}) est passée à trois endroits :
+\begin{itemize}
+  \item \code{Params::version} : phrase du premier \code{Rem} (une
+    phrase entière par version, pour la traduction allemande, qui
+    compose \enquote{AMOS-Basic-Programm} ; le texte d'\code{amiga-amos}
+    n'a pas changé) et fichier de configuration nommé par le refus d'un
+    sprite de plus de 126~lignes ;
+  \item \code{tokenize\_program(text, version)} : mots-clés reconnus
+    (\code{tokens::keywords(version)}) et lignes vides, conservées pour
+    AMOS Professional ;
+  \item \code{amos\_file(version, source, banks, tested)} : en-tête.
+\end{itemize}
+Programme, banque, listing (hors premier \code{Rem}), disquette
+\fichier{.adf}, options et refus sont donc les mêmes ; la sortie
+d'\code{amiga-amos} n'a pas changé (comparateur de non-régression).
+
+\paragraph{Format.} \code{Prg\_Save} (\fichier{+verif.s}) écrit
+\code{AMOS Pro101}, puis \code{V} (programme testé) ou \code{v}, trois
+octets nuls et les drapeaux des flottants (\code{Prg\_MathFlags},
+\hex{\%10000011} après \code{Set Double Precision}) ; \code{Prg\_Load}
+accepte les fichiers dont les 8~premiers octets sont \code{AMOS Pro} ou
+les 10~premiers \code{AMOS Basic}. L'export écrit l'en-tête non testé
+sans flottant double (\code{bank::HEADER\_PRO\_UNTESTED}) ; début du
+fichier du vaisseau (sortie réelle) : en-tête, longueur du code
+(\hex{\$25C} = 604~octets), puis la première ligne (\hex{\$37} mots,
+indentation~1, \code{Rem} \hex{\$064A}) :
+\begin{lstlisting}
+00000000: 414d 4f53 2050 726f 3130 3176 0000 0000  AMOS Pro101v....
+00000010: 0000 025c 3701 064a 0066 2076 6169 7373  ...\7..J.f vaiss
+\end{lstlisting}
+Le reste du format est celui d'AMOS~1.x
+(section~\ref{sec:basic-amos-archi}), avec en plus : le flottant double
+\hex{\$2B6A} (8~octets), les champs de test de \code{Else If}
+(\hex{\$25A4}, 2~octets) et d'\code{Equ}/\code{Lvo}/\code{Struc}/%
+\code{Struc\$} (6~octets), les lignes vides enregistrées (2~mots :
+\code{02 indent 00 00}), un octet de longueur nul qui termine le
+programme (\code{Prg\_CptLines}) et les procédures compilées
+(drapeau~\hex{\$10} à l'octet~10 de la ligne \code{Procedure}, corps en
+code machine jusqu'au \code{End Proc}). Les banques sont inchangées
+(\code{Bnk.SaveA0}).
+
+\paragraph{Table des jetons.} Elle est dans \fichier{APSystem/AMOSPro.Lib}
+(segment de code commençant par quatre mots longs, un mot et \code{AP20} ;
+origine \hex{\$C40}) : les 646~mots-clés non opérateurs d'AMOS~1.2 y ont
+le même jeton, le même nom et la même variante ; 19~signatures diffèrent
+par le seul type de retour ou de paramètre (\code{Sin}, \code{Sqr},
+\code{Pi\#}\dots), jamais par leur forme ; 117~mots-clés sont ajoutés, de
+\hex{\$24AA} à \hex{\$2BF4} (\code{tokens::PRO\_KEYWORDS}), les entrées
+factices \hex{\$2562} et \hex{\$293A} et le jeton sans nom \hex{\$2B6A}
+étant écartés, comme dans \code{make\_extensions.pl} d'amostools
+\cite{amostools}. Les 18~opérateurs, absents de la bibliothèque, sont
+relus dans \fichier{APSystem/AMOSPro\_Editor} (table qui précède
+\code{Dtk\_OpFin}, jetons \hex{\$FF3E}--\hex{\$FFF6}, identiques).
+\code{tokens::all\_keywords()} concatène \code{KEYWORDS} et
+\code{PRO\_KEYWORDS} (triés par jeton) ; \code{keywords(Creator)} en est
+le préfixe de 664~entrées, \code{keywords(Professional)} le tout
+(781~entrées). Le lecteur (\code{list\_source}) connaît toujours les
+781~mots-clés : il lit les programmes des deux versions. Exemple
+(doc-test de \code{tokenize\_program}) : \code{Else If A} donne
+\code{25A4 0000} suivi de la variable avec AMOS Professional ; avec
+\code{Version::Creator}, \code{Ntsc} reste une variable.
+
+\paragraph{Corrections du lecteur.} Les 237~programmes des disquettes
+d'AMOS Professional ont révélé trois cas que les disquettes d'AMOS~1.2
+ne contenaient pas, corrigés sans effet sur les programmes produits :
+fin sur un octet de longueur nul et saut des procédures compilées
+(\code{split\_lines}) ; variantes d'un mot-clé étendues aux entrées de
+même nom (\code{Set Dir} a deux entrées de tête, \hex{\$17B6} et
+\hex{\$17C4}) ; drapeaux de noms \hex{\$40} (tableau) et \hex{\$08}
+(\code{Def Fn}), posés par la phase de test, masqués par
+\code{mask\_test\_fields} comme \hex{\$80} (l'éditeur n'écrit que 0, 1
+ou~2, \code{TkV8} de \fichier{+Token.s}).
+
+\paragraph{Lancement et machine.} La routine de démarrage d'AMOS
+Professional (\fichier{+b.s}) charge \fichier{AutoExec.AMOS} (chaîne~5 de
+\fichier{s/AMOSPro\_Interpreter\_Config}) dans le répertoire courant,
+c'est-à-dire la racine de la disquette d'amorçage, avant l'éditeur, puis
+le teste et le lance ; \fichier{s/Startup-Sequence} de
+\code{AMOSPro\_System} se réduit à \code{SetMap gb}, \code{Run >Nil:
+AMOSPro}, \code{EndCli}. La vérification emploie donc le même mécanisme
+qu'avec AMOS~1.2. Machine : Amiga~500, Kickstart~1.3, 512~Kio de mémoire
+\emph{Chip} et 512~Kio de mémoire lente (réglage par défaut de FS-UAE,
+1~Mio en tout), où AMOS Professional démarre et lance le programme.
+
+\paragraph{Hauteur des sprites, \code{Set Sprite Buffer} et AGA.} Le
+tampon des sprites a aussi 128~lignes (mot long à l'octet~24 de
+\fichier{s/AMOSPro\_Interpreter\_Config}) ; mesuré sous FS-UAE, 16×126
+s'affiche et 16×127 non : la limite de 126~lignes est gardée.
+\textbf{Correction} de la section~\ref{sec:basic-amos-dev-programme} :
+\code{Set Sprite Buffer 200} placé en \emph{première} instruction, avant
+\code{Screen Open}, agrandit le tampon dans AMOS~1.2 comme dans AMOS
+Professional (16×127 et 16×198 affichés à l'identique, 16×199 non, dans
+les deux versions) ; c'est placé après \code{Screen Open} et \code{Hide}
+qu'il fait disparaître les sprites. L'export ne l'emploie pas encore :
+l'agrandissement vaudrait pour les deux exporteurs et devra être vérifié
+sur tous les cas. Pas de mode AGA : dans les sources d'AMOS
+Professional~2.00, un Amiga AA n'est reconnu que pour remettre
+\code{FMODE} à~0 et \code{BPLCON3} à \hex{\$0C00} (compatibilité ECS,
+\fichier{+w.s}).
+
+\paragraph{Vérification.} Deux cibles de \fichier{sprite-verify}
+partagent le code de la cible \code{amos} (structure \code{Target} :
+version, exporteur, préfixe des fichiers, nom de l'\code{AutoExec}) ; les
+disquettes sont cherchées dans \code{AMOSPRO\_DISKS}
+(\fichier{\textasciitilde/Emulations/Amiga} par défaut), en \fichier{.adf}
+ou dans une archive \fichier{.zip} lue par \code{unzip -p} sans rien
+extraire.
+\begin{itemize}
+  \item \code{amospro-tokens} (sans émulateur) relit la table de
+    \fichier{AMOSPro.Lib} et les opérateurs d'\fichier{AMOSPro\_Editor} et
+    les compare à \code{KEYWORDS} et \code{PRO\_KEYWORDS} : 0~différence ;
+    puis liste les 237~programmes des sept disquettes, retokenise chaque
+    ligne et la compare à l'originale, champs de test masqués :
+    54\,003~lignes, 53\,124 identiques, 491 à la variante près, 9 à un bit
+    de mantisse près sur un flottant (la conversion décimale d'AMOS
+    n'arrondit pas toujours au plus proche), 3 identiques avec la table
+    d'AMOS~1.2 (lignes saisies dans AMOS~1.3, où \code{Err\$} est une
+    variable), 376 avec extension, 0~autre écart, 0~fichier illisible.
+  \item \code{amospro} rejoue les dix cas de la
+    section~\ref{sec:basic-amos-verif} : le programme exporté devient
+    \fichier{AutoExec.AMOS} d'une copie de \code{AMOSPro\_System} dans
+    \fichier{target/verify/amos/} (sans \fichier{Install.AMOS} ni
+    \fichier{Install\_Data}, faute de place), effacée après chaque cas ;
+    \textbf{0~pixel différent} dans les dix cas, correspondance 21 à
+    24~secondes après le lancement de FS-UAE.
+\end{itemize}
+Les variables \code{AMOS\_CASES}, \code{AMOS\_WAIT}, \code{AMOS\_LISTING}
+et \code{AMOS\_HEIGHT} (diagnostic) choisissent les cas, l'attente, un
+listing de remplacement et la hauteur d'un sprite de sonde ; elles ont
+servi aux mesures de hauteur ci-dessus. Non vérifiés : le matériel réel,
+AMOS Professional~1.x, le chargement par le menu \code{Project},
+\code{Load} depuis la disquette \fichier{.adf} de l'export.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Tests ajoutés avec AMOS Professional (cinq attributs
+    \code{\#[test]} nouveaux ; deux tests existants étendus).}
+  \label{tab:basic-amospro-tests}
+  \begin{tabularx}{\linewidth}{@{}p{5.6cm}X@{}}
+    \toprule
+    Test (fichier) & Vérifie \\
+    \midrule
+    \code{basic::amos::tokenize::}\allowbreak\code{tests::}\allowbreak\code{professional\_keywords} & table de 664 + 117~entrées triée ; \code{Ntsc} mot-clé ou variable selon la version ; variante \hex{\$25E0} de \code{Frame Load} ; lignes vides \\
+    \code{\dots::}\allowbreak\code{same\_name\_heads\_and\_test\_flags} & \code{Set Dir} à deux têtes ; drapeaux \hex{\$40}, \hex{\$08}, \hex{\$80} masqués \\
+    \code{\dots::}\allowbreak\code{end\_marker\_and\_compiled\_procedure} & arrêt sur un octet de longueur nul ; procédure compilée sautée ; procédure sans fin refusée \\
+    \code{basic::amos::}\allowbreak\code{tests::}\allowbreak\code{professional\_program} & même programme hors premier \code{Rem} ; refus nommant \fichier{AMOSPro\_Interpreter\_Config} \\
+    \code{basic::amos::bank::}\allowbreak\code{tests::}\allowbreak\code{file\_roundtrip\_and\_refusals} (étendu) & en-têtes \code{AMOS Pro101v}/\code{V} relus, \code{AmosFile::version} \\
+    \code{export::tests::}\allowbreak\code{amiga\_amospro\_exports} & 8~modes : mêmes fichiers et banques qu'\code{amiga-amos}, en-tête AMOS Professional, listing identique hors première ligne, ADF relue, déterminisme, refus \\
+    \code{amos::tests::}\allowbreak\code{test\_projects\_export\_and\_splice} (\fichier{sprite-verify}, étendu) & dix cas exportés par les deux exporteurs, version de l'en-tête \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
 
 \subsection{Suite}
 \label{sec:basic-next}
@@ -16194,7 +16370,8 @@ en AMOS Basic (famille~D) : programme tokenisé par l'éditeur d'après la
 table relue dans l'exécutable d'AMOS~1.2, banque de sprites intégrée,
 sprites matériels ou bobs, disquette ADF, vérification dans le vrai AMOS
 sous FS-UAE (section~\ref{sec:basic-amos-archi}) ; l'AGA (AMOS~1.x ne le
-gère pas) et AMOS Professional restent à faire.
+gère pas) reste à faire ; AMOS Professional~2.00 a suivi le même jour
+(\code{amiga-amospro}, section~\ref{sec:basic-amospro-dev}).
 Restent les machines que la proposition ne retient qu'à la demande de
 l'utilisateur (Archimedes, PC, Next\dots) ; la double haute résolution de l'Apple //e viendra plus tard
 (section~\ref{sec:basic-a2-tests}). Le défaut $x \geq 896$ du

@@ -17,7 +17,8 @@ doctests (exemples de la documentation rustdoc exécutés par
   \centering
   \caption{Résultat de \code{cargo test --workspace} lors de la dernière
     mise à jour (6 décembre 2026, \code{rustc 1.93.0}, commit \code{64f3d6a}
-    complété de l'export \code{amiga-amos} : 695~tests ; 671 au commit
+    complété des exports \code{amiga-amos} et \code{amiga-amospro} :
+    701~tests ; 695 avec le seul \code{amiga-amos}, 671 au commit
     \code{64f3d6a} lui-même). Les chiffres de la rédaction initiale
     (29 novembre 2026, 406 tests) et de la traduction (commit \code{8ef1d20},
     428 tests) sont détaillés dans le texte.}
@@ -30,7 +31,7 @@ doctests (exemples de la documentation rustdoc exécutés par
     \crate{sprite-hardware} (unitaires) & 212 & ok \\
     \crate{sprite-hardware} (intégration \fichier{i18n.rs}) & 4 & ok \\
     \crate{sprite-render} (unitaires) & 14 & ok \\
-    \crate{sprite-formats} (unitaires) & 246 & ok \\
+    \crate{sprite-formats} (unitaires) & 251 & ok \\
     \crate{sprite-formats} (intégration \fichier{workflow.rs}) & 3 & ok \\
     \crate{sprite-formats} (intégration \fichier{i18n\_exports.rs}) & 1 & ok \\
     \crate{sprite-i18n} (unitaires) & 7 & ok \\
@@ -38,12 +39,12 @@ doctests (exemples de la documentation rustdoc exécutés par
     \crate{sprite-cli} (intégration \fichier{lang.rs}, \fichier{layers\_next.rs}, \fichier{layers\_tiles.rs}) & 10 & ok \\
     \crate{sprite-verify} (binaire, sans émulateur) & 51 & ok \\
     doctests \crate{sprite-core} & 10 & ok \\
-    doctests \crate{sprite-formats} & 11 & ok \\
+    doctests \crate{sprite-formats} & 12 & ok \\
     doctests \crate{sprite-hardware} & 20 & ok \\
     doctests \crate{sprite-i18n} & 2 & ok \\
     doctests \crate{sprite-render} & 0 & --- \\
     \midrule
-    Total & 695 & 0 échec \\
+    Total & 701 & 0 échec \\
     \bottomrule
   \end{tabular}
 \end{table}
@@ -2656,6 +2657,19 @@ section~\ref{sec:basic-amos-verif}. Prérequis : les disquettes d'AMOS de
 l'utilisateur (lues seulement), FS-UAE et le Kickstart~1.3 de la cible
 \code{amiga}.
 
+Les cibles \code{amospro} et \code{amospro-tokens} (même fichier, même
+date, ADR-065) font de même avec AMOS Professional~2.00 : table relue dans
+\fichier{AMOSPro.Lib} et \fichier{AMOSPro\_Editor} (646 + 117~mots-clés
+et 18~opérateurs, 0~différence), 237~programmes des sept disquettes
+retokenisés (54\,003~lignes, aucun écart hors variantes, flottants à un
+bit de mantisse près, lignes d'AMOS~1.3 et extensions), puis les dix cas
+lancés par \fichier{AutoExec.AMOS} d'une copie temporaire de
+\code{AMOSPro\_System} dans FS-UAE (A500, 512~Kio \emph{Chip} + 512~Kio
+de mémoire lente, Kickstart~1.3) : 0~pixel différent dans les dix cas.
+Disquettes lues dans \code{AMOSPRO\_DISKS}
+(\fichier{\textasciitilde/Emulations/Amiga} par défaut, \fichier{.adf} ou
+archives \fichier{.zip}) ; section~\ref{sec:basic-amospro-dev}.
+
 \subsection{MSX1, MSX2 et combinaison OU : msxec et openMSX (jalon~3)}
 \label{sec:verify-msx}
 
@@ -4560,6 +4574,7 @@ le matériel réel (RP6502-PICO ou RP6502-FPGA).
     \code{rp6502-basic} (29~novembre 2026) & même émulateur + Microsoft BASIC v0.1 ; \code{-{}-install}, \code{RUN ":….bas"} par script, capture \code{shot} & 0 pixel différent (quatre cas) ; exemple sans erreur \\
     \code{cpcplus-basic} (4~décembre 2026) & cpcec 20241224 \code{-m3} + cartouche système \fichier{cpcplus.rom} ; disquette \code{.dsk} lancée seule, ligne~30000 ajoutée, octet témoin en \hex{\&4000} & 0 pixel différent sur 640×200 (six cas, dont 16 sprites de l'ASIC et l'exemple livré) \\
     \code{amiga-amos} (6~décembre 2026) & FS-UAE~3.0.3 (A500, Kickstart~1.3) + AMOS The Creator V1.2 (disquettes de l'utilisateur) ; programme exporté avec son exemple, ligne de repères tokenisée, \fichier{AUTOEXEC.AMOS} d'une copie temporaire de la disquette programme & 0 pixel différent sur 320×256 ou 640×256 (dix cas : 3 et 15~couleurs, 126~lignes, 64~points, animation, bobs 16 et 32~couleurs, haute résolution, EHB, HAM6) \\
+    \code{amiga-amospro} (6~décembre 2026) & FS-UAE~3.0.3 (A500, 512~Kio \emph{Chip} + 512~Kio de mémoire lente, Kickstart~1.3) + AMOS Professional~2.00 (disquettes de l'utilisateur) ; mêmes projets, \fichier{AutoExec.AMOS} d'une copie temporaire de \code{AMOSPro\_System} & 0 pixel différent (les dix mêmes cas) \\
   \bottomrule
 \end{longtable}
 }

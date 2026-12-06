@@ -11,7 +11,7 @@
 //!
 //! | octets | contenu |
 //! |---|---|
-//! | 0–15 | `AMOS Basic V1.00` (AMOS 1.0 à 1.2) ; un `v` minuscule en 12ᵉ position = programme **non testé** |
+//! | 0–15 | `AMOS Basic V1.00` (AMOS 1.0 à 1.2), `AMOS Basic V134 ` (1.3x), `AMOS Pro101V` + 4 octets (AMOS Professional 2.00 ; le 16ᵉ octet : drapeaux de précision des flottants) ; un `v` minuscule en 12ᵉ position = programme **non testé** |
 //! | 16–19 | longueur `n` du code tokenisé |
 //! | 20… | code tokenisé (voir [`super::tokenize`]) |
 //! | 20 + n… | banques : `AmBs`, nombre de banques sur 16 bits, puis les banques bout à bout |
@@ -28,7 +28,21 @@
 //! traite l'index 0 comme transparent (masque calculé à l'affichage des
 //! bobs, motif `00` des sprites matériels). La même forme est écrite dans
 //! un fichier `.abk` isolé et dans la section `AmBs` d'un programme.
+//!
+//! ## AMOS Professional
+//!
+//! Sources d'AMOS Professional (`[amospro-source]`, fichier `+verif.s`) :
+//! `Prg_Load` accepte un fichier dont les 10 premiers octets sont
+//! `AMOS Basic` (programme 1.3, réenregistré sous l'en-tête
+//! `AMOS Basic v134 `) ou les 8 premiers `AMOS Pro` (programme Pro, octet
+//! 15 = drapeaux de précision des flottants) ; `Prg_Save` écrit
+//! `AMOS Pro101` puis `V` (testé) ou `v`, trois octets nuls et les
+//! drapeaux. Les banques (`Bnk.SaveA0` de `+lib.s`) ont la même forme
+//! qu'en AMOS 1.x : les 237 programmes des disquettes d'AMOS Professional
+//! 2.00 (24 d'en-tête « AMOS Pro », 213 d'en-tête « AMOS Basic ») sont
+//! relus sans écart par [`parse_amos_file`].
 
+use super::Version;
 use crate::error::FormatError;
 use sprite_i18n::tr;
 
@@ -36,6 +50,11 @@ use sprite_i18n::tr;
 pub const HEADER_UNTESTED: &[u8; 16] = b"AMOS Basic v1.00";
 /// En-tête d'un programme testé par AMOS 1.0 à 1.2.
 pub const HEADER_TESTED: &[u8; 16] = b"AMOS Basic V1.00";
+/// En-tête d'un programme AMOS Professional non testé, sans flottant
+/// double précision (`H_Pro` des sources d'AMOS Professional).
+pub const HEADER_PRO_UNTESTED: &[u8; 16] = b"AMOS Pro101v\0\0\0\0";
+/// En-tête d'un programme AMOS Professional testé.
+pub const HEADER_PRO_TESTED: &[u8; 16] = b"AMOS Pro101V\0\0\0\0";
 
 /// Image d'une banque de sprites.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -226,14 +245,25 @@ pub fn parse_sprite_bank(
     Ok((images, palette, p + 64))
 }
 
-/// Fichier `.AMOS` : en-tête (non testé ou testé), code tokenisé, puis la
-/// section `AmBs` avec les banques fournies (déjà encodées).
-pub fn amos_file(source: &[u8], banks: &[Vec<u8>], tested: bool) -> Vec<u8> {
-    let mut out = if tested {
-        HEADER_TESTED.to_vec()
-    } else {
-        HEADER_UNTESTED.to_vec()
+/// Fichier `.AMOS` : en-tête de `version` (non testé ou testé), code
+/// tokenisé, puis la section `AmBs` avec les banques fournies (déjà
+/// encodées).
+///
+/// ```
+/// use sprite_formats::basic::amos::Version;
+/// use sprite_formats::basic::amos::bank::amos_file;
+/// let f = amos_file(Version::Professional, &[], &[], false);
+/// assert_eq!(&f[..16], b"AMOS Pro101v\0\0\0\0");
+/// assert_eq!(&f[16..], [0, 0, 0, 0, b'A', b'm', b'B', b's', 0, 0]);
+/// ```
+pub fn amos_file(version: Version, source: &[u8], banks: &[Vec<u8>], tested: bool) -> Vec<u8> {
+    let header = match (version, tested) {
+        (Version::Creator, false) => HEADER_UNTESTED,
+        (Version::Creator, true) => HEADER_TESTED,
+        (Version::Professional, false) => HEADER_PRO_UNTESTED,
+        (Version::Professional, true) => HEADER_PRO_TESTED,
     };
+    let mut out = header.to_vec();
     out.extend_from_slice(&(source.len() as u32).to_be_bytes());
     out.extend_from_slice(source);
     out.extend_from_slice(b"AmBs");
@@ -260,9 +290,20 @@ impl AmosFile {
     pub fn tested(&self) -> bool {
         self.header[11] == b'V'
     }
+
+    /// Version d'après l'en-tête : AMOS Professional pour « AMOS Pro »,
+    /// sinon AMOS 1.x.
+    pub fn version(&self) -> Version {
+        if self.header.starts_with(b"AMOS Pro") {
+            Version::Professional
+        } else {
+            Version::Creator
+        }
+    }
 }
 
-/// Relit un fichier `.AMOS` (AMOS 1.x ; en-têtes « AMOS Basic »).
+/// Relit un fichier `.AMOS` (en-têtes « AMOS Basic » d'AMOS 1.x et
+/// « AMOS Pro » d'AMOS Professional).
 ///
 /// # Erreurs
 /// En-tête inconnu, longueurs incohérentes, section `AmBs` absente ou
@@ -271,10 +312,10 @@ pub fn parse_amos_file(bytes: &[u8]) -> Result<AmosFile, FormatError> {
     let header: [u8; 16] = bytes
         .get(..16)
         .and_then(|h| h.try_into().ok())
-        .filter(|h: &[u8; 16]| h.starts_with(b"AMOS Basic "))
+        .filter(|h: &[u8; 16]| h.starts_with(b"AMOS Basic") || h.starts_with(b"AMOS Pro"))
         .ok_or_else(|| {
             FormatError::Corrupt(tr!(
-                "pas un programme AMOS 1.x (en-tête « AMOS Basic » attendu)"
+                "pas un programme AMOS (en-tête « AMOS Basic » ou « AMOS Pro » attendu)"
             ))
         })?;
     let n = be32(bytes, 16)? as usize;
@@ -341,7 +382,7 @@ mod tests {
         pal[17] = 0xF00;
         let bank = sprite_bank(std::slice::from_ref(&img), &pal);
         let src = vec![0x03, 0x01, 0x02, 0x86, 0x00, 0x00];
-        let file = amos_file(&src, std::slice::from_ref(&bank), false);
+        let file = amos_file(Version::Creator, &src, std::slice::from_ref(&bank), false);
         assert_eq!(&file[..16], b"AMOS Basic v1.00");
         assert_eq!(&file[16..20], &[0, 0, 0, 6]);
         let back = parse_amos_file(&file).unwrap();
@@ -355,7 +396,22 @@ mod tests {
         assert!(SpriteImage::from_indices(15, 1, 2, &[0; 15]).is_err());
         assert!(SpriteImage::from_indices(16, 1, 2, &[4; 16]).is_err());
         assert!(SpriteImage::from_indices(16, 1, 7, &[0; 16]).is_err());
+        assert_eq!(back.version(), Version::Creator);
+        let pro = amos_file(
+            Version::Professional,
+            &src,
+            std::slice::from_ref(&bank),
+            true,
+        );
+        assert_eq!(&pro[..16], b"AMOS Pro101V\0\0\0\0");
+        assert_eq!(&pro[16..], &file[16..]);
+        let pro = parse_amos_file(&pro).unwrap();
+        assert!(pro.tested());
+        assert_eq!(pro.version(), Version::Professional);
+        assert_eq!(pro.banks, back.banks);
         assert!(parse_amos_file(b"AMOS Pro").is_err());
+        assert!(parse_amos_file(b"AMOS Profess\0\0\0\0\0\0\0\0AmBs\0\0").is_ok());
+        assert!(parse_amos_file(b"AMOS Prix101v\0\0\0\0\0\0\0\0AmBs\0\0").is_err());
         let mut cut = file.clone();
         cut.truncate(file.len() - 10);
         assert!(parse_amos_file(&cut).is_err());

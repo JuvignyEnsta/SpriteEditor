@@ -1,19 +1,23 @@
 //! AMOS Basic (Amiga) : programmes tokenisés `.AMOS`, banques de sprites
-//! `AmSp` et programme d'exemple de l'export `amiga-amos` (famille D des
-//! exports BASIC : sprites et bobs pilotés par les instructions du langage,
-//! sans code machine ; ADR-064).
+//! `AmSp` et programme d'exemple des exports `amiga-amos` (AMOS The
+//! Creator 1.2, ADR-064) et `amiga-amospro` (AMOS Professional 2.00,
+//! ADR-065) : famille D des exports BASIC, sprites et bobs pilotés par les
+//! instructions du langage, sans code machine. Les deux versions reçoivent
+//! le même programme et la même banque ; voir [`Version`].
 //!
 //! Références : manuel d'AMOS The Creator (`[amos-manual]`, chapitres 11
 //! « Hardware sprites » et 12 « Blitter objects »), formats de fichiers
 //! (`[amos-formats]`), table des jetons relue dans l'exécutable `AMOS1.2`
-//! ([`tokens`]) ; voir `docs/hardware/verification.md`.
+//! et dans `AMOSPro.Lib` ([`tokens`]), sources d'AMOS Professional
+//! (`[amospro-source]`) ; voir `docs/hardware/verification.md`.
 //!
 //! ## Programme produit
 //!
 //! Le texte est écrit tel qu'AMOS le liste (casse des mots-clés, espaces,
 //! indentation), puis tokenisé par [`tokenize::tokenize_program`] ; il est
-//! enregistré **non testé** (en-tête `AMOS Basic v1.00`), AMOS calculant
-//! lui-même les champs de la phase de test au lancement.
+//! enregistré **non testé** (en-tête `AMOS Basic v1.00`, ou `AMOS Pro101v`
+//! pour AMOS Professional), AMOS calculant lui-même les champs de la phase
+//! de test au lancement.
 //!
 //! 1. `Screen Open 0,largeur,256,couleurs,Lowres|Hires` : écran PAL de
 //!    256 lignes ; 64 couleurs = Extra Half-Brite, 4096 = HAM (manuel,
@@ -29,11 +33,14 @@
 //!    les quatre groupes 17–19, 21–23, 25–27 et 29–31 recevant les mêmes
 //!    couleurs comme le recommande le manuel pour les sprites calculés ;
 //!    `$FFFE0000` en 15 couleurs). Les couleurs 0–15 de l'écran restent
-//!    celles d'AMOS. Pas de `Set Sprite Buffer` : dans AMOS 1.2 sous
-//!    FS-UAE, cette instruction (avant ou après `Screen Open`) fait
-//!    disparaître tous les sprites, même placés en coordonnées matérielles.
-//!    Le tampon garde donc sa hauteur d'origine, [`SPRITE_BUFFER_LINES`],
-//!    et un sprite ne dépasse pas [`MAX_SPRITE_HEIGHT`] lignes.
+//!    celles d'AMOS. Pas de `Set Sprite Buffer` : le tampon garde sa
+//!    hauteur d'origine, [`SPRITE_BUFFER_LINES`], et un sprite ne dépasse
+//!    pas [`MAX_SPRITE_HEIGHT`] lignes. (Placée après `Screen Open` et
+//!    `Hide`, cette instruction fait disparaître tous les sprites dans AMOS
+//!    1.2 sous FS-UAE ; placée en **première** instruction, elle agrandit
+//!    le tampon dans AMOS 1.2 comme dans AMOS Professional : avec
+//!    `Set Sprite Buffer 200`, 198 lignes s'affichent, 199 non ; constaté le
+//!    2026-12-06, ADR-065, non exploité par l'export.)
 //! 3. Bobs ([`Display::Bobs`]) : `Get Sprite Palette` (les 32 registres de la
 //!    banque), `Double Buffer`, et `No Mask n` pour chaque image entièrement
 //!    opaque : AMOS calcule sinon un masque qui rend l'index 0 transparent.
@@ -49,6 +56,27 @@ pub mod bank;
 pub mod tokenize;
 pub mod tokens;
 
+/// Version d'AMOS visée par un programme (ADR-065).
+///
+/// Les deux versions partagent le format des lignes, les jetons des 664
+/// mots-clés d'AMOS 1.2 (mêmes valeurs dans `AMOSPro.Lib` 2.00), le format
+/// des flottants (FFP) et celui des banques (`AmBs`, `AmSp`, `AmBk`) ;
+/// elles diffèrent par l'en-tête du fichier et par les 117 mots-clés
+/// ajoutés par AMOS Professional ([`tokens::PRO_KEYWORDS`]). AMOS
+/// Professional charge aussi les programmes d'en-tête « AMOS Basic »
+/// (routine `Prg_Load` de ses sources, `[amospro-source]`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Version {
+    /// AMOS The Creator 1.2 (lu aussi par AMOS 1.3x et AMOS
+    /// Professional) : mots-clés d'AMOS 1.2, en-tête `AMOS Basic v1.00`.
+    #[default]
+    Creator,
+    /// AMOS Professional 2.00 : mots-clés d'AMOS 1.2 et d'AMOS
+    /// Professional, en-tête `AMOS Pro101v` suivi de quatre octets (le
+    /// dernier : drapeaux de précision des flottants, nul ici).
+    Professional,
+}
+
 use crate::error::FormatError;
 use bank::SpriteImage;
 use sprite_i18n::{t, tr};
@@ -56,16 +84,19 @@ use sprite_i18n::{t, tr};
 /// Hauteur, en lignes, du tampon des sprites matériels d'AMOS 1.2 : valeur
 /// « Number of hardware sprite lines » (mot long à l'octet 16 des données)
 /// de `AMOS_System/AMOS1_2.Env` sur la disquette programme, lue par
-/// `Config1_2.AMOS`.
+/// `Config1_2.AMOS`. AMOS Professional 2.00 a la même valeur (mot long à
+/// l'octet 24 de `s/AMOSPro_Interpreter_Config`, 8 + 16 : champ
+/// « Nombre lignes sprites » de `+interpreter_config.s`).
 pub const SPRITE_BUFFER_LINES: u16 = 128;
 
 /// Hauteur maximale d'un sprite matériel affiché par le programme : le
 /// tampon moins deux lignes (mots de contrôle et fin de liste DMA, selon
 /// toute vraisemblance). Mesuré sous FS-UAE avec AMOS 1.2 : 16×126
 /// s'affiche, 16×127, 16×128, 16×129 et 16×256 **n'apparaissent pas du
-/// tout**.
-/// `Set Sprite Buffer` ne peut pas servir à agrandir le tampon (voir la
-/// documentation du module).
+/// tout** ; avec AMOS Professional 2.00 : 16×126 s'affiche, 16×127 non.
+/// La même règle vaut pour un tampon agrandi par `Set Sprite Buffer 200`
+/// en première instruction (198 lignes affichées, 199 non), que l'export
+/// n'emploie pas (voir la documentation du module).
 pub const MAX_SPRITE_HEIGHT: u16 = SPRITE_BUFFER_LINES - 2;
 
 /// Affichage choisi par le programme.
@@ -117,6 +148,8 @@ pub struct Example {
 /// Paramètres du programme.
 #[derive(Debug, Clone)]
 pub struct Params<'a> {
+    /// Version d'AMOS visée (mots-clés reconnus, texte du premier `Rem`).
+    pub version: Version,
     /// Titre (premier `Rem`, ASCII).
     pub title: &'a str,
     /// Affichage.
@@ -160,6 +193,7 @@ const NO_MASK_PER_LINE: usize = 8;
 /// use sprite_formats::basic::amos::{Display, Example, Object, Params, program};
 /// let img = SpriteImage::from_indices(16, 2, 2, &[1; 32]).unwrap();
 /// let g = program(&Params {
+///     version: Default::default(),
 ///     title: "demo",
 ///     display: Display::Sprites { colours15: false },
 ///     images: &[img],
@@ -190,7 +224,15 @@ pub fn program(p: &Params<'_>) -> Result<Generated, FormatError> {
         format!(
             "{} : {}",
             p.title,
-            t("programme AMOS Basic genere par l'editeur de sprites")
+            // Une phrase entière par version, et non le nom du produit en
+            // paramètre : la traduction allemande compose « AMOS-Basic-Programm »,
+            // et le texte d'`amiga-amos` reste celui d'avant AMOS Professional.
+            match p.version {
+                Version::Creator => tr!("programme AMOS Basic genere par l'editeur de sprites"),
+                Version::Professional => {
+                    tr!("programme AMOS Professional genere par l'editeur de sprites")
+                }
+            }
         ),
     );
     rem(
@@ -228,8 +270,12 @@ pub fn program(p: &Params<'_>) -> Result<Generated, FormatError> {
             }
             let height = p.images.iter().map(|i| i.height).max().unwrap_or(16);
             if height > MAX_SPRITE_HEIGHT {
+                let config = match p.version {
+                    Version::Creator => "AMOS1_2.Env",
+                    Version::Professional => "s/AMOSPro_Interpreter_Config",
+                };
                 return Err(FormatError::Unsupported(tr!(
-                    "sprite de {height} lignes : AMOS n'affiche pas un sprite matériel de plus de {MAX_SPRITE_HEIGHT} lignes (tampon de {SPRITE_BUFFER_LINES} lignes, AMOS1_2.Env) ; réduire la hauteur ou afficher des bobs"
+                    "sprite de {height} lignes : AMOS n'affiche pas un sprite matériel de plus de {MAX_SPRITE_HEIGHT} lignes (tampon de {SPRITE_BUFFER_LINES} lignes, {config}) ; réduire la hauteur ou afficher des bobs"
                 )));
             }
             lines.push("Screen Open 0,320,256,16,Lowres".into());
@@ -312,7 +358,7 @@ pub fn program(p: &Params<'_>) -> Result<Generated, FormatError> {
         text.push_str(l);
         text.push('\n');
     }
-    let source = tokenize::tokenize_program(&text)?;
+    let source = tokenize::tokenize_program(&text, p.version)?;
     Ok(Generated {
         text,
         source,
@@ -331,6 +377,7 @@ mod tests {
         no_mask: &'a [usize],
     ) -> Params<'a> {
         Params {
+            version: Version::Creator,
             title: "demo - Amiga OCS",
             display,
             images,
@@ -525,5 +572,56 @@ mod tests {
             ))
             .is_err()
         );
+    }
+
+    /// AMOS Professional : même programme, mêmes jetons, seul le premier
+    /// `Rem` nomme l'autre logiciel ; le message de refus d'un sprite trop
+    /// haut cite le fichier de configuration d'AMOS Professional.
+    #[test]
+    fn professional_program() {
+        let img = SpriteImage::from_indices(16, 4, 4, &[3; 64]).unwrap();
+        let images = vec![img];
+        let objects = vec![Object {
+            name: "a".into(),
+            first: 1,
+            count: 1,
+        }];
+        for display in [
+            Display::Sprites { colours15: true },
+            Display::Bobs {
+                width: 320,
+                colours: 64,
+            },
+        ] {
+            let creator = program(&params(display, &images, &objects, &[])).unwrap();
+            let mut p = params(display, &images, &objects, &[]);
+            p.version = Version::Professional;
+            let pro = program(&p).unwrap();
+            assert!(
+                pro.text
+                    .lines()
+                    .next()
+                    .unwrap()
+                    .ends_with("programme AMOS Professional genere par l'editeur de sprites")
+            );
+            assert_eq!(
+                pro.text.lines().skip(1).collect::<Vec<_>>(),
+                creator.text.lines().skip(1).collect::<Vec<_>>()
+            );
+            let (a, b) = (
+                tokenize::split_lines(&creator.source).unwrap(),
+                tokenize::split_lines(&pro.source).unwrap(),
+            );
+            assert_eq!(a[1..], b[1..]);
+            assert_eq!(
+                tokenize::list_source(&pro.source).unwrap().lines().count(),
+                b.len()
+            );
+        }
+        let tall = vec![SpriteImage::from_indices(16, 127, 2, &[1; 16 * 127]).unwrap()];
+        let mut p = params(Display::Sprites { colours15: false }, &tall, &objects, &[]);
+        p.version = Version::Professional;
+        let err = program(&p).unwrap_err().to_string();
+        assert!(err.contains("AMOSPro_Interpreter_Config"), "{err}");
     }
 }

@@ -15,7 +15,7 @@ charger tel quel dans un émulateur ou sur la machine, le recopier au
 clavier, ou y ajouter son propre programme.
 
 \begin{verif}[État au 6 décembre 2026]
-Quatorze machines sont traitées pour l'instant, avec vingt-deux exporteurs
+Quatorze machines sont traitées pour l'instant, avec vingt-trois exporteurs
 \textbf{validés par émulateur} (l'un d'eux restant \enquote{expérimental}
 sur le TO7/70 ; section~\ref{sec:basic-verif}) :
 \begin{itemize}
@@ -99,7 +99,9 @@ sur le TO7/70 ; section~\ref{sec:basic-verif}) :
     2026) : \id{amiga-amos}, programme \emph{tokenisé} avec sa banque de
     sprites, qui emploie \texttt{Sprite} ou \texttt{Bob}, sans code
     machine (famille~D) ; FS-UAE, programme lancé par AMOS lui-même ;
-    section~\ref{sec:basic-amos}.
+    section~\ref{sec:basic-amos} ; et en \textbf{AMOS Professional}
+    (version~2.00, même date) : \id{amiga-amospro}, même programme sous
+    la forme d'AMOS Professional ; section~\ref{sec:basic-amospro}.
 \end{itemize}
 Depuis la \textbf{seconde tranche} (même date), les exporteurs de sprites
 logiciels (CPC, Spectrum, modes bitmap du MSX, QL, Apple~//e)
@@ -1422,8 +1424,10 @@ texte, tel qu'AMOS l'affiche.
 Les disquettes utilisées sont celles d'\textbf{AMOS The Creator V1.2}
 (V1.21). Un programme enregistré par l'éditeur se charge aussi dans les
 versions suivantes d'AMOS The Creator (1.3, 1.34), qui lisent les
-programmes de la 1.2 ; ce n'a pas été essayé. AMOS Professional n'a pas
-été essayé non plus.
+programmes de la 1.2 ; ce n'a pas été essayé. Pour \textbf{AMOS
+Professional}, un second exporteur, \id{amiga-amospro}, produit le même
+programme sous la forme propre à AMOS Professional ; il est décrit à la
+section~\ref{sec:basic-amospro}.
 
 L'exporteur est proposé, depuis la fenêtre d'export comme depuis
 \id{sprite-cli}, pour les huit modes du profil \id{amiga-ocs} :
@@ -1636,9 +1640,13 @@ Next Y
 \end{lstlisting}
 Ces lignes illustrent l'usage et n'ont pas été exécutées. Les numéros
 d'image sont rappelés dans les commentaires du début et dans le
-manifeste. N'ajoutez pas \texttt{Set Sprite Buffer} : dans AMOS~1.2
-sous FS-UAE, cette instruction a fait disparaître tous les sprites,
-qu'elle soit placée avant ou après \texttt{Screen Open}.
+manifeste. N'ajoutez pas \texttt{Set Sprite Buffer} après
+\texttt{Screen Open} : dans AMOS~1.2 sous FS-UAE, cette instruction y
+fait disparaître tous les sprites. Placée en toute première instruction
+du programme, avant \texttt{Screen Open}, elle agrandit au contraire le
+tampon des sprites (avec \texttt{Set Sprite Buffer 200}, un sprite de
+198~lignes s'affiche, un de 199 non) ; l'export ne s'en sert pas encore
+et garde la limite de 126~lignes.
 
 \subsection{Couleurs, transparence et limites}
 \label{sec:basic-amos-limites}
@@ -1723,6 +1731,79 @@ exemple à partir de la ligne 10 (Do … Loop) : frames du premier sprite encha�
 \end{lstlisting}
 Le manifeste donne aussi, comme pour les autres exports, la machine, le
 mode, le statut de vérification et la description du format.
+
+\subsection{AMOS Professional : \id{amiga-amospro}}
+\label{sec:basic-amospro}
+
+\textbf{AMOS Professional} (Europress, 1992) est la version
+professionnelle d'AMOS ; c'est sa version~2.00 qui a servi ici. Il garde
+les instructions de sprites et de bobs d'AMOS The Creator, avec les mêmes
+numéros internes, et en ajoute 117 (\texttt{Else If}, \texttt{Dialog},
+\texttt{Ntsc}\dots). L'exporteur \id{amiga-amospro} écrit donc
+\textbf{le même programme et la même banque} que \id{amiga-amos}, pour
+les mêmes huit modes, avec les mêmes options (\id{exemple},
+\id{frames}) et les mêmes refus ; trois choses changent :
+\begin{itemize}
+  \item l'en-tête du fichier \fichier{.AMOS} est celui d'AMOS
+    Professional (\texttt{AMOS Pro101v}) : le programme est un programme
+    \enquote{Pro}, qu'AMOS Professional réenregistre tel quel ;
+  \item le premier commentaire dit \enquote{programme AMOS Professional}
+    au lieu de \enquote{programme AMOS Basic} ;
+  \item le manifeste explique le chargement dans AMOS Professional
+    (menu \ui{Project}, \ui{Load}, puis \ui{Project}, \ui{Run}) et le
+    lancement au démarrage.
+\end{itemize}
+AMOS Professional charge aussi les programmes d'AMOS The Creator : un
+fichier exporté par \id{amiga-amos} s'ouvre donc dans les deux versions,
+mais AMOS Professional le traite alors comme un programme~1.3 (et le
+réenregistre avec son en-tête d'origine). Choisissez \id{amiga-amospro}
+si vous travaillez dans AMOS Professional.
+
+\begin{verif}[Vérifié dans AMOS Professional sous FS-UAE]
+L'exporteur est \textbf{validé par émulateur} dans les huit modes
+(6~décembre 2026, FS-UAE~3.0.3 en Amiga~500 avec 512~Kio de mémoire
+\emph{Chip} et 512~Kio de mémoire lente, Kickstart~1.3, disquettes
+d'AMOS Professional~2.00 de l'utilisateur) : les dix cas de la
+vérification d'AMOS The Creator, exemple compris, donnent un écran
+identique, point pour point, à l'écran attendu
+(section~\ref{sec:basic-amos-verif}). Comme pour AMOS The Creator, la
+hauteur d'un sprite matériel reste limitée à 126~lignes. Ni le matériel
+réel, ni le chargement par le menu depuis la disquette \fichier{.adf}
+produite n'ont été essayés ; l'AGA n'est pas proposé : les sources
+d'AMOS Professional~2.00 ne contiennent aucun mode AGA.
+\end{verif}
+
+\paragraph{Exporter.} Dans la fenêtre d'export, choisissez \ui{Amiga
+OCS : programme AMOS Professional (sprites matériels ou bobs, banque de
+sprites intégrée)}, ou (sortie réelle, même vaisseau qu'à la
+section~\ref{sec:basic-amos-pas}) :
+\begin{lstlisting}
+$ sprite-cli export vaisseau.rsprite --format amiga-amospro --out p
+p/vaisseau.AMOS (976 octets)
+p/vaisseau.abk (346 octets)
+p/vaisseau_amos.txt (529 octets)
+p/vaisseau.adf (901120 octets)
+p/vaisseau.manifest.txt (3141 octets)
+\end{lstlisting}
+Les fichiers ont le même rôle qu'avec \id{amiga-amos} ; la banque
+\fichier{vaisseau.abk} est identique, octet pour octet, et le listing ne
+diffère que par sa première ligne :
+\begin{lstlisting}
+Rem vaisseau - Amiga OCS hw-sprite-attached : programme AMOS Professional genere par l'editeur de sprites
+\end{lstlisting}
+
+\paragraph{Lancer.} Démarrez AMOS Professional (disquette
+\texttt{AMOSPro\_System}, ou son installation sur disque dur ; la
+vérification a employé 1~Mio de mémoire), insérez la disquette \texttt{Sprites} dans un
+second lecteur, choisissez \ui{Project}, \ui{Load}, puis
+\fichier{Sprites.AMOS} dans le sélecteur de fichiers, et lancez par
+\ui{Project}, \ui{Run}. Autre possibilité, celle qu'emploie la
+vérification : copier \fichier{Sprites.AMOS} sous le nom
+\fichier{AutoExec.AMOS} à la racine d'une \emph{copie} de la disquette
+\texttt{AMOSPro\_System} ; AMOS Professional le charge et le lance au
+démarrage, avant même d'afficher son éditeur (s'il manque de place sur la
+copie, effacez-y le programme d'installation, \fichier{Install.AMOS}, et
+son dossier \fichier{Install\_Data}).
 
 \section{ZX Spectrum : \id{zx-basic} et \id{zx-boriel}}
 \label{sec:basic-zx}
@@ -9560,11 +9641,14 @@ Trois faits ont été établis en chemin et sont pris en compte par
 l'export : un commentaire de longueur impaire fait planter AMOS~1.2 au
 chargement (l'éditeur les complète par une espace) ; \texttt{X Hard} et
 \texttt{Y Hard} sont faux avant le premier \texttt{Wait Vbl} ;
-\texttt{Set Sprite Buffer} fait disparaître les sprites. Un sprite
+\texttt{Set Sprite Buffer}, placé après \texttt{Screen Open}, fait
+disparaître les sprites (en première instruction, il agrandit leur
+tampon : correction du 6~décembre 2026). Un sprite
 matériel de 126~lignes s'affiche, un de 127, 128, 129 ou 256~lignes
 n'apparaît pas (d'où la limite de la
 section~\ref{sec:basic-amos-limites}). Rien n'a été essayé sur un Amiga
-réel, ni avec AMOS~1.3 ou AMOS Professional ; le chargement par le menu
+réel, ni avec AMOS~1.3 (AMOS Professional a sa propre vérification,
+section~\ref{sec:basic-amospro}) ; le chargement par le menu
 \ui{Load} depuis la disquette \fichier{.adf} produite et la commande
 \ui{Merge Ascii} n'ont pas été essayés.
 \end{verif}

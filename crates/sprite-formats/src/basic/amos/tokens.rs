@@ -730,3 +730,158 @@ pub const KEYWORDS: &[Keyword] = &[
     k(0x248E, "rev", "00", false),
     k(0x2498, "bank swap", "I0,0", false),
 ];
+
+/// Les 117 mots-clés ajoutés par **AMOS Professional 2.00**, dans l'ordre
+/// de la table (jetons `$24AA`–`$2BF4`, tous supérieurs à ceux d'AMOS
+/// 1.2).
+///
+/// Relus dans `APSystem/AMOSPro.Lib` de la disquette `AMOSPro_System` :
+/// fichier à *hunks* dont le segment de code commence par quatre mots
+/// longs, un mot et le texte `AP20` ; l'origine des jetons suit (octet
+/// `$C40` du fichier), les entrées ont la même forme que dans AMOS 1.2.
+/// Comme `make_extensions.pl` d'amostools, les deux entrées factices
+/// `$2562` (nom fait de barres obliques) et `$293A` (nom `$8C` au lieu de
+/// `$80`) sont omises, ainsi que le jeton sans nom `$2B6A` (flottant
+/// double précision, [`super::tokenize::TK_DOUBLE`]). Les 664 jetons
+/// d'AMOS 1.2 ont dans `AMOSPro.Lib` le même nom et la même place ;
+/// 24 signatures y diffèrent par le type du résultat ou d'un paramètre
+/// (`Sin` : `15` au lieu de `00`…), jamais par le nombre de paramètres :
+/// le choix des variantes est le même. `sprite-verify amospro-tokens`
+/// relit la bibliothèque et compare les deux tables à celles-ci.
+pub const PRO_KEYWORDS: &[Keyword] = &[
+    k(0x24AA, "amos to front", "I", false),
+    k(0x24BE, "amos to back", "I", false),
+    k(0x24D0, "amos here", "0", false),
+    k(0x24E0, "amos lock", "I", false),
+    k(0x24F0, "amos unlock", "I", false),
+    k(0x2502, "display height", "0", false),
+    k(0x2516, "ntsc", "0", false),
+    k(0x2520, "laced", "0", false),
+    k(0x252C, "prg state", "0", false),
+    k(0x253C, "command line$", "V2", false),
+    k(0x2550, "disc info$", "22", false),
+    k(0x2578, "set accessory", "I", false),
+    k(0x258C, "@_apml_@", "I", false),
+    k(0x259A, "trap", "I", false),
+    k(0x25A4, "else if ", "", false),
+    k(0x25B2, "include", "I2", false),
+    k(0x25C0, "array", "03", false),
+    k(0x25CC, "frame load", "00t0", false),
+    k(0x25E0, "frame load", "00t0,0", true),
+    k(0x25EC, "frame play", "00,0", false),
+    k(0x2600, "frame play", "00,0,0", true),
+    k(0x260C, "iff anim", "I2t0", false),
+    k(0x261E, "iff anim", "I2t0,0", true),
+    k(0x262A, "frame length", "00", false),
+    k(0x263E, "frame length", "00,0", true),
+    k(0x2648, "frame skip", "00", false),
+    k(0x265A, "frame skip", "00,0", true),
+    k(0x2664, "frame param", "0", false),
+    k(0x2676, "call editor", "I0", false),
+    k(0x268A, "call editor", "I0,0", true),
+    k(0x2694, "call editor", "I0,0,2", true),
+    k(0x26A0, "ask editor", "I0", false),
+    k(0x26B2, "ask editor", "I0,0", true),
+    k(0x26BC, "ask editor", "I0,0,2", true),
+    k(0x26C8, "erase temp", "I", false),
+    k(0x26D8, "erase all", "I", false),
+    k(0x26E8, "dialog box", "03", false),
+    k(0x26FA, "dialog box", "03,0", true),
+    k(0x2704, "dialog box", "03,0,2", true),
+    k(0x2710, "dialog box", "03,0,2,0,0", true),
+    k(0x2720, "dialog open", "I0,3", false),
+    k(0x2736, "dialog open", "I0,3,0", true),
+    k(0x2742, "dialog open", "I0,3,0,0", true),
+    k(0x2750, "dialog close", "I", false),
+    k(0x2764, "dialog close", "I0", true),
+    k(0x276C, "dialog run", "00", false),
+    k(0x277E, "dialog run", "00,0", true),
+    k(0x2788, "dialog run", "00,0,0,0", true),
+    k(0x2796, "dialog", "00", false),
+    k(0x27A4, "vdialog", "V00,0", false),
+    k(0x27B6, "vdialog$", "V20,0", false),
+    k(0x27C8, "rdialog", "00,0", false),
+    k(0x27DA, "rdialog", "00,0,0", true),
+    k(0x27E6, "rdialog$", "20,0", false),
+    k(0x27F8, "rdialog$", "20,0,0", true),
+    k(0x2804, "edialog", "0", false),
+    k(0x2812, "dialog clr", "I0", false),
+    k(0x2824, "dialog update", "I0,0", false),
+    k(0x283C, "dialog update", "I0,0,3", true),
+    k(0x2848, "dialog update", "I0,0,3,0", true),
+    k(0x2856, "dialog update", "I0,0,3,0,0", true),
+    k(0x2866, "dialog freeze", "I", false),
+    k(0x287A, "dialog freeze", "I0", true),
+    k(0x2882, "dialog unfreeze", "I", false),
+    k(0x2898, "dialog unfreeze", "I0", true),
+    k(0x28A0, "poke$", "I0,2", false),
+    k(0x28AE, "peek$", "20,0", false),
+    k(0x28BE, "peek$", "20,0,2", true),
+    k(0x28CA, "resource bank", "I0", false),
+    k(0x28DE, "resource$", "20", false),
+    k(0x28EE, "resource screen open", "I0,0,0,0", false),
+    k(0x2910, "resource unpack", "I0,0,0", false),
+    k(0x292A, "read text", "I2", false),
+    k(0x2946, "err$", "20", false),
+    k(0x2952, "assign", "I2t2", false),
+    k(0x2962, "errtrap", "0", false),
+    k(0x2970, "dev open", "I0,2,0,0,0", false),
+    k(0x2988, "dev close", "I", false),
+    k(0x2998, "dev close", "I0", true),
+    k(0x29A0, "dev base", "00", false),
+    k(0x29B0, "dev do", "I0,0", false),
+    k(0x29C0, "dev send", "I0,0", false),
+    k(0x29D2, "dev abort", "I0", false),
+    k(0x29E2, "dev check", "00", false),
+    k(0x29F2, "lib open", "I0,2,0", false),
+    k(0x2A06, "lib close", "I", false),
+    k(0x2A16, "lib close", "I0", true),
+    k(0x2A1E, "lib call", "00,0", false),
+    k(0x2A30, "lib base", "00", false),
+    k(0x2A40, "equ", "02", false),
+    k(0x2A4A, "lvo", "02", false),
+    k(0x2A54, "struc", "V00,2", false),
+    k(0x2A64, "struc$", "V20,2", false),
+    k(0x2A74, "bstart", "00", false),
+    k(0x2A82, "blength", "00", false),
+    k(0x2A90, "bsend", "I0", false),
+    k(0x2A9C, "bank shrink", "I0t0", false),
+    k(0x2AB0, "prg under", "0", false),
+    k(0x2AC0, "arexx open", "I2", false),
+    k(0x2AD2, "arexx close", "I", false),
+    k(0x2AE4, "arexx exist", "02", false),
+    k(0x2AF6, "arexx", "0", false),
+    k(0x2B02, "arexx$", "20", false),
+    k(0x2B10, "arexx wait", "I", false),
+    k(0x2B20, "arexx answer", "I0", false),
+    k(0x2B34, "arexx answer", "I0,2", true),
+    k(0x2B3E, "exec", "I2", false),
+    k(0x2B4A, "monitor", "I", false),
+    k(0x2B58, "screen mode", "0", false),
+    k(0x2B72, "kill editor", "I", false),
+    k(0x2B84, "set double precision", "I", false),
+    k(0x2B9E, "set stack", "I", false),
+    k(0x2BAE, "get bob palette", "I", false),
+    k(0x2BC4, "get bob palette", "I0", true),
+    k(0x2BCC, "set equate bank", "I0", false),
+    k(0x2BE2, "zdialog", "00,0,0", false),
+    k(0x2BF4, "||apcmp||", "I", false),
+];
+
+/// Table complète : [`KEYWORDS`] puis [`PRO_KEYWORDS`] (triée par jeton
+/// signé, sans doublon). Les index inférieurs à `KEYWORDS.len()` sont ceux
+/// d'AMOS 1.2.
+pub fn all_keywords() -> &'static [Keyword] {
+    static ALL: std::sync::OnceLock<Vec<Keyword>> = std::sync::OnceLock::new();
+    ALL.get_or_init(|| KEYWORDS.iter().chain(PRO_KEYWORDS).copied().collect())
+}
+
+/// Mots-clés reconnus par une version d'AMOS : préfixe de
+/// [`all_keywords`].
+pub fn keywords(version: super::Version) -> &'static [Keyword] {
+    let all = all_keywords();
+    match version {
+        super::Version::Creator => &all[..KEYWORDS.len()],
+        super::Version::Professional => all,
+    }
+}

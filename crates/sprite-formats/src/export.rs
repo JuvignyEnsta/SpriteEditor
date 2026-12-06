@@ -389,7 +389,8 @@ static EXPORTERS: &[&dyn Exporter] = &[
     &CpcPlusBasic,
     &AmigaSprites,
     &AmigaAgaSprites,
-    &AmigaAmos,
+    &AMIGA_AMOS,
+    &AMIGA_AMOS_PRO,
     &crate::codegen::CODE_C,
     &crate::codegen::CODE_RUST,
     &crate::codegen::CODE_PYTHON,
@@ -11042,29 +11043,70 @@ fn amiga_column_lines(
 // Amiga : AMOS Basic
 // ---------------------------------------------------------------------------
 
-/// Amiga OCS : programme AMOS Basic tokenisé avec sa banque de sprites
-/// (ADR-064, [`crate::basic::amos`]).
-pub struct AmigaAmos;
+/// Amiga OCS : programme AMOS tokenisé avec sa banque de sprites
+/// (ADR-064, [`crate::basic::amos`]) pour la version d'AMOS donnée :
+/// [`AMIGA_AMOS`] (`amiga-amos`, AMOS The Creator 1.2) et
+/// [`AMIGA_AMOS_PRO`] (`amiga-amospro`, AMOS Professional 2.00, ADR-065).
+/// Les deux exports produisent le même programme et la même banque ; ils
+/// diffèrent par l'en-tête du fichier `.AMOS`, le premier `Rem`, les
+/// mots-clés admis par le tokeniseur et le manifeste.
+pub struct AmigaAmos(pub crate::basic::amos::Version);
+
+/// Export `amiga-amos` (AMOS The Creator 1.2).
+pub static AMIGA_AMOS: AmigaAmos = AmigaAmos(crate::basic::amos::Version::Creator);
+/// Export `amiga-amospro` (AMOS Professional 2.00).
+pub static AMIGA_AMOS_PRO: AmigaAmos = AmigaAmos(crate::basic::amos::Version::Professional);
+
+impl AmigaAmos {
+    fn pro(&self) -> bool {
+        self.0 == crate::basic::amos::Version::Professional
+    }
+}
 
 impl Exporter for AmigaAmos {
     fn is_basic_program(&self) -> bool {
         true
     }
     fn id(&self) -> &'static str {
-        "amiga-amos"
+        if self.pro() {
+            "amiga-amospro"
+        } else {
+            "amiga-amos"
+        }
     }
     fn name(&self) -> &'static str {
-        t(
-            "Amiga OCS : programme AMOS Basic (sprites matériels ou bobs, banque de sprites intégrée)",
-        )
+        if self.pro() {
+            t(
+                "Amiga OCS : programme AMOS Professional (sprites matériels ou bobs, banque de sprites intégrée)",
+            )
+        } else {
+            t(
+                "Amiga OCS : programme AMOS Basic (sprites matériels ou bobs, banque de sprites intégrée)",
+            )
+        }
     }
     /// Validé par émulateur dans les huit modes pris en charge : programme
-    /// exécuté dans AMOS The Creator V1.2 sous FS-UAE (`sprite-verify
-    /// amos`, ADR-064).
+    /// exécuté dans AMOS The Creator V1.2 (`sprite-verify amos`, ADR-064)
+    /// ou dans AMOS Professional 2.00 (`sprite-verify amospro`, ADR-065)
+    /// sous FS-UAE.
     fn status(&self) -> ExportStatus {
         ExportStatus::EmulatorVerified
     }
     fn description(&self) -> &'static str {
+        if self.pro() {
+            return t(
+                "Programme AMOS Professional tokenisé (.AMOS, en-tête « AMOS Pro101v », AMOS Professional 2.00) : \
+             même programme et même banque de sprites intégrée que l'export amiga-amos (banque 1, AmSp : images \
+             en plans successifs, point chaud (0, 0), palette de 32 couleurs $0RGB), avec la même banque seule \
+             (.abk), le listing (texte) et une disquette de données .adf (OFS) qui contient les trois fichiers. \
+             Modes matériels : Sprite 0,X Hard(x),Y Hard(y),image, images de 2 plans (3 couleurs) ou de 4 plans \
+             (15 couleurs, paires attachées choisies par AMOS), 126 lignes au plus ; modes logiciels : Screen Open \
+             à la profondeur du mode (Extra Half-Brite, HAM6), Double Buffer, Bob 1,x,y,image, index 0 \
+             transparent sauf dans les images sans pixel transparent (No Mask). Le programme est enregistré non \
+             testé : AMOS Professional le teste au lancement ; nommé AutoExec.AMOS à la racine de la disquette \
+             AMOSPro_System, il se lance au démarrage.",
+            );
+        }
         t(
             "Programme AMOS Basic tokenisé (.AMOS, AMOS The Creator 1.2 ou ultérieur) avec sa banque de sprites \
          intégrée (banque 1, AmSp : images en plans successifs, point chaud (0, 0), palette de 32 couleurs \
@@ -11088,7 +11130,7 @@ impl Exporter for AmigaAmos {
         AMOS_OPTIONS
     }
     fn export(&self, ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatError> {
-        amiga_amos_export(ctx)
+        amiga_amos_export(ctx, self.0)
     }
 }
 
@@ -11142,9 +11184,12 @@ fn amos_values(
 /// calculé ; un pixel opaque d'index 0 (ou d'opération HAM « registre 0 »)
 /// n'est donc admis que dans une frame sans pixel transparent, dessinée
 /// sans masque (`No Mask`).
-fn amiga_amos_export(ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatError> {
+fn amiga_amos_export(
+    ctx: &ExportContext<'_>,
+    version: crate::basic::amos::Version,
+) -> Result<ExportOutput, FormatError> {
     use crate::basic::amos::bank::{SpriteImage, amos_file, sprite_bank};
-    use crate::basic::amos::{Display, Example, Object, Params, program};
+    use crate::basic::amos::{Display, Example, Object, Params, Version, program};
     use crate::native::adf::{AdfEntry, build_ofs};
     let range = frame_range(ctx.options)?;
     let first = ctx
@@ -11324,6 +11369,7 @@ fn amiga_amos_export(ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatErro
         ctx.mode.id
     );
     let g = program(&Params {
+        version,
         title: &title,
         display,
         images: &images,
@@ -11332,7 +11378,7 @@ fn amiga_amos_export(ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatErro
         example,
     })?;
     let bank = sprite_bank(&images, &palette);
-    let amos = amos_file(&g.source, std::slice::from_ref(&bank), false);
+    let amos = amos_file(version, &g.source, std::slice::from_ref(&bank), false);
     let adf = build_ofs(
         "Sprites",
         None,
@@ -11353,12 +11399,20 @@ fn amiga_amos_export(ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatErro
     )?;
     let amos_name = format!("{}.AMOS", ctx.base);
     let mut head = vec![
-        tr!(
-            "{amos_name} : programme AMOS Basic tokenisé ({} lignes, {} octets de code), enregistré non testé (en-tête « AMOS Basic v1.00 ») ; banque 1 intégrée (sprites, {} image(s)) ; à charger dans AMOS The Creator 1.2 ou ultérieur (menu Load, Maj+F1) puis lancer (Run, F1).",
-            g.text.lines().count(),
-            g.source.len(),
-            images.len()
-        ),
+        match version {
+            Version::Creator => tr!(
+                "{amos_name} : programme AMOS Basic tokenisé ({} lignes, {} octets de code), enregistré non testé (en-tête « AMOS Basic v1.00 ») ; banque 1 intégrée (sprites, {} image(s)) ; à charger dans AMOS The Creator 1.2 ou ultérieur (menu Load, Maj+F1) puis lancer (Run, F1).",
+                g.text.lines().count(),
+                g.source.len(),
+                images.len()
+            ),
+            Version::Professional => tr!(
+                "{amos_name} : programme AMOS Professional tokenisé ({} lignes, {} octets de code), enregistré non testé (en-tête « AMOS Pro101v ») ; banque 1 intégrée (sprites, {} image(s)) ; à charger dans AMOS Professional 2.00 (menu Project, Load) puis lancer (Project, Run).",
+                g.text.lines().count(),
+                g.source.len(),
+                images.len()
+            ),
+        },
         tr!(
             "{}.abk : la même banque de sprites seule (AmSp, {} octets) ; {}_amos.txt : listing du programme tel qu'AMOS l'affiche.",
             ctx.base,
@@ -11396,10 +11450,16 @@ fn amiga_amos_export(ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatErro
             .filter(|(_, c)| **c != 0)
             .map(|(i, c)| format!("    COLOR{i:02} = ${c:03X}")),
     );
-    manifest.push(tr!(
-        "{}.adf : disquette de données AmigaDOS (OFS, volume « Sprites ») avec Sprites.AMOS, Sprites.abk et Sprites.txt ; dans AMOS : menu Load (Maj+F1), disquette Sprites, Sprites.AMOS, puis Run (F1) ; copié sous le nom AUTOEXEC.AMOS sur une disquette AMOS amorçable, le programme se lance au démarrage.",
-        ctx.base
-    ));
+    manifest.push(match version {
+        Version::Creator => tr!(
+            "{}.adf : disquette de données AmigaDOS (OFS, volume « Sprites ») avec Sprites.AMOS, Sprites.abk et Sprites.txt ; dans AMOS : menu Load (Maj+F1), disquette Sprites, Sprites.AMOS, puis Run (F1) ; copié sous le nom AUTOEXEC.AMOS sur une disquette AMOS amorçable, le programme se lance au démarrage.",
+            ctx.base
+        ),
+        Version::Professional => tr!(
+            "{}.adf : disquette de données AmigaDOS (OFS, volume « Sprites ») avec Sprites.AMOS, Sprites.abk et Sprites.txt ; dans AMOS Professional : menu Project, Load, disquette Sprites, Sprites.AMOS, puis Project, Run ; copié sous le nom AutoExec.AMOS à la racine d'une copie de la disquette AMOSPro_System, le programme se lance au démarrage, avant l'éditeur.",
+            ctx.base
+        ),
+    });
     if let Some(l) = g.example_line {
         manifest.push(tr!(
             "exemple à partir de la ligne {l} (Do … Loop) : frames du premier sprite enchaînées au centre de l'écran ; Ctrl+C rend la main à l'éditeur."
@@ -12795,6 +12855,83 @@ mod tests {
             .unwrap_err()
             .to_string();
         assert!(err.contains("autre"), "{err}");
+    }
+
+    /// `amiga-amospro` : mêmes modes et mêmes fichiers que `amiga-amos`,
+    /// banque et listing identiques hors premier `Rem`, en-tête
+    /// « AMOS Pro101v », disquette cohérente ; mêmes refus.
+    #[test]
+    fn amiga_amospro_exports() {
+        use crate::basic::amos::Version;
+        use crate::basic::amos::bank::parse_amos_file;
+        use crate::basic::amos::tokenize::split_lines;
+        use crate::native::adf::read_ofs;
+        let e = find_exporter("amiga-amospro").unwrap();
+        assert!(e.is_basic_program());
+        assert_eq!(e.status(), ExportStatus::EmulatorVerified);
+        assert_eq!(e.options(), find_exporter("amiga-amos").unwrap().options());
+        for mode in [
+            "hw-sprite",
+            "hw-sprite-attached",
+            "hw-composite",
+            "sw-lores16",
+            "sw-lores32",
+            "sw-hires16",
+            "sw-ehb",
+            "sw-ham6",
+        ] {
+            assert!(e.supports("amiga-ocs", mode), "{mode}");
+            let p = amos_project(mode);
+            let pro = run_export(&p, "amiga-amospro", &ExportScope::Project).unwrap();
+            let old = run_export(&p, "amiga-amos", &ExportScope::Project).unwrap();
+            let get = |files: &[OutputFile], ext: &str| {
+                files
+                    .iter()
+                    .find(|f| f.name.ends_with(ext))
+                    .unwrap()
+                    .bytes
+                    .clone()
+            };
+            assert_eq!(
+                pro.iter().map(|f| &f.name).collect::<Vec<_>>(),
+                old.iter().map(|f| &f.name).collect::<Vec<_>>()
+            );
+            let (a, b) = (
+                parse_amos_file(&get(&pro, ".AMOS")).unwrap(),
+                parse_amos_file(&get(&old, ".AMOS")).unwrap(),
+            );
+            assert_eq!(&a.header, b"AMOS Pro101v\0\0\0\0", "{mode}");
+            assert_eq!((a.version(), a.tested()), (Version::Professional, false));
+            assert_eq!(a.banks, b.banks, "{mode}");
+            assert_eq!(get(&pro, ".abk"), get(&old, ".abk"));
+            assert_eq!(
+                split_lines(&a.source).unwrap()[1..],
+                split_lines(&b.source).unwrap()[1..],
+                "{mode}"
+            );
+            let text = String::from_utf8(get(&pro, "_amos.txt")).unwrap();
+            assert!(
+                text.starts_with("Rem ")
+                    && text.lines().next().unwrap().contains("AMOS Professional")
+            );
+            let adf = read_ofs(&get(&pro, ".adf")).unwrap();
+            let file = |n: &str| {
+                adf.iter()
+                    .find(|x| x.path == n)
+                    .and_then(|x| x.data.clone())
+            };
+            assert_eq!(file("Sprites.AMOS"), Some(get(&pro, ".AMOS")), "{mode}");
+            assert_eq!(file("Sprites.txt"), Some(text.into_bytes()));
+            assert_eq!(
+                run_export(&p, "amiga-amospro", &ExportScope::Project).unwrap(),
+                pro
+            );
+        }
+        let mut p = amos_project("sw-lores32");
+        let f = p.frame_mut(SpriteRef::new(0, 0).anim(0).frame(1)).unwrap();
+        f.paint(Point::new(1, 0), Ink::Color(0), Transparency::Mask);
+        assert!(run_export(&p, "amiga-amospro", &ExportScope::Project).is_err());
+        assert!(!e.supports("amiga-aga", "hw-sprite-16"));
     }
 
     #[test]

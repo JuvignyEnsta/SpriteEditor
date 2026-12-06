@@ -37,6 +37,11 @@
 //!   (colonnes attachées AGA : 2 colonnes de 32 et copie déplacée, 4
 //!   colonnes de 64, 4 colonnes de 64 dont une omise, 2 colonnes de 16 ;
 //!   banques OSPRM 1, 2 et 3), FS-UAE (A1200) ;
+//! - `amos`, `amospro` : `amiga-amos` et `amiga-amospro`, programmes
+//!   AMOS lancés au démarrage par AMOS The Creator V1.2 ou AMOS
+//!   Professional 2.00 (disquettes de l'utilisateur), FS-UAE (A500) ;
+//!   `amos-tokens` et `amospro-tokens` : tables des mots-clés et
+//!   retokenisation des programmes des disquettes, sans émulateur ;
 //! - `dai` : `dai-linear` + `dai_draw_masked` (8080), MAME (dai, injection Lua,
 //!   sans fenêtre) ;
 //! - `dai-basic` : `dai-basic`, MAME (dai, programme tapé par `natkeyboard`,
@@ -566,10 +571,24 @@ fn main() -> ExitCode {
             details: vec![format!("erreur : {e}")],
         }));
     }
+    if what == "amospro" || what == "all" {
+        results.push(amos::run_pro().unwrap_or_else(|e| Outcome {
+            name: "amospro",
+            ok: false,
+            details: vec![format!("erreur : {e}")],
+        }));
+    }
+    if what == "amospro-tokens" {
+        results.push(amos::run_pro_tokens().unwrap_or_else(|e| Outcome {
+            name: "amospro-tokens",
+            ok: false,
+            details: vec![format!("erreur : {e}")],
+        }));
+    }
     capture::shutdown();
     if results.is_empty() {
         eprintln!(
-            "usage : sprite-verify [spectrum|zx-basic|zx-boriel|c64|c64-composite|c64-basic|c64-basic-composite|cpc|cpc-basic|cpcplus|cpcplus-composite|cpcplus-basic|msx1|msx1-composite|msx-basic|msx-basic-bitmap|msx-basic-composite|msx2|msx2-or|msx2-composite|msx2-sw|msx2plus|turbor|sam|sam-basic|amiga|amiga-composite|aga|aga-composite|amiga-sw|amos|amos-tokens|apple2|a2-basic|apple2gs|archimedes|dai|dai-basic|enterprise|ep-basic|rp6502|rp6502-basic|rp6502-composite|atari|next|next-composite|oric|oric-basic|ql|ql-basic|thomson|thomson-basic|vga|all]"
+            "usage : sprite-verify [spectrum|zx-basic|zx-boriel|c64|c64-composite|c64-basic|c64-basic-composite|cpc|cpc-basic|cpcplus|cpcplus-composite|cpcplus-basic|msx1|msx1-composite|msx-basic|msx-basic-bitmap|msx-basic-composite|msx2|msx2-or|msx2-composite|msx2-sw|msx2plus|turbor|sam|sam-basic|amiga|amiga-composite|aga|aga-composite|amiga-sw|amos|amos-tokens|amospro|amospro-tokens|apple2|a2-basic|apple2gs|archimedes|dai|dai-basic|enterprise|ep-basic|rp6502|rp6502-basic|rp6502-composite|atari|next|next-composite|oric|oric-basic|ql|ql-basic|thomson|thomson-basic|vga|all]"
         );
         return ExitCode::from(2);
     }

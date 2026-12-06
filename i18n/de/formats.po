@@ -3124,7 +3124,6 @@ msgstr "  Sprite #{i:<3} {:<32} Muster {:>3}, Farben bei Offset {}"
 msgid "Palette (premier sprite) : .pal, {} entrée(s), {} octets."
 msgstr "Palette (erstes Sprite): .pal, {} Eintrag/Einträge, {} Bytes."
 
-
 msgid "Registre d'agrandissement : &{mag:02X} (X et Y codés sur 2 bits)."
 msgstr "Vergrößerungsregister: &{mag:02X} (X und Y mit 2 Bit codiert)."
 
@@ -3784,7 +3783,6 @@ msgstr "sam_draw.asm: Routinen sam_draw_masked (IX = maskierte sam-linear-Daten 
 
 msgid "MSX2 : sprites mode 2 (motifs, couleurs par ligne, palette V9938)"
 msgstr "MSX2: Sprites im Modus 2 (Muster, Farben pro Zeile, V9938-Palette)"
-
 
 msgid "CPC Plus : sprites ASIC (256 octets) et palette des sprites"
 msgstr "CPC Plus: ASIC-Sprites (256 Bytes) und Sprite-Palette"
@@ -4800,9 +4798,6 @@ msgstr "AMOS-Sprite-Bank: Kennung AmSp erwartet"
 msgid "banque de sprites AMOS tronquée"
 msgstr "AMOS-Sprite-Bank abgeschnitten"
 
-msgid "pas un programme AMOS 1.x (en-tête « AMOS Basic » attendu)"
-msgstr "kein AMOS-1.x-Programm (Kopf „AMOS Basic“ erwartet)"
-
 msgid "programme AMOS tronqué"
 msgstr "AMOS-Programm abgeschnitten"
 
@@ -4826,9 +4821,6 @@ msgstr "Bild {}: {} Bitplanes, {depth} erwartet für Hardware-Sprites"
 
 msgid "Exemple : images {} a {} du sprite '{}' enchainees"
 msgstr "Beispiel: Bilder {} bis {} von Sprite '{}' nacheinander"
-
-msgid "programme AMOS Basic genere par l'editeur de sprites"
-msgstr "AMOS-Basic-Programm, erzeugt vom Sprite-Editor"
 
 msgid "Couleurs 17 a 31 des sprites, lues dans la banque"
 msgstr "Spritefarben 17 bis 31, aus der Bank gelesen"
@@ -4965,8 +4957,32 @@ msgstr "ADF mit {} Byte ({ADF_SIZE} erwartet)"
 msgid "disquette non OFS (seul l'Old File System est lu)"
 msgstr "keine OFS-Diskette (nur das Old File System wird gelesen)"
 
-msgid "sprite de {height} lignes : AMOS n'affiche pas un sprite matériel de plus de {MAX_SPRITE_HEIGHT} lignes (tampon de {SPRITE_BUFFER_LINES} lignes, AMOS1_2.Env) ; réduire la hauteur ou afficher des bobs"
-msgstr "Sprite mit {height} Zeilen: AMOS zeigt keinen Hardware-Sprite mit mehr als {MAX_SPRITE_HEIGHT} Zeilen an (Puffer mit {SPRITE_BUFFER_LINES} Zeilen, AMOS1_2.Env); die Höhe verringern oder Bobs anzeigen"
-
 msgid "Programme AMOS Basic tokenisé (.AMOS, AMOS The Creator 1.2 ou ultérieur) avec sa banque de sprites intégrée (banque 1, AmSp : images en plans successifs, point chaud (0, 0), palette de 32 couleurs $0RGB), la même banque seule (.abk), le listing (texte) et une disquette de données .adf (OFS) qui contient les trois fichiers. Modes matériels : Sprite 0,X Hard(x),Y Hard(y),image ; images de 2 plans (3 couleurs, registres 17–19 recopiés dans 21–23, 25–27 et 29–31) ou de 4 plans (15 couleurs, paires attachées choisies par AMOS, registres 17–31), une image de 32 à 64 pixels occupant des sprites consécutifs, 126 lignes au plus (tampon des sprites d'AMOS). Modes logiciels : Screen Open à la profondeur du mode (64 couleurs = Extra Half-Brite, 4096 = HAM6), Double Buffer, Bob 1,x,y,image ; l'index 0 est transparent (masque calculé par AMOS) sauf dans les images sans pixel transparent (No Mask). Toutes les frames de tous les sprites sont dans la banque ; exemple : frames du premier sprite enchaînées au centre de l'écran. Le programme est enregistré non testé : AMOS le teste au lancement."
 msgstr "Tokenisiertes AMOS-Basic-Programm (.AMOS, AMOS The Creator 1.2 oder neuer) mit eingebauter Sprite-Bank (Bank 1, AmSp: Bilder in aufeinanderfolgenden Bitplanes, Hotspot (0, 0), Palette mit 32 Farben $0RGB), dieselbe Bank allein (.abk), das Listing (Text) und eine .adf-Datendiskette (OFS) mit den drei Dateien. Hardware-Modi: Sprite 0,X Hard(x),Y Hard(y),Bild; Bilder mit 2 Bitplanes (3 Farben, Register 17–19 nach 21–23, 25–27 und 29–31 kopiert) oder mit 4 Bitplanes (15 Farben, von AMOS gewählte verbundene Paare, Register 17–31), ein Bild von 32 bis 64 Pixeln belegt aufeinanderfolgende Sprites, höchstens 126 Zeilen (Sprite-Puffer von AMOS). Software-Modi: Screen Open in der Tiefe des Modus (64 Farben = Extra Half-Brite, 4096 = HAM6), Double Buffer, Bob 1,x,y,Bild; Index 0 ist transparent (von AMOS berechnete Maske), außer in Bildern ohne transparente Pixel (No Mask). Alle Frames aller Sprites sind in der Bank; Beispiel: Frames des ersten Sprites nacheinander in der Bildschirmmitte. Das Programm wird ungetestet gespeichert: AMOS testet es beim Start."
+
+msgid "pas un programme AMOS (en-tête « AMOS Basic » ou « AMOS Pro » attendu)"
+msgstr "kein AMOS-Programm (Kopf „AMOS Basic“ oder „AMOS Pro“ erwartet)"
+
+msgid "programme AMOS Basic genere par l'editeur de sprites"
+msgstr "AMOS-Basic-Programm, erzeugt vom Sprite-Editor"
+
+msgid "programme AMOS Professional genere par l'editeur de sprites"
+msgstr "AMOS-Professional-Programm, erzeugt vom Sprite-Editor"
+
+msgid "sprite de {height} lignes : AMOS n'affiche pas un sprite matériel de plus de {MAX_SPRITE_HEIGHT} lignes (tampon de {SPRITE_BUFFER_LINES} lignes, {config}) ; réduire la hauteur ou afficher des bobs"
+msgstr "Sprite mit {height} Zeilen: AMOS zeigt keinen Hardware-Sprite mit mehr als {MAX_SPRITE_HEIGHT} Zeilen an (Puffer mit {SPRITE_BUFFER_LINES} Zeilen, {config}); die Höhe verringern oder Bobs anzeigen"
+
+msgid "AMOS : procédure compilée sans fin (octet {p})"
+msgstr "AMOS: kompilierte Prozedur ohne Ende (Byte {p})"
+
+msgid "{amos_name} : programme AMOS Professional tokenisé ({} lignes, {} octets de code), enregistré non testé (en-tête « AMOS Pro101v ») ; banque 1 intégrée (sprites, {} image(s)) ; à charger dans AMOS Professional 2.00 (menu Project, Load) puis lancer (Project, Run)."
+msgstr "{amos_name}: tokenisiertes AMOS-Professional-Programm ({} Zeilen, {} Byte Code), ungetestet gespeichert (Kopf „AMOS Pro101v“); Bank 1 enthalten (Sprites, {} Bild(er)); in AMOS Professional 2.00 laden (Menü Project, Load) und starten (Project, Run)."
+
+msgid "{}.adf : disquette de données AmigaDOS (OFS, volume « Sprites ») avec Sprites.AMOS, Sprites.abk et Sprites.txt ; dans AMOS Professional : menu Project, Load, disquette Sprites, Sprites.AMOS, puis Project, Run ; copié sous le nom AutoExec.AMOS à la racine d'une copie de la disquette AMOSPro_System, le programme se lance au démarrage, avant l'éditeur."
+msgstr "{}.adf: AmigaDOS-Datendiskette (OFS, Volume „Sprites“) mit Sprites.AMOS, Sprites.abk und Sprites.txt; in AMOS Professional: Menü Project, Load, Diskette Sprites, Sprites.AMOS, dann Project, Run; als AutoExec.AMOS in das Hauptverzeichnis einer Kopie der Diskette AMOSPro_System kopiert, startet das Programm beim Booten, vor dem Editor."
+
+msgid "Amiga OCS : programme AMOS Professional (sprites matériels ou bobs, banque de sprites intégrée)"
+msgstr "Amiga OCS: AMOS-Professional-Programm (Hardware-Sprites oder Bobs, eingebaute Sprite-Bank)"
+
+msgid "Programme AMOS Professional tokenisé (.AMOS, en-tête « AMOS Pro101v », AMOS Professional 2.00) : même programme et même banque de sprites intégrée que l'export amiga-amos (banque 1, AmSp : images en plans successifs, point chaud (0, 0), palette de 32 couleurs $0RGB), avec la même banque seule (.abk), le listing (texte) et une disquette de données .adf (OFS) qui contient les trois fichiers. Modes matériels : Sprite 0,X Hard(x),Y Hard(y),image, images de 2 plans (3 couleurs) ou de 4 plans (15 couleurs, paires attachées choisies par AMOS), 126 lignes au plus ; modes logiciels : Screen Open à la profondeur du mode (Extra Half-Brite, HAM6), Double Buffer, Bob 1,x,y,image, index 0 transparent sauf dans les images sans pixel transparent (No Mask). Le programme est enregistré non testé : AMOS Professional le teste au lancement ; nommé AutoExec.AMOS à la racine de la disquette AMOSPro_System, il se lance au démarrage."
+msgstr "Tokenisiertes AMOS-Professional-Programm (.AMOS, Kopf „AMOS Pro101v“, AMOS Professional 2.00): dasselbe Programm und dieselbe eingebaute Sprite-Bank wie beim Export amiga-amos (Bank 1, AmSp: Bilder in aufeinanderfolgenden Bitplanes, Hotspot (0, 0), Palette mit 32 Farben $0RGB), dazu dieselbe Bank allein (.abk), das Listing (Text) und eine .adf-Datendiskette (OFS) mit den drei Dateien. Hardware-Modi: Sprite 0,X Hard(x),Y Hard(y),Bild, Bilder mit 2 Bitplanes (3 Farben) oder 4 Bitplanes (15 Farben, von AMOS gewählte verbundene Paare), höchstens 126 Zeilen; Software-Modi: Screen Open in der Tiefe des Modus (Extra Half-Brite, HAM6), Double Buffer, Bob 1,x,y,Bild, Index 0 transparent außer in Bildern ohne transparente Pixel (No Mask). Das Programm wird ungetestet gespeichert: AMOS Professional testet es beim Start; als AutoExec.AMOS im Hauptverzeichnis der Diskette AMOSPro_System startet es beim Booten."

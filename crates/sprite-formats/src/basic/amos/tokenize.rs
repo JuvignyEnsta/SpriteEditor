@@ -1,4 +1,6 @@
-//! Tokeniseur et lecteur (listing) du code source **AMOS Basic 1.x**.
+//! Tokeniseur et lecteur (listing) du code source **AMOS Basic 1.x** et
+//! **AMOS Professional 2.00** (même format de ligne, jetons d'AMOS 1.2
+//! conservés par AMOS Professional, voir [`super::Version`]).
 //!
 //! Références : `[amos-formats]` (ExoticA, *AMOS file formats*, section
 //! « AMOS source code file format ») et `[amostools]` (`amoslib.c` de
@@ -44,7 +46,8 @@
 //!   zéro, comme le drapeau `$80` des noms de procédure) : le tokeniseur
 //!   les laisse à zéro et le fichier est marqué « non testé » ;
 //! - tous les autres jetons sont le décalage du mot-clé dans la table
-//!   ([`super::tokens::KEYWORDS`]). Un mot-clé à **variantes** reçoit le
+//!   ([`super::tokens::KEYWORDS`], plus [`super::tokens::PRO_KEYWORDS`]
+//!   pour AMOS Professional). Un mot-clé à **variantes** reçoit le
 //!   jeton de la variante dont la signature a le même nombre de
 //!   paramètres, séparés de la même façon (`,` ou `To`), que l'appel :
 //!   `Cls` → `$0BAE`, `Cls 0` → `$0BB8`. Placé en tête d'instruction, un
@@ -60,7 +63,8 @@
 //! d'extension (`$004E`) et les flottants double précision d'AMOS Pro ne
 //! sont pas produits.
 
-use super::tokens::{KEYWORDS, Keyword};
+use super::Version;
+use super::tokens::{Keyword, all_keywords};
 use crate::error::FormatError;
 use sprite_i18n::tr;
 use std::collections::HashMap;
@@ -126,9 +130,15 @@ const EXTRA6: [u16; 4] = [0x2A40, 0x2A4A, 0x2A54, 0x2A64];
 /// Plus longue ligne admise par l'éditeur d'AMOS (caractères).
 pub const MAX_LINE_CHARS: usize = 255;
 
-/// Mot-clé de jeton `code`, s'il figure dans la table.
+/// Mot-clé de jeton `code`, s'il figure dans la table d'AMOS 1.2 ou
+/// d'AMOS Professional ([`all_keywords`]).
 pub fn keyword(code: u16) -> Option<&'static Keyword> {
-    KEYWORDS.iter().find(|k| k.code == code)
+    all_keywords().iter().find(|k| k.code == code)
+}
+
+/// Entrée `i` de la table complète.
+fn kw(i: usize) -> &'static Keyword {
+    &all_keywords()[i]
 }
 
 /// Taille des données qui suivent un mot-clé (champs de la phase de test).
@@ -403,43 +413,62 @@ fn list_line(line: &[u8], out: &mut String) -> Result<(), FormatError> {
 }
 
 /// Listing d'un code source tokenisé (suite de lignes, sans l'en-tête du
-/// fichier `.AMOS`), une ligne de texte par ligne AMOS, mis en page comme
-/// `listamos` d'amostools (indentation, espaces, majuscules).
+/// fichier `.AMOS`), une ligne de texte par ligne AMOS (voir
+/// [`split_lines`]), mis en page comme `listamos` d'amostools
+/// (indentation, espaces, majuscules). Les mots-clés d'AMOS 1.2 et d'AMOS
+/// Professional sont reconnus ; un jeton inconnu est écrit `Token_XXXX`.
 ///
 /// # Erreurs
-/// Ligne de longueur nulle ou tronquée.
+/// Ligne tronquée ou qui dépasse la fin.
 pub fn list_source(source: &[u8]) -> Result<String, FormatError> {
     let mut out = String::new();
-    let mut p = 0;
-    while p < source.len() {
-        let len = usize::from(source[p]) * 2;
-        let line = source
-            .get(p..p + len)
-            .filter(|l| l.len() >= 2)
-            .ok_or_else(|| {
-                FormatError::Corrupt(tr!("AMOS : ligne de longueur invalide à l'octet {p}"))
-            })?;
+    for line in split_lines(source)? {
         list_line(line, &mut out)?;
-        p += len;
     }
     Ok(out)
 }
 
+/// Bit des drapeaux d'une ligne `Procedure` (octet 10 de la ligne) : la
+/// procédure contient du code compilé (AMOS Professional), pas des jetons.
+const PROC_COMPILED: u8 = 0x10;
+
 /// Découpe un code source tokenisé en lignes (en-tête de deux octets
 /// compris).
 ///
+/// Comme `Prg_CptLines` d'AMOS Professional (`[amospro-source]`), un octet
+/// de longueur nul termine le programme (certains programmes des
+/// disquettes finissent par des mots nuls). Le corps d'une procédure
+/// **compilée** (drapeau `$10`, code machine produit par le compilateur
+/// d'AMOS Professional) n'est pas fait de lignes : il est sauté jusqu'à
+/// la ligne `End Proc`, à la distance que donne la ligne `Procedure`
+/// (comme `listamos`).
+///
 /// # Erreurs
-/// Ligne de longueur nulle ou qui dépasse la fin.
+/// Ligne qui dépasse la fin, procédure compilée sans fin.
 pub fn split_lines(source: &[u8]) -> Result<Vec<&[u8]>, FormatError> {
     let mut out = Vec::new();
     let mut p = 0;
-    while p < source.len() {
+    while p < source.len() && source[p] != 0 {
         let len = usize::from(source[p]) * 2;
         let line = source.get(p..p + len).filter(|_| len >= 2).ok_or_else(|| {
             FormatError::Corrupt(tr!("AMOS : ligne de longueur invalide à l'octet {p}"))
         })?;
         out.push(line);
-        p += len;
+        let compiled = be16(line, 2) == Some(TK_PROCEDURE)
+            && line.get(10).is_some_and(|f| f & PROC_COMPILED != 0);
+        if compiled {
+            let to_end = be32(line, 4).ok_or_else(|| {
+                FormatError::Corrupt(tr!("AMOS : ligne de longueur invalide à l'octet {p}"))
+            })? as usize;
+            p += 8 + to_end;
+            if p > source.len() {
+                return Err(FormatError::Corrupt(tr!(
+                    "AMOS : procédure compilée sans fin (octet {p})"
+                )));
+            }
+        } else {
+            p += len;
+        }
     }
     Ok(out)
 }
@@ -451,7 +480,7 @@ pub fn split_lines(source: &[u8]) -> Result<Vec<&[u8]>, FormatError> {
 /// Élément lexical d'une ligne.
 #[derive(Debug, Clone, PartialEq)]
 enum Item {
-    /// Mot-clé (index de l'entrée de tête dans `KEYWORDS`).
+    /// Mot-clé (index de l'entrée de tête dans [`all_keywords`]).
     Keyword(usize),
     /// Identificateur (nom en minuscules, drapeaux de suffixe).
     Ident(String, u8),
@@ -466,11 +495,12 @@ enum Item {
 }
 
 /// Noms de tête des mots-clés, en minuscules, triés du plus long au plus
-/// court (pour une reconnaissance gloutonne).
+/// court (pour une reconnaissance gloutonne), avec leur index dans la
+/// table complète.
 fn heads() -> &'static [(String, usize)] {
     static HEADS: std::sync::OnceLock<Vec<(String, usize)>> = std::sync::OnceLock::new();
     HEADS.get_or_init(|| {
-        let mut v: Vec<(String, usize)> = KEYWORDS
+        let mut v: Vec<(String, usize)> = all_keywords()
             .iter()
             .enumerate()
             .filter(|(_, k)| !k.alternative && !k.name.trim().is_empty())
@@ -522,9 +552,12 @@ fn match_keyword(text: &[u8], name: &str) -> Option<usize> {
     Some(p)
 }
 
-fn find_keyword(text: &[u8]) -> Option<(usize, usize)> {
+/// Mot-clé le plus long au début de `text` parmi les `limit` premières
+/// entrées de la table complète (celles de la version visée).
+fn find_keyword(text: &[u8], limit: usize) -> Option<(usize, usize)> {
     heads()
         .iter()
+        .filter(|(_, i)| *i < limit)
         .filter_map(|(name, i)| match_keyword(text, name).map(|len| (*i, len)))
         .max_by(|a, b| a.1.cmp(&b.1).then(b.0.cmp(&a.0)))
 }
@@ -535,7 +568,7 @@ fn parse_err(line: usize, why: String) -> FormatError {
 
 /// Découpe une ligne (octets ISO-8859-1) en éléments ; les caractères
 /// non ASCII ne sont admis que dans les chaînes et les commentaires.
-fn lex(b: &[u8], line_no: usize) -> Result<Vec<Item>, FormatError> {
+fn lex(b: &[u8], line_no: usize, limit: usize) -> Result<Vec<Item>, FormatError> {
     let text = |s: usize, e: usize| String::from_utf8_lossy(&b[s..e]).into_owned();
     let mut items = Vec::new();
     let mut p = 0;
@@ -556,7 +589,7 @@ fn lex(b: &[u8], line_no: usize) -> Result<Vec<Item>, FormatError> {
         while q < b.len() && is_ident_char(b[q]) {
             q += 1;
         }
-        if b.get(q) == Some(&b':') && find_keyword(&b[s..]).is_none_or(|(_, l)| l < q - s) {
+        if b.get(q) == Some(&b':') && find_keyword(&b[s..], limit).is_none_or(|(_, l)| l < q - s) {
             items.push(Item::Label(text(s, q).to_ascii_lowercase()));
             p = q + 1;
         }
@@ -642,8 +675,8 @@ fn lex(b: &[u8], line_no: usize) -> Result<Vec<Item>, FormatError> {
             statement_start = false;
             continue;
         }
-        if let Some((i, len)) = find_keyword(&b[p..]) {
-            let code = KEYWORDS[i].code;
+        if let Some((i, len)) = find_keyword(&b[p..], limit) {
+            let code = kw(i).code;
             p += len;
             if code == TK_REM {
                 items.push(Item::Rem(TK_REM, b[p..].to_vec()));
@@ -688,7 +721,7 @@ fn lex(b: &[u8], line_no: usize) -> Result<Vec<Item>, FormatError> {
 /// fonction.
 fn call_shape(items: &[Item], from: usize, function: bool) -> String {
     let code = |i: &Item| match i {
-        Item::Keyword(k) => Some(KEYWORDS[*k].code),
+        Item::Keyword(k) => Some(kw(*k).code),
         _ => None,
     };
     let mut shape = String::new();
@@ -744,15 +777,31 @@ fn sig_shape(sig: &str) -> String {
 }
 
 /// Variante d'un mot-clé (entrée de tête `head`) qui convient à l'appel
-/// commençant à l'élément `at`.
-fn resolve(items: &[Item], at: usize, head: usize, statement_start: bool) -> usize {
-    let variants: Vec<usize> = std::iter::once(head)
-        .chain((head + 1..KEYWORDS.len()).take_while(|&i| KEYWORDS[i].alternative))
-        .collect();
+/// commençant à l'élément `at`. Les variantes sont les entrées qui suivent
+/// la tête avec un nom `$80`, et les autres entrées de même nom (`Set Dir`
+/// a deux entrées de tête, `$17B6` et `$17C4`), parmi les `limit`
+/// premières.
+fn resolve(items: &[Item], at: usize, head: usize, statement_start: bool, limit: usize) -> usize {
+    let name = kw(head).name.trim();
+    let mut variants: Vec<usize> = Vec::new();
+    let mut current = false;
+    for (i, k) in all_keywords().iter().enumerate().take(limit) {
+        current = if k.alternative {
+            current
+        } else {
+            k.name.trim().eq_ignore_ascii_case(name)
+        };
+        if current {
+            variants.push(i);
+        }
+    }
+    if !variants.contains(&head) {
+        variants = vec![head];
+    }
     if variants.len() == 1 {
         return head;
     }
-    let is_instruction = |i: usize| KEYWORDS[i].signature.starts_with('I');
+    let is_instruction = |i: usize| kw(i).signature.starts_with('I');
     let candidates: Vec<usize> = {
         let same: Vec<usize> = variants
             .iter()
@@ -768,19 +817,21 @@ fn resolve(items: &[Item], at: usize, head: usize, statement_start: bool) -> usi
     let shape = call_shape(items, at + 1, function);
     // « Add v,n » et « Add v,n,a To b » ont la même signature (I) dans la
     // table : la forme à bornes est la variante.
-    if KEYWORDS[head].code == TK_ADD {
+    if kw(head).code == TK_ADD {
         return if shape.contains('t') { head + 1 } else { head };
     }
     candidates
         .iter()
         .copied()
-        .find(|&i| sig_shape(KEYWORDS[i].signature) == shape)
+        .find(|&i| sig_shape(kw(i).signature) == shape)
         .unwrap_or(candidates[0])
 }
 
 /// État du tokeniseur sur l'ensemble du programme.
 #[derive(Debug, Default)]
 struct State {
+    /// Nombre d'entrées de la table complète reconnues (version visée).
+    limit: usize,
     /// Variables globales : (nom, drapeaux) → décalage.
     vars: HashMap<(String, u8), u16>,
     /// Noms de procédures (minuscules).
@@ -818,7 +869,7 @@ fn push_text(out: &mut Vec<u8>, text: &[u8]) {
 /// `$0012`. L'indentation n'est pas calculée ici : AMOS conserve celle de
 /// la saisie (voir [`tokenize_program`]).
 fn tokenize_line(text: &[u8], line_no: usize, st: &mut State) -> Result<Vec<u8>, FormatError> {
-    let items = lex(text, line_no)?;
+    let items = lex(text, line_no, st.limit)?;
     let mut out = Vec::new();
     let mut statement_start = true;
     let mut label_context = false;
@@ -830,8 +881,8 @@ fn tokenize_line(text: &[u8], line_no: usize, st: &mut State) -> Result<Vec<u8>,
                 continue;
             }
             Item::Keyword(head) => {
-                let i = resolve(&items, n, *head, statement_start);
-                let code = KEYWORDS[i].code;
+                let i = resolve(&items, n, *head, statement_start, st.limit);
+                let code = kw(i).code;
                 push16(&mut out, code);
                 out.extend(std::iter::repeat_n(0, extra_len(code)));
                 label_context = matches!(
@@ -853,7 +904,7 @@ fn tokenize_line(text: &[u8], line_no: usize, st: &mut State) -> Result<Vec<u8>,
                     // Tableau : nom suivi d'une parenthèse (drapeau $40).
                     let array = matches!(
                         items.get(n + 1),
-                        Some(Item::Keyword(k)) if KEYWORDS[*k].code == TK_OPEN
+                        Some(Item::Keyword(k)) if kw(*k).code == TK_OPEN
                     );
                     let flags = *flags | if array { 0x40 } else { 0 };
                     let next = (st.vars.len() * 6) as u16;
@@ -865,7 +916,7 @@ fn tokenize_line(text: &[u8], line_no: usize, st: &mut State) -> Result<Vec<u8>,
                 // « Then 3250 » : numéro de ligne visé (étiquette).
                 let after_then = n > 0
                     && matches!(items[n - 1], Item::Keyword(k)
-                        if matches!(KEYWORDS[k].code, TK_THEN | TK_ELSE));
+                        if matches!(kw(k).code, TK_THEN | TK_ELSE));
                 if after_then && *token == TK_INT {
                     push_name(&mut out, TK_LABEL_REF, 0, &v.to_string(), 0);
                 } else {
@@ -908,7 +959,13 @@ fn tokenize_line(text: &[u8], line_no: usize, st: &mut State) -> Result<Vec<u8>,
 
 /// Tokenise un programme AMOS (texte, une ligne AMOS par ligne) : retourne
 /// le code source tokenisé (suite de lignes), tel qu'il suit l'en-tête
-/// d'un fichier `.AMOS`. Les lignes vides sont ignorées.
+/// d'un fichier `.AMOS`. Les lignes vides sont ignorées pour AMOS 1.x et
+/// conservées pour AMOS Professional, dont l'éditeur les enregistre
+/// (ligne de deux mots : longueur 2, indentation, jeton nul ; les
+/// programmes de ses disquettes en contiennent). Seuls les
+/// mots-clés de `version` sont reconnus : avec [`Version::Creator`], un
+/// mot-clé propre à AMOS Professional (`Else If`, `Dialog`…) est lu
+/// comme un nom de variable ou de procédure, comme le ferait AMOS 1.2.
 ///
 /// # Erreurs
 /// Caractère inattendu (non ASCII hors des chaînes et commentaires, hors
@@ -916,13 +973,21 @@ fn tokenize_line(text: &[u8], line_no: usize, st: &mut State) -> Result<Vec<u8>,
 /// de 255 caractères ou de plus de 255 mots tokenisés.
 ///
 /// ```
+/// use sprite_formats::basic::amos::Version;
 /// use sprite_formats::basic::amos::tokenize::tokenize_program;
 /// // « Cls 0 » : variante à un paramètre ($0BB8) puis l'entier 0.
-/// let src = tokenize_program("Cls 0\n").unwrap();
+/// let src = tokenize_program("Cls 0\n", Version::Creator).unwrap();
 /// assert_eq!(src, [0x06, 0x01, 0x0B, 0xB8, 0x00, 0x3E, 0, 0, 0, 0, 0, 0]);
+/// // « Else If » n'existe que dans AMOS Professional ($25A4, 2 octets
+/// // calculés par la phase de test).
+/// let pro = tokenize_program("Else If A\n", Version::Professional).unwrap();
+/// assert_eq!(&pro[2..6], [0x25, 0xA4, 0x00, 0x00]);
 /// ```
-pub fn tokenize_program(text: &str) -> Result<Vec<u8>, FormatError> {
-    let mut st = State::default();
+pub fn tokenize_program(text: &str, version: Version) -> Result<Vec<u8>, FormatError> {
+    let mut st = State {
+        limit: super::tokens::keywords(version).len(),
+        ..State::default()
+    };
     // Noms de procédures : déclarés par « Procedure NOM ».
     for line in text.lines() {
         let l = line.trim_start();
@@ -942,7 +1007,7 @@ pub fn tokenize_program(text: &str) -> Result<Vec<u8>, FormatError> {
     }
     let mut source = Vec::new();
     for (n, line) in text.lines().enumerate() {
-        if line.trim().is_empty() {
+        if line.trim().is_empty() && version == Version::Creator {
             continue;
         }
         let bytes: Vec<u8> = line
@@ -983,10 +1048,12 @@ pub fn tokenize_program(text: &str) -> Result<Vec<u8>, FormatError> {
 /// test d'AMOS remis à zéro (décalages des variables, données des `For`,
 /// `If`, `Do`, `Procedure`…) et les conversions faites par le test
 /// ramenées à la forme de l'éditeur (appels de procédure `$0012` et
-/// étiquettes visées `$0018` en variables `$0006`, drapeau `$80` des noms
-/// de procédure retiré) : sert à comparer une ligne
+/// étiquettes visées `$0018` en variables `$0006`, drapeaux autres que
+/// `#` et `$` des noms retirés : `$80` des procédures, `$40` des tableaux,
+/// `$08` des fonctions `Def Fn`) : sert à comparer une ligne
 /// retokenisée à l'original d'un programme testé. Avec `heads`, chaque
-/// variante de mot-clé est de plus remplacée par son entrée de tête.
+/// variante de mot-clé est de plus remplacée par la première entrée de
+/// tête de même nom.
 ///
 /// # Erreurs
 /// Ligne tronquée.
@@ -1007,7 +1074,10 @@ pub fn mask_test_fields(line: &[u8], heads: bool) -> Result<Vec<u8>, FormatError
             if token == TK_PROC_CALL || token == TK_LABEL_REF {
                 out[p - 2..p].copy_from_slice(&TK_VAR.to_be_bytes());
             }
-            out[p + 3] &= !0x80;
+            // $80 : nom de procédure, $40 : tableau, $08 : nom de `Def Fn`…
+            // posés par la phase de test : l'éditeur n'écrit que 0, 1 ou 2
+            // (routine TkV8 de `+Token.s` d'AMOS Professional).
+            out[p + 3] &= 0x03;
             p += 4 + n + (n & 1);
         } else if matches!(token, TK_BIN | TK_HEX | TK_INT | TK_FLOAT) {
             p += 4;
@@ -1020,12 +1090,13 @@ pub fn mask_test_fields(line: &[u8], heads: bool) -> Result<Vec<u8>, FormatError
             let n = usize::from(*line.get(p + 1).ok_or_else(bad)?);
             p += 2 + n + (n & 1);
         } else {
-            if heads && let Some(i) = KEYWORDS.iter().position(|k| k.code == token) {
-                let head = (0..=i)
-                    .rev()
-                    .find(|&j| !KEYWORDS[j].alternative)
+            if heads && let Some(i) = all_keywords().iter().position(|k| k.code == token) {
+                let name = kw(i).name.trim();
+                let head = all_keywords()
+                    .iter()
+                    .position(|k| !k.alternative && k.name.trim().eq_ignore_ascii_case(name))
                     .unwrap_or(i);
-                out[p - 2..p].copy_from_slice(&KEYWORDS[head].code.to_be_bytes());
+                out[p - 2..p].copy_from_slice(&kw(head).code.to_be_bytes());
             }
             let n = extra_len(token);
             for b in out.iter_mut().skip(p).take(n) {
@@ -1040,9 +1111,10 @@ pub fn mask_test_fields(line: &[u8], heads: bool) -> Result<Vec<u8>, FormatError
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::basic::amos::tokens::KEYWORDS;
 
     fn line(text: &str) -> Vec<u8> {
-        tokenize_program(text).unwrap()
+        tokenize_program(text, Version::Creator).unwrap()
     }
 
     #[test]
@@ -1136,7 +1208,7 @@ mod tests {
         let text = "Rem Essai\nScreen Open 0,320,256,4,Lowres\nCurs Off : Flash Off : Hide \n\
                     Do \n   For I=1 To 2\n      Sprite 0,X Hard(16),Y Hard(16),I : Wait 5\n   \
                     Next I\nLoop \n";
-        let src = tokenize_program(text).unwrap();
+        let src = tokenize_program(text, Version::Creator).unwrap();
         assert_eq!(list_source(&src).unwrap(), text);
         // Indentation : 1 au niveau 0, 4 dans Do, 7 dans For.
         let lines = split_lines(&src).unwrap();
@@ -1147,7 +1219,7 @@ mod tests {
     #[test]
     fn procedures_labels_and_floats() {
         let text = "MAKE\nGoto FIN\nFIN:\nProcedure MAKE\n   A#=0.5\nEnd Proc\n";
-        let src = tokenize_program(text).unwrap();
+        let src = tokenize_program(text, Version::Creator).unwrap();
         let lines = split_lines(&src).unwrap();
         // Appel de procédure : forme de l'éditeur ($0006, drapeaux nuls).
         assert_eq!(&lines[0][2..4], &[0x00, 0x06]);
@@ -1168,11 +1240,99 @@ mod tests {
 
     #[test]
     fn refusals() {
-        assert!(tokenize_program("Print \"abc\n").is_err());
-        assert!(tokenize_program("Print \"€\"\n").is_err());
-        assert!(tokenize_program("Print é\n").is_err());
+        assert!(tokenize_program("Print \"abc\n", Version::Creator).is_err());
+        assert!(tokenize_program("Print \"€\"\n", Version::Creator).is_err());
+        assert!(tokenize_program("Print é\n", Version::Creator).is_err());
         let long = format!("Rem {}\n", "x".repeat(300));
-        assert!(tokenize_program(&long).is_err());
-        assert!(list_source(&[0, 0]).is_err());
+        assert!(tokenize_program(&long, Version::Creator).is_err());
+        assert!(list_source(&[5, 1, 0, 0]).is_err());
+    }
+
+    /// Table d'AMOS Professional : préfixe d'AMOS 1.2 puis 117 mots-clés
+    /// triés ; tokenisation selon la version visée.
+    #[test]
+    fn professional_keywords() {
+        use crate::basic::amos::tokens::{PRO_KEYWORDS, all_keywords, keywords};
+        let codes: Vec<i16> = all_keywords().iter().map(|k| k.code as i16).collect();
+        assert!(codes.windows(2).all(|w| w[0] < w[1]));
+        assert_eq!(PRO_KEYWORDS.len(), 117);
+        assert_eq!(keywords(Version::Creator).len(), 664);
+        assert_eq!(keywords(Version::Professional).len(), 781);
+        assert_eq!(keyword(0x2516).unwrap().name, "ntsc");
+        // « Ntsc » : mot-clé d'AMOS Professional, variable pour AMOS 1.2.
+        let pro = tokenize_program("A=Ntsc\n", Version::Professional).unwrap();
+        assert_eq!(&pro[10..14], [0xFF, 0xA2, 0x25, 0x16]);
+        let old = tokenize_program("A=Ntsc\n", Version::Creator).unwrap();
+        assert_eq!(&old[10..14], [0xFF, 0xA2, 0x00, 0x06]);
+        // Variantes d'un mot-clé d'AMOS Professional (Frame Load a To b[,c]).
+        let pro = tokenize_program("X=Frame Load(1 To 2,3)\n", Version::Professional).unwrap();
+        assert_eq!(&pro[12..14], [0x25, 0xE0]);
+        assert_eq!(list_source(&pro).unwrap(), "X=Frame Load(1 To 2,3)\n");
+        // Lignes vides : conservées pour AMOS Professional seulement.
+        let text = "Cls\n\n   \nCls\n";
+        let pro = tokenize_program(text, Version::Professional).unwrap();
+        let lines = split_lines(&pro).unwrap();
+        assert_eq!(lines.len(), 4);
+        assert_eq!(lines[1], [2, 1, 0, 0]);
+        assert_eq!(lines[2], [2, 4, 0, 0]);
+        assert_eq!(
+            split_lines(&tokenize_program(text, Version::Creator).unwrap())
+                .unwrap()
+                .len(),
+            2
+        );
+    }
+
+    /// `Set Dir` a deux entrées de tête ($17B6 « n », $17C4 « n,filtre$ ») :
+    /// le nombre de paramètres choisit l'entrée ; `mask_test_fields` les
+    /// confond avec `heads`, et retire les drapeaux posés par le test.
+    #[test]
+    fn same_name_heads_and_test_flags() {
+        let one = tokenize_program("Set Dir 30\n", Version::Creator).unwrap();
+        let two = tokenize_program("Set Dir 30,\"*\"\n", Version::Creator).unwrap();
+        assert_eq!(&one[2..4], [0x17, 0xB6]);
+        assert_eq!(&two[2..4], [0x17, 0xC4]);
+        let mut a = two.clone();
+        a[2..4].copy_from_slice(&[0x17, 0xB6]);
+        assert_eq!(
+            mask_test_fields(&a, true).unwrap(),
+            mask_test_fields(&two, true).unwrap()
+        );
+        // « Dim A(3) » : drapeau $40 (tableau) du tokeniseur, absent de la
+        // forme de l'éditeur ; confondus par mask_test_fields.
+        let dim = tokenize_program("Dim A(3)\n", Version::Creator).unwrap();
+        assert_eq!(dim[9], 0x40);
+        let mut editor = dim.clone();
+        editor[9] = 0;
+        assert_eq!(
+            mask_test_fields(&dim, false).unwrap(),
+            mask_test_fields(&editor, false).unwrap()
+        );
+    }
+
+    /// Octet de longueur nul : fin du programme ; procédure compilée
+    /// (drapeau $10) : corps sauté jusqu'à `End Proc`.
+    #[test]
+    fn end_marker_and_compiled_procedure() {
+        let mut src = tokenize_program("Cls\n", Version::Creator).unwrap();
+        src.extend_from_slice(&[0, 0, 0, 0]);
+        assert_eq!(split_lines(&src).unwrap().len(), 1);
+        assert_eq!(list_source(&src).unwrap(), "Cls \n");
+        // Procedure P (compilée, 6 octets de code) / code / End Proc.
+        let mut prog = tokenize_program("Procedure P\n", Version::Creator).unwrap();
+        let body = [0x4E, 0x75, 0x4E, 0x71, 0x4E, 0x71];
+        let to_end = (prog.len() - 8 + body.len()) as u32;
+        prog[4..8].copy_from_slice(&to_end.to_be_bytes());
+        prog[10] = 0xD0;
+        prog.extend_from_slice(&body);
+        prog.extend(tokenize_program("End Proc\nCls\n", Version::Creator).unwrap());
+        let lines = split_lines(&prog).unwrap();
+        assert_eq!(lines.len(), 3);
+        assert_eq!(&lines[1][2..4], [0x03, 0x90]);
+        let listed = list_source(&prog).unwrap();
+        let listed: Vec<&str> = listed.lines().map(str::trim_end).collect();
+        assert_eq!(listed, ["Procedure P", "End Proc", "Cls"]);
+        prog[4..8].copy_from_slice(&0x1000u32.to_be_bytes());
+        assert!(split_lines(&prog).is_err());
     }
 }
