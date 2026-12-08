@@ -23,6 +23,8 @@ doctests (exemples de la documentation rustdoc exécutés par
     CGA (8 de \crate{sprite-hardware}, 7 de \crate{sprite-formats}, 1 de
     \crate{sprite-verify}, 2 doctests) ; 752 le même jour avec le PC EGA
     (4 de \crate{sprite-hardware}, 6 de \crate{sprite-formats}, 1 de
+    \crate{sprite-verify}, 1 doctest) ; 761 le même jour avec l'export
+    \code{pc-gwbasic} (6 de \crate{sprite-formats}, 2 de
     \crate{sprite-verify}, 1 doctest) ; 703 avant \code{atari-stos}, 701 avant les grands sprites
     AMOS, 695 avec le seul \code{amiga-amos}, 671 au commit
     \code{64f3d6a} lui-même). Les chiffres de la rédaction initiale
@@ -37,20 +39,20 @@ doctests (exemples de la documentation rustdoc exécutés par
     \crate{sprite-hardware} (unitaires) & 224 & ok \\
     \crate{sprite-hardware} (intégration \fichier{i18n.rs}) & 4 & ok \\
     \crate{sprite-render} (unitaires) & 14 & ok \\
-    \crate{sprite-formats} (unitaires) & 277 & ok \\
+    \crate{sprite-formats} (unitaires) & 283 & ok \\
     \crate{sprite-formats} (intégration \fichier{workflow.rs}) & 3 & ok \\
     \crate{sprite-formats} (intégration \fichier{i18n\_exports.rs}) & 1 & ok \\
     \crate{sprite-i18n} (unitaires) & 7 & ok \\
     \crate{sprite-app} (binaire \code{sprite-editor}) & 35 & ok \\
     \crate{sprite-cli} (intégration \fichier{lang.rs}, \fichier{layers\_next.rs}, \fichier{layers\_tiles.rs}) & 10 & ok \\
-    \crate{sprite-verify} (binaire, sans émulateur) & 55 & ok \\
+    \crate{sprite-verify} (binaire, sans émulateur) & 57 & ok \\
     doctests \crate{sprite-core} & 10 & ok \\
-    doctests \crate{sprite-formats} & 18 & ok \\
+    doctests \crate{sprite-formats} & 19 & ok \\
     doctests \crate{sprite-hardware} & 23 & ok \\
     doctests \crate{sprite-i18n} & 2 & ok \\
     doctests \crate{sprite-render} & 0 & --- \\
     \midrule
-    Total & 752 & 0 échec \\
+    Total & 761 & 0 échec \\
     \bottomrule
   \end{tabular}
 \end{table}
@@ -1466,6 +1468,7 @@ cargo run -p sprite-verify -- ql         # sQLux (ROM Minerva), MODE 4 et MODE 8
 cargo run -p sprite-verify -- thomson    # dcmoto (wine), pilotage à la souris, dont TO9
 cargo run -p sprite-verify -- cga        # DOSBox (machine=cga), 160x100 et 320x200, six jeux
 cargo run -p sprite-verify -- ega        # DOSBox (machine=ega), 0Dh (BIOS, remappé) et 10h (deux palettes)
+cargo run -p sprite-verify -- gwbasic    # GW-BASIC 3.23 dans DOSBox (cga, ega), pc-gwbasic, 12 cas (ADR-070)
 cargo run -p sprite-verify -- vga        # DOSBox, mode 13h
 # les cibles à fenêtre tournent dans un serveur Xephyr commun (capture::display)
 cargo run -p sprite-verify               # « all » par défaut
@@ -1476,9 +1479,9 @@ cargo run -p sprite-verify               # « all » par défaut
 \code{if} : spectrum, cpc, cpcplus, msx1, zx-basic, zx-boriel, msx-basic, msx-basic-bitmap, c64-basic, ql-basic, a2-basic, cpc-basic, msx2, dai, enterprise, msx2-sw,
 amiga-sw, msx2plus, turbor, msx2-or, sam, amiga, aga, archimedes, atari,
 next, sam-basic, oric-basic, oric, rp6502, rp6502-basic, ep-basic,
-dai-basic, thomson-basic, thomson, apple2, apple2gs, ql, cga, ega, vga, c64,
-c64-composite, msx1-composite (quarante-quatre cibles ; \code{cga} et \code{ega}, entre \code{ql} et \code{vga},
-depuis le 8~décembre 2026 ; les deux dernières depuis le 4~décembre 2026 ; \code{cpcplus-basic}, ajoutée le même jour,
+dai-basic, thomson-basic, thomson, apple2, apple2gs, ql, cga, ega, gwbasic, vga, c64,
+c64-composite, msx1-composite (quarante-cinq cibles ; \code{cga} et \code{ega}, entre \code{ql} et \code{vga},
+depuis le 8~décembre 2026, suivies de \code{gwbasic} le même jour ; les deux dernières depuis le 4~décembre 2026 ; \code{cpcplus-basic}, ajoutée le même jour,
 s'exécute entre \code{a2-basic} et \code{cpc-basic} ; \code{amos},
 ajoutée le 6~décembre 2026, s'exécute après les autres, suivie
 d'\code{amospro} puis de \code{stos} (même date), juste avant l'arrêt du
@@ -1522,8 +1525,11 @@ quarante cibles et \code{all}, \code{msx2-sw}, \code{dai},
 \code{msx-basic-bitmap}, \code{c64-basic}, \code{ql-basic},
 \code{a2-basic}, \code{oric-basic}, \code{sam-basic},
 \code{thomson-basic}, \code{dai-basic}, \code{ep-basic},
-\code{rp6502}, \code{rp6502-basic}, \code{cpcplus-basic}, \code{amos} et
-\code{amos-tokens} compris).
+\code{rp6502}, \code{rp6502-basic}, \code{cpcplus-basic}, \code{amos},
+\code{amos-tokens} et \code{gwbasic} compris).
+La cible \code{gwbasic} exige la disquette de GW-BASIC~3.23 de
+l'utilisateur (\code{GWBASIC\_DISK}, sinon
+\fichier{\textasciitilde/Emulations/PC/Microsoft GW-Basic 3.23 (5.25)/disk1.img}).
 Conséquence : sans les ROM système d'un turbo~R,
 \code{cargo run -p sprite-verify} (\code{all}) se termine avec le
 code~1, la cible \code{turbor} échouant avant de lancer openMSX
@@ -3293,6 +3299,24 @@ lecture du TR. \textbf{Limites} : DOSBox émule une carte de 256~Ko, le cas
 matériel. La variable \code{EGA\_PROBE=<source.s>} lance un source
 quelconque à la place des cas.
 
+\subsection{Programmes GW-BASIC dans DOSBox (8~décembre 2026)}
+\label{sec:verif-gwbasic}
+
+\fichier{gwbasic.rs} (cible \code{gwbasic}) exécute les programmes de
+\code{pc-gwbasic} dans le vrai GW-BASIC~3.23, lancé par
+\code{GWBASIC PROG.BAS} dans DOSBox~0.74-3 (\code{machine=cga} ou
+\code{ega}) par \code{cga::launch\_dosbox}, qui factorise désormais le
+lancement de \code{cga::run\_dosbox}. \fichier{GWBASIC.EXE} est lu dans
+l'image FAT12 de la disquette de l'utilisateur (\code{fat12::read\_files}),
+écrit le temps d'un lancement dans le dossier temporaire du cas, sous
+\fichier{target/verify/gwbasic/}, puis effacé ; il n'entre jamais dans le
+dépôt. Douze cas, \textbf{0~pixel différent} dans chacun
+(tableau~\ref{tab:basic-gwbasic-verif}, procédure
+section~\ref{sec:basic-gwbasic-verif-dev}). \code{GWBASIC\_PROBE=<fichier.bas>}
+lance un programme sonde quelconque à la place des cas (c'est ainsi que
+les faits de \fichier{verification.md}, section \code{[gw-basic]}, ont
+été relevés), \code{GWBASIC\_CASE} restreint les cas.
+
 \subsection{Atari Falcon dans Hatari (jalon~5)}
 \label{sec:verif-falcon}
 
@@ -4705,6 +4729,7 @@ le matériel réel (RP6502-PICO ou RP6502-FPGA).
     \code{amiga-amos} (6~décembre 2026) & FS-UAE~3.0.3 (A500, Kickstart~1.3) + AMOS The Creator V1.2 (disquettes de l'utilisateur) ; programme exporté avec son exemple, ligne de repères tokenisée, \fichier{AUTOEXEC.AMOS} d'une copie temporaire de la disquette programme & 0 pixel différent sur 320×256 ou 640×256 (treize cas : 3 et 15~couleurs, 126~lignes, 127 et 256~lignes et 64×256 avec \code{Set Sprite Buffer}, 64~points, animation, bobs 16 et 32~couleurs, haute résolution, EHB, HAM6) \\
     \code{amiga-amospro} (6~décembre 2026) & FS-UAE~3.0.3 (A500, 512~Kio \emph{Chip} + 512~Kio de mémoire lente, Kickstart~1.3) + AMOS Professional~2.00 (disquettes de l'utilisateur) ; mêmes projets, \fichier{AutoExec.AMOS} d'une copie temporaire de \code{AMOSPro\_System} & 0 pixel différent (les treize mêmes cas) \\
     \code{atari-stos} (6~décembre 2026) & Hatari~2.4.1 (ST : TOS~1.02 ; STE : TOS~2.06) + STOS Basic~2.6 et~2.5 (archives de l'utilisateur) ; programme exporté avec son exemple, ligne de repères, \fichier{AUTOEXEC.BAS} d'une disquette temporaire, ou \code{load} tapé depuis la disquette \fichier{.ST} exportée & 0 pixel différent (dix cas : ST et STE, basse et moyenne résolution, STOS~2.5, limite du tampon, \fichier{.ASC} + \fichier{.MBK} et \fichier{.BAS} chargés depuis le lecteur~B) \\
+    \code{pc-gwbasic} (8~décembre 2026) & DOSBox~0.74-3 (\code{machine=cga} et \code{ega}) + GW-BASIC~3.23 (disquette de l'utilisateur, lue en place) ; programme exporté complété de lignes 60000 (fond à motif, affichages avec et sans sauvegarde, restaurations, \code{FRE(0)}), lancé par \code{GWBASIC PROG.BAS} & 0 pixel différent sur l'écran entier (douze cas : 160×100, six jeux du 320×200, \code{DATA} décimales, 30~frames, 0Dh, 10h, plus grand programme accepté, deux exemples livrés) \\
   \bottomrule
 \end{longtable}
 }

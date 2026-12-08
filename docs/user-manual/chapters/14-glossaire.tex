@@ -586,6 +586,12 @@
     consécutifs d'une ligne qui partagent un octet couleur, donc deux
     couleurs au plus (section~\ref{sec:thomson-8x1}). Voir aussi
     \emph{champ (DAI)}.
+  \item[GW-BASIC] BASIC interprété de Microsoft pour MS-DOS, version
+    \enquote{disque} du BASICA de l'IBM~PC ; programmes en texte ASCII
+    (ou tokenisés), lignes de 255~caractères au plus en version~3.23.
+    L'exporteur \id{pc-gwbasic} en produit pour le CGA et l'EGA
+    (section~\ref{sec:basic-gwbasic}). Voir aussi \emph{PUT
+    (GW-BASIC)}.
   \item[HGR] haute résolution de l'Apple~//e : 280 points de l'écran
     (140 points logiques en couleur) × 192 lignes, 40 octets de 7 points
     par ligne en ordre entrelacé, page~1 en
@@ -1004,6 +1010,13 @@
     ajoute ainsi \texttt{SPRITE sprite,x,y,frame}
     (section~\ref{sec:basic-ql-appel}) ; c'est l'équivalent d'une RSX du
     CPC.
+  \item[PUT (GW-BASIC)] instruction de GW-BASIC qui recopie dans
+    l'écran graphique un rectangle gardé dans un tableau par
+    \texttt{GET}, en le combinant à l'écran (\texttt{PSET},
+    \texttt{PRESET}, \texttt{AND}, \texttt{OR}, \texttt{XOR}) ;
+    \texttt{PUT \ldots,AND} avec un masque puis \texttt{PUT \ldots,OR}
+    avec l'image donnent un sprite masqué, positionné au pixel
+    (section~\ref{sec:basic-gwbasic-programme}).
   \item[PUT SPRITE] instruction du MSX-BASIC :
     \texttt{PUT SPRITE plan,(x,y),couleur,motif} place un plan de sprite ;
     le VDP en affiche la ligne du haut à la ligne $y+1$

@@ -14,8 +14,8 @@ mémoire de son circuit vidéo) : on peut le
 charger tel quel dans un émulateur ou sur la machine, le recopier au
 clavier, ou y ajouter son propre programme.
 
-\begin{verif}[État au 6 décembre 2026]
-Quinze machines sont traitées pour l'instant, avec vingt-quatre exporteurs
+\begin{verif}[État au 8 décembre 2026]
+Dix-sept machines sont traitées pour l'instant, avec vingt-cinq exporteurs
 \textbf{validés par émulateur} (l'un d'eux restant \enquote{expérimental}
 sur le TO7/70 ; section~\ref{sec:basic-verif}) :
 \begin{itemize}
@@ -108,7 +108,14 @@ sur le TO7/70 ; section~\ref{sec:basic-verif}) :
     sprites, qui emploie l'instruction \texttt{sprite} de STOS, sans code
     machine (famille~D) ; Hatari, programme lancé par STOS lui-même ou
     chargé depuis la disquette \fichier{.ST} produite ;
-    section~\ref{sec:basic-stos}.
+    section~\ref{sec:basic-stos} ;
+  \item le \textbf{PC CGA} (320×200 en 4~couleurs et 160×100 en
+    16~couleurs) et le \textbf{PC EGA} (modes 0Dh et 10h), en
+    \textbf{GW-BASIC~3.23} (8~décembre 2026) : \id{pc-gwbasic},
+    programme texte qui affiche les sprites par \texttt{PUT} masqué
+    (modes graphiques) ou par \texttt{PEEK} et \texttt{POKE} (160×100),
+    sans code machine (famille~D) ; DOSBox, programme lancé par
+    \texttt{GWBASIC PROG.BAS} ; section~\ref{sec:basic-gwbasic}.
 \end{itemize}
 Depuis la \textbf{seconde tranche} (même date), les exporteurs de sprites
 logiciels (CPC, Spectrum, modes bitmap du MSX, QL, Apple~//e)
@@ -130,6 +137,7 @@ de quatre façons, appelées \emph{familles} dans la suite
 \begin{table}[htbp]
   \centering
   \caption{Familles de programmes BASIC}\label{tab:basic-familles}
+  \small
   \begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{3.1cm}>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}p{3.6cm}@{}}
     \toprule
     Famille & Principe & État \\
@@ -165,10 +173,13 @@ de quatre façons, appelées \emph{familles} dans la suite
       \texttt{PUT SPRITE}, TI-99/4A : \texttt{CALL SPRITE}, C64 : registres
       du VIC-II par \texttt{POKE}, CPC Plus : registres de l'ASIC par
       \texttt{POKE}, Picocomputer 6502 : XRAM et
-      \texttt{xreg} par \texttt{POKE}\ldots) & MSX :
+      \texttt{xreg} par \texttt{POKE}\ldots), ou poser un rectangle
+      masqué (GW-BASIC : \texttt{PUT}) & MSX :
       \id{msx-basic-sprites} ; C64 : \id{c64-basic-sprites} ;
       CPC Plus : \id{cpcplus-basic} ;
-      Picocomputer 6502 : \id{rp6502-basic} ; validés
+      Picocomputer 6502 : \id{rp6502-basic} ;
+      Amiga : \id{amiga-amos}, \id{amiga-}\allowbreak\id{amospro} ; Atari ST :
+      \id{atari-stos} ; PC : \id{pc-gwbasic} ; validés
       par émulateur ; TI-99/4A prévu \\
     \bottomrule
   \end{tabularx}
@@ -182,7 +193,9 @@ l'Enterprise aussi, pour l'instant, le Picocomputer 6502 en
 famille~D seulement (son Microsoft BASIC n'a ni \texttt{USR} ni
 \texttt{CALL}), et le CPC Plus en famille~D aussi (ses sprites de
 l'ASIC sont des registres en mémoire, qu'un \texttt{POKE} suffit à
-écrire). Les autres machines de l'éditeur sont
+écrire). Le PC CGA et le PC EGA sont en famille~D aussi : GW-BASIC
+n'a besoin d'aucun code machine pour un sprite masqué
+(section~\ref{sec:basic-gwbasic}). Les autres machines de l'éditeur sont
 envisagées plus tard ; rien de cela n'est disponible dans cette
 version.
 
@@ -206,8 +219,10 @@ Tous les exports BASIC suivent les mêmes principes :
     dans un émulateur, les Thomson que le texte, à taper ou à faire
     taper par dcmoto, le DAI que le texte, à taper en attendant
     après chaque ligne, l'Enterprise que le texte, à taper dans
-    l'IS-BASIC de la cartouche, et le Picocomputer 6502 que le texte,
-    que son BASIC charge directement (\texttt{RUN "fichier"}) ;
+    l'IS-BASIC de la cartouche, le Picocomputer 6502 que le texte,
+    que son BASIC charge directement (\texttt{RUN "fichier"}), et
+    GW-BASIC que le texte, qu'il charge directement aussi
+    (\texttt{GWBASIC fichier.bas}) ;
   \item pour les familles A, B et~C, une même interface pour
     l'utilisateur du BASIC : numéro de sprite, abscisse, ordonnée, numéro
     de frame (sur C64, la famille~A demande en plus le numéro du sprite
@@ -235,7 +250,8 @@ Tous les exports BASIC suivent les mêmes principes :
     \texttt{RESPR} qui choisit l'adresse, à l'exécution ; sur DAI, le
     bloc est placé sous la mémoire d'écran, sans instruction qui le
     réserve, et le programme contrôle la place au lancement) ;
-  \item pour les sprites logiciels (familles A, B et~C), des
+  \item pour les sprites logiciels (familles A, B et~C, et GW-BASIC en
+    famille~D), des
     \textbf{tampons de fond} : un affichage peut sauver la zone d'écran
     qu'il recouvre, et une restauration la remet
     (section~\ref{sec:basic-fond}) ;
@@ -261,8 +277,9 @@ routines gardent ce décor dans des \textbf{tampons de fond}
 \id{cpc-basic-ext}, \id{zx-basic}, \id{zx-boriel}, \id{msx-basic},
 \id{ql-basic}, \id{ql-basic-ext}, \id{a2-basic}, \id{a2-basic-ext},
 \id{oric-basic}, \id{oric-basic-ext}, \id{sam-basic},
-\id{sam-basic-ext}, \id{thomson-basic}, \id{dai-basic} et \id{ep-basic}
-(ces sept derniers ont eu la sauvegarde du fond dès leur première
+\id{sam-basic-ext}, \id{thomson-basic}, \id{dai-basic}, \id{ep-basic}
+et \id{pc-gwbasic}
+(ces huit derniers ont eu la sauvegarde du fond dès leur première
 version) ; les sprites matériels (\id{msx-basic-sprites}, \id{c64-basic-sprites},
 \id{c64-basic}) ne modifient pas l'écran et n'en ont pas besoin.
 
@@ -345,6 +362,8 @@ et dans la section de chaque machine.
     \id{ep-basic} & \texttt{POKE B+14,t}, puis les paramètres et
       \texttt{Z=USR(B,0)} & \texttt{POKE B+14,t},
       \texttt{Z=USR(B+3,0)} \\
+    \id{pc-gwbasic} & \texttt{T=t:S=s:F=f:X=x:Y=y:GOSUB} (afficher) &
+      \texttt{T=t:GOSUB} (restaurer) \\
     \bottomrule
   \end{tabularx}
 \end{table}
@@ -365,7 +384,7 @@ vérification, qui n'emploie qu'un tampon). Deux règles encore :
   \item un numéro de tampon trop grand (au moins égal au nombre de
     tampons, par exemple~255) fait afficher le sprite \textbf{sans
     sauvegarde} sur Spectrum, MSX, QL, Apple~//e, Oric, SAM Coupé,
-    Thomson, DAI et Enterprise (255
+    Thomson, DAI, Enterprise et en GW-BASIC (255
     est la valeur \enquote{sans sauvegarde} documentée de ces machines ;
     sur SAM Coupé, c'est celle que prend un affichage à quatre
     paramètres), mais ne fait
@@ -390,8 +409,12 @@ attributs de chaque ligne en MODE~2 et ceux des rangées de 8~lignes
 couvertes en MODE~1 ; sur Thomson, la zone est comptée deux fois,
 banque forme puis banque couleur ; sur DAI, chaque champ couvert compte
 ses deux octets (haut et bas) ; sur Enterprise, c'est le cas général
-(l'adresse retenue est une adresse Nick). Valeurs réelles des exemples de
-ce chapitre :
+(l'adresse retenue est une adresse Nick). En GW-BASIC, il n'y a pas de
+bloc : chaque fiche est un \textbf{tableau} du BASIC (\texttt{G0},
+\texttt{G1}\ldots{} au format de \texttt{GET}, 4~octets d'en-tête ;
+en 160×100, une colonne du tableau \texttt{G}, un entier par cellule),
+et la position est gardée dans les tableaux \texttt{U} et \texttt{V}.
+Valeurs réelles des exemples de ce chapitre :
 \begin{center}
 \small
 \begin{tabular}{@{}lll@{}}
@@ -422,6 +445,12 @@ ce chapitre :
     \times 2 \times 16 = 69$ octets \\
   Enterprise, HIRES~4 & balle 16×16 (4~octets × 16 lignes) & $5
     + 4 \times 16 = 69$ octets \\
+  GW-BASIC, 320×200 & personnage 32×32 (8~octets × 32 lignes) & $4
+    + 8 \times 32 = 260$ octets \\
+  GW-BASIC, 160×100 & personnage 32×32 (16~cellules × 32 lignes) &
+    $2 \times 16 \times 32 = 1\,024$ octets \\
+  GW-BASIC, 10h & personnage 32×32 (16~octets × 32 lignes) &
+    $4 + 16 \times 32 = 516$ octets \\
   \bottomrule
 \end{tabular}
 \end{center}
@@ -2170,6 +2199,494 @@ mode, le statut de vérification et la description du format.
     STOS}] Le sprite est trop grand pour STOS
     (section~\ref{sec:basic-stos-limites}) : réduisez sa hauteur ou sa
     largeur, ou découpez-le en plusieurs sprites.
+\end{description}
+
+\section{PC CGA et EGA : GW-BASIC, \id{pc-gwbasic}}
+\label{sec:basic-gwbasic}
+
+\textbf{GW-BASIC} est le BASIC interprété que Microsoft livrait avec le
+MS-DOS des compatibles PC \cite{gw-basic-manual} ; c'est la version
+\enquote{disque} du BASICA de l'IBM~PC, sans la ROM BASIC d'IBM. La
+version qui a servi est la \textbf{3.23} (\fichier{GWBASIC.EXE} de
+80\,608~octets, sur une disquette de 160~Ko fournie par l'utilisateur).
+GW-BASIC sait copier un rectangle de l'écran graphique dans un tableau
+(\texttt{GET}) et l'y remettre en le combinant à l'écran
+(\texttt{PUT \ldots,AND}, \texttt{\ldots,OR}) : c'est tout ce qu'il faut
+pour un sprite masqué. L'éditeur produit donc un programme de la
+\textbf{famille~D} (instructions natives,
+section~\ref{sec:basic-familles}), \textbf{sans code machine}.
+
+Un seul exporteur couvre les quatre modes PC de l'éditeur, depuis la
+fenêtre d'export comme depuis \id{sprite-cli} :
+\begin{center}
+\small
+\begin{tabularx}{\linewidth}{@{}l l X@{}}
+  \toprule
+  Machine & Mode & Programme \\
+  \midrule
+  \id{pc-cga} & \id{sw-320x200} (4~couleurs)
+    & \texttt{SCREEN 1,0} (mode BIOS~4) ou \texttt{SCREEN 1,1} (mode~5),
+      \texttt{COLOR fond,palette}, \texttt{OUT \&H3D9} pour
+      l'intensité ; \texttt{PUT} au pixel \\
+  \id{pc-cga} & \id{sw-160x100} (16~couleurs)
+    & mode texte 80~colonnes reprogrammé par \texttt{OUT}, attributs
+      écrits par \texttt{PEEK} et \texttt{POKE} ; à la cellule
+      (2~pixels) \\
+  \id{pc-ega} & \id{sw-mode0dh} (320×200, 16~couleurs)
+    & \texttt{SCREEN 7:PALETTE} ; \texttt{PUT} au pixel \\
+  \id{pc-ega} & \id{sw-mode10h} (640×350, 16 parmi~64)
+    & \texttt{SCREEN 9}, puis \texttt{PALETTE} pour les 16~registres ;
+      \texttt{PUT} au pixel \\
+  \bottomrule
+\end{tabularx}
+\end{center}
+Le livrable est un \textbf{fichier texte} \fichier{.bas} (ASCII, fins de
+ligne CR~LF, lignes numérotées), que GW-BASIC charge tel quel : il n'y a
+ni disquette, ni programme tokenisé. C'est un export natif : un projet non
+conforme est refusé.
+
+\begin{verif}[Vérifié dans GW-BASIC~3.23 sous DOSBox]
+L'exporteur est \textbf{validé par émulateur} dans les quatre modes
+(8~décembre 2026, DOSBox~0.74-3 en \texttt{machine=cga} et
+\texttt{machine=ega}, GW-BASIC~3.23) : le programme exporté est lancé par
+\texttt{GWBASIC PROG.BAS}, et l'écran entier est identique, point pour
+point, à l'écran attendu dans les douze cas essayés, dont les six jeux de
+couleurs du 320×200 et les deux programmes livrés avec leur exemple
+(section~\ref{sec:basic-gwbasic-verif}). Les règles que le programme
+suit (longueur des lignes, format des tableaux de \texttt{GET},
+\texttt{SCREEN}, \texttt{COLOR}, \texttt{PALETTE}, comportement du mode
+texte reprogrammé) ont été relevées dans le même interpréteur. Ni le
+BASICA d'IBM, ni une autre version de GW-BASIC, ni un PC réel n'ont été
+essayés.
+\end{verif}
+
+\subsection{Pas à pas}
+\label{sec:basic-gwbasic-pas}
+
+L'exemple est le personnage de 32×32~points de
+\fichier{examples/spectrum-perso.rsprite}, converti pour le CGA en
+320×200. Toutes les sorties sont réelles.
+
+\paragraph{1. Convertir le projet.}
+\begin{lstlisting}
+$ sprite-cli convert --machine pc-cga --mode sw-320x200 examples/spectrum-perso.rsprite perso.rsprite
+perte : 434 pixel(s) ont changé de couleur (couleur cible la plus proche)
+perte : ratio de pixel différent (1:1 → 5:6) : l'image paraîtra déformée, aucun rééchantillonnage n'est appliqué
+projet converti : perso.rsprite
+\end{lstlisting}
+
+\paragraph{2. Choisir l'exporteur.} \id{pc-gwbasic} figure dans la liste
+des exporteurs compatibles :
+\begin{lstlisting}
+$ sprite-cli exporters perso.rsprite
+png-atlas      Planche PNG + métadonnées TXT/JSON                           générique
+cga-linear     PC CGA : sprite masqué (masque + donnée par octet d'écran), réglage de palette validé par émulateur
+cga-asm        PC CGA : routine x86 d'affichage masqué (vasm, AT&T) + exemple .COM validé par émulateur
+pc-gwbasic     PC CGA et EGA : programme GW-BASIC 3.23 (PUT masqué ou POKE, sans code machine) validé par émulateur
+code-c         Code C/C++ : données natives + fonction d'accès (en-tête .h) validé par tests (vecteurs)
+code-rust      Code Rust : données natives + fonction d'accès (module .rs)  validé par tests (vecteurs)
+code-python    Code Python : données natives + fonction d'accès (module .py) validé par tests (vecteurs)
+\end{lstlisting}
+
+\paragraph{3. Exporter.} Dans la fenêtre d'export, choisissez
+\ui{PC CGA et EGA : programme GW-BASIC 3.23 (PUT masqué ou POKE, sans
+code machine)}, ou :
+\begin{lstlisting}
+$ sprite-cli export perso.rsprite --format pc-gwbasic --out b
+b/perso.bas (3205 octets)
+b/perso.manifest.txt (2259 octets)
+\end{lstlisting}
+
+\paragraph{4. Lancer.} Copiez \fichier{perso.bas} à côté de
+\fichier{GWBASIC.EXE} (l'éditeur ne fournit pas GW-BASIC) et tapez, à
+l'invite de MS-DOS :
+\begin{lstlisting}
+GWBASIC PERSO.BAS
+\end{lstlisting}
+ou, depuis GW-BASIC, \texttt{LOAD "PERSO.BAS"} puis \texttt{RUN}. Le nom
+doit être un nom DOS (8~caractères au plus, plus l'extension) : renommez
+le fichier si le nom du projet est plus long. Dans DOSBox, montez d'abord
+le dossier (\texttt{mount c \textasciitilde/dos}, puis \texttt{c:}) ;
+la vérification emploie \texttt{machine=cga} pour les modes CGA et
+\texttt{machine=ega} pour les modes EGA (le défaut de DOSBox,
+\texttt{svga\_s3}, n'a pas été essayé). Le programme lit d'abord ses
+\texttt{DATA}, puis le personnage va et vient au milieu de l'écran ; une
+touche rend le mode texte.
+
+\subsection{Le programme produit}
+\label{sec:basic-gwbasic-programme}
+
+Voici \fichier{perso.bas}, sans ses 18~lignes \texttt{DATA} :
+\begin{lstlisting}
+10 REM perso - PC CGA
+20 REM Editeur de sprites retro : GW-BASIC 3.23, CGA 320x200 en 4 couleurs (SCREEN 1), 1 sprite(s), 1 frame(s), sans code machine
+30 REM Afficher : S=sprite:F=frame:X=..:Y=..:GOSUB 70 ; T=tampon (0 a 0) sauve d'abord le fond, T=255 non
+40 REM Restaurer le fond : T=tampon:GOSUB 130
+50 REM X et Y en pixels (320x200) ; masque par PUT (X,Y),M,AND puis donnee par PUT (X,Y),D,OR
+60 GOTO 200
+70 IF S<0 OR S>=NS THEN RETURN
+80 IF F<0 OR F>=E(S) OR X<0 OR Y<0 OR X+W(S)>320 OR Y+H(S)>200 THEN RETURN
+90 IF T>=0 AND T<NT THEN O(T)=1:U(T)=X:V(T)=Y:ON T+1 GOSUB 120
+100 K=B(S)+F:ON K+1 GOSUB 110:RETURN
+110 PUT (X,Y),M0,AND:PUT (X,Y),D0,OR:RETURN
+120 GET (X,Y)-(X+W(S)-1,Y+H(S)-1),G0:RETURN
+130 IF T<0 OR T>=NT THEN RETURN
+140 IF O(T)=0 THEN RETURN ELSE O(T)=0:ON T+1 GOSUB 150:RETURN
+150 PUT (U(0),V(0)),G0,PSET:RETURN
+160 IF J>LEN(D$) THEN GOSUB 180
+170 V=VAL("&H"+MID$(D$,J+2,2)+MID$(D$,J,2)):J=J+4:RETURN
+180 READ D$,C:J=1:Z=0:L=L+1:FOR Q=1 TO LEN(D$) STEP 2:Z=Z+VAL("&H"+MID$(D$,Q,2)):NEXT:IF Z=C THEN RETURN
+190 PRINT "Erreur dans la ligne DATA";340+(L-1)*10:END
+200 DEFINT A-Z:KEY OFF:NS=1:NT=1:T=255:J=1
+210 SCREEN 1,0:COLOR 1,0:CLS
+220 OUT &H3D9,17:' intensite : COLOR remet le bit 4 de 3D9h a 0
+230 DIM W(NS-1),H(NS-1),E(NS-1),B(NS-1)
+240 K=0:FOR I=0 TO NS-1:READ W(I),H(I),E(I):B(I)=K:K=K+E(I):NEXT
+250 DIM O(NT-1),U(NT-1),V(NT-1)
+260 DIM G0(129)
+270 DIM M0(129),D0(129):FOR I=0 TO 129:GOSUB 160:M0(I)=V:NEXT:FOR I=0 TO 129:GOSUB 160:D0(I)=V:NEXT
+280 S=0:F=0:X=144:Y=84:D=4:T=0:' exemple : frames du sprite 0, deplacement horizontal ; une touche pour finir
+290 GOSUB 130:GOSUB 70:F=(F+1) MOD E(0):Q!=TIMER:WHILE TIMER>=Q! AND TIMER<Q!+0.12:WEND
+300 X=X+D:IF X<0 OR X>288 THEN D=-D:X=X+2*D
+310 IF INKEY$="" THEN 290
+320 SCREEN 0,1:WIDTH 40:WIDTH 80:END:' retour au mode texte
+330 DATA 32,32,1
+340 DATA "40002000FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFC003FFFFFFFFFFFC00",6663
+\end{lstlisting}
+\begin{description}
+  \item[Lignes 10 à 50] des commentaires : titre, mode, nombre de sprites
+    et de frames, forme des appels. Ils sont traduits dans la langue de
+    l'éditeur (sans accents) ; les instructions ne changent pas.
+  \item[Lignes 70 à 120] le sous-programme \textbf{afficher}
+    (section~\ref{sec:basic-gwbasic-appel}) : contrôle du sprite, de la
+    frame et des bords, sauvegarde éventuelle du fond, puis choix de
+    l'image. \texttt{PUT} n'accepte qu'un \emph{nom} de tableau, sans
+    indice (\texttt{PUT (X,Y),A(K)} est une erreur de syntaxe dans
+    GW-BASIC~3.23) : chaque image a donc ses deux tableaux,
+    \texttt{M\textit{k}} (masque) et \texttt{D\textit{k}} (donnée), et sa
+    ligne \texttt{PUT}, que \texttt{ON K+1 GOSUB} choisit (24~images par
+    ligne \texttt{ON}, lignes enchaînées au-delà).
+  \item[Lignes 130 à 150] le sous-programme \textbf{restaurer}.
+  \item[Lignes 160 à 190] la lecture des \texttt{DATA} : un mot de
+    16~bits par appel, octet bas en tête, et la somme de contrôle de
+    chaque ligne (section~\ref{sec:basic-data}). Une somme fausse arrête
+    le programme en nommant la ligne.
+  \item[Lignes 200 à 220] l'écran : \texttt{DEFINT A-Z} (toutes les
+    variables entières), pas de ligne des touches de fonction
+    (\texttt{KEY OFF}), mode, couleurs. \texttt{COLOR fond,palette}
+    passe par le BIOS, qui remet à~0 le bit d'intensité du registre
+    \texttt{3D9h} : un jeu intense est donc rétabli ensuite par
+    \texttt{OUT \&H3D9} (ici 17 : fond~1, jeu~0 intense). Pour le mode~5
+    (jeu cyan, rouge, gris), la ligne~210 devient
+    \texttt{SCREEN 1,1:COLOR \ldots} ; \texttt{SCREEN 1} sans second
+    paramètre garderait le réglage précédent, et l'export écrit toujours
+    les deux.
+  \item[Lignes 230 à 270] les tables : largeur, hauteur et nombre de
+    frames de chaque sprite (\texttt{W}, \texttt{H}, \texttt{E}), numéro
+    de sa première image (\texttt{B}), fiches des tampons de fond
+    (\texttt{O}, \texttt{U}, \texttt{V}, \texttt{G\textit{t}}), puis les
+    images, lues dans les \texttt{DATA}.
+  \item[Lignes 280 à 320] l'exemple
+    (section~\ref{sec:basic-gwbasic-exemple}).
+  \item[Lignes 330 et suivantes] les \texttt{DATA} : la table
+    \texttt{largeur,hauteur,frames} de chaque sprite, puis chaque
+    tableau sur des lignes à lui (le tableau d'abord au format de
+    \texttt{GET} : largeur, hauteur, puis les octets de l'écran ; ici
+    \texttt{4000} = 64~bits de large, soit 32~pixels de 2~bits,
+    et \texttt{2000} = 32~lignes).
+\end{description}
+
+\paragraph{Masque et donnée.} Pour chaque image, \texttt{M\textit{k}} a
+ses bits à~1 là où le sprite est \textbf{transparent} et à~0 sous ses
+points ; \texttt{D\textit{k}} contient les couleurs des points opaques
+et 0 ailleurs. \texttt{PUT \ldots,AND} efface donc l'écran sous le
+sprite sans toucher au reste, et \texttt{PUT \ldots,OR} y pose les
+couleurs : la couleur~0 peut ainsi être opaque, et la transparence ne
+dépend que du masque du projet. \texttt{PUT} positionne au
+\textbf{pixel} : toute abscisse convient, même impaire (vérifié).
+
+\subsection{Afficher et restaurer : les sous-programmes}
+\label{sec:basic-gwbasic-appel}
+
+Les deux sous-programmes prennent leurs paramètres dans des variables :
+\begin{description}
+  \item[Afficher] \texttt{S=sprite:F=frame:X=x:Y=y:GOSUB 70} (numéro de
+    ligne donné par le commentaire de la ligne~30 et par le manifeste).
+    \texttt{X} et \texttt{Y} sont le coin supérieur gauche, en pixels de
+    l'écran. Un sprite ou une frame qui n'existe pas, ou un sprite qui
+    dépasserait de l'écran, ne dessine \textbf{rien} (pas de
+    découpage). Si \texttt{T} est un numéro de tampon (0 à
+    \texttt{NT-1}), la zone recouverte est d'abord sauvée par
+    \texttt{GET} ; \texttt{T=255} affiche sans sauver.
+  \item[Restaurer] \texttt{T=tampon:GOSUB 130} remet la zone sauvée, par
+    \texttt{PUT \ldots,PSET}, à la position retenue, et vide le tampon ;
+    un tampon vide ne fait rien.
+\end{description}
+\texttt{T} garde sa valeur d'un appel à l'autre : le programme le met à
+255 au départ ; pensez à le remettre à 255 après une sauvegarde si les
+affichages suivants ne doivent rien sauver. Les sous-programmes emploient
+aussi les variables \texttt{K}, \texttt{J}, \texttt{V}, \texttt{C},
+\texttt{Z}, \texttt{L}, \texttt{Q} et \texttt{D\$} (lecture), \texttt{A},
+\texttt{R}, \texttt{W} et \texttt{N} (160×100), ainsi que les tableaux
+\texttt{W}, \texttt{H}, \texttt{E}, \texttt{B}, \texttt{O}, \texttt{U},
+\texttt{V}, \texttt{C}, \texttt{L}, \texttt{P}, \texttt{G},
+\texttt{M\textit{k}}, \texttt{D\textit{k}} et \texttt{G\textit{t}} et les
+nombres \texttt{NS} et \texttt{NT} : votre programme ne doit pas compter
+sur leur valeur après un appel, ni modifier les tableaux et les nombres.
+
+\subsection{Le programme d'exemple}
+\label{sec:basic-gwbasic-exemple}
+
+\texttt{X} et \texttt{Y} placent le sprite au centre de l'écran
+($(320 - 32) / 2 = 144$, $(200 - 32) / 2 = 84$) ; \texttt{D} est le pas
+du déplacement horizontal (4~pixels en 320×200, 8 en 640×350, 2 en
+160×100). Chaque tour restaure le tampon~0 (rien au premier tour),
+affiche la frame suivante en sauvant le fond dans le tampon~0, attend
+d'après \texttt{TIMER} la durée d'une frame (0,12~seconde pour
+8~images par seconde ; l'attente sort aussi au passage de minuit), puis
+déplace le sprite, qui rebondit sur les bords. Une touche quitte la
+boucle et rend le mode texte (\texttt{WIDTH 40:WIDTH 80}). L'option
+\lstinline{--opt exemple=non} retire l'exemple : le programme s'arrête
+après avoir lu les \texttt{DATA}, avec l'écran réglé. Avec
+\lstinline{--opt fonds=0}, l'exemple n'a pas de tampon : il efface la
+frame précédente par un rectangle de couleur~0 (\texttt{LINE \ldots,0,BF}
+en mode graphique, attributs mis à~0 par \texttt{POKE} en 160×100), ce
+qui efface aussi le décor.
+
+\subsection{Ajouter son propre programme}
+
+Exportez avec \lstinline{--opt exemple=non}, chargez le programme dans
+GW-BASIC et ajoutez vos lignes \textbf{après la dernière ligne}
+\texttt{DATA} (l'exécution traverse les \texttt{DATA} sans rien faire) ;
+par exemple, pour faire descendre le personnage en restaurant le décor :
+\begin{lstlisting}
+1000 S=0:F=0:X=144
+1010 FOR Y=0 TO 168 STEP 2:T=0:GOSUB 130:GOSUB 70:NEXT
+1020 T=0:GOSUB 130:T=255
+1030 IF INKEY$="" THEN 1030
+1040 SCREEN 0,1:WIDTH 40:WIDTH 80:END
+\end{lstlisting}
+Ces lignes illustrent l'usage et n'ont pas été exécutées. Les numéros
+des sous-programmes dépendent des options \id{ligne} et \id{pas}, du
+nombre d'images et de tampons : reprenez-les du commentaire de la
+ligne~30 ou du manifeste après chaque export. Un \texttt{RENUM} de
+GW-BASIC met à jour les \texttt{GOSUB} et \texttt{GOTO}, mais pas le
+numéro affiché par le message d'erreur des \texttt{DATA} ni les
+commentaires.
+
+\subsection{Le mode 160×100}
+\label{sec:basic-gwbasic-160}
+
+En 160×100, le CGA est en mode \emph{texte} 80~colonnes, reprogrammé pour
+afficher 100~rangées de 2~lignes ; chaque cellule montre le caractère
+\texttt{DEh} (moitié gauche, moitié droite) et son attribut donne les
+couleurs des deux pixels (chapitre~\ref{chap:export}). \texttt{PUT} et
+\texttt{GET} n'existent pas en mode texte : le programme écrit les
+registres du 6845 par \texttt{OUT}, comme la routine de \id{cga-asm},
+remplit l'écran de cellules \texttt{DEh}, puis affiche chaque sprite en
+lisant, masquant et réécrivant les attributs par \texttt{PEEK} et
+\texttt{POKE}. Version 160×100 du même personnage (sortie réelle,
+extrait) :
+\begin{lstlisting}
+50 REM X pair (cellule de 2 pixels), Y = ligne ; ne pas employer PRINT, CLS, LOCATE ni INPUT, qui ecrivent dans les 25 premieres lignes
+...
+90 DEF SEG=&HB800:A=160*Y+2*(X\2)+1:K=B(S)+F*L(S):IF T>=0 AND T<NT THEN GOSUB 110
+100 FOR R=1 TO H(S):FOR J=A TO A+2*C(S)-2 STEP 2:W=P(K):POKE J,(PEEK(J) AND W) OR ((W AND &HFF00)\256 AND 255):K=K+1:NEXT:A=A+160:NEXT:RETURN
+...
+200 SCREEN 0,1:WIDTH 40:WIDTH 80:' WIDTH 40 puis 80 : mode texte refait, meme s'il etait deja en place
+210 OUT &H3D8,1:OUT &H3D4,4:OUT &H3D5,127:OUT &H3D4,6:OUT &H3D5,100:OUT &H3D4,7:OUT &H3D5,112:OUT &H3D4,9:OUT &H3D5,1:OUT &H3D4,10:OUT &H3D5,32
+220 DEF SEG=&HB800:FOR I=0 TO 15998 STEP 2:POKE I,222:POKE I+1,0:NEXT:OUT &H3D8,9:OUT &H3D9,0:' cellules DEh, video coupee pendant le remplissage
+\end{lstlisting}
+Chaque frame est rangée dans le tableau \texttt{P}, un mot par cellule :
+octet bas = masque de l'attribut (\texttt{F0h} si le pixel de gauche est
+transparent, etc.), octet haut = couleurs des points opaques. Le
+programme coupe la vidéo pendant le remplissage (\texttt{OUT \&H3D8,1}),
+puis la rétablit avec le clignotement coupé (\texttt{OUT \&H3D8,9}), pour
+que le bit~7 de l'attribut donne les 16~couleurs de fond. Précautions :
+\begin{itemize}
+  \item \textbf{X à la cellule} : un pixel sur deux ; une abscisse
+    impaire est ramenée à la cellule de gauche
+    (\texttt{X\textbackslash 2}).
+  \item \textbf{Ni \texttt{PRINT}, ni \texttt{CLS}, ni \texttt{LOCATE},
+    ni \texttt{INPUT}} : GW-BASIC ne reprogramme pas le 6845 (vérifié),
+    mais ces instructions, l'invite \enquote{Ok}, les messages d'erreur
+    et \texttt{KEY ON} écrivent caractères et attributs dans les
+    4\,000~premiers octets de l'écran, c'est-à-dire les 25~premières
+    rangées du 160×100 : \texttt{CLS} les vide, un message y laisse des
+    caractères. Si le programme s'arrête sur une erreur, tapez à
+    l'aveugle \texttt{WIDTH 40:WIDTH 80} puis \kbd{Entrée}.
+  \item \textbf{Retour au mode texte} : \texttt{SCREEN 0:WIDTH 80} ne
+    suffit pas (GW-BASIC ne refait pas un mode 80~colonnes déjà en
+    place, et le 160×100 reste) ; \texttt{WIDTH 40:WIDTH 80} le refait.
+  \item \textbf{Lenteur} : le remplissage fait 8\,000~\texttt{POKE} et
+    chaque affichage une boucle interprétée par cellule ; sur un PC
+    d'origine (8088 à 4,77~MHz), le remplissage dure plusieurs secondes et
+    un sprite de 32×32 points (512~cellules) bien plus d'une seconde
+    (estimations, non mesurées ; DOSBox va plus vite).
+  \item \textbf{Neige} : sur la carte IBM d'origine, écrire en mémoire
+    pendant l'affichage d'un mode 80~colonnes fait de la
+    \enquote{neige} ; le programme ne l'évite pas (un \texttt{POKE}
+    interprété dure bien plus qu'un retour de balayage), et DOSBox ne
+    l'émule pas.
+\end{itemize}
+
+\subsection{Les modes EGA}
+\label{sec:basic-gwbasic-ega}
+
+GW-BASIC~3.23 accepte \texttt{SCREEN 7} (mode 0Dh) et \texttt{SCREEN 9}
+(mode 10h) quand une carte EGA est présente, et les refuse sur un CGA
+(\enquote{Illegal function call}) ; \texttt{SCREEN 8} (640×200) existe
+aussi, mais n'est pas un mode de l'éditeur. Le programme est le même
+qu'en 320×200 : deux tableaux par image et \texttt{PUT}, au pixel (le
+format des tableaux de \texttt{GET} range, pour chaque ligne, les octets
+des plans~0 à~3). Seul le réglage de l'écran change :
+\begin{itemize}
+  \item \textbf{0Dh} : \texttt{SCREEN 7:PALETTE:CLS} ; \texttt{PALETTE}
+    sans argument rend la palette du BIOS, les 16~couleurs RGBI dans
+    l'ordre, que le mode \id{sw-mode0dh} impose
+    (section~\ref{sec:ega} du chapitre~\ref{chap:machines}).
+  \item \textbf{10h} : \texttt{SCREEN 9:CLS}, puis les 16~registres de
+    palette, lus dans une ligne \texttt{DATA} (sortie réelle du
+    personnage converti en \id{sw-mode10h}) :
+\begin{lstlisting}
+210 SCREEN 9:CLS:FOR I=0 TO 15:READ V:PALETTE I,V:NEXT:' 16 registres de palette (0 a 63)
+...
+320 DATA 0,9,54,0,0,0,0,0,0,0,0,0,0,0,0,0
+\end{lstlisting}
+    Chaque valeur est le code de la couleur parmi les 64 de l'EGA
+    (\texttt{rgbRGB}, 0 à~63), celui que l'éditeur montre dans la palette
+    du projet. Le mode 10h demande une carte de 128~Ko ; avec 64~Ko,
+    GW-BASIC n'a que 4~couleurs en \texttt{SCREEN 9}, cas que l'export
+    ne traite pas (non vérifié).
+\end{itemize}
+
+\subsection{Couleurs, transparence et limites}
+\label{sec:basic-gwbasic-limites}
+
+\begin{itemize}
+  \item \textbf{Une seule palette.} Le programme règle les couleurs du
+    premier sprite : en 320×200 (fond et jeu) et en 10h (registres), les
+    sprites exportés ensemble doivent avoir les mêmes couleurs, sinon
+    l'export est refusé en nommant les deux sprites.
+  \item \textbf{Mémoire.} GW-BASIC~3.23 laisse environ 60\,000~octets au
+    programme et à ses variables (\texttt{FRE(0)} = 60\,206 avec un
+    programme d'une ligne, vérifié). L'export additionne le texte du
+    programme (en caractères : le programme tokenisé en mémoire est plus
+    court), les tableaux (images, tampons, tables) et une marge de
+    4\,096~octets pour les variables et la pile, et refuse au-delà de
+    60\,200~octets (sortie réelle, sprite de 200×100 en 10h) :
+\begin{lstlisting}
+erreur : export non pris en charge : programme de 51891 caractères et 30252 octets de tableaux : au-delà des 60200 octets libres de GW-BASIC (marge de 4096 comprise) ; réduire les frames (--opt frames=a-b), les sprites exportés, leur taille ou les tampons (--opt fonds)
+\end{lstlisting}
+    Le plus grand programme essayé dans l'émulateur, juste sous la
+    limite, s'exécute avec 2\,869~octets encore libres
+    (section~\ref{sec:basic-gwbasic-verif}). Ordres de grandeur, pour une
+    seule frame (sprite vide, sans exemple) :
+    \begin{center}
+    \small
+    \begin{tabular}{@{}llrr@{}}
+      \toprule
+      Mode & Largeur & Hauteur max., 1~tampon & sans tampon \\
+      \midrule
+      320×200 & 320 & 84 & 97 \\
+      320×200 & 64 & 200 & 200 \\
+      160×100 & 160 & 74 & 97 \\
+      160×100 & 32 & 100 & 100 \\
+      0Dh & 320 & 42 & 48 \\
+      0Dh & 64 & 200 & 200 \\
+      10h & 640 & 21 & 24 \\
+      10h & 64 & 212 & 244 \\
+      \bottomrule
+    \end{tabular}
+    \end{center}
+    Chaque frame supplémentaire coûte à peu près la même place que la
+    première : pour une animation, comptez la somme des frames.
+  \item \textbf{Lignes de 255~caractères.} Une ligne de 255~caractères
+    (numéro compris) se charge ; à 256, GW-BASIC affiche \enquote{Line
+    buffer overflow} et ne lance rien (vérifié). Toutes les lignes
+    produites, dans les quatre langues, restent sous la limite (test
+    automatique).
+  \item \textbf{Numéros de ligne} jusqu'à 65\,529 : un \id{ligne} ou un
+    \id{pas} trop grand pour le nombre de lignes est refusé.
+  \item \textbf{Pas de découpage} aux bords : un sprite qui dépasserait
+    n'est pas dessiné.
+  \item \textbf{Vitesse.} En mode graphique, un affichage coûte deux
+    \texttt{PUT}, exécutés par le code de l'interpréteur ; le
+    \texttt{GET} d'une sauvegarde et le \texttt{PUT} d'une restauration
+    s'y ajoutent. La lecture des \texttt{DATA} au lancement est
+    interprétée : quelques secondes par dizaine de kilo-octets sur un
+    PC d'origine (non mesuré).
+\end{itemize}
+
+\subsection{Options de \id{pc-gwbasic}}
+\label{sec:basic-gwbasic-options}
+
+\begin{center}
+\small
+\begin{tabularx}{\linewidth}{@{}l l X@{}}
+  \toprule
+  Option & Défaut & Effet \\
+  \midrule
+  \id{ligne} & \texttt{10} & numéro de la première ligne (1 à 65\,529) \\
+  \id{pas} & \texttt{10} & écart entre deux numéros (1 à 1\,000) \\
+  \id{exemple} & \texttt{oui} & ajouter le programme d'exemple
+    (\texttt{oui}/\texttt{non}) \\
+  \id{data} & \texttt{auto} & forme des \texttt{DATA} : \texttt{hex},
+    \texttt{decimal}, ou \texttt{auto} (la plus courte ;
+    section~\ref{sec:basic-data}) \\
+  \id{frames} & \texttt{toutes} & frames exportées de chaque sprite,
+    \enquote{\texttt{a-b}} (numéros à partir de~0) \\
+  \id{fonds} & \texttt{1} & nombre de tampons de fond, 0 à~16
+    (section~\ref{sec:basic-fond}) \\
+  \bottomrule
+\end{tabularx}
+\end{center}
+Il n'y a pas d'adresse : images et tampons sont des tableaux du BASIC.
+
+\subsection{Le manifeste}
+\label{sec:basic-gwbasic-manifeste}
+
+La partie \enquote{Contenu} du manifeste du personnage (sortie réelle) :
+\begin{lstlisting}
+perso.bas : GW-BASIC 3.23, texte ASCII (CR LF) ; S=sprite:F=frame:X=..:Y=..:GOSUB 70 ; 1020 octets de tableaux ; DATA en hexadécimal (3205 caractères, 3905 en décimal).
+écran : SCREEN 1,0 (mode BIOS 4), COLOR 1,0, OUT &H3D9,17 (intensité) ; X au pixel.
+sprite 0 : « perso », 32×32 pixels, 1 frame(s)
+lancement : GWBASIC perso.bas (nom DOS de 8 caractères au plus), ou LOAD "perso.bas" puis RUN.
+fonds : 1 tampon(s) de 260 octets ; T=tampon avant GOSUB 70 sauve le fond puis affiche, T=tampon:GOSUB 130 le restaure ; T=255 affiche sans sauver.
+exemple à partir de la ligne 280 : frames du premier sprite enchaînées, déplacement horizontal ; le tampon de fond 0 restaure ce que la frame précédente recouvrait ; une touche rend le mode texte.
+\end{lstlisting}
+En 160×100, la ligne \texttt{écran} rappelle les précautions de la
+section~\ref{sec:basic-gwbasic-160} ; en 10h, elle donne les 16~codes
+de palette. Le manifeste donne aussi, comme pour les autres exports, la
+machine, le mode, le statut de vérification et la description du format.
+
+\subsection{Dépannage}
+\label{sec:basic-gwbasic-depannage}
+
+\begin{description}
+  \item[\enquote{Illegal function call} sur \texttt{SCREEN 7} ou
+    \texttt{SCREEN 9}] La machine n'a pas de carte EGA (dans DOSBox :
+    \texttt{machine=cga}) ; prenez \texttt{machine=ega}.
+  \item[\enquote{Line buffer overflow} au chargement] Une ligne a été
+    allongée au-delà de 255~caractères en modifiant le programme ;
+    coupez-la en deux.
+  \item[\enquote{Out of memory}] Le programme a été agrandi après
+    l'export, ou il est lancé par un interpréteur qui laisse moins de
+    mémoire (BASICA, autre version) : retirez des frames ou des tampons
+    et réexportez.
+  \item[\enquote{Erreur dans la ligne DATA \ldots}] Somme de contrôle
+    fausse : voir la section~\ref{sec:basic-depannage}.
+  \item[Le sprite n'apparaît pas] Il dépasse de l'écran, ou \texttt{S},
+    \texttt{F} sont hors des bornes : rien n'est dessiné.
+  \item[160×100 : écran rayé de caractères, ou mode texte normal] Une
+    instruction a écrit dans l'écran (\texttt{PRINT}, \texttt{CLS},
+    message d'erreur), ou le mode a été refait (\texttt{WIDTH},
+    \texttt{SCREEN}) : relancez le programme
+    (section~\ref{sec:basic-gwbasic-160}).
+  \item[320×200 : couleurs ternes] Le jeu intense a été perdu par un
+    \texttt{COLOR} ajouté au programme : refaites
+    \texttt{OUT \&H3D9,\textit{valeur}} (valeur donnée par le manifeste)
+    après chaque \texttt{COLOR}.
 \end{description}
 
 \section{ZX Spectrum : \id{zx-basic} et \id{zx-boriel}}
@@ -10065,6 +10582,54 @@ sur STE.
 \end{verif}
 
 \begin{verif}
+\label{sec:basic-gwbasic-verif}
+\id{pc-gwbasic} est \textbf{validé par émulateur} dans les quatre modes
+PC (8~décembre 2026, DOSBox~0.74-3 en \texttt{machine=cga} pour le CGA
+et \texttt{machine=ega} pour l'EGA ; \fichier{GWBASIC.EXE}~3.23 de la
+disquette de l'utilisateur, lu en place et copié seulement le temps d'un
+lancement dans le dossier temporaire de la vérification). La commande
+\lstinline{cargo run -p sprite-verify -- gwbasic} exporte le programme
+de chaque projet de test, lui ajoute à partir de la ligne~60000 des
+lignes de vérification (un fond à motif de toutes les couleurs, puis une
+suite d'affichages et de restaurations), le fait lancer par
+\texttt{GWBASIC PROG.BAS} et compare l'écran entier capturé à l'écran
+attendu, calculé depuis le projet. La suite d'affichages est la même
+dans chaque cas : une frame sans sauvegarde (\texttt{T=255}) dans un
+coin, une frame en sauvant dans le tampon~0, sa restauration, un autre
+sprite en sauvant dans le tampon~0 en partie par-dessus, une frame en
+sauvant dans le tampon~1 puis sa restauration, et un sprite contre le
+coin opposé ; les abscisses sont impaires ou non multiples de~4 et de~8
+en mode graphique. \textbf{0~point différent dans les douze cas} :
+\begin{itemize}
+  \item 160×100, deux sprites (13×10 en trois frames, 6×4 en deux) ;
+  \item 320×200 avec les \textbf{six jeux de couleurs} (jeux~0 et~1,
+    normaux et intenses, mode~5 normal et intense, fonds différents),
+    \texttt{DATA} hexadécimales et décimales, et un sprite de 30~frames
+    (plus de 24~images : lignes \texttt{ON \ldots{} GOSUB} enchaînées) ;
+  \item 0Dh, et 10h avec 16~codes de palette différents ;
+  \item le \textbf{plus grand programme} que l'export accepte (22~frames
+    de 40×30 en 320×200, 40\,394~caractères) : il s'exécute, et
+    \texttt{FRE(0)}, écrit dans un fichier à la fin, vaut encore
+    2\,869~octets malgré 4\,091~caractères de lignes de vérification ;
+  \item les deux programmes \textbf{livrés avec leur exemple}, en
+    320×200 et en 160×100 : l'écran est capturé pendant l'animation, et
+    le sprite est retrouvé, à l'une de ses frames et à l'une de ses
+    positions, sur un fond intact.
+\end{itemize}
+Les règles suivies par le programme ont été relevées dans le même
+interpréteur par des programmes sondes (verification.md, section
+[gw-basic]) : 255~caractères par ligne, format des tableaux de
+\texttt{GET} en \texttt{SCREEN 1}, \texttt{7} et~\texttt{9},
+\texttt{PUT} sans indice, \texttt{COLOR} qui efface l'intensité,
+\texttt{SCREEN 1,1} pour le mode~5, \texttt{SCREEN 7}/\texttt{9}
+acceptés sur EGA et refusés sur CGA, \texttt{PALETTE}, et un 6845 que ni
+\texttt{CLS} ni l'invite ne reprogramment. Rien n'a été essayé sur un PC
+réel, ni avec BASICA ou une autre version de GW-BASIC, ni avec une carte
+EGA de 64~Ko ; la neige de la carte CGA d'IBM n'est pas émulée par
+DOSBox.
+\end{verif}
+
+\begin{verif}
 \id{zx-basic} et \id{zx-boriel} sont \textbf{validés par émulateur}
 (28 novembre 2026, ZXSEC 20241224 \cite{zxsec}, ROM 48K de Sinclair). Les
 commandes \lstinline{cargo run -p sprite-verify -- zx-basic} et
@@ -10494,6 +11059,14 @@ RP6502-FPGA) et sa limite de temps par ligne.
     sprites limités par le tampon de dessin de STOS (2\,500~mots,
     section~\ref{sec:basic-stos-limites}) ; STE vérifié avec la TOS~2.06
     seulement.
+  \item \textbf{GW-BASIC} (\id{pc-gwbasic}, PC CGA et EGA) :
+    GW-BASIC~3.23 seulement (BASICA et les autres versions non
+    essayés) ; une seule palette pour tous les sprites exportés ;
+    programme et tableaux limités à la mémoire de GW-BASIC (environ
+    60\,000~octets, marge comprise) ; en 160×100, positionnement à la
+    cellule, écran fragile (\texttt{PRINT}, \texttt{CLS}, invite) et
+    neige non évitée sur la carte IBM ; pas de \texttt{SCREEN 9} avec
+    une carte EGA de 64~Ko (section~\ref{sec:basic-gwbasic-limites}).
   \item \textbf{Pas de découpage} aux bords de l'écran : un sprite qui
     dépasserait n'est pas dessiné du tout (sauf les sprites matériels du
     Picocomputer 6502, que le VGA découpe lui-même).
@@ -10502,7 +11075,7 @@ RP6502-FPGA) et sa limite de temps par ligne.
     s'ajoute au bloc ; sauver dans un tampon plein l'écrase ; l'ordre des
     restaurations de sprites qui se chevauchent est à la charge du
     programme (section~\ref{sec:basic-fond}). Un seul tampon a été
-    exercé par la vérification.
+    exercé par la vérification, sauf en GW-BASIC (deux tampons).
   \item \textbf{Taille du bloc} : le bloc et le programme qui le
     contient doivent tenir ensemble sous \texttt{HIMEM}. Or le texte des
     \texttt{DATA} occupe lui-même environ 2,5 caractères par octet du bloc

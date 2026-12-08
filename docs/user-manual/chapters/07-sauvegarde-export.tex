@@ -252,7 +252,7 @@ BASIC (\id{cpc-basic}, \id{cpc-basic-ext}, \id{zx-basic},
 \id{ql-basic-ext}, \id{a2-basic}, \id{a2-basic-ext}, \id{oric-basic},
 \id{oric-basic-ext}, \id{sam-basic}, \id{sam-basic-ext},
 \id{thomson-basic}, \id{dai-basic}, \id{ep-basic}, \id{rp6502-basic},
-\id{cpcplus-basic}, chapitre~\ref{chap:basic}) produisent
+\id{cpcplus-basic}, \id{pc-gwbasic}, chapitre~\ref{chap:basic}) produisent
 du code source ; \id{amiga-amos} et \id{amiga-amospro} produisent un
 programme AMOS Basic ou AMOS Professional \emph{tokenisé} accompagné de
 son listing en texte, et \id{atari-stos} un programme STOS Basic
@@ -4865,6 +4865,7 @@ Du moins au plus sûr :
   \id{vga-linear}, \id{vga-asm} & validé par émulateur & DOSBox 0.74-3 \cite{vga-dosbox} (\texttt{svga\_s3}), palette DAC personnalisée, sprite masqué en trois positions ; couleurs comparées à $\pm 4$ \\
   \id{cga-linear}, \id{cga-asm} & validé par émulateur & DOSBox 0.74-3 (\texttt{cga}), 160×100 et 320×200 avec les six jeux de couleurs (sept cas), sprite masqué en trois positions ; couleurs comparées à $\pm 4$ ; neige non émulée \\
   \id{ega-planar}, \id{ega-asm} & validé par émulateur & DOSBox 0.74-3 (\texttt{ega}), mode 0Dh avec la palette du BIOS et avec des registres remappés, mode 10h avec deux palettes (quatre cas), sprite masqué en trois positions ; couleurs comparées à $\pm 4$ ; carte de 64~Ko non vérifiée \\
+  \id{pc-gwbasic} & validé par émulateur & GW-BASIC~3.23 (\fichier{GWBASIC.EXE} de l'utilisateur, lu en place) sous DOSBox 0.74-3 (\texttt{cga} et \texttt{ega} ; 8 décembre 2026) : programme exporté lancé par \texttt{GWBASIC PROG.BAS}, complété d'un fond à motif, d'affichages avec et sans sauvegarde et de restaurations (deux tampons) ; écran entier identique dans douze cas : 160×100, six jeux du 320×200, \texttt{DATA} hexadécimales et décimales, 30~frames, 0Dh, 10h, plus grand programme accepté et deux exemples livrés (section~\ref{sec:basic-gwbasic-verif}) ; BASICA et matériel non essayés \\
   \id{archimedes-}\allowbreak\id{sprite}, \id{archimedes-}\allowbreak\id{asm} & validé par émulateur & MAME 0.264 \cite{archimedes-mame} (\texttt{aa310}, RISC OS 3.10, ROM fournies par l'utilisateur), modes 9, 12 et 13 \\
   \id{amiga-planar}, \id{amiga-asm} & validé par émulateur & FS-UAE 3.0.3 : OCS 320×256 en 32 et 16 couleurs, 640×256 en 16 couleurs, Extra Half-Brite et HAM6 (A500), AGA 320×256 en 256 couleurs et HAM8 (A1200), chacun avec la routine au blitter et la routine 68000 ; images \fichier{.iff} relues par \texttt{ilbmtoppm}, sauf en HAM8 (convention de Netpbm différente du matériel) \\
   \id{msx2plus-yjk}, \id{msx2plus-rom} & validé par émulateur & openMSX 19.1 : C-BIOS MSX2+ ; MSX turbo~R Panasonic FS-A1GT (ROM système fournies par l'utilisateur), cartouche exécutée en Z80 puis en R800, accès trop rapides au VDP émulés \\
@@ -4992,6 +4993,8 @@ cargo run -p sprite-verify -- thomson-basic  # thomson-basic tapé par « Simule
                                          # (MO5, TO8 en 3 modes, TO9)
 cargo run -p sprite-verify -- cga        # cga-linear + cga-asm dans DOSBox (160x100, 320x200)
 cargo run -p sprite-verify -- ega        # ega-planar + ega-asm dans DOSBox (0Dh, 10h)
+cargo run -p sprite-verify -- gwbasic    # pc-gwbasic lancé par GW-BASIC 3.23 dans DOSBox
+                                         # (160x100, 320x200, 0Dh, 10h, exemples compris)
 cargo run -p sprite-verify -- vga        # vga-linear + vga-asm dans DOSBox (mode 13h)
 cargo run -p sprite-verify -- all        # toutes les cibles (par défaut)
 \end{lstlisting}

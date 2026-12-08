@@ -1712,7 +1712,14 @@ un serveur Xephyr commun) et, du \textbf{jalon~5} (en cours d'après le
     (routine 8086 par \emph{Map Mask} et \emph{Read Map Select}), vérifiés
     dans DOSBox \code{machine=ega}, 0~pixel différent dans quatre cas ;
     12~tests de plus, 752 au total (sections~\ref{sec:mat-ega},
-    \ref{sec:exp-ega}, \ref{sec:asm-ega} et~\ref{sec:verif-ega}).
+    \ref{sec:exp-ega}, \ref{sec:asm-ega} et~\ref{sec:verif-ega}) ;
+  \item GW-BASIC~3.23 pour le PC CGA et le PC EGA, hors cahier
+    (8~décembre 2026, ADR-070) : export \code{pc-gwbasic} (famille~D, sans
+    code machine ; \code{PUT} masqué au pixel dans les modes graphiques,
+    \code{PEEK}/\code{POKE} en 160×100), règles de l'interpréteur relevées
+    dans DOSBox, vérifié par GW-BASIC lui-même dans DOSBox, 0~pixel
+    différent dans douze cas ; 9~tests de plus, 761 au total
+    (sections~\ref{sec:basic-gwbasic-dev} et~\ref{sec:verif-gwbasic}).
 \end{itemize}
 
 Restent pour le jalon~5, d'après le \fichier{README.md} et l'état réel du

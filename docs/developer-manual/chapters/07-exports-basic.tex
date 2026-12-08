@@ -16616,6 +16616,379 @@ ligne d'un \fichier{.ASC}, tampon de \code{loadasc}) et
 \fichier{.BAS}/\fichier{.ST} comme des conteneurs ; la banque
 \fichier{.MBK} est identique dans les quatre langues.
 
+\subsection{PC CGA et EGA : GW-BASIC (famille~D)}
+\label{sec:basic-gwbasic-dev}
+% Sources : ADR-070, [gw-basic] de verification.md, sorties réelles de
+% sprite-cli et rapport de sprite-verify gwbasic du 8 décembre 2026.
+
+L'export \code{pc-gwbasic} (8~décembre 2026, ADR-070, F54, section
+\code{[gw-basic]} de \fichier{verification.md}) produit un programme
+\textbf{GW-BASIC~3.23} \cite{gw-basic-manual} pour les quatre modes PC de
+l'éditeur : \code{pc-cga/sw-320x200}, \code{pc-cga/sw-160x100},
+\code{pc-ega/sw-mode0dh} et \code{pc-ega/sw-mode10h}. C'est un export de
+la \textbf{famille~D}, sans code machine, livré en \textbf{texte} (ASCII,
+CR~LF) : GW-BASIC charge un \fichier{.bas} ASCII directement, et le format
+tokenisé, facultatif dans la demande, n'est pas produit (il n'apporterait
+rien au chargement et n'a pas été relevé). L'interpréteur
+(\fichier{GWBASIC.EXE}, 80\,608~octets) vient d'une disquette FAT12 de
+160~Ko de l'utilisateur, lue en place par \code{fat12::read\_files} ; il
+n'est jamais copié dans le dépôt.
+
+\paragraph{Faits relevés avant d'écrire le générateur.} Le manuel de
+référence disponible (édition OEM de 1984) est antérieur à la 3.23 et ne
+décrit ni \code{SCREEN 7}/\code{9} ni \code{PALETTE} ; toutes les règles
+employées ont donc été \textbf{mesurées dans DOSBox~0.74-3} par des
+programmes sondes lancés par \code{sprite-verify gwbasic}
+(\code{GWBASIC\_PROBE=fichier.bas}, \code{GWBASIC\_MACHINE},
+\code{GWBASIC\_WAIT}), le résultat étant écrit dans un fichier par le
+programme ou lu sur la capture :
+\begin{itemize}
+  \item \textbf{lignes} : 255~caractères numéro compris (CR~LF exclus) ;
+    à 256, \enquote{Line buffer overflow} et rien n'est lancé
+    (\code{MAX\_LINE\_LEN}) ;
+  \item \textbf{\code{GET}/\code{PUT}} : nom de tableau \emph{seul} ;
+    \code{PUT (X,Y),A\%(K)} et \code{GET \ldots,A\%(10)} donnent
+    l'erreur~2 ;
+  \item \textbf{format de \code{GET}} : en \code{SCREEN 1}, mot~0 =
+    largeur \emph{en bits}, mot~1 = hauteur, puis $\lceil 2l/8 \rceil$
+    octets par ligne, sans bourrage entre lignes (vecteur
+    \code{20 5 21845 21840 20565 21845} pour un rectangle 10×5 de
+    couleur~1) ; en \code{SCREEN 7} et~\code{9}, mot~0 = largeur
+    \emph{en pixels}, puis pour chaque ligne les octets des plans 0 à~3 ;
+  \item \textbf{\code{VAL("\&HFFFF")}} $= -1$ : un mot se range tel quel
+    dans un entier signé ;
+  \item \textbf{\code{SCREEN 1,0}} donne le mode BIOS~4,
+    \textbf{\code{SCREEN 1,1}} le mode~5 ; \code{SCREEN 1} seul garde le
+    réglage précédent ; \textbf{\code{COLOR fond,palette}} remet le bit~4
+    (intensité) de \code{3D9h} à~0 ;
+  \item \textbf{\code{SCREEN 7}/\code{9}} acceptés avec
+    \code{machine=ega}, refusés (erreur~5) avec \code{machine=cga} ;
+    \code{PALETTE} : 0--63 en \code{SCREEN 9}, 0--15 en \code{SCREEN 7} ;
+  \item \textbf{160×100} : \code{CLS}, \code{PRINT} et l'invite ne
+    reprogramment pas le 6845, mais écrivent dans les 4\,000~premiers
+    octets ; \code{SCREEN 0:WIDTH 80} ne refait pas un mode 80~colonnes
+    déjà en place, \code{WIDTH 40:WIDTH 80} si ;
+  \item \textbf{mémoire} : \code{FRE(0)} $= 60\,206$ avec un programme de
+    127~caractères ; un \code{DIM A\%(999)} coûte 2\,009~octets.
+\end{itemize}
+
+\paragraph{Choix de conception.} Dans les modes graphiques, chaque frame
+devient deux tableaux au format de \code{GET} : \code{M\textit{k}}
+(masque, 1 = garder l'écran) et \code{D\textit{k}} (donnée), affichés par
+\code{PUT (X,Y),M\textit{k},AND} puis \code{PUT (X,Y),D\textit{k},OR}.
+\code{PUT} a été préféré à la lecture-masque-écriture par
+\code{PEEK}/\code{POKE} : instruction documentée, indépendante de
+l'entrelacement CGA et des plans EGA, positionnement \textbf{au pixel},
+et deux instructions exécutées par l'interpréteur au lieu d'une boucle
+interprétée par octet. Comme \code{PUT} refuse les indices, chaque image
+a sa ligne \code{PUT}, choisie par \code{ON K+1 GOSUB}
+(\code{TARGETS\_PER\_LINE} $= 24$ cibles par ligne pour rester sous
+255~caractères ; au-delà, lignes enchaînées
+\code{IF K<24 THEN ON K+1 GOSUB \ldots:RETURN} puis
+\code{ON K-23 GOSUB \ldots:RETURN}). Copier l'image d'un grand tableau
+dans un tableau de travail avant chaque \code{PUT} a été écarté (boucle
+interprétée par mot). Les tampons de fond sont des tableaux
+\code{G\textit{t}} (\code{GET}, puis \code{PUT \ldots,PSET}). En
+160×100, \code{PUT} n'existant pas en mode texte, le programme reprend
+les registres du 6845 de \code{cga-asm} (\code{CRTC\_160X100}), remplit
+l'écran de cellules \hex{DE} et lit, masque et réécrit chaque attribut
+par \code{PEEK}/\code{POKE} ; frames dans un tableau \code{P} d'un mot
+par cellule (masque en octet bas, attribut en octet haut, ordre de
+\code{cga-linear}), tampons dans le tableau \code{G(mots,tampons)}.
+
+\paragraph{Organisation du code.}
+\begin{itemize}
+  \item \fichier{basic/gwbasic.rs} (\code{basic::gwbasic}) : constantes
+    \code{FREE\_MEMORY} (60\,200), \code{MEMORY\_MARGIN} (4\,096),
+    \code{MAX\_LINE\_LEN} (255), \code{MAX\_LINE} (65\,529) ; types
+    \code{Screen}, \code{SpriteData}, \code{Example}, \code{Params},
+    \code{Generated} ; fonctions \code{program}, \code{put\_images\_cga},
+    \code{put\_images\_ega} ; fonctions privées \code{arrays} (tableaux de
+    chaque frame), \code{text} (jusqu'à quatre passes, les numéros des
+    sous-programmes ne dépendant que du nombre de lignes),
+    \code{body} (texte), \code{slot\_bytes}, \code{array\_bytes} ;
+  \item \fichier{export.rs} : exporteur \code{GwBasic} (placé après
+    \code{EgaAsm} dans \code{EXPORTERS}, \code{is\_basic\_program()},
+    \code{EmulatorVerified}), proposé là où \code{CgaLinear} ou
+    \code{EgaPlanar} le sont ; l'écran vient du \code{ColorContext} du
+    premier sprite (\code{cga::encode\_mode4\_palette} : mode et valeur
+    de \code{3D9h} ; \code{ega::encode\_palette} : 16~registres du 10h),
+    les frames de \code{frame\_range}/\code{scoped\_frames}, encodées par
+    \code{cga-linear} ou \code{ega-planar} ; options
+    \code{GW\_BASIC\_OPTIONS} (\code{ligne}, \code{pas}, \code{exemple},
+    \code{data}, \code{frames}, \code{fonds}) ; un seul fichier,
+    \fichier{<nom>.bas}, plus le manifeste ;
+  \item \fichier{sprite-verify/src/gwbasic.rs} : cible \code{gwbasic}
+    (section~\ref{sec:basic-gwbasic-verif-dev}) ; le lancement de DOSBox
+    est partagé avec les cibles \code{cga} et \code{ega} par
+    \code{cga::launch\_dosbox}.
+\end{itemize}
+
+\begin{lstlisting}[language=Rust,caption={Interface de \code{basic::gwbasic}
+  (structures et signatures copiées du source, commentaires abrégés, corps
+  omis).},label={lst:basic-gwbasic-api}]
+pub const FREE_MEMORY: usize = 60_200;
+pub const MEMORY_MARGIN: usize = 4096;
+pub const MAX_LINE_LEN: usize = 255;
+pub const MAX_LINE: u32 = 65_529;
+
+pub enum Screen {
+    Text160,                                  // CGA 160×100 (SCREEN 0)
+    Cga320 { mode5: bool, color_select: u8 }, // SCREEN 1 ; valeur de 3D9h
+    Ega0Dh,                                   // SCREEN 7
+    Ega10h { palette: [u8; 16] },             // SCREEN 9 ; codes rgbRGB
+}
+impl Screen {
+    pub fn width(self) -> u32;
+    pub fn height(self) -> u32;
+    pub fn uses_put(self) -> bool;                       // faux en 160×100
+    pub fn get_bytes(self, width: u32, height: u32) -> usize;
+}
+pub struct SpriteData { pub width: u32, pub height: u32, pub frames: Vec<Vec<u8>> }
+pub struct Example { pub fps: f32 }
+pub struct Params<'a> {
+    pub screen: Screen,
+    pub sprites: &'a [SpriteData],
+    pub slots: u8,                            // tampons de fond, 0 à 16
+    pub start: u32,
+    pub step: u32,
+    pub data: Option<DataFormat>,             // None : la forme la plus courte
+    pub example: Option<Example>,
+    pub title: &'a str,
+}
+pub struct Generated {
+    pub text: String,                         // CR LF
+    pub data: DataFormat,
+    pub other_len: usize,
+    pub show_line: u32,
+    pub restore_line: Option<u32>,
+    pub example_line: Option<u32>,
+    pub array_bytes: usize,
+    pub slot_bytes: usize,
+}
+pub fn put_images_cga(frame: &[u8], width: u32, height: u32) -> (Vec<u8>, Vec<u8>);
+pub fn put_images_ega(frame: &[u8], width: u32, height: u32) -> (Vec<u8>, Vec<u8>);
+pub fn program(p: &Params<'_>) -> Result<Generated, FormatError>;
+\end{lstlisting}
+
+\noindent Exemple d'appel, repris du doc-test de \code{program} (compilé
+et exécuté par \code{cargo test}) :
+\begin{lstlisting}[language=Rust,caption={Appel de
+  \code{basic::gwbasic::program} (doc-test).},label={lst:basic-gwbasic-doctest}]
+use sprite_formats::basic::gwbasic::{program, Params, Screen, SpriteData};
+
+let sprite = SpriteData { width: 4, height: 1, frames: vec![vec![0x00, 0x1B]] };
+let g = program(&Params {
+    screen: Screen::Cga320 { mode5: false, color_select: 0x11 },
+    sprites: &[sprite],
+    slots: 1,
+    start: 10,
+    step: 10,
+    data: None,
+    example: None,
+    title: "doc",
+})?;
+assert!(g.text.contains("SCREEN 1,0:COLOR 1,0:CLS\r\n"));
+assert!(g.text.contains("PUT (X,Y),M0,AND:PUT (X,Y),D0,OR:RETURN"));
+assert!(g.restore_line.is_some());
+assert!(g.text.lines().all(|l| l.len() <= 255));
+\end{lstlisting}
+
+\noindent \code{program} refuse : aucun sprite ou sprite sans frame,
+sprite plus grand que l'écran, plus de 16~tampons, ligne de plus de
+255~caractères, numéros au-delà de 65\,529, et programme trop gros pour
+la mémoire : texte (en caractères, CR~LF compris ; le programme tokenisé
+en mémoire est plus court) $+$ tableaux (2~octets par mot et 11~octets
+d'en-tête par tableau ; tampons ; tables) $+$ \code{MEMORY\_MARGIN}
+$>$ \code{FREE\_MEMORY}. La marge a été portée de 2\,048 à 4\,096~octets
+et l'en-tête de 7 à 11 après le cas \code{memoire}
+(section~\ref{sec:basic-gwbasic-verif-dev}), pour garder de la place aux
+variables, à la pile des \code{GOSUB} et aux lignes que l'utilisateur
+ajoute.
+
+\subsection{Programme GW-BASIC engendré}
+\label{sec:basic-gwbasic-program}
+
+Sortie réelle (\code{sprite-cli -{}-lang fr export perso.rsprite
+-{}-format pc-gwbasic}, personnage 32×32 converti en
+\code{pc-cga/sw-320x200} ; lignes de commentaire 10 à~50 et
+\code{DATA} omises) :
+\begin{lstlisting}[language={},caption={[Programme \code{pc-gwbasic}]Programme
+  GW-BASIC d'un export \code{pc-gwbasic} en 320×200 (sortie réelle de
+  \code{sprite-cli}).},label={lst:basic-gwbasic-program}]
+60 GOTO 200
+70 IF S<0 OR S>=NS THEN RETURN
+80 IF F<0 OR F>=E(S) OR X<0 OR Y<0 OR X+W(S)>320 OR Y+H(S)>200 THEN RETURN
+90 IF T>=0 AND T<NT THEN O(T)=1:U(T)=X:V(T)=Y:ON T+1 GOSUB 120
+100 K=B(S)+F:ON K+1 GOSUB 110:RETURN
+110 PUT (X,Y),M0,AND:PUT (X,Y),D0,OR:RETURN
+120 GET (X,Y)-(X+W(S)-1,Y+H(S)-1),G0:RETURN
+130 IF T<0 OR T>=NT THEN RETURN
+140 IF O(T)=0 THEN RETURN ELSE O(T)=0:ON T+1 GOSUB 150:RETURN
+150 PUT (U(0),V(0)),G0,PSET:RETURN
+160 IF J>LEN(D$) THEN GOSUB 180
+170 V=VAL("&H"+MID$(D$,J+2,2)+MID$(D$,J,2)):J=J+4:RETURN
+180 READ D$,C:J=1:Z=0:L=L+1:FOR Q=1 TO LEN(D$) STEP 2:Z=Z+VAL("&H"+MID$(D$,Q,2)):NEXT:IF Z=C THEN RETURN
+190 PRINT "Erreur dans la ligne DATA";340+(L-1)*10:END
+200 DEFINT A-Z:KEY OFF:NS=1:NT=1:T=255:J=1
+210 SCREEN 1,0:COLOR 1,0:CLS
+220 OUT &H3D9,17:' intensite : COLOR remet le bit 4 de 3D9h a 0
+230 DIM W(NS-1),H(NS-1),E(NS-1),B(NS-1)
+240 K=0:FOR I=0 TO NS-1:READ W(I),H(I),E(I):B(I)=K:K=K+E(I):NEXT
+250 DIM O(NT-1),U(NT-1),V(NT-1)
+260 DIM G0(129)
+270 DIM M0(129),D0(129):FOR I=0 TO 129:GOSUB 160:M0(I)=V:NEXT:FOR I=0 TO 129:GOSUB 160:D0(I)=V:NEXT
+280 S=0:F=0:X=144:Y=84:D=4:T=0:' exemple : frames du sprite 0, deplacement horizontal ; une touche pour finir
+290 GOSUB 130:GOSUB 70:F=(F+1) MOD E(0):Q!=TIMER:WHILE TIMER>=Q! AND TIMER<Q!+0.12:WEND
+300 X=X+D:IF X<0 OR X>288 THEN D=-D:X=X+2*D
+310 IF INKEY$="" THEN 290
+320 SCREEN 0,1:WIDTH 40:WIDTH 80:END:' retour au mode texte
+330 DATA 32,32,1
+340 DATA "40002000FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFC003FFFFFFFFFFFC00",6663
+\end{lstlisting}
+
+\noindent Points de conception :
+\begin{itemize}
+  \item \textbf{lecture des mots} (lignes 160 à~190) : une ligne
+    \code{DATA} par tableau, au format commun
+    (\code{basic::data\_payloads}, somme par ligne) ; le mot est rebâti
+    octet haut d'abord, \code{VAL("\&H"+haut+bas)}, ce qui donne
+    directement l'entier signé ; en décimal, \code{V=Q:\ldots
+    V=V+256*(Q+256*(Q>127))} fait de même (une comparaison vraie
+    vaut~$-1$). Un tableau commence toujours sur une ligne nouvelle, ce
+    qui rend le numéro de la ligne fautive calculable :
+    \code{premiere\_ligne + (L-1) * pas} ;
+  \item \textbf{\code{DEFINT A-Z}} avant tout : tableaux d'entiers de
+    2~octets (les tableaux de \code{GET} doivent être assez grands, pas
+    d'un type précis) et boucles plus rapides ; \code{Q!} garde le
+    \code{TIMER} en simple précision ;
+  \item \textbf{\code{OUT \&H3D9}} sur une ligne à lui, après
+    \code{CLS} (sinon le \code{COLOR} suivant l'effacerait) et seulement
+    si le jeu est intense, avec la valeur du \fichier{.pal} de
+    \code{cga-linear} ; mode~5 par \code{SCREEN 1,1}, sans
+    \code{OUT \&H3D8} ;
+  \item \textbf{bornes} : le sprite n'est dessiné que s'il tient
+    entièrement à l'écran, comme les autres exports BASIC ; en 160×100,
+    \code{X\textbackslash 2+C(S)>80} (cellules) ;
+  \item \textbf{exemple} : départ au centre, pas de 4~pixels en 320×200,
+    8 en 640×350, 2 en 160×100 (une cellule), rebond, attente de
+    $1/\mathrm{fps}$ secondes par \code{TIMER} (arrondie au centième),
+    sortie par une touche puis \code{WIDTH 40:WIDTH 80} ; sans tampon
+    (\code{fonds=0}), effacement par \code{LINE \ldots,0,BF} ou par des
+    attributs nuls.
+\end{itemize}
+
+\noindent En 160×100, les lignes d'écran deviennent (sortie réelle, même
+personnage en \code{sw-160x100}) :
+\begin{lstlisting}[language={},caption={[Écran 160×100 de
+  \code{pc-gwbasic}]Réglage du 160×100 et affichage par
+  \code{PEEK}/\code{POKE} (sortie réelle, extrait).},label={lst:basic-gwbasic-160}]
+90 DEF SEG=&HB800:A=160*Y+2*(X\2)+1:K=B(S)+F*L(S):IF T>=0 AND T<NT THEN GOSUB 110
+100 FOR R=1 TO H(S):FOR J=A TO A+2*C(S)-2 STEP 2:W=P(K):POKE J,(PEEK(J) AND W) OR ((W AND &HFF00)\256 AND 255):K=K+1:NEXT:A=A+160:NEXT:RETURN
+200 SCREEN 0,1:WIDTH 40:WIDTH 80:' WIDTH 40 puis 80 : mode texte refait, meme s'il etait deja en place
+210 OUT &H3D8,1:OUT &H3D4,4:OUT &H3D5,127:OUT &H3D4,6:OUT &H3D5,100:OUT &H3D4,7:OUT &H3D5,112:OUT &H3D4,9:OUT &H3D5,1:OUT &H3D4,10:OUT &H3D5,32
+220 DEF SEG=&HB800:FOR I=0 TO 15998 STEP 2:POKE I,222:POKE I+1,0:NEXT:OUT &H3D8,9:OUT &H3D9,0:' cellules DEh, video coupee pendant le remplissage
+\end{lstlisting}
+\noindent \code{(W AND \&HFF00)\textbackslash 256 AND 255} extrait l'octet
+haut sans dépassement (la division entière d'un mot négatif reste
+négative, d'où le \code{AND 255}). La vidéo est coupée
+(\code{3D8h} $=$ \hex{01}) pendant les 8\,000~\code{POKE} du
+remplissage, puis rétablie sans clignotement (\hex{09}), ce qui donne
+16~couleurs de fond. La neige de la carte IBM n'est pas évitée : un
+\code{WAIT \&H3DA} avant chaque \code{POKE} serait sans effet, un
+\code{POKE} interprété durant bien plus qu'un retour horizontal.
+
+\subsection{Vérification dans GW-BASIC sous DOSBox}
+\label{sec:basic-gwbasic-verif-dev}
+
+La cible \code{gwbasic} de \crate{sprite-verify}
+(\fichier{gwbasic.rs}) exporte le programme de chaque cas \emph{sans}
+exemple (sauf les deux cas \code{exemple-*}), lui ajoute à partir de la
+ligne~60000 (\code{extra\_lines}, lignes de 230~caractères au plus) un
+fond à motif de toutes les couleurs (bandes tracées par \code{LINE \ldots,BF}
+en mode graphique, attributs par \code{POKE} en 160×100), la suite
+d'opérations \code{ops} et l'écriture de \code{FRE(0)} dans
+\fichier{FRE.TXT}, puis lance \code{GWBASIC PROG.BAS} dans DOSBox
+(\code{cga::launch\_dosbox}, affichage isolé, attente
+$8 + \mathrm{longueur}/5\,000$~secondes). \fichier{GWBASIC.EXE} est
+recopié depuis la disquette (\code{GWBASIC\_DISK}, sinon le chemin de
+l'utilisateur) dans le dossier temporaire du cas sous
+\fichier{target/verify/}, et effacé après le lancement. L'écran entier
+capturé est comparé point par point au modèle calculé depuis le projet
+(couleurs à $\pm 4$). La suite \code{ops} est la même dans chaque cas :
+affichage sans sauvegarde (\code{T=255}) dans un coin, affichage en
+sauvant dans le tampon~0, restauration, affichage d'un autre sprite en
+sauvant dans le tampon~0 à cheval sur le précédent, affichage en sauvant
+dans le tampon~1 puis restauration, affichage contre le coin opposé. Les
+deux cas \code{exemple-*} capturent l'animation et cherchent le sprite
+(frame et abscisse) sur un fond intact, en trois essais au plus.
+Variables : \code{GWBASIC\_DISK}, \code{GWBASIC\_CASE},
+\code{GWBASIC\_PROBE}, \code{GWBASIC\_MACHINE}, \code{GWBASIC\_WAIT}.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Cas de la cible \code{gwbasic} et résultat (8~décembre 2026,
+    DOSBox~0.74-3, GW-BASIC~3.23).}
+  \label{tab:basic-gwbasic-verif}
+  \begin{tabularx}{\linewidth}{@{}p{3.0cm}Xr@{}}
+    \toprule
+    Cas & Contenu & Écarts \\
+    \midrule
+    \code{160x100} & \code{machine=cga}, sprites 13×10 (3~frames) et 6×4 (2), deux tampons & 0 \\
+    \code{320x200-p0i} & jeu~0 intense, fond~1, \code{data=hex} ; 25×20 (3) et 7×5 (2) & 0 \\
+    \code{320x200-m5} & mode~5, fond~9, \code{data=decimal} & 0 \\
+    \code{320x200-p1-30f} & jeu~1, 6×4 en 30~frames (deux lignes \code{ON \ldots{} GOSUB}) & 0 \\
+    \code{320x200-p0}, \code{-p1i}, \code{-m5i} & les trois autres jeux, 11×9 (2) & 0 \\
+    \code{0dh} & \code{machine=ega}, 21×13 (3) et 9×7 (2) & 0 \\
+    \code{10h} & 16~codes de palette $(23i + 5) \bmod 64$, 37×29 (2) et 11×6 (2), jusqu'en (629,~344) & 0 \\
+    \code{memoire} & plus grand programme accepté : 22~frames de 40×30, 40\,394~caractères ; \code{FRE(0)} $= 2\,869$ à la fin, avec 4\,091~caractères de vérification en plus & 0 \\
+    \code{exemple-320x200} & programme livré, sprite de 16×12 en 3~frames ; retrouvé au premier essai (dernier passage : frame~2 en (292,~94)) & 0 \\
+    \code{exemple-160x100} & programme livré, sprite de 12×8 en 3~frames ; retrouvé au premier essai (dernier passage : frame~0 en (120,~46) ; au second essai lors d'un passage précédent) & 0 \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\noindent Les abscisses des opérations sont impaires ou non multiples
+de~4 et de~8 en mode graphique (\code{PUT} au pixel). Non vérifiés : le
+matériel réel, BASICA et les autres versions de GW-BASIC, une carte EGA
+de 64~Ko (\code{SCREEN 9} à 4~couleurs), la neige (non émulée), la
+durée sur un PC d'origine.
+
+\subsection{Tests de la tranche GW-BASIC}
+\label{sec:basic-gwbasic-tests}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Tests ajoutés avec l'export GW-BASIC.}
+  \label{tab:basic-gwbasic-tests}
+  \begin{tabularx}{\linewidth}{@{}p{5.6cm}X@{}}
+    \toprule
+    Test (fichier) & Vérifie \\
+    \midrule
+    \code{basic::gwbasic::}\allowbreak\code{tests::}\allowbreak\code{put\_images\_match\_gw\_basic\_get} & vecteurs relevés dans GW-BASIC : 10×5 en \code{SCREEN 1} (\code{20 5 21845 21840 20565 21845}), 10×3 en \code{SCREEN 7}/\code{9} ; masque des pixels de bourrage \\
+    \code{\dots::}\allowbreak\code{get\_sizes} & \code{get\_bytes} dans les quatre écrans \\
+    \code{\dots::}\allowbreak\code{program\_layout} & quatre écrans : CR~LF, ASCII, lignes $\leq 255$, numérotation, chaque \code{GOSUB}/\code{GOTO}/\code{ON} vise une ligne existante, sous-programmes annoncés, forme des \code{DATA} la plus courte \\
+    \code{\dots::}\allowbreak\code{many\_frames\_and\_no\_slot} & 30~frames (lignes \code{ON} enchaînées), \code{fonds=0} (pas de \code{GET}, effacement de l'exemple), pas d'\code{END} sans exemple \\
+    \code{\dots::}\allowbreak\code{refusals} & aucun sprite, sprite plus grand que l'écran, 17~tampons, mémoire, numéros de ligne \\
+    doc-test de \code{basic::gwbasic::program} & listing~\ref{lst:basic-gwbasic-doctest} \\
+    \code{export::tests::}\allowbreak\code{gwbasic\_exports\_and\_refusals} & quatre modes, manifeste, options, deux palettes refusées \\
+    \code{gwbasic::tests::}\allowbreak\code{test\_projects\_are\_compliant}, \code{extra\_lines\_fit\_gw\_basic} (\crate{sprite-verify}) & projets des cas conformes et exportés ; lignes de vérification $\leq 255$ \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\noindent \fichier{tests/i18n\_exports.rs} couvre l'exporteur sans
+modification (il parcourt tous les exporteurs \code{is\_basic\_program}) :
+ASCII, lignes de 255~caractères au plus et commentaires traduits dans les
+quatre langues ; les \code{DATA} sont identiques d'une langue à l'autre.
+
+\paragraph{Réutiliser la tranche.} Quand le BASIC sait copier un
+rectangle combiné à l'écran (\code{PUT \ldots,AND}/\code{OR}), un sprite
+masqué ne demande aucun code machine : il suffit de relever, dans
+l'interpréteur même, le format des tableaux de \code{GET} et les
+restrictions de syntaxe (ici, pas d'indice), puis de vérifier
+l'affichage à des abscisses non alignées.
+
 \subsection{Suite}
 \label{sec:basic-next}
 
@@ -16698,8 +17071,12 @@ sprites matériels ou bobs, disquette ADF, vérification dans le vrai AMOS
 sous FS-UAE (section~\ref{sec:basic-amos-archi}) ; l'AGA (AMOS~1.x ne le
 gère pas) reste à faire ; AMOS Professional~2.00 a suivi le même jour
 (\code{amiga-amospro}, section~\ref{sec:basic-amospro-dev}).
+L'Atari ST et le STE ont suivi le même jour en STOS Basic
+(section~\ref{sec:basic-stos-dev}), puis, le 8~décembre 2026, le PC CGA
+et le PC EGA en GW-BASIC~3.23 (famille~D, \code{PUT} masqué ou
+\code{POKE}, sans code machine ; section~\ref{sec:basic-gwbasic-dev}).
 Restent les machines que la proposition ne retient qu'à la demande de
-l'utilisateur (Archimedes, PC, Next\dots) ; la double haute résolution de l'Apple //e viendra plus tard
+l'utilisateur (Archimedes, PC VGA, Next\dots) ; la double haute résolution de l'Apple //e viendra plus tard
 (section~\ref{sec:basic-a2-tests}). Le défaut $x \geq 896$ du
 préambule \code{a2b}, relevé pendant la rédaction, a été corrigé le même
 jour et sa correction vérifiée dans MAME
@@ -16712,5 +17089,6 @@ sections~\ref{sec:basic-zx-reuse}, \ref{sec:basic-msx-reuse},
 \ref{sec:basic-ql-tests}, \ref{sec:basic-a2-tests},
 \ref{sec:basic-oric-tests}, \ref{sec:basic-sam-tests},
 \ref{sec:basic-thomson-tests}, \ref{sec:basic-dai-tests},
-\ref{sec:basic-ep-tests}, \ref{sec:basic-rp6502-tests}
-et~\ref{sec:basic-cpcplus-tests}, et, pour la sauvegarde du fond, par la section~\ref{sec:ajout-basic-fonds}.
+\ref{sec:basic-ep-tests}, \ref{sec:basic-rp6502-tests},
+\ref{sec:basic-cpcplus-tests}, \ref{sec:basic-stos-tests}
+et~\ref{sec:basic-gwbasic-tests}, et, pour la sauvegarde du fond, par la section~\ref{sec:ajout-basic-fonds}.

@@ -5421,3 +5421,105 @@ msgstr "EGA palette: {} entries (16 registers)"
 
 msgid "palette EGA : entrée {i}, code {} > 63"
 msgstr "EGA palette: entry {i}, code {} > 63"
+
+msgid "option fonds : {} hors de 0–16"
+msgstr "option fonds: {} outside 0–16"
+
+msgid "sprite {n} ({}×{}) plus grand que l'écran ({}×{})"
+msgstr "sprite {n} ({}×{}) larger than the screen ({}×{})"
+
+msgid "programme de {} caractères et {array_bytes} octets de tableaux : au-delà des {FREE_MEMORY} octets libres de GW-BASIC (marge de {MEMORY_MARGIN} comprise) ; réduire les frames (--opt frames=a-b), les sprites exportés, leur taille ou les tampons (--opt fonds)"
+msgstr "program of {} characters and {array_bytes} bytes of arrays: beyond the {FREE_MEMORY} free bytes of GW-BASIC (including a margin of {MEMORY_MARGIN}); reduce the frames (--opt frames=a-b), the exported sprites, their size or the buffers (--opt fonds)"
+
+msgid "REM Editeur de sprites retro : GW-BASIC 3.23, {}, {n} sprite(s), {images} frame(s), sans code machine"
+msgstr "REM Retro sprite editor: GW-BASIC 3.23, {}, {n} sprite(s), {images} frame(s), no machine code"
+
+msgid "REM Afficher : S=sprite:F=frame:X=..:Y=..:GOSUB {} ; T=tampon (0 a {}) sauve d'abord le fond, T=255 non"
+msgstr "REM Show: S=sprite:F=frame:X=..:Y=..:GOSUB {} ; T=buffer (0 to {}) saves the background first, T=255 does not"
+
+msgid "REM Restaurer le fond : T=tampon:GOSUB {}"
+msgstr "REM Restore the background: T=buffer:GOSUB {}"
+
+msgid "REM Afficher : S=sprite:F=frame:X=..:Y=..:GOSUB {}"
+msgstr "REM Show: S=sprite:F=frame:X=..:Y=..:GOSUB {}"
+
+msgid "REM X et Y en pixels ({}x{}) ; masque par PUT (X,Y),M,AND puis donnee par PUT (X,Y),D,OR"
+msgstr "REM X and Y in pixels ({}x{}) ; mask by PUT (X,Y),M,AND then data by PUT (X,Y),D,OR"
+
+msgid "REM X pair (cellule de 2 pixels), Y = ligne ; ne pas employer PRINT, CLS, LOCATE ni INPUT, qui ecrivent dans les 25 premieres lignes"
+msgstr "REM X even (cell of 2 pixels), Y = row ; do not use PRINT, CLS, LOCATE or INPUT, which write into the first 25 rows"
+
+msgid "numéros de ligne au-delà de {MAX_LINE} : réduire --opt pas ou --opt ligne"
+msgstr "line numbers beyond {MAX_LINE}: reduce --opt pas or --opt ligne"
+
+msgid "CGA 160x100 en 16 couleurs (texte 80x25 reprogramme)"
+msgstr "CGA 160x100 in 16 colours (reprogrammed 80x25 text)"
+
+msgid "CGA 320x200 en 4 couleurs (SCREEN 1)"
+msgstr "CGA 320x200 in 4 colours (SCREEN 1)"
+
+msgid "EGA 320x200 en 16 couleurs (SCREEN 7, mode 0Dh)"
+msgstr "EGA 320x200 in 16 colours (SCREEN 7, mode 0Dh)"
+
+msgid "EGA 640x350, 16 couleurs parmi 64 (SCREEN 9, mode 10h)"
+msgstr "EGA 640x350, 16 colours out of 64 (SCREEN 9, mode 10h)"
+
+msgid "WIDTH 40 puis 80 : mode texte refait, meme s'il etait deja en place"
+msgstr "WIDTH 40 then 80: text mode set again, even if it was already active"
+
+msgid "cellules DEh, video coupee pendant le remplissage"
+msgstr "DEh cells, video off while filling"
+
+msgid "intensite : COLOR remet le bit 4 de 3D9h a 0"
+msgstr "intensity: COLOR clears bit 4 of 3D9h"
+
+msgid "palette du BIOS (index = code RGBI)"
+msgstr "BIOS palette (index = RGBI code)"
+
+msgid "16 registres de palette (0 a 63)"
+msgstr "16 palette registers (0 to 63)"
+
+msgid "exemple : frames du sprite 0, deplacement horizontal ; une touche pour finir"
+msgstr "example: frames of sprite 0, horizontal movement ; press a key to stop"
+
+msgid "sprite {n} : « {} », {}×{} pixels, {} frame(s)"
+msgstr "sprite {n}: \"{}\", {}×{} pixels, {} frame(s)"
+
+msgid "{bas} : GW-BASIC 3.23, texte ASCII (CR LF) ; S=sprite:F=frame:X=..:Y=..:GOSUB {} ; {} octets de tableaux ; DATA en {} ({} caractères, {} en {})."
+msgstr "{bas}: GW-BASIC 3.23, ASCII text (CR LF); S=sprite:F=frame:X=..:Y=..:GOSUB {}; {} bytes of arrays; DATA in {} ({} characters, {} in {})."
+
+msgid "écran : 160×100 (texte 80×25, 6845 reprogrammé par OUT &H3D4/&H3D5, cellules DEh, clignotement coupé) ; X à la cellule (2 pixels) ; PRINT, CLS, LOCATE, INPUT, KEY ON et l'invite Ok écrivent dans les 25 premières lignes ; WIDTH 40:WIDTH 80 rend le mode texte."
+msgstr "screen: 160×100 (80×25 text, 6845 reprogrammed by OUT &H3D4/&H3D5, DEh cells, blinking off); X by cell (2 pixels); PRINT, CLS, LOCATE, INPUT, KEY ON and the Ok prompt write into the first 25 rows; WIDTH 40:WIDTH 80 restores the text mode."
+
+msgid "écran : SCREEN 1,{} (mode BIOS {}), COLOR {},{}{} ; X au pixel."
+msgstr "screen: SCREEN 1,{} (BIOS mode {}), COLOR {},{}{}; X by pixel."
+
+msgid ", OUT &H3D9,{color_select} (intensité)"
+msgstr ", OUT &H3D9,{color_select} (intensity)"
+
+msgid "écran : SCREEN 7 (mode 0Dh), palette du BIOS (PALETTE sans argument) ; X au pixel."
+msgstr "screen: SCREEN 7 (mode 0Dh), BIOS palette (PALETTE without argument); X by pixel."
+
+msgid "écran : SCREEN 9 (mode 10h, 128 Ko de mémoire EGA), PALETTE des registres 0 à 15 : {} ; X au pixel."
+msgstr "screen: SCREEN 9 (mode 10h, 128 KB of EGA memory), PALETTE of registers 0 to 15: {}; X by pixel."
+
+msgid "lancement : GWBASIC {bas} (nom DOS de 8 caractères au plus), ou LOAD \"{bas}\" puis RUN."
+msgstr "running: GWBASIC {bas} (DOS name of at most 8 characters), or LOAD \"{bas}\" then RUN."
+
+msgid "fonds : {slots} tampon(s) de {} octets ; T=tampon avant GOSUB {} sauve le fond puis affiche, T=tampon:GOSUB {line} le restaure ; T=255 affiche sans sauver."
+msgstr "backgrounds: {slots} buffer(s) of {} bytes; T=buffer before GOSUB {} saves the background then shows, T=buffer:GOSUB {line} restores it; T=255 shows without saving."
+
+msgid "exemple à partir de la ligne {line} : frames du premier sprite enchaînées, déplacement horizontal ; {} ; une touche rend le mode texte."
+msgstr "example from line {line}: frames of the first sprite in sequence, horizontal movement; {}; a key returns to text mode."
+
+msgid "PC CGA et EGA : programme GW-BASIC 3.23 (PUT masqué ou POKE, sans code machine)"
+msgstr "PC CGA and EGA: GW-BASIC 3.23 program (masked PUT or POKE, no machine code)"
+
+msgid "Programme GW-BASIC 3.23 en texte ASCII (.bas, CR LF, lignes de 255 caractères au plus) : chargeur des DATA (somme de contrôle par ligne), écran, sous-programmes afficher (S, F, X, Y ; T = tampon de fond) et restaurer (T). 320×200 (SCREEN 1,0 ou SCREEN 1,1 pour le mode 5, COLOR fond,palette, OUT &H3D9 pour l'intensité), 0Dh (SCREEN 7) et 10h (SCREEN 9, PALETTE des 16 registres) : chaque frame est rangée en deux tableaux au format de GET (masque, donnée), affichés par PUT (X,Y),M,AND puis PUT (X,Y),D,OR, au pixel ; fond sauvé par GET, restauré par PUT …,PSET. 160×100 : 6845 reprogrammé par OUT (registres de cga-asm), cellules DEh, attributs lus, masqués et réécrits par PEEK/POKE dans DEF SEG=&HB800, à la cellule (2 pixels). Exemple : frames enchaînées, déplacement, une touche pour finir. Lancement : GWBASIC fichier.bas. Vérifié dans DOSBox 0.74-3 (machine=cga et ega) avec GW-BASIC 3.23 (sprite-verify gwbasic)."
+msgstr "GW-BASIC 3.23 program as ASCII text (.bas, CR LF, lines of at most 255 characters): DATA loader (checksum per line), screen set-up, show (S, F, X, Y; T = background buffer) and restore (T) subroutines. 320×200 (SCREEN 1,0, or SCREEN 1,1 for mode 5, COLOR background,palette, OUT &H3D9 for intensity), 0Dh (SCREEN 7) and 10h (SCREEN 9, PALETTE of the 16 registers): each frame is stored as two arrays in GET format (mask, data), shown by PUT (X,Y),M,AND then PUT (X,Y),D,OR, by pixel; background saved by GET, restored by PUT …,PSET. 160×100: 6845 reprogrammed by OUT (cga-asm registers), DEh cells, attributes read, masked and rewritten by PEEK/POKE in DEF SEG=&HB800, by cell (2 pixels). Example: frames in sequence, movement, a key to stop. Running: GWBASIC file.bas. Verified in DOSBox 0.74-3 (machine=cga and ega) with GW-BASIC 3.23 (sprite-verify gwbasic)."
+
+msgid "un rectangle de couleur 0 efface la frame précédente"
+msgstr "a rectangle of colour 0 erases the previous frame"
+
+msgid "sprites « {} » et « {} » : couleurs différentes ; le programme GW-BASIC règle une seule palette pour tous les sprites"
+msgstr "sprites \"{}\" and \"{}\": different colours; the GW-BASIC program sets a single palette for all sprites"

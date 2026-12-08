@@ -106,6 +106,11 @@ section~\ref{sec:sprite-verify}) :
   \item \code{ega-planar}, \code{ega-asm} (8~décembre 2026) : DOSBox
     0.74-3, machine \code{ega}, 0Dh (palette du BIOS et registres
     remappés) et 10h (deux palettes) (section~\ref{sec:exp-ega}) ;
+  \item \code{pc-gwbasic} (8~décembre 2026, ADR-070, cible
+    \code{gwbasic}) : GW-BASIC~3.23 sous DOSBox 0.74-3 (machines
+    \code{cga} et \code{ega}), programme lancé par \code{GWBASIC PROG.BAS},
+    quatre modes, douze cas dont les deux exemples livrés
+    (section~\ref{sec:basic-gwbasic-dev}) ;
   \item \code{falcon-sprite}, \code{falcon-asm} (jalon~5) : Hatari 2.4.1,
     Falcon avec TOS~4.04, 256~couleurs et couleur vraie
     (section~\ref{sec:exp-falcon}) ;
@@ -422,6 +427,7 @@ compatible (section~\ref{sec:codegen}).
   \code{cga-asm} & idem & \code{cga\_draw.s} (routine du mode), \code{base.cgt} ou \code{.cgs} (première frame), \code{base.pal} (320×200), \code{exemple.s} (→ \code{exemple.com}) ; \code{EmulatorVerified} \\
   \code{ega-planar} & \code{pc-ega/sw-mode0dh}, \code{sw-mode10h} (8~décembre 2026) & \code{base\_<sprite>.egs} par sprite (masque + plans 0 à 3 par octet d'écran) ; 10h : \code{base.pal} (16~registres, premier sprite) ; \code{EmulatorVerified} (section~\ref{sec:exp-ega}) \\
   \code{ega-asm} & idem & \code{ega\_draw.s} (routine x86), \code{base.egs} (première frame), \code{base.pal} (10h), \code{exemple.s} (→ \code{exemple.com} ; omis au-delà de 60\,000~octets de frame) ; \code{EmulatorVerified} \\
+  \code{pc-gwbasic} & \code{pc-cga/sw-160x100}, \code{sw-320x200}, \code{pc-ega/sw-mode0dh}, \code{sw-mode10h} (8~décembre 2026) & \code{base.bas} (GW-BASIC~3.23 en texte, CR LF, lignes de 255~caractères au plus : modes graphiques, deux tableaux au format de \code{GET} par frame et \code{PUT \ldots,AND}/\code{OR} ; 160×100, 6845 reprogrammé et attributs par \code{PEEK}/\code{POKE} ; tampons de fond, exemple) ; options \code{ligne}, \code{pas}, \code{exemple}, \code{data}, \code{frames}, \code{fonds} ; refus au-delà de la mémoire de GW-BASIC ; \code{EmulatorVerified} (ADR-070, section~\ref{sec:basic-gwbasic-dev}) \\
   \code{msx1-patterns} & \code{msx1/hw-sprite}, \code{hw-composite}, \code{ti99/hw-sprite}, \code{hw-composite} & \code{base.pat} (mode composé : un motif par plan, section~\ref{sec:compose-tms}) ; \code{EmulatorVerified} (MSX1), \code{TestedByVectors} pour \code{ti99} (\code{status\_for}) \\
   \code{msx1-rom} & \code{msx1/hw-sprite}, \code{hw-composite} & \code{base.pat}, \code{exemple.asm} (→ \code{exemple.rom}, 16~Ko ; mode composé : plans superposés, \code{composite\_rom\_layout}) ; \code{EmulatorVerified} (jalon~3) \\
   \code{msx2-sprites} & \code{msx2/hw-sprite-m2}, \code{hw-composite} ; mêmes modes sur \code{msx2plus} et \code{msx-turbo-r} (ADR-045) & \code{base.pat} (motifs), \code{base.col} (16 octets par frame ; mode composé : par plan, bit CC posé, section~\ref{sec:compose-v9938}), \code{base.pal} (2 octets par entrée de la palette du premier sprite, au plus 32), \code{base-scene<k>.col} (table de couleurs d'une scène à OU ou à sprites composés) ; mêmes octets sur les trois machines ; \code{EmulatorVerified} (MSX2, MSX2+ et turbo~R), \code{TestedByVectors} pour \code{msx-turbo-r/hw-composite} (\code{status\_for}) \\

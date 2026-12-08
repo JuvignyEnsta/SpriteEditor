@@ -362,6 +362,7 @@ static EXPORTERS: &[&dyn Exporter] = &[
     &CgaAsm,
     &EgaPlanar,
     &EgaAsm,
+    &GwBasic,
     &Msx1Patterns,
     &MSX1_ROM,
     &Msx2Sprites,
@@ -5489,6 +5490,259 @@ impl Exporter for EgaAsm {
         })
     }
 }
+
+/// PC CGA et EGA : programme GW-BASIC 3.23 (`GET`/`PUT` ou `POKE`, sans
+/// code machine).
+pub struct GwBasic;
+
+impl Exporter for GwBasic {
+    fn is_basic_program(&self) -> bool {
+        true
+    }
+    fn id(&self) -> &'static str {
+        "pc-gwbasic"
+    }
+    fn name(&self) -> &'static str {
+        t("PC CGA et EGA : programme GW-BASIC 3.23 (PUT masqué ou POKE, sans code machine)")
+    }
+    fn status(&self) -> ExportStatus {
+        ExportStatus::EmulatorVerified
+    }
+    fn description(&self) -> &'static str {
+        t(
+            "Programme GW-BASIC 3.23 en texte ASCII (.bas, CR LF, lignes de 255 caractères au plus) : chargeur des \
+         DATA (somme de contrôle par ligne), écran, sous-programmes afficher (S, F, X, Y ; T = tampon de fond) \
+         et restaurer (T). 320×200 (SCREEN 1,0 ou SCREEN 1,1 pour le mode 5, COLOR fond,palette, OUT &H3D9 pour \
+         l'intensité), 0Dh (SCREEN 7) et 10h (SCREEN 9, PALETTE des 16 registres) : chaque frame est rangée en \
+         deux tableaux au format de GET (masque, donnée), affichés par PUT (X,Y),M,AND puis PUT (X,Y),D,OR, au \
+         pixel ; fond sauvé par GET, restauré par PUT …,PSET. 160×100 : 6845 reprogrammé par OUT (registres de \
+         cga-asm), cellules DEh, attributs lus, masqués et réécrits par PEEK/POKE dans DEF SEG=&HB800, à la \
+         cellule (2 pixels). Exemple : frames enchaînées, déplacement, une touche pour finir. Lancement : \
+         GWBASIC fichier.bas. Vérifié dans DOSBox 0.74-3 (machine=cga et ega) avec GW-BASIC 3.23 (sprite-verify \
+         gwbasic).",
+        )
+    }
+    fn supports(&self, machine: &str, mode: &str) -> bool {
+        CgaLinear.supports(machine, mode) || EgaPlanar.supports(machine, mode)
+    }
+    fn options(&self) -> &'static [ExportOption] {
+        GW_BASIC_OPTIONS
+    }
+    fn export(&self, ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatError> {
+        use crate::basic::gwbasic::{Example, Params, Screen, SpriteData, program};
+        let first = ctx
+            .sprites
+            .first()
+            .map(|r| ctx.project.sprite(*r))
+            .transpose()?
+            .ok_or_else(|| FormatError::Unsupported(tr!("aucun sprite")))?;
+        let cc = ColorContext::for_sprite(ctx.mode, ctx.project, first);
+        let ega = ctx.machine.id == "pc-ega";
+        let screen = match (ega, ctx.mode.id) {
+            (false, "sw-160x100") => Screen::Text160,
+            (false, _) => {
+                let pal = cga::encode_mode4_palette(&cc.codes)?;
+                Screen::Cga320 {
+                    mode5: pal[0] == 5,
+                    color_select: pal[1],
+                }
+            }
+            (true, "sw-mode10h") => Screen::Ega10h {
+                palette: ega::encode_palette(&cc.codes)?,
+            },
+            (true, _) => Screen::Ega0Dh,
+        };
+        let range = frame_range(ctx.options)?;
+        let mut sprites = Vec::new();
+        let mut manifest = Vec::new();
+        // Le programme règle l'écran d'après le premier sprite : en 320×200
+        // (fond et jeu) et en 10h (registres), un sprite d'une autre palette
+        // serait affiché avec de fausses couleurs.
+        let shared_palette = matches!(screen, Screen::Cga320 { .. } | Screen::Ega10h { .. });
+        for (n, &sref) in ctx.sprites.iter().enumerate() {
+            let sprite = ctx.project.sprite(sref)?;
+            if shared_palette
+                && ColorContext::for_sprite(ctx.mode, ctx.project, sprite)
+                    .codes
+                    .iter()
+                    .ne(cc.codes.iter())
+            {
+                return Err(FormatError::Unsupported(tr!(
+                    "sprites « {} » et « {} » : couleurs différentes ; le programme GW-BASIC règle une seule palette pour tous les sprites",
+                    first.name,
+                    sprite.name
+                )));
+            }
+            let frames: Vec<_> = scoped_frames(ctx.project, &[sref])
+                .into_iter()
+                .enumerate()
+                .filter(|(i, _)| range.is_none_or(|(a, b)| (a..=b).contains(i)))
+                .map(|(_, f)| f)
+                .collect();
+            if frames.is_empty() {
+                return Err(FormatError::Unsupported(tr!(
+                    "sprite « {} » : aucune frame dans l'intervalle demandé",
+                    sprite.name
+                )));
+            }
+            let encoded = frames
+                .iter()
+                .map(|f| {
+                    if ega {
+                        ega::encode_frame(f.frame, ctx.mode.transparency)
+                    } else {
+                        cga_frame(ctx, f.frame, f.sprite)
+                    }
+                })
+                .collect::<Result<Vec<_>, _>>()?;
+            manifest.push(tr!(
+                "sprite {n} : « {} », {}×{} pixels, {} frame(s)",
+                sprite.name,
+                sprite.size.width,
+                sprite.size.height,
+                encoded.len()
+            ));
+            sprites.push(SpriteData {
+                width: sprite.size.width,
+                height: sprite.size.height,
+                frames: encoded,
+            });
+        }
+        let (start, step) = crate::basic::numbering(ctx.options, crate::basic::gwbasic::MAX_LINE)?;
+        let slots = crate::basic::slots(ctx.options)?;
+        let title = format!(
+            "{} - {}",
+            crate::basic::ascii_text(&ctx.project.name),
+            crate::basic::basic_ascii(t(ctx.machine.name))
+        );
+        let g = program(&Params {
+            screen,
+            sprites: &sprites,
+            slots,
+            start,
+            step,
+            data: crate::basic::data_choice(ctx.options)?,
+            example: ctx.options.flag("exemple", true)?.then(|| Example {
+                fps: first.animations.first().map_or(8.0, |a| a.fps),
+            }),
+            title: &title,
+        })?;
+        let bas = format!("{}.bas", ctx.base);
+        manifest.insert(
+            0,
+            tr!(
+                "{bas} : GW-BASIC 3.23, texte ASCII (CR LF) ; S=sprite:F=frame:X=..:Y=..:GOSUB {} ; {} octets de tableaux ; DATA en {} ({} caractères, {} en {}).",
+                g.show_line,
+                g.array_bytes,
+                g.data.label(),
+                g.text.len(),
+                g.other_len,
+                match g.data {
+                    crate::basic::DataFormat::Hex => t("décimal"),
+                    crate::basic::DataFormat::Decimal => t("hexadécimal"),
+                }
+            ),
+        );
+        manifest.insert(
+            1,
+            match screen {
+                Screen::Text160 => tr!(
+                    "écran : 160×100 (texte 80×25, 6845 reprogrammé par OUT &H3D4/&H3D5, cellules DEh, clignotement coupé) ; X à la cellule (2 pixels) ; PRINT, CLS, LOCATE, INPUT, KEY ON et l'invite Ok écrivent dans les 25 premières lignes ; WIDTH 40:WIDTH 80 rend le mode texte."
+                ),
+                Screen::Cga320 {
+                    mode5,
+                    color_select,
+                } => tr!(
+                    "écran : SCREEN 1,{} (mode BIOS {}), COLOR {},{}{} ; X au pixel.",
+                    u8::from(mode5),
+                    if mode5 { 5 } else { 4 },
+                    color_select & 15,
+                    (color_select >> 5) & 1,
+                    if color_select & 0x10 != 0 {
+                        tr!(", OUT &H3D9,{color_select} (intensité)")
+                    } else {
+                        String::new()
+                    }
+                ),
+                Screen::Ega0Dh => tr!(
+                    "écran : SCREEN 7 (mode 0Dh), palette du BIOS (PALETTE sans argument) ; X au pixel."
+                ),
+                Screen::Ega10h { palette } => tr!(
+                    "écran : SCREEN 9 (mode 10h, 128 Ko de mémoire EGA), PALETTE des registres 0 à 15 : {} ; X au pixel.",
+                    palette
+                        .iter()
+                        .map(u8::to_string)
+                        .collect::<Vec<_>>()
+                        .join(",")
+                ),
+            },
+        );
+        manifest.push(tr!(
+            "lancement : GWBASIC {bas} (nom DOS de 8 caractères au plus), ou LOAD \"{bas}\" puis RUN."
+        ));
+        if let Some(line) = g.restore_line {
+            manifest.push(tr!(
+                "fonds : {slots} tampon(s) de {} octets ; T=tampon avant GOSUB {} sauve le fond puis affiche, T=tampon:GOSUB {line} le restaure ; T=255 affiche sans sauver.",
+                g.slot_bytes,
+                g.show_line
+            ));
+        }
+        if let Some(line) = g.example_line {
+            manifest.push(tr!(
+                "exemple à partir de la ligne {line} : frames du premier sprite enchaînées, déplacement horizontal ; {} ; une touche rend le mode texte.",
+                if g.restore_line.is_some() {
+                    t("le tampon de fond 0 restaure ce que la frame précédente recouvrait")
+                } else {
+                    t("un rectangle de couleur 0 efface la frame précédente")
+                }
+            ));
+        }
+        Ok(ExportOutput {
+            files: vec![OutputFile {
+                name: bas,
+                bytes: g.text.into_bytes(),
+            }],
+            manifest,
+            records: Vec::new(),
+        })
+    }
+}
+
+/// Options de l'export GW-BASIC.
+const GW_BASIC_OPTIONS: &[ExportOption] = &[
+    ExportOption {
+        name: "ligne",
+        description: ts!("premier numéro de ligne"),
+        default: "10",
+    },
+    ExportOption {
+        name: "pas",
+        description: ts!("pas de numérotation"),
+        default: "10",
+    },
+    ExportOption {
+        name: "exemple",
+        description: ts!("ajouter le programme d'exemple (oui/non)"),
+        default: ts!("oui"),
+    },
+    ExportOption {
+        name: "data",
+        description: ts!("forme des DATA : auto, hex ou decimal"),
+        default: ts!("auto (la plus compacte)"),
+    },
+    ExportOption {
+        name: "frames",
+        description: ts!("frames exportées de chaque sprite, « a-b » (numéros à partir de 0)"),
+        default: ts!("toutes"),
+    },
+    ExportOption {
+        name: "fonds",
+        description: ts!(
+            "tampons de fond (0 à 16) : sauvegarde de ce que recouvre un affichage, pour l'effacer"
+        ),
+        default: "1",
+    },
+];
 
 /// PC VGA mode 13h : sprite masqué et palette DAC.
 pub struct VgaLinear;
@@ -14452,6 +14706,71 @@ mod tests {
         // Les exporteurs EGA ne prennent pas les autres machines.
         let cga = project("pc-cga", "sw-320x200");
         assert!(run_export(&cga, "ega-planar", &ExportScope::Project).is_err());
+    }
+
+    #[test]
+    fn gwbasic_exports_and_refusals() {
+        let opts = |list: &[&str]| ExportOptions::parse(list.iter().copied()).unwrap();
+        for (machine, mode, screen) in [
+            ("pc-cga", "sw-160x100", "SCREEN 0,1:WIDTH 40:WIDTH 80"),
+            ("pc-cga", "sw-320x200", "SCREEN 1,0:COLOR 0,1:CLS"),
+            ("pc-ega", "sw-mode0dh", "SCREEN 7:PALETTE:CLS"),
+            (
+                "pc-ega",
+                "sw-mode10h",
+                "SCREEN 9:CLS:FOR I=0 TO 15:READ V:PALETTE I,V:NEXT",
+            ),
+        ] {
+            let p = project(machine, mode);
+            let files = run_export(&p, "pc-gwbasic", &ExportScope::Project).unwrap();
+            assert_eq!(files.len(), 2, "{mode}");
+            let bas = files.iter().find(|f| f.name.ends_with(".bas")).unwrap();
+            let text = String::from_utf8(bas.bytes.clone()).unwrap();
+            assert!(text.contains(screen), "{mode}");
+            assert!(text.contains("\r\n") && text.lines().all(|l| l.len() <= 255));
+            // Palette du 320×200 par défaut : palette 1 intense, fond 0.
+            if mode == "sw-320x200" {
+                assert!(text.contains("OUT &H3D9,48:'"));
+            }
+            let e = |o: &[&str]| run_export_with(&p, "pc-gwbasic", &ExportScope::Project, &opts(o));
+            assert!(e(&["fonds=17"]).is_err());
+            assert!(e(&["frames=3-4"]).is_err());
+            assert!(e(&["data=binaire"]).is_err());
+            let none = e(&["fonds=0", "exemple=non"]).unwrap();
+            let t0 = String::from_utf8(none[0].bytes.clone()).unwrap();
+            assert!(
+                t0.contains("NT=0:T=255") && !t0.contains("INKEY$"),
+                "{mode}"
+            );
+        }
+        // 0Dh : palette du BIOS imposée ; une palette permutée est refusée
+        // par la validation, comme pour ega-planar.
+        let mut d = project("pc-ega", "sw-mode0dh");
+        d.palettes[0].entries.swap(1, 2);
+        assert!(run_export(&d, "pc-gwbasic", &ExportScope::Project).is_err());
+        // Les autres machines ne sont pas prises.
+        let vga = project("pc-vga", "sw-mode13h");
+        assert!(run_export(&vga, "pc-gwbasic", &ExportScope::Project).is_err());
+        // Deux sprites aux couleurs différentes (fond du 320×200, registre
+        // du 10h) : refusés ; mêmes couleurs : acceptés.
+        for (machine, mode, entry, code) in [
+            ("pc-cga", "sw-320x200", 0, 0x1),
+            ("pc-ega", "sw-mode10h", 1, 0x2A),
+        ] {
+            let mut p = project(machine, mode);
+            let mut other = p.sheets[0].sprites[0].clone();
+            other.name = "autre".into();
+            p.sheets[0].sprites.push(other);
+            assert!(run_export(&p, "pc-gwbasic", &ExportScope::Project).is_ok());
+            let mut pal = p.palettes[0].clone();
+            pal.entries[entry] = HwColor(code);
+            p.palettes.push(pal);
+            p.sheets[0].sprites[1].palette = 1;
+            let err = run_export(&p, "pc-gwbasic", &ExportScope::Project)
+                .unwrap_err()
+                .to_string();
+            assert!(err.contains("autre"), "{mode} : {err}");
+        }
     }
 
     #[test]

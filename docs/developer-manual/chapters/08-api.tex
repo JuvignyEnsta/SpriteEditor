@@ -2928,6 +2928,18 @@ s'ajoute : \code{ASIC\_UNLOCK}, \code{RMR2\_ASIC\_ON},
 (listing~\ref{lst:basic-cpcplus-api}), et l'exporteur
 \code{sprite\_formats::export::CpcPlusBasic}.
 
+\noindent Le 8~décembre 2026 (ADR-070), \code{sprite\_formats::basic::gwbasic}
+s'ajoute : \code{FREE\_MEMORY}, \code{MEMORY\_MARGIN},
+\code{MAX\_LINE\_LEN}, \code{MAX\_LINE}, \code{Screen},
+\code{SpriteData}, \code{Example}, \code{Params}, \code{Generated},
+\code{put\_images\_cga}, \code{put\_images\_ega}, \code{program}
+(listing~\ref{lst:basic-gwbasic-api} ; exemple compilé par le doc-test
+de \code{program}, listing~\ref{lst:basic-gwbasic-doctest}), et
+l'exporteur \code{sprite\_formats::export::GwBasic}. Dans
+\crate{sprite-verify}, \code{cga::launch\_dosbox} (\code{pub(crate)})
+factorise le lancement de DOSBox des cibles \code{cga}, \code{ega} et
+\code{gwbasic}.
+
 \noindent La modification de \code{HardwareLimits} est une \textbf{rupture
 d'API} : un code qui lisait \code{limits.max\_sprites} comme un
 \code{u32} doit traiter \code{None} (par exemple \code{if let

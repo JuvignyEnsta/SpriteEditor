@@ -143,7 +143,11 @@ dans \fichier{verification.md}.
   \item Exports : \id{png-atlas}, \id{cga-linear} et \id{cga-asm} (routines
     x86 16~bits pour \texttt{vasmx86\_std}, programme d'exemple
     \fichier{.COM}), \textbf{validés par émulateur} (DOSBox 0.74-3,
-    machine \texttt{cga}), générateurs de code (section~\ref{sec:sauv-cga}).
+    machine \texttt{cga}), générateurs de code (section~\ref{sec:sauv-cga}) ;
+    \id{pc-gwbasic}, programme GW-BASIC~3.23 sans code machine
+    (\texttt{PUT} masqué, au pixel, en 320×200 ; attributs par
+    \texttt{PEEK} et \texttt{POKE} en 160×100), \textbf{validé par
+    émulateur} (section~\ref{sec:basic-gwbasic}).
   \item Non fait : 640×200 en 2~couleurs, mode texte, cartes compatibles
     (Plantronics, Tandy, \dots). La neige n'est pas émulée par DOSBox : son
     absence n'a pas été vérifiée sur une vraie carte.
@@ -193,7 +197,10 @@ chaque registre contient l'une de \textbf{64 couleurs}
     palette du 10h) et \id{ega-asm} (routine x86 16~bits pour
     \texttt{vasmx86\_std}, programme d'exemple \fichier{.COM}),
     \textbf{validés par émulateur} (DOSBox 0.74-3, machine \texttt{ega}),
-    générateurs de code (section~\ref{sec:sauv-ega}).
+    générateurs de code (section~\ref{sec:sauv-ega}) ; \id{pc-gwbasic},
+    programme GW-BASIC~3.23 (\texttt{SCREEN 7} ou \texttt{SCREEN 9},
+    \texttt{PUT} masqué au pixel), \textbf{validé par émulateur}
+    (section~\ref{sec:basic-gwbasic}).
   \item Non fait : modes 0Eh (640×200 en 16 couleurs) et 0Fh (monochrome),
     modes texte, pages multiples et défilement matériel ; carte de 64~Ko.
     Rien n'est vérifié sur une vraie carte ni sur les moniteurs 5153 et

@@ -281,6 +281,7 @@ cga-linear     PC CGA : sprite masqué (masque + donnée par octet d'écran), r�
 cga-asm        PC CGA : routine x86 d'affichage masqué (vasm, AT&T) + exemple .COM validé par émulateur
 ega-planar     PC EGA : sprite masqué en quatre plans (masque + plans 0 à 3 par octet d'écran), palette du mode 10h validé par émulateur
 ega-asm        PC EGA : routine x86 d'affichage masqué en quatre plans (vasm, AT&T) + exemple .COM validé par émulateur
+pc-gwbasic     PC CGA et EGA : programme GW-BASIC 3.23 (PUT masqué ou POKE, sans code machine) validé par émulateur
 msx1-patterns  TMS9918 (MSX1, TI-99/4A) : motifs de sprites (table des générateurs) validé par émulateur
 msx1-rom       MSX1 : cartouche d'exemple (.rom, sjasmplus) affichant les sprites validé par émulateur
 msx2-sprites   MSX2 : sprites mode 2 (motifs, couleurs par ligne, palette V9938) validé par émulateur
@@ -407,7 +408,9 @@ modes, \id{amiga-amos}, programme AMOS Basic tokenisé
 (section~\ref{sec:basic-amos}), et \id{amiga-amospro}, le même pour AMOS
 Professional (section~\ref{sec:basic-amospro}). L'Atari ST et le STE en
 ont un pour leurs deux modes, \id{atari-stos}, programme STOS Basic
-tokenisé (section~\ref{sec:basic-stos}).
+tokenisé (section~\ref{sec:basic-stos}). Le PC CGA et le PC EGA en
+partagent un pour leurs quatre modes, \id{pc-gwbasic}, programme
+GW-BASIC~3.23 en texte (section~\ref{sec:basic-gwbasic}).
 
 \paragraph{Options des exporteurs.} Certains exporteurs acceptent des
 options, données à \lstinline{sprite-cli export} par
@@ -442,7 +445,9 @@ section~\ref{sec:basic-rp6502-options}), \id{cpcplus-basic} (\id{ligne},
 section~\ref{sec:basic-cpcplus-options}), \id{amiga-amos} et
 \id{amiga-amospro} (\id{exemple}, \id{frames} ;
 section~\ref{sec:basic-amos-options}), \id{atari-stos} (\id{exemple},
-\id{frames} ; section~\ref{sec:basic-stos-options}). L'option \id{fonds}, nombre de
+\id{frames} ; section~\ref{sec:basic-stos-options}), \id{pc-gwbasic}
+(\id{ligne}, \id{pas}, \id{exemple}, \id{data}, \id{frames},
+\id{fonds} ; section~\ref{sec:basic-gwbasic-options}). L'option \id{fonds}, nombre de
 tampons de fond des sprites logiciels, est décrite à la
 section~\ref{sec:basic-fond}. Sortie réelle
 pour la balle de la section~\ref{sec:basic-cpc-pas}, importée en mode~1

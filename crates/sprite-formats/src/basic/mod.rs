@@ -24,6 +24,7 @@ pub mod cpc;
 pub mod cpcplus;
 pub mod dai;
 pub mod enterprise;
+pub mod gwbasic;
 pub mod msx;
 pub mod msx_bmp;
 pub mod oric;

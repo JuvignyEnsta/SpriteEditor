@@ -2251,6 +2251,74 @@ palette du BIOS, fixe (ADR-069) ; (2) le 10h en 16 couleurs exige 128 Ko de
 mémoire vidéo : une carte EGA de base (64 Ko) n'en affiche que 4 ; (3) les
 pixels du 10h ne sont pas carrés (1:1,37), affichés en 3:4.
 
+### [gw-basic] PC CGA et EGA — programmes GW-BASIC 3.23 (demande de l'utilisateur, 2026-12-08, ADR-070)
+
+Exporteur `pc-gwbasic` (modes `pc-cga/sw-160x100`, `pc-cga/sw-320x200`,
+`pc-ega/sw-mode0dh`, `pc-ega/sw-mode10h`). Interpréteur : `GWBASIC.EXE`
+3.23 (80 608 octets) de la disquette 160 Ko fournie par l'utilisateur
+(`~/Emulations/PC/Microsoft GW-Basic 3.23 (5.25)/disk1.img`, FAT12), lu en
+place ; il n'est jamais copié dans le dépôt (copie temporaire sous
+`target/verify/gwbasic/…/c`, effacée après chaque lancement). Toutes les
+règles ci-dessous ont été **relevées dans DOSBox 0.74-3** (machines `cga`
+et `ega`) par des programmes sondes lancés par `sprite-verify gwbasic`
+(variable `GWBASIC_PROBE`), résultats écrits dans un fichier par le
+programme ou lus sur la capture ; le manuel de Microsoft
+([gw-basic-manual]) donne la syntaxe des instructions.
+
+| Point | Valeur retenue | Confiance |
+|---|---|---|
+| Format du fichier | texte ASCII, fins de ligne CR LF, lignes numérotées ; une ligne de **255** caractères (numéro compris, CR LF exclus) se charge, une ligne de 256 provoque « Line buffer overflow » et le programme n'est pas lancé | haute (sondes à 200, 250, 253, 254, 255, 256, 257 et 300 caractères) |
+| Format tokenisé | non produit : le texte ASCII se charge directement (`GWBASIC PROG.BAS`, `LOAD`, `RUN`) ; le format tokenisé (et sa forme protégée, chiffrée) n'apporte rien ici et n'a pas été relevé | décision |
+| Mémoire | `FRE(0)` = 60 206 octets avec un programme d'une ligne de 127 caractères ; un tableau entier de 1 000 éléments en prend 2 009 | haute (sonde) |
+| `GET` / `PUT` | **nom de tableau seul** : `PUT (X,Y),A%(K)` et `GET (…)-(…),A%(10)` sont des erreurs de syntaxe (code 2) ; chaque image a donc ses propres tableaux et l'affichage choisit sa ligne par `ON … GOSUB` | haute (sonde) |
+| Tableaux de `GET`, `SCREEN 1` | mot 0 = largeur **en bits** (2 par pixel), mot 1 = hauteur, puis `⌈2·l / 8⌉` octets par ligne, lignes sans bourrage, pixel de gauche dans les bits 7-6 (rectangle 10×5 de couleur 1 : `20 5 21845 21840 20565 21845`) | haute (sonde ; vecteur du test `put_images_match_gw_basic_get`) |
+| Tableaux de `GET`, `SCREEN 7` et `9` | mot 0 = largeur **en pixels**, mot 1 = hauteur, puis pour chaque ligne les octets du plan 0, 1, 2 et 3 (`⌈l / 8⌉` chacun) ; même résultat dans les deux modes | haute (sonde, 10×3 avec trois couleurs ; même vecteur) |
+| Affichage masqué | `PUT (X,Y),M,AND` (masque : 1 = garder l'écran) puis `PUT (X,Y),D,OR`, au pixel, sur toutes les abscisses essayées (impaires, non multiples de 4 ou de 8) ; fond sauvé par `GET`, restauré par `PUT …,PSET` | haute (`sprite-verify gwbasic`, 0 pixel différent) |
+| Ordre des tableaux à deux dimensions | premier indice le plus rapide (`B%(1,0)` à l'octet 2, `B%(0,1)` à l'octet 6 de `DIM B%(2,3)`) ; sans usage, `PUT` n'acceptant pas d'indice | haute (sonde) |
+| `VAL("&H…")` | entier signé de 16 bits : `&HFFFF` = −1, `&H8000` = −32 768 ; un mot hexadécimal se range directement dans un entier | haute (sonde) |
+| `SCREEN 1` | `SCREEN 1,0` : mode BIOS 4 (`3D8h` = 2Ah) ; `SCREEN 1,1` : mode BIOS 5 (`3D8h` = 2Eh, jeu cyan, rouge, gris clair) ; `SCREEN 1` sans second paramètre garde le réglage précédent (mode 5 après un `SCREEN 0` en couleur) : l'export écrit toujours les deux | haute (sonde, octets `0040:0049` et `0040:0065`) |
+| `COLOR fond,palette` (`SCREEN 1`) | passe par le BIOS : `3D9h` = fond (0–15) + 32 × (palette AND 1) ; **le bit d'intensité (bit 4) est remis à 0** (`COLOR 9,1` → 29h ; `COLOR 17,1` → 21h). Un jeu intense s'obtient ensuite par `OUT &H3D9,valeur` | haute (sonde, octet `0040:0066` ; captures des six jeux) |
+| `SCREEN 7`, `SCREEN 9` | acceptés avec `machine=ega` (modes BIOS 0Dh et 10h) ; refusés avec `machine=cga` (« Illegal function call », code 5), comme `SCREEN 8` ; `SCREEN 3` refusé partout | haute (sonde) |
+| `PALETTE` | `SCREEN 9` : couleur 0 à 63 (64 refusé) ; `SCREEN 7` : 0 à 15 (16, 20 et 63 refusés) ; `PALETTE` sans argument rend la palette par défaut, qui est celle du BIOS en `SCREEN 7` (16 couleurs RGBI dans l'ordre) | haute (sonde ; cas `0dh`) |
+| 160×100 : CRTC | GW-BASIC **ne reprogramme pas** le 6845 par `CLS`, `PRINT`, ni au retour à l'invite (`END`) ; mais ces opérations écrivent caractères et attributs dans les 4 000 premiers octets (rangées 0 à 24 du 160×100) : `CLS` les vide, l'invite « Ok » et les messages s'y affichent ; `KEY ON` y écrirait la ligne des touches | haute (captures) |
+| 160×100 : sortie | `SCREEN 0:WIDTH 80` ne refait **pas** le mode si l'écran est déjà en 80 colonnes (le 160×100 reste) ; `WIDTH 40:WIDTH 80` le refait | haute (captures) |
+
+Programme produit (décision, `sprite_formats::basic::gwbasic`) : DATA au
+format commun (somme par ligne), une ligne nouvelle par tableau ; en mode
+graphique, tableaux `M<k>`/`D<k>` par image et `G<t>` par tampon ; en
+160×100, tableau `P` d'un mot par cellule (masque, attribut), registres du
+6845 de `cga-asm` (`CRTC_160X100`), cellules `DEh` par `POKE`, puis
+lecture-masque-écriture des attributs. Refus si le texte du programme plus
+les tableaux (11 octets d'en-tête par tableau) plus 4 096 octets de marge
+dépassent 60 200 octets ; le plus grand programme accepté s'exécute
+(cas `memoire` : 40 394 caractères, 22 frames de 40×30, `FRE(0)` = 2 869
+octets à la fin malgré 4 091 caractères de lignes de vérification
+ajoutées).
+
+Sources : Microsoft, *GW-BASIC Reference Manual* (1984, édition OEM
+Mindset, réf. 100213-001 ; copie bitsavers :
+<https://bitsavers.org/pdf/mindset/100213-001_GW-BASIC_Reference_Manual_1984.pdf>),
+syntaxe des instructions `GET`, `PUT` (p. 6-197 : verbes `PSET`, `PRESET`,
+`AND`, `OR`, `XOR`), `SCREEN`, `COLOR`, `WIDTH`, `DEF SEG`, `PEEK`, `POKE`,
+`OUT` ([gw-basic-manual]) ; cette édition est antérieure à la 3.23 et ne
+décrit ni `SCREEN 7`/`9` ni `PALETTE` : leur comportement en 3.23 est
+**seulement** celui relevé dans l'émulateur. Registres de la CGA et de
+l'EGA : [pc-cga] et [pc-ega]. Vérification : `sprite-verify gwbasic`
+(DOSBox 0.74-3, GW-BASIC 3.23).
+
+**Écarts entre la demande et l'interpréteur** : (1) `PUT` sans indice de
+tableau oblige à un tableau par image et à un choix par `ON … GOSUB`
+(l'indice était envisagé) ; (2) le mode 5 s'obtient par `SCREEN 1,1`, sans
+`OUT &H3D8` ; l'intensité, que `COLOR` efface, par `OUT &H3D9` ; (3) pas de
+format tokenisé ; (4) en 160×100, l'écran doit être rempli de cellules
+`DEh` (8 000 `POKE`, plusieurs secondes sur un PC d'origine, non mesuré) et
+`PRINT`, `CLS`, `LOCATE`, `INPUT`, l'invite et les messages d'erreur le
+dégradent ; (5) la neige de la carte IBM en 80 colonnes n'est pas évitée
+pendant les `POKE` (la synchronisation par `WAIT &H3DA` serait inefficace :
+un `POKE` interprété dure bien plus qu'un retour horizontal) ; DOSBox ne
+l'émule pas ; (6) `SCREEN 9` avec une carte de 64 Ko (4 couleurs) n'est ni
+proposé ni vérifié.
+
 ### [atari-st] Atari ST / STE — sprites logiciels en bitplans (jalon 4)
 
 | Point | Valeur retenue | Confiance |
@@ -2564,7 +2632,7 @@ positions de la routine `sam_draw_masked` sont des colonnes d'octets
 
 L'outil `sprite-verify` (`cargo run -p sprite-verify -- <cible>`, cibles
 `spectrum`, `c64`, `c64-composite`, `cpc`, `cpcplus`, `cpcplus-composite`, `cpcplus-basic`, `msx1`, `msx1-composite`, `msx2`, `msx2-or`, `msx2-composite`, `msx2plus`, `turbor`, `sam`,
-`amiga`, `amiga-composite`, `aga`, `aga-composite`, `amiga-sw`, `archimedes`, `atari`, `next`, `next-composite`, `oric`, `rp6502`, `rp6502-basic`, `rp6502-composite`, `thomson`, `cga`, `ega`, `vga` ou `all`) exécute les exports dans de vrais émulateurs et compare
+`amiga`, `amiga-composite`, `aga`, `aga-composite`, `amiga-sw`, `archimedes`, `atari`, `next`, `next-composite`, `oric`, `rp6502`, `rp6502-basic`, `rp6502-composite`, `thomson`, `cga`, `ega`, `gwbasic`, `vga` ou `all`) exécute les exports dans de vrais émulateurs et compare
 l'écran pixel par pixel (ou octet par octet) à un modèle indépendant de
 l'écran attendu. Chaque vérification contrôle aussi que les données
 exportées redonnent le dessin (« dessin ↔ données »). Fichiers, captures et
@@ -2618,6 +2686,7 @@ rapport : `target/verify/<cible>/`. Résultats du **2026-11-22** :
 | `vga-linear` + routine x86 (`vga-asm`) | DOSBox 0.74-3 (machine `svga_s3`, configuration et `HOME` jetables, rendu `surface`, `scaler=none`) | programme `.COM` (vasm `vasmx86_std`) lancé par `[autoexec]` : mode 13h, palette DAC personnalisée, fond, sprite 25×20 masqué en (0, 0), (131, 77), (295, 180) ; fenêtre de 320×200 capturée dans Xephyr | **0 pixel différent** (couleurs DAC ± 4) |
 | `cga-linear` + routines x86 (`cga-asm`), 160×100 et 320×200 (`sprite-verify cga`, 2026-12-08) | DOSBox 0.74-3 (machine `cga`, configuration et `HOME` jetables, rendu `surface`, `scaler=none`, `aspect=false`) | programme `.COM` d'exemple (vasm `vasmx86_std`) lancé par `[autoexec]`. 160×100 : mode 3, 6845 reprogrammé, cellules `DEh` d'attribut `1Eh`, sprite 13×10 à 16 couleurs masqué en (0, 0), (64, 41), (146, 90) ; fenêtre 640×400 (4×4 points par pixel). 320×200 : mode et `3D9h` lus dans le `.pal`, fond contenant les quatre valeurs, sprite 25×20 masqué en (0, 0), (132, 77), (292, 180), une fois par jeu (palettes 0 et 1, mode 5, avec et sans intensité, fonds 1, 0, 9, 4, 8, 14) ; fenêtre 320×200 | **0 pixel différent** dans les sept cas ; la neige n'est pas émulée (synchronisation exécutée, non validée) |
 | `ega-planar` + routine x86 (`ega-asm`), modes 0Dh et 10h (`sprite-verify ega`, 2026-12-08) | DOSBox 0.74-3 (machine `ega`, mêmes réglages que `cga`) | programme `.COM` d'exemple (vasm `vasmx86_std`) lancé par `[autoexec]` : mode BIOS, palette éventuelle (`INT 10h AX=1002h`), fond plan par plan (octets 55h, 33h, 0Fh, 96h : huit valeurs par octet). 0Dh : sprite 21×13 à 16 couleurs masqué (largeur non multiple de 8) en (0, 0), (136, 93), (296, 187), palette du BIOS puis registres remappés 38 07 3F 28 10 15 2A 0F 31 22 1C 08 20 3B 16 05 (bits 3 et 5 mêlés) ; fenêtre 320×200. 10h : sprite 37×29 en (0, 0), (304, 161), (600, 321), palette du BIOS puis palette 05 1C 33 0A 21 38 0F 26 3D 14 2B 02 19 30 07 1E ; fenêtre 640×350 | **0 pixel différent** dans les quatre cas ; en 0Dh, DOSBox applique la règle des 200 lignes (bits 3 et 5 ignorés) |
+| `pc-gwbasic` (GW-BASIC 3.23), 160×100, 320×200, 0Dh, 10h (`sprite-verify gwbasic`, 2026-12-08) | DOSBox 0.74-3 (machines `cga` et `ega`, mêmes réglages que `cga`) ; `GWBASIC.EXE` 3.23 lu en place dans l'image de sa disquette, copié le temps du lancement | `GWBASIC PROG.BAS` lancé par `[autoexec]` : programme exporté (`exemple=non`) suivi de lignes qui tracent un fond (bandes `LINE …,BF` ou attributs par `POKE`), affichent un sprite permanent (`T=255`), affichent en sauvant puis restaurent dans deux tampons, à des abscisses impaires ; 160×100 (13×10×3 et 6×4×2), les six jeux du 320×200 (`SCREEN 1,0`/`1,1`, `COLOR`, `OUT &H3D9`), DATA hexadécimales et décimales, 30 frames (deux lignes `ON … GOSUB`), 0Dh (21×13×3, 9×7×2), 10h (37×29×2, 11×6×2, palette `(23i+5) mod 64`), plus grand programme accepté (22 frames de 40×30, 40 394 caractères) ; programmes livrés avec exemple en 320×200 et 160×100 (frame cherchée sur le trajet) | **0 pixel différent** dans les douze cas ; `FRE(0)` = 2 869 octets à la fin du cas `memoire` |
 | `ql-linear` + routine 68008 (`ql-asm`), MODE 4 et MODE 8 (2026-11-26) | sQLux (ROM Minerva 1.98) | programme relogeable en `MDV1`, lancé par la commande de démarrage du BASIC (`RESPR`, `LBYTES`, `CALL`) ; superviseur, interruptions masquées, fond, sprite masqué en trois positions ; fenêtre 512×256 capturée dans Xephyr | **0 point différent** dans les deux modes |
 | `gs-shr` + routine 65816 (`gs-asm`), super haute résolution 320×200 (2026-11-26) | MAME 0.264 (`apple2gs` ROM 03, `apple2gsr1` ROM 01) | binaire brut injecté par Lua en `$00:2000` (PB = 0) ; NEWVIDEO avant l'image, SCB à 0, palette 0 de test, sprite en trois positions ; capture 704×231 | **0 point différent** avec les deux ROM |
 | `gs-shr` + `gs-asm`, palette par ligne `sw-shr320-scb` (2026-11-28) | MAME 0.264 (`apple2gs` ROM 03, `apple2gsr1` ROM 01) | sprite dont chaque ligne a sa palette, ligne vide, 16 palettes ; modèle avec les 200 SCB | **0 point différent** avec les deux ROM |

@@ -63,14 +63,28 @@ pub(crate) fn run_dosbox(dir: &Path, src: &str, machine: &str, cap: &Path) -> Re
     if !out.status.success() {
         return Err(format!("vasm : {}", String::from_utf8_lossy(&out.stderr)));
     }
+    launch_dosbox(dir, &c, machine, "VERIF.COM", cap, 5)
+}
+
+/// Lance DOSBox (`machine`) avec `c` comme lecteur `C:`, exécute la
+/// commande `command`, attend `wait` secondes, capture la fenêtre dans
+/// `cap` puis arrête DOSBox. Configuration et `HOME` jetables dans `dir`.
+pub(crate) fn launch_dosbox(
+    dir: &Path,
+    c: &Path,
+    machine: &str,
+    command: &str,
+    cap: &Path,
+    wait: u64,
+) -> Result<(), String> {
     let home = dir.join("home");
     std::fs::create_dir_all(&home).map_err(|e| e.to_string())?;
     let conf = dir.join("dosbox.conf");
     std::fs::write(
         &conf,
         format!(
-            "[sdl]\nfullscreen=false\noutput=surface\nautolock=false\n[render]\naspect=false\nscaler=none\nframeskip=0\n[dosbox]\nmachine={machine}\n[cpu]\ncycles=max\n[mixer]\nnosound=true\n[autoexec]\nmount c \"{}\"\nc:\nVERIF.COM\n",
-            std::path::absolute(&c).map_err(|e| e.to_string())?.display()
+            "[sdl]\nfullscreen=false\noutput=surface\nautolock=false\n[render]\naspect=false\nscaler=none\nframeskip=0\n[dosbox]\nmachine={machine}\n[cpu]\ncycles=max\n[mixer]\nnosound=true\n[autoexec]\nmount c \"{}\"\nc:\n{command}\n",
+            std::path::absolute(c).map_err(|e| e.to_string())?.display()
         ),
     )
     .map_err(|e| e.to_string())?;
@@ -82,7 +96,7 @@ pub(crate) fn run_dosbox(dir: &Path, src: &str, machine: &str, cap: &Path) -> Re
         .stderr(Stdio::null())
         .spawn()
         .map_err(|e| e.to_string())?;
-    sleep(Duration::from_secs(5));
+    sleep(Duration::from_secs(wait));
     let captured = capture_window("dosbox", cap);
     // DOSBox ne se termine jamais seul (programme en boucle) : on l'arrête
     // après la capture ; un échec signifie qu'il s'est déjà terminé, et
