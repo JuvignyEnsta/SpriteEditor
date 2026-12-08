@@ -312,6 +312,37 @@ pub enum PaletteRule {
     /// l'entrée `n`, calculée par Denise (`(code >> 1) & $777`, voir
     /// `profiles::amiga::half_brite`) : elle n'a pas de registre propre.
     HalfBrite,
+    /// Entrée 0 libre (couleur de **fond** choisie dans la palette
+    /// physique) ; entrées 1 à n : exactement l'un des jeux imposés, dans
+    /// l'ordre des valeurs de pixel (mode 320×200 de la CGA : trois couleurs
+    /// fixées par le bit de palette et le bit d'intensité du registre
+    /// `3D9h`, ou par le bit 2 du registre `3D8h` en mode 5 ; voir
+    /// `profiles::cga`). La palette compte donc toujours `1 + n` entrées.
+    BackgroundAndSet(&'static [ColorSet]),
+}
+
+/// Jeu de couleurs imposé d'une règle [`PaletteRule::BackgroundAndSet`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ColorSet {
+    /// Nom français (clé de traduction : afficher `sprite_i18n::t(name)`).
+    pub name: &'static str,
+    /// Codes physiques des entrées 1, 2, 3… (valeurs de pixel 1, 2, 3…).
+    pub codes: &'static [u32],
+}
+
+impl PaletteRule {
+    /// Jeu imposé auquel correspondent les entrées 1 à n de `codes`
+    /// (règle [`PaletteRule::BackgroundAndSet`]), `None` sinon ou si aucun
+    /// jeu ne correspond.
+    pub fn color_set(&self, codes: &[HwColor]) -> Option<(usize, &'static ColorSet)> {
+        let PaletteRule::BackgroundAndSet(sets) = *self else {
+            return None;
+        };
+        sets.iter().enumerate().find(|(_, set)| {
+            codes.len() == set.codes.len() + 1
+                && codes[1..].iter().zip(set.codes).all(|(c, &s)| c.0 == s)
+        })
+    }
 }
 
 /// Modèle de couleur du mode.

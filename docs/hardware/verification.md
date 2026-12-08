@@ -2158,6 +2158,54 @@ Décision : mode `pc-vga/sw-mode13h` ; routine x86 16 bits en syntaxe AT&T
 pour vasm `vasmx86_std` (seul assembleur x86 disponible ici). VGA 12h
 (640×480, 16 couleurs, 4 plans) et mode X restent prévus.
 
+### [pc-cga] PC CGA — 160×100 en 16 couleurs et 320×200 en 4 couleurs (ajout de l'utilisateur, 2026-12-08, ADR-068)
+
+Demande de l'utilisateur (2026-12-08) : « le mode CGA du PC : soit en
+160x100 avec une palette de 16 couleurs, soit en 320x200 en 4 couleurs en
+choisissant parmi les trois palettes prédéfinies ». Machine `pc-cga`,
+modes `sw-160x100` et `sw-320x200`.
+
+| Point | Valeur retenue | Confiance |
+|---|---|---|
+| Couleurs | signal numérique RGBI, 16 couleurs ; code `I R V B` (bit 3 intensité, 2 rouge, 1 vert, 0 bleu) ; composantes 0 ou AAh, + 55h avec l'intensité | haute (Seasip, Wikipedia ; vérifiée dans DOSBox) |
+| Marron | le code 6 (rouge + vert, sans intensité) serait un jaune foncé ; le moniteur IBM 5153 et la plupart des moniteurs RGBI réduisent le vert. Valeur retenue `#AA5500` (vert divisé par deux), celle que DOSBox affiche (170, 85, 0) | **désaccord** : Wikipedia donne `#AA5500` dans sa table mais écrit que le 5153 réduit le vert « d'environ un tiers » et que c'est le 5154 qui le divise par deux ; on suit DOSBox |
+| 160×100 | mode texte 80×25 (mode BIOS 3) modifié : 6845 à 2 lignes par rangée (R9 = 1), 128 rangées au total (R4 = 7Fh, + R5 = 6 lignes : 262 lignes comme le 80×25), 100 affichées (R6 = 64h), synchronisation verticale en rangée 112 (R7 = 70h), curseur masqué (R10 = 20h) ; registre de mode `3D8h` = 01h pendant la reprogrammation puis 09h (80 colonnes, vidéo active, **clignotement coupé**, bit 5 à 0) pour que le quartet haut de l'attribut donne 16 couleurs de fond ; caractère `DEh` (moitié droite pleine) dans chaque cellule | haute (Seasip, Wikipedia, `cgax16demo` ; vérifiée dans DOSBox) |
+| Paire de pixels | cellule = pixel gauche (fond, quartet haut de l'attribut) + pixel droit (encre, quartet bas) : **aucune contrainte** entre les deux, les deux quartets sont indépendants et les 256 combinaisons sont affichables (deux couleurs égales comprises) | haute (vérifiée dans DOSBox : sprite à 16 couleurs, 0 écart) |
+| Mémoire 160×100 | `B800:0000`, 160 octets par rangée ; caractère en `160y + 2c`, attribut en `160y + 2c + 1` | haute (vérifiée) |
+| Neige | la carte IBM CGA d'origine n'a qu'un accès à sa mémoire : en texte 80 colonnes, un accès du processeur pendant l'affichage produit de la « neige » ; ni les modes graphiques, ni le texte 40 colonnes, ni la plupart des clones, ni l'EGA/VGA ne la produisent. Parade du BIOS : n'accéder à la mémoire que pendant les retours (bit 0 de `3DAh` à 1 : accès sans perturbation ; bit 3 : retour vertical) | haute (Seasip, Wikipedia) ; **non vérifiable** dans DOSBox, qui n'émule pas la neige |
+| Routine 160×100 | chaque lecture et chaque écriture attend le **début** d'une période où le bit 0 de `3DAh` vaut 1 (attente de 0 puis de 1), interruptions masquées de cette détection à la fin de l'accès ; une cellule transparente n'est pas touchée, une cellule opaque est écrite sans lecture. Coût : au plus une ligne (≈ 64 µs) par accès | décision ; exécution vérifiée dans DOSBox, efficacité contre la neige non vérifiée sur matériel |
+| 320×200 | modes BIOS 4 et 5 ; valeur de pixel 0 = couleur de **fond** (bits 0–3 de `3D9h`, une des 16, aussi couleur de la bordure) ; valeurs 1–3 : palette 0 = vert, rouge, marron (2, 4, 6) ; palette 1 = cyan, magenta, gris clair (3, 5, 7) — bit 5 de `3D9h` ; palette du mode 5 = cyan, rouge, gris clair (3, 4, 7) — bit 2 de `3D8h` (salve de couleur coupée), qui l'emporte sur le bit 5 ; bit 4 de `3D9h` : variante intense de chacune (10, 12, 14 / 11, 13, 15 / 11, 12, 15), pour tout l'écran | haute (Seasip, Wikipedia ; les six jeux vérifiés dans DOSBox) |
+| Palette du mode 5 | non documentée par IBM ; « tous les modèles CGA ultérieurs d'IBM ne la gèrent pas » (Seasip) ; sur moniteur composite, le mode 5 donne des gris | moyenne (deux sources secondaires concordantes) ; affichage vérifié dans DOSBox seulement |
+| Mémoire 320×200 | `B800:0000`, 80 octets par ligne, **entrelacée** : ligne `y` en `2000h × (y AND 1) + 80 × (y >> 1)` ; 4 pixels par octet, 2 bits par pixel, **pixel de gauche dans les bits 7–6** | haute (Seasip, Wikipedia ; vérifiée) |
+| Rapport des pixels | 5:6 (largeur:hauteur) en 160×100 comme en 320×200 (Wikipedia : « 1:1.2 ») ; profil `PixelAspect { 5, 6 }` | haute |
+| Transparence | aucun sprite matériel : masque logiciel 1 bit. La valeur 0 est la couleur de fond, **pas** une transparence | décision (règle du dépôt) |
+
+Formats exportés (décision, voir `sprite_formats::native::cga`) :
+`cga-linear` écrit par cellule (160×100, `.cgt`) ou par octet d'écran
+(320×200, `.cgs`) un octet de masque puis un octet de donnée, et, en
+320×200, un fichier `.pal` de deux octets : mode BIOS (4 ou 5) puis valeur
+de `3D9h`. `cga-asm` fournit les routines `cga_text_draw_masked` et
+`cga_draw_masked` (8086, vasm `vasmx86_std`, AT&T) et un programme `.COM`
+d'exemple. Positionnement à la cellule (2 pixels) en 160×100, à l'octet
+(4 pixels) en 320×200.
+
+Sources : John Elliott, « Colour Graphics Adapter: Notes »
+<https://www.seasip.info/VintagePC/cga.html> (registres `3D8h`, `3D9h`,
+`3DAh`, mémoire, neige, 160×100) ; Wikipedia, « Color Graphics Adapter »
+<https://en.wikipedia.org/wiki/Color_Graphics_Adapter> (couleurs, marron,
+palettes, rapport des pixels, neige, entrelacement) ; programme
+`cgax16demo` <https://github.com/drwonky/cgax16demo> (`CGA16DMO.CPP` :
+valeurs du 6845 et du registre de mode du 160×100) ; IBM *Color/Graphics
+Monitor Adapter* (Technical Reference, 1981), non relu pendant cette passe.
+Vérification : `sprite-verify cga` (DOSBox 0.74-3, `machine=cga`).
+
+**Écarts entre la demande et le matériel** : (1) le 320×200 n'a pas
+« trois palettes » mais **six jeux de couleurs** (trois palettes, chacune
+avec ou sans intensité), plus la couleur de fond libre ; (2) la troisième
+palette (mode 5) n'est pas documentée par IBM et manque sur certaines cartes
+IBM ultérieures ; (3) le 160×100 n'est pas un mode graphique du BIOS : il
+faut reprogrammer le 6845, et la carte IBM d'origine y produit de la neige.
+
 ### [atari-st] Atari ST / STE — sprites logiciels en bitplans (jalon 4)
 
 | Point | Valeur retenue | Confiance |
@@ -2471,7 +2519,7 @@ positions de la routine `sam_draw_masked` sont des colonnes d'octets
 
 L'outil `sprite-verify` (`cargo run -p sprite-verify -- <cible>`, cibles
 `spectrum`, `c64`, `c64-composite`, `cpc`, `cpcplus`, `cpcplus-composite`, `cpcplus-basic`, `msx1`, `msx1-composite`, `msx2`, `msx2-or`, `msx2-composite`, `msx2plus`, `turbor`, `sam`,
-`amiga`, `amiga-composite`, `aga`, `aga-composite`, `amiga-sw`, `archimedes`, `atari`, `next`, `next-composite`, `oric`, `rp6502`, `rp6502-basic`, `rp6502-composite`, `thomson`, `vga` ou `all`) exécute les exports dans de vrais émulateurs et compare
+`amiga`, `amiga-composite`, `aga`, `aga-composite`, `amiga-sw`, `archimedes`, `atari`, `next`, `next-composite`, `oric`, `rp6502`, `rp6502-basic`, `rp6502-composite`, `thomson`, `cga`, `vga` ou `all`) exécute les exports dans de vrais émulateurs et compare
 l'écran pixel par pixel (ou octet par octet) à un modèle indépendant de
 l'écran attendu. Chaque vérification contrôle aussi que les données
 exportées redonnent le dessin (« dessin ↔ données »). Fichiers, captures et
@@ -2523,6 +2571,7 @@ rapport : `target/verify/<cible>/`. Résultats du **2026-11-22** :
 | `falcon-sprite` + exemple `falcon-asm` | Hatari 2.4.1 (machine Falcon, moniteur VGA, TOS 4.04 de l'utilisateur) | programme GEMDOS sur disquette `AUTO` : `VsetScreen` `$113`/`$114`, `VsetRGB` (palette personnalisée), fond, sprite 32×16 masqué en (0, 0), (37, 21), (270, 220) ; capture `hconsole` 640×480 | **0 pixel différent** en 256 couleurs et en couleur vraie |
 | `archimedes-sprite` + routine ARM2 (`archimedes-asm`) | MAME 0.264 (`aa310`, RISC OS 3.10, ROM fournies par l'utilisateur ; `-noreadconfig`, répertoires jetables, `-str 120`) | script Lua : F12, binaire écrit à `&8000` et relu, `Go 8000`, `video:snapshot()` ; programme : `VDU 22`, palette `VDU 19` personnalisée (modes 9/12), `OS_ReadVduVariables`, fond, sprite 24×16 masqué en trois positions | **0 pixel différent** en modes 9, 12 et 13 |
 | `vga-linear` + routine x86 (`vga-asm`) | DOSBox 0.74-3 (machine `svga_s3`, configuration et `HOME` jetables, rendu `surface`, `scaler=none`) | programme `.COM` (vasm `vasmx86_std`) lancé par `[autoexec]` : mode 13h, palette DAC personnalisée, fond, sprite 25×20 masqué en (0, 0), (131, 77), (295, 180) ; fenêtre de 320×200 capturée dans Xephyr | **0 pixel différent** (couleurs DAC ± 4) |
+| `cga-linear` + routines x86 (`cga-asm`), 160×100 et 320×200 (`sprite-verify cga`, 2026-12-08) | DOSBox 0.74-3 (machine `cga`, configuration et `HOME` jetables, rendu `surface`, `scaler=none`, `aspect=false`) | programme `.COM` d'exemple (vasm `vasmx86_std`) lancé par `[autoexec]`. 160×100 : mode 3, 6845 reprogrammé, cellules `DEh` d'attribut `1Eh`, sprite 13×10 à 16 couleurs masqué en (0, 0), (64, 41), (146, 90) ; fenêtre 640×400 (4×4 points par pixel). 320×200 : mode et `3D9h` lus dans le `.pal`, fond contenant les quatre valeurs, sprite 25×20 masqué en (0, 0), (132, 77), (292, 180), une fois par jeu (palettes 0 et 1, mode 5, avec et sans intensité, fonds 1, 0, 9, 4, 8, 14) ; fenêtre 320×200 | **0 pixel différent** dans les sept cas ; la neige n'est pas émulée (synchronisation exécutée, non validée) |
 | `ql-linear` + routine 68008 (`ql-asm`), MODE 4 et MODE 8 (2026-11-26) | sQLux (ROM Minerva 1.98) | programme relogeable en `MDV1`, lancé par la commande de démarrage du BASIC (`RESPR`, `LBYTES`, `CALL`) ; superviseur, interruptions masquées, fond, sprite masqué en trois positions ; fenêtre 512×256 capturée dans Xephyr | **0 point différent** dans les deux modes |
 | `gs-shr` + routine 65816 (`gs-asm`), super haute résolution 320×200 (2026-11-26) | MAME 0.264 (`apple2gs` ROM 03, `apple2gsr1` ROM 01) | binaire brut injecté par Lua en `$00:2000` (PB = 0) ; NEWVIDEO avant l'image, SCB à 0, palette 0 de test, sprite en trois positions ; capture 704×231 | **0 point différent** avec les deux ROM |
 | `gs-shr` + `gs-asm`, palette par ligne `sw-shr320-scb` (2026-11-28) | MAME 0.264 (`apple2gs` ROM 03, `apple2gsr1` ROM 01) | sprite dont chaque ligne a sa palette, ligne vide, 16 palettes ; modèle avec les 200 SCB | **0 point différent** avec les deux ROM |

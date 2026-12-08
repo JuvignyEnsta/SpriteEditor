@@ -1950,3 +1950,63 @@ msgstr "Pares adjuntos yuxtapuestos de 64 píxeles (FMODE $C): 64 a 256 píxeles
 
 msgid "« {} » demande le registre OSPRM × 16 + {} = ${:06X}, mais « {} » demande ${:06X} : la banque OSPRM de BPLCON4 (registres 17–31 avec $0011) est commune à toutes les paires de sprites attachés"
 msgstr "«{}» pide el registro OSPRM × 16 + {} = ${:06X}, pero «{}» pide ${:06X}: el banco OSPRM de BPLCON4 (registros 17–31 con $0011) es común a todos los pares de sprites adjuntos"
+
+msgid "IBM PC 5150/5160 + carte IBM CGA"
+msgstr "IBM PC 5150/5160 + tarjeta IBM CGA"
+
+msgid "moniteur IBM 5153 (RGBI)"
+msgstr "monitor IBM 5153 (RGBI)"
+
+msgid "Sprites logiciels ; 16 couleurs RGBI."
+msgstr "Sprites por software; 16 colores RGBI."
+
+msgid "palette « {name} » : {} couleurs réduites à {max_entries} (fond + jeu imposé)"
+msgstr "paleta «{name}»: {} colores reducidos a {max_entries} (fondo + juego impuesto)"
+
+msgid "l'entrée {i} appartient au jeu de couleurs fixes du matériel : choisir un autre jeu dans la liste « Palette du mode »"
+msgstr "la entrada {i} pertenece al juego de colores fijos del hardware: elija otro juego en la lista «Paleta del modo»"
+
+msgid "le jeu de couleurs {i} n'existe pas"
+msgstr "el juego de colores {i} no existe"
+
+msgid "magenta clair"
+msgstr "magenta claro"
+
+msgid "palette 0 (vert, rouge, marron)"
+msgstr "paleta 0 (verde, rojo, marrón)"
+
+msgid "palette 0 intense (vert clair, rouge clair, jaune)"
+msgstr "paleta 0 intensa (verde claro, rojo claro, amarillo)"
+
+msgid "palette 1 (cyan, magenta, gris clair)"
+msgstr "paleta 1 (cian, magenta, gris claro)"
+
+msgid "palette 1 intense (cyan clair, magenta clair, blanc)"
+msgstr "paleta 1 intensa (cian claro, magenta claro, blanco)"
+
+msgid "mode 5 (cyan, rouge, gris clair)"
+msgstr "modo 5 (cian, rojo, gris claro)"
+
+msgid "mode 5 intense (cyan clair, rouge clair, blanc)"
+msgstr "modo 5 intenso (cian claro, rojo claro, blanco)"
+
+msgid "Logiciel, 160×100 en 16 couleurs (texte 80×25 modifié)"
+msgstr "Software, 160×100 en 16 colores (texto 80×25 modificado)"
+
+msgid "Texte 80×25 à rangées de 2 lignes, caractère DEh, clignotement coupé : deux pixels indépendants par cellule (fond à gauche, encre à droite). Masque logiciel. Neige sur la carte IBM d'origine : la routine n'accède à la mémoire que pendant les retours de balayage."
+msgstr "Texto 80×25 con filas de 2 líneas, carácter DEh, parpadeo desactivado: dos píxeles independientes por celda (fondo a la izquierda, tinta a la derecha). Máscara por software. Nieve en la tarjeta IBM original: la rutina solo accede a la memoria durante los retrazados."
+
+msgid "Logiciel, 320×200 en 4 couleurs (modes 4 et 5)"
+msgstr "Software, 320×200 en 4 colores (modos 4 y 5)"
+
+msgid "Valeur 0 = fond (une des 16 couleurs) ; valeurs 1 à 3 = palette 0, palette 1 ou palette du mode 5, avec ou sans intensité, pour tout l'écran. Lignes paires en B800:0000, impaires en B800:2000. Masque logiciel."
+msgstr "Valor 0 = fondo (uno de los 16 colores); valores 1 a 3 = paleta 0, paleta 1 o paleta del modo 5, con o sin intensidad, para toda la pantalla. Líneas pares en B800:0000, impares en B800:2000. Máscara por software."
+
+msgid "{} entrées : ce mode attend exactement {} entrées, le fond (entrée 0) puis l'un des jeux de couleurs fixes ({list})"
+msgstr "{} entradas: este modo espera exactamente {} entradas, el fondo (entrada 0) y luego uno de los juegos de colores fijos ({list})"
+
+msgid "les entrées 1 et suivantes ne forment aucun des jeux de couleurs fixes du matériel, dans l'ordre des valeurs de pixel ({list})"
+msgstr "las entradas 1 y siguientes no forman ninguno de los juegos de colores fijos del hardware, en el orden de los valores de píxel ({list})"
+
+msgid "choisir un jeu dans la liste « Palette du mode » du panneau des couleurs (le fond reste libre), ou rétablir la palette par défaut"
+msgstr "elija un juego en la lista «Paleta del modo» del panel de colores (el fondo sigue libre), o restablezca la paleta por defecto"

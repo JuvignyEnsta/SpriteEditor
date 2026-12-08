@@ -5136,3 +5136,171 @@ msgid "{}.MBK : la même banque de sprites seule ({} octets ; load \"SPRITES.MBK
 msgstr "{}.MBK: dieselbe Sprite-Bank allein ({} Bytes; load \"SPRITES.MBK\" legt sie in Bank 1); {}.ASC: Programmlisting, Zeilenenden CR LF (load \"SPRITES.ASC\" tokenisiert es neu)."
 msgid "Programme STOS Basic tokenisé (.BAS, STOS Basic 2.5 ou 2.6) avec sa banque de sprites intégrée (banque 1, signature $19861987 : masque puis plans entrelacés comme l'écran, point chaud (0, 0)), la même banque seule (.MBK), le listing (.ASC, fins de ligne CR LF) et une disquette de données .ST (FAT12, 720 Ko) qui contient les trois fichiers. Le programme passe en basse (mode 0) ou moyenne (mode 1) résolution, règle les couleurs du premier sprite (palette sur ST, colour avec les registres de 4 bits sur STE) et affiche les images par sprite 1,x,y,image ; toutes les frames de tous les sprites sont dans la banque. Exemple : frames du premier sprite enchaînées au centre de l'écran."
 msgstr "Tokenisiertes STOS-Basic-Programm (.BAS, STOS Basic 2.5 oder 2.6) mit eingebetteter Sprite-Bank (Bank 1, Signatur $19861987: Maske, dann Ebenen verschränkt wie der Bildschirm, Hotspot (0, 0)), dieselbe Bank allein (.MBK), das Listing (.ASC, Zeilenenden CR LF) und eine .ST-Datendiskette (FAT12, 720 KB) mit den drei Dateien. Das Programm schaltet in die niedrige (mode 0) oder mittlere (mode 1) Auflösung, setzt die Farben des ersten Sprites (palette auf dem ST, colour mit den 4-Bit-Registern auf dem STE) und zeigt die Bilder mit sprite 1,x,y,image an; alle Frames aller Sprites liegen in der Bank. Beispiel: Frames des ersten Sprites nacheinander in der Bildschirmmitte."
+
+msgid "{name} : « {} » {}×{}, {per_row} {} par ligne, {len} octets par frame"
+msgstr "{name}: „{}“ {}×{}, {per_row} {} pro Zeile, {len} Bytes pro Frame"
+
+msgid "Palette (premier sprite) : .pal = mode BIOS {} puis 3D9h = {:02X}h."
+msgstr "Palette (erstes Sprite): .pal = BIOS-Modus {}, dann 3D9h = {:02X}h."
+
+msgid "exemple.s : « {} », frame {}, en ({x}, {y}) sur fond de valeur 0 (noir en 160×100) ; une touche rend la main."
+msgstr "exemple.s: „{}“, Frame {}, bei ({x}, {y}) auf Hintergrund mit Wert 0 (schwarz in 160×100); eine Taste beendet."
+
+msgid "PC CGA : sprite masqué (masque + donnée par octet d'écran), réglage de palette"
+msgstr "PC CGA: maskiertes Sprite (Maske + Daten pro Bildschirmbyte), Paletteneinstellung"
+
+msgid "160×100 (.cgt) : par frame, rangées de haut en bas, pour chaque cellule de 2 pixels un octet de masque puis un octet d'attribut (pixel gauche = quartet haut = couleur de fond, pixel droit = quartet bas = encre, codes RGBI ; quartet de masque F = transparent) ; attribut de la cellule c de la rangée y en B800:160y+2c+1, caractère DEh en B800:160y+2c. 320×200 (.cgs) : par frame, lignes de haut en bas, pour chaque octet d'écran (4 pixels de 2 bits, pixel de gauche dans les bits 7-6) un octet de masque (11 = transparent) puis un octet de donnée ; ligne y en B800:2000h×(y AND 1)+80×(y>>1). Affichage : écran = (écran AND masque) OR donnée. Fichier .pal (320×200) : mode BIOS (4 ou 5) puis valeur du registre 3D9h (fond, intensité, palette). Vérifié dans DOSBox 0.74-3 (machine=cga)."
+msgstr "160×100 (.cgt): pro Frame Zeichenzeilen von oben nach unten, für jede Zelle aus 2 Pixeln ein Maskenbyte und dann ein Attributbyte (linkes Pixel = oberes Halbbyte = Hintergrundfarbe, rechtes Pixel = unteres Halbbyte = Vordergrund, RGBI-Codes; Masken-Halbbyte F = transparent); Attribut der Zelle c der Zeile y bei B800:160y+2c+1, Zeichen DEh bei B800:160y+2c. 320×200 (.cgs): pro Frame Zeilen von oben nach unten, für jedes Bildschirmbyte (4 Pixel zu 2 Bit, linkes Pixel in den Bits 7-6) ein Maskenbyte (11 = transparent) und dann ein Datenbyte; Zeile y bei B800:2000h×(y AND 1)+80×(y>>1). Anzeige: Bildschirm = (Bildschirm AND Maske) OR Daten. Datei .pal (320×200): BIOS-Modus (4 oder 5), dann Wert des Registers 3D9h (Hintergrund, Intensität, Palette). Geprüft in DOSBox 0.74-3 (machine=cga)."
+
+msgid "cellules"
+msgstr "Zellen"
+
+msgid "octets d'écran"
+msgstr "Bildschirmbytes"
+
+msgid "PC CGA : routine x86 d'affichage masqué (vasm, AT&T) + exemple .COM"
+msgstr "PC CGA: x86-Routine für maskiertes Zeichnen (vasm, AT&T) + .COM-Beispiel"
+
+msgid "cga_draw.s (8086 mode réel, vasm vasmx86_std, syntaxe AT&T). 320×200 : cga_draw_masked, DS:SI = données cga-linear d'une frame, ES:DI = B800h:(2000h×(y AND 1)+80×(y>>1)+x/4), CX = largeur en octets, DX = hauteur ; détruit AX, CX, DX, SI, DI, BP ; positionnement à l'octet (4 pixels). 160×100 : cga_text_draw_masked, ES:DI = B800h:(160y+2×(x/2)+1), CX = largeur en cellules, DX = hauteur ; détruit AX, BX, CX, DX, SI, DI, BP ; positionnement à la cellule (2 pixels) ; chaque accès attend le début d'un retour de balayage (bit 0 de 3DAh, interruptions masquées pendant l'accès) contre la neige de la carte IBM. exemple.s : vasmx86_std -Fbin -o exemple.com exemple.s (DOS) : mode, palette ou 6845, fond, première frame, attente d'une touche, retour au mode texte. Vérifié dans DOSBox 0.74-3 (machine=cga, sans émulation de la neige)."
+msgstr "cga_draw.s (8086 Real Mode, vasm vasmx86_std, AT&T-Syntax). 320×200: cga_draw_masked, DS:SI = cga-linear-Daten eines Frames, ES:DI = B800h:(2000h×(y AND 1)+80×(y>>1)+x/4), CX = Breite in Bytes, DX = Höhe; verändert AX, CX, DX, SI, DI, BP; Positionierung auf das Byte (4 Pixel). 160×100: cga_text_draw_masked, ES:DI = B800h:(160y+2×(x/2)+1), CX = Breite in Zellen, DX = Höhe; verändert AX, BX, CX, DX, SI, DI, BP; Positionierung auf die Zelle (2 Pixel); jeder Zugriff wartet auf den Beginn eines Strahlrücklaufs (Bit 0 von 3DAh, Interrupts während des Zugriffs gesperrt) gegen den Schnee der IBM-Karte. exemple.s: vasmx86_std -Fbin -o exemple.com exemple.s (DOS): Modus, Palette oder 6845, Hintergrund, erstes Frame, Warten auf eine Taste, zurück in den Textmodus. Geprüft in DOSBox 0.74-3 (machine=cga, ohne Emulation des Schnees)."
+
+msgid "{} couleurs réduites à {max_entries} (fond + jeu de couleurs fixes)"
+msgstr "{} Farben auf {max_entries} reduziert (Hintergrund + feste Farbgruppe)"
+
+msgid "(fond libre + 1 des {} jeux fixes)"
+msgstr "(freier Hintergrund + 1 von {} festen Gruppen)"
+
+msgid "pixel ({}, {}) : {label} {v} > {max}"
+msgstr "Pixel ({}, {}): {label} {v} > {max}"
+
+msgid "pixel ({}, {}) : index {i} sans couleur RGBI"
+msgstr "Pixel ({}, {}): Index {i} ohne RGBI-Farbe"
+
+msgid "palette CGA 320×200 : le fond puis l'un des six jeux de couleurs fixes sont attendus"
+msgstr "CGA-320×200-Palette: erwartet werden der Hintergrund und dann eine der sechs festen Farbgruppen"
+
+msgid "masque partiel"
+msgstr "Teilmaske"
+
+msgid "cga_draw_masked : sprite masqué CGA 320×200 (format cga-linear .cgs)."
+msgstr "cga_draw_masked: maskiertes Sprite CGA 320×200 (Format cga-linear .cgs)."
+
+msgid "Entrée : DS:SI = données d'une frame (masque, donnée par octet d'écran),"
+msgstr "Eingabe: DS:SI = Daten eines Frames (Maske, Daten pro Bildschirmbyte),"
+
+msgid "ES:DI = octet écran (ES = B800h,"
+msgstr "ES:DI = Bildschirmbyte (ES = B800h,"
+
+msgid "DI = 2000h × (y AND 1) + 80 × (y >> 1) + x / 4),"
+msgstr "DI = 2000h × (y AND 1) + 80 × (y >> 1) + x / 4),"
+
+msgid "CX = largeur en octets (4 pixels), DX = hauteur."
+msgstr "CX = Breite in Bytes (4 Pixel), DX = Höhe."
+
+msgid "Effet : écran = (écran AND masque) OR donnée, octet par octet."
+msgstr "Wirkung: Bildschirm = (Bildschirm AND Maske) OR Daten, Byte für Byte."
+
+msgid "AL = masque, AH = donnée"
+msgstr "AL = Maske, AH = Daten"
+
+msgid "banque de la ligne suivante"
+msgstr "Bank der nächsten Zeile"
+
+msgid "ligne paire -> impaire : même rangée"
+msgstr "gerade -> ungerade Zeile: gleiche Reihe"
+
+msgid "ligne impaire -> paire : rangée suivante"
+msgstr "ungerade -> gerade Zeile: nächste Reihe"
+
+msgid "cga_text_draw_masked : sprite masqué CGA 160×100 (format cga-linear .cgt)."
+msgstr "cga_text_draw_masked: maskiertes Sprite CGA 160×100 (Format cga-linear .cgt)."
+
+msgid "Entrée : DS:SI = données d'une frame (masque, attribut par cellule),"
+msgstr "Eingabe: DS:SI = Daten eines Frames (Maske, Attribut pro Zelle),"
+
+msgid "ES:DI = attribut de la première cellule (ES = B800h,"
+msgstr "ES:DI = Attribut der ersten Zelle (ES = B800h,"
+
+msgid "DI = 160 × y + 2 × (x / 2) + 1),"
+msgstr "DI = 160 × y + 2 × (x / 2) + 1),"
+
+msgid "CX = largeur en cellules (2 pixels), DX = hauteur (1 à 100)."
+msgstr "CX = Breite in Zellen (2 Pixel), DX = Höhe (1 bis 100)."
+
+msgid "Détruit : AX, BX, CX, DX, SI, DI, BP. Direction : CLD supposé."
+msgstr "Verändert: AX, BX, CX, DX, SI, DI, BP. Richtung: CLD vorausgesetzt."
+
+msgid "Effet : attribut = (attribut AND masque) OR donnée, cellule par cellule."
+msgstr "Wirkung: Attribut = (Attribut AND Maske) OR Daten, Zelle für Zelle."
+
+msgid "Neige : chaque accès mémoire attend le début d'un retour (bit 0 de 3DAh)."
+msgstr "Schnee: jeder Speicherzugriff wartet auf den Beginn eines Rücklaufs (Bit 0 von 3DAh)."
+
+msgid "largeur en cellules"
+msgstr "Breite in Zellen"
+
+msgid "AH = rangées restantes"
+msgstr "AH = verbleibende Reihen"
+
+msgid "registre d'état"
+msgstr "Statusregister"
+
+msgid "BL = masque, BH = attribut"
+msgstr "BL = Maske, BH = Attribut"
+
+msgid "cellule transparente"
+msgstr "transparente Zelle"
+
+msgid "cellule opaque : écriture seule"
+msgstr "deckende Zelle: nur schreiben"
+
+msgid "BL = attribut à l'écran AND masque"
+msgstr "BL = Attribut am Bildschirm AND Maske"
+
+msgid "cellule suivante"
+msgstr "nächste Zelle"
+
+msgid "rangée suivante"
+msgstr "nächste Reihe"
+
+msgid "Attend le début d'un retour de balayage (bit 0 de 3DAh : 0 puis 1) ;"
+msgstr "Wartet auf den Beginn eines Strahlrücklaufs (Bit 0 von 3DAh: 0, dann 1);"
+
+msgid "rend la main interruptions masquées (STI après l'accès)."
+msgstr "kehrt mit gesperrten Interrupts zurück (STI nach dem Zugriff)."
+
+msgid "attendre l'affichage actif"
+msgstr "auf aktive Anzeige warten"
+
+msgid "puis le début du retour"
+msgstr "dann auf den Beginn des Rücklaufs"
+
+msgid "texte 80×25 couleur"
+msgstr "80×25-Farbtext"
+
+msgid "vidéo coupée pendant la reprogrammation"
+msgstr "Video aus während der Umprogrammierung"
+
+msgid "6845 : rangées de 2 lignes, 100 rangées"
+msgstr "6845: Reihen aus 2 Zeilen, 100 Reihen"
+
+msgid "AL = registre, AH = valeur"
+msgstr "AL = Register, AH = Wert"
+
+msgid "fond : cellules DEh, vidéo coupée"
+msgstr "Hintergrund: Zellen DEh, Video aus"
+
+msgid "80 colonnes, vidéo active, sans clignotement"
+msgstr "80 Spalten, Video an, ohne Blinken"
+
+msgid "3D9h : bordure noire"
+msgstr "3D9h: schwarzer Rand"
+
+msgid "mode BIOS 4 ou 5 (fichier .pal)"
+msgstr "BIOS-Modus 4 oder 5 (Datei .pal)"
+
+msgid "fond, intensité, palette (fichier .pal)"
+msgstr "Hintergrund, Intensität, Palette (Datei .pal)"
+
+msgid "fond (16 Ko, deux banques)"
+msgstr "Hintergrund (16 KB, zwei Bänke)"

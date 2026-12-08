@@ -37,7 +37,7 @@ crates/
                         profiles/{mod,pc,vga,spectrum,c64,cpc,msx1,ti99,
                                   msx2,msx2plus,cpcplus,amiga,sam,atari,
                                   next,thomson,oric,archimedes,enterprise,
-                                  dai,ql,apple2,apple2gs,rp6502,
+                                  dai,ql,apple2,apple2gs,rp6502,cga,
                                   planned}.rs
   sprite-render/src/    lib.rs
   sprite-formats/src/   lib.rs error.rs project_file.rs png_io.rs atlas.rs
@@ -46,7 +46,7 @@ crates/
                                 msx2_bitmap,msx2plus,cpcplus,amiga,
                                 amiga_planar,sam,atari,next,thomson,oric,
                                 archimedes,enterprise,dai,ql,apple2,
-                                apple2gs,rp6502,cpc_dsk,zx_tap,msx_dsk,
+                                apple2gs,rp6502,cga,cpc_dsk,zx_tap,msx_dsk,
                                 c64_prg,oric_tap,sam_basic}.rs
                         basic/{mod,cpc,zx,zx_boriel,msx,msx_bmp,c64,ql,
                                apple2,oric,sam,thomson,dai,enterprise,
@@ -65,7 +65,7 @@ crates/
                         zx_basic.rs msx_basic.rs c64_basic.rs ql_basic.rs
                         a2_basic.rs oric_basic.rs sam_basic.rs
                         thomson_basic.rs dai_basic.rs ep_basic.rs
-                        rp6502.rs rp6502_basic.rs cpcplus_basic.rs
+                        rp6502.rs rp6502_basic.rs cpcplus_basic.rs cga.rs
 docs/
   developer/            architecture-decisions.md
   requirements/         traceability.md
@@ -177,6 +177,10 @@ docs/
     \code{bra}, \code{bsr} du 68000) ; le bloc des exports SuperBASIC du
     QL l'est, d'où l'absence de relogement
     (section~\ref{sec:basic-ql-blob}).
+  \item[CGA] \emph{Color Graphics Adapter} d'IBM (1981) : 16~couleurs RGBI,
+    320×200 en 4~couleurs (fond + un des six jeux), 640×200 en 2 ; le
+    160×100 en 16~couleurs est un mode texte modifié (machine
+    \code{pc-cga}, section~\ref{sec:mat-cga}).
   \item[Composite (sprite)] objet formé de plusieurs sprites matériels placés
     à positions relatives ; représenté par une scène.
   \item[DAC] convertisseur numérique-analogique de la palette VGA :
@@ -191,6 +195,9 @@ docs/
     le fond (section~\ref{sec:basic-msx-a-blob}).
   \item[Delta creux] \code{FrameDelta::Sparse} : liste des seuls pixels
     modifiés.
+  \item[\hex{3D9h} (CGA)] registre de sélection de couleur : bits 0--3 =
+    fond (ou bordure en texte), bit~4 = intensité du jeu, bit~5 =
+    palette~1 ; écrit par le programme d'exemple d'après le \code{.pal}.
   \item[Diagnostic] résultat localisé du validateur (\code{Diagnostic}).
   \item[Encre / papier] couleurs de premier plan et de fond d'un bloc
     d'attributs.
@@ -298,6 +305,10 @@ docs/
   \item[Motif (Next)] dessin 16×16 stocké dans la mémoire de motifs du
     Spectrum Next (256 ou 128~octets), référencé par les attributs de
     sprite.
+  \item[Neige (CGA)] parasites affichés par la carte IBM CGA quand le
+    processeur accède à sa mémoire pendant l'affichage d'un texte
+    80~colonnes ; évités en n'accédant qu'au début d'un retour de balayage
+    (bit~0 de \hex{3DAh}).
   \item[Mode] profil vidéo/type de sprite d'une machine (\code{ModeProfile}).
   \item[Moitié de CLUT] sur le SAM Coupé en MODE~1 et~2, le bit BRIGHT de
     l'attribut choisit les entrées 0--7 ou 8--15 pour l'encre \emph{et} le
@@ -365,6 +376,9 @@ docs/
     ensuite comme une instruction du langage (\code{SPRITE n,x,y,f} et
     \code{EFFACE b} de l'export \code{ql-basic-ext},
     section~\ref{sec:basic-ql-archi}).
+  \item[RGBI] codage des couleurs de la CGA et de l'EGA en mode 200~lignes :
+    un bit par composante plus un bit d'intensité ; le code~6 est affiché
+    en marron par le moniteur IBM 5153.
   \item[RIA (Picocomputer 6502)] \emph{RP6502 Interface Adapter} : Raspberry
     Pi Pico qui sert d'interface au W65C02S (registres en
     \hex{\$FFE0}--\hex{\$FFFF} : portails de la XRAM, \code{VSYNC},

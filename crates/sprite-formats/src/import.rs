@@ -295,6 +295,35 @@ pub fn import_image(
                 sprite_hardware::quantize::half_brite_palette(physical, &uniq),
             )
         }
+        (
+            ColorModel::Indexed {
+                physical,
+                max_entries,
+                rule: PaletteRule::BackgroundAndSet(sets),
+            },
+            PaletteStrategy::Rebuild,
+        ) => {
+            // CGA 320×200 : fond et jeu fixe les plus proches de l'image.
+            let uniq = unique_colors(
+                img.pixels
+                    .iter()
+                    .filter(|c| c.a >= opts.alpha_threshold)
+                    .copied(),
+            );
+            if uniq.len() > max_entries {
+                notes.push(tr!(
+                    "{} couleurs réduites à {max_entries} (fond + jeu de couleurs fixes)",
+                    uniq.len()
+                ));
+            }
+            let codes =
+                sprite_hardware::quantize::background_and_set_palette(physical, sets, &uniq);
+            if codes.is_empty() {
+                current.clone()
+            } else {
+                Palette::new(current.name.clone(), codes)
+            }
+        }
         (ColorModel::Direct { .. }, PaletteStrategy::Rebuild) if mode.base_palette().is_some() => {
             // HAM : registres de base recalculés (median cut) ; SCREEN 10/11 :
             // 16 couleurs de palette (3 bits par composante). Les pixels non

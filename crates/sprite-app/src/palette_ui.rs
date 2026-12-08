@@ -785,6 +785,9 @@ fn rule_note(scope: &PaletteScope) -> String {
         Some(PaletteRule::NickFixBias) => notes.push(
             t("Enterprise : les outils ne modifient que les entrées 0 à 7 ; le bloc FIXBIAS (8 à 15) se règle entrée par entrée (Maj+clic).").to_owned(),
         ),
+        Some(PaletteRule::BackgroundAndSet(_)) => notes.push(
+            t("CGA 320×200 : les outils ne modifient que le fond (entrée 0) ; les entrées 1 à 3 changent ensemble par la liste « Palette du mode ».").to_owned(),
+        ),
         Some(PaletteRule::Roles(_)) => notes.push(
             t("Registres matériels : un registre propre au sprite ne change que le sprite courant.").to_owned(),
         ),

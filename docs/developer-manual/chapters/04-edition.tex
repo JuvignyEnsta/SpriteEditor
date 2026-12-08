@@ -145,10 +145,19 @@ retournée.
     SCREEN~10/11) ; \code{NoPalette} pour un mode direct sans palette.
   \item[\code{access(index) -> EntryAccess}]
     \code{Shared}, \code{PerSprite}, \code{Transparent},
-    \code{FixBiasBlock}, \code{HalfBriteDerived \{ source \}}, \code{Fixed}
-    ou \code{Missing} ; \code{is\_tool\_target()} n'admet que les deux
-    premiers, \code{is\_editable()} (dialogue) y ajoute l'entrée
-    transparente et le bloc FIXBIAS, qu'on règle à la main.
+    \code{FixBiasBlock}, \code{HalfBriteDerived \{ source \}},
+    \code{SetMember} (entrées 1 à~$n$ d'une règle \code{BackgroundAndSet},
+    PC CGA 320×200), \code{Fixed} ou \code{Missing} ;
+    \code{is\_tool\_target()} n'admet que les deux premiers,
+    \code{is\_editable()} (dialogue) y ajoute l'entrée transparente et le
+    bloc FIXBIAS, qu'on règle à la main.
+  \item[\code{color\_sets()}, \code{current\_set()}, \code{choose\_set(project, set)}]
+    jeux imposés d'une règle \code{BackgroundAndSet} (vide sinon), rang du
+    jeu que forme la palette, et édition \code{Edit::Palette} qui remplace
+    les entrées 1 à~$n$ par le jeu \code{set} en gardant le fond (entrée~0)
+    ; \code{Ok(None)} si c'est déjà le jeu courant,
+    \code{PaletteToolError::UnknownSet} pour un rang inexistant
+    (section~\ref{sec:mat-cga}).
   \item[\code{copy}, \code{hsv}, \code{gradient}]
     calculent les changements \code{(index, HwColor)}, arrondis par
     \code{PhysicalPalette::nearest} ; \code{gradient} interpole en RGB

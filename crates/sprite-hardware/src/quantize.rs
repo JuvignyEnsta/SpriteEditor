@@ -36,6 +36,49 @@ pub fn free_palette(
     codes
 }
 
+/// Palette d'une règle [`PaletteRule::BackgroundAndSet`](crate::model::PaletteRule::BackgroundAndSet)
+/// (CGA 320×200) la plus proche de couleurs pondérées : essaie chaque jeu
+/// imposé avec chaque couleur de fond de la palette physique et garde la
+/// combinaison qui minimise la somme pondérée des distances (au carré) de
+/// chaque couleur à la plus proche des entrées ; à égalité, le premier jeu
+/// et le plus petit code de fond. Résultat : fond, puis les codes du jeu ;
+/// vide si `sets` est vide ou la palette physique non énumérable.
+pub fn background_and_set_palette(
+    physical: PhysicalPalette,
+    sets: &[crate::model::ColorSet],
+    colors: &[(Rgba8, usize)],
+) -> Vec<HwColor> {
+    let Some(backgrounds) = physical.enumerate(4096) else {
+        return Vec::new();
+    };
+    let rgb = |c: u32| physical.to_rgba(HwColor(c)).unwrap_or(Rgba8::BLACK);
+    let mut best: Option<(u64, Vec<HwColor>)> = None;
+    for set in sets {
+        let fixed: Vec<Rgba8> = set.codes.iter().map(|&c| rgb(c)).collect();
+        for &(bg, bg_rgb) in &backgrounds {
+            let cost: u64 = colors
+                .iter()
+                .map(|&(c, n)| {
+                    let d = fixed
+                        .iter()
+                        .chain(std::iter::once(&bg_rgb))
+                        .map(|k| u64::from(k.distance2(c)))
+                        .min()
+                        .unwrap_or(0);
+                    d * n as u64
+                })
+                .sum();
+            if best.as_ref().is_none_or(|(b, _)| cost < *b) {
+                let codes = std::iter::once(bg)
+                    .chain(set.codes.iter().map(|&c| HwColor(c)))
+                    .collect();
+                best = Some((cost, codes));
+            }
+        }
+    }
+    best.map(|(_, c)| c).unwrap_or_default()
+}
+
 /// Palette Extra Half-Brite de l'Amiga (64 entrées) : 32 registres choisis
 /// comme une palette libre ([`free_palette`] sur la palette 12 bits), complétés
 /// par du noir s'il y a moins de 32 couleurs, puis leurs 32 demi-teintes

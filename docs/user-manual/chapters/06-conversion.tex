@@ -901,6 +901,34 @@ modifie tous les pixels. Convertir ensuite le projet HAM8 vers
 \id{amiga-aga/sw-lores256} réduit ses couleurs à 256 registres
 (perte : \enquote{palette « Palette 1 » : 504 couleurs réduites à 256}).
 
+\paragraph{Vers le PC CGA.}
+\label{sec:conv-cga}
+Vers \id{pc-cga/sw-160x100} (section~\ref{sec:cga}), chaque couleur est
+ramenée à la plus proche des 16 couleurs RGBI : la palette est imposée,
+il n'y a rien d'autre à choisir. Vers \id{sw-320x200}, l'éditeur essaie
+les six jeux de couleurs avec chacun des 16 fonds possibles et garde la
+combinaison la plus fidèle à l'image (écarts pondérés par le nombre de
+pixels de chaque couleur) ; au-delà de 4 couleurs, la perte est signalée
+(\enquote{\texttt{palette « \dots{} » : N couleurs réduites à 4 (fond + jeu
+imposé)}}). Le projet converti respecte d'emblée la règle
+\id{palette.color-set}. L'import d'un PNG avec
+\lstinline{--rebuild-palette} (case \ui{Calculer une nouvelle palette depuis
+l'image}) fait de même. Exemple réel avec le personnage Spectrum
+d'exemple (quatre couleurs) :
+\begin{lstlisting}
+$ sprite-cli convert examples/spectrum-perso.rsprite --machine pc-cga --mode sw-320x200 perso-cga.rsprite
+perte : 434 pixel(s) ont changé de couleur (couleur cible la plus proche)
+perte : ratio de pixel différent (1:1 → 5:6) : l'image paraîtra déformée, aucun rééchantillonnage n'est appliqué
+projet converti : perso-cga.rsprite
+$ sprite-cli validate perso-cga.rsprite
+0 erreur(s), 0 avertissement(s)
+\end{lstlisting}
+L'export \id{cga-linear} de ce projet donne \fichier{perso.pal} =
+\texttt{04 11} : mode~4, palette~0 intense (vert clair, rouge clair,
+jaune) sur fond bleu. Les pixels du PC CGA étant un peu plus hauts que
+larges (5:6), l'image paraît légèrement étirée verticalement ; aucun
+rééchantillonnage n'est fait.
+
 \section{Convertir avec réparation}
 \label{sec:conversion-reparation}
 

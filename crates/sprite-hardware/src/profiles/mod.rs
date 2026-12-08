@@ -9,6 +9,7 @@ pub mod apple2gs;
 pub mod archimedes;
 pub mod atari;
 pub mod c64;
+pub mod cga;
 pub mod cpc;
 pub mod cpcplus;
 pub mod dai;

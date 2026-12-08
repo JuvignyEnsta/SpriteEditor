@@ -603,9 +603,14 @@ impl EditorApp {
                         PaletteRule::Roles(_) => t("registres matériels"),
                         PaletteRule::NickFixBias => t("libre (0–7) + bloc FIXBIAS (8–15)"),
                         PaletteRule::HalfBrite => t("libre (0–31) + demi-teintes (32–63)"),
+                        PaletteRule::BackgroundAndSet(_) =>
+                            t("fond libre (0) + jeu de couleurs fixes (1–3)"),
                     },
                     shared_by
                 ));
+                if let PaletteRule::BackgroundAndSet(sets) = rule {
+                    self.color_set_ui(ui, mode, pal_idx, sets);
+                }
                 ui.label(RichText::new(t("Clic gauche : encre gauche ; clic droit : encre droite ; Maj+clic : éditer l'entrée.")).weak());
                 let mut edit_entry: Option<usize> = None;
                 // Mode composé : entrées groupées par couche (en-tête par
@@ -696,10 +701,16 @@ impl EditorApp {
                             let shift = ui.input(|inp| inp.modifiers.shift);
                             let fixed = matches!(rule, PaletteRule::Fixed(_));
                             let derived = rule == PaletteRule::HalfBrite && i >= 32;
+                            let set_member =
+                                matches!(rule, PaletteRule::BackgroundAndSet(_)) && i >= 1;
                             if resp.clicked() {
                                 if shift && fixed {
                                     self.notify(t(
                                         "Palette imposée par le matériel : entrée non modifiable.",
+                                    ));
+                                } else if shift && set_member {
+                                    self.notify(t(
+                                        "Couleur du jeu fixe du matériel : choisir un autre jeu dans la liste « Palette du mode ».",
                                     ));
                                 } else if shift && derived {
                                     self.notify(tr!(
@@ -786,6 +797,56 @@ impl EditorApp {
     /// Palette d'un mode direct (registres de base Hold-And-Modify, palette
     /// de SCREEN 10/11) : clic = encre, Maj+clic = éditer l'entrée, boutons
     /// pour en ajouter ou retirer.
+    /// Liste « Palette du mode » d'une règle fond + jeu imposé (CGA
+    /// 320×200) : le jeu choisi remplace les entrées 1 à 3 en une seule
+    /// étape d'annulation ; le fond (entrée 0) se règle par Maj+clic.
+    fn color_set_ui(
+        &mut self,
+        ui: &mut egui::Ui,
+        mode: &'static sprite_hardware::ModeProfile,
+        pal_idx: usize,
+        sets: &'static [sprite_hardware::model::ColorSet],
+    ) {
+        let sprite = self.doc.sprite().map(|_| self.doc.cursor.sprite);
+        let Ok(scope) = sprite_hardware::palette_tools::PaletteScope::new(
+            mode,
+            &self.doc.project,
+            pal_idx,
+            sprite,
+        ) else {
+            return;
+        };
+        let current = scope.current_set();
+        let mut chosen = current;
+        ui.horizontal(|ui| {
+            ui.label(t("Palette du mode"));
+            egui::ComboBox::from_id_salt("jeu-couleurs")
+                .selected_text(current.map_or(t("aucune (non conforme)"), |i| t(sets[i].name)))
+                .show_ui(ui, |ui| {
+                    for (i, set) in sets.iter().enumerate() {
+                        ui.selectable_value(&mut chosen, Some(i), t(set.name));
+                    }
+                });
+        });
+        ui.label(
+            RichText::new(t(
+                "Entrée 0 : fond (Maj+clic pour le choisir parmi les 16 couleurs).",
+            ))
+            .weak(),
+        );
+        if let Some(i) = chosen.filter(|&i| Some(i) != current) {
+            match scope.choose_set(&self.doc.project, i) {
+                Ok(Some(edit)) => {
+                    if let Err(e) = self.doc.execute(edit) {
+                        self.notify(e);
+                    }
+                }
+                Ok(None) => {}
+                Err(e) => self.notify(e.to_string()),
+            }
+        }
+    }
+
     fn direct_palette_ui(&mut self, ui: &mut egui::Ui, kind: DirectPalette, base: &[HwColor]) {
         let pal_idx = self.doc.sprite().map_or(0, |s| s.palette);
         ui.separator();

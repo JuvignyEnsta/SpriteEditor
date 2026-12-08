@@ -20,11 +20,14 @@ fn colors(m: &ModeProfile) -> String {
             rule,
         } => {
             let kind = match rule {
-                PaletteRule::Free => t("libres"),
-                PaletteRule::Fixed(_) => t("fixes"),
-                PaletteRule::Roles(_) => t("par rôles"),
-                PaletteRule::NickFixBias => t("libres (0–7) + bloc FIXBIAS (8–15)"),
-                PaletteRule::HalfBrite => t("dont 32 libres + 32 demi-teintes (EHB)"),
+                PaletteRule::Free => t("libres").to_owned(),
+                PaletteRule::Fixed(_) => t("fixes").to_owned(),
+                PaletteRule::Roles(_) => t("par rôles").to_owned(),
+                PaletteRule::NickFixBias => t("libres (0–7) + bloc FIXBIAS (8–15)").to_owned(),
+                PaletteRule::HalfBrite => t("dont 32 libres + 32 demi-teintes (EHB)").to_owned(),
+                PaletteRule::BackgroundAndSet(sets) => {
+                    tr!("(fond libre + 1 des {} jeux fixes)", sets.len())
+                }
             };
             tr!("{max_entries} {kind} parmi {}", physical.len())
         }

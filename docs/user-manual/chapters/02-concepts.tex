@@ -81,7 +81,7 @@ Il ne faut pas confondre :
     Plus (sprites et encres de l'écran), Amiga OCS/ECS, Atari STE, Archimedes en 16 couleurs, TO8, TO9
     et Apple IIGS,
     19\,268 en YJK sur MSX2+ et turbo~R, 65\,536 en couleur vraie du Falcon,
-    262\,144 sur PC VGA et Falcon en 256 couleurs, 16,7~millions sur Amiga
+    262\,144 sur PC VGA et Falcon en 256 couleurs, 16 (RGBI) sur PC CGA, 16,7~millions sur Amiga
     AGA et en RGB 24 bits) ;
   \item la \textbf{palette logique} : la liste d'entrées (index) utilisée par
     le projet ; chaque pixel d'un mode indexé stocke un \emph{index} dans
@@ -94,6 +94,7 @@ Il ne faut pas confondre :
     ST, 256 sur Falcon ; 256 ou 16 entrées pour un sprite Next 8 ou 4 bits ;
     32 ou 16 couleurs en bitplans sur Amiga OCS/ECS, 256 sur AGA ; 256 sur
     PC VGA et en mode 13 de l'Archimedes, 16 en modes 9 et 12 ; 16 en
+    160×100 et 4 en 320×200 du PC CGA ; 16 en
     SCREEN~5 et~7 du MSX2, 4 en SCREEN~6 ; 2, 4 ou 16 sur l'Enterprise,
     avec au plus 2 couleurs par cellule de 8×1 points en mode ATTRIBUTE ;
     16 ou 4 sur le DAI, avec au plus 2 couleurs par champ de 8 points en
@@ -104,7 +105,7 @@ Il ne faut pas confondre :
     16 par ligne, et 16 en mode 640 avec au plus 4 par colonne).
 \end{itemize}
 
-Selon le mode, la palette logique obéit à l'une de quatre règles, affichée dans
+Selon le mode, la palette logique obéit à l'une de cinq règles, affichée dans
 la section \ui{Couleurs} :
 \begin{description}
   \item[libre] (CPC, modes logiciels du CPC Plus, PC indexé 256 couleurs,
@@ -117,7 +118,7 @@ la section \ui{Couleurs} :
     entrées dans la limite du mode ;
   \item[imposée par le matériel] (Spectrum, MO5, TO7/70, TO7, Archimedes
     en mode 13, DAI en 16 couleurs, Sinclair QL en MODE~4 et MODE~8,
-    Apple~//e) : les
+    Apple~//e, PC CGA en 160×100) : les
     16 entrées (8 sur TO7 et en MODE~8 du QL, 4 en MODE~4 du QL, 6 en
     haute résolution de l'Apple~//e, 256 sur
     l'Archimedes) sont fixes et non modifiables ;
@@ -134,7 +135,11 @@ la section \ui{Couleurs} :
     seulement : \id{sw-pixel16}, \id{sw-lpixel16} et \id{sw-attr}) : les entrées 0 à 7 sont libres, les entrées 8 à 15 forment
     un bloc de 8 couleurs apparentées, imposé par le registre FIXBIAS du
     circuit vidéo Nick et commun à tout l'écran
-    (section~\ref{sec:fixbias}). La palette a toujours 16 entrées.
+    (section~\ref{sec:fixbias}). La palette a toujours 16 entrées ;
+  \item[fond libre (0) + jeu de couleurs fixes (1--3)] (PC CGA en
+    320×200) : l'entrée~0 (fond) reçoit n'importe laquelle des 16 couleurs ;
+    les entrées 1 à~3 forment l'un des six jeux de la carte et changent
+    ensemble, par la liste \ui{Palette du mode} (section~\ref{sec:cga}).
 \end{description}
 
 \paragraph{Encres de l'écran et couleurs des sprites (CPC Plus).} Sur le
@@ -201,7 +206,7 @@ l'éditeur applique le modèle imposé par le mode, sans jamais décider seul qu
 \begin{description}
   \item[Masque binaire] (tous les sprites logiciels : Spectrum, CPC et
     modes logiciels du CPC Plus, SAM
-    Coupé, Atari ST, STE et Falcon, Thomson, Oric, PC VGA, Archimedes,
+    Coupé, Atari ST, STE et Falcon, Thomson, Oric, PC CGA, PC VGA, Archimedes,
     MSX2 en SCREEN~5 à~8, MSX2+ et turbo~R, Amiga en bitplans, Enterprise,
     DAI ; PC RGB 24 bits, RGB 16 bits et indexé) : chaque pixel est opaque ou transparent, indépendamment de sa
     couleur. En YJK, le masque est en plus imposé par groupe entier de
@@ -238,7 +243,7 @@ l'éditeur applique le modèle imposé par le mode, sans jamais décider seul qu
     \texttt{écran = (écran AND masque) OR graphique}. Dans l'éditeur, le
     masque mémorise \enquote{opaque/transparent} ; ces exporteurs produisent
     un octet de masque où 1 signifie \emph{transparent} ; c'est aussi le cas
-    de \id{vga-linear}, \id{archimedes-sprite}, \id{msx2-bitmap},
+    de \id{vga-linear}, \id{cga-linear}, \id{archimedes-sprite}, \id{msx2-bitmap},
     \id{ep-linear}, \id{dai-linear}, \id{msx2plus-yjk} et de
     \id{falcon-sprite} en couleur vraie. Attention : le mot de masque de
     \id{atari-planar} et de \id{falcon-sprite} en 256 couleurs, et la rangée
@@ -292,7 +297,9 @@ affichés carrés (ratio approché). Les modes PIXEL 256 couleurs et LPIXEL
 fois plus larges que hauts, et le mode LPIXEL 256 couleurs (40×256) des
 pixels \textbf{8:1} ; les modes LPIXEL 2 couleurs et ATTRIBUTE de
 l'Enterprise (320×256) ont des pixels carrés. Les pixels du mode
-13h du VGA (5:6 sur un écran 4:3) sont affichés carrés. Ceux du DAI sont
+13h du VGA (5:6 sur un écran 4:3) sont affichés carrés ; ceux du PC CGA,
+de même rapport, sont en revanche affichés \textbf{5:6} dans les deux modes
+(160×100 et 320×200). Ceux du DAI sont
 carrés en 352, 176 et 88 points (une ligne d'image y dure 2, 4 ou
 8 balayages) et \textbf{2:3} en 528 points : plus étroits que hauts, car
 528 points occupent la même largeur d'écran que 352. L'option \menu{Affichage}{Respecter le ratio des pixels du mode}
@@ -308,7 +315,7 @@ résolution et multicolore), 2×8 et 4×8 (octets des modes~0 et~1 du CPC, et
 (Amiga et Atari ST/STE : groupes de 16 pixels des bitplans), 16×16
 (sprite du Spectrum Next), 8×1 (groupes d'attributs des Thomson et octets
 du bitmap 4 du TO8) et 4×8 (groupes de 4 pixels du bitmap 16 du TO8).
-Au jalon 5 s'ajoutent : 8×8 (VGA, couleur vraie du Falcon, mode 13 de
+Au jalon 5 s'ajoutent : 8×8 (VGA, CGA, couleur vraie du Falcon, mode 13 de
 l'Archimedes, blocs d'attributs du MODE~1 du SAM Coupé), 8×1 (cellules
 d'attributs du MODE~2 du SAM Coupé, TO9), 4×8 (octets du MODE~3 du SAM
 Coupé), 2×8 (octets des modes 9 et 12 de l'Archimedes), 16×8 (groupes de

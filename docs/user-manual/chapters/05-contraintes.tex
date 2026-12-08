@@ -1068,6 +1068,15 @@ références des placements (sprite logiciel, sans limite de nombre).
     couleur ; 256 couleurs parmi 262\,144 (DAC de 6~bits par composante) ;
     taille libre jusqu'à 320×200 ; transparence par masque binaire
     \cite{vga-freevga}.
+  \item[PC CGA] sprite logiciel, 16 couleurs RGBI. En 160×100, aucune
+    contrainte locale (deux pixels indépendants par cellule de texte),
+    palette imposée. En 320×200, 4 couleurs : la valeur~0 est un fond
+    libre, les valeurs 1 à~3 doivent former \textbf{un des six jeux} de la
+    carte, dans l'ordre ; sinon le diagnostic \enquote{palette.color-set}
+    (erreur) apparaît sur l'entrée~1 et l'export natif est refusé. Le jeu se
+    change d'un bloc par la liste \ui{Palette du mode} ; les outils de
+    palette ne modifient que le fond (section~\ref{sec:cga})
+    \cite{seasip-cga,wiki-cga}.
   \item[Amstrad CPC] le nombre d'encres dépend du mode (16, 4 ou 2), choisies
     parmi 27 couleurs (parmi 4096 sur CPC Plus) ; la largeur doit
     correspondre à un nombre entier d'octets écran (multiple de 2, 4 ou
@@ -1126,6 +1135,7 @@ la fenêtre des scènes (\kbd{Ctrl+E}).
   \id{palette.roles} & erreur & nombre d'entrées différent du nombre de registres attendu (C64, MSX1, TI-99/4A, sprites du CPC Plus, sprites matériels de l'Amiga). \\
   \id{palette.transparent-index} & erreur & l'index transparent du mode n'existe pas dans la palette. \\
   \id{palette.fixbias} & erreur & Enterprise en 16 couleurs (PIXEL, LPIXEL, ATTRIBUTE) : les entrées 8 à 15 ne forment pas un bloc FIXBIAS (8 octets de couleur consécutifs, communs à tout l'écran) ; signalé sur l'entrée~8 de la palette ; section~\ref{sec:fixbias}. \\
+  \id{palette.color-set} & erreur & PC CGA en 320×200 : la palette n'a pas exactement 4 entrées, ou ses entrées 1 à~3 ne forment, dans l'ordre, aucun des six jeux de couleurs de la carte ; signalé sur l'entrée~1 ; correction : choisir un jeu dans la liste \ui{Palette du mode} ; section~\ref{sec:cga}. \\
   \id{palette.half-brite} & erreur & Amiga en Extra Half-Brite : une entrée de 32 à 63 n'est pas la demi-teinte de l'entrée $n - 32$ ; signalé sur la première entrée fautive ; section~\ref{sec:ham-ehb}. \\
   \id{palette.ham-base} & erreur & Amiga en HAM6 ou HAM8 : plus de 16 (HAM6) ou de 64 (HAM8) registres de base, ou aucun ; section~\ref{sec:ham-ehb}. \\
   \id{project.uniform-size} & erreur & sprites de tailles différentes alors que le matériel impose une taille commune (MSX1, TI-99/4A, sprites du MSX2, du MSX2+ et du turbo~R). \\

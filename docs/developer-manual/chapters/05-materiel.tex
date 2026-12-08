@@ -64,7 +64,9 @@ par une référence listée dans \fichier{docs/hardware/verification.md}
     entrées 8 à~15 liées en un bloc FIXBIAS, section~\ref{sec:mat-enterprise})
     et \code{HalfBrite} (Amiga Extra Half-Brite : entrées 0 à~31 libres,
     entrée $32 + n$ imposée, demi-teinte de l'entrée~$n$,
-    section~\ref{sec:mat-amiga-ehb}) ;
+    section~\ref{sec:mat-amiga-ehb}) et, pour le PC CGA,
+    \code{BackgroundAndSet(sets)} (entrée~0 libre, entrées suivantes égales
+    à l'un des jeux imposés, section~\ref{sec:mat-cga}) ;
   \item[\code{ColorModel::Direct \{r\_bits, g\_bits, b\_bits, alpha\}}] les
     pixels sont des \code{0xRRGGBBAA} dont chaque composante doit être
     représentable sur le nombre de bits indiqué. Une contrainte peut
@@ -373,7 +375,9 @@ neuf modes de sprites matériels, section~\ref{sec:mat-rp6502}) les suit,
 en dernière position. Le
 tableau compte désormais \textbf{30~machines (les 22~familles du cahier,
 plus le Sinclair QL, l'Apple //e, l'Apple IIGS et le Picocomputer 6502) et
-112~modes} (112 au décompte de \code{cargo run -q -p sprite-cli -{}-
+112~modes} (31~machines et 133~modes au décompte de \code{sprite-cli
+profiles} du 8~décembre 2026 avec le PC CGA, 131 au commit \code{f7ae4c8}
+qui le précède ; 112 au décompte de \code{cargo run -q -p sprite-cli -{}-
 profiles} du 29~novembre 2026, soit les 103 ci-dessous et les neuf modes
 du Picocomputer ; 71 au décompte de \code{sprite-cli profiles} du 23~novembre
 2026, après l'ajout des six modes graphiques du DAI ; puis \code{sw-ehb} et
@@ -1076,6 +1080,105 @@ mode~12h (640×480, 16 couleurs, 4 plans) et le mode~X restent dans
 \code{planned::VGA}. Exports \code{vga-linear} et \code{vga-asm} :
 section~\ref{sec:exp-vga} ; vérification dans DOSBox~0.74-3 :
 section~\ref{sec:verif-vga}.
+
+\subsection{PC CGA : 160×100 et 320×200 (ajout de l'utilisateur, 2026-12-08)}
+\label{sec:mat-cga}
+
+\fichier{profiles/cga.rs} (référence \code{[pc-cga]}
+\cite{seasip-cga,wiki-cga,cgax16demo}, règles vérifiées dans DOSBox~0.74-3
+\cite{vga-dosbox} avec \code{machine=cga}, ADR-068) décrit la machine
+\code{pc-cga}, distincte de \code{pc-vga} : une machine par carte, puisque
+les palettes physiques diffèrent (RGBI ici, DAC 18~bits pour le VGA). Les
+deux modes sont \code{SpriteKind::Software}, \code{Transparency::Mask}
+(aucun sprite matériel ; la valeur~0 est une couleur, pas une
+transparence), \code{SizeRule::Any} à la taille de l'écran, grille 8×8,
+\code{PixelAspect \{ x: 5, y: 6 \}} (rapport réel, et non l'approximation
+carrée du VGA), \code{limits: None}.
+
+\paragraph{Palette physique.} \code{PALETTE} : 16 couleurs fixes, code
+matériel \code{I R V B} (bit~3 intensité, 2 rouge, 1 vert, 0 bleu),
+composantes \hex{00} ou \hex{AA}, plus \hex{55} avec l'intensité. Le code~6
+serait un jaune foncé : le moniteur IBM 5153 en fait un marron en réduisant
+le vert. Les sources ne s'accordent pas sur l'ampleur (un tiers pour le 5153,
+moitié pour le 5154 selon \cite{wiki-cga}) ; le profil retient
+\hex{\#AA5500}, la valeur affichée par DOSBox (désaccord consigné dans
+\fichier{verification.md}).
+
+\paragraph{\code{sw-160x100}.} Texte 80×25 modifié : le 6845 est
+reprogrammé (\code{CRTC\_160X100} = R4~\hex{7Fh}, R6~\hex{64h},
+R7~\hex{70h}, R9~\hex{01h}, R10~\hex{20h} ; 262~lignes comme le mode~3), le
+registre de mode \hex{3D8h} vaut \code{MODE\_CONTROL\_160X100} = \hex{09h}
+(clignotement coupé : le quartet haut de l'attribut donne 16~fonds) et
+chaque cellule contient \code{CELL\_CHAR} = \hex{DEh}. Pixel gauche = fond
+(quartet haut), pixel droit = encre (quartet bas) : aucune contrainte entre
+les deux, donc \code{constraints: \&[]}. Il n'y a pas de registre de
+palette : la règle est \code{PaletteRule::Fixed} sur l'identité 0--15.
+
+\paragraph{\code{sw-320x200} et la règle \code{BackgroundAndSet}.} Valeur
+de pixel 0 = fond (bits 0--3 de \hex{3D9h}, une des 16 couleurs) ; valeurs
+1 à 3 = l'un des six jeux de \code{PALETTES} (palette~0 : 2, 4, 6 ;
+palette~1 : 3, 5, 7 ; palette du mode~5 : 3, 4, 7 ; chacune avec
+l'intensité : 10, 12, 14 / 11, 13, 15 / 11, 12, 15). La nouvelle variante
+\code{PaletteRule::BackgroundAndSet(\&'static [ColorSet])} (\fichier{model.rs})
+exprime cette règle pour toute machine : entrée~0 libre, entrées 1 à~$n$
+égales, dans l'ordre, aux \code{codes} d'un \code{ColorSet}.
+\code{PaletteRule::color\_set(\&codes)} rend le rang et le jeu reconnus. Le
+réglage \enquote{palette, intensité, fond} est ainsi porté par la palette
+logique (enregistré, annulable, partagé par les sprites) ;
+\code{Mode4Palette::from\_codes} le relit et en tire \code{bios\_mode()}
+(4 ou 5) et \code{color\_select()} (valeur de \hex{3D9h} : fond, bit~4
+intensité, bit~5 palette~1). Palette par défaut : fond noir, palette~1
+intense (0, 11, 13, 15).
+
+\begin{lstlisting}[language=Rust,caption={[Réglage du 320×200 de la CGA]Réglage
+  du 320×200 lu dans la palette logique (doc-test de
+  \code{Mode4Palette::color\_select}).},label={lst:cga-mode4}]
+use sprite_core::HwColor;
+use sprite_hardware::profiles::cga::Mode4Palette;
+let p = Mode4Palette::from_codes(&[1, 11, 13, 15].map(HwColor)).unwrap();
+assert_eq!((p.bios_mode(), p.color_select()), (4, 0x31));
+\end{lstlisting}
+
+Le reste du noyau traite la variante ainsi :
+\begin{itemize}
+  \item \fichier{validate.rs} : diagnostic \code{palette.color-set}
+    (erreur, localisé sur l'entrée~1) si la palette n'a pas $1 + n$
+    entrées ou si les entrées 1 à~$n$ ne forment aucun jeu ; une valeur de
+    pixel supérieure à~3 tombe sous la règle générale des index ;
+  \item \fichier{palette\_tools.rs} : \code{EntryAccess::SetMember} pour les
+    entrées 1 à~$n$ (refusées aux outils et à l'édition une par une,
+    \code{PaletteToolError::SetMember}) ; \code{PaletteScope::choose\_set}
+    remplace le jeu d'un bloc (une édition \code{Edit::Palette}, fond
+    conservé) ; \code{color\_sets} et \code{current\_set} nourrissent la liste
+    \enquote{Palette du mode} du panneau des couleurs ;
+  \item \fichier{quantize.rs} : \code{background\_and\_set\_palette} essaie
+    chaque jeu avec chaque fond de la palette physique et garde la somme
+    pondérée des distances la plus faible ; \fichier{convert.rs} (conversion
+    de machine) et \code{sprite\_formats::import} (PNG, palette recalculée)
+    l'utilisent.
+\end{itemize}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Modes du PC CGA (\fichier{profiles/cga.rs}).}
+  \label{tab:modes-cga}
+  \begin{tabularx}{\linewidth}{@{}llllX@{}}
+    \toprule
+    Mode & Couleur & Transp. & Taille & Remarques \\
+    \midrule
+    \code{sw-160x100} & 16 \code{Fixed} / 16 & \code{Mask} & \code{Any} 160×100 & pixel 5:6 ; deux pixels indépendants par cellule \\
+    \code{sw-320x200} & 4 \code{BackgroundAndSet} / 16 & \code{Mask} & \code{Any} 320×200 & pixel 5:6 ; fond + un des six jeux \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\paragraph{Neige.} La carte IBM d'origine n'a qu'un accès à sa mémoire : en
+texte 80~colonnes, un accès du processeur pendant l'affichage produit de la
+\enquote{neige} \cite{seasip-cga,wiki-cga}. Cette contrainte ne touche pas
+les données mais la routine : \code{cga\_text\_draw\_masked} n'accède à la
+mémoire qu'au début d'un retour de balayage (section~\ref{sec:asm-cga}).
+DOSBox ne l'émule pas. Exports : section~\ref{sec:exp-cga} ; vérification :
+section~\ref{sec:verif-cga}.
 
 \subsection{Thomson TO9 : mode attributs (jalon~5)}
 \label{sec:mat-to9}
@@ -4522,6 +4625,7 @@ couvertes par aucune erreur de \code{before}. C'est la règle du mode strict
   \code{palette.fixed} & erreur & palette imposée (\code{PaletteRule::Fixed}) modifiée \\
   \code{palette.roles} & erreur & nombre d'entrées différent du nombre de rôles \\
   \code{palette.fixbias} & erreur & \code{PaletteRule::NickFixBias} (Enterprise, 16~couleurs en PIXEL et LPIXEL, ATTRIBUTE) : plus de 8~entrées dont les entrées 8 à~15 ne forment pas un bloc $8 \times \mathit{FIXBIAS} + n$ en octets Nick ; localisé sur l'entrée~8 (jalon~5) \\
+  \code{palette.color-set} & erreur & \code{PaletteRule::BackgroundAndSet} (PC CGA 320×200) : nombre d'entrées différent de $1 + n$, ou entrées 1 à~$n$ qui ne forment aucun des jeux imposés, dans l'ordre ; localisé sur l'entrée~1 (2026-12-08) \\
   \code{palette.half-brite} & erreur & \code{PaletteRule::HalfBrite} (Amiga EHB) : entrée $e \ge 32$ différente de \code{half\_brite} de l'entrée $e - 32$ ; localisé sur l'entrée~$e$ (jalon~5) \\
   \code{palette.ham-base} & erreur & mode Hold-And-Modify : plus de registres de base que \code{HamMode::base\_entries()} (16 en HAM6, 64 en HAM8), ou aucun (jalon~5) \\
   \code{palette.transparent-index} & erreur & index transparent (\code{Transparency::Index}) absent de la palette \\
@@ -6206,7 +6310,7 @@ jamais appliqués silencieusement}. Les clés entre crochets (\code{[zx-ula]},
 \code{[msx-turbo-r]}, \code{[msx2plus-sprites]}, \code{[msx2plus-yae]}, \code{[amiga-planar]}, \code{[v9938-bitmap]},
 \code{[enterprise-nick]}, \code{[dai-pgg]}, \code{[amiga-ham-ehb]}\dots{} et,
 hors cahier, \code{[ql-screen]}, \code{[iigs-shr]}, \code{[iigs-scb]},
-\code{[iigs-fill]}, \code{[iigs-640]}, \code{[apple2-hgr]}, \code{[apple2-lores]}, \code{[apple2-dhgr]} et \code{[rp6502-vga]}) sont
+\code{[iigs-fill]}, \code{[iigs-640]}, \code{[apple2-hgr]}, \code{[apple2-lores]}, \code{[apple2-dhgr]}, \code{[rp6502-vga]} et \code{[pc-cga]}) sont
 celles du champ \code{references} des profils (exception : la machine
 \code{msx-turbo-r} réutilise les modes du MSX2+, dont les champs citent
 \code{msx2plus-yjk}, \code{msx2plus-yae} (SCREEN~10/11) et, pour les modes repris du MSX2,
@@ -6292,6 +6396,9 @@ puis ZXSEC pour les exports BASIC du Spectrum (28~novembre 2026) ;
     \code{apple2-hgr} & Apple IIe Technical Reference Manual \cite{a2e-techref}, \emph{Understanding the Apple IIe} \cite{a2e-sather}, code de MAME~0.264 \cite{a2-mame} (\fichier{apple2video.cpp} : \code{hgr\_update}, \code{artifact\_color\_lut}, \code{apple2\_palette}) ; vérifié dans MAME (\code{apple2e}) par comparaison exacte au rendu de l'algorithme de MAME ; modèle en points logiques : choix de l'éditeur (ADR-043) \\
     \code{apple2-lores} & Apple IIe Technical Reference Manual \cite{a2e-techref}, \emph{Understanding the Apple IIe} \cite{a2e-sather}, code de MAME~0.264 \cite{a2-mame} (\fichier{apple2video.cpp} : \code{lores\_update}, \code{dlores\_update}), lu le 26~novembre 2026 ; vérifié dans MAME (\code{apple2e}) par comparaison exacte aux blocs attendus, LGR et DLGR ; rotation du quartet auxiliaire d'après MAME (ADR-044) \\
     \code{apple2-dhgr} & Apple IIe Technical Reference Manual \cite{a2e-techref}, note technique \emph{Apple IIe \#3, Double High-Resolution Graphics} \cite{a2e-tn3}, code de MAME~0.264 \cite{a2-mame} (\fichier{apple2video.cpp} : \code{dhgr\_update}, rendu en 80~colonnes) ; vérifié dans MAME (\code{apple2e}) par comparaison exacte au rendu de l'algorithme de MAME ; motif $\mathrm{rotr4}(c)$ déduit de cet algorithme (ADR-044) \\
+    \midrule
+    \multicolumn{2}{@{}l}{\emph{Hors cahier (ajout de l'utilisateur, 8~décembre 2026)}} \\
+    \code{pc-cga} & notes CGA de John Elliott \cite{seasip-cga} (registres \hex{3D8h}, \hex{3D9h}, \hex{3DAh}, mémoire, neige, 160×100), Wikipedia \cite{wiki-cga} (couleurs, marron, palettes, rapport 5:6, entrelacement), programme \code{cgax16demo} \cite{cgax16demo} (valeurs du 6845) ; Technical Reference d'IBM non relue ; les six jeux, le 160×100 et l'entrelacement \emph{vérifiés} dans DOSBox~0.74-3 (\code{machine=cga}) ; neige non émulée \\
   \bottomrule
 \end{longtable}
 }

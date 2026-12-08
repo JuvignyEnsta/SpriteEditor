@@ -296,6 +296,22 @@ annulable. Les entrées 32 à 63 se peignent comme les autres, mais un
 \kbd{Maj}+clic sur l'une d'elles affiche seulement \enquote{Demi-teinte
 calculée par Denise : modifier l'entrée $n$.}
 
+Sur le \textbf{PC CGA en 320×200} (\id{pc-cga/sw-320x200},
+section~\ref{sec:cga}), la palette a toujours 4 entrées et ces boutons
+n'apparaissent pas. La ligne d'état indique \enquote{Palette 1 : 4/4
+entrées (fond libre (0) + jeu de couleurs fixes (1–3))} ; juste en
+dessous, au-dessus des pastilles, la liste \ui{Palette du mode} propose les six jeux de la carte, de \enquote{palette 0 (vert, rouge,
+marron)} à \enquote{mode 5 intense (cyan clair, rouge clair, blanc)}.
+Choisir un jeu remplace les entrées 1 à~3 en une seule opération
+annulable ; le fond (entrée~0) se règle par \kbd{Maj}+clic, parmi les
+16 couleurs. Un \kbd{Maj}+clic sur une entrée 1 à~3 affiche seulement
+\enquote{Couleur du jeu fixe du matériel : choisir un autre jeu dans la
+liste « Palette du mode ».} Si la palette ne forme aucun jeu (fichier
+modifié à la main), la liste affiche \enquote{aucune (non conforme)} et le
+diagnostic \id{palette.color-set} est signalé. En \textbf{160×100}
+(\id{sw-160x100}), la palette est imposée : les 16 couleurs RGBI, dans
+l'ordre de leurs codes.
+
 \begin{attention}[Palettes imposées du Spectrum et des Thomson autres que le TO8 ; DAI en 16 couleurs ; Sinclair QL ; Apple~//e]
 La palette du Spectrum est fixe (\enquote{Palette imposée par le matériel : non
 modifiable.}), comme celles du MO5, du TO7/70 et du TO7 (mais pas celle du

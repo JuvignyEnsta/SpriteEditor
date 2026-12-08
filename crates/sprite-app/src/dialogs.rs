@@ -1043,7 +1043,8 @@ fn import_body(app: &mut EditorApp, ui: &mut egui::Ui, st: &mut ImportState) -> 
                 rule: PaletteRule::Free
                     | PaletteRule::Roles(_)
                     | PaletteRule::NickFixBias
-                    | PaletteRule::HalfBrite,
+                    | PaletteRule::HalfBrite
+                    | PaletteRule::BackgroundAndSet(_),
                 ..
             }
         ) || m.base_palette().is_some()

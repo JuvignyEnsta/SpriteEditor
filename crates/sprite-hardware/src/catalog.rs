@@ -5,8 +5,8 @@
 
 use crate::model::{MachineProfile, ModeProfile};
 use crate::profiles::{
-    amiga, apple2, apple2gs, archimedes, atari, c64, cpc, cpcplus, dai, enterprise, msx1, msx2,
-    msx2plus, next, oric, pc, planned, ql, rp6502, sam, spectrum, thomson, ti99, vga,
+    amiga, apple2, apple2gs, archimedes, atari, c64, cga, cpc, cpcplus, dai, enterprise, msx1,
+    msx2, msx2plus, next, oric, pc, planned, ql, rp6502, sam, spectrum, thomson, ti99, vga,
 };
 use sprite_i18n::ts;
 use std::sync::OnceLock;
@@ -29,6 +29,18 @@ const IMPLEMENTED: &[MachineProfile] = &[
         modes: vga::MODES,
         planned: planned::VGA,
         notes: ts!("Sprites logiciels ; palette DAC 18 bits."),
+    },
+    MachineProfile {
+        id: "pc-cga",
+        name: "PC CGA",
+        family: "IBM PC",
+        models: &[
+            ts!("IBM PC 5150/5160 + carte IBM CGA"),
+            ts!("moniteur IBM 5153 (RGBI)"),
+        ],
+        modes: cga::MODES,
+        planned: &[],
+        notes: ts!("Sprites logiciels ; 16 couleurs RGBI."),
     },
     MachineProfile {
         id: "zx-spectrum",
@@ -432,6 +444,14 @@ mod tests {
                             m.id,
                             mode.id
                         ),
+                        PaletteRule::BackgroundAndSet(_) => {
+                            let codes: Vec<_> = mode
+                                .default_palette
+                                .iter()
+                                .map(|&c| sprite_core::HwColor(c))
+                                .collect();
+                            assert!(rule.color_set(&codes).is_some(), "{}/{}", m.id, mode.id);
+                        }
                         PaletteRule::HalfBrite => {
                             let d = mode.default_palette;
                             assert_eq!(d.len(), 64, "{}/{}", m.id, mode.id);

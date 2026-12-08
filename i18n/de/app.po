@@ -1703,3 +1703,21 @@ msgstr "{k} angehängte Spalte(n) zu {width} Pixeln = {} DMA-Kanäle von {max} (
 
 msgid "L'image est découpée en colonnes de la largeur des sprites fixée par FMODE (16, 32 ou 64 pixels, commune à tout l'écran) sur toute sa hauteur : chaque colonne est une paire de sprites attachés (sprite pair et sprite impair, deux canaux DMA sur 8), placée à HSTART + largeur × colonne, au même VSTART que les autres. Toutes les colonnes affichent la banque de 16 registres choisie par OSPRM (BPLCON4, registres 17–31 par défaut), commune à toutes les paires attachées : 4 colonnes au plus. Une colonne omise n'est pas affichée."
 msgstr "Das Bild wird über seine ganze Höhe in Spalten von der durch FMODE festgelegten Sprite-Breite geteilt (16, 32 oder 64 Pixel, für den ganzen Bildschirm gleich): jede Spalte ist ein Paar angehängter Sprites (gerades und ungerades Sprite, zwei DMA-Kanäle von 8), platziert bei HSTART + Breite × Spalte, auf demselben VSTART wie die anderen. Alle Spalten zeigen die von OSPRM gewählte Bank von 16 Registern (BPLCON4, standardmäßig Register 17–31), die allen angehängten Paaren gemeinsam ist: höchstens 4 Spalten. Eine ausgelassene Spalte wird nicht angezeigt."
+
+msgid "CGA 320×200 : les outils ne modifient que le fond (entrée 0) ; les entrées 1 à 3 changent ensemble par la liste « Palette du mode »."
+msgstr "CGA 320×200: Die Werkzeuge ändern nur den Hintergrund (Eintrag 0); die Einträge 1 bis 3 ändern sich gemeinsam über die Liste „Modus-Palette“."
+
+msgid "fond libre (0) + jeu de couleurs fixes (1–3)"
+msgstr "freier Hintergrund (0) + feste Farbgruppe (1–3)"
+
+msgid "Couleur du jeu fixe du matériel : choisir un autre jeu dans la liste « Palette du mode »."
+msgstr "Farbe der festen Hardware-Farbgruppe: in der Liste „Modus-Palette“ eine andere Gruppe wählen."
+
+msgid "Palette du mode"
+msgstr "Modus-Palette"
+
+msgid "aucune (non conforme)"
+msgstr "keine (nicht konform)"
+
+msgid "Entrée 0 : fond (Maj+clic pour le choisir parmi les 16 couleurs)."
+msgstr "Eintrag 0: Hintergrund (Umschalt+Klick, um ihn aus den 16 Farben zu wählen)."

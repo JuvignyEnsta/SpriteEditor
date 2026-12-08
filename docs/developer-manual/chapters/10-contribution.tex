@@ -1693,7 +1693,17 @@ un serveur Xephyr commun) et, du \textbf{jalon~5} (en cours d'après le
     \code{cargo test -{}-workspace} le 29~novembre 2026, 0~échec,
     tableau~\ref{tab:test-counts}) (sections~\ref{sec:mat-rp6502},
     \ref{sec:exp-rp6502}, \ref{sec:asm-rp6502},
-    \ref{sec:basic-rp6502-archi} et~\ref{sec:verif-rp6502}).
+    \ref{sec:basic-rp6502-archi} et~\ref{sec:verif-rp6502}) ;
+  \item PC CGA, hors cahier (8~décembre 2026, ADR-068) : machine
+    \code{pc-cga}, modes \code{sw-160x100} (texte 80×25 modifié, 16~couleurs
+    RGBI, deux pixels par cellule) et \code{sw-320x200} (fond libre + un des
+    six jeux, nouvelle règle \code{PaletteRule::BackgroundAndSet},
+    diagnostic \code{palette.color-set}, liste \enquote{Palette du mode}) ;
+    exports \code{cga-linear} et \code{cga-asm} (routines 8086, accès au
+    retour de balayage en 160×100 contre la neige), vérifiés dans DOSBox
+    \code{machine=cga}, 0~pixel différent dans sept cas ; 18~tests de plus,
+    740 au total (tableau~\ref{tab:test-counts}) (sections~\ref{sec:mat-cga},
+    \ref{sec:exp-cga}, \ref{sec:asm-cga} et~\ref{sec:verif-cga}).
 \end{itemize}
 
 Restent pour le jalon~5, d'après le \fichier{README.md} et l'état réel du

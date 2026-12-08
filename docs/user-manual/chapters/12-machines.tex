@@ -101,6 +101,63 @@ Un mode, \id{sw-mode13h} : sprite \textbf{logiciel} masqué dans le mode
     (320×240, mémoire non chaînée).
 \end{itemize}
 
+\subsection{PC CGA (\id{pc-cga}) --- IBM PC 5150/5160, carte IBM CGA}
+\label{sec:cga}
+
+Deux modes de sprites \textbf{logiciels} masqués sur la carte couleur
+d'origine du PC, ajoutés à la demande de l'utilisateur (8~décembre 2026)
+\cite{seasip-cga,wiki-cga,cgax16demo}. Palette physique : les
+\textbf{16 couleurs RGBI} (un bit par composante, plus l'intensité ;
+figure~\ref{fig:cga-palettes}). Le code~6 est affiché en \textbf{marron}
+(\texttt{\#AA5500}) : c'est ce que montre DOSBox, mais les sources ne
+s'accordent pas sur la teinte exacte du moniteur IBM 5153 ; l'écart, sans
+effet sur les fichiers exportés (qui contiennent le code~6), est consigné
+dans \fichier{verification.md}.
+\begin{itemize}
+  \item \id{sw-160x100} : \textbf{160×100 en 16 couleurs}. Ce n'est pas un
+    mode du BIOS : le programme reprogramme le texte 80×25 pour afficher
+    100~rangées de 2~lignes et remplit l'écran du caractère \texttt{DEh}
+    (moitié droite pleine) ; chaque cellule montre alors \textbf{deux
+    pixels} indépendants, celui de gauche dans la couleur de fond de
+    l'attribut, celui de droite dans sa couleur d'encre. Aucune contrainte
+    de couleur entre pixels voisins ; palette imposée (l'index est le code
+    RGBI). Sur la carte IBM d'origine, écrire dans ce mode pendant
+    l'affichage produit de la \enquote{neige} : la routine exportée attend
+    les retours de balayage (section~\ref{sec:sauv-cga}).
+  \item \id{sw-320x200} : \textbf{320×200 en 4 couleurs} (modes 4 et~5 du
+    BIOS). La valeur~0 est la couleur de \textbf{fond}, libre parmi les~16 ;
+    les valeurs 1 à~3 forment \textbf{un des six jeux} imposés par la carte
+    (trois palettes, chacune avec ou sans intensité ; la troisième, celle du
+    mode~5, n'est pas documentée par IBM). Le panneau des couleurs ajoute
+    une liste \ui{Palette du mode} qui change les entrées 1 à~3 ensemble
+    (une seule étape d'annulation) ; l'entrée~0 se règle par Maj+clic. Une
+    palette qui ne forme aucun jeu est une erreur de validation
+    (\enquote{palette.color-set}) et bloque l'export natif.
+  \item Pixels \textbf{non carrés} dans les deux modes : rapport 5:6 (un
+    peu plus hauts que larges sur un écran 4:3), appliqué à l'affichage.
+  \item Transparence par masque logiciel optionnel : la valeur~0 du
+    320×200 est le fond, \textbf{pas} une transparence ; taille libre
+    jusqu'à l'écran (16×16 par défaut) ; grille 8×8.
+  \item Position : 2~pixels près (une cellule) en 160×100, 4~pixels près
+    (un octet) en 320×200 ; pas de sprites matériels.
+  \item Exports : \id{png-atlas}, \id{cga-linear} et \id{cga-asm} (routines
+    x86 16~bits pour \texttt{vasmx86\_std}, programme d'exemple
+    \fichier{.COM}), \textbf{validés par émulateur} (DOSBox 0.74-3,
+    machine \texttt{cga}), générateurs de code (section~\ref{sec:sauv-cga}).
+  \item Non fait : 640×200 en 2~couleurs, mode texte, cartes compatibles
+    (Plantronics, Tandy, \dots). La neige n'est pas émulée par DOSBox : son
+    absence n'a pas été vérifiée sur une vraie carte.
+\end{itemize}
+
+\begin{figure}[htbp]
+  \centering
+  \resizebox{\linewidth}{!}{\input{figures/cga-palettes}}
+  \caption[PC CGA : couleurs, jeux et cellule du 160×100]{PC CGA : (a) les
+    16 couleurs RGBI ; (b) les six jeux de couleurs du 320×200, avec la
+    couleur de fond libre ; (c) une cellule du 160×100 et ses deux pixels.}
+  \label{fig:cga-palettes}
+\end{figure}
+
 \subsection{ZX Spectrum (\id{zx-spectrum}) --- 16K, 48K, 128K, +2, +3}
 
 Un seul mode, \id{sw-attr8x8} : sprite \textbf{logiciel} sur l'écran ULA de
@@ -2600,7 +2657,13 @@ graphiques de l'Apple~//e sont éditables ; le mode remplissage et la
 super haute résolution 640×200 du IIGS le sont depuis le 28 novembre
 2026, et le IIGS n'a plus de mode prévu). Le Picocomputer 6502
 (section~\ref{sec:rp6502}), ajouté de même le 29 novembre 2026, n'y
-figure pas non plus ; il n'a aucun mode prévu. Les
+figure pas non plus ; il n'a aucun mode prévu. Le PC CGA
+(section~\ref{sec:cga}), ajouté le 8 décembre 2026, est dans le même cas ;
+deux points de la demande ont été adaptés au matériel : le 320×200 n'offre
+pas \enquote{trois palettes} mais six jeux de couleurs (trois palettes, avec
+ou sans intensité) plus un fond libre, et le 160×100 n'est pas un mode du
+BIOS mais un mode texte reprogrammé ; le 640×200 en 2~couleurs n'est pas
+proposé. Les
 informations recueillies pour les préparer, et les corrections apportées au
 cahier (tableau~\ref{tab:corrections}), sont consignées dans
 \fichier{docs/hardware/verification.md}.

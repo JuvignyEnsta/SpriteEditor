@@ -100,6 +100,9 @@ section~\ref{sec:sprite-verify}) :
     \code{oric-hires}, \code{oric-asm} (jalon~4) : Oricutron (Atmos) ;
   \item \code{vga-linear}, \code{vga-asm} (jalon~5) : DOSBox 0.74-3
     \cite{vga-dosbox}, machine \code{svga\_s3} (section~\ref{sec:exp-vga}) ;
+  \item \code{cga-linear}, \code{cga-asm} (8~décembre 2026) : DOSBox 0.74-3,
+    machine \code{cga}, 160×100 et 320×200 avec les six jeux
+    (section~\ref{sec:exp-cga}) ;
   \item \code{falcon-sprite}, \code{falcon-asm} (jalon~5) : Hatari 2.4.1,
     Falcon avec TOS~4.04, 256~couleurs et couleur vraie
     (section~\ref{sec:exp-falcon}) ;
@@ -412,6 +415,8 @@ compatible (section~\ref{sec:codegen}).
   \code{oric-asm} & idem & \code{oric\_draw.s} (routine 6502), \code{base.ohr} (première frame), \code{exemple.s} (→ \code{exemple.tap}) ; \code{EmulatorVerified} (jalon~4) \\
   \code{vga-linear} & \code{pc-vga/sw-mode13h} & \code{base\_<sprite>.vgs} par sprite, \code{base.pal} (768 octets, premier sprite) ; \code{EmulatorVerified} (jalon~5, section~\ref{sec:exp-vga}) \\
   \code{vga-asm} & idem & \code{vga\_draw.s} (routine x86), \code{base.vgs} (première frame), \code{base.pal}, \code{exemple.s} (→ \code{exemple.com}) ; \code{EmulatorVerified} (jalon~5) \\
+  \code{cga-linear} & \code{pc-cga/sw-160x100}, \code{sw-320x200} (8~décembre 2026) & \code{base\_<sprite>.cgt} (160×100) ou \code{.cgs} (320×200) par sprite ; 320×200 : \code{base.pal} (mode BIOS et \hex{3D9h}, premier sprite) ; \code{EmulatorVerified} (section~\ref{sec:exp-cga}) \\
+  \code{cga-asm} & idem & \code{cga\_draw.s} (routine du mode), \code{base.cgt} ou \code{.cgs} (première frame), \code{base.pal} (320×200), \code{exemple.s} (→ \code{exemple.com}) ; \code{EmulatorVerified} \\
   \code{msx1-patterns} & \code{msx1/hw-sprite}, \code{hw-composite}, \code{ti99/hw-sprite}, \code{hw-composite} & \code{base.pat} (mode composé : un motif par plan, section~\ref{sec:compose-tms}) ; \code{EmulatorVerified} (MSX1), \code{TestedByVectors} pour \code{ti99} (\code{status\_for}) \\
   \code{msx1-rom} & \code{msx1/hw-sprite}, \code{hw-composite} & \code{base.pat}, \code{exemple.asm} (→ \code{exemple.rom}, 16~Ko ; mode composé : plans superposés, \code{composite\_rom\_layout}) ; \code{EmulatorVerified} (jalon~3) \\
   \code{msx2-sprites} & \code{msx2/hw-sprite-m2}, \code{hw-composite} ; mêmes modes sur \code{msx2plus} et \code{msx-turbo-r} (ADR-045) & \code{base.pat} (motifs), \code{base.col} (16 octets par frame ; mode composé : par plan, bit CC posé, section~\ref{sec:compose-v9938}), \code{base.pal} (2 octets par entrée de la palette du premier sprite, au plus 32), \code{base-scene<k>.col} (table de couleurs d'une scène à OU ou à sprites composés) ; mêmes octets sur les trois machines ; \code{EmulatorVerified} (MSX2, MSX2+ et turbo~R), \code{TestedByVectors} pour \code{msx-turbo-r/hw-composite} (\code{status\_for}) \\
@@ -1720,6 +1725,93 @@ puis \code{export -{}-format vga-linear}, sortie réelle), l'export produit
 \fichier{Demo\_sprite1.vgs} (64~octets), \fichier{Demo.pal} (768~octets) et
 le manifeste. Routine et programme \code{.COM} :
 section~\ref{sec:asm-vga}.
+
+\subsection{PC CGA : \code{.cgt}, \code{.cgs} et \code{.pal} (ajout de l'utilisateur, 2026-12-08)}
+\label{sec:exp-cga}
+
+Référence \code{[pc-cga]} \cite{seasip-cga,cgax16demo}. Module
+\fichier{native/cga.rs}, exporteurs \code{cga-linear} et \code{cga-asm}
+(machine \code{pc-cga}, deux modes, section~\ref{sec:mat-cga}). Les deux
+modes utilisent la mémoire écran en \hex{B800:0000} mais ne l'organisent pas
+de la même façon (figure~\ref{fig:cga-layout}) ; chaque format suit la
+disposition de son mode, de sorte que la routine copie les octets sans les
+recomposer :
+
+\begin{itemize}
+  \item \textbf{160×100} (\code{encode\_text\_frame(frame, transparency,
+    codes)}, fichier \code{base\_<sprite>.cgt}) : rangées de haut en bas,
+    $\lceil w/2 \rceil$ cellules par rangée ; pour chaque cellule
+    \textbf{deux octets}, masque puis attribut. Quartet haut = pixel gauche
+    (fond de la cellule), quartet bas = pixel droit (encre) ; quartet de
+    masque \hex{F} = pixel transparent (quartet d'attribut à~0). Une largeur
+    impaire est complétée à droite par un pixel transparent. Les index
+    logiques passent par \code{codes} (la palette du sprite, identité
+    0--15 imposée par \code{Fixed}) ;
+  \item \textbf{320×200} (\code{encode\_mode4\_frame(frame, transparency)},
+    fichier \code{base\_<sprite>.cgs}) : lignes de haut en bas,
+    $\lceil w/4 \rceil$ octets d'écran par ligne ; pour chacun deux octets,
+    masque puis donnée ; 2~bits par pixel, pixel de gauche dans les bits
+    7--6 ; paire de masque \texttt{11} = transparent. Le fichier est
+    \emph{linéaire} : c'est la routine qui applique l'entrelacement
+    (ligne~$y$ en \hex{2000h}~×~($y$ AND~1) + 80~×~($y \gg 1$),
+    \code{mode4\_offset}) ;
+  \item \textbf{affichage} : \code{(écran AND masque) OR donnée}, octet par
+    octet ; l'ordre masque puis donnée permet un seul \code{LODSW} ;
+  \item \textbf{palette} (320×200 seulement, \code{base.pal},
+    \code{encode\_mode4\_palette(codes)}) : deux octets, le mode BIOS (4
+    ou~5, \code{Mode4Palette::bios\_mode}) puis la valeur du registre
+    \hex{3D9h} (\code{color\_select}) ; une palette qui ne forme aucun jeu
+    donne \code{NotCompliant}. Le 160×100 n'a pas de fichier de palette :
+    les couleurs sont dans les attributs ;
+  \item \textbf{décodeurs} et modèle : \code{decode\_text\_frame},
+    \code{decode\_mode4\_frame} (\code{None} = transparent ; longueur
+    fausse ou bits de donnée sous un masque \texttt{11} : \code{Corrupt}) et
+    \code{apply\_masked(screen, data, per\_row, step, row\_addr)}, qui
+    reproduit l'effet de la routine sur une image de la mémoire écran (test
+    \code{masked\_application}, entrelacement compris).
+\end{itemize}
+
+\begin{figure}[htbp]
+  \centering
+  \resizebox{\linewidth}{!}{\input{figures/fig-cga-layout.tex}}
+  \caption{Mémoire écran du PC CGA et format \code{cga-linear} : attribut et
+    glyphe \hex{DEh} du 160×100, octet et entrelacement du 320×200,
+    vecteurs de référence de \fichier{native/cga.rs}.}
+  \label{fig:cga-layout}
+\end{figure}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Vecteurs PC CGA (tests de \fichier{native/cga.rs} et
+    \code{cga\_linear\_vectors\_and\_refusals}).}
+  \label{tab:vec-cga}
+  \small
+  \begin{tabularx}{\linewidth}{@{}Xl@{}}
+    \toprule
+    Entrée & Octets attendus \\
+    \midrule
+    320×200, 5×1 : 1, transparent, 3, 0, 2 & \hex{30 4C 3F 80} \\
+    320×200, 4×1 : 3, 2, 1, transparent & \hex{03 E4} \\
+    160×100, 5×1, codes RGBI : 12, 6, transparent, 15, 9 & \hex{00 C6 F0 0F 0F 90} \\
+    \code{.pal} de la palette 1, 2, 4, 6 & \hex{04 01} (mode~4, fond bleu) \\
+    \code{.pal} de 0, 11, 13, 15 & \hex{04 30} (palette~1 intense) \\
+    \code{.pal} de 14, 11, 12, 15 & \hex{05 1E} (mode~5 intense, fond jaune) \\
+    \code{.pal} de 0, 3, 5, 6 & refus \code{NotCompliant} \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+Lecture du premier vecteur : premier octet d'écran, masque \hex{30}
+(paire \texttt{11} du pixel~1, transparent) et donnée \hex{4C}
+(\texttt{01 00 11 00}) ; deuxième octet, masque \hex{3F} (trois pixels
+de bourrage) et donnée \hex{80} (pixel~4 = 2). Le pixel~3, de valeur~0,
+reste opaque : c'est le fond, pas une transparence. Adresses vérifiées par
+\code{interleaved\_addresses} : (0,~1) → \hex{2000h}, (4,~2) → 81,
+(319,~199) → $\hex{2000h} + 80 \times 99 + 79$. Pour un projet neuf de 8×2
+(\code{sprite-cli new -{}-machine pc-cga -{}-mode sw-320x200 -{}-size 8x2}
+puis \code{export -{}-format cga-linear}, sortie réelle), l'export produit
+\fichier{demo\_sprite1.cgs} (8~octets), \fichier{demo.pal} (\hex{04 30}) et
+le manifeste. Routines et programmes \code{.COM} : section~\ref{sec:asm-cga}.
 
 \subsection{Thomson TO9 : mode attributs (jalon~5)}
 \label{sec:exp-to9}
@@ -4622,6 +4714,11 @@ l'utilisateur reçoit est exactement ce qui a été vérifié.
     \code{a2\_lores\_example(e: \&A2LoresExample<'\_>) -> String} & binaire brut pour \hex{\$6000} & \code{a2-asm} (LGR, DLGR) \\
     \code{a2\_dhgr\_routine() -> String} & \code{a2\_dhgr\_draw} et la table des 192~adresses de ligne \code{a2d\_lo}/\code{a2d\_hi} (ADR-044) & \code{a2-asm} (DHGR) \\
     \code{a2\_dhgr\_example(e: \&A2DhgrExample<'\_>) -> String} & binaire brut pour \hex{\$6000} (plafond \code{A2\_BIN\_FRAME\_MAX}) & \code{a2-asm} (DHGR) \\
+    \midrule
+    \multicolumn{3}{@{}l}{\emph{Hors cahier : PC CGA (8~décembre 2026, ADR-068)}} \\
+    \code{CGA\_DRAW\_MASKED: \&str} & \code{cga\_draw\_masked} (8086, 320×200 entrelacé) & \code{cga-asm} \\
+    \code{CGA\_TEXT\_DRAW\_MASKED: \&str} & \code{cga\_text\_draw\_masked} (8086, 160×100, accès au retour de balayage) & \code{cga-asm} \\
+    \code{cga\_example\_com(e: \&CgaExample<'\_>) -> String} & \code{.COM} DOS (\code{-Fbin}, \code{.org 0x100}) & \code{cga-asm} \\
   \bottomrule
 \end{longtable}
 }
@@ -5314,6 +5411,80 @@ génération), puis, si \code{wait\_key}, attente d'une touche (\code{INT
 \code{.incbin}. L'exporteur affiche la première frame en (100, 60) sur un
 fond de couleur~0 ; assemblage : \code{vasmx86\_std -Fbin -o exemple.com
 exemple.s}.
+
+\subsection{PC CGA : \code{cga\_draw\_masked}, \code{cga\_text\_draw\_masked} et programme \code{.COM} (2026-12-08)}
+\label{sec:asm-cga}
+
+Exporteur \code{cga-asm} : \fichier{cga\_draw.s} (routine du mode),
+\code{base.cgs} ou \code{base.cgt} (première frame du premier sprite),
+\code{base.pal} en 320×200 et \fichier{exemple.s}. Même assembleur et même
+syntaxe que pour le VGA (section~\ref{sec:asm-vga}).
+
+\begin{table}[htbp]
+  \centering
+  \caption{Contrat des routines CGA (commentaires d'en-tête de
+    \code{CGA\_DRAW\_MASKED} et \code{CGA\_TEXT\_DRAW\_MASKED}).}
+  \label{tab:asm-cga}
+  \small
+  \begin{tabularx}{\linewidth}{@{}lX@{}}
+    \toprule
+    Élément & Valeur \\
+    \midrule
+    CPU, assembleur & Intel 8086/8088, mode réel ; vasm \code{vasmx86\_std}, syntaxe AT\&T \\
+    320×200 : entrée & \code{DS:SI} = frame \code{.cgs}, \code{ES:DI} = \hex{B800h}:($\hex{2000h} \times (y \text{ AND } 1) + 80 \times (y \gg 1) + x/4$), \code{CX} = largeur en octets (4~pixels), \code{DX} = hauteur ; détruit \code{AX}, \code{CX}, \code{DX}, \code{SI}, \code{DI}, \code{BP} \\
+    320×200 : ligne suivante & \code{XOR DI, 2000h} ; si l'on revient dans la banque paire, \code{ADD DI, 80} \\
+    160×100 : entrée & \code{DS:SI} = frame \code{.cgt}, \code{ES:DI} = \hex{B800h}:($160\,y + 2\lfloor x/2 \rfloor + 1$) (attribut), \code{CX} = largeur en cellules, \code{DX} = hauteur en rangées ; détruit en plus \code{BX} \\
+    Effet & \code{(écran AND masque) OR donnée} ; en 160×100, cellule sautée si le masque vaut \hex{FF}, écrite sans lecture s'il vaut~0 \\
+    Neige (160×100) & chaque lecture et chaque écriture attend le début d'un retour de balayage (bit~0 de \hex{3DAh} : 0 puis~1), interruptions masquées de la détection jusqu'à la fin de l'accès \\
+    Granularité & 4~pixels (320×200) ou 2~pixels (160×100) horizontalement, une ligne ou une rangée verticalement ; aucun découpage ; \code{CLD} supposé \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\begin{lstlisting}[language={},caption={[Attente anti-neige de
+  \code{cga\_text\_draw\_masked}]Attente du retour de balayage de
+  \code{cga\_text\_draw\_masked} (\fichier{crates/sprite-formats/src/asm.rs}) ;
+  l'appelant fait \code{STI} juste après son accès.},label={lst:asm-cga-wait}]
+ctd_wait:
+        inb %dx,%al             # attendre l'affichage actif
+        testb $1,%al
+        jnz ctd_wait
+        cli
+ctd_w1: inb %dx,%al             # puis le début du retour
+        testb $1,%al
+        jz ctd_w1
+        ret
+\end{lstlisting}
+
+Pourquoi attendre le \emph{début} du retour : un retour horizontal dure
+quelques microsecondes ; si l'on vérifiait seulement que le bit~0 vaut~1,
+l'accès pourrait tomber à la fin de la période et produire la neige. Interruptions
+masquées, l'accès suit l'instruction de détection. Le coût est d'au plus
+une ligne (environ 64~$\mu$s) par accès ; les cellules
+opaques économisent la lecture, les transparentes tout accès. DOSBox
+n'émule pas la neige : cette partie de la routine n'est vérifiée que par
+relecture (section~\ref{sec:verif-cga}).
+
+\code{cga\_example\_com(e: \&CgaExample<'\_>)} produit un \code{.COM}
+(\code{.org 0x100}). En 320×200 : \code{cld}, mode BIOS lu dans le premier
+octet de \code{.pal} (\code{INT 10h}, d'où les octets \hex{FC A0} vérifiés
+par le test), valeur de \hex{3D9h} écrite depuis le second, remplissage des
+8\,192~mots de l'écran par \code{fill} (les deux banques), un appel de
+\code{cga\_draw\_masked} par position. En 160×100 : mode~3 (\hex{FC B8 03
+00}), vidéo coupée (\hex{3D8h} = \hex{01h}), registres
+\code{CRTC\_160X100} par \code{OUT DX, AX} sur \hex{3D4h}, écran rempli de
+cellules \hex{DEh} et de l'attribut de \code{fill} vidéo coupée (donc sans
+neige), vidéo rétablie sans clignotement (\hex{3D8h} = \hex{09h}),
+bordure~0, puis appels de \code{cga\_text\_draw\_masked}. Ensuite, comme
+pour le VGA, attente d'une touche et retour au mode~3, ou boucle infinie
+(\code{wait\_key = false}, variante de \crate{sprite-verify}). Positions de
+l'exporteur : (128,~80) en 320×200, (64,~40) en 160×100.
+Paramètres : \code{CgaExample} (\code{text: bool} pour le 160×100,
+\code{data}, \code{palette} ignorée en 160×100, \code{width} en pixels,
+\code{height} en lignes ou rangées, \code{fill: u16} (deux octets d'écran en
+320×200 ; en 160×100 l'octet haut est l'attribut, l'octet bas forcé à
+\hex{DEh}), \code{positions} en pixels ($x$ multiple de 4 ou pair),
+\code{wait\_key}).
 
 \subsection{Atari Falcon : \code{falcon\_draw\_masked} et \code{falcon\_tc\_draw} (jalon~5)}
 \label{sec:asm-falcon}
@@ -7626,13 +7797,20 @@ section~\ref{sec:asm-msx2-sw}) et \code{ep-asm} pour
 EXOS de la section~\ref{sec:asm-enterprise}), soit vingt-quatre cas en
 tout ; \code{atari\_example\_assembles}
 ajoute \code{falcon-asm} en \code{sw-256} et \code{sw-tc} (même en-tête
-GEMDOS \hex{60 1A}) ; trois tests sont nouveaux :
+GEMDOS \hex{60 1A}) ; trois tests sont nouveaux (un quatrième, pour le
+PC CGA, s'y ajoute le 8~décembre 2026) :
 
 \begin{itemize}
   \item \code{vga\_example\_assembles} : \code{vga-asm}, \code{vasmx86\_std
     -quiet -Fbin -o exemple.com} ; vérifie les quatre premiers octets
     \hex{FC B8 13 00} (\code{CLD} puis \code{MOV AX, 0013h}) et une taille
     inférieure à \hex{0xFF00} (un \code{.COM} tient dans un segment) ;
+  \item \code{cga\_examples\_assemble} (8~décembre 2026) : \code{cga-asm}
+    pour \code{pc-cga/sw-160x100} et \code{sw-320x200} ; vérifie la présence
+    du \code{.cgt} ou du \code{.cgs}, celle du \code{.pal} en 320×200
+    seulement, les premiers octets \hex{FC B8 03 00} (160×100) ou
+    \hex{FC A0} (320×200, mode lu dans le \code{.pal}) et la taille
+    inférieure à \hex{0xFF00} ;
   \item \code{archimedes\_examples\_assemble} : \code{archimedes-asm} pour
     les trois modes, \code{vasmarm\_std -quiet -m2 -Fbin -o exemple} ;
     vérifie une taille comprise entre 64 et \hex{0x8000}~octets ;

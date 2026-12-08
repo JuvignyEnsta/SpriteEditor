@@ -1096,6 +1096,42 @@ Points d'attention :
         \code{mame\_rgb} étaient \code{pub(crate)} depuis le commit
         précédent (\code{0453fc1}).
     \end{itemize}
+    PC CGA (8~décembre 2026, ADR-068, sections~\ref{sec:mat-cga},
+    \ref{sec:exp-cga}, \ref{sec:asm-cga} et~\ref{sec:verif-cga}) :
+    \begin{itemize}
+      \item \code{sprite\_hardware::model} : variante
+        \code{PaletteRule::BackgroundAndSet(\&'static [ColorSet])},
+        structure \code{ColorSet} (\code{name}, \code{codes}) et méthode
+        \code{PaletteRule::color\_set(\&[HwColor]) -> Option<(usize,
+        \&'static ColorSet)>} (\textbf{rupture} pour un \code{match}
+        exhaustif écrit hors du crate sur \code{PaletteRule}) ;
+      \item \code{sprite\_hardware::profiles::cga} (module nouveau) :
+        \code{PALETTE}, \code{PHYSICAL}, \code{PALETTES},
+        \code{Mode4Set}, \code{Mode4Palette} (\code{ALL},
+        \code{from\_codes}, \code{bios\_mode}, \code{color\_select}),
+        \code{CRTC\_160X100}, \code{MODE\_CONTROL\_160X100},
+        \code{CELL\_CHAR}, \code{best\_mode4\_palette}, \code{MODES} ;
+      \item \code{sprite\_hardware::quantize::background\_and\_set\_palette} ;
+        \code{palette\_tools} : variante \code{EntryAccess::SetMember},
+        variantes \code{PaletteToolError::SetMember} et \code{UnknownSet},
+        méthodes \code{PaletteScope::color\_sets}, \code{current\_set} et
+        \code{choose\_set} (\textbf{rupture} pour un \code{match} exhaustif
+        sur ces énumérations) ;
+      \item \code{sprite\_formats::native::cga} (module nouveau) :
+        \code{TEXT\_ROW\_BYTES}, \code{MODE4\_ROW\_BYTES},
+        \code{MODE4\_ODD\_BANK}, \code{text\_attr\_offset},
+        \code{mode4\_offset}, \code{encode\_text\_frame},
+        \code{encode\_mode4\_frame}, \code{encode\_mode4\_palette},
+        \code{apply\_masked}, \code{decode\_text\_frame},
+        \code{decode\_mode4\_frame} ;
+      \item \code{sprite\_formats::asm} : \code{CGA\_DRAW\_MASKED},
+        \code{CGA\_TEXT\_DRAW\_MASKED}, \code{CgaExample},
+        \code{cga\_example\_com} ; \code{sprite\_formats::export} :
+        exporteurs \code{CgaLinear} (\code{cga-linear}) et \code{CgaAsm}
+        (\code{cga-asm}) ;
+      \item côté \crate{sprite-verify} : module \code{cga} (cible
+        \code{cga}).
+    \end{itemize}
     L'extrait du listing~\ref{lst:scene-api} (chapitre~\ref{chap:modele})
     montre la création, la validation et le rendu d'une scène.
 \end{itemize}

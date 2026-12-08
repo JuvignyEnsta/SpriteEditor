@@ -8,7 +8,7 @@ Rust qui permet de dessiner, d'animer et d'exporter des sprites destinés à des
 machines anciennes (ZX Spectrum, ZX Spectrum Next, Commodore~64, Amstrad
 CPC et CPC Plus, MSX1, MSX2, MSX2+ et turbo~R, TI-99/4A, SAM Coupé, Amiga
 OCS/ECS et AGA, Atari ST, STE et Falcon 030, Acorn Archimedes, Oric-1 et
-Atmos, Thomson MO5, TO7, TO7/70, TO8 et TO9, PC MCGA/VGA, Enterprise
+Atmos, Thomson MO5, TO7, TO7/70, TO8 et TO9, PC CGA, PC MCGA/VGA, Enterprise
 64/128, DAI, Sinclair QL, Apple~//e, Apple IIGS, et une machine
 moderne, le Picocomputer 6502) ou à un PC moderne. Sa particularité est de \textbf{respecter les vraies limites
 graphiques} de la machine choisie, pendant l'édition comme à l'export :
@@ -38,7 +38,7 @@ Concrètement, l'éditeur :
     (DAI),
     68000 (Atari ST, STE et Falcon, Amiga en bitplans), 68008 (Sinclair
     QL), 6809 (Thomson),
-    6502 (Oric, Apple~//e), 65816 (Apple IIGS), ARM2 (Archimedes) et x86 16~bits (PC VGA) accompagnées d'un
+    6502 (Oric, Apple~//e), 65816 (Apple IIGS), ARM2 (Archimedes) et x86 16~bits (PC CGA et VGA) accompagnées d'un
     programme d'exemple prêt à assembler, vers des cartouches ou programmes
     d'exemple (MSX1, MSX2, MSX2+, CPC Plus, Thomson, programme \fichier{.nex}
     du Spectrum Next, application EXOS de l'Enterprise, binaire brut du
@@ -75,8 +75,9 @@ Concrètement, l'éditeur :
 \begin{itemize}[leftmargin=*]
   \item \textbf{Les vingt-deux familles de machines du cahier d'inception
     sont éditables}, ainsi que quatre machines ajoutées à la demande de
-    l'utilisateur (Sinclair QL, Apple~//e, Apple IIGS, Picocomputer 6502),
-    soit 30 profils de machine et \textbf{112 modes}, tous au statut
+    l'utilisateur (Sinclair QL, Apple~//e, Apple IIGS, Picocomputer 6502,
+    PC CGA), soit 31 profils de machine et \textbf{133 modes} (décompte de
+    \lstinline{sprite-cli profiles} du 8 décembre 2026), tous au statut
     \enquote{export natif testé} : PC moderne (4 modes), ZX Spectrum
     (1 mode), Commodore~64 (2 modes de sprites matériels), Amstrad CPC
     (modes 0, 1 et 2), MSX1 et TI-99/4A (sprites matériels), MSX2 (sprites
@@ -186,7 +187,14 @@ Concrètement, l'éditeur :
         de~4), mode~4 en couleur directe ; images en XRAM, programme 65C02
         pour ca65 et ROM \fichier{.rp6502} prête à lancer, écrite par
         l'éditeur, et programme Microsoft BASIC ; vérifiés dans
-        l'émulateur officiel RP6502-EMU (section~\ref{sec:rp6502}).
+        l'émulateur officiel RP6502-EMU (section~\ref{sec:rp6502}) ;
+      \item \textbf{PC CGA} (8 décembre 2026, hors cahier, à la demande de
+        l'utilisateur) : sprites logiciels en 160×100 à 16 couleurs (mode
+        texte reprogrammé, deux pixels par cellule) et en 320×200 à
+        4 couleurs (fond libre et un des six jeux de la carte, choisi dans
+        la liste \ui{Palette du mode}) ; routines x86 et programme
+        \fichier{.COM} d'exemple, vérifiés dans DOSBox
+        (section~\ref{sec:cga}).
     \end{itemize}
   \item \textbf{Export de programmes BASIC} (28 novembre 2026) : pour
     l'Amstrad CPC 464/664/6128 en modes 0, 1 et~2, \id{cpc-basic}
@@ -270,7 +278,7 @@ Concrètement, l'éditeur :
     sprites comme bitplans, Atari ST, STE et Falcon (Hatari 2.4.1), Acorn
     Archimedes (MAME 0.264), Enterprise 128 (MAME 0.264), DAI (MAME 0.264),
     Sinclair QL (sQLux 1.1.2, ROM Minerva 1.98), Apple~//e et Apple IIGS
-    (MAME 0.264 ; ROM~01 et ROM~03 pour le IIGS), PC VGA (DOSBox 0.74-3), Spectrum Next (CSpect
+    (MAME 0.264 ; ROM~01 et ROM~03 pour le IIGS), PC CGA et PC VGA (DOSBox 0.74-3), Spectrum Next (CSpect
     4.5.1), Oric Atmos (Oricutron 1.2), Thomson MO5, TO7/70, TO8 et TO9
     (dcmoto 2026.01.14), Picocomputer 6502 (RP6502-EMU 0.44, émulateur
     officiel). L'écran émulé est comparé pixel par pixel (et

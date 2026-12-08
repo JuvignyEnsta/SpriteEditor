@@ -33,6 +33,8 @@
 //! `amiga-aga-sprite` (FS-UAE 3.0.3, A1200 ; colonnes attachées
 //! juxtaposées de 16, 32 ou 64 pixels : cible `aga-composite`) ; `oric-hires` et `oric-asm`
 //! (Oricutron, Atmos) ; `vga-linear` et `vga-asm` (DOSBox 0.74-3) ;
+//! `cga-linear` et `cga-asm` (DOSBox 0.74-3, `machine=cga`, 160×100 et
+//! les six palettes du 320×200) ;
 //! `falcon-sprite` et `falcon-asm` (Hatari 2.4.1, Falcon) ;
 //! `archimedes-sprite` et `archimedes-asm` (MAME 0.264, aa310). Relancer `cargo run -p sprite-verify` après toute
 //! modification de ces encodeurs.
@@ -40,9 +42,9 @@
 use crate::atlas::{self, AtlasOptions};
 use crate::error::FormatError;
 use crate::native::{
-    ScopedFrame, amiga, amiga_planar, apple2, apple2gs, archimedes, atari, c64, cpc, cpcplus, dai,
-    enterprise, hex, msx1, msx2, msx2_bitmap, msx2plus, next, oric, pc, ql, rp6502, sam, sanitize,
-    scoped_frames, spectrum, thomson, vga,
+    ScopedFrame, amiga, amiga_planar, apple2, apple2gs, archimedes, atari, c64, cga, cpc, cpcplus,
+    dai, enterprise, hex, msx1, msx2, msx2_bitmap, msx2plus, next, oric, pc, ql, rp6502, sam,
+    sanitize, scoped_frames, spectrum, thomson, vga,
 };
 use crate::png_io::encode_png;
 use sprite_core::{HwColor, Project, SpriteRef, Transparency};
@@ -355,6 +357,8 @@ static EXPORTERS: &[&dyn Exporter] = &[
     &OricBasicExt,
     &VgaLinear,
     &VgaAsm,
+    &CgaLinear,
+    &CgaAsm,
     &Msx1Patterns,
     &MSX1_ROM,
     &Msx2Sprites,
@@ -498,7 +502,7 @@ pub fn run_export_with(
     // Commentaires des sources assembleur dans la langue courante (vasm
     // `vasmx86_std` du PC VGA : `#`, sinon `;`).
     if sprite_i18n::lang() != sprite_i18n::Lang::Fr {
-        let delim = if exporter.id().starts_with("vga") {
+        let delim = if exporter.id().starts_with("vga") || exporter.id().starts_with("cga") {
             '#'
         } else {
             ';'
@@ -5091,6 +5095,201 @@ impl Exporter for OricAsm {
             ],
             manifest: vec![tr!(
                 "exemple.s : « {} », frame {}, ligne 60, cellule 10 ; encre jaune (attribut 3 en cellule 0), papier noir.",
+                f.sprite.name,
+                f.frame_index
+            )],
+            records: Vec::new(),
+        })
+    }
+}
+
+/// Vrai pour le 160×100 de la CGA (sinon 320×200).
+fn cga_text_mode(mode: &ModeProfile) -> bool {
+    mode.id == "sw-160x100"
+}
+
+/// Octets d'une frame `cga-linear` (160×100 ou 320×200 selon le mode).
+fn cga_frame(
+    ctx: &ExportContext<'_>,
+    frame: &sprite_core::Frame,
+    sprite: &sprite_core::Sprite,
+) -> Result<Vec<u8>, FormatError> {
+    if cga_text_mode(ctx.mode) {
+        let cc = ColorContext::for_sprite(ctx.mode, ctx.project, sprite);
+        cga::encode_text_frame(frame, ctx.mode.transparency, &cc.codes)
+    } else {
+        cga::encode_mode4_frame(frame, ctx.mode.transparency)
+    }
+}
+
+/// PC CGA : sprite masqué brut (160×100 ou 320×200) et réglage de palette.
+pub struct CgaLinear;
+
+impl Exporter for CgaLinear {
+    fn id(&self) -> &'static str {
+        "cga-linear"
+    }
+    fn name(&self) -> &'static str {
+        t("PC CGA : sprite masqué (masque + donnée par octet d'écran), réglage de palette")
+    }
+    fn status(&self) -> ExportStatus {
+        ExportStatus::EmulatorVerified
+    }
+    fn description(&self) -> &'static str {
+        t(
+            "160×100 (.cgt) : par frame, rangées de haut en bas, pour chaque cellule de 2 pixels un octet de masque \
+         puis un octet d'attribut (pixel gauche = quartet haut = couleur de fond, pixel droit = quartet bas = \
+         encre, codes RGBI ; quartet de masque F = transparent) ; attribut de la cellule c de la rangée y en \
+         B800:160y+2c+1, caractère DEh en B800:160y+2c. 320×200 (.cgs) : par frame, lignes de haut en bas, pour \
+         chaque octet d'écran (4 pixels de 2 bits, pixel de gauche dans les bits 7-6) un octet de masque (11 = \
+         transparent) puis un octet de donnée ; ligne y en B800:2000h×(y AND 1)+80×(y>>1). Affichage : écran = \
+         (écran AND masque) OR donnée. Fichier .pal (320×200) : mode BIOS (4 ou 5) puis valeur du registre 3D9h \
+         (fond, intensité, palette). Vérifié dans DOSBox 0.74-3 (machine=cga).",
+        )
+    }
+    fn supports(&self, machine: &str, mode: &str) -> bool {
+        machine == "pc-cga" && (mode == "sw-160x100" || mode == "sw-320x200")
+    }
+    fn export(&self, ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatError> {
+        let text = cga_text_mode(ctx.mode);
+        let mut files = Vec::new();
+        let mut manifest = Vec::new();
+        let mut records = Vec::new();
+        for &sref in &ctx.sprites {
+            let sprite = ctx.project.sprite(sref)?;
+            let frames = scoped_frames(ctx.project, &[sref]);
+            let per_row = if text {
+                sprite.size.width.div_ceil(2)
+            } else {
+                sprite.size.width.div_ceil(4)
+            };
+            let len = (per_row * sprite.size.height * 2) as usize;
+            let mut bytes = Vec::new();
+            for f in &frames {
+                bytes.extend(cga_frame(ctx, f.frame, f.sprite)?);
+            }
+            let ext = if text { "cgt" } else { "cgs" };
+            let name = format!("{}_{}.{ext}", ctx.base, sanitize(&sprite.name));
+            manifest.push(tr!(
+                "{name} : « {} » {}×{}, {per_row} {} par ligne, {len} octets par frame",
+                sprite.name,
+                sprite.size.width,
+                sprite.size.height,
+                if text {
+                    t("cellules")
+                } else {
+                    t("octets d'écran")
+                }
+            ));
+            records.push((name.clone(), offsets(frames.iter().map(|_| len))));
+            files.push(OutputFile { name, bytes });
+        }
+        if !text
+            && let Some(sprite) = ctx
+                .sprites
+                .first()
+                .and_then(|r| ctx.project.sprite(*r).ok())
+        {
+            let cc = ColorContext::for_sprite(ctx.mode, ctx.project, sprite);
+            let pal = cga::encode_mode4_palette(&cc.codes)?;
+            files.push(OutputFile {
+                name: format!("{}.pal", ctx.base),
+                bytes: pal.to_vec(),
+            });
+            manifest.push(tr!(
+                "Palette (premier sprite) : .pal = mode BIOS {} puis 3D9h = {:02X}h.",
+                pal[0],
+                pal[1]
+            ));
+        }
+        Ok(ExportOutput {
+            files,
+            manifest,
+            records,
+        })
+    }
+}
+
+/// PC CGA : routine x86 + programme `.COM` d'exemple.
+pub struct CgaAsm;
+
+impl Exporter for CgaAsm {
+    fn id(&self) -> &'static str {
+        "cga-asm"
+    }
+    fn name(&self) -> &'static str {
+        t("PC CGA : routine x86 d'affichage masqué (vasm, AT&T) + exemple .COM")
+    }
+    fn status(&self) -> ExportStatus {
+        ExportStatus::EmulatorVerified
+    }
+    fn description(&self) -> &'static str {
+        t(
+            "cga_draw.s (8086 mode réel, vasm vasmx86_std, syntaxe AT&T). 320×200 : cga_draw_masked, DS:SI = données \
+         cga-linear d'une frame, ES:DI = B800h:(2000h×(y AND 1)+80×(y>>1)+x/4), CX = largeur en octets, DX = \
+         hauteur ; détruit AX, CX, DX, SI, DI, BP ; positionnement à l'octet (4 pixels). 160×100 : \
+         cga_text_draw_masked, ES:DI = B800h:(160y+2×(x/2)+1), CX = largeur en cellules, DX = hauteur ; détruit \
+         AX, BX, CX, DX, SI, DI, BP ; positionnement à la cellule (2 pixels) ; chaque accès attend le début d'un \
+         retour de balayage (bit 0 de 3DAh, interruptions masquées pendant l'accès) contre la neige de la carte \
+         IBM. exemple.s : vasmx86_std -Fbin -o exemple.com exemple.s (DOS) : mode, palette ou 6845, fond, première \
+         frame, attente d'une touche, retour au mode texte. Vérifié dans DOSBox 0.74-3 (machine=cga, sans \
+         émulation de la neige).",
+        )
+    }
+    fn supports(&self, machine: &str, mode: &str) -> bool {
+        CgaLinear.supports(machine, mode)
+    }
+    fn export(&self, ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatError> {
+        let text = cga_text_mode(ctx.mode);
+        let f = scoped_frames(ctx.project, &ctx.sprites)
+            .into_iter()
+            .next()
+            .ok_or_else(|| FormatError::Unsupported(tr!("aucun sprite")))?;
+        let data = cga_frame(ctx, f.frame, f.sprite)?;
+        let size = f.frame.size();
+        let dn = format!("{}.{}", ctx.base, if text { "cgt" } else { "cgs" });
+        let pn = format!("{}.pal", ctx.base);
+        let (x, y) = if text { (64, 40) } else { (128, 80) };
+        let program = crate::asm::cga_example_com(&crate::asm::CgaExample {
+            text,
+            data: &dn,
+            palette: &pn,
+            width: size.width as u16,
+            height: size.height as u16,
+            fill: 0,
+            positions: &[(x, y)],
+            wait_key: true,
+        });
+        let routine = if text {
+            crate::asm::CGA_TEXT_DRAW_MASKED
+        } else {
+            crate::asm::CGA_DRAW_MASKED
+        };
+        let mut files = vec![
+            OutputFile {
+                name: "cga_draw.s".into(),
+                bytes: routine.as_bytes().to_vec(),
+            },
+            OutputFile {
+                name: dn,
+                bytes: data,
+            },
+        ];
+        if !text {
+            let cc = ColorContext::for_sprite(ctx.mode, ctx.project, f.sprite);
+            files.push(OutputFile {
+                name: pn,
+                bytes: cga::encode_mode4_palette(&cc.codes)?.to_vec(),
+            });
+        }
+        files.push(OutputFile {
+            name: "exemple.s".into(),
+            bytes: program.into_bytes(),
+        });
+        Ok(ExportOutput {
+            files,
+            manifest: vec![tr!(
+                "exemple.s : « {} », frame {}, en ({x}, {y}) sur fond de valeur 0 (noir en 160×100) ; une touche rend la main.",
                 f.sprite.name,
                 f.frame_index
             )],
@@ -13846,6 +14045,100 @@ mod tests {
         assert_eq!(&com[..4], &[0xFC, 0xB8, 0x13, 0x00]);
         assert!(com.len() < 0xFF00, "un .COM tient dans un segment");
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn cga_examples_assemble() {
+        let vasm = find_vasm("VASMX86", "vasmx86_std");
+        let Some(vasm) = vasm else {
+            eprintln!("vasmx86_std absent : assemblage non vérifié");
+            return;
+        };
+        for (mode, data) in [("sw-160x100", ".cgt"), ("sw-320x200", ".cgs")] {
+            let p = project("pc-cga", mode);
+            let files = run_export(&p, "cga-asm", &ExportScope::Project).unwrap();
+            assert!(files.iter().any(|f| f.name.ends_with(data)), "{mode}");
+            assert_eq!(
+                files.iter().any(|f| f.name.ends_with(".pal")),
+                mode == "sw-320x200"
+            );
+            let dir = std::env::temp_dir().join(format!("ex-cga-{mode}-{}", std::process::id()));
+            write_outputs(&dir, &files).unwrap();
+            let r = std::process::Command::new(&vasm)
+                .args(["-quiet", "-Fbin", "-o", "exemple.com", "exemple.s"])
+                .current_dir(&dir)
+                .output()
+                .unwrap();
+            assert!(
+                r.status.success(),
+                "{mode}: {}",
+                String::from_utf8_lossy(&r.stderr)
+            );
+            let com = std::fs::read(dir.join("exemple.com")).unwrap();
+            if mode == "sw-160x100" {
+                // CLD puis MOV AX, 0003h (texte 80×25).
+                assert_eq!(&com[..4], &[0xFC, 0xB8, 0x03, 0x00]);
+            } else {
+                // CLD puis MOV AL, [palette] (mode BIOS lu dans le .pal).
+                assert_eq!(&com[..2], &[0xFC, 0xA0]);
+            }
+            assert!(com.len() < 0xFF00, "un .COM tient dans un segment");
+            std::fs::remove_dir_all(&dir).unwrap();
+        }
+    }
+
+    #[test]
+    fn cga_linear_vectors_and_refusals() {
+        // 320×200 : palette 0 intense sur fond bleu, une ligne de 4 pixels.
+        let codes = [1, 10, 12, 14].map(HwColor).to_vec();
+        let mut p = Project::new(
+            "v",
+            "pc-cga",
+            "sw-320x200",
+            sprite_core::Palette::new("p", codes),
+            sprite_core::Size::new(4, 1),
+            0,
+        )
+        .unwrap();
+        let f = p
+            .frame_mut(sprite_core::SpriteRef::new(0, 0).anim(0).frame(0))
+            .unwrap();
+        for (x, v) in [(0, 3u32), (1, 2), (2, 1)] {
+            f.paint(
+                sprite_core::Point::new(x, 0),
+                sprite_core::Ink::Color(v),
+                Transparency::Mask,
+            );
+        }
+        f.paint(
+            sprite_core::Point::new(3, 0),
+            sprite_core::Ink::Erase,
+            Transparency::Mask,
+        );
+        let files = run_export(&p, "cga-linear", &ExportScope::Project).unwrap();
+        let get = |ext: &str| {
+            files
+                .iter()
+                .find(|f| f.name.ends_with(ext))
+                .unwrap()
+                .bytes
+                .clone()
+        };
+        // Masque 00 00 00 11, donnée 11 10 01 00.
+        assert_eq!(get(".cgs"), vec![0x03, 0xE4]);
+        // Mode 4, 3D9h = fond 1 + intensité (10h), palette 0.
+        assert_eq!(get(".pal"), vec![4, 0x11]);
+        // Palette non conforme (jaune non intense avec la palette 1) :
+        // export natif refusé.
+        p.palettes[0].entries = [0, 3, 5, 6].map(HwColor).to_vec();
+        assert!(matches!(
+            run_export(&p, "cga-linear", &ExportScope::Project),
+            Err(FormatError::NotCompliant { .. })
+        ));
+        assert!(run_export(&p, "png-atlas", &ExportScope::Project).is_ok());
+        // Les exporteurs CGA ne prennent pas les autres machines.
+        let vga = project("pc-vga", "sw-mode13h");
+        assert!(run_export(&vga, "cga-linear", &ExportScope::Project).is_err());
     }
 
     #[test]

@@ -61,7 +61,8 @@
 //! - Z80 (sjasmplus), Enterprise : [`EP_DRAW_MASKED`] et [`ep_example_com`]
 //!   (application EXOS de type 5, mode PIXEL de Nick) ;
 //! - 8086 (vasm `vasmx86_std`) : [`VGA_DRAW_MASKED`] et [`vga_example_com`]
-//!   (PC MCGA/VGA, mode 13h) ;
+//!   (PC MCGA/VGA, mode 13h) ; [`CGA_DRAW_MASKED`], [`CGA_TEXT_DRAW_MASKED`]
+//!   et [`cga_example_com`] (PC CGA, 320×200 et 160×100) ;
 //! - ARM2 (vasm `vasmarm_std -m2`) : [`ARC_DRAW_MASKED`] et [`arc_example`]
 //!   (Archimedes, RISC OS).
 //!
@@ -2382,6 +2383,268 @@ sprite: .incbin "{data}"
         routine = VGA_DRAW_MASKED,
         palette = e.palette,
         data = e.data,
+    )
+}
+
+/// Routine x86 16 bits d'affichage masqué CGA 320×200 (vasm
+/// `vasmx86_std`, syntaxe AT&T), format `cga-linear` (`.cgs`).
+///
+/// - **CPU** : 8086/8088 en mode réel (DOS) ; **assembleur** : vasm
+///   `vasmx86_std` ;
+/// - **entrée** : `DS:SI` = données d'une frame (masque, donnée par octet
+///   d'écran), `ES:DI` = octet du coin supérieur gauche (`ES = B800h`,
+///   `DI = 2000h × (y AND 1) + 80 × (y >> 1) + x / 4`), `CX` = largeur en
+///   octets (`⌈largeur / 4⌉`), `DX` = hauteur en lignes ;
+/// - **détruit** : `AX`, `CX`, `DX`, `SI`, `DI`, `BP` ; `CLD` supposé ;
+/// - **masque** : `écran = (écran AND masque) OR donnée` ;
+/// - **positionnement** : à l'octet près (x multiple de 4), à la ligne près ;
+///   aucun découpage aux bords de l'écran. Pas de neige en mode graphique :
+///   aucune synchronisation.
+pub const CGA_DRAW_MASKED: &str = r#"# ---------------------------------------------------------------------------
+# cga_draw_masked : sprite masqué CGA 320×200 (format cga-linear .cgs).
+#   CPU 8086 (mode réel), vasm vasmx86_std (syntaxe AT&T), DOS.
+#   Entrée : DS:SI = données d'une frame (masque, donnée par octet d'écran),
+#            ES:DI = octet écran (ES = B800h,
+#                    DI = 2000h × (y AND 1) + 80 × (y >> 1) + x / 4),
+#            CX = largeur en octets (4 pixels), DX = hauteur.
+#   Détruit : AX, CX, DX, SI, DI, BP. Direction : CLD supposé.
+#   Effet : écran = (écran AND masque) OR donnée, octet par octet.
+# ---------------------------------------------------------------------------
+cga_draw_masked:
+        movw %cx,%bp            # largeur
+cdm_row:
+        movw %bp,%cx
+        pushw %di
+cdm_byte:
+        lodsw                   # AL = masque, AH = donnée
+        andb %al,%es:(%di)
+        orb %ah,%es:(%di)
+        incw %di
+        loop cdm_byte
+        popw %di
+        xorw $0x2000,%di        # banque de la ligne suivante
+        testw $0x2000,%di
+        jnz cdm_next            # ligne paire -> impaire : même rangée
+        addw $80,%di            # ligne impaire -> paire : rangée suivante
+cdm_next:
+        decw %dx
+        jnz cdm_row
+        ret
+"#;
+
+/// Routine x86 16 bits d'affichage masqué CGA 160×100 (vasm
+/// `vasmx86_std`, syntaxe AT&T), format `cga-linear` (`.cgt`).
+///
+/// - **CPU** : 8086/8088 en mode réel (DOS) ; **assembleur** : vasm
+///   `vasmx86_std` ;
+/// - **entrée** : `DS:SI` = données d'une frame (masque, attribut par
+///   cellule), `ES:DI` = attribut de la cellule du coin supérieur gauche
+///   (`ES = B800h`, `DI = 160 × y + 2 × (x / 2) + 1`), `CX` = largeur en
+///   cellules (`⌈largeur / 2⌉`), `DX` = hauteur en rangées (1 à 100) ;
+/// - **détruit** : `AX`, `BX`, `CX`, `DX`, `SI`, `DI`, `BP` ; `CLD` supposé ;
+/// - **masque** : `attribut = (attribut AND masque) OR donnée` ; une
+///   cellule entièrement transparente n'est pas touchée, une cellule
+///   entièrement opaque est écrite sans être lue ;
+/// - **neige** : la carte IBM CGA d'origine affiche de la neige si le
+///   processeur accède à sa mémoire pendant l'affichage d'un texte 80
+///   colonnes ; chaque lecture et chaque écriture attend donc le **début**
+///   d'une période où le bit 0 du registre d'état `3DAh` vaut 1 (retour de
+///   balayage), interruptions masquées de cette détection jusqu'à la fin
+///   de l'accès (au plus une ligne d'attente par accès : environ 64 µs) ;
+/// - **positionnement** : à la cellule près (x pair), à la rangée près ;
+///   aucun découpage aux bords de l'écran.
+pub const CGA_TEXT_DRAW_MASKED: &str = r#"# ---------------------------------------------------------------------------
+# cga_text_draw_masked : sprite masqué CGA 160×100 (format cga-linear .cgt).
+#   CPU 8086 (mode réel), vasm vasmx86_std (syntaxe AT&T), DOS.
+#   Entrée : DS:SI = données d'une frame (masque, attribut par cellule),
+#            ES:DI = attribut de la première cellule (ES = B800h,
+#                    DI = 160 × y + 2 × (x / 2) + 1),
+#            CX = largeur en cellules (2 pixels), DX = hauteur (1 à 100).
+#   Détruit : AX, BX, CX, DX, SI, DI, BP. Direction : CLD supposé.
+#   Effet : attribut = (attribut AND masque) OR donnée, cellule par cellule.
+#   Neige : chaque accès mémoire attend le début d'un retour (bit 0 de 3DAh).
+# ---------------------------------------------------------------------------
+cga_text_draw_masked:
+        movw %cx,%bp            # largeur en cellules
+        movb %dl,%ah            # AH = rangées restantes
+        movw $0x3da,%dx         # registre d'état
+ctd_row:
+        movw %bp,%cx
+        pushw %di
+ctd_cell:
+        movw (%si),%bx          # BL = masque, BH = attribut
+        addw $2,%si
+        cmpb $0xff,%bl
+        je ctd_skip             # cellule transparente
+        testb %bl,%bl
+        jz ctd_write            # cellule opaque : écriture seule
+        call ctd_wait
+        andb %es:(%di),%bl      # BL = attribut à l'écran AND masque
+        sti
+        orb %bl,%bh
+ctd_write:
+        call ctd_wait
+        movb %bh,%es:(%di)
+        sti
+ctd_skip:
+        addw $2,%di             # cellule suivante
+        loop ctd_cell
+        popw %di
+        addw $160,%di           # rangée suivante
+        decb %ah
+        jnz ctd_row
+        ret
+# Attend le début d'un retour de balayage (bit 0 de 3DAh : 0 puis 1) ;
+# rend la main interruptions masquées (STI après l'accès).
+ctd_wait:
+        inb %dx,%al             # attendre l'affichage actif
+        testb $1,%al
+        jnz ctd_wait
+        cli
+ctd_w1: inb %dx,%al             # puis le début du retour
+        testb $1,%al
+        jz ctd_w1
+        ret
+"#;
+
+/// Paramètres du programme d'exemple CGA.
+pub struct CgaExample<'a> {
+    /// Mode : `true` pour le 160×100, `false` pour le 320×200.
+    pub text: bool,
+    /// Fichier de données (une frame `cga-linear`).
+    pub data: &'a str,
+    /// Fichier `.pal` du 320×200 (mode BIOS, valeur de `3D9h`) ; ignoré en
+    /// 160×100.
+    pub palette: &'a str,
+    /// Largeur en pixels.
+    pub width: u16,
+    /// Hauteur en lignes (rangées en 160×100).
+    pub height: u16,
+    /// Mot de fond répété sur l'écran : deux octets d'écran en 320×200,
+    /// attribut (octet haut) en 160×100 (l'octet bas est forcé à `DEh`).
+    pub fill: u16,
+    /// Positions (x, y) en pixels : x multiple de 4 (320×200) ou pair
+    /// (160×100).
+    pub positions: &'a [(u16, u16)],
+    /// Attendre une touche puis revenir au mode texte (sinon boucle).
+    pub wait_key: bool,
+}
+
+/// Programme d'exemple DOS `.COM` (vasm `vasmx86_std -Fbin`, origine
+/// `100h`).
+///
+/// - 320×200 : mode BIOS et registre `3D9h` lus dans le fichier `.pal`,
+///   fond, sprite aux positions ([`CGA_DRAW_MASKED`]) ;
+/// - 160×100 : mode BIOS 3, vidéo coupée (`3D8h = 01h`), 6845 reprogrammé
+///   (`CRTC_160X100` du profil), écran rempli de cellules `DEh` vidéo
+///   coupée (donc sans neige), vidéo rétablie sans clignotement
+///   (`3D8h = 09h`), bordure noire, sprite aux positions
+///   ([`CGA_TEXT_DRAW_MASKED`]) ;
+///
+/// puis attente d'une touche et retour au mode texte 80×25 (ou boucle).
+pub fn cga_example_com(e: &CgaExample<'_>) -> String {
+    let mut calls = String::new();
+    let routine = if e.text {
+        "cga_text_draw_masked"
+    } else {
+        "cga_draw_masked"
+    };
+    for &(x, y) in e.positions {
+        let (x, y) = (u32::from(x), u32::from(y));
+        let (di, width) = if e.text {
+            (160 * y + 2 * (x / 2) + 1, u32::from(e.width).div_ceil(2))
+        } else {
+            (
+                0x2000 * (y & 1) + 80 * (y >> 1) + x / 4,
+                u32::from(e.width).div_ceil(4),
+            )
+        };
+        calls.push_str(&format!(
+            "        movw $sprite,%si\n        movw ${di},%di\n        movw ${width},%cx\n        movw ${},%dx\n        call {routine}\n",
+            e.height
+        ));
+    }
+    let end = if e.wait_key {
+        "        movb $0,%ah             # attente d'une touche (BIOS)\n        int $0x16\n        movw $0x0003,%ax        # retour au mode texte\n        int $0x10\n        int $0x20\n"
+    } else {
+        "fin:    jmp fin\n"
+    };
+    let crtc: String = sprite_hardware::profiles::cga::CRTC_160X100
+        .iter()
+        .map(|(r, v)| format!("{r},{v:#04x}"))
+        .collect::<Vec<_>>()
+        .join(", ");
+    let setup = if e.text {
+        format!(
+            r#"        movw $0x0003,%ax        # texte 80×25 couleur
+        int $0x10
+        movw $0x3d8,%dx         # vidéo coupée pendant la reprogrammation
+        movb $0x01,%al
+        outb %al,%dx
+        movw $0x3d4,%dx         # 6845 : rangées de 2 lignes, 100 rangées
+        movw $crtc,%si
+        movw ${n},%cx
+crtc_l: lodsw                   # AL = registre, AH = valeur
+        outw %ax,%dx
+        loop crtc_l
+        movw $0xb800,%ax
+        movw %ax,%es
+        xorw %di,%di            # fond : cellules DEh, vidéo coupée
+        movw $8000,%cx
+        movw ${fill:#06x},%ax
+        rep
+        stosw
+        movw $0x3d8,%dx         # 80 colonnes, vidéo active, sans clignotement
+        movb ${mc:#04x},%al
+        outb %al,%dx
+        incw %dx                # 3D9h : bordure noire
+        xorb %al,%al
+        outb %al,%dx
+"#,
+            n = sprite_hardware::profiles::cga::CRTC_160X100.len(),
+            fill = (e.fill & 0xFF00) | u16::from(sprite_hardware::profiles::cga::CELL_CHAR),
+            mc = sprite_hardware::profiles::cga::MODE_CONTROL_160X100,
+        )
+    } else {
+        format!(
+            r#"        movb palette,%al        # mode BIOS 4 ou 5 (fichier .pal)
+        xorb %ah,%ah
+        int $0x10
+        movw $0x3d9,%dx         # fond, intensité, palette (fichier .pal)
+        movb palette+1,%al
+        outb %al,%dx
+        movw $0xb800,%ax
+        movw %ax,%es
+        xorw %di,%di            # fond (16 Ko, deux banques)
+        movw $8192,%cx
+        movw ${fill:#06x},%ax
+        rep
+        stosw
+"#,
+            fill = e.fill
+        )
+    };
+    let tail = if e.text {
+        format!("crtc:   .byte {crtc}\nsprite: .incbin \"{}\"\n", e.data)
+    } else {
+        format!(
+            "palette:\n        .incbin \"{}\"\nsprite: .incbin \"{}\"\n",
+            e.palette, e.data
+        )
+    };
+    format!(
+        r#"# Programme DOS d'exemple généré par l'éditeur de sprites rétro.
+# Assemblage : vasmx86_std -Fbin -o exemple.com <ce fichier>.s
+        .code16
+        .org 0x100
+start:  cld
+{setup}{calls}{end}
+{routine_src}{tail}"#,
+        routine_src = if e.text {
+            CGA_TEXT_DRAW_MASKED
+        } else {
+            CGA_DRAW_MASKED
+        },
     )
 }
 

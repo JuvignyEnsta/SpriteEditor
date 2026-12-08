@@ -89,6 +89,9 @@ PC moderne [pc-modern] — export natif testé
     indexed8         Indexé 256 couleurs (palette 24 bits) + masque          export natif testé
 PC MCGA / VGA [pc-vga] — export natif testé
     sw-mode13h       Logiciel, mode 13h (320×200, 256 couleurs parmi 262 144) export natif testé
+PC CGA [pc-cga] — export natif testé
+    sw-160x100       Logiciel, 160×100 en 16 couleurs (texte 80×25 modifié)  export natif testé
+    sw-320x200       Logiciel, 320×200 en 4 couleurs (modes 4 et 5)          export natif testé
 ZX Spectrum [zx-spectrum] — export natif testé
     sw-attr8x8       Logiciel, écran 256×192, attributs 8×8                  export natif testé
 Commodore 64 [c64] — export natif testé
@@ -271,6 +274,8 @@ oric-basic     Oric Atmos (Oric-1 non vérifié) : programme BASIC (routine en D
 oric-basic-ext Oric Atmos : programme BASIC avec l'instruction ! (! sprite,x,y,frame) + cassette .tap validé par émulateur
 vga-linear     PC VGA mode 13h : sprite masqué (masque + couleur par pixel), palette DAC validé par émulateur
 vga-asm        PC VGA : routine x86 d'affichage masqué (vasm, AT&T) + exemple .COM validé par émulateur
+cga-linear     PC CGA : sprite masqué (masque + donnée par octet d'écran), réglage de palette validé par émulateur
+cga-asm        PC CGA : routine x86 d'affichage masqué (vasm, AT&T) + exemple .COM validé par émulateur
 msx1-patterns  TMS9918 (MSX1, TI-99/4A) : motifs de sprites (table des générateurs) validé par émulateur
 msx1-rom       MSX1 : cartouche d'exemple (.rom, sjasmplus) affichant les sprites validé par émulateur
 msx2-sprites   MSX2 : sprites mode 2 (motifs, couleurs par ligne, palette V9938) validé par émulateur
@@ -1000,6 +1005,21 @@ export/boule.pal (768 octets)
 export/exemple.s (1969 octets)
 export/boule.manifest.txt (1020 octets)
 \end{lstlisting}
+Pour le PC CGA en 320×200, le projet neuf (sprite 16×16, palette par défaut :
+fond noir et palette~1 intense) donne, sortie réelle :
+\begin{lstlisting}
+$ sprite-cli new --machine pc-cga --mode sw-320x200 --name cga cga.rsprite
+projet créé : cga.rsprite
+$ sprite-cli export cga.rsprite --format cga-asm --out export
+export/cga_draw.s (1274 octets)
+export/cga.cgs (128 octets)
+export/cga.pal (2 octets)
+export/exemple.s (2214 octets)
+export/cga.manifest.txt (1508 octets)
+\end{lstlisting}
+\fichier{cga.pal} contient \texttt{04 30} (mode~4, palette~1 intense, fond
+noir) ; \lstinline{vasmx86_std -Fbin -o exemple.com exemple.s} produit un
+\fichier{exemple.com} de 219~octets (section~\ref{sec:sauv-cga}).
 Avec \id{amiga-planar}, chaque frame produit en plus une image IFF ILBM
 (projet vide d'un sprite 16×16 en \id{amiga-ocs/sw-lores32}, nommé
 \enquote{Demo aocs}) :

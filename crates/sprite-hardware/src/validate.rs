@@ -480,6 +480,46 @@ pub fn validate_palette(mode: &ModeProfile, palette: &Palette, index: usize) -> 
                 ));
             }
         }
+        PaletteRule::BackgroundAndSet(sets) => {
+            if rule.color_set(&palette.entries).is_none() {
+                let list = sets
+                    .iter()
+                    .map(|s| {
+                        format!(
+                            "{} : {}",
+                            t(s.name),
+                            s.codes
+                                .iter()
+                                .map(|&c| physical.describe(HwColor(c)))
+                                .collect::<Vec<_>>()
+                                .join(", ")
+                        )
+                    })
+                    .collect::<Vec<_>>()
+                    .join(" ; ");
+                let message = if palette.len() != sets.first().map_or(0, |s| s.codes.len()) + 1 {
+                    tr!(
+                        "{} entrées : ce mode attend exactement {} entrées, le fond (entrée 0) puis l'un des jeux de couleurs fixes ({list})",
+                        palette.len(),
+                        sets.first().map_or(0, |s| s.codes.len()) + 1
+                    )
+                } else {
+                    tr!(
+                        "les entrées 1 et suivantes ne forment aucun des jeux de couleurs fixes du matériel, dans l'ordre des valeurs de pixel ({list})"
+                    )
+                };
+                out.push(diag(
+                    Severity::Error,
+                    "palette.color-set",
+                    message,
+                    Some(t("choisir un jeu dans la liste « Palette du mode » du panneau des couleurs (le fond reste libre), ou rétablir la palette par défaut")),
+                    Location {
+                        palette_entry: Some(1),
+                        ..loc
+                    },
+                ));
+            }
+        }
         PaletteRule::Free => {}
     }
     if let Transparency::Index(t) = mode.transparency
@@ -1360,6 +1400,72 @@ mod tests {
     use super::*;
     use crate::model::default_palette;
     use sprite_core::{Ink, Project, Size};
+
+    fn cga_project(codes: &[u32]) -> Project {
+        Project::new(
+            "t",
+            "pc-cga",
+            "sw-320x200",
+            Palette::new("p", codes.iter().map(|&c| HwColor(c)).collect()),
+            Size::new(8, 2),
+            0,
+        )
+        .unwrap()
+    }
+
+    #[test]
+    fn cga_320x200_palette_rule() {
+        // Positif : chaque jeu, avec n'importe quel fond.
+        for set in crate::profiles::cga::PALETTES {
+            for bg in [0, 6, 15] {
+                let mut codes = vec![bg];
+                codes.extend(set.codes);
+                let r = validate_project(&cga_project(&codes));
+                assert!(!r.has_errors(), "{} fond {bg}", set.name);
+            }
+        }
+        // Négatif : couleur hors du jeu, ordre faux, entrée en trop ou
+        // manquante.
+        for codes in [
+            &[0, 2, 4, 14][..],
+            &[0, 4, 2, 6],
+            &[0, 3, 5, 7, 1],
+            &[0, 11, 13],
+        ] {
+            let r = validate_project(&cga_project(codes));
+            assert!(
+                r.diagnostics.iter().any(|d| d.code == "palette.color-set"),
+                "{codes:?}"
+            );
+        }
+        // Négatif : valeur de pixel au-delà de 3 (couleur hors palette).
+        let mut p = cga_project(&[0, 11, 13, 15]);
+        p.frame_mut(sprite_core::SpriteRef::new(0, 0).anim(0).frame(0))
+            .unwrap()
+            .paint(
+                sprite_core::Point::new(1, 1),
+                Ink::Color(4),
+                Transparency::Mask,
+            );
+        assert!(validate_project(&p).has_errors());
+    }
+
+    #[test]
+    fn cga_160x100_palette_is_fixed() {
+        let (_, mode) = find_mode("pc-cga", "sw-160x100").unwrap();
+        let pal = default_palette(mode);
+        let p = Project::new("t", "pc-cga", "sw-160x100", pal.clone(), Size::new(5, 3), 0).unwrap();
+        assert!(!validate_project(&p).has_errors());
+        let mut changed = pal;
+        changed.entries.swap(1, 2);
+        let p = Project::new("t", "pc-cga", "sw-160x100", changed, Size::new(5, 3), 0).unwrap();
+        assert!(
+            validate_project(&p)
+                .diagnostics
+                .iter()
+                .any(|d| d.code == "palette.fixed")
+        );
+    }
 
     fn spectrum_project(size: Size) -> Project {
         let (_, mode) = find_mode("zx-spectrum", "sw-attr8x8").unwrap();

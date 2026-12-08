@@ -32,6 +32,9 @@
 //!   qu'une copie, une retouche ou un dégradé casseraient : elles restent
 //!   modifiables une par une dans le dialogue « Couleur de palette », où le
 //!   validateur signale un bloc invalide ;
+//! - [`PaletteRule::BackgroundAndSet`] (CGA 320×200) : l'entrée 0 (fond)
+//!   seulement ; les entrées suivantes forment l'un des jeux imposés, qui se
+//!   choisit d'un bloc par [`PaletteScope::choose_set`] ;
 //! - [`PaletteRule::Roles`] : entrées partagées et registres propres au
 //!   sprite (modifiés dans `Sprite::own_colors` du sprite courant), jamais
 //!   l'entrée transparente ;
@@ -94,6 +97,9 @@ pub enum EntryAccess {
         /// Entrée dont elle dérive (`index − 32`).
         source: usize,
     },
+    /// Entrée 1 et suivantes d'une règle [`PaletteRule::BackgroundAndSet`] :
+    /// elles changent ensemble par [`PaletteScope::choose_set`].
+    SetMember,
     /// Palette imposée par le matériel.
     Fixed,
     /// Entrée absente de la palette.
@@ -139,6 +145,10 @@ pub enum PaletteToolError {
         /// Entrée dont elle dérive.
         source: usize,
     },
+    /// Entrée d'un jeu de couleurs imposé (CGA 320×200).
+    SetMember(usize),
+    /// Jeu de couleurs inexistant.
+    UnknownSet(usize),
     /// Registre propre au sprite sans sprite courant.
     NoSprite(usize),
     /// Aucune entrée modifiable strictement entre les deux extrémités d'un
@@ -170,6 +180,10 @@ impl fmt::Display for PaletteToolError {
             PaletteToolError::HalfBrite { index, source } => tr!(
                 "l'entrée {index} est la demi-teinte de l'entrée {source}, calculée par Denise : modifier l'entrée {source}"
             ),
+            PaletteToolError::SetMember(i) => tr!(
+                "l'entrée {i} appartient au jeu de couleurs fixes du matériel : choisir un autre jeu dans la liste « Palette du mode »"
+            ),
+            PaletteToolError::UnknownSet(i) => tr!("le jeu de couleurs {i} n'existe pas"),
             PaletteToolError::NoSprite(i) => {
                 tr!("l'entrée {i} est un registre propre au sprite : aucun sprite courant")
             }
@@ -295,6 +309,7 @@ impl PaletteScope {
                 EntryAccess::HalfBriteDerived { source: index - 32 }
             }
             Some(PaletteRule::NickFixBias) if index >= 8 => EntryAccess::FixBiasBlock,
+            Some(PaletteRule::BackgroundAndSet(_)) if index >= 1 => EntryAccess::SetMember,
             Some(_) if transparent => EntryAccess::Transparent,
             Some(_) => EntryAccess::Shared,
         }
@@ -309,6 +324,7 @@ impl PaletteScope {
             EntryAccess::HalfBriteDerived { source } => {
                 Some(PaletteToolError::HalfBrite { index, source })
             }
+            EntryAccess::SetMember => Some(PaletteToolError::SetMember(index)),
             EntryAccess::Fixed => Some(PaletteToolError::Fixed),
             EntryAccess::Missing => Some(PaletteToolError::Missing(index)),
         }
@@ -450,6 +466,7 @@ impl PaletteScope {
             match self.access(index) {
                 EntryAccess::Fixed => return Err(PaletteToolError::Fixed),
                 EntryAccess::Missing => return Err(PaletteToolError::Missing(index)),
+                EntryAccess::SetMember => return Err(PaletteToolError::SetMember(index)),
                 EntryAccess::HalfBriteDerived { source } => {
                     return Err(PaletteToolError::HalfBrite { index, source });
                 }
@@ -532,6 +549,71 @@ impl PaletteScope {
                 edits,
             }),
         })
+    }
+}
+
+impl PaletteScope {
+    /// Jeux de couleurs imposés du mode (règle
+    /// [`PaletteRule::BackgroundAndSet`]), vide pour les autres règles.
+    pub fn color_sets(&self) -> &'static [crate::model::ColorSet] {
+        match self.rule {
+            Some(PaletteRule::BackgroundAndSet(sets)) => sets,
+            _ => &[],
+        }
+    }
+
+    /// Rang du jeu imposé que forment les entrées 1 et suivantes, s'il y en
+    /// a un.
+    pub fn current_set(&self) -> Option<usize> {
+        self.rule
+            .and_then(|r| r.color_set(&self.codes))
+            .map(|(i, _)| i)
+    }
+
+    /// Édition **unique** qui remplace les entrées 1 et suivantes par le jeu
+    /// `set` (le fond, entrée 0, est conservé ; une palette vide reçoit un
+    /// fond noir) : choix de la palette, et de l'intensité, du mode
+    /// 320×200 de la CGA. `Ok(None)` si le jeu est déjà en place.
+    ///
+    /// # Erreurs
+    /// Règle autre que [`PaletteRule::BackgroundAndSet`] ou jeu inexistant
+    /// ([`PaletteToolError::UnknownSet`]).
+    ///
+    /// ```
+    /// use sprite_core::{HwColor, Palette, Project, Size};
+    /// use sprite_hardware::find_mode;
+    /// use sprite_hardware::palette_tools::PaletteScope;
+    /// let (_, mode) = find_mode("pc-cga", "sw-320x200").unwrap();
+    /// let pal = Palette::new("p", [1, 11, 13, 15].map(HwColor).to_vec());
+    /// let mut p = Project::new("t", "pc-cga", "sw-320x200", pal, Size::new(8, 8), 0).unwrap();
+    /// let scope = PaletteScope::new(mode, &p, 0, None).unwrap();
+    /// let edit = scope.choose_set(&p, 0).unwrap().unwrap();
+    /// edit.apply(&mut p, true).unwrap();
+    /// assert_eq!(p.palettes[0].entries, [1, 2, 4, 6].map(HwColor).to_vec());
+    /// ```
+    pub fn choose_set(
+        &self,
+        project: &Project,
+        set: usize,
+    ) -> Result<Option<Edit>, PaletteToolError> {
+        let chosen = self
+            .color_sets()
+            .get(set)
+            .ok_or(PaletteToolError::UnknownSet(set))?;
+        let before = project
+            .palettes
+            .get(self.palette)
+            .ok_or(PaletteToolError::Missing(self.palette))?;
+        let background = before.entries.first().copied().unwrap_or(HwColor(0));
+        let mut after = before.clone();
+        after.entries = std::iter::once(background)
+            .chain(chosen.codes.iter().map(|&c| HwColor(c)))
+            .collect();
+        Ok((after != *before).then(|| Edit::Palette {
+            palette: self.palette,
+            before: before.clone(),
+            after,
+        }))
     }
 }
 
@@ -724,6 +806,33 @@ mod tests {
 
     fn scope(m: &'static ModeProfile, p: &Project) -> PaletteScope {
         PaletteScope::new(m, p, 0, Some(SpriteRef::new(0, 0))).unwrap()
+    }
+
+    #[test]
+    fn cga_set_is_chosen_as_a_whole() {
+        let (m, mut p) = project("pc-cga", "sw-320x200");
+        let s = scope(m, &p);
+        assert_eq!(s.color_sets().len(), 6);
+        assert_eq!(s.current_set(), Some(3));
+        // Fond : entrée libre ; entrées 1 à 3 : refusées aux outils et à
+        // l'édition une par une.
+        assert_eq!(s.access(0), EntryAccess::Shared);
+        assert_eq!(s.access(2), EntryAccess::SetMember);
+        assert_eq!(s.copy(0, 2), Err(PaletteToolError::SetMember(2)));
+        assert_eq!(
+            s.edit(&p, &[(1, HwColor(9))], "x"),
+            Err(PaletteToolError::SetMember(1))
+        );
+        assert!(s.edit(&p, &[(0, HwColor(9))], "x").unwrap().is_some());
+        assert_eq!(s.choose_set(&p, 6), Err(PaletteToolError::UnknownSet(6)));
+        assert_eq!(s.choose_set(&p, 3).unwrap(), None);
+        let mut h = History::new(32);
+        let edit = s.choose_set(&p, 4).unwrap().unwrap();
+        h.execute(&mut p, edit).unwrap();
+        assert_eq!(p.palettes[0].entries, [0, 3, 4, 7].map(HwColor).to_vec());
+        assert!(!crate::validate::validate_project(&p).has_errors());
+        h.undo(&mut p).unwrap();
+        assert_eq!(p.palettes[0].entries, [0, 11, 13, 15].map(HwColor).to_vec());
     }
 
     #[test]

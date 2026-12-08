@@ -1269,6 +1269,21 @@ fn build_palette(
                 pal.name = name.to_owned();
                 pal
             }
+            PaletteRule::BackgroundAndSet(sets) => {
+                // CGA 320×200 : fond et jeu fixe les plus proches du dessin.
+                let uniq = unique_colors(samples.iter().copied());
+                if uniq.len() > max_entries {
+                    losses.push(tr!(
+                        "palette « {name} » : {} couleurs réduites à {max_entries} (fond + jeu imposé)",
+                        uniq.len()
+                    ));
+                }
+                let codes = crate::quantize::background_and_set_palette(physical, sets, &uniq);
+                if codes.is_empty() {
+                    return default_palette(mode);
+                }
+                Palette::new(name, codes)
+            }
             PaletteRule::HalfBrite => {
                 // 32 registres libres, puis leurs demi-teintes (calculées
                 // par Denise). La conversion ne cherche pas à obtenir des
@@ -1589,6 +1604,42 @@ mod tests {
         f.pixels.set(Point::new(5, 3), Rgba8::TRANSPARENT.to_u32());
         *p.frame_mut(fr()).unwrap() = f;
         p
+    }
+
+    #[test]
+    fn conversion_to_cga_modes_is_compliant() {
+        for mode in ["sw-160x100", "sw-320x200"] {
+            let c = convert_project(
+                &gradient_project(),
+                "pc-cga",
+                mode,
+                ConversionOptions::default(),
+            )
+            .unwrap();
+            assert!(
+                !c.report.has_errors(),
+                "{mode} : {:?}",
+                c.report.diagnostics
+            );
+            let f = c.project.frame(fr()).unwrap();
+            assert!(!f.is_opaque(Point::new(5, 3), Transparency::Mask), "{mode}");
+        }
+        // Retour vers le VGA : la palette CGA devient une palette libre.
+        let c = convert_project(
+            &gradient_project(),
+            "pc-cga",
+            "sw-320x200",
+            ConversionOptions::default(),
+        )
+        .unwrap();
+        let back = convert_project(
+            &c.project,
+            "pc-vga",
+            "sw-mode13h",
+            ConversionOptions::default(),
+        )
+        .unwrap();
+        assert!(!back.report.has_errors());
     }
 
     #[test]

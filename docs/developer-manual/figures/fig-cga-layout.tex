@@ -1,0 +1,58 @@
+% PC CGA : mémoire écran des deux modes et format cga-linear.
+% Sources : crates/sprite-formats/src/native/cga.rs (encodeurs, adresses,
+% vecteurs mode4_reference_vectors : 30 4C 3F 80 ; text_reference_vectors :
+% 00 C6 F0 0F 0F 90) et crates/sprite-hardware/src/profiles/cga.rs
+% (CRTC_160X100, CELL_CHAR = DEh).
+\begin{tikzpicture}[
+    bit/.style={draw, minimum width=0.8cm, minimum height=0.5cm, font=\scriptsize\ttfamily, inner sep=0pt},
+    hdr/.style={font=\tiny\ttfamily},
+    ttl/.style={font=\footnotesize\bfseries, anchor=east},
+    txt/.style={font=\scriptsize, anchor=west, align=left},
+    byte/.style={draw, minimum width=0.9cm, minimum height=0.5cm, font=\scriptsize\ttfamily, inner sep=0pt}]
+  % --- 160×100 : caractère + attribut ----------------------------------------
+  \foreach \b [count=\i from 0] in {7,6,5,4,3,2,1,0}
+    \node[hdr] at (\i*0.8, 0.45) {b\b};
+  \node[ttl] at (-0.5,0) {160×100 : attribut};
+  \foreach \t [count=\i from 0] in {I,R,V,B}
+    \node[bit, fill=blue!12] at (\i*0.8,0) {\t};
+  \foreach \t [count=\i from 4] in {I,R,V,B}
+    \node[bit, fill=orange!15] at (\i*0.8,0) {\t};
+  \node[txt] at (6.6,0) {quartet haut = pixel \textbf{gauche} (fond, $x = 2c$),
+    quartet bas = pixel \textbf{droit} (encre, $x = 2c + 1$) ;\\
+    caractère \texttt{DEh} en \texttt{B800:}$160\,y + 2c$, attribut en
+    \texttt{B800:}$160\,y + 2c + 1$ ; clignotement coupé (\texttt{3D8h} = \texttt{09h})};
+  % Glyphe DEh, 2 lignes affichées (R9 = 1)
+  \foreach \r in {0,1} {
+    \foreach \x in {0,...,3}
+      \draw[gray, fill=blue!25] (\x*0.2-0.1, -0.9-\r*0.2) rectangle +(0.2,0.2);
+    \foreach \x in {4,...,7}
+      \draw[gray, fill=orange!45] (\x*0.2-0.1, -0.9-\r*0.2) rectangle +(0.2,0.2);
+  }
+  \node[txt] at (1.6,-0.9) {cellule de 8 points × 2 lignes (glyphe \texttt{DEh}, moitié droite pleine) = 2 pixels de 160×100 ;\\
+    6845 : R4 = \texttt{7Fh}, R6 = \texttt{64h}, R7 = \texttt{70h}, R9 = \texttt{01h}, R10 = \texttt{20h}};
+  % Vecteur 160×100
+  \node[ttl] at (-0.5,-2.0) {\texttt{.cgt}};
+  \foreach \v/\c [count=\i from 0] in {00/blue!8,C6/white,F0/blue!8,0F/white,0F/blue!8,90/white}
+    \node[byte, fill=\c] at (\i*0.95+0.45,-2.0) {\v};
+  \node[txt] at (6.6,-2.0) {pixels 12, 6 | transparent, 15 | 9, (bourrage transparent) ;\\
+    paire (masque, attribut) par cellule ; quartet de masque \texttt{F} = transparent};
+  % --- 320×200 : octet d'écran -----------------------------------------------
+  \node[ttl] at (-0.5,-3.2) {320×200 : octet};
+  \foreach \t/\c [count=\i from 0] in {p0/red!15,p0/red!15,p1/green!15,p1/green!15,p2/cyan!15,p2/cyan!15,p3/yellow!25,p3/yellow!25}
+    \node[bit, fill=\c] at (\i*0.8,-3.2) {\t};
+  \node[txt] at (6.6,-3.2) {4 pixels de 2 bits, pixel de \textbf{gauche} dans les bits 7--6 ;\\
+    valeur 0 = fond (\texttt{3D9h} bits 0--3), 1--3 = jeu de couleurs fixe};
+  % Vecteur 320×200
+  \node[ttl] at (-0.5,-4.2) {\texttt{.cgs}};
+  \foreach \v/\c [count=\i from 0] in {30/blue!8,4C/white,3F/blue!8,80/white}
+    \node[byte, fill=\c] at (\i*0.95+0.45,-4.2) {\v};
+  \node[txt] at (6.6,-4.2) {pixels 1, transparent, 3, 0 | 2 (+ 3 de bourrage) ;\\
+    paire (masque, donnée) par octet d'écran ; bits de masque \texttt{11} = transparent};
+  % Entrelacement
+  \node[draw, fill=gray!10, minimum width=3.2cm, minimum height=0.5cm, font=\scriptsize] (pair) at (1.6,-5.4) {lignes 0, 2, 4\ldots{} 198};
+  \node[draw, fill=gray!25, minimum width=3.2cm, minimum height=0.5cm, font=\scriptsize] (impair) at (1.6,-6.0) {lignes 1, 3, 5\ldots{} 199};
+  \node[font=\tiny\ttfamily, anchor=east] at (pair.west) {B800:0000};
+  \node[font=\tiny\ttfamily, anchor=east] at (impair.west) {B800:2000};
+  \node[txt] at (3.5,-5.7) {ligne $y$ en \texttt{2000h} × ($y$ AND 1) + 80 × ($y \gg 1$), 80 octets par ligne ;\\
+    routine : \texttt{XOR DI, 2000h}, puis + 80 si l'on revient dans la banque paire};
+\end{tikzpicture}

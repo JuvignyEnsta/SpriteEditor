@@ -10,7 +10,7 @@ TI-99/4A, MSX2, MSX2+ et turbo~R, Amiga OCS/ECS et AGA, SAM Coupé, Oric,
 Thomson MO5, TO7, TO8 et TO9, Atari ST, STE et Falcon~030, Acorn
 Archimedes, Enterprise 64/128, DAI Personal Computer, PC MCGA/VGA et,
 ajoutés à la demande de l'utilisateur hors cahier d'inception, Sinclair QL,
-Apple //e, Apple IIGS et Picocomputer 6502)
+Apple //e, Apple IIGS, Picocomputer 6502 et PC CGA)
 ou modernes (PC), en respectant
 les \emph{vraies} limites graphiques de chaque cible. Les principes directeurs,
 fixés par \fichier{CLAUDE.md} (section~1), conditionnent toute l'architecture :
@@ -115,14 +115,14 @@ leur succès n'est donc probant que si l'outil est installé.
     idem + Kickstart 3.x (40.063, A1200) & FS-UAE 3.0.3 & \crate{sprite-verify aga}, \code{amiga-sw} (mode AGA) \\
     \code{ilbmtoppm} & Netpbm 11.5.2 \cite{amiga-netpbm} & \crate{sprite-verify amiga-sw} : décodeur indépendant des fichiers IFF ILBM exportés \\
     \code{vasmm68k\_mot} & vasm 1.9a, module 68k 2.5a \cite{vasm} & \code{export::tests::atari\_example\_assembles} (ST, STE, Falcon), \code{export::tests::amiga\_example\_assembles}, \code{export::tests::ql\_roundtrip\_and\_example\_assembles} (option \code{-m68008}), \code{basic::ql::tests::code\_matches\_vasm} (bloc \code{qlb} du SuperBASIC ; \code{VASM}, \code{PATH}, puis \fichier{\textasciitilde/Logiciels/vbcc/bin/}) ; blocs d'amorçage de \crate{sprite-verify amiga}, \code{aga} et \code{amiga-sw}, \crate{sprite-verify atari}, \crate{sprite-verify ql} \\
-    \code{vasmx86\_std} & vasm 1.9a, module x86 0.7a & \code{export::tests::vga\_example\_assembles} ; \crate{sprite-verify vga} \\
+    \code{vasmx86\_std} & vasm 1.9a, module x86 0.7a & \code{export::tests::vga\_example\_assembles}, \code{cga\_examples\_assemble} ; \crate{sprite-verify vga}, \code{cga} \\
     \code{vasmarm\_std} & vasm 1.9a, module ARM 0.5 & \code{export::tests::archimedes\_examples\_assemble} (modes 9, 12, 13) ; \crate{sprite-verify archimedes} \\
     \code{vasm6809\_oldstyle} & vasm 1.9a & \code{export::tests::thomson\_examples\_assemble} ; \crate{sprite-verify thomson} \\
     \code{vasm6502\_oldstyle} & vasm 1.9a (module 6502 0.10) & \code{export::tests::oric\_example\_assembles}, \code{export::tests::a2\_roundtrip\_and\_example\_assembles}, \code{a2\_lores\_roundtrip\_and\_example\_assembles}, \code{a2\_dhgr\_roundtrip\_and\_example\_assembles} (Apple //e), \code{basic::c64::tests::routine\_matches\_vasm} (routine \code{c64b}, chemin fixe \fichier{\textasciitilde/Logiciels/vbcc/bin/vasm6502\_oldstyle}), \code{basic::apple2::tests::code\_matches\_vasm} (préambule \code{a2b} et routines, variable \code{VASM6502}, \code{PATH} ou même chemin) ; \crate{sprite-verify oric}, \crate{sprite-verify apple2} \\
     \code{ca65}, \code{ld65} (cc65) & V2.18, paquet Ubuntu \code{cc65} 2.19-1 \cite{cc65} & \code{export::tests::gs\_roundtrip\_and\_example\_assembles}, \code{gs\_scb\_roundtrip\_and\_example\_assembles}, \code{gs\_fill\_export\_and\_example\_assembles} ; \crate{sprite-verify apple2gs} (65816 de l'Apple IIGS, que vasm ne connaît pas ; installé à la demande de l'utilisateur pour ce besoin, ADR-042) ; \code{native::rp6502::tests::example\_code\_matches\_ca65} (programme 65C02 du Picocomputer 6502, \code{-{}-cpu 65C02} : \code{RB\_CODE} comparé octet par octet ; l'export n'appelle pas ca65) \\
     \code{hatari} + \code{hconsole} + TOS & Hatari 2.4.1 \cite{hatari}, TOS 1.02, 2.06 et 4.04 (Falcon) & \crate{sprite-verify atari} (ST, STE, Falcon) \\
     idem + STOS Basic~2.6 et~2.5, \code{unzip} & archives de l'utilisateur (\code{STOS\_DIR}, sinon \fichier{\textasciitilde/Emulations/Atari}, lues seulement) & \crate{sprite-verify stos} (programme lancé comme \fichier{AUTOEXEC.BAS} d'une disquette temporaire, ou chargé depuis la disquette \fichier{.ST} exportée), \code{stos-tokens} (sans émulateur) \\
-    \code{dosbox} & DOSBox 0.74-3 \cite{vga-dosbox} & \crate{sprite-verify vga} (machine \code{svga\_s3}, configuration et \code{HOME} jetables) \\
+    \code{dosbox} & DOSBox 0.74-3 \cite{vga-dosbox} & \crate{sprite-verify vga} (machine \code{svga\_s3}, configuration et \code{HOME} jetables), \code{cga} (machine \code{cga}, 8~décembre 2026) \\
     \code{mame} + ROM de l'\code{aa310} & MAME 0.264 \cite{archimedes-mame}, RISC~OS 3.10 & \crate{sprite-verify archimedes} (script Lua, \code{-noreadconfig}, ROM fournies par l'utilisateur) \\
     \code{mame} + \fichier{ep128.zip}, \code{timeout} & MAME 0.264 \cite{ep-mame-nick} (pilote \code{ep128}), coreutils & \crate{sprite-verify enterprise} (script Lua, \code{-video none} : sans fenêtre ni Xephyr ; ROM fournie par l'utilisateur, variable \code{EP\_ROMPATH}) \\
     idem + cartouche IS-BASIC~2.1 (archive TOSEC), \code{unzip}, \code{zip} & MAME 0.264 (liste \code{ep64\_cart}, \code{-hashpath}), UnZip 6.00 et Zip 3.0 (Info-ZIP) & \crate{sprite-verify ep-basic} (programme tapé par le clavier naturel \cite{mame-lua-input} ; archive fournie par l'utilisateur, variable \code{EP\_CARTPATH}, CRC contrôlé, rangée dans le cache sous \fichier{ep64\_cart/basic.zip}) \\

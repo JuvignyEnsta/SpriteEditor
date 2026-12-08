@@ -1,0 +1,59 @@
+% PC CGA : les 16 couleurs RGBI, les six jeux du 320×200 et la cellule du
+% 160×100 (chapitre 12, section sec:cga ; crates/sprite-hardware/src/profiles/
+% cga.rs, référence [pc-cga] de docs/hardware/verification.md).
+%
+% Couleurs : valeurs du profil (PALETTE), confirmées dans DOSBox 0.74-3
+% (machine=cga) par sprite-verify cga ; marron (6) = AA5500 comme DOSBox (le
+% moniteur 5153 réel s'en écarte un peu, voir verification.md).
+\begin{tikzpicture}[font=\footnotesize\sffamily,x=1cm,y=1cm]
+  \definecolor{c0}{HTML}{000000}\definecolor{c1}{HTML}{0000AA}
+  \definecolor{c2}{HTML}{00AA00}\definecolor{c3}{HTML}{00AAAA}
+  \definecolor{c4}{HTML}{AA0000}\definecolor{c5}{HTML}{AA00AA}
+  \definecolor{c6}{HTML}{AA5500}\definecolor{c7}{HTML}{AAAAAA}
+  \definecolor{c8}{HTML}{555555}\definecolor{c9}{HTML}{5555FF}
+  \definecolor{c10}{HTML}{55FF55}\definecolor{c11}{HTML}{55FFFF}
+  \definecolor{c12}{HTML}{FF5555}\definecolor{c13}{HTML}{FF55FF}
+  \definecolor{c14}{HTML}{FFFF55}\definecolor{c15}{HTML}{FFFFFF}
+  % --- (a) Les 16 couleurs ----------------------------------------------------
+  \node[anchor=west,font=\small\bfseries\sffamily] at (-0.1,8.1) {(a) 16 couleurs RGBI (code = I R V B)};
+  \foreach \i in {0,...,15} {
+    \fill[c\i] (0.85*\i,7) rectangle +(0.7,0.7);
+    \draw (0.85*\i,7) rectangle +(0.7,0.7);
+    \node at (0.85*\i+0.35,6.75) {\i};
+  }
+  \node[anchor=west] at (0,6.3) {0--7 : composantes à \texttt{AA} ; 8--15 : intensité, \texttt{55} ajouté ; 6 = marron (vert réduit)};
+  % --- (b) Les six jeux du 320×200 -------------------------------------------
+  \node[anchor=west,font=\small\bfseries\sffamily] at (-0.1,5.5) {(b) 320×200 : valeur 0 = fond libre, valeurs 1--3 = un jeu};
+  \foreach \row/\name/\a/\b/\c in {
+      0/{palette 0}/2/4/6,
+      1/{palette 0 intense}/10/12/14,
+      2/{palette 1}/3/5/7,
+      3/{palette 1 intense}/11/13/15,
+      4/{mode 5}/3/4/7,
+      5/{mode 5 intense}/11/12/15} {
+    \pgfmathsetmacro{\y}{4.6-0.75*\row}
+    \node[anchor=west] at (0,\y+0.3) {\name};
+    \draw[dashed] (4.0,\y) rectangle +(0.6,0.6);
+    \node at (4.3,\y+0.3) {0};
+    \fill[c\a] (4.9,\y) rectangle +(0.6,0.6); \draw (4.9,\y) rectangle +(0.6,0.6);
+    \fill[c\b] (5.7,\y) rectangle +(0.6,0.6); \draw (5.7,\y) rectangle +(0.6,0.6);
+    \fill[c\c] (6.5,\y) rectangle +(0.6,0.6); \draw (6.5,\y) rectangle +(0.6,0.6);
+    \node[anchor=west] at (7.3,\y+0.3) {codes \a, \b, \c};
+  }
+  \node[anchor=west,text width=4.6cm] at (10.6,2.9) {Le fond (valeur~0, pointillés)
+    est l'une des 16 couleurs, au choix. Dans l'éditeur : entrée~0 par
+    Maj+clic, jeu par la liste \enquote{Palette du mode}. Le mode~5 n'est
+    pas documenté par IBM.};
+  % --- (c) Cellule du 160×100 -------------------------------------------------
+  \node[anchor=west,font=\small\bfseries\sffamily] at (-0.1,0.0) {(c) 160×100 : une cellule de texte = 2 pixels};
+  \foreach \x in {0,...,3} \foreach \r in {0,1}
+    \fill[c1] (0.3*\x,-1.0-0.3*\r) rectangle +(0.3,0.3);
+  \foreach \x in {4,...,7} \foreach \r in {0,1}
+    \fill[c14] (0.3*\x,-1.0-0.3*\r) rectangle +(0.3,0.3);
+  \draw (0,-1.3) rectangle +(2.4,0.6);
+  \draw[gray] (1.2,-1.3) -- +(0,0.6);
+  \node[anchor=west,text width=11.5cm] at (2.8,-1.0) {caractère \texttt{DEh} (moitié
+    droite pleine) sur 2~lignes ; attribut \texttt{1Eh} : quartet haut~1 =
+    pixel gauche (bleu), quartet bas~\texttt{E} = 14 = pixel droit (jaune) ;
+    les deux pixels sont indépendants, sans contrainte de couleur};
+\end{tikzpicture}
