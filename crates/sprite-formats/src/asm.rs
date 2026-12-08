@@ -63,6 +63,7 @@
 //! - 8086 (vasm `vasmx86_std`) : [`VGA_DRAW_MASKED`] et [`vga_example_com`]
 //!   (PC MCGA/VGA, mode 13h) ; [`CGA_DRAW_MASKED`], [`CGA_TEXT_DRAW_MASKED`]
 //!   et [`cga_example_com`] (PC CGA, 320×200 et 160×100) ;
+//!   [`EGA_DRAW_MASKED`] et [`ega_example_com`] (PC EGA, modes 0Dh et 10h) ;
 //! - ARM2 (vasm `vasmarm_std -m2`) : [`ARC_DRAW_MASKED`] et [`arc_example`]
 //!   (Archimedes, RISC OS).
 //!
@@ -2645,6 +2646,183 @@ start:  cld
         } else {
             CGA_DRAW_MASKED
         },
+    )
+}
+
+/// Routine x86 16 bits d'affichage masqué EGA, modes 0Dh et 10h (vasm
+/// `vasmx86_std`, syntaxe AT&T), format `ega-planar` (`.egs`).
+///
+/// - **CPU** : 8086/8088 en mode réel (DOS) ; **assembleur** : vasm
+///   `vasmx86_std` ;
+/// - **entrée** : `DS:SI` = données d'une frame (par octet d'écran : masque
+///   puis plans 0 à 3), `ES:DI` = octet du coin supérieur gauche
+///   (`ES = A000h`, `DI = L × y + x / 8`), `CX` = largeur en octets
+///   (`⌈largeur / 8⌉`), `DX` = hauteur en lignes, `BP` = `L`, octets par
+///   ligne et par plan (40 en 0Dh, 80 en 10h) ;
+/// - **détruit** : `AX`, `BX`, `CX`, `DX`, `SI`, `DI` ; `BP` conservé ;
+///   `CLD` supposé ;
+/// - **registres EGA** : pour chaque plan `p`, *Map Mask* (port `3C4h`,
+///   index 2) = `1 << p` et *Read Map Select* (`3CEh`, index 4) = `p` ;
+///   mode d'écriture 0, *Bit Mask* = FFh et *Set/Reset* inactif supposés
+///   (état laissé par le BIOS après un changement de mode) ; en sortie,
+///   *Map Mask* = 0Fh et *Read Map Select* = 0 ;
+/// - **masque** : `plan = (plan AND masque) OR donnée`, plan par plan ; un
+///   octet entièrement transparent n'est ni lu ni écrit ;
+/// - **positionnement** : à l'octet près (x multiple de 8), à la ligne
+///   près ; aucun découpage aux bords de l'écran.
+pub const EGA_DRAW_MASKED: &str = r#"# ---------------------------------------------------------------------------
+# ega_draw_masked : sprite masqué EGA 0Dh / 10h (format ega-planar .egs).
+#   CPU 8086 (mode réel), vasm vasmx86_std (syntaxe AT&T), DOS.
+#   Entrée : DS:SI = données d'une frame (masque puis plans 0 à 3 par octet),
+#            ES:DI = octet écran (ES = A000h, DI = L × y + x / 8),
+#            CX = largeur en octets (8 pixels), DX = hauteur,
+#            BP = L, octets par ligne et par plan (40 en 0Dh, 80 en 10h).
+#   Détruit : AX, BX, CX, DX, SI, DI. Direction : CLD supposé.
+#   Registres EGA : Map Mask (3C4h, index 2) et Read Map Select (3CEh,
+#   index 4) plan par plan ; mode d'écriture 0 et Bit Mask = FFh supposés.
+#   En sortie : Map Mask = 0Fh, Read Map Select = 0.
+#   Effet : plan = (plan AND masque) OR donnée, plan par plan.
+# ---------------------------------------------------------------------------
+ega_draw_masked:
+edm_row:
+        pushw %dx               # lignes restantes
+        pushw %cx               # largeur
+        pushw %di
+edm_byte:
+        lodsb                   # AL = masque (1 = transparent)
+        cmpb $0xff,%al
+        je edm_skip             # octet transparent
+        movb %al,%bl            # BL = masque
+        pushw %cx
+        movw $0x0100,%cx        # CH = bit du plan, CL = numéro du plan
+edm_plane:
+        movw $0x3c4,%dx         # Map Mask = plan CL seul
+        movb $2,%al
+        movb %ch,%ah
+        outw %ax,%dx
+        movb $0xce,%dl          # Read Map Select = plan CL
+        movb $4,%al
+        movb %cl,%ah
+        outw %ax,%dx
+        movb %es:(%di),%al      # plan AND masque OR donnée
+        andb %bl,%al
+        orb (%si),%al
+        incw %si
+        movb %al,%es:(%di)
+        shlb $1,%ch
+        incb %cl
+        cmpb $4,%cl
+        jne edm_plane
+        popw %cx
+        jmp edm_next
+edm_skip:
+        addw $4,%si             # quatre plans ignorés
+edm_next:
+        incw %di
+        loop edm_byte
+        popw %di
+        popw %cx
+        popw %dx
+        addw %bp,%di            # ligne suivante
+        decw %dx
+        jnz edm_row
+        movw $0x3c4,%dx         # Map Mask = 0Fh (quatre plans)
+        movw $0x0f02,%ax
+        outw %ax,%dx
+        movb $0xce,%dl          # Read Map Select = 0
+        movw $0x0004,%ax
+        outw %ax,%dx
+        ret
+"#;
+
+/// Paramètres du programme d'exemple EGA.
+pub struct EgaExample<'a> {
+    /// Mode : `true` pour le 10h (640×350), `false` pour le 0Dh (320×200).
+    pub mode10h: bool,
+    /// Fichier de données (une frame `ega-planar`).
+    pub data: &'a str,
+    /// Fichier `.pal` (16 registres de palette) chargé par `INT 10h`,
+    /// `AX = 1002h` ; `None` : palette du BIOS.
+    pub palette: Option<&'a str>,
+    /// Largeur en pixels.
+    pub width: u16,
+    /// Hauteur en lignes.
+    pub height: u16,
+    /// Octet de fond de chacun des plans 0 à 3.
+    pub fill: [u8; 4],
+    /// Positions (x, y) en pixels, x multiple de 8.
+    pub positions: &'a [(u16, u16)],
+    /// Attendre une touche puis revenir au mode texte (sinon boucle).
+    pub wait_key: bool,
+}
+
+/// Programme d'exemple DOS `.COM` (vasm `vasmx86_std -Fbin`, origine
+/// `100h`) : mode BIOS 0Dh ou 10h, palette éventuelle (`INT 10h`,
+/// `AX = 1002h`, seize registres suivis d'une bordure noire), fond plan par
+/// plan (*Map Mask*), sprite aux positions ([`EGA_DRAW_MASKED`]), puis
+/// attente d'une touche et retour au mode texte 80×25 (ou boucle).
+///
+/// Le programme et la frame doivent tenir dans le segment du `.COM`
+/// (64 Ko) : à l'appelant de ne pas dépasser environ 60 000 octets de
+/// données.
+pub fn ega_example_com(e: &EgaExample<'_>) -> String {
+    let (mode, row_bytes, lines) = if e.mode10h {
+        (0x10, 80u32, 350u32)
+    } else {
+        (0x0D, 40, 200)
+    };
+    let mut calls = String::new();
+    for &(x, y) in e.positions {
+        let di = row_bytes * u32::from(y) + u32::from(x) / 8;
+        calls.push_str(&format!(
+            "        movw $sprite,%si\n        movw ${di},%di\n        movw ${},%cx\n        movw ${},%dx\n        call ega_draw_masked\n",
+            u32::from(e.width).div_ceil(8),
+            e.height
+        ));
+    }
+    let palette_call = if e.palette.is_some() {
+        "        movw $0x1002,%ax        # 16 registres de palette + bordure (ES = CS)\n        movw $palette,%dx\n        int $0x10\n"
+    } else {
+        ""
+    };
+    let mut fill = String::new();
+    for (p, byte) in e.fill.iter().enumerate() {
+        fill.push_str(&format!(
+            "        movw ${:#06x},%ax        # Map Mask : plan {p}\n        outw %ax,%dx\n        xorw %di,%di\n        movw ${},%cx\n        movb ${byte:#04x},%al\n        rep\n        stosb\n",
+            (1u16 << (8 + p)) | 2,
+            row_bytes * lines
+        ));
+    }
+    let end = if e.wait_key {
+        "        movb $0,%ah             # attente d'une touche (BIOS)\n        int $0x16\n        movw $0x0003,%ax        # retour au mode texte\n        int $0x10\n        int $0x20\n"
+    } else {
+        "fin:    jmp fin\n"
+    };
+    let palette_data = match e.palette {
+        Some(file) => format!(
+            "palette:\n        .incbin \"{file}\"\n        .byte 0                 # bordure\n"
+        ),
+        None => String::new(),
+    };
+    format!(
+        r#"# Programme DOS d'exemple généré par l'éditeur de sprites rétro.
+# Assemblage : vasmx86_std -Fbin -o exemple.com <ce fichier>.s
+        .code16
+        .org 0x100
+start:  cld
+        movw ${mode:#06x},%ax        # mode EGA {mode:02X}h
+        int $0x10
+{palette_call}        movw $0xa000,%ax
+        movw %ax,%es
+        movw $0x3c4,%dx         # fond, plan par plan
+{fill}        movw $0x0f02,%ax        # Map Mask = 0Fh
+        outw %ax,%dx
+        movw ${row_bytes},%bp            # octets par ligne et par plan
+{calls}{end}
+{routine}{palette_data}sprite: .incbin "{data}"
+"#,
+        routine = EGA_DRAW_MASKED,
+        data = e.data,
     )
 }
 

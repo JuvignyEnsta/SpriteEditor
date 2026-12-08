@@ -158,6 +158,57 @@ dans \fichier{verification.md}.
   \label{fig:cga-palettes}
 \end{figure}
 
+\subsection{PC EGA (\id{pc-ega}) --- IBM PC/XT/AT, carte IBM EGA}
+\label{sec:ega}
+
+Deux modes de sprites \textbf{logiciels} masqués sur l'\emph{Enhanced
+Graphics Adapter} d'IBM (1984), ajoutés à la demande de l'utilisateur
+(8~décembre 2026) \cite{ibm-ega-tr,wiki-ega}. L'écran est fait de
+\textbf{quatre plans de bits} superposés à la même adresse ; la valeur d'un
+pixel (0 à~15) choisit l'un des 16~registres de palette de la carte, et
+chaque registre contient l'une de \textbf{64 couleurs}
+(figure~\ref{fig:ega-palette}).
+\begin{itemize}
+  \item \id{sw-mode0dh} : \textbf{320×200 en 16 couleurs} (mode 0Dh du
+    BIOS). En 200~lignes, le moniteur ne reçoit que le rouge, le vert, le
+    bleu et l'intensité : seules les \textbf{16 couleurs RGBI} de la CGA
+    s'affichent, quelle que soit la valeur des registres. L'éditeur garde
+    donc la palette du BIOS, \textbf{imposée} : l'index est le code RGBI,
+    marron compris. Les registres permettraient seulement de permuter ces
+    16~couleurs, ce qui n'en ajoute aucune ; l'éditeur ne le propose pas.
+  \item \id{sw-mode10h} : \textbf{640×350 en 16 couleurs parmi 64} (mode
+    10h du BIOS, moniteur IBM 5154). Les 16 entrées de la palette sont
+    \textbf{libres} ; la palette par défaut est celle du BIOS (les 16
+    couleurs de la CGA). Il faut une carte de \textbf{128~Ko} : avec la
+    carte de base de 64~Ko, le mode 10h n'affiche que 4~couleurs (noir,
+    bleu, rouge et blanc) ; ce cas n'est pas proposé.
+  \item Pixels \textbf{non carrés} : 5:6 en 0Dh, comme le CGA ; en 10h, les
+    pixels réels sont de 1:1,37 et sont affichés 3:4, l'approximation
+    entière la plus proche.
+  \item Transparence par masque logiciel optionnel ; taille libre jusqu'à
+    l'écran (16×16 par défaut) ; grille 8×8.
+  \item Position : 8~pixels près (un octet de chaque plan) ; pas de
+    sprites matériels.
+  \item Exports : \id{png-atlas}, \id{ega-planar} (masque et quatre plans,
+    palette du 10h) et \id{ega-asm} (routine x86 16~bits pour
+    \texttt{vasmx86\_std}, programme d'exemple \fichier{.COM}),
+    \textbf{validés par émulateur} (DOSBox 0.74-3, machine \texttt{ega}),
+    générateurs de code (section~\ref{sec:sauv-ega}).
+  \item Non fait : modes 0Eh (640×200 en 16 couleurs) et 0Fh (monochrome),
+    modes texte, pages multiples et défilement matériel ; carte de 64~Ko.
+    Rien n'est vérifié sur une vraie carte ni sur les moniteurs 5153 et
+    5154.
+\end{itemize}
+
+\begin{figure}[htbp]
+  \centering
+  \resizebox{0.8\linewidth}{!}{\input{figures/ega-palette}}
+  \caption[PC EGA : les 64 couleurs]{PC EGA : les 64 couleurs des registres
+    de palette (mode 10h) ; en cadre épais, la palette du BIOS en mode 10h :
+    les 16 couleurs de la CGA, les seules qu'affiche le mode 0Dh.}
+  \label{fig:ega-palette}
+\end{figure}
+
 \subsection{ZX Spectrum (\id{zx-spectrum}) --- 16K, 48K, 128K, +2, +3}
 
 Un seul mode, \id{sw-attr8x8} : sprite \textbf{logiciel} sur l'écran ULA de
@@ -2663,7 +2714,11 @@ deux points de la demande ont été adaptés au matériel : le 320×200 n'offre
 pas \enquote{trois palettes} mais six jeux de couleurs (trois palettes, avec
 ou sans intensité) plus un fond libre, et le 160×100 n'est pas un mode du
 BIOS mais un mode texte reprogrammé ; le 640×200 en 2~couleurs n'est pas
-proposé. Les
+proposé. Le PC EGA (section~\ref{sec:ega}), ajouté le même jour, est aussi
+hors cahier ; deux points de la demande ont été précisés : les
+\enquote{16 couleurs fixes} du 320×200 sont bien les 16 couleurs RGBI,
+mais la carte permettrait de les permuter par ses registres (non proposé),
+et le 640×350 en 16 couleurs parmi 64 exige 128~Ko de mémoire vidéo. Les
 informations recueillies pour les préparer, et les corrections apportées au
 cahier (tableau~\ref{tab:corrections}), sont consignées dans
 \fichier{docs/hardware/verification.md}.

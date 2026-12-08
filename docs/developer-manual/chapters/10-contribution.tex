@@ -1703,7 +1703,16 @@ un serveur Xephyr commun) et, du \textbf{jalon~5} (en cours d'après le
     retour de balayage en 160×100 contre la neige), vérifiés dans DOSBox
     \code{machine=cga}, 0~pixel différent dans sept cas ; 18~tests de plus,
     740 au total (tableau~\ref{tab:test-counts}) (sections~\ref{sec:mat-cga},
-    \ref{sec:exp-cga}, \ref{sec:asm-cga} et~\ref{sec:verif-cga}).
+    \ref{sec:exp-cga}, \ref{sec:asm-cga} et~\ref{sec:verif-cga}) ;
+  \item PC EGA, hors cahier (8~décembre 2026, ADR-069) : machine
+    \code{pc-ega}, modes \code{sw-mode0dh} (320×200, 16~couleurs RGBI,
+    palette du BIOS imposée ; remappage des registres limité aux 16~couleurs
+    RGBI en 200~lignes, vérifié) et \code{sw-mode10h} (640×350, 16~couleurs
+    libres parmi 64, 128~Ko) ; exports \code{ega-planar} et \code{ega-asm}
+    (routine 8086 par \emph{Map Mask} et \emph{Read Map Select}), vérifiés
+    dans DOSBox \code{machine=ega}, 0~pixel différent dans quatre cas ;
+    12~tests de plus, 752 au total (sections~\ref{sec:mat-ega},
+    \ref{sec:exp-ega}, \ref{sec:asm-ega} et~\ref{sec:verif-ega}).
 \end{itemize}
 
 Restent pour le jalon~5, d'après le \fichier{README.md} et l'état réel du

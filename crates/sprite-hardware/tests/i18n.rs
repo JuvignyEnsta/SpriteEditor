@@ -17,6 +17,13 @@ const TARGETS: [Lang; 3] = [Lang::En, Lang::De, Lang::Es];
 /// propres, sans mot français.
 const SAME_EVERYWHERE: &[&str] = &["Layer 2", "VGA 12h", "Blitter", "$E7DC = $2A."];
 
+/// Noms des 64 couleurs de l'EGA : motif binaire des registres de palette
+/// (`rgbRGB 010100`), identique dans toutes les langues.
+fn is_ega_code_name(text: &str) -> bool {
+    text.strip_prefix("rgbRGB ")
+        .is_some_and(|bits| bits.len() == 6 && bits.bytes().all(|b| b == b'0' || b == b'1'))
+}
+
 /// Entrées traduites (`msgstr` non vide) des catalogues d'une langue.
 fn entries(lang: Lang) -> HashMap<String, String> {
     po::sources(lang.code())
@@ -72,7 +79,7 @@ fn every_catalog_text_is_translated() {
         // s'il ne contient aucun mot français (sigle, nom propre, adresse).
         let unchanged = TARGETS.iter().all(|&l| t_in(l, text) == text);
         assert!(
-            !unchanged || SAME_EVERYWHERE.contains(&text),
+            !unchanged || SAME_EVERYWHERE.contains(&text) || is_ega_code_name(text),
             "« {text} » est identique au français dans les trois langues"
         );
     }

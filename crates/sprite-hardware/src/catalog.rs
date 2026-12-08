@@ -5,7 +5,7 @@
 
 use crate::model::{MachineProfile, ModeProfile};
 use crate::profiles::{
-    amiga, apple2, apple2gs, archimedes, atari, c64, cga, cpc, cpcplus, dai, enterprise, msx1,
+    amiga, apple2, apple2gs, archimedes, atari, c64, cga, cpc, cpcplus, dai, ega, enterprise, msx1,
     msx2, msx2plus, next, oric, pc, planned, ql, rp6502, sam, spectrum, thomson, ti99, vga,
 };
 use sprite_i18n::ts;
@@ -41,6 +41,20 @@ const IMPLEMENTED: &[MachineProfile] = &[
         modes: cga::MODES,
         planned: &[],
         notes: ts!("Sprites logiciels ; 16 couleurs RGBI."),
+    },
+    MachineProfile {
+        id: "pc-ega",
+        name: "PC EGA",
+        family: "IBM PC",
+        models: &[
+            ts!("IBM PC/XT/AT + carte IBM EGA (128 Ko de mémoire vidéo pour le mode 10h)"),
+            ts!("moniteur IBM 5154 (Enhanced Color Display) ; 5153 pour le mode 0Dh"),
+        ],
+        modes: ega::MODES,
+        planned: &[],
+        notes: ts!(
+            "Sprites logiciels ; 4 plans de bits ; 16 couleurs RGBI en 200 lignes, 16 parmi 64 en 350 lignes."
+        ),
     },
     MachineProfile {
         id: "zx-spectrum",

@@ -6,7 +6,7 @@
 //! partir de la documentation ; les encodages non triviaux ont en plus un
 //! décodeur inverse testé en aller-retour (Spectrum, C64, MSX1, MSX2, CPC Plus,
 //! Amiga OCS et AGA en sprites et en bitplans, Atari ST, Next, SAM MODE 4,
-//! PC VGA, PC CGA (160×100 et 320×200), MSX2 en mode bitmap, Enterprise (mode PIXEL), DAI, octet CPC ; Thomson et Oric sont vérifiés par un modèle de l'écran
+//! PC VGA, PC CGA (160×100 et 320×200), PC EGA (modes 0Dh et 10h), MSX2 en mode bitmap, Enterprise (mode PIXEL), DAI, octet CPC ; Thomson et Oric sont vérifiés par un modèle de l'écran
 //! dans `sprite-verify`). Les octets YJK du MSX2+ se relisent avec
 //! `sprite_hardware::yjk::decode` (test `known_groups`).
 //! L'export PC (copie directe des composantes), l'Archimedes, le Falcon
@@ -28,6 +28,7 @@ pub mod cpc;
 pub mod cpc_dsk;
 pub mod cpcplus;
 pub mod dai;
+pub mod ega;
 pub mod enterprise;
 pub mod fat12;
 pub mod msx1;

@@ -243,7 +243,7 @@ contiennent des données et leur description ; seuls les exports
 \id{dai-asm} : 8080 ; \id{atari-asm}, \id{falcon-asm}, \id{amiga-asm} :
 68000 ; \id{ql-asm} : 68008 ; \id{thomson-asm} : 6809 ; \id{oric-asm},
 \id{a2-asm} : 6502 ; \id{gs-asm} : 65816 ; \id{vga-asm},
-\id{cga-asm} : 8086 ; \id{archimedes-asm} : ARM2 ; routines et
+\id{cga-asm}, \id{ega-asm} : 8086 ; \id{archimedes-asm} : ARM2 ; routines et
 programmes d'exemple, sections~\ref{sec:zx-asm} et~\ref{sec:exemples}),
 les générateurs de code (section~\ref{sec:codegen}) et les programmes
 BASIC (\id{cpc-basic}, \id{cpc-basic-ext}, \id{zx-basic},
@@ -343,7 +343,7 @@ machines ajoutées au jalon~5 (PC VGA, Atari Falcon, Acorn Archimedes,
 MSX2+ et turbo~R, modes logiciels de l'Amiga, SAM Coupé MODE~1 à~3, modes
 logiciels du CPC Plus, modes bitmap du MSX2, Enterprise 64/128, DAI,
 Thomson TO9), ainsi que ceux du Sinclair QL, de l'Apple~//e, de
-l'Apple IIGS et du PC CGA, ajoutés hors cahier, sont
+l'Apple IIGS, du PC CGA et du PC EGA, ajoutés hors cahier, sont
 résumés dans le tableau et détaillés, routine comprise, aux
 sections~\ref{sec:sauv-vga} à~\ref{sec:sauv-to9}.
 
@@ -646,7 +646,7 @@ sections~\ref{sec:sauv-vga} à~\ref{sec:sauv-to9}.
     logiciels (\id{cpc-asm}), du SAM
     Coupé (\id{sam-asm}, MODE~1 à~4), de l'Atari ST/STE (\id{atari-asm}) et
     du Falcon (\id{falcon-asm}), des Thomson (\id{thomson-asm}), de l'Oric
-    (\id{oric-asm}), du PC VGA (\id{vga-asm}), du PC CGA (\id{cga-asm}), de l'Archimedes
+    (\id{oric-asm}), du PC VGA (\id{vga-asm}), du PC CGA (\id{cga-asm}), du PC EGA (\id{ega-asm}), de l'Archimedes
     (\id{archimedes-asm}), du MSX2, du MSX2+ et du turbo~R en SCREEN~5
     à~8 (\id{msx2-bitmap-asm}),
     de l'Enterprise (\id{ep-asm}), du DAI (\id{dai-asm}), du Sinclair QL
@@ -816,7 +816,7 @@ L'assembleur dépend du processeur :
   6502 (Apple~//e) & \id{a2-asm} & \texttt{vasm6502\_oldstyle -Fbin -o exemple.bin exemple.s} \\
   65816 (IIGS) & \id{gs-asm} & \texttt{ca65 exemple.s \&\&}\newline
     \texttt{ld65 -C exemple.cfg -o exemple.bin exemple.o} \\
-  8086 (mode réel) & \id{vga-asm}, \id{cga-asm} & \texttt{vasmx86\_std -Fbin -o exemple.com exemple.s} \\
+  8086 (mode réel) & \id{vga-asm}, \id{cga-asm}, \id{ega-asm} & \texttt{vasmx86\_std -Fbin -o exemple.com exemple.s} \\
   ARM2 & \id{archimedes-asm} & \texttt{vasmarm\_std -m2 -Fbin -o exemple exemple.s} \\
   \bottomrule
 \end{tabular}
@@ -1041,6 +1041,13 @@ commandes du tableau.
     première frame en (128, 80) ; 160×100 : texte 80×25 reprogrammé,
     première frame en (64, 40) ; attente d'une touche, retour au mode texte
     (section~\ref{sec:sauv-cga}). Vérifié dans DOSBox 0.74-3. \\
+  \id{ega-asm} (PC EGA) & \fichier{ega\_draw.s}, \fichier{<nom>.egs}
+    (première frame), \fichier{<nom>.pal} (10h), \fichier{exemple.s} →
+    \fichier{exemple.com} (omis si la frame dépasse 60\,000~octets) &
+    mode 0Dh ou 10h, palette du \fichier{.pal} en 10h, fond noir, première
+    frame en (128, 80) en 0Dh ou (256, 140) en 10h ; attente d'une touche,
+    retour au mode texte (section~\ref{sec:sauv-ega}). Vérifié dans DOSBox
+    0.74-3. \\
   \id{falcon-asm} (Atari Falcon) & \fichier{falcon\_draw.s},
     \fichier{<nom>.fp8} ou \fichier{.ftc} (première frame),
     \fichier{<nom>.pal} (256 couleurs), \fichier{exemple.s} →
@@ -1096,7 +1103,7 @@ commandes du tableau.
 Les données sont \textbf{identiques} à celles de l'export natif
 correspondant (\id{cpc-linear} masqué, \id{sam-linear} masqué,
 \id{atari-planar}, \id{falcon-sprite}, \id{thomson-linear}, \id{oric-hires},
-\id{vga-linear}, \id{cga-linear}, \id{archimedes-sprite}, \id{msx2plus-yjk},
+\id{vga-linear}, \id{cga-linear}, \id{ega-planar}, \id{archimedes-sprite}, \id{msx2plus-yjk},
 \id{msx2plus-yae}, \id{amiga-planar}, \id{next-sprites}, \id{cpcplus-asic},
 \id{msx1-patterns}, \id{msx2-sprites}, \id{msx2-bitmap}, \id{ep-linear},
 \id{dai-linear}, \id{ql-linear}, \id{a2-hgr}, \id{a2-lores},
@@ -1415,6 +1422,82 @@ contrôleur 6845 (100~rangées de 2~lignes), remplit l'écran de cellules
 clignotement, puis affiche la frame en \textbf{(64, 40)}. Ensuite, attente
 d'une touche et retour au mode texte. Assemblage, sortie réelle pour un
 sprite 16×16 en 160×100 (409~octets) :
+\lstinline{vasmx86_std -Fbin -o exemple.com exemple.s}.
+
+\subsection{PC EGA, modes 0Dh et 10h (\id{ega-planar}, \id{ega-asm})}
+\label{sec:sauv-ega}
+
+Les deux exporteurs des modes \id{pc-ega/sw-mode0dh} et \id{sw-mode10h}
+(section~\ref{sec:ega}) sont \enquote{validés par émulateur} :
+\id{sprite-verify ega} exécute le programme d'exemple dans DOSBox 0.74-3
+(machine \texttt{ega}) en mode 0Dh, avec la palette du BIOS puis avec des
+registres de palette remappés, et en mode 10h avec deux palettes, et
+compare l'écran pixel par pixel à l'écran attendu : 0~pixel différent
+(section~\ref{sec:verif-emulateur}).
+
+\paragraph{\ui{PC EGA : sprite masqué en quatre plans (masque + plans 0 à 3
+par octet d'écran), palette du mode 10h} (\id{ega-planar}).} Un fichier par
+sprite, toutes ses frames à la suite :
+\begin{itemize}
+  \item \fichier{<nom>\_<sprite>.egs} : par frame, lignes de haut en bas ;
+    pour chaque octet d'écran (\textbf{8 pixels}, celui de gauche dans le
+    bit~7), \textbf{cinq octets} : le masque (bit à~1 = pixel transparent)
+    puis les octets des plans 0, 1, 2 et~3 ; la valeur d'un pixel (0
+    à~15) se lit en prenant un bit de chaque plan, le plan~3 donnant le bit
+    de poids fort. Une largeur non multiple de~8 est complétée à droite par
+    des pixels transparents ;
+  \item \fichier{<nom>.pal} (mode 10h seulement) : \textbf{16~octets}, les
+    valeurs des registres de palette 0 à~15 (0 à~63, bits \texttt{rgbRGB}),
+    dans l'ordre attendu par la fonction \texttt{AX = 1002h} de
+    l'interruption \texttt{10h} du BIOS. Exemple réel : pour la palette par
+    défaut, \texttt{00 01 02 03 04 05 14 07 38 39 3A 3B 3C 3D 3E 3F}. Le
+    mode 0Dh n'a pas de fichier : sa palette est celle du BIOS ;
+  \item le manifeste.
+\end{itemize}
+Affichage, plan par plan : \texttt{plan = (plan AND masque) OR donnée}. En
+mode 0Dh, une palette autre que celle du BIOS fait \textbf{refuser}
+l'export (message \enquote{non conforme}) ; l'export PNG reste possible.
+
+\paragraph{\ui{PC EGA : routine x86 d'affichage masqué en quatre plans
+(vasm, AT\&T) + exemple .COM} (\id{ega-asm}).} L'export produit
+\fichier{ega\_draw.s} (la routine), \fichier{<nom>.egs} (la
+\textbf{première frame du premier sprite}), \fichier{<nom>.pal} en 10h et
+\fichier{exemple.s}, pour \texttt{vasmx86\_std} \cite{vasm} (syntaxe AT\&T,
+\textbf{8086 en mode réel}).
+\begin{center}
+\begin{tabular}{@{}lp{11.5cm}@{}}
+  \toprule
+  Registre & Rôle \\
+  \midrule
+  \texttt{DS:SI} & adresse des données d'une frame (\fichier{.egs}) \\
+  \texttt{ES:DI} & \texttt{ES = A000h} ; \texttt{DI} = $L \times y +
+    x/8$, avec $L$ = 40 en 0Dh, 80 en 10h \\
+  \texttt{CX} & largeur en octets (8 pixels) \\
+  \texttt{DX} & hauteur en lignes \\
+  \texttt{BP} & $L$, octets par ligne et par plan (conservé) \\
+  \midrule
+  Effet & pour chaque plan, la routine choisit le plan écrit (registre
+    \emph{Map Mask}, port \texttt{3C4h}) et le plan lu (\emph{Read Map
+    Select}, port \texttt{3CEh}), puis \texttt{plan = (plan AND masque) OR
+    donnée} ; un octet entièrement transparent n'est pas touché ; en
+    sortie, les quatre plans sont de nouveau autorisés en écriture \\
+  Détruits & \texttt{AX}, \texttt{BX}, \texttt{CX}, \texttt{DX},
+    \texttt{SI}, \texttt{DI} ; \texttt{CLD} supposé, ainsi que l'état
+    laissé par le BIOS après le changement de mode (mode d'écriture~0) \\
+  Position & à 8~pixels près horizontalement, à la ligne près ; aucun
+    découpage aux bords \\
+  \bottomrule
+\end{tabular}
+\end{center}
+\fichier{exemple.s} est un programme DOS \fichier{.COM} : il passe en mode
+0Dh ou 10h, charge en 10h les registres de palette du \fichier{.pal},
+remplit l'écran de la valeur~0 plan par plan, affiche la première frame en
+\textbf{(128, 80)} (0Dh) ou \textbf{(256, 140)} (10h), attend une touche
+et revient au mode texte. Un \fichier{.COM} tient dans 64~Ko : au-delà de
+60\,000~octets de frame (par exemple un sprite plein écran en 10h, qui en
+fait 140\,000), \fichier{exemple.s} est omis et le manifeste le dit. Le
+mode 10h exige une carte de 128~Ko. Assemblage, sortie réelle pour un
+sprite 16×16 en 10h (365~octets) :
 \lstinline{vasmx86_std -Fbin -o exemple.com exemple.s}.
 
 \subsection{Atari Falcon 030 (\id{falcon-sprite}, \id{falcon-asm})}
@@ -4607,7 +4690,7 @@ exporteur natif} compatible avec le mode : \id{pc-raw} (PC), \id{zx-linear}
 \id{msx2plus-yjk} et \id{msx2plus-yae} (MSX2+ et turbo~R, SCREEN~12 et
 SCREEN~10/11), \id{amiga-planar} (modes logiciels
 de l'Amiga), \id{next-sprites}, \id{thomson-linear} (TO9 compris),
-\id{vga-linear}, \id{cga-linear}, \id{msx1-patterns} (MSX1 et TI-99/4A), \id{msx2-sprites},
+\id{vga-linear}, \id{cga-linear}, \id{ega-planar}, \id{msx1-patterns} (MSX1 et TI-99/4A), \id{msx2-sprites},
 \id{msx2-bitmap} (SCREEN~5 à~8), \id{cpcplus-asic} ou \id{amiga-sprite} (jamais un export
 \enquote{assembleur}). Chaque
 fichier binaire produit devient un fichier source nommé d'après lui, le point
@@ -4652,7 +4735,7 @@ natif, un fichier contient les frames de tous les sprites exportés
 sprite (\id{zx-linear}, \id{cpc-linear}, \id{sam-linear},
 \id{atari-planar}, \id{falcon-sprite}, \id{archimedes-sprite},
 \id{msx2plus-yjk}, \id{msx2plus-yae}, \id{amiga-planar}, \id{vga-linear},
-\id{cga-linear}, \id{thomson-linear} : un fichier par sprite).
+\id{cga-linear}, \id{ega-planar}, \id{thomson-linear} : un fichier par sprite).
 
 \paragraph{Exemples d'utilisation.} Avec le projet
 \fichier{examples/spectrum-perso.rsprite} (sprite \enquote{perso} 32×32,
@@ -4781,6 +4864,7 @@ Du moins au plus sûr :
   \id{falcon-sprite}, \id{falcon-asm} & validé par émulateur & Hatari 2.4.1 (machine Falcon, moniteur VGA, TOS 4.04 fournie par l'utilisateur), 256 couleurs et couleur vraie, palette personnalisée, sprite masqué en trois positions \\
   \id{vga-linear}, \id{vga-asm} & validé par émulateur & DOSBox 0.74-3 \cite{vga-dosbox} (\texttt{svga\_s3}), palette DAC personnalisée, sprite masqué en trois positions ; couleurs comparées à $\pm 4$ \\
   \id{cga-linear}, \id{cga-asm} & validé par émulateur & DOSBox 0.74-3 (\texttt{cga}), 160×100 et 320×200 avec les six jeux de couleurs (sept cas), sprite masqué en trois positions ; couleurs comparées à $\pm 4$ ; neige non émulée \\
+  \id{ega-planar}, \id{ega-asm} & validé par émulateur & DOSBox 0.74-3 (\texttt{ega}), mode 0Dh avec la palette du BIOS et avec des registres remappés, mode 10h avec deux palettes (quatre cas), sprite masqué en trois positions ; couleurs comparées à $\pm 4$ ; carte de 64~Ko non vérifiée \\
   \id{archimedes-}\allowbreak\id{sprite}, \id{archimedes-}\allowbreak\id{asm} & validé par émulateur & MAME 0.264 \cite{archimedes-mame} (\texttt{aa310}, RISC OS 3.10, ROM fournies par l'utilisateur), modes 9, 12 et 13 \\
   \id{amiga-planar}, \id{amiga-asm} & validé par émulateur & FS-UAE 3.0.3 : OCS 320×256 en 32 et 16 couleurs, 640×256 en 16 couleurs, Extra Half-Brite et HAM6 (A500), AGA 320×256 en 256 couleurs et HAM8 (A1200), chacun avec la routine au blitter et la routine 68000 ; images \fichier{.iff} relues par \texttt{ilbmtoppm}, sauf en HAM8 (convention de Netpbm différente du matériel) \\
   \id{msx2plus-yjk}, \id{msx2plus-rom} & validé par émulateur & openMSX 19.1 : C-BIOS MSX2+ ; MSX turbo~R Panasonic FS-A1GT (ROM système fournies par l'utilisateur), cartouche exécutée en Z80 puis en R800, accès trop rapides au VDP émulés \\
@@ -4907,6 +4991,7 @@ cargo run -p sprite-verify -- thomson    # thomson-linear + thomson-asm dans dcm
 cargo run -p sprite-verify -- thomson-basic  # thomson-basic tapé par « Simuler le clavier » dans dcmoto
                                          # (MO5, TO8 en 3 modes, TO9)
 cargo run -p sprite-verify -- cga        # cga-linear + cga-asm dans DOSBox (160x100, 320x200)
+cargo run -p sprite-verify -- ega        # ega-planar + ega-asm dans DOSBox (0Dh, 10h)
 cargo run -p sprite-verify -- vga        # vga-linear + vga-asm dans DOSBox (mode 13h)
 cargo run -p sprite-verify -- all        # toutes les cibles (par défaut)
 \end{lstlisting}
@@ -5183,7 +5268,8 @@ les cibles :
     (\texttt{vasmx86\_std}, variable \texttt{VASMX86}, sinon \texttt{PATH}
     ou \fichier{\textasciitilde/Logiciels/vbcc/bin/}). DOSBox est lancé
     avec une configuration et un dossier personnel jetables ;
-  \item PC CGA : les mêmes outils ; DOSBox avec \texttt{machine=cga}.
+  \item PC CGA : les mêmes outils ; DOSBox avec \texttt{machine=cga} ;
+  \item PC EGA : les mêmes outils ; DOSBox avec \texttt{machine=ega}.
 \end{itemize}
 Un outil manquant arrête la vérification concernée avec un message
 \enquote{outil manquant : \ldots}. La configuration de l'utilisateur n'est

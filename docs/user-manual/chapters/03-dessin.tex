@@ -312,6 +312,16 @@ diagnostic \id{palette.color-set} est signalé. En \textbf{160×100}
 (\id{sw-160x100}), la palette est imposée : les 16 couleurs RGBI, dans
 l'ordre de leurs codes.
 
+Sur le \textbf{PC EGA} (section~\ref{sec:ega}), la palette du mode 0Dh
+(\id{pc-ega/sw-mode0dh}) est imposée de la même façon : les 16 couleurs
+RGBI dans l'ordre de leurs codes, celles de la palette du BIOS. En mode
+10h (\id{sw-mode10h}), les 16 entrées sont libres parmi 64 couleurs : un
+\kbd{Maj}+clic sur une entrée ouvre le sélecteur des 64 couleurs, chacune
+décrite par son numéro et son motif de bits \texttt{rgbRGB} (minuscules :
+composantes secondaires, majuscules : primaires), par exemple
+\enquote{n° 20 rgbRGB 010100} pour le marron. La palette par défaut est
+celle du BIOS, qui reprend les 16 couleurs de la CGA.
+
 \begin{attention}[Palettes imposées du Spectrum et des Thomson autres que le TO8 ; DAI en 16 couleurs ; Sinclair QL ; Apple~//e]
 La palette du Spectrum est fixe (\enquote{Palette imposée par le matériel : non
 modifiable.}), comme celles du MO5, du TO7/70 et du TO7 (mais pas celle du

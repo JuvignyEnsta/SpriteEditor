@@ -1643,6 +1643,50 @@ mod tests {
     }
 
     #[test]
+    fn conversion_to_ega_modes_is_compliant() {
+        for mode in ["sw-mode0dh", "sw-mode10h"] {
+            let c = convert_project(
+                &gradient_project(),
+                "pc-ega",
+                mode,
+                ConversionOptions::default(),
+            )
+            .unwrap();
+            assert!(
+                !c.report.has_errors(),
+                "{mode} : {:?}",
+                c.report.diagnostics
+            );
+            assert_eq!(c.project.palettes[0].len(), 16, "{mode}");
+            let f = c.project.frame(fr()).unwrap();
+            assert!(!f.is_opaque(Point::new(5, 3), Transparency::Mask), "{mode}");
+        }
+        // 10h vers 0Dh : les seize couleurs libres (parmi 64) sont ramenées
+        // à la palette RGBI imposée du 0Dh.
+        let c = convert_project(
+            &gradient_project(),
+            "pc-ega",
+            "sw-mode10h",
+            ConversionOptions::default(),
+        )
+        .unwrap();
+        let back = convert_project(
+            &c.project,
+            "pc-ega",
+            "sw-mode0dh",
+            ConversionOptions::default(),
+        )
+        .unwrap();
+        assert!(!back.report.has_errors());
+        let codes: Vec<u32> = back.project.palettes[0]
+            .entries
+            .iter()
+            .map(|c| c.0)
+            .collect();
+        assert_eq!(codes, (0..16).collect::<Vec<u32>>());
+    }
+
+    #[test]
     fn gradient_to_ham6_is_compliant() {
         let c = convert_project(
             &gradient_project(),

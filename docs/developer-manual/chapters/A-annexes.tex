@@ -37,7 +37,7 @@ crates/
                         profiles/{mod,pc,vga,spectrum,c64,cpc,msx1,ti99,
                                   msx2,msx2plus,cpcplus,amiga,sam,atari,
                                   next,thomson,oric,archimedes,enterprise,
-                                  dai,ql,apple2,apple2gs,rp6502,cga,
+                                  dai,ql,apple2,apple2gs,rp6502,cga,ega,
                                   planned}.rs
   sprite-render/src/    lib.rs
   sprite-formats/src/   lib.rs error.rs project_file.rs png_io.rs atlas.rs
@@ -46,7 +46,7 @@ crates/
                                 msx2_bitmap,msx2plus,cpcplus,amiga,
                                 amiga_planar,sam,atari,next,thomson,oric,
                                 archimedes,enterprise,dai,ql,apple2,
-                                apple2gs,rp6502,cga,cpc_dsk,zx_tap,msx_dsk,
+                                apple2gs,rp6502,cga,ega,cpc_dsk,zx_tap,msx_dsk,
                                 c64_prg,oric_tap,sam_basic}.rs
                         basic/{mod,cpc,zx,zx_boriel,msx,msx_bmp,c64,ql,
                                apple2,oric,sam,thomson,dai,enterprise,
@@ -66,6 +66,7 @@ crates/
                         a2_basic.rs oric_basic.rs sam_basic.rs
                         thomson_basic.rs dai_basic.rs ep_basic.rs
                         rp6502.rs rp6502_basic.rs cpcplus_basic.rs cga.rs
+                        ega.rs
 docs/
   developer/            architecture-decisions.md
   requirements/         traceability.md
@@ -199,6 +200,10 @@ docs/
     fond (ou bordure en texte), bit~4 = intensité du jeu, bit~5 =
     palette~1 ; écrit par le programme d'exemple d'après le \code{.pal}.
   \item[Diagnostic] résultat localisé du validateur (\code{Diagnostic}).
+  \item[EGA] \emph{Enhanced Graphics Adapter} d'IBM (1984) : quatre plans
+    de bits à \hex{A000}, 16~registres de palette de 6~bits ; 16~couleurs
+    RGBI en 200~lignes (mode 0Dh), 16 parmi 64 en 350~lignes (mode 10h,
+    128~Ko) (machine \code{pc-ega}, section~\ref{sec:mat-ega}).
   \item[Encre / papier] couleurs de premier plan et de fond d'un bloc
     d'attributs.
   \item[EXOS] système d'exploitation de l'Enterprise ; une application de
@@ -294,6 +299,8 @@ docs/
     carte 80~colonnes étendue ; la double basse et la double haute
     résolution y lisent une colonne sur deux (le bloc ou les points de
     gauche de chaque colonne).
+  \item[\emph{Map Mask} (EGA)] registre~2 du séquenceur (port
+    \hex{3C4h}) : bits 0--3 = plans modifiés par une écriture du processeur.
   \item[Masque] \code{Raster<bool>} de transparence ; \code{true} = opaque dans
     le modèle.
   \item[\code{MC\_STAT} (QL)] registre du ZX8301 en \hex{\$18063},
@@ -376,9 +383,12 @@ docs/
     ensuite comme une instruction du langage (\code{SPRITE n,x,y,f} et
     \code{EFFACE b} de l'export \code{ql-basic-ext},
     section~\ref{sec:basic-ql-archi}).
-  \item[RGBI] codage des couleurs de la CGA et de l'EGA en mode 200~lignes :
+  \item[RGBI] codage des couleurs de la CGA et de l'EGA en mode 200~lignes
+    (où les bits 3 et~5 des registres de palette de l'EGA sont ignorés) :
     un bit par composante plus un bit d'intensité ; le code~6 est affiché
     en marron par le moniteur IBM 5153.
+  \item[\emph{Read Map Select} (EGA)] registre~4 du contrôleur graphique
+    (port \hex{3CEh}) : plan renvoyé par une lecture du processeur.
   \item[RIA (Picocomputer 6502)] \emph{RP6502 Interface Adapter} : Raspberry
     Pi Pico qui sert d'interface au W65C02S (registres en
     \hex{\$FFE0}--\hex{\$FFFF} : portails de la XRAM, \code{VSYNC},

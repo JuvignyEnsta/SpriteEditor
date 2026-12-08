@@ -1,0 +1,47 @@
+% PC EGA : quatre plans de bits, format ega-planar et registre de palette.
+% Sources : crates/sprite-formats/src/native/ega.rs (encode_frame, offset,
+% vecteur reference_vectors : pixels 1, T, 15, 0, 6, 9, 2, 12 | 5, T →
+% 40 A4 2A 29 25 7F 80 00 80 00) et crates/sprite-hardware/src/profiles/ega.rs
+% (PALETTE64, rgbi_of_200_line_register).
+\begin{tikzpicture}[
+    bit/.style={draw, minimum width=0.8cm, minimum height=0.5cm, font=\scriptsize\ttfamily, inner sep=0pt},
+    hdr/.style={font=\tiny\ttfamily},
+    ttl/.style={font=\footnotesize\bfseries, anchor=east},
+    txt/.style={font=\scriptsize, anchor=west, align=left},
+    byte/.style={draw, minimum width=0.9cm, minimum height=0.5cm, font=\scriptsize\ttfamily, inner sep=0pt}]
+  % --- Pixels du premier octet d'écran ---------------------------------------
+  \foreach \b [count=\i from 0] in {7,6,5,4,3,2,1,0}
+    \node[hdr] at (\i*0.8, 0.95) {b\b};
+  \node[ttl] at (-0.5,0.5) {pixels};
+  \foreach \v [count=\i from 0] in {1,T,15,0,6,9,2,12}
+    \node[bit, fill=gray!10] at (\i*0.8,0.5) {\v};
+  \node[txt] at (6.6,0.5) {8 pixels par octet d'écran, pixel de \textbf{gauche} dans le bit~7 ;\\
+    T = transparent (bit de masque à 1, bits de plan à 0)};
+  % --- Les quatre plans --------------------------------------------------------
+  \foreach \p/\bits/\c in {0/{1,0,1,0,0,1,0,0}/red!12,1/{0,0,1,0,1,0,1,0}/green!12,2/{0,0,1,0,1,0,0,1}/blue!12,3/{0,0,1,0,0,1,0,1}/yellow!25} {
+    \node[ttl] at (-0.5,-0.2-\p*0.6) {plan \p\ (C\p)};
+    \foreach \v [count=\i from 0] in \bits
+      \node[bit, fill=\c] at (\i*0.8,-0.2-\p*0.6) {\v};
+  }
+  \draw[thick, densely dashed] (1.2,0.8) rectangle (2.0,-2.25);
+  \node[txt] at (6.6,-0.5) {les quatre plans sont à la \textbf{même adresse}
+    \texttt{A000:}$L\,y + x/8$ ($L$ = 40 en 0Dh, 80 en 10h) ;\\
+    valeur du pixel = C3 C2 C1 C0 (encadré : 1111 = 15), index d'un registre de palette};
+  \node[txt] at (6.6,-1.6) {écriture : \emph{Map Mask} (\texttt{3C4h} index 2) = $1 \ll p$ ;\\
+    lecture : \emph{Read Map Select} (\texttt{3CEh} index 4) = $p$ ;
+    mode d'écriture 0, \emph{Bit Mask} = \texttt{FFh}};
+  % --- Vecteur .egs --------------------------------------------------------------
+  \node[ttl] at (-0.5,-2.9) {\texttt{.egs}};
+  \foreach \v/\c [count=\i from 0] in {40/gray!20,A4/red!12,2A/green!12,29/blue!12,25/yellow!25,7F/gray!20,80/red!12,00/green!12,80/blue!12,00/yellow!25}
+    \node[byte, fill=\c] at (\i*0.95+0.45,-2.9) {\v};
+  \node[txt] at (9.8,-2.9) {cinq octets par octet d'écran : masque puis plans 0 à 3 ;\\
+    2\textsuperscript{e} octet : pixels 5, T et six pixels de bourrage transparents};
+  % --- Registre de palette -------------------------------------------------------
+  \foreach \b [count=\i from 2] in {5,4,3,2,1,0}
+    \node[hdr] at (\i*0.8, -3.65) {b\b};
+  \node[ttl] at (-0.5,-4.1) {registre de palette};
+  \foreach \t/\c [count=\i from 0] in {--/white,--/white,r/red!8,g/green!25,b/blue!8,R/red!25,V/green!12,B/blue!25}
+    \node[bit, fill=\c] at (\i*0.8,-4.1) {\t};
+  \node[txt] at (6.6,-4.1) {minuscules : couleurs secondaires (\texttt{55h}), majuscules : primaires (\texttt{AAh}) ;\\
+    10h : 64 couleurs ; 0Dh (200 lignes) : seuls R, V, B et le bit~4 (intensité) comptent};
+\end{tikzpicture}

@@ -1467,6 +1467,48 @@ mod tests {
         );
     }
 
+    #[test]
+    fn ega_palettes() {
+        // 0Dh : palette du BIOS imposée (index = code RGBI).
+        let (_, mode) = find_mode("pc-ega", "sw-mode0dh").unwrap();
+        let pal = default_palette(mode);
+        let p = Project::new("t", "pc-ega", "sw-mode0dh", pal.clone(), Size::new(9, 3), 0).unwrap();
+        assert!(!validate_project(&p).has_errors());
+        let mut changed = pal;
+        changed.entries.swap(3, 4);
+        let p = Project::new("t", "pc-ega", "sw-mode0dh", changed, Size::new(9, 3), 0).unwrap();
+        assert!(
+            validate_project(&p)
+                .diagnostics
+                .iter()
+                .any(|d| d.code == "palette.fixed")
+        );
+        // 10h : seize codes libres parmi 64 ; un code 64 est refusé.
+        let codes: Vec<HwColor> = (0..16).map(|i| HwColor(63 - 4 * i)).collect();
+        let p = Project::new(
+            "t",
+            "pc-ega",
+            "sw-mode10h",
+            Palette::new("p", codes.clone()),
+            Size::new(9, 3),
+            0,
+        )
+        .unwrap();
+        assert!(!validate_project(&p).has_errors());
+        let mut bad = codes;
+        bad[5] = HwColor(64);
+        let p = Project::new(
+            "t",
+            "pc-ega",
+            "sw-mode10h",
+            Palette::new("p", bad),
+            Size::new(9, 3),
+            0,
+        )
+        .unwrap();
+        assert!(validate_project(&p).has_errors());
+    }
+
     fn spectrum_project(size: Size) -> Project {
         let (_, mode) = find_mode("zx-spectrum", "sw-attr8x8").unwrap();
         Project::new(

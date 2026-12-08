@@ -103,6 +103,9 @@ section~\ref{sec:sprite-verify}) :
   \item \code{cga-linear}, \code{cga-asm} (8~décembre 2026) : DOSBox 0.74-3,
     machine \code{cga}, 160×100 et 320×200 avec les six jeux
     (section~\ref{sec:exp-cga}) ;
+  \item \code{ega-planar}, \code{ega-asm} (8~décembre 2026) : DOSBox
+    0.74-3, machine \code{ega}, 0Dh (palette du BIOS et registres
+    remappés) et 10h (deux palettes) (section~\ref{sec:exp-ega}) ;
   \item \code{falcon-sprite}, \code{falcon-asm} (jalon~5) : Hatari 2.4.1,
     Falcon avec TOS~4.04, 256~couleurs et couleur vraie
     (section~\ref{sec:exp-falcon}) ;
@@ -417,6 +420,8 @@ compatible (section~\ref{sec:codegen}).
   \code{vga-asm} & idem & \code{vga\_draw.s} (routine x86), \code{base.vgs} (première frame), \code{base.pal}, \code{exemple.s} (→ \code{exemple.com}) ; \code{EmulatorVerified} (jalon~5) \\
   \code{cga-linear} & \code{pc-cga/sw-160x100}, \code{sw-320x200} (8~décembre 2026) & \code{base\_<sprite>.cgt} (160×100) ou \code{.cgs} (320×200) par sprite ; 320×200 : \code{base.pal} (mode BIOS et \hex{3D9h}, premier sprite) ; \code{EmulatorVerified} (section~\ref{sec:exp-cga}) \\
   \code{cga-asm} & idem & \code{cga\_draw.s} (routine du mode), \code{base.cgt} ou \code{.cgs} (première frame), \code{base.pal} (320×200), \code{exemple.s} (→ \code{exemple.com}) ; \code{EmulatorVerified} \\
+  \code{ega-planar} & \code{pc-ega/sw-mode0dh}, \code{sw-mode10h} (8~décembre 2026) & \code{base\_<sprite>.egs} par sprite (masque + plans 0 à 3 par octet d'écran) ; 10h : \code{base.pal} (16~registres, premier sprite) ; \code{EmulatorVerified} (section~\ref{sec:exp-ega}) \\
+  \code{ega-asm} & idem & \code{ega\_draw.s} (routine x86), \code{base.egs} (première frame), \code{base.pal} (10h), \code{exemple.s} (→ \code{exemple.com} ; omis au-delà de 60\,000~octets de frame) ; \code{EmulatorVerified} \\
   \code{msx1-patterns} & \code{msx1/hw-sprite}, \code{hw-composite}, \code{ti99/hw-sprite}, \code{hw-composite} & \code{base.pat} (mode composé : un motif par plan, section~\ref{sec:compose-tms}) ; \code{EmulatorVerified} (MSX1), \code{TestedByVectors} pour \code{ti99} (\code{status\_for}) \\
   \code{msx1-rom} & \code{msx1/hw-sprite}, \code{hw-composite} & \code{base.pat}, \code{exemple.asm} (→ \code{exemple.rom}, 16~Ko ; mode composé : plans superposés, \code{composite\_rom\_layout}) ; \code{EmulatorVerified} (jalon~3) \\
   \code{msx2-sprites} & \code{msx2/hw-sprite-m2}, \code{hw-composite} ; mêmes modes sur \code{msx2plus} et \code{msx-turbo-r} (ADR-045) & \code{base.pat} (motifs), \code{base.col} (16 octets par frame ; mode composé : par plan, bit CC posé, section~\ref{sec:compose-v9938}), \code{base.pal} (2 octets par entrée de la palette du premier sprite, au plus 32), \code{base-scene<k>.col} (table de couleurs d'une scène à OU ou à sprites composés) ; mêmes octets sur les trois machines ; \code{EmulatorVerified} (MSX2, MSX2+ et turbo~R), \code{TestedByVectors} pour \code{msx-turbo-r/hw-composite} (\code{status\_for}) \\
@@ -1812,6 +1817,86 @@ reste opaque : c'est le fond, pas une transparence. Adresses vérifiées par
 puis \code{export -{}-format cga-linear}, sortie réelle), l'export produit
 \fichier{demo\_sprite1.cgs} (8~octets), \fichier{demo.pal} (\hex{04 30}) et
 le manifeste. Routines et programmes \code{.COM} : section~\ref{sec:asm-cga}.
+
+\subsection{PC EGA : \code{.egs} et \code{.pal} (ajout de l'utilisateur, 2026-12-08)}
+\label{sec:exp-ega}
+
+Référence \code{[pc-ega]} \cite{ibm-ega-tr}. Module \fichier{native/ega.rs},
+exporteurs \code{ega-planar} et \code{ega-asm} (machine \code{pc-ega},
+modes \code{sw-mode0dh} et \code{sw-mode10h}, section~\ref{sec:mat-ega}).
+Le même format sert aux deux modes ; seul $L$, le nombre d'octets par ligne
+et par plan, change (\code{ROW\_BYTES\_0DH} = 40, \code{ROW\_BYTES\_10H} =
+80) :
+
+\begin{itemize}
+  \item \textbf{frame} (\code{encode\_frame(frame, transparency)}, fichier
+    \code{base\_<sprite>.egs}) : lignes de haut en bas,
+    $\lceil w/8 \rceil$ octets d'écran par ligne ; pour chacun
+    \textbf{cinq octets} (\code{GROUP\_BYTES}) : masque (bit à~1 = pixel
+    transparent) puis les octets des plans 0, 1, 2 et~3, pixel de gauche
+    dans le bit~7, bits de plan à~0 sous le masque. Une largeur non
+    multiple de~8 est complétée à droite par des pixels transparents ; un
+    index supérieur à~15 donne \code{NotCompliant}. Longueur :
+    \code{frame\_len(w, h)} ;
+  \item \textbf{entrelacement par octet} plutôt que quatre blocs de plans :
+    la routine lit la frame séquentiellement (\code{LODSB} du masque, puis
+    un octet par plan) et saute un octet entièrement transparent en
+    avançant \code{SI} de~4 ;
+  \item \textbf{adresse} (\code{offset(row\_bytes, x, y)}) : $L\,y + x/8$
+    dans \hex{A000h}, la même pour les quatre plans ;
+  \item \textbf{palette} (10h seulement, \code{base.pal},
+    \code{encode\_palette(codes)}) : 16~octets, les registres 0 à~15 (0
+    à~63) dans l'ordre de \code{INT 10h AX=1002h} ; plus de 16~entrées ou
+    un code supérieur à~63 donnent une erreur. Le 0Dh n'a pas de fichier :
+    sa palette est celle du BIOS (règle \code{Fixed}, index = code RGBI) ;
+  \item \textbf{décodeur} et modèle : \code{decode\_frame} (\code{None} =
+    transparent ; longueur fausse ou bit de plan sous le masque :
+    \code{Corrupt}), \code{apply\_masked(planes, data, width\_bytes,
+    row\_bytes, start)} et \code{pixel\_value(planes, row\_bytes, x, y)},
+    qui reproduisent la routine sur une image des quatre plans (test
+    \code{masked\_application}, et modèle de \crate{sprite-verify ega}).
+\end{itemize}
+
+\begin{figure}[htbp]
+  \centering
+  \resizebox{\linewidth}{!}{\input{figures/fig-ega-layout.tex}}
+  \caption{PC EGA : quatre plans de bits à la même adresse, format
+    \code{ega-planar} (vecteur de \fichier{native/ega.rs}) et registre de
+    palette \code{r g b R V B}.}
+  \label{fig:ega-layout}
+\end{figure}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Vecteurs PC EGA (tests de \fichier{native/ega.rs} et
+    \code{ega\_planar\_vectors\_and\_refusals}).}
+  \label{tab:vec-ega}
+  \small
+  \begin{tabularx}{\linewidth}{@{}Xl@{}}
+    \toprule
+    Entrée & Octets attendus \\
+    \midrule
+    10×1 : 1, T, 15, 0, 6, 9, 2, 12, 5, T & \hex{40 A4 2A 29 25 7F 80 00 80 00} \\
+    \code{.pal} des codes $(7i + 3) \bmod 64$, $i = 0..15$ & \hex{03 0A 11 18 1F 26 2D 34 3B 02 09 10 17 1E 25 2C} \\
+    \code{.pal} de la palette par défaut du 10h (sortie réelle de \code{sprite-cli}) & \hex{00 01 02 03 04 05 14 07 38 39 3A 3B 3C 3D 3E 3F} \\
+    0Dh, entrées 3 et 4 permutées & refus \code{NotCompliant} (\code{palette.fixed}) \\
+    10h plein écran 640×350 & \code{exemple.s} omis (140\,000~octets) \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+Lecture du vecteur : premier octet d'écran, masque \hex{40} (pixel~1
+transparent), plan~0 \hex{A4} = \texttt{1010 0100} (bit~0 des valeurs 1,
+15, 9), plan~3 \hex{25} = \texttt{0010 0101} (bit~3 de 15, 9, 12) ; second
+octet, masque \hex{7F} (pixel~9 transparent et six pixels de bourrage),
+plans 0 et~2 à \hex{80} (5 = \texttt{0101}). Adresses vérifiées par
+\code{addresses} : (0,~1) en 0Dh → 40, (8,~2) en 10h → 161, (639,~349)
+en 10h → $80 \times 349 + 79 = 27\,999$. Pour un projet neuf de 16×2 en 10h (\code{sprite-cli new
+-{}-machine pc-ega -{}-mode sw-mode10h -{}-size 16x2 -{}-name demo} puis
+\code{export -{}-format ega-planar}, sortie réelle), l'export produit
+\fichier{demo\_sprite1.egs} (20~octets), \fichier{demo.pal} (la palette du
+BIOS ci-dessus) et le manifeste. Routine et programme \code{.COM} :
+section~\ref{sec:asm-ega}.
 
 \subsection{Thomson TO9 : mode attributs (jalon~5)}
 \label{sec:exp-to9}
@@ -4719,6 +4804,9 @@ l'utilisateur reçoit est exactement ce qui a été vérifié.
     \code{CGA\_DRAW\_MASKED: \&str} & \code{cga\_draw\_masked} (8086, 320×200 entrelacé) & \code{cga-asm} \\
     \code{CGA\_TEXT\_DRAW\_MASKED: \&str} & \code{cga\_text\_draw\_masked} (8086, 160×100, accès au retour de balayage) & \code{cga-asm} \\
     \code{cga\_example\_com(e: \&CgaExample<'\_>) -> String} & \code{.COM} DOS (\code{-Fbin}, \code{.org 0x100}) & \code{cga-asm} \\
+    \multicolumn{3}{@{}l}{\emph{Hors cahier : PC EGA (8~décembre 2026, ADR-069)}} \\
+    \code{EGA\_DRAW\_MASKED: \&str} & \code{ega\_draw\_masked} (8086, quatre plans, \emph{Map Mask} et \emph{Read Map Select}) & \code{ega-asm} \\
+    \code{ega\_example\_com(e: \&EgaExample<'\_>) -> String} & \code{.COM} DOS (\code{-Fbin}, \code{.org 0x100}) & \code{ega-asm} \\
   \bottomrule
 \end{longtable}
 }
@@ -5485,6 +5573,87 @@ Paramètres : \code{CgaExample} (\code{text: bool} pour le 160×100,
 320×200 ; en 160×100 l'octet haut est l'attribut, l'octet bas forcé à
 \hex{DEh}), \code{positions} en pixels ($x$ multiple de 4 ou pair),
 \code{wait\_key}).
+
+\subsection{PC EGA : \code{ega\_draw\_masked} et programme \code{.COM} (2026-12-08)}
+\label{sec:asm-ega}
+
+Exporteur \code{ega-asm} : \fichier{ega\_draw.s}, \code{base.egs}
+(première frame du premier sprite), \code{base.pal} en 10h et
+\fichier{exemple.s}, omis avec une note du manifeste si la frame dépasse
+60\,000~octets (\code{EGA\_EXAMPLE\_MAX} : programme, routine et frame
+doivent tenir dans le segment unique d'un \code{.COM}). Même assembleur et
+même syntaxe que pour le VGA et le CGA.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Contrat de la routine EGA (commentaire d'en-tête de
+    \code{EGA\_DRAW\_MASKED}).}
+  \label{tab:asm-ega}
+  \small
+  \begin{tabularx}{\linewidth}{@{}lX@{}}
+    \toprule
+    Élément & Valeur \\
+    \midrule
+    CPU, assembleur & Intel 8086/8088, mode réel ; vasm \code{vasmx86\_std}, syntaxe AT\&T \\
+    Entrée & \code{DS:SI} = frame \code{.egs}, \code{ES:DI} = \hex{A000h}:($L\,y + x/8$), \code{CX} = largeur en octets (8~pixels), \code{DX} = hauteur, \code{BP} = $L$ (40 en 0Dh, 80 en 10h) \\
+    Registres & détruit \code{AX}, \code{BX}, \code{CX}, \code{DX}, \code{SI}, \code{DI} ; \code{BP} conservé ; \code{CLD} supposé \\
+    Registres EGA & pour chaque plan $p$ : \emph{Map Mask} (\hex{3C4h} index~2) = $1 \ll p$, \emph{Read Map Select} (\hex{3CEh} index~4) = $p$ ; mode d'écriture~0, \emph{Bit Mask} = \hex{FFh} et \emph{Set/Reset} inactif supposés (état du BIOS) ; en sortie \emph{Map Mask} = \hex{0Fh}, \emph{Read Map Select} = 0 \\
+    Effet & \code{plan = (plan AND masque) OR donnée}, plan par plan ; octet sauté (ni lu ni écrit) si le masque vaut \hex{FF} \\
+    Granularité & 8~pixels horizontalement, une ligne verticalement ; aucun découpage \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\begin{lstlisting}[language={},caption={[Boucle des plans de
+  \code{ega\_draw\_masked}]Boucle des quatre plans de
+  \code{ega\_draw\_masked} (\fichier{crates/sprite-formats/src/asm.rs}) ;
+  \code{BL} contient le masque de l'octet.},label={lst:asm-ega-planes}]
+        movw $0x0100,%cx        # CH = bit du plan, CL = numéro du plan
+edm_plane:
+        movw $0x3c4,%dx         # Map Mask = plan CL seul
+        movb $2,%al
+        movb %ch,%ah
+        outw %ax,%dx
+        movb $0xce,%dl          # Read Map Select = plan CL
+        movb $4,%al
+        movb %cl,%ah
+        outw %ax,%dx
+        movb %es:(%di),%al      # plan AND masque OR donnée
+        andb %bl,%al
+        orb (%si),%al
+        incw %si
+        movb %al,%es:(%di)
+        shlb $1,%ch
+        incb %cl
+        cmpb $4,%cl
+        jne edm_plane
+\end{lstlisting}
+
+\code{OUTW} vers \hex{3C4h} (ou \hex{3CEh}) écrit l'index dans \code{AL}
+puis la donnée dans \code{AH} au port suivant ; sur le bus 8~bits de
+l'EGA, c'est la paire d'écritures \enquote{index, donnée} attendue par le
+séquenceur et le contrôleur graphique \cite{ibm-ega-tr}. La lecture se fait
+plan par plan (\emph{Read Map Select}) parce qu'en mode de lecture~0 une
+lecture ne rend qu'un plan ; l'écriture, en mode~0 avec \emph{Bit Mask} =
+\hex{FFh}, remplace l'octet du seul plan autorisé par \emph{Map Mask}.
+
+\code{ega\_example\_com(e: \&EgaExample<'\_>)} produit un \code{.COM}
+(\code{.org 0x100}) : \code{cld}, \code{INT 10h} \code{AX} = \hex{000Dh} ou
+\hex{0010h} (octets \hex{FC B8 0D 00} ou \hex{FC B8 10 00} vérifiés par
+\code{ega\_examples\_assemble}), palette éventuelle par \code{INT 10h}
+\code{AX} = \hex{1002h} (\code{ES} = \code{CS} dans un \code{.COM} ;
+16~registres du \code{.pal} suivis d'un octet~0 pour la bordure), fond
+plan par plan (\emph{Map Mask} puis \code{REP STOSB} de 8\,000 ou
+28\,000~octets avec l'octet \code{fill[p]}), \emph{Map Mask} = \hex{0Fh},
+\code{BP} = $L$, un appel de \code{ega\_draw\_masked} par position, puis
+attente d'une touche et retour au mode~3 (ou boucle infinie,
+\code{wait\_key = false}). Positions de l'exporteur : (128,~80) en 0Dh,
+(256,~140) en 10h. Paramètres : \code{EgaExample} (\code{mode10h},
+\code{data}, \code{palette: Option<\&str>} (\code{None} : palette du
+BIOS), \code{width}, \code{height}, \code{fill: [u8; 4]},
+\code{positions} ($x$ multiple de~8), \code{wait\_key}). Pour un projet
+neuf en 10h (sprite 16×16 par défaut, sortie réelle), \code{vasmx86\_std -Fbin}
+produit un \fichier{exemple.com} de 365~octets.
 
 \subsection{Atari Falcon : \code{falcon\_draw\_masked} et \code{falcon\_tc\_draw} (jalon~5)}
 \label{sec:asm-falcon}
@@ -7798,7 +7967,8 @@ EXOS de la section~\ref{sec:asm-enterprise}), soit vingt-quatre cas en
 tout ; \code{atari\_example\_assembles}
 ajoute \code{falcon-asm} en \code{sw-256} et \code{sw-tc} (même en-tête
 GEMDOS \hex{60 1A}) ; trois tests sont nouveaux (un quatrième, pour le
-PC CGA, s'y ajoute le 8~décembre 2026) :
+PC CGA, puis \code{ega\_examples\_assemble} pour le PC EGA, s'y ajoutent le
+8~décembre 2026) :
 
 \begin{itemize}
   \item \code{vga\_example\_assembles} : \code{vga-asm}, \code{vasmx86\_std
@@ -7810,6 +7980,12 @@ PC CGA, s'y ajoute le 8~décembre 2026) :
     du \code{.cgt} ou du \code{.cgs}, celle du \code{.pal} en 320×200
     seulement, les premiers octets \hex{FC B8 03 00} (160×100) ou
     \hex{FC A0} (320×200, mode lu dans le \code{.pal}) et la taille
+    inférieure à \hex{0xFF00} ;
+  \item \code{ega\_examples\_assemble} (8~décembre 2026) : \code{ega-asm}
+    pour \code{pc-ega/sw-mode0dh} et \code{sw-mode10h} ; vérifie la
+    présence du \code{.egs}, celle du \code{.pal} en 10h seulement, les
+    premiers octets \hex{FC B8 0D 00} ou \hex{FC B8 10 00}, en 10h
+    \hex{B8 02 10} (\code{MOV AX, 1002h}) aux octets 6 à~8, et la taille
     inférieure à \hex{0xFF00} ;
   \item \code{archimedes\_examples\_assemble} : \code{archimedes-asm} pour
     les trois modes, \code{vasmarm\_std -quiet -m2 -Fbin -o exemple} ;

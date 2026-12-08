@@ -34,7 +34,8 @@
 //! juxtaposées de 16, 32 ou 64 pixels : cible `aga-composite`) ; `oric-hires` et `oric-asm`
 //! (Oricutron, Atmos) ; `vga-linear` et `vga-asm` (DOSBox 0.74-3) ;
 //! `cga-linear` et `cga-asm` (DOSBox 0.74-3, `machine=cga`, 160×100 et
-//! les six palettes du 320×200) ;
+//! les six palettes du 320×200) ; `ega-planar` et `ega-asm` (DOSBox
+//! 0.74-3, `machine=ega`, modes 0Dh et 10h) ;
 //! `falcon-sprite` et `falcon-asm` (Hatari 2.4.1, Falcon) ;
 //! `archimedes-sprite` et `archimedes-asm` (MAME 0.264, aa310). Relancer `cargo run -p sprite-verify` après toute
 //! modification de ces encodeurs.
@@ -43,7 +44,7 @@ use crate::atlas::{self, AtlasOptions};
 use crate::error::FormatError;
 use crate::native::{
     ScopedFrame, amiga, amiga_planar, apple2, apple2gs, archimedes, atari, c64, cga, cpc, cpcplus,
-    dai, enterprise, hex, msx1, msx2, msx2_bitmap, msx2plus, next, oric, pc, ql, rp6502, sam,
+    dai, ega, enterprise, hex, msx1, msx2, msx2_bitmap, msx2plus, next, oric, pc, ql, rp6502, sam,
     sanitize, scoped_frames, spectrum, thomson, vga,
 };
 use crate::png_io::encode_png;
@@ -359,6 +360,8 @@ static EXPORTERS: &[&dyn Exporter] = &[
     &VgaAsm,
     &CgaLinear,
     &CgaAsm,
+    &EgaPlanar,
+    &EgaAsm,
     &Msx1Patterns,
     &MSX1_ROM,
     &Msx2Sprites,
@@ -500,9 +503,12 @@ pub fn run_export_with(
     let out = exporter.export(&ctx)?;
     let mut files = out.files;
     // Commentaires des sources assembleur dans la langue courante (vasm
-    // `vasmx86_std` du PC VGA : `#`, sinon `;`).
+    // `vasmx86_std` des PC VGA, CGA et EGA : `#`, sinon `;`).
     if sprite_i18n::lang() != sprite_i18n::Lang::Fr {
-        let delim = if exporter.id().starts_with("vga") || exporter.id().starts_with("cga") {
+        let delim = if exporter.id().starts_with("vga")
+            || exporter.id().starts_with("cga")
+            || exporter.id().starts_with("ega")
+        {
             '#'
         } else {
             ';'
@@ -5293,6 +5299,192 @@ impl Exporter for CgaAsm {
                 f.sprite.name,
                 f.frame_index
             )],
+            records: Vec::new(),
+        })
+    }
+}
+
+/// Vrai pour le mode 10h de l'EGA (sinon 0Dh).
+fn ega_mode10h(mode: &ModeProfile) -> bool {
+    mode.id == "sw-mode10h"
+}
+
+/// Taille maximale des données du programme d'exemple `.COM` de l'EGA
+/// (routine, programme et frame tiennent dans le segment de 64 Ko).
+const EGA_EXAMPLE_MAX: usize = 60_000;
+
+/// PC EGA : sprite masqué en quatre plans (modes 0Dh et 10h), palette du 10h.
+pub struct EgaPlanar;
+
+impl Exporter for EgaPlanar {
+    fn id(&self) -> &'static str {
+        "ega-planar"
+    }
+    fn name(&self) -> &'static str {
+        t(
+            "PC EGA : sprite masqué en quatre plans (masque + plans 0 à 3 par octet d'écran), palette du mode 10h",
+        )
+    }
+    fn status(&self) -> ExportStatus {
+        ExportStatus::EmulatorVerified
+    }
+    fn description(&self) -> &'static str {
+        t(
+            "Modes 0Dh (320×200) et 10h (640×350). .egs : par frame, lignes de haut en bas, pour chaque octet \
+         d'écran (8 pixels, pixel de gauche dans le bit 7) cinq octets : masque (bit à 1 = transparent) puis les \
+         octets des plans 0, 1, 2 et 3 (valeur du pixel = plan 3 plan 2 plan 1 plan 0) ; octet de la ligne y en \
+         A000:L×y+x/8 dans chaque plan (L = 40 en 0Dh, 80 en 10h). Affichage, plan par plan (Map Mask 3C4h \
+         index 2, Read Map Select 3CEh index 4) : plan = (plan AND masque) OR donnée. Fichier .pal (10h \
+         seulement) : les seize registres de palette (rgbRGB, 0 à 63) pour INT 10h AX=1002h ; le 0Dh garde la \
+         palette du BIOS (index = code RGBI). Vérifié dans DOSBox 0.74-3 (machine=ega).",
+        )
+    }
+    fn supports(&self, machine: &str, mode: &str) -> bool {
+        machine == "pc-ega" && (mode == "sw-mode0dh" || mode == "sw-mode10h")
+    }
+    fn export(&self, ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatError> {
+        let mut files = Vec::new();
+        let mut manifest = Vec::new();
+        let mut records = Vec::new();
+        for &sref in &ctx.sprites {
+            let sprite = ctx.project.sprite(sref)?;
+            let frames = scoped_frames(ctx.project, &[sref]);
+            let len = ega::frame_len(sprite.size.width, sprite.size.height);
+            let mut bytes = Vec::new();
+            for f in &frames {
+                bytes.extend(ega::encode_frame(f.frame, ctx.mode.transparency)?);
+            }
+            let name = format!("{}_{}.egs", ctx.base, sanitize(&sprite.name));
+            manifest.push(tr!(
+                "{name} : « {} » {}×{}, {} octets d'écran par ligne, {len} octets par frame",
+                sprite.name,
+                sprite.size.width,
+                sprite.size.height,
+                sprite.size.width.div_ceil(8)
+            ));
+            records.push((name.clone(), offsets(frames.iter().map(|_| len))));
+            files.push(OutputFile { name, bytes });
+        }
+        if ega_mode10h(ctx.mode)
+            && let Some(sprite) = ctx
+                .sprites
+                .first()
+                .and_then(|r| ctx.project.sprite(*r).ok())
+        {
+            let cc = ColorContext::for_sprite(ctx.mode, ctx.project, sprite);
+            let pal = ega::encode_palette(&cc.codes)?;
+            files.push(OutputFile {
+                name: format!("{}.pal", ctx.base),
+                bytes: pal.to_vec(),
+            });
+            manifest.push(tr!(
+                "Palette (premier sprite) : .pal = registres 0 à 15 : {}.",
+                pal.iter()
+                    .map(|v| format!("{v:02X}h"))
+                    .collect::<Vec<_>>()
+                    .join(" ")
+            ));
+        }
+        Ok(ExportOutput {
+            files,
+            manifest,
+            records,
+        })
+    }
+}
+
+/// PC EGA : routine x86 + programme `.COM` d'exemple.
+pub struct EgaAsm;
+
+impl Exporter for EgaAsm {
+    fn id(&self) -> &'static str {
+        "ega-asm"
+    }
+    fn name(&self) -> &'static str {
+        t("PC EGA : routine x86 d'affichage masqué en quatre plans (vasm, AT&T) + exemple .COM")
+    }
+    fn status(&self) -> ExportStatus {
+        ExportStatus::EmulatorVerified
+    }
+    fn description(&self) -> &'static str {
+        t(
+            "ega_draw.s (8086 mode réel, vasm vasmx86_std, syntaxe AT&T) : ega_draw_masked, DS:SI = données \
+         ega-planar d'une frame, ES:DI = A000h:(L×y+x/8), CX = largeur en octets, DX = hauteur, BP = L (40 en \
+         0Dh, 80 en 10h) ; détruit AX, BX, CX, DX, SI, DI ; pour chaque plan p : Map Mask (3C4h, index 2) = \
+         1 << p et Read Map Select (3CEh, index 4) = p, puis plan = (plan AND masque) OR donnée ; mode \
+         d'écriture 0 et Bit Mask = FFh supposés (état du BIOS) ; Map Mask = 0Fh et Read Map Select = 0 en \
+         sortie ; positionnement à l'octet (8 pixels). exemple.s : vasmx86_std -Fbin -o exemple.com exemple.s \
+         (DOS) : mode 0Dh ou 10h, palette (10h, INT 10h AX=1002h), fond, première frame, attente d'une touche, \
+         retour au mode texte ; omis si la frame dépasse 60 000 octets. Le mode 10h exige 128 Ko de mémoire \
+         vidéo. Vérifié dans DOSBox 0.74-3 (machine=ega).",
+        )
+    }
+    fn supports(&self, machine: &str, mode: &str) -> bool {
+        EgaPlanar.supports(machine, mode)
+    }
+    fn export(&self, ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatError> {
+        let mode10h = ega_mode10h(ctx.mode);
+        let f = scoped_frames(ctx.project, &ctx.sprites)
+            .into_iter()
+            .next()
+            .ok_or_else(|| FormatError::Unsupported(tr!("aucun sprite")))?;
+        let data = ega::encode_frame(f.frame, ctx.mode.transparency)?;
+        let size = f.frame.size();
+        let dn = format!("{}.egs", ctx.base);
+        let pn = format!("{}.pal", ctx.base);
+        let (x, y) = if mode10h { (256, 140) } else { (128, 80) };
+        let big = data.len() > EGA_EXAMPLE_MAX;
+        let program = (!big).then(|| {
+            crate::asm::ega_example_com(&crate::asm::EgaExample {
+                mode10h,
+                data: &dn,
+                palette: mode10h.then_some(pn.as_str()),
+                width: size.width as u16,
+                height: size.height as u16,
+                fill: [0; 4],
+                positions: &[(x, y)],
+                wait_key: true,
+            })
+        });
+        let mut files = vec![
+            OutputFile {
+                name: "ega_draw.s".into(),
+                bytes: crate::asm::EGA_DRAW_MASKED.as_bytes().to_vec(),
+            },
+            OutputFile {
+                name: dn,
+                bytes: data,
+            },
+        ];
+        if mode10h {
+            let cc = ColorContext::for_sprite(ctx.mode, ctx.project, f.sprite);
+            files.push(OutputFile {
+                name: pn,
+                bytes: ega::encode_palette(&cc.codes)?.to_vec(),
+            });
+        }
+        let manifest = match program {
+            Some(program) => {
+                files.push(OutputFile {
+                    name: "exemple.s".into(),
+                    bytes: program.into_bytes(),
+                });
+                tr!(
+                    "exemple.s : « {} », frame {}, en ({x}, {y}) sur fond de valeur 0 ; une touche rend la main.",
+                    f.sprite.name,
+                    f.frame_index
+                )
+            }
+            None => tr!(
+                "exemple.s omis : la frame « {} » ({}×{}) dépasse 60 000 octets et ne tient pas dans un programme .COM.",
+                f.sprite.name,
+                size.width,
+                size.height
+            ),
+        };
+        Ok(ExportOutput {
+            files,
+            manifest: vec![manifest],
             records: Vec::new(),
         })
     }
@@ -14139,6 +14331,127 @@ mod tests {
         // Les exporteurs CGA ne prennent pas les autres machines.
         let vga = project("pc-vga", "sw-mode13h");
         assert!(run_export(&vga, "cga-linear", &ExportScope::Project).is_err());
+    }
+
+    #[test]
+    fn ega_examples_assemble() {
+        let vasm = find_vasm("VASMX86", "vasmx86_std");
+        let Some(vasm) = vasm else {
+            eprintln!("vasmx86_std absent : assemblage non vérifié");
+            return;
+        };
+        for (mode, code) in [("sw-mode0dh", 0x0Du8), ("sw-mode10h", 0x10)] {
+            let p = project("pc-ega", mode);
+            let files = run_export(&p, "ega-asm", &ExportScope::Project).unwrap();
+            assert!(files.iter().any(|f| f.name.ends_with(".egs")), "{mode}");
+            assert_eq!(
+                files.iter().any(|f| f.name.ends_with(".pal")),
+                mode == "sw-mode10h"
+            );
+            let dir = std::env::temp_dir().join(format!("ex-ega-{mode}-{}", std::process::id()));
+            write_outputs(&dir, &files).unwrap();
+            let r = std::process::Command::new(&vasm)
+                .args(["-quiet", "-Fbin", "-o", "exemple.com", "exemple.s"])
+                .current_dir(&dir)
+                .output()
+                .unwrap();
+            assert!(
+                r.status.success(),
+                "{mode}: {}",
+                String::from_utf8_lossy(&r.stderr)
+            );
+            let com = std::fs::read(dir.join("exemple.com")).unwrap();
+            // CLD puis MOV AX, 000Dh ou 0010h (mode BIOS).
+            assert_eq!(&com[..4], &[0xFC, 0xB8, code, 0x00]);
+            if mode == "sw-mode10h" {
+                // MOV AX, 1002h : chargement des registres de palette.
+                assert_eq!(&com[6..9], &[0xB8, 0x02, 0x10]);
+            }
+            assert!(com.len() < 0xFF00, "un .COM tient dans un segment");
+            std::fs::remove_dir_all(&dir).unwrap();
+        }
+    }
+
+    #[test]
+    fn ega_planar_vectors_and_refusals() {
+        // 10h : palette non triviale (16 codes parmi 64), une ligne de 10
+        // pixels (vecteur de `native::ega`).
+        let codes: Vec<HwColor> = (0..16).map(|i| HwColor((i * 7 + 3) % 64)).collect();
+        let mut p = Project::new(
+            "v",
+            "pc-ega",
+            "sw-mode10h",
+            sprite_core::Palette::new("p", codes.clone()),
+            sprite_core::Size::new(10, 1),
+            0,
+        )
+        .unwrap();
+        let f = p
+            .frame_mut(sprite_core::SpriteRef::new(0, 0).anim(0).frame(0))
+            .unwrap();
+        let pixels = [
+            Some(1u32),
+            None,
+            Some(15),
+            Some(0),
+            Some(6),
+            Some(9),
+            Some(2),
+            Some(12),
+            Some(5),
+            None,
+        ];
+        for (x, v) in pixels.iter().enumerate() {
+            let ink = v.map_or(sprite_core::Ink::Erase, sprite_core::Ink::Color);
+            f.paint(
+                sprite_core::Point::new(x as i32, 0),
+                ink,
+                Transparency::Mask,
+            );
+        }
+        let files = run_export(&p, "ega-planar", &ExportScope::Project).unwrap();
+        let get = |ext: &str| {
+            files
+                .iter()
+                .find(|f| f.name.ends_with(ext))
+                .unwrap()
+                .bytes
+                .clone()
+        };
+        assert_eq!(
+            get(".egs"),
+            vec![0x40, 0xA4, 0x2A, 0x29, 0x25, 0x7F, 0x80, 0x00, 0x80, 0x00]
+        );
+        let pal: Vec<u8> = codes.iter().map(|c| c.0 as u8).collect();
+        assert_eq!(get(".pal"), pal);
+        // Plein écran 10h : 140 000 octets par frame, exemple .COM omis.
+        let (_, m) = find_mode("pc-ega", "sw-mode10h").unwrap();
+        let full = Project::new(
+            "plein",
+            "pc-ega",
+            "sw-mode10h",
+            default_palette(m),
+            sprite_core::Size::new(640, 350),
+            sprite_hardware::model::default_fill(m),
+        )
+        .unwrap();
+        let files = run_export(&full, "ega-asm", &ExportScope::Project).unwrap();
+        assert!(files.iter().all(|f| f.name != "exemple.s"));
+        assert!(files.iter().any(|f| f.name == "ega_draw.s"));
+        // 0Dh : palette du BIOS imposée (index = code RGBI) ; une palette
+        // permutée est refusée par l'export natif.
+        let mut d = project("pc-ega", "sw-mode0dh");
+        let files = run_export(&d, "ega-planar", &ExportScope::Project).unwrap();
+        assert!(files.iter().all(|f| !f.name.ends_with(".pal")));
+        d.palettes[0].entries.swap(1, 2);
+        assert!(matches!(
+            run_export(&d, "ega-planar", &ExportScope::Project),
+            Err(FormatError::NotCompliant { .. })
+        ));
+        assert!(run_export(&d, "png-atlas", &ExportScope::Project).is_ok());
+        // Les exporteurs EGA ne prennent pas les autres machines.
+        let cga = project("pc-cga", "sw-320x200");
+        assert!(run_export(&cga, "ega-planar", &ExportScope::Project).is_err());
     }
 
     #[test]

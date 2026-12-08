@@ -782,7 +782,7 @@ Ces raccourcis sont rappelés par \menu{Aide}{Raccourcis clavier} ;
     1.3 (et 3.x pour l'A1200) et vasmm68k\_mot ; hatari, hconsole et une image
     TOS ; mono et CSpect ; wine, dcmoto et vasm6809\_oldstyle ; Oricutron, la
     ROM \fichier{basic11b.rom} et vasm6502\_oldstyle ; dosbox et
-    vasmx86\_std pour les cibles \texttt{vga} et \texttt{cga} ; mame, vasmarm\_std et les ROM
+    vasmx86\_std pour les cibles \texttt{vga}, \texttt{cga} et \texttt{ega} ; mame, vasmarm\_std et les ROM
     \fichier{aa310.zip} et \fichier{archimedes\_keyboard.zip} pour la cible
     \texttt{archimedes} ; mame et la ROM \fichier{ep128.zip} pour la cible
     \texttt{enterprise}, plus unzip, zip et la cartouche IS-BASIC pour la
@@ -1042,6 +1042,21 @@ Ces raccourcis sont rappelés par \menu{Aide}{Raccourcis clavier} ;
     dans la mémoire écran en 160×100, il doit faire de même. Les cartes
     compatibles ultérieures n'ont généralement pas ce défaut ; DOSBox ne
     l'émule pas.
+  \item[PC EGA, mode 0Dh : \id{palette.fixed}]
+    La palette du mode 0Dh est celle du BIOS, dans l'ordre des codes RGBI ;
+    une palette permutée ou modifiée hors de l'éditeur est refusée.
+    Reconvertissez le projet vers \id{pc-ega/sw-mode0dh}, ou reprenez la
+    palette par défaut du mode.
+  \item[PC EGA, mode 10h : couleurs fausses ou 4~couleurs seulement sur une
+    vraie carte]
+    Le mode 10h en 16~couleurs exige une carte de 128~Ko ; une carte de
+    64~Ko n'en affiche que quatre. Vérifiez aussi que le programme charge
+    le fichier \fichier{.pal} (le programme d'exemple le fait par
+    \texttt{INT 10h}, \texttt{AX = 1002h}).
+  \item[PC EGA : l'exemple \fichier{exemple.s} manque]
+    La frame dépasse 60\,000~octets et ne tiendrait pas dans un
+    \fichier{.COM} ; le manifeste l'indique. Exportez un sprite plus petit,
+    ou chargez le \fichier{.egs} depuis votre propre programme.
   \item[MSX2+ ou turbo~R : \id{sprite.size}]
     En SCREEN~12 et en SCREEN~10/11, la largeur doit être un multiple de 4
     (groupes de 4~pixels).
@@ -1144,7 +1159,7 @@ Ces raccourcis sont rappelés par \menu{Aide}{Raccourcis clavier} ;
     (clic droit, gomme) les pixels qui doivent laisser voir le décor.
   \item[Le noir de mon sprite logiciel est opaque]
     Cela concerne les modes à masque binaire (Spectrum, CPC, SAM Coupé,
-    Atari, Thomson, CGA, VGA, Archimedes, MSX2 en SCREEN~5 à~8, MSX2+, Amiga en
+    Atari, Thomson, CGA, EGA, VGA, Archimedes, MSX2 en SCREEN~5 à~8, MSX2+, Amiga en
     bitplans, Enterprise, DAI, Sinclair QL, Apple~//e, Apple IIGS\ldots).
     En 320×200 du PC CGA, la valeur~0 est la couleur de fond de l'écran :
     un pixel de fond reste opaque et recouvre le décor.
@@ -1221,10 +1236,11 @@ Ces raccourcis sont rappelés par \menu{Aide}{Raccourcis clavier} ;
 
 \begin{itemize}
   \item \textbf{Les vingt-deux familles du cahier sont éditables}, ainsi
-    que le Sinclair QL, l'Apple~//e, l'Apple IIGS, le Picocomputer 6502 et
-    le PC CGA, ajoutés hors cahier (31 profils, 133 modes au 8 décembre
-    2026) : PC
-    moderne, PC MCGA/VGA (mode 13h), PC CGA (160×100 et 320×200), ZX Spectrum, ZX Spectrum Next (sprites
+    que le Sinclair QL, l'Apple~//e, l'Apple IIGS, le Picocomputer 6502,
+    le PC CGA et le PC EGA, ajoutés hors cahier (32 profils, 135 modes au
+    8 décembre 2026) : PC
+    moderne, PC MCGA/VGA (mode 13h), PC CGA (160×100 et 320×200), PC EGA
+    (modes 0Dh et 10h), ZX Spectrum, ZX Spectrum Next (sprites
     matériels), Commodore~64 (sprites matériels), Amstrad CPC (modes 0, 1,
     2), MSX1, TI-99/4A, MSX2 (sprites matériels et SCREEN~5 à~8), MSX2+ et
     turbo~R (SCREEN~12, SCREEN~10/11, sprites matériels et SCREEN~5 à~8
@@ -1418,7 +1434,7 @@ Ces raccourcis sont rappelés par \menu{Aide}{Raccourcis clavier} ;
     l'Atari (y compris le Falcon en 256 couleurs), le TO8 et le TO9, le
     Spectrum Next (palette des sprites), l'Amiga AGA, les sprites attachés
     de l'Amiga (COLOR17--31), les modes en bitplans de l'Amiga, le VGA
-    (DAC), le CGA en 320×200 (fond et jeu de couleurs), l'Archimedes (\texttt{VDU 19}), l'Enterprise (COL0--COL7 et
+    (DAC), le CGA en 320×200 (fond et jeu de couleurs), l'EGA en mode 10h (16 registres), l'Archimedes (\texttt{VDU 19}), l'Enterprise (COL0--COL7 et
     FIXBIAS), le DAI en 4 couleurs (4 registres) et l'Apple IIGS (palette~0,
     y compris en mode 640, ou ses 16 palettes en palette par ligne)
     n'ont qu'une palette matérielle,
@@ -1437,7 +1453,7 @@ Ces raccourcis sont rappelés par \menu{Aide}{Raccourcis clavier} ;
     pour le Sinclair QL (\id{ql-asm}) en 68008, pour les Thomson
     (\id{thomson-asm}) en 6809, pour l'Oric (\id{oric-asm}) et
     l'Apple~//e (\id{a2-asm}) en 6502, pour
-    le VGA (\id{vga-asm}) et le CGA (\id{cga-asm}) en x86 16~bits (syntaxe AT\&T) et pour
+    le VGA (\id{vga-asm}), le CGA (\id{cga-asm}) et l'EGA (\id{ega-asm}) en x86 16~bits (syntaxe AT\&T) et pour
     l'Archimedes (\id{archimedes-asm}) en ARM2, et, pour cc65, pour
     l'Apple IIGS (\id{gs-asm}) en 65816. Elles supposent que le
     sprite tient dans l'écran (pas de découpage aux bords) et ne restaurent
@@ -1445,7 +1461,7 @@ Ces raccourcis sont rappelés par \menu{Aide}{Raccourcis clavier} ;
     \id{cpcplus-cpr} et \id{next-nex} sont des démonstrations, pas des
     bibliothèques. Rien n'est fourni pour le C64, le TI-99/4A ni les
     sprites matériels de l'Amiga. \id{sam-asm}, \id{atari-asm},
-    \id{falcon-asm}, \id{amiga-asm}, \id{vga-asm}, \id{cga-asm}, \id{archimedes-asm},
+    \id{falcon-asm}, \id{amiga-asm}, \id{vga-asm}, \id{cga-asm}, \id{ega-asm}, \id{archimedes-asm},
     \id{msx2plus-rom}, \id{thomson-asm}, \id{oric-asm}, \id{cpcplus-cpr}
     et les programmes d'exemple d'\id{ep-asm}, de \id{dai-asm}, de
     \id{ql-asm}, d'\id{a2-asm} et de \id{gs-asm} n'utilisent que la

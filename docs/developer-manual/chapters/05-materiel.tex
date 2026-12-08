@@ -377,7 +377,7 @@ tableau compte désormais \textbf{30~machines (les 22~familles du cahier,
 plus le Sinclair QL, l'Apple //e, l'Apple IIGS et le Picocomputer 6502) et
 112~modes} (31~machines et 133~modes au décompte de \code{sprite-cli
 profiles} du 8~décembre 2026 avec le PC CGA, 131 au commit \code{f7ae4c8}
-qui le précède ; 112 au décompte de \code{cargo run -q -p sprite-cli -{}-
+qui le précède ; 32~machines et 135~modes le même jour avec le PC EGA ; 112 au décompte de \code{cargo run -q -p sprite-cli -{}-
 profiles} du 29~novembre 2026, soit les 103 ci-dessous et les neuf modes
 du Picocomputer ; 71 au décompte de \code{sprite-cli profiles} du 23~novembre
 2026, après l'ajout des six modes graphiques du DAI ; puis \code{sw-ehb} et
@@ -1179,6 +1179,68 @@ les données mais la routine : \code{cga\_text\_draw\_masked} n'accède à la
 mémoire qu'au début d'un retour de balayage (section~\ref{sec:asm-cga}).
 DOSBox ne l'émule pas. Exports : section~\ref{sec:exp-cga} ; vérification :
 section~\ref{sec:verif-cga}.
+
+\subsection{PC EGA : modes 0Dh et 10h (ajout de l'utilisateur, 2026-12-08)}
+\label{sec:mat-ega}
+
+\fichier{profiles/ega.rs} (référence \code{[pc-ega]}
+\cite{ibm-ega-tr,wiki-ega}, règles vérifiées dans DOSBox~0.74-3
+\cite{vga-dosbox} avec \code{machine=ega}, ADR-069) décrit la machine
+\code{pc-ega}, troisième machine PC à côté de \code{pc-cga} et
+\code{pc-vga}. Les deux modes sont \code{SpriteKind::Software},
+\code{Transparency::Mask}, \code{SizeRule::Any} à la taille de l'écran,
+grille 8×8 (un octet de plan), \code{limits: None}.
+
+\paragraph{Mémoire et registres.} Quatre plans de bits à la même adresse
+\hex{A000:0000}, $L$ octets par ligne et par plan ($L = 40$ en 0Dh, 80 en
+10h), pixel de gauche dans le bit~7, valeur du pixel = C3\,C2\,C1\,C0 (plan~0
+= poids faible) : un index des 16~registres de palette du contrôleur
+d'attributs. Écriture : registre \emph{Map Mask} du séquenceur
+(\hex{3C4h} index~2) ; lecture : \emph{Read Map Select} du contrôleur
+graphique (\hex{3CEh} index~4) ; disposition détaillée
+figure~\ref{fig:ega-layout}.
+
+\paragraph{Registres de palette et balayage 200~lignes.} Chaque registre
+a 6~bits \code{r g b R V B} (primaires à \hex{AA}, secondaires à \hex{55}) :
+\code{PALETTE64} énumère les 64~couleurs, nommées par leur motif binaire
+(\code{rgbRGB 010100}, identique dans toutes les langues ; le test
+\code{tests/i18n.rs} l'admet par \code{is\_ega\_code\_name}). En 200~lignes,
+le moniteur n'utilise que R, V, B et l'intensité (broche~6, vert
+secondaire) : \code{rgbi\_of\_200\_line\_register} rend le code RGBI
+affiché, les bits 3 et~5 étant ignorés. Les registres permettent donc de
+permuter les 16~couleurs RGBI, pas d'en ajouter ; vérifié dans DOSBox
+(section~\ref{sec:verif-ega}).
+
+\begin{lstlisting}[language=Rust,caption={[Registre de palette de l'EGA en
+  200~lignes]Couleur affichée par un registre de palette en 200~lignes
+  (doc-test de \code{rgbi\_of\_200\_line\_register}).},label={lst:ega-200}]
+use sprite_hardware::profiles::ega::rgbi_of_200_line_register;
+assert_eq!(rgbi_of_200_line_register(0x14), 12); // vert secondaire = intensité
+assert_eq!(rgbi_of_200_line_register(0x3F), 15);
+assert_eq!(rgbi_of_200_line_register(0x28), 0); // bits 3 et 5 ignorés
+\end{lstlisting}
+
+\paragraph{\code{sw-mode0dh}.} Palette physique de \code{pc-cga} (RGBI,
+marron \hex{\#AA5500}), règle \code{PaletteRule::Fixed} sur l'identité :
+la palette du BIOS (registres \hex{00h}--\hex{07h}, \hex{10h}--\hex{17h},
+\code{DEFAULT\_0DH}) donne index = code RGBI, et l'éditeur ne propose pas le
+remappage, qui n'ajouterait aucune couleur (ADR-069). Pixel 5:6.
+
+\paragraph{\code{sw-mode10h}.} Palette physique \code{PHYSICAL64}, règle
+\code{PaletteRule::Free} de 16~entrées, palette par défaut
+\code{DEFAULT\_10H} (celle du BIOS : les 16~couleurs CGA, marron =
+\hex{14h}). 128~Ko de mémoire vidéo supposés : avec 64~Ko, les plans sont
+chaînés deux à deux et seules 4~couleurs restent (table \emph{Color
+Mapping} du TR) ; ce cas n'est pas proposé. Pixel réel 1:1,37, approché par
+\code{PixelAspect \{ x: 3, y: 4 \}} (le canevas agrandit par multiples
+entiers).
+
+Aucune variante nouvelle du modèle : validation, conversion, import PNG et
+outils de palette traitent les deux modes par les règles \code{Fixed} et
+\code{Free} existantes (tests \code{validate::tests::ega\_palettes},
+\code{convert::tests::conversion\_to\_ega\_modes\_is\_compliant}).
+Exports : section~\ref{sec:exp-ega} ; vérification :
+section~\ref{sec:verif-ega}.
 
 \subsection{Thomson TO9 : mode attributs (jalon~5)}
 \label{sec:mat-to9}
@@ -6310,7 +6372,7 @@ jamais appliqués silencieusement}. Les clés entre crochets (\code{[zx-ula]},
 \code{[msx-turbo-r]}, \code{[msx2plus-sprites]}, \code{[msx2plus-yae]}, \code{[amiga-planar]}, \code{[v9938-bitmap]},
 \code{[enterprise-nick]}, \code{[dai-pgg]}, \code{[amiga-ham-ehb]}\dots{} et,
 hors cahier, \code{[ql-screen]}, \code{[iigs-shr]}, \code{[iigs-scb]},
-\code{[iigs-fill]}, \code{[iigs-640]}, \code{[apple2-hgr]}, \code{[apple2-lores]}, \code{[apple2-dhgr]}, \code{[rp6502-vga]} et \code{[pc-cga]}) sont
+\code{[iigs-fill]}, \code{[iigs-640]}, \code{[apple2-hgr]}, \code{[apple2-lores]}, \code{[apple2-dhgr]}, \code{[rp6502-vga]}, \code{[pc-cga]} et \code{[pc-ega]}) sont
 celles du champ \code{references} des profils (exception : la machine
 \code{msx-turbo-r} réutilise les modes du MSX2+, dont les champs citent
 \code{msx2plus-yjk}, \code{msx2plus-yae} (SCREEN~10/11) et, pour les modes repris du MSX2,
@@ -6399,6 +6461,7 @@ puis ZXSEC pour les exports BASIC du Spectrum (28~novembre 2026) ;
     \midrule
     \multicolumn{2}{@{}l}{\emph{Hors cahier (ajout de l'utilisateur, 8~décembre 2026)}} \\
     \code{pc-cga} & notes CGA de John Elliott \cite{seasip-cga} (registres \hex{3D8h}, \hex{3D9h}, \hex{3DAh}, mémoire, neige, 160×100), Wikipedia \cite{wiki-cga} (couleurs, marron, palettes, rapport 5:6, entrelacement), programme \code{cgax16demo} \cite{cgax16demo} (valeurs du 6845) ; Technical Reference d'IBM non relue ; les six jeux, le 160×100 et l'entrelacement \emph{vérifiés} dans DOSBox~0.74-3 (\code{machine=cga}) ; neige non émulée \\
+    \code{pc-ega} & Technical Reference d'IBM du 2~août 1984 \cite{ibm-ega-tr} (Enhanced Color Display, \emph{Color Mapping}, \emph{Map Mask}, \emph{Read Map Select}, registres de palette, connecteur, BIOS), Wikipedia \cite{wiki-ega} ; les deux modes, la règle des 200~lignes et une palette 10h quelconque \emph{vérifiés} dans DOSBox~0.74-3 (\code{machine=ega}) ; cas 64~Ko non vérifié \\
   \bottomrule
 \end{longtable}
 }

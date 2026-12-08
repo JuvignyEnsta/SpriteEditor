@@ -1132,6 +1132,29 @@ Points d'attention :
       \item côté \crate{sprite-verify} : module \code{cga} (cible
         \code{cga}).
     \end{itemize}
+    PC EGA (8~décembre 2026, ADR-069, sections~\ref{sec:mat-ega},
+    \ref{sec:exp-ega}, \ref{sec:asm-ega} et~\ref{sec:verif-ega}), sans
+    variante nouvelle du modèle (règles \code{Fixed} et \code{Free}) :
+    \begin{itemize}
+      \item \code{sprite\_hardware::profiles::ega} (module nouveau) :
+        \code{PALETTE64}, \code{PHYSICAL64}, \code{DEFAULT\_0DH},
+        \code{DEFAULT\_10H}, \code{rgbi\_of\_200\_line\_register},
+        \code{MODES} ;
+      \item \code{sprite\_formats::native::ega} (module nouveau) :
+        \code{ROW\_BYTES\_0DH}, \code{ROW\_BYTES\_10H},
+        \code{GROUP\_BYTES}, \code{offset}, \code{frame\_len},
+        \code{encode\_frame}, \code{decode\_frame},
+        \code{encode\_palette}, \code{apply\_masked},
+        \code{pixel\_value} ;
+      \item \code{sprite\_formats::asm} : \code{EGA\_DRAW\_MASKED},
+        \code{EgaExample}, \code{ega\_example\_com} ;
+        \code{sprite\_formats::export} : exporteurs \code{EgaPlanar}
+        (\code{ega-planar}) et \code{EgaAsm} (\code{ega-asm}) ;
+      \item côté \crate{sprite-verify} : module \code{ega} (cible
+        \code{ega}) ; \code{cga::run\_dosbox}, \code{compare},
+        \code{file} et \code{dosbox\_version} deviennent
+        \code{pub(crate)} pour être partagés.
+    \end{itemize}
     L'extrait du listing~\ref{lst:scene-api} (chapitre~\ref{chap:modele})
     montre la création, la validation et le rendu d'une scène.
 \end{itemize}

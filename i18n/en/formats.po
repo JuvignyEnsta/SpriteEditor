@@ -5304,3 +5304,120 @@ msgstr "background, intensity, palette (.pal file)"
 
 msgid "fond (16 Ko, deux banques)"
 msgstr "background (16 KB, two banks)"
+
+msgid "ega_draw_masked : sprite masqué EGA 0Dh / 10h (format ega-planar .egs)."
+msgstr "ega_draw_masked: masked EGA 0Dh / 10h sprite (ega-planar .egs format)."
+
+msgid "Entrée : DS:SI = données d'une frame (masque puis plans 0 à 3 par octet),"
+msgstr "Input: DS:SI = frame data (mask then planes 0 to 3 per byte),"
+
+msgid "ES:DI = octet écran (ES = A000h, DI = L × y + x / 8),"
+msgstr "ES:DI = screen byte (ES = A000h, DI = L × y + x / 8),"
+
+msgid "CX = largeur en octets (8 pixels), DX = hauteur,"
+msgstr "CX = width in bytes (8 pixels), DX = height,"
+
+msgid "BP = L, octets par ligne et par plan (40 en 0Dh, 80 en 10h)."
+msgstr "BP = L, bytes per line and per plane (40 in 0Dh, 80 in 10h)."
+
+msgid "Détruit : AX, BX, CX, DX, SI, DI. Direction : CLD supposé."
+msgstr "Destroys: AX, BX, CX, DX, SI, DI. Direction: CLD assumed."
+
+msgid "Registres EGA : Map Mask (3C4h, index 2) et Read Map Select (3CEh,"
+msgstr "EGA registers: Map Mask (3C4h, index 2) and Read Map Select (3CEh,"
+
+msgid "index 4) plan par plan ; mode d'écriture 0 et Bit Mask = FFh supposés."
+msgstr "index 4) plane by plane; write mode 0 and Bit Mask = FFh assumed."
+
+msgid "En sortie : Map Mask = 0Fh, Read Map Select = 0."
+msgstr "On exit: Map Mask = 0Fh, Read Map Select = 0."
+
+msgid "Effet : plan = (plan AND masque) OR donnée, plan par plan."
+msgstr "Effect: plane = (plane AND mask) OR data, plane by plane."
+
+msgid "lignes restantes"
+msgstr "remaining lines"
+
+msgid "AL = masque (1 = transparent)"
+msgstr "AL = mask (1 = transparent)"
+
+msgid "octet transparent"
+msgstr "transparent byte"
+
+msgid "BL = masque"
+msgstr "BL = mask"
+
+msgid "CH = bit du plan, CL = numéro du plan"
+msgstr "CH = plane bit, CL = plane number"
+
+msgid "Map Mask = plan CL seul"
+msgstr "Map Mask = plane CL only"
+
+msgid "Read Map Select = plan CL"
+msgstr "Read Map Select = plane CL"
+
+msgid "plan AND masque OR donnée"
+msgstr "plane AND mask OR data"
+
+msgid "quatre plans ignorés"
+msgstr "four planes skipped"
+
+msgid "Map Mask = 0Fh (quatre plans)"
+msgstr "Map Mask = 0Fh (four planes)"
+
+msgid "Read Map Select = 0"
+msgstr "Read Map Select = 0 (plane 0)"
+
+msgid "mode EGA {mode}h"
+msgstr "EGA mode {mode}h"
+
+msgid "16 registres de palette + bordure (ES = CS)"
+msgstr "16 palette registers + border (ES = CS)"
+
+msgid "fond, plan par plan"
+msgstr "background, plane by plane"
+
+msgid "Map Mask : plan {p}"
+msgstr "Map Mask: plane {p}"
+
+msgid "Map Mask = 0Fh"
+msgstr "Map Mask = 0Fh (all planes)"
+
+msgid "octets par ligne et par plan"
+msgstr "bytes per line and per plane"
+
+msgid "{name} : « {} » {}×{}, {} octets d'écran par ligne, {len} octets par frame"
+msgstr "{name}: “{}” {}×{}, {} screen bytes per line, {len} bytes per frame"
+
+msgid "Palette (premier sprite) : .pal = registres 0 à 15 : {}."
+msgstr "Palette (first sprite): .pal = registers 0 to 15: {}."
+
+msgid "exemple.s : « {} », frame {}, en ({x}, {y}) sur fond de valeur 0 ; une touche rend la main."
+msgstr "exemple.s: “{}”, frame {}, at ({x}, {y}) on a background of value 0; a key press returns control."
+
+msgid "exemple.s omis : la frame « {} » ({}×{}) dépasse 60 000 octets et ne tient pas dans un programme .COM."
+msgstr "exemple.s omitted: frame “{}” ({}×{}) exceeds 60,000 bytes and does not fit in a .COM program."
+
+msgid "PC EGA : sprite masqué en quatre plans (masque + plans 0 à 3 par octet d'écran), palette du mode 10h"
+msgstr "PC EGA: masked sprite in four planes (mask + planes 0 to 3 per screen byte), mode 10h palette"
+
+msgid "Modes 0Dh (320×200) et 10h (640×350). .egs : par frame, lignes de haut en bas, pour chaque octet d'écran (8 pixels, pixel de gauche dans le bit 7) cinq octets : masque (bit à 1 = transparent) puis les octets des plans 0, 1, 2 et 3 (valeur du pixel = plan 3 plan 2 plan 1 plan 0) ; octet de la ligne y en A000:L×y+x/8 dans chaque plan (L = 40 en 0Dh, 80 en 10h). Affichage, plan par plan (Map Mask 3C4h index 2, Read Map Select 3CEh index 4) : plan = (plan AND masque) OR donnée. Fichier .pal (10h seulement) : les seize registres de palette (rgbRGB, 0 à 63) pour INT 10h AX=1002h ; le 0Dh garde la palette du BIOS (index = code RGBI). Vérifié dans DOSBox 0.74-3 (machine=ega)."
+msgstr "Modes 0Dh (320×200) and 10h (640×350). .egs: per frame, lines from top to bottom, for each screen byte (8 pixels, leftmost pixel in bit 7) five bytes: mask (bit set = transparent) then the bytes of planes 0, 1, 2 and 3 (pixel value = plane 3 plane 2 plane 1 plane 0); byte of line y at A000:L×y+x/8 in each plane (L = 40 in 0Dh, 80 in 10h). Display, plane by plane (Map Mask 3C4h index 2, Read Map Select 3CEh index 4): plane = (plane AND mask) OR data. .pal file (10h only): the sixteen palette registers (rgbRGB, 0 to 63) for INT 10h AX=1002h; 0Dh keeps the BIOS palette (index = RGBI code). Verified in DOSBox 0.74-3 (machine=ega)."
+
+msgid "PC EGA : routine x86 d'affichage masqué en quatre plans (vasm, AT&T) + exemple .COM"
+msgstr "PC EGA: x86 masked drawing routine in four planes (vasm, AT&T) + .COM example"
+
+msgid "ega_draw.s (8086 mode réel, vasm vasmx86_std, syntaxe AT&T) : ega_draw_masked, DS:SI = données ega-planar d'une frame, ES:DI = A000h:(L×y+x/8), CX = largeur en octets, DX = hauteur, BP = L (40 en 0Dh, 80 en 10h) ; détruit AX, BX, CX, DX, SI, DI ; pour chaque plan p : Map Mask (3C4h, index 2) = 1 << p et Read Map Select (3CEh, index 4) = p, puis plan = (plan AND masque) OR donnée ; mode d'écriture 0 et Bit Mask = FFh supposés (état du BIOS) ; Map Mask = 0Fh et Read Map Select = 0 en sortie ; positionnement à l'octet (8 pixels). exemple.s : vasmx86_std -Fbin -o exemple.com exemple.s (DOS) : mode 0Dh ou 10h, palette (10h, INT 10h AX=1002h), fond, première frame, attente d'une touche, retour au mode texte ; omis si la frame dépasse 60 000 octets. Le mode 10h exige 128 Ko de mémoire vidéo. Vérifié dans DOSBox 0.74-3 (machine=ega)."
+msgstr "ega_draw.s (8086 real mode, vasm vasmx86_std, AT&T syntax): ega_draw_masked, DS:SI = ega-planar data of one frame, ES:DI = A000h:(L×y+x/8), CX = width in bytes, DX = height, BP = L (40 in 0Dh, 80 in 10h); destroys AX, BX, CX, DX, SI, DI; for each plane p: Map Mask (3C4h, index 2) = 1 << p and Read Map Select (3CEh, index 4) = p, then plane = (plane AND mask) OR data; write mode 0 and Bit Mask = FFh assumed (BIOS state); Map Mask = 0Fh and Read Map Select = 0 on exit; byte positioning (8 pixels). exemple.s: vasmx86_std -Fbin -o exemple.com exemple.s (DOS): mode 0Dh or 10h, palette (10h, INT 10h AX=1002h), background, first frame, wait for a key, back to text mode; omitted if the frame exceeds 60,000 bytes. Mode 10h requires 128 KB of video memory. Verified in DOSBox 0.74-3 (machine=ega)."
+
+msgid "pixel ({}, {}) : index {v} > 15"
+msgstr "pixel ({}, {}): index {v} > 15"
+
+msgid "donnée sous le masque"
+msgstr "data under the mask"
+
+msgid "palette EGA : {} entrées (16 registres)"
+msgstr "EGA palette: {} entries (16 registers)"
+
+msgid "palette EGA : entrée {i}, code {} > 63"
+msgstr "EGA palette: entry {i}, code {} > 63"

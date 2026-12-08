@@ -2206,6 +2206,51 @@ palette (mode 5) n'est pas documentée par IBM et manque sur certaines cartes
 IBM ultérieures ; (3) le 160×100 n'est pas un mode graphique du BIOS : il
 faut reprogrammer le 6845, et la carte IBM d'origine y produit de la neige.
 
+### [pc-ega] PC EGA — modes 0Dh (320×200, 16 couleurs) et 10h (640×350, 16 parmi 64) (ajout de l'utilisateur, 2026-12-08, ADR-069)
+
+Demande de l'utilisateur (2026-12-08) : EGA en 320×200 « 16 couleurs fixes
+(compatibles CGA) » et en 640×350 « 16 couleurs parmi 64 ». Machine
+`pc-ega`, modes `sw-mode0dh` et `sw-mode10h`.
+
+| Point | Valeur retenue | Confiance |
+|---|---|---|
+| Mémoire | quatre plans de bits (« maps » C0 à C3) à la **même adresse** `A000:0000` ; `L` octets par ligne et par plan (`L` = 40 en 0Dh, 80 en 10h), lignes consécutives sans entrelacement ; octet du pixel `(x, y)` en `L × y + x / 8` ; **pixel de gauche dans le bit 7** ; valeur du pixel `C3 C2 C1 C0` (plan 0 = bit de poids faible), index d'un des 16 registres de palette | haute (TR IBM ; vérifiée dans DOSBox) |
+| Écriture | registre *Map Mask* du séquenceur (port `3C4h` index 2, données `3C5h`, bits 0–3) : plans modifiés par une écriture du processeur ; en mode d'écriture 0 avec *Bit Mask* (`3CEh` index 8) = FFh et *Enable Set/Reset* (`3CEh` index 1) = 0, l'octet écrit va tel quel dans chaque plan sélectionné (état laissé par le BIOS après un changement de mode) | haute (TR IBM ; vérifiée) |
+| Lecture | registre *Read Map Select* du contrôleur graphique (`3CEh` index 4, bits 0–1) : plan renvoyé par une lecture en mode de lecture 0 | haute (TR IBM ; vérifiée) |
+| Routine masquée | pour chaque plan `p` : *Map Mask* = `1 << p`, *Read Map Select* = `p`, puis `plan = (plan AND masque) OR donnée` ; *Map Mask* = 0Fh et *Read Map Select* = 0 en sortie. `OUTW` vers `3C4h`/`3CEh` écrit l'index puis la donnée (bus 8 bits : deux écritures) | décision ; vérifiée dans DOSBox |
+| Registres de palette | 16 registres du contrôleur d'attributs (`3C0h`, index 00h–0Fh), 6 bits `r g b R G B` : bit 0 bleu, 1 vert, 2 rouge (primaires, AAh), bit 3 bleu secondaire, 4 vert secondaire / intensité, 5 rouge secondaire (55h) ; composante = AAh × primaire + 55h × secondaire. Chargement : `INT 10h`, `AX = 1002h`, `ES:DX` = table de 17 octets (16 registres + bordure) | haute (TR IBM : formats des registres, broches 2–7 du connecteur, listing du BIOS) |
+| 0Dh : couleurs | balayage 200 lignes (15,75 kHz) : le moniteur 5154 en mode « fréquence télévision » affiche « 16 couleurs au maximum », « identique en couleur et en résolution à l'IBM Color Display » ; le 5153 n'a que R, V, B et l'intensité (broche 6, vert secondaire). Couleur affichée par un registre de valeur `v` : code RGBI `(v AND 7) + 8 × bit 4 de v` ; **les bits 3 et 5 sont ignorés**. Les registres permettent donc de **remapper** les 16 index parmi les 16 couleurs RGBI, **jamais davantage** | haute (TR IBM, tableau du moniteur et connecteur ; Wikipedia « standard EGA monitors do not support use of the extended color palette in 200-line modes ») ; règle **vérifiée dans DOSBox** (16 registres dont 11 changent de couleur selon la règle, p. ex. 28h : magenta foncé en 64 couleurs, noir en 200 lignes ; 10h : vert foncé, gris foncé ; 0 écart avec la règle) |
+| 0Dh : palette du BIOS | registres 00h–07h puis 10h–17h : index = code RGBI (marron = code 6, `#AA5500` comme pour `pc-cga`) | haute (listing du BIOS ; vérifiée) |
+| 10h : couleurs | balayage 350 lignes (21,85 kHz), moniteur 5154 : 16 registres **libres parmi 64**. Palette du BIOS : 00h 01h 02h 03h 04h 05h 14h 07h 38h 39h 3Ah 3Bh 3Ch 3Dh 3Eh 3Fh (les 16 couleurs CGA, marron = 14h) | haute (TR IBM ; vérifiée avec la palette du BIOS et une palette quelconque) |
+| 10h : mémoire | 640 × 350 / 8 = 28 000 octets par plan : 16 couleurs exigent **128 Ko** (carte de base 64 Ko + *Graphics Memory Expansion Card*). Avec 64 Ko, les plans sont chaînés deux à deux (0+1, 2+3) : **4 couleurs** seulement ; table *Color Mapping* du TR : attributs 0, 1, 4, 5 → noir, bleu, rouge, blanc (« les couleurs 0, 1, 4 et 7 sont identiques quelle que soit la mémoire ») | haute (TR IBM) ; cas 64 Ko **non proposé** et non vérifié (DOSBox émule 256 Ko) |
+| Rapport des pixels | 0Dh : 5:6 comme le 320×200 CGA ; 10h : 640×350 sur un écran 4:3 donne des pixels de 1:1,37 (largeur:hauteur), approchés par **3:4** (1:1,33) car l'éditeur agrandit les pixels par multiples entiers | haute (calcul) ; approximation consignée |
+| Transparence | aucun sprite matériel : masque logiciel 1 bit ; la valeur 0 est une couleur | décision (règle du dépôt) |
+
+Formats exportés (décision, voir `sprite_formats::native::ega`) :
+`ega-planar` écrit pour chaque octet d'écran cinq octets (masque, plans 0 à
+3) dans un fichier `.egs`, et en 10h un fichier `.pal` de 16 octets (valeurs
+des registres pour `INT 10h AX=1002h`) ; `ega-asm` fournit la routine
+`ega_draw_masked` (8086, vasm `vasmx86_std`, AT&T) et un programme `.COM`
+d'exemple (omis si la frame dépasse 60 000 octets). Positionnement à
+l'octet (8 pixels), sans découpage aux bords.
+
+Sources : IBM, *Enhanced Graphics Adapter*, Technical Reference, 2 août
+1984 (copie : <https://www.minuszerodegrees.net/oa/OA%20-%20IBM%20Enhanced%20Graphics%20Adapter.pdf> :
+tableau de l'Enhanced Color Display p. 5–6, *Color Mapping* p. 10,
+*Map Mask* p. 20, *Read Map Select* p. 50, registres de palette p. 57,
+connecteur p. 83 — numéros de l'index du document —, listing du BIOS
+`INT 10h AH = 10h`) ; Wikipedia,
+« Enhanced Graphics Adapter » <https://en.wikipedia.org/wiki/Enhanced_Graphics_Adapter>
+(200 lignes, 64 couleurs, 64 Ko). Vérification : `sprite-verify ega`
+(DOSBox 0.74-3, `machine=ega`).
+
+**Écarts entre la demande et le matériel** : (1) en 0Dh, les couleurs ne
+sont pas strictement « fixes » : les 16 registres de palette existent et
+peuvent permuter les 16 couleurs RGBI (sans en ajouter) ; l'éditeur garde la
+palette du BIOS, fixe (ADR-069) ; (2) le 10h en 16 couleurs exige 128 Ko de
+mémoire vidéo : une carte EGA de base (64 Ko) n'en affiche que 4 ; (3) les
+pixels du 10h ne sont pas carrés (1:1,37), affichés en 3:4.
+
 ### [atari-st] Atari ST / STE — sprites logiciels en bitplans (jalon 4)
 
 | Point | Valeur retenue | Confiance |
@@ -2519,7 +2564,7 @@ positions de la routine `sam_draw_masked` sont des colonnes d'octets
 
 L'outil `sprite-verify` (`cargo run -p sprite-verify -- <cible>`, cibles
 `spectrum`, `c64`, `c64-composite`, `cpc`, `cpcplus`, `cpcplus-composite`, `cpcplus-basic`, `msx1`, `msx1-composite`, `msx2`, `msx2-or`, `msx2-composite`, `msx2plus`, `turbor`, `sam`,
-`amiga`, `amiga-composite`, `aga`, `aga-composite`, `amiga-sw`, `archimedes`, `atari`, `next`, `next-composite`, `oric`, `rp6502`, `rp6502-basic`, `rp6502-composite`, `thomson`, `cga`, `vga` ou `all`) exécute les exports dans de vrais émulateurs et compare
+`amiga`, `amiga-composite`, `aga`, `aga-composite`, `amiga-sw`, `archimedes`, `atari`, `next`, `next-composite`, `oric`, `rp6502`, `rp6502-basic`, `rp6502-composite`, `thomson`, `cga`, `ega`, `vga` ou `all`) exécute les exports dans de vrais émulateurs et compare
 l'écran pixel par pixel (ou octet par octet) à un modèle indépendant de
 l'écran attendu. Chaque vérification contrôle aussi que les données
 exportées redonnent le dessin (« dessin ↔ données »). Fichiers, captures et
@@ -2572,6 +2617,7 @@ rapport : `target/verify/<cible>/`. Résultats du **2026-11-22** :
 | `archimedes-sprite` + routine ARM2 (`archimedes-asm`) | MAME 0.264 (`aa310`, RISC OS 3.10, ROM fournies par l'utilisateur ; `-noreadconfig`, répertoires jetables, `-str 120`) | script Lua : F12, binaire écrit à `&8000` et relu, `Go 8000`, `video:snapshot()` ; programme : `VDU 22`, palette `VDU 19` personnalisée (modes 9/12), `OS_ReadVduVariables`, fond, sprite 24×16 masqué en trois positions | **0 pixel différent** en modes 9, 12 et 13 |
 | `vga-linear` + routine x86 (`vga-asm`) | DOSBox 0.74-3 (machine `svga_s3`, configuration et `HOME` jetables, rendu `surface`, `scaler=none`) | programme `.COM` (vasm `vasmx86_std`) lancé par `[autoexec]` : mode 13h, palette DAC personnalisée, fond, sprite 25×20 masqué en (0, 0), (131, 77), (295, 180) ; fenêtre de 320×200 capturée dans Xephyr | **0 pixel différent** (couleurs DAC ± 4) |
 | `cga-linear` + routines x86 (`cga-asm`), 160×100 et 320×200 (`sprite-verify cga`, 2026-12-08) | DOSBox 0.74-3 (machine `cga`, configuration et `HOME` jetables, rendu `surface`, `scaler=none`, `aspect=false`) | programme `.COM` d'exemple (vasm `vasmx86_std`) lancé par `[autoexec]`. 160×100 : mode 3, 6845 reprogrammé, cellules `DEh` d'attribut `1Eh`, sprite 13×10 à 16 couleurs masqué en (0, 0), (64, 41), (146, 90) ; fenêtre 640×400 (4×4 points par pixel). 320×200 : mode et `3D9h` lus dans le `.pal`, fond contenant les quatre valeurs, sprite 25×20 masqué en (0, 0), (132, 77), (292, 180), une fois par jeu (palettes 0 et 1, mode 5, avec et sans intensité, fonds 1, 0, 9, 4, 8, 14) ; fenêtre 320×200 | **0 pixel différent** dans les sept cas ; la neige n'est pas émulée (synchronisation exécutée, non validée) |
+| `ega-planar` + routine x86 (`ega-asm`), modes 0Dh et 10h (`sprite-verify ega`, 2026-12-08) | DOSBox 0.74-3 (machine `ega`, mêmes réglages que `cga`) | programme `.COM` d'exemple (vasm `vasmx86_std`) lancé par `[autoexec]` : mode BIOS, palette éventuelle (`INT 10h AX=1002h`), fond plan par plan (octets 55h, 33h, 0Fh, 96h : huit valeurs par octet). 0Dh : sprite 21×13 à 16 couleurs masqué (largeur non multiple de 8) en (0, 0), (136, 93), (296, 187), palette du BIOS puis registres remappés 38 07 3F 28 10 15 2A 0F 31 22 1C 08 20 3B 16 05 (bits 3 et 5 mêlés) ; fenêtre 320×200. 10h : sprite 37×29 en (0, 0), (304, 161), (600, 321), palette du BIOS puis palette 05 1C 33 0A 21 38 0F 26 3D 14 2B 02 19 30 07 1E ; fenêtre 640×350 | **0 pixel différent** dans les quatre cas ; en 0Dh, DOSBox applique la règle des 200 lignes (bits 3 et 5 ignorés) |
 | `ql-linear` + routine 68008 (`ql-asm`), MODE 4 et MODE 8 (2026-11-26) | sQLux (ROM Minerva 1.98) | programme relogeable en `MDV1`, lancé par la commande de démarrage du BASIC (`RESPR`, `LBYTES`, `CALL`) ; superviseur, interruptions masquées, fond, sprite masqué en trois positions ; fenêtre 512×256 capturée dans Xephyr | **0 point différent** dans les deux modes |
 | `gs-shr` + routine 65816 (`gs-asm`), super haute résolution 320×200 (2026-11-26) | MAME 0.264 (`apple2gs` ROM 03, `apple2gsr1` ROM 01) | binaire brut injecté par Lua en `$00:2000` (PB = 0) ; NEWVIDEO avant l'image, SCB à 0, palette 0 de test, sprite en trois positions ; capture 704×231 | **0 point différent** avec les deux ROM |
 | `gs-shr` + `gs-asm`, palette par ligne `sw-shr320-scb` (2026-11-28) | MAME 0.264 (`apple2gs` ROM 03, `apple2gsr1` ROM 01) | sprite dont chaque ligne a sa palette, ligne vide, 16 palettes ; modèle avec les 200 SCB | **0 point différent** avec les deux ROM |

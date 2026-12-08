@@ -50,7 +50,7 @@ fn find_vasm() -> Option<String> {
 
 /// Assemble `src` en `VERIF.COM`, le lance dans DOSBox (`machine`) et
 /// capture la fenêtre dans `cap`.
-fn run_dosbox(dir: &Path, src: &str, machine: &str, cap: &Path) -> Result<(), String> {
+pub(crate) fn run_dosbox(dir: &Path, src: &str, machine: &str, cap: &Path) -> Result<(), String> {
     let vasm = find_vasm().ok_or("vasmx86_std introuvable (variable VASMX86)")?;
     let c = dir.join("c");
     std::fs::create_dir_all(&c).map_err(|e| e.to_string())?;
@@ -159,7 +159,7 @@ fn mode4_project(set: usize, background: u32) -> Result<Project, String> {
 }
 
 /// Fichier de l'export dont le nom se termine par `ext`.
-fn file<'a>(
+pub(crate) fn file<'a>(
     files: &'a [sprite_formats::export::OutputFile],
     ext: &str,
 ) -> Result<&'a [u8], String> {
@@ -178,7 +178,7 @@ fn rgbi(code: u8) -> Rgba8 {
 
 /// Compare la capture `cap` (`w`×`h`, `scale` points par pixel) à
 /// `want(x, y)` ; nombre d'écarts et premier écart.
-fn compare(
+pub(crate) fn compare(
     cap: &Path,
     w: u32,
     h: u32,
@@ -311,7 +311,8 @@ fn mode4_case(dir: &Path, set: usize) -> Result<(usize, Vec<String>), String> {
     Ok((n, details))
 }
 
-fn dosbox_version(dir: &Path) -> String {
+/// Version de DOSBox (première ligne « DOSBox … » de `--version`).
+pub(crate) fn dosbox_version(dir: &Path) -> String {
     Command::new("dosbox")
         .arg("--version")
         .env("HOME", dir)

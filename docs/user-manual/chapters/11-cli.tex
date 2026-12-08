@@ -92,6 +92,9 @@ PC MCGA / VGA [pc-vga] — export natif testé
 PC CGA [pc-cga] — export natif testé
     sw-160x100       Logiciel, 160×100 en 16 couleurs (texte 80×25 modifié)  export natif testé
     sw-320x200       Logiciel, 320×200 en 4 couleurs (modes 4 et 5)          export natif testé
+PC EGA [pc-ega] — export natif testé
+    sw-mode0dh       Logiciel, mode 0Dh (320×200, 16 couleurs RGBI)          export natif testé
+    sw-mode10h       Logiciel, mode 10h (640×350, 16 couleurs parmi 64)      export natif testé
 ZX Spectrum [zx-spectrum] — export natif testé
     sw-attr8x8       Logiciel, écran 256×192, attributs 8×8                  export natif testé
 Commodore 64 [c64] — export natif testé
@@ -276,6 +279,8 @@ vga-linear     PC VGA mode 13h : sprite masqué (masque + couleur par pixel), pa
 vga-asm        PC VGA : routine x86 d'affichage masqué (vasm, AT&T) + exemple .COM validé par émulateur
 cga-linear     PC CGA : sprite masqué (masque + donnée par octet d'écran), réglage de palette validé par émulateur
 cga-asm        PC CGA : routine x86 d'affichage masqué (vasm, AT&T) + exemple .COM validé par émulateur
+ega-planar     PC EGA : sprite masqué en quatre plans (masque + plans 0 à 3 par octet d'écran), palette du mode 10h validé par émulateur
+ega-asm        PC EGA : routine x86 d'affichage masqué en quatre plans (vasm, AT&T) + exemple .COM validé par émulateur
 msx1-patterns  TMS9918 (MSX1, TI-99/4A) : motifs de sprites (table des générateurs) validé par émulateur
 msx1-rom       MSX1 : cartouche d'exemple (.rom, sjasmplus) affichant les sprites validé par émulateur
 msx2-sprites   MSX2 : sprites mode 2 (motifs, couleurs par ligne, palette V9938) validé par émulateur
@@ -1020,6 +1025,23 @@ export/cga.manifest.txt (1508 octets)
 \fichier{cga.pal} contient \texttt{04 30} (mode~4, palette~1 intense, fond
 noir) ; \lstinline{vasmx86_std -Fbin -o exemple.com exemple.s} produit un
 \fichier{exemple.com} de 219~octets (section~\ref{sec:sauv-cga}).
+Pour le PC EGA en mode 10h, le projet neuf (sprite 16×16, palette du
+BIOS) donne, sortie réelle :
+\begin{lstlisting}
+$ sprite-cli new --machine pc-ega --mode sw-mode10h --name ega ega.rsprite
+projet créé : ega.rsprite
+$ sprite-cli export ega.rsprite --format ega-asm --out export
+export/ega_draw.s (2327 octets)
+export/ega.egs (160 octets)
+export/ega.pal (16 octets)
+export/exemple.s (3989 octets)
+export/ega.manifest.txt (1596 octets)
+\end{lstlisting}
+\fichier{ega.egs} fait 2~octets d'écran × 16~lignes × 5 = 160~octets ;
+\fichier{ega.pal} contient la palette du BIOS
+(\texttt{00 01 02 03 04 05 14 07 38 39 3A 3B 3C 3D 3E 3F}) ;
+\lstinline{vasmx86_std -Fbin -o exemple.com exemple.s} produit un
+\fichier{exemple.com} de 365~octets (section~\ref{sec:sauv-ega}).
 Avec \id{amiga-planar}, chaque frame produit en plus une image IFF ILBM
 (projet vide d'un sprite 16×16 en \id{amiga-ocs/sw-lores32}, nommé
 \enquote{Demo aocs}) :

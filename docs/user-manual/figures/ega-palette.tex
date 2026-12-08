@@ -1,0 +1,170 @@
+% PC EGA : les 64 couleurs des registres de palette (r g b R V B).
+% Généré à partir de crates/sprite-hardware/src/profiles/ega.rs (PALETTE64 :
+% composante = AAh × primaire + 55h × secondaire) ; cadre épais : palette du
+% BIOS en mode 10h (DEFAULT_10H).
+\begin{tikzpicture}[x=1.15cm,y=0.75cm]
+  \definecolor{ega00}{RGB}{0,0,0}
+  \definecolor{ega01}{RGB}{0,0,170}
+  \definecolor{ega02}{RGB}{0,170,0}
+  \definecolor{ega03}{RGB}{0,170,170}
+  \definecolor{ega04}{RGB}{170,0,0}
+  \definecolor{ega05}{RGB}{170,0,170}
+  \definecolor{ega06}{RGB}{170,170,0}
+  \definecolor{ega07}{RGB}{170,170,170}
+  \definecolor{ega08}{RGB}{0,0,85}
+  \definecolor{ega09}{RGB}{0,0,255}
+  \definecolor{ega0A}{RGB}{0,170,85}
+  \definecolor{ega0B}{RGB}{0,170,255}
+  \definecolor{ega0C}{RGB}{170,0,85}
+  \definecolor{ega0D}{RGB}{170,0,255}
+  \definecolor{ega0E}{RGB}{170,170,85}
+  \definecolor{ega0F}{RGB}{170,170,255}
+  \definecolor{ega10}{RGB}{0,85,0}
+  \definecolor{ega11}{RGB}{0,85,170}
+  \definecolor{ega12}{RGB}{0,255,0}
+  \definecolor{ega13}{RGB}{0,255,170}
+  \definecolor{ega14}{RGB}{170,85,0}
+  \definecolor{ega15}{RGB}{170,85,170}
+  \definecolor{ega16}{RGB}{170,255,0}
+  \definecolor{ega17}{RGB}{170,255,170}
+  \definecolor{ega18}{RGB}{0,85,85}
+  \definecolor{ega19}{RGB}{0,85,255}
+  \definecolor{ega1A}{RGB}{0,255,85}
+  \definecolor{ega1B}{RGB}{0,255,255}
+  \definecolor{ega1C}{RGB}{170,85,85}
+  \definecolor{ega1D}{RGB}{170,85,255}
+  \definecolor{ega1E}{RGB}{170,255,85}
+  \definecolor{ega1F}{RGB}{170,255,255}
+  \definecolor{ega20}{RGB}{85,0,0}
+  \definecolor{ega21}{RGB}{85,0,170}
+  \definecolor{ega22}{RGB}{85,170,0}
+  \definecolor{ega23}{RGB}{85,170,170}
+  \definecolor{ega24}{RGB}{255,0,0}
+  \definecolor{ega25}{RGB}{255,0,170}
+  \definecolor{ega26}{RGB}{255,170,0}
+  \definecolor{ega27}{RGB}{255,170,170}
+  \definecolor{ega28}{RGB}{85,0,85}
+  \definecolor{ega29}{RGB}{85,0,255}
+  \definecolor{ega2A}{RGB}{85,170,85}
+  \definecolor{ega2B}{RGB}{85,170,255}
+  \definecolor{ega2C}{RGB}{255,0,85}
+  \definecolor{ega2D}{RGB}{255,0,255}
+  \definecolor{ega2E}{RGB}{255,170,85}
+  \definecolor{ega2F}{RGB}{255,170,255}
+  \definecolor{ega30}{RGB}{85,85,0}
+  \definecolor{ega31}{RGB}{85,85,170}
+  \definecolor{ega32}{RGB}{85,255,0}
+  \definecolor{ega33}{RGB}{85,255,170}
+  \definecolor{ega34}{RGB}{255,85,0}
+  \definecolor{ega35}{RGB}{255,85,170}
+  \definecolor{ega36}{RGB}{255,255,0}
+  \definecolor{ega37}{RGB}{255,255,170}
+  \definecolor{ega38}{RGB}{85,85,85}
+  \definecolor{ega39}{RGB}{85,85,255}
+  \definecolor{ega3A}{RGB}{85,255,85}
+  \definecolor{ega3B}{RGB}{85,255,255}
+  \definecolor{ega3C}{RGB}{255,85,85}
+  \definecolor{ega3D}{RGB}{255,85,255}
+  \definecolor{ega3E}{RGB}{255,255,85}
+  \definecolor{ega3F}{RGB}{255,255,255}
+  \node[font=\scriptsize] at (0+0.5, 8.4) {\texttt{000}};
+  \node[font=\scriptsize] at (1+0.5, 8.4) {\texttt{001}};
+  \node[font=\scriptsize] at (2+0.5, 8.4) {\texttt{010}};
+  \node[font=\scriptsize] at (3+0.5, 8.4) {\texttt{011}};
+  \node[font=\scriptsize] at (4+0.5, 8.4) {\texttt{100}};
+  \node[font=\scriptsize] at (5+0.5, 8.4) {\texttt{101}};
+  \node[font=\scriptsize] at (6+0.5, 8.4) {\texttt{110}};
+  \node[font=\scriptsize] at (7+0.5, 8.4) {\texttt{111}};
+  \node[font=\scriptsize, anchor=east] at (-0.1, 7+0.5) {\texttt{000}};
+  \node[font=\scriptsize, anchor=east] at (-0.1, 6+0.5) {\texttt{001}};
+  \node[font=\scriptsize, anchor=east] at (-0.1, 5+0.5) {\texttt{010}};
+  \node[font=\scriptsize, anchor=east] at (-0.1, 4+0.5) {\texttt{011}};
+  \node[font=\scriptsize, anchor=east] at (-0.1, 3+0.5) {\texttt{100}};
+  \node[font=\scriptsize, anchor=east] at (-0.1, 2+0.5) {\texttt{101}};
+  \node[font=\scriptsize, anchor=east] at (-0.1, 1+0.5) {\texttt{110}};
+  \node[font=\scriptsize, anchor=east] at (-0.1, 0+0.5) {\texttt{111}};
+  \fill[ega00] (0,7) rectangle +(1,1); \node[font=\tiny\ttfamily, text=white] at (0+0.5,7+0.5) {00};
+  \fill[ega01] (1,7) rectangle +(1,1); \node[font=\tiny\ttfamily, text=white] at (1+0.5,7+0.5) {01};
+  \fill[ega02] (2,7) rectangle +(1,1); \node[font=\tiny\ttfamily, text=white] at (2+0.5,7+0.5) {02};
+  \fill[ega03] (3,7) rectangle +(1,1); \node[font=\tiny\ttfamily, text=black] at (3+0.5,7+0.5) {03};
+  \fill[ega04] (4,7) rectangle +(1,1); \node[font=\tiny\ttfamily, text=white] at (4+0.5,7+0.5) {04};
+  \fill[ega05] (5,7) rectangle +(1,1); \node[font=\tiny\ttfamily, text=white] at (5+0.5,7+0.5) {05};
+  \fill[ega06] (6,7) rectangle +(1,1); \node[font=\tiny\ttfamily, text=black] at (6+0.5,7+0.5) {06};
+  \fill[ega07] (7,7) rectangle +(1,1); \node[font=\tiny\ttfamily, text=black] at (7+0.5,7+0.5) {07};
+  \fill[ega08] (0,6) rectangle +(1,1); \node[font=\tiny\ttfamily, text=white] at (0+0.5,6+0.5) {08};
+  \fill[ega09] (1,6) rectangle +(1,1); \node[font=\tiny\ttfamily, text=white] at (1+0.5,6+0.5) {09};
+  \fill[ega0A] (2,6) rectangle +(1,1); \node[font=\tiny\ttfamily, text=white] at (2+0.5,6+0.5) {0A};
+  \fill[ega0B] (3,6) rectangle +(1,1); \node[font=\tiny\ttfamily, text=black] at (3+0.5,6+0.5) {0B};
+  \fill[ega0C] (4,6) rectangle +(1,1); \node[font=\tiny\ttfamily, text=white] at (4+0.5,6+0.5) {0C};
+  \fill[ega0D] (5,6) rectangle +(1,1); \node[font=\tiny\ttfamily, text=white] at (5+0.5,6+0.5) {0D};
+  \fill[ega0E] (6,6) rectangle +(1,1); \node[font=\tiny\ttfamily, text=black] at (6+0.5,6+0.5) {0E};
+  \fill[ega0F] (7,6) rectangle +(1,1); \node[font=\tiny\ttfamily, text=black] at (7+0.5,6+0.5) {0F};
+  \fill[ega10] (0,5) rectangle +(1,1); \node[font=\tiny\ttfamily, text=white] at (0+0.5,5+0.5) {10};
+  \fill[ega11] (1,5) rectangle +(1,1); \node[font=\tiny\ttfamily, text=white] at (1+0.5,5+0.5) {11};
+  \fill[ega12] (2,5) rectangle +(1,1); \node[font=\tiny\ttfamily, text=black] at (2+0.5,5+0.5) {12};
+  \fill[ega13] (3,5) rectangle +(1,1); \node[font=\tiny\ttfamily, text=black] at (3+0.5,5+0.5) {13};
+  \fill[ega14] (4,5) rectangle +(1,1); \node[font=\tiny\ttfamily, text=white] at (4+0.5,5+0.5) {14};
+  \fill[ega15] (5,5) rectangle +(1,1); \node[font=\tiny\ttfamily, text=black] at (5+0.5,5+0.5) {15};
+  \fill[ega16] (6,5) rectangle +(1,1); \node[font=\tiny\ttfamily, text=black] at (6+0.5,5+0.5) {16};
+  \fill[ega17] (7,5) rectangle +(1,1); \node[font=\tiny\ttfamily, text=black] at (7+0.5,5+0.5) {17};
+  \fill[ega18] (0,4) rectangle +(1,1); \node[font=\tiny\ttfamily, text=white] at (0+0.5,4+0.5) {18};
+  \fill[ega19] (1,4) rectangle +(1,1); \node[font=\tiny\ttfamily, text=white] at (1+0.5,4+0.5) {19};
+  \fill[ega1A] (2,4) rectangle +(1,1); \node[font=\tiny\ttfamily, text=black] at (2+0.5,4+0.5) {1A};
+  \fill[ega1B] (3,4) rectangle +(1,1); \node[font=\tiny\ttfamily, text=black] at (3+0.5,4+0.5) {1B};
+  \fill[ega1C] (4,4) rectangle +(1,1); \node[font=\tiny\ttfamily, text=black] at (4+0.5,4+0.5) {1C};
+  \fill[ega1D] (5,4) rectangle +(1,1); \node[font=\tiny\ttfamily, text=black] at (5+0.5,4+0.5) {1D};
+  \fill[ega1E] (6,4) rectangle +(1,1); \node[font=\tiny\ttfamily, text=black] at (6+0.5,4+0.5) {1E};
+  \fill[ega1F] (7,4) rectangle +(1,1); \node[font=\tiny\ttfamily, text=black] at (7+0.5,4+0.5) {1F};
+  \fill[ega20] (0,3) rectangle +(1,1); \node[font=\tiny\ttfamily, text=white] at (0+0.5,3+0.5) {20};
+  \fill[ega21] (1,3) rectangle +(1,1); \node[font=\tiny\ttfamily, text=white] at (1+0.5,3+0.5) {21};
+  \fill[ega22] (2,3) rectangle +(1,1); \node[font=\tiny\ttfamily, text=black] at (2+0.5,3+0.5) {22};
+  \fill[ega23] (3,3) rectangle +(1,1); \node[font=\tiny\ttfamily, text=black] at (3+0.5,3+0.5) {23};
+  \fill[ega24] (4,3) rectangle +(1,1); \node[font=\tiny\ttfamily, text=white] at (4+0.5,3+0.5) {24};
+  \fill[ega25] (5,3) rectangle +(1,1); \node[font=\tiny\ttfamily, text=white] at (5+0.5,3+0.5) {25};
+  \fill[ega26] (6,3) rectangle +(1,1); \node[font=\tiny\ttfamily, text=black] at (6+0.5,3+0.5) {26};
+  \fill[ega27] (7,3) rectangle +(1,1); \node[font=\tiny\ttfamily, text=black] at (7+0.5,3+0.5) {27};
+  \fill[ega28] (0,2) rectangle +(1,1); \node[font=\tiny\ttfamily, text=white] at (0+0.5,2+0.5) {28};
+  \fill[ega29] (1,2) rectangle +(1,1); \node[font=\tiny\ttfamily, text=white] at (1+0.5,2+0.5) {29};
+  \fill[ega2A] (2,2) rectangle +(1,1); \node[font=\tiny\ttfamily, text=black] at (2+0.5,2+0.5) {2A};
+  \fill[ega2B] (3,2) rectangle +(1,1); \node[font=\tiny\ttfamily, text=black] at (3+0.5,2+0.5) {2B};
+  \fill[ega2C] (4,2) rectangle +(1,1); \node[font=\tiny\ttfamily, text=white] at (4+0.5,2+0.5) {2C};
+  \fill[ega2D] (5,2) rectangle +(1,1); \node[font=\tiny\ttfamily, text=white] at (5+0.5,2+0.5) {2D};
+  \fill[ega2E] (6,2) rectangle +(1,1); \node[font=\tiny\ttfamily, text=black] at (6+0.5,2+0.5) {2E};
+  \fill[ega2F] (7,2) rectangle +(1,1); \node[font=\tiny\ttfamily, text=black] at (7+0.5,2+0.5) {2F};
+  \fill[ega30] (0,1) rectangle +(1,1); \node[font=\tiny\ttfamily, text=white] at (0+0.5,1+0.5) {30};
+  \fill[ega31] (1,1) rectangle +(1,1); \node[font=\tiny\ttfamily, text=white] at (1+0.5,1+0.5) {31};
+  \fill[ega32] (2,1) rectangle +(1,1); \node[font=\tiny\ttfamily, text=black] at (2+0.5,1+0.5) {32};
+  \fill[ega33] (3,1) rectangle +(1,1); \node[font=\tiny\ttfamily, text=black] at (3+0.5,1+0.5) {33};
+  \fill[ega34] (4,1) rectangle +(1,1); \node[font=\tiny\ttfamily, text=black] at (4+0.5,1+0.5) {34};
+  \fill[ega35] (5,1) rectangle +(1,1); \node[font=\tiny\ttfamily, text=black] at (5+0.5,1+0.5) {35};
+  \fill[ega36] (6,1) rectangle +(1,1); \node[font=\tiny\ttfamily, text=black] at (6+0.5,1+0.5) {36};
+  \fill[ega37] (7,1) rectangle +(1,1); \node[font=\tiny\ttfamily, text=black] at (7+0.5,1+0.5) {37};
+  \fill[ega38] (0,0) rectangle +(1,1); \node[font=\tiny\ttfamily, text=white] at (0+0.5,0+0.5) {38};
+  \fill[ega39] (1,0) rectangle +(1,1); \node[font=\tiny\ttfamily, text=white] at (1+0.5,0+0.5) {39};
+  \fill[ega3A] (2,0) rectangle +(1,1); \node[font=\tiny\ttfamily, text=black] at (2+0.5,0+0.5) {3A};
+  \fill[ega3B] (3,0) rectangle +(1,1); \node[font=\tiny\ttfamily, text=black] at (3+0.5,0+0.5) {3B};
+  \fill[ega3C] (4,0) rectangle +(1,1); \node[font=\tiny\ttfamily, text=black] at (4+0.5,0+0.5) {3C};
+  \fill[ega3D] (5,0) rectangle +(1,1); \node[font=\tiny\ttfamily, text=black] at (5+0.5,0+0.5) {3D};
+  \fill[ega3E] (6,0) rectangle +(1,1); \node[font=\tiny\ttfamily, text=black] at (6+0.5,0+0.5) {3E};
+  \fill[ega3F] (7,0) rectangle +(1,1); \node[font=\tiny\ttfamily, text=black] at (7+0.5,0+0.5) {3F};
+  \draw[very thick] (0+0.04,7+0.04) rectangle +(0.92,0.92);
+  \draw[very thick] (1+0.04,7+0.04) rectangle +(0.92,0.92);
+  \draw[very thick] (2+0.04,7+0.04) rectangle +(0.92,0.92);
+  \draw[very thick] (3+0.04,7+0.04) rectangle +(0.92,0.92);
+  \draw[very thick] (4+0.04,7+0.04) rectangle +(0.92,0.92);
+  \draw[very thick] (5+0.04,7+0.04) rectangle +(0.92,0.92);
+  \draw[very thick] (4+0.04,5+0.04) rectangle +(0.92,0.92);
+  \draw[very thick] (7+0.04,7+0.04) rectangle +(0.92,0.92);
+  \draw[very thick] (0+0.04,0+0.04) rectangle +(0.92,0.92);
+  \draw[very thick] (1+0.04,0+0.04) rectangle +(0.92,0.92);
+  \draw[very thick] (2+0.04,0+0.04) rectangle +(0.92,0.92);
+  \draw[very thick] (3+0.04,0+0.04) rectangle +(0.92,0.92);
+  \draw[very thick] (4+0.04,0+0.04) rectangle +(0.92,0.92);
+  \draw[very thick] (5+0.04,0+0.04) rectangle +(0.92,0.92);
+  \draw[very thick] (6+0.04,0+0.04) rectangle +(0.92,0.92);
+  \draw[very thick] (7+0.04,0+0.04) rectangle +(0.92,0.92);
+  \foreach \i in {0,...,8} { \draw[gray] (\i,0) -- (\i,8); \draw[gray] (0,\i) -- (8,\i); }
+  \node[font=\scriptsize] at (4, 8.95) {primaires R V B (\texttt{AA})};
+  \node[font=\scriptsize, rotate=90] at (-1.05, 4) {secondaires r v b (\texttt{55})};
+  \node[font=\scriptsize, anchor=north west, align=left, text width=9cm] at (0,-0.15) {codes en hexadécimal ; colonnes : bits primaires R, V, B (\texttt{AA}), lignes : bits secondaires r, v, b (\texttt{55}) ; cadre épais : palette du BIOS en mode 10h (les 16 couleurs CGA)};
+\end{tikzpicture}

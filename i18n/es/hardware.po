@@ -2010,3 +2010,216 @@ msgstr "las entradas 1 y siguientes no forman ninguno de los juegos de colores f
 
 msgid "choisir un jeu dans la liste « Palette du mode » du panneau des couleurs (le fond reste libre), ou rétablir la palette par défaut"
 msgstr "elija un juego en la lista «Paleta del modo» del panel de colores (el fondo sigue libre), o restablezca la paleta por defecto"
+
+msgid "IBM PC/XT/AT + carte IBM EGA (128 Ko de mémoire vidéo pour le mode 10h)"
+msgstr "IBM PC/XT/AT + tarjeta IBM EGA (128 KB de memoria de vídeo para el modo 10h)"
+
+msgid "moniteur IBM 5154 (Enhanced Color Display) ; 5153 pour le mode 0Dh"
+msgstr "monitor IBM 5154 (Enhanced Color Display); 5153 para el modo 0Dh"
+
+msgid "Sprites logiciels ; 4 plans de bits ; 16 couleurs RGBI en 200 lignes, 16 parmi 64 en 350 lignes."
+msgstr "Sprites por software; 4 planos de bits; 16 colores RGBI en 200 líneas, 16 de 64 en 350 líneas."
+
+msgid "rgbRGB 000000"
+msgstr "rgbRGB 000000"
+
+msgid "rgbRGB 000001"
+msgstr "rgbRGB 000001"
+
+msgid "rgbRGB 000010"
+msgstr "rgbRGB 000010"
+
+msgid "rgbRGB 000011"
+msgstr "rgbRGB 000011"
+
+msgid "rgbRGB 000100"
+msgstr "rgbRGB 000100"
+
+msgid "rgbRGB 000101"
+msgstr "rgbRGB 000101"
+
+msgid "rgbRGB 000110"
+msgstr "rgbRGB 000110"
+
+msgid "rgbRGB 000111"
+msgstr "rgbRGB 000111"
+
+msgid "rgbRGB 001000"
+msgstr "rgbRGB 001000"
+
+msgid "rgbRGB 001001"
+msgstr "rgbRGB 001001"
+
+msgid "rgbRGB 001010"
+msgstr "rgbRGB 001010"
+
+msgid "rgbRGB 001011"
+msgstr "rgbRGB 001011"
+
+msgid "rgbRGB 001100"
+msgstr "rgbRGB 001100"
+
+msgid "rgbRGB 001101"
+msgstr "rgbRGB 001101"
+
+msgid "rgbRGB 001110"
+msgstr "rgbRGB 001110"
+
+msgid "rgbRGB 001111"
+msgstr "rgbRGB 001111"
+
+msgid "rgbRGB 010000"
+msgstr "rgbRGB 010000"
+
+msgid "rgbRGB 010001"
+msgstr "rgbRGB 010001"
+
+msgid "rgbRGB 010010"
+msgstr "rgbRGB 010010"
+
+msgid "rgbRGB 010011"
+msgstr "rgbRGB 010011"
+
+msgid "rgbRGB 010100"
+msgstr "rgbRGB 010100"
+
+msgid "rgbRGB 010101"
+msgstr "rgbRGB 010101"
+
+msgid "rgbRGB 010110"
+msgstr "rgbRGB 010110"
+
+msgid "rgbRGB 010111"
+msgstr "rgbRGB 010111"
+
+msgid "rgbRGB 011000"
+msgstr "rgbRGB 011000"
+
+msgid "rgbRGB 011001"
+msgstr "rgbRGB 011001"
+
+msgid "rgbRGB 011010"
+msgstr "rgbRGB 011010"
+
+msgid "rgbRGB 011011"
+msgstr "rgbRGB 011011"
+
+msgid "rgbRGB 011100"
+msgstr "rgbRGB 011100"
+
+msgid "rgbRGB 011101"
+msgstr "rgbRGB 011101"
+
+msgid "rgbRGB 011110"
+msgstr "rgbRGB 011110"
+
+msgid "rgbRGB 011111"
+msgstr "rgbRGB 011111"
+
+msgid "rgbRGB 100000"
+msgstr "rgbRGB 100000"
+
+msgid "rgbRGB 100001"
+msgstr "rgbRGB 100001"
+
+msgid "rgbRGB 100010"
+msgstr "rgbRGB 100010"
+
+msgid "rgbRGB 100011"
+msgstr "rgbRGB 100011"
+
+msgid "rgbRGB 100100"
+msgstr "rgbRGB 100100"
+
+msgid "rgbRGB 100101"
+msgstr "rgbRGB 100101"
+
+msgid "rgbRGB 100110"
+msgstr "rgbRGB 100110"
+
+msgid "rgbRGB 100111"
+msgstr "rgbRGB 100111"
+
+msgid "rgbRGB 101000"
+msgstr "rgbRGB 101000"
+
+msgid "rgbRGB 101001"
+msgstr "rgbRGB 101001"
+
+msgid "rgbRGB 101010"
+msgstr "rgbRGB 101010"
+
+msgid "rgbRGB 101011"
+msgstr "rgbRGB 101011"
+
+msgid "rgbRGB 101100"
+msgstr "rgbRGB 101100"
+
+msgid "rgbRGB 101101"
+msgstr "rgbRGB 101101"
+
+msgid "rgbRGB 101110"
+msgstr "rgbRGB 101110"
+
+msgid "rgbRGB 101111"
+msgstr "rgbRGB 101111"
+
+msgid "rgbRGB 110000"
+msgstr "rgbRGB 110000"
+
+msgid "rgbRGB 110001"
+msgstr "rgbRGB 110001"
+
+msgid "rgbRGB 110010"
+msgstr "rgbRGB 110010"
+
+msgid "rgbRGB 110011"
+msgstr "rgbRGB 110011"
+
+msgid "rgbRGB 110100"
+msgstr "rgbRGB 110100"
+
+msgid "rgbRGB 110101"
+msgstr "rgbRGB 110101"
+
+msgid "rgbRGB 110110"
+msgstr "rgbRGB 110110"
+
+msgid "rgbRGB 110111"
+msgstr "rgbRGB 110111"
+
+msgid "rgbRGB 111000"
+msgstr "rgbRGB 111000"
+
+msgid "rgbRGB 111001"
+msgstr "rgbRGB 111001"
+
+msgid "rgbRGB 111010"
+msgstr "rgbRGB 111010"
+
+msgid "rgbRGB 111011"
+msgstr "rgbRGB 111011"
+
+msgid "rgbRGB 111100"
+msgstr "rgbRGB 111100"
+
+msgid "rgbRGB 111101"
+msgstr "rgbRGB 111101"
+
+msgid "rgbRGB 111110"
+msgstr "rgbRGB 111110"
+
+msgid "rgbRGB 111111"
+msgstr "rgbRGB 111111"
+
+msgid "Logiciel, mode 0Dh (320×200, 16 couleurs RGBI)"
+msgstr "Software, modo 0Dh (320×200, 16 colores RGBI)"
+
+msgid "Quatre plans de bits en A000:0000, 40 octets par ligne et par plan, pixel de gauche dans le bit 7. Balayage 200 lignes : les 16 couleurs RGBI de la CGA (palette du BIOS). Masque logiciel, position à l'octet (8 pixels)."
+msgstr "Cuatro planos de bits en A000:0000, 40 bytes por línea y por plano, píxel izquierdo en el bit 7. Barrido de 200 líneas: los 16 colores RGBI de la CGA (paleta de la BIOS). Máscara por software, posición al byte (8 píxeles)."
+
+msgid "Logiciel, mode 10h (640×350, 16 couleurs parmi 64)"
+msgstr "Software, modo 10h (640×350, 16 colores de 64)"
+
+msgid "Quatre plans de bits en A000:0000, 80 octets par ligne et par plan ; 16 registres de palette libres parmi 64 couleurs (rgbRGB), moniteur Enhanced Color Display. 128 Ko de mémoire vidéo requis (4 couleurs avec 64 Ko, non proposé). Pixels de 1:1,37 affichés 3:4. Masque logiciel, position à l'octet (8 pixels)."
+msgstr "Cuatro planos de bits en A000:0000, 80 bytes por línea y por plano; 16 registros de paleta libres entre 64 colores (rgbRGB), monitor Enhanced Color Display. Se requieren 128 KB de memoria de vídeo (4 colores con 64 KB, no disponible). Píxeles de 1:1,37 mostrados en 3:4. Máscara por software, posición al byte (8 píxeles)."

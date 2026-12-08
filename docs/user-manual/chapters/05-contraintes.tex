@@ -1077,6 +1077,13 @@ références des placements (sprite logiciel, sans limite de nombre).
     change d'un bloc par la liste \ui{Palette du mode} ; les outils de
     palette ne modifient que le fond (section~\ref{sec:cga})
     \cite{seasip-cga,wiki-cga}.
+  \item[PC EGA] sprite logiciel en quatre plans, aucune contrainte locale.
+    En mode 0Dh (320×200), palette imposée : les 16 couleurs RGBI, dans
+    l'ordre de leurs codes (palette du BIOS) ; une palette permutée est
+    refusée (\enquote{palette.fixed}). En mode 10h (640×350), 16 couleurs
+    libres parmi 64 ; il faut une carte de 128~Ko (avec 64~Ko, le 10h n'a
+    que 4~couleurs, cas non proposé) (section~\ref{sec:ega})
+    \cite{ibm-ega-tr,wiki-ega}.
   \item[Amstrad CPC] le nombre d'encres dépend du mode (16, 4 ou 2), choisies
     parmi 27 couleurs (parmi 4096 sur CPC Plus) ; la largeur doit
     correspondre à un nombre entier d'octets écran (multiple de 2, 4 ou

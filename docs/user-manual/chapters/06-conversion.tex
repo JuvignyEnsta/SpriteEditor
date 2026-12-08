@@ -929,6 +929,30 @@ jaune) sur fond bleu. Les pixels du PC CGA étant un peu plus hauts que
 larges (5:6), l'image paraît légèrement étirée verticalement ; aucun
 rééchantillonnage n'est fait.
 
+\paragraph{Vers le PC EGA.}
+\label{sec:conv-ega}
+Vers \id{pc-ega/sw-mode0dh} (section~\ref{sec:ega}), comme vers le
+160×100 du CGA, chaque couleur est ramenée à la plus proche des 16 couleurs
+RGBI (palette imposée). Vers \id{sw-mode10h}, l'éditeur choisit au plus
+16 couleurs parmi les 64 de la carte, les plus proches de celles de
+l'image ; un projet 10h converti vers le 0Dh retrouve la palette du BIOS.
+Exemple réel avec le même personnage Spectrum :
+\begin{lstlisting}
+$ sprite-cli convert examples/spectrum-perso.rsprite --machine pc-ega --mode sw-mode10h perso-ega.rsprite
+perte : 236 pixel(s) ont changé de couleur (couleur cible la plus proche)
+perte : ratio de pixel différent (1:1 → 3:4) : l'image paraîtra déformée, aucun rééchantillonnage n'est appliqué
+projet converti : perso-ega.rsprite
+$ sprite-cli validate perso-ega.rsprite
+0 erreur(s), 0 avertissement(s)
+\end{lstlisting}
+Les couleurs du Spectrum (composantes \texttt{D7} et \texttt{FF}) n'existent
+pas sur l'EGA (\texttt{00}, \texttt{55}, \texttt{AA}, \texttt{FF}), d'où les
+pixels changés. L'export \id{ega-planar} donne un \fichier{perso.pal} qui
+commence par \texttt{00 09 36} (noir, bleu pur \texttt{\#0000FF} = \texttt{rgbRGB 001001},
+jaune \texttt{\#FFFF00} = \texttt{rgbRGB 110110}), les entrées suivantes restant à~0. Vers le
+0Dh, la même commande (\lstinline{--mode sw-mode0dh}) signale 334~pixels
+changés et le ratio 1:1 → 5:6.
+
 \section{Convertir avec réparation}
 \label{sec:conversion-reparation}
 
