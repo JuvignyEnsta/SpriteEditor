@@ -2319,6 +2319,90 @@ un `POKE` interprété dure bien plus qu'un retour horizontal) ; DOSBox ne
 l'émule pas ; (6) `SCREEN 9` avec une carte de 64 Ko (4 couleurs) n'est ni
 proposé ni vérifié.
 
+### [tandy-1000] Tandy 1000 SL/TL/RL — Video II 640×200 en 16 couleurs (demande de l'utilisateur, 2026-12-08, ADR-071)
+
+Demande de l'utilisateur (2026-12-08) : mode « Tandy Video II / ETGA »
+640×200 en 16 couleurs des Tandy 1000 SL/TL/RL, machine distincte, sans les
+autres modes Tandy. Machine `tandy-1000`, mode `sw-640x200`.
+
+**Nature des sources.** Le mode n'est **pas documenté** par Tandy : le
+*Tandy 1000 SL Technical Reference Manual* décrit le circuit vidéo (U26,
+« 6845-equivalent design », 128 Ko de DRAM partagés « 64K X 16 », palette de
+16 registres remappables) mais pas ce mode, et le BIOS des SL/TL/RL
+n'accepte que les modes 00h à 0Ah (le tutoriel de classicdosgames le
+signale et fournit le pilote résident `TANDY11`, obtenu par rétro-ingénierie
+d'un programme qui utilisait le mode). Les règles ci-dessous viennent de
+l'émulateur **86Box** (`src/video/vid_tandy1k.c`, machine `tandy1000sl2`,
+lu le 2026-12-08) et du projet **oemdisplay-tandy** (pilote Windows 3.0
+`TNDYV2.DRV`, documentation `docs/TGA2.MD`), qui a exécuté sa séquence dans
+86Box 6.0 avec les **ROM d'un SL/2** (128 000 pixels sur 128 000 exacts ;
+aucun essai sur matériel). Aucune mesure sur un SL/TL/RL réel n'est connue :
+**confiance moyenne** pour tout le tableau.
+
+| Point | Valeur retenue | Confiance |
+|---|---|---|
+| Mise en route | mode BIOS 0Ah (640×200, 4 couleurs ; `3D8h` = 3Bh chez DOSBox-X : bits 0 « haute définition » et 4 « 640 points ») ; registres de palette `10h`–`1Fh` ; bordure (registre 2 du Video Array) à 0 ; 6845 : R4 = FFh, R5 = 06h, R6 = C8h, R7 = E0h, R9 = 00h, R12 = R13 = 0 (une ligne de balayage par rangée, 200 rangées affichées sur 256 + 6 lignes : registres de 8 bits, que le circuit du SL possède selon 86Box, masque `crtcmask_sl`) ; registre 5 du Video Array = 1 (index en `3DAh`, valeur en `3DEh`). Arrêt : registre 5 = 0 puis mode BIOS | moyenne (séquence de `TNDYV2.DRV`, essayée dans 86Box avec les ROM du SL/2) |
+| Registre 3 (*mode control 2*) | l'éditeur écrit en plus **14h** (bit 4 = 16 couleurs, bit 2 = bordure ; le BIOS de DOSBox-X écrit 0Ch en mode 0Ah, valeur du BIOS du SL non relevée). Dans 86Box, le registre 5 à 1 l'emporte sur le registre 3 (écriture sans effet) ; dans DOSBox-X, sans cette écriture, l'image reste décodée en 4 couleurs (sonde du 2026-12-08). Effet sur un vrai SL/TL/RL : **inconnu** | basse (hypothèse, ADR-071) |
+| Mémoire | fenêtre processeur `A000:0000`, 64 Ko ; 320 octets par ligne, lignes consécutives **sans entrelacement** ; octet du pixel `(x, y)` en `320 × y + x / 2` ; **pixel de gauche dans le quartet haut** ; 64 000 octets | moyenne (86Box : `vram[(memaddr << 1) & 0xFFFF]`, quartets 12–15 d'abord ; `TNDYV2.DRV` : « linear 320-byte rows at A000h, high nibble = left pixel ») ; vérifiée dans DOSBox-X |
+| Adresse physique | la fenêtre montre les 64 Ko du haut de la RAM : `90000h`–`9FFFFh` sur une machine de 640 Ko, dont le BIOS annonce 624 Ko ; `90000h`–`9BFFFh` (48 Ko) est de la **mémoire DOS ordinaire** (le pilote réserve ce bloc par un programme résident). 86Box : `vram = ram[((3DFh & 04h) << 14) + base]`, base = haut des 128 Ko vidéo ; après le mode 0Ah, le bit 2 de `3DFh` (pages 4 à 7 de 16 Ko) est attendu à 1, valeur du BIOS non relevée | moyenne (relevé de `T2PROBE` dans 86Box : paragraphes marqués retrouvés derrière la fenêtre) |
+| Couleurs | valeur du pixel `v` → registre de palette `10h + v` → code RGBI `I R V B` : 16 registres **remappables parmi les 16 couleurs RGBI** (aucune couleur supplémentaire) ; le registre 1 (masque de palette) n'intervient pas dans 86Box | haute (manuel du SL : « The Palette allows the 16 colors to be remapped in any desired organization », 1:1 par défaut) ; application au mode : moyenne (86Box, `TNDYV2.DRV`) ; vérifiée dans DOSBox-X avec une palette permutée |
+| Couleur 6 | marron `#AA5500`, comme `pc-cga` (moniteurs Tandy CM-5/CM-11 non mesurés) | moyenne |
+| Rapport des pixels | 640 points sur 200 lignes en 4:3 : 5:12, affichés **1:2** (multiplicateurs entiers de l'éditeur) | haute (calcul) ; approximation consignée |
+| Mémoire requise | 640 Ko de mémoire vive (page en `90000h`) et BIOS à 624 Ko ; la page bouge avec la taille mémoire, d'où les contrôles du programme d'exemple | moyenne |
+| Détection | `FFFF:000E` = FFh et `FC00:0000` = 21h : signature des Tandy 1000, qui **ne distingue pas** un SL/TL/RL d'un EX/HX (sans Video II) ; l'identification `INT 15h AH = C0h` est une piste sans relevé sur matériel | haute (signature) ; distinction : non résolue |
+| Transparence | aucun sprite matériel : masque logiciel 1 bit ; la valeur 0 est une couleur | décision (règle du dépôt) |
+
+Formats exportés (décision, voir `sprite_formats::native::tandy`) :
+`tandy-linear` écrit pour chaque octet d'écran deux octets (masque par
+quartet, donnée) dans un fichier `.tdy`, et un fichier `.pal` de 16 octets
+(codes RGBI des registres `10h`–`1Fh`) ; `tandy-asm` fournit la routine
+`tandy_draw_masked` (8086, vasm `vasmx86_std`, AT&T) et un programme `.COM`
+d'exemple qui met le mode en route lui-même (sans `TANDY11`) après avoir
+vérifié, avant toute écriture dans un registre vidéo, la signature Tandy,
+la mémoire du BIOS (624 Ko), la fin du bloc du programme (`PSP:0002` ≥
+`9C00h`) et son segment (≤ `8000h`, pile comprise sous `90000h`) : la page
+Video II appartient alors au programme (le transitoire de `COMMAND.COM`,
+écrasé, est rechargé par DOS). Positionnement à l'octet (2 pixels), sans
+découpage aux bords ; programme omis au-delà de 60 000 octets de frame.
+
+Sources : Tandy, *Tandy 1000 SL Technical Reference Manual*, section
+*Video Controller* (copie manualslib :
+<https://www.manualslib.com/manual/1219946/Tandy-1000-Sl.html?page=26>,
+pages 26–27) ; 86Box, `src/video/vid_tandy1k.c`
+(<https://github.com/86Box/86Box/blob/master/src/video/vid_tandy1k.c>) ;
+astrobleem, *oemdisplay-tandy*, `docs/TGA2.MD`
+(<https://github.com/astrobleem/oemdisplay-tandy/blob/main/docs/TGA2.MD>) ;
+classicdosgames, *Graphics programming tutorial*, chapitre 4 (`TANDY11`,
+<https://classicdosgames.com/tutorials/grafix/chapter4.html>) ; DOSBox-X
+2024.03.01, `src/hardware/vga_other.cpp` et `vga_draw.cpp` (registre 5,
+« hack ») ; MAME, `src/mame/pc/pc_t1t.cpp` (mode absent, liste « TODO »).
+Vérification : `sprite-verify tandy` (DOSBox-X 2024.03.01, `machine=tandy`),
+voir la portée ci-dessous.
+
+**Vérification obtenue (2026-12-08)** : vecteurs de référence et décodeur
+inverse (`native::tandy`), assemblage du programme d'exemple et contrôle de
+ses octets (`export::tests::tandy_example_assembles`) ; dans DOSBox-X
+2024.03.01, deux cas à **0 pixel différent** (palette identité et palette
+permutée) et un cas de refus (machine `cga` : message, mode texte
+inchangé). DOSBox-X est un **second modèle** du mode (machine Tandy de la
+génération EX/HX, affichage 640×200×16 qualifié de « hack » dans son code),
+indépendant de 86Box : il confirme le programme, l'ordre des quartets, le
+pas de 320 octets et les registres de palette, **pas** le comportement d'un
+SL/TL/RL. MAME ne convient pas : ni la 0.264 ni la version de développement
+n'émulent le mode, et les ROM du t1000tl (`8079037.u55`, `8079038.u57`,
+`8079027.u24`) sont absentes de `~/Emulations/PC` ; 86Box n'est pas
+installé et les ROM du SL/2 sont absentes. Statut des exports : **validé
+par tests**.
+
+**Écarts entre la demande et le matériel** : (1) mode non documenté par
+Tandy, règles relevées dans un émulateur ; (2) pas de mode BIOS : il faut
+programmer les registres (ou `TANDY11`, non requis par l'export) ; (3) la
+page vidéo prend 48 Ko de mémoire DOS ordinaire et suppose 640 Ko ; (4) la
+palette est remappable mais limitée aux 16 couleurs RGBI ; (5) le registre 3
+écrit par l'éditeur est une hypothèse ; (6) la signature ne distingue pas
+un SL/TL/RL d'un EX/HX : sur un EX/HX, le programme d'exemple met le mode
+en route sans effet utile (ni dommage connu).
+
 ### [atari-st] Atari ST / STE — sprites logiciels en bitplans (jalon 4)
 
 | Point | Valeur retenue | Confiance |
@@ -2632,7 +2716,7 @@ positions de la routine `sam_draw_masked` sont des colonnes d'octets
 
 L'outil `sprite-verify` (`cargo run -p sprite-verify -- <cible>`, cibles
 `spectrum`, `c64`, `c64-composite`, `cpc`, `cpcplus`, `cpcplus-composite`, `cpcplus-basic`, `msx1`, `msx1-composite`, `msx2`, `msx2-or`, `msx2-composite`, `msx2plus`, `turbor`, `sam`,
-`amiga`, `amiga-composite`, `aga`, `aga-composite`, `amiga-sw`, `archimedes`, `atari`, `next`, `next-composite`, `oric`, `rp6502`, `rp6502-basic`, `rp6502-composite`, `thomson`, `cga`, `ega`, `gwbasic`, `vga` ou `all`) exécute les exports dans de vrais émulateurs et compare
+`amiga`, `amiga-composite`, `aga`, `aga-composite`, `amiga-sw`, `archimedes`, `atari`, `next`, `next-composite`, `oric`, `rp6502`, `rp6502-basic`, `rp6502-composite`, `thomson`, `cga`, `ega`, `gwbasic`, `tandy`, `vga` ou `all`) exécute les exports dans de vrais émulateurs et compare
 l'écran pixel par pixel (ou octet par octet) à un modèle indépendant de
 l'écran attendu. Chaque vérification contrôle aussi que les données
 exportées redonnent le dessin (« dessin ↔ données »). Fichiers, captures et
@@ -2687,6 +2771,7 @@ rapport : `target/verify/<cible>/`. Résultats du **2026-11-22** :
 | `cga-linear` + routines x86 (`cga-asm`), 160×100 et 320×200 (`sprite-verify cga`, 2026-12-08) | DOSBox 0.74-3 (machine `cga`, configuration et `HOME` jetables, rendu `surface`, `scaler=none`, `aspect=false`) | programme `.COM` d'exemple (vasm `vasmx86_std`) lancé par `[autoexec]`. 160×100 : mode 3, 6845 reprogrammé, cellules `DEh` d'attribut `1Eh`, sprite 13×10 à 16 couleurs masqué en (0, 0), (64, 41), (146, 90) ; fenêtre 640×400 (4×4 points par pixel). 320×200 : mode et `3D9h` lus dans le `.pal`, fond contenant les quatre valeurs, sprite 25×20 masqué en (0, 0), (132, 77), (292, 180), une fois par jeu (palettes 0 et 1, mode 5, avec et sans intensité, fonds 1, 0, 9, 4, 8, 14) ; fenêtre 320×200 | **0 pixel différent** dans les sept cas ; la neige n'est pas émulée (synchronisation exécutée, non validée) |
 | `ega-planar` + routine x86 (`ega-asm`), modes 0Dh et 10h (`sprite-verify ega`, 2026-12-08) | DOSBox 0.74-3 (machine `ega`, mêmes réglages que `cga`) | programme `.COM` d'exemple (vasm `vasmx86_std`) lancé par `[autoexec]` : mode BIOS, palette éventuelle (`INT 10h AX=1002h`), fond plan par plan (octets 55h, 33h, 0Fh, 96h : huit valeurs par octet). 0Dh : sprite 21×13 à 16 couleurs masqué (largeur non multiple de 8) en (0, 0), (136, 93), (296, 187), palette du BIOS puis registres remappés 38 07 3F 28 10 15 2A 0F 31 22 1C 08 20 3B 16 05 (bits 3 et 5 mêlés) ; fenêtre 320×200. 10h : sprite 37×29 en (0, 0), (304, 161), (600, 321), palette du BIOS puis palette 05 1C 33 0A 21 38 0F 26 3D 14 2B 02 19 30 07 1E ; fenêtre 640×350 | **0 pixel différent** dans les quatre cas ; en 0Dh, DOSBox applique la règle des 200 lignes (bits 3 et 5 ignorés) |
 | `pc-gwbasic` (GW-BASIC 3.23), 160×100, 320×200, 0Dh, 10h (`sprite-verify gwbasic`, 2026-12-08) | DOSBox 0.74-3 (machines `cga` et `ega`, mêmes réglages que `cga`) ; `GWBASIC.EXE` 3.23 lu en place dans l'image de sa disquette, copié le temps du lancement | `GWBASIC PROG.BAS` lancé par `[autoexec]` : programme exporté (`exemple=non`) suivi de lignes qui tracent un fond (bandes `LINE …,BF` ou attributs par `POKE`), affichent un sprite permanent (`T=255`), affichent en sauvant puis restaurent dans deux tampons, à des abscisses impaires ; 160×100 (13×10×3 et 6×4×2), les six jeux du 320×200 (`SCREEN 1,0`/`1,1`, `COLOR`, `OUT &H3D9`), DATA hexadécimales et décimales, 30 frames (deux lignes `ON … GOSUB`), 0Dh (21×13×3, 9×7×2), 10h (37×29×2, 11×6×2, palette `(23i+5) mod 64`), plus grand programme accepté (22 frames de 40×30, 40 394 caractères) ; programmes livrés avec exemple en 320×200 et 160×100 (frame cherchée sur le trajet) | **0 pixel différent** dans les douze cas ; `FRE(0)` = 2 869 octets à la fin du cas `memoire` |
+| `tandy-linear` + routine x86 (`tandy-asm`), Video II 640×200×16 (`sprite-verify tandy`, 2026-12-08) | DOSBox-X 2024.03.01 (machine `tandy`, génération EX/HX ; `output=surface`, `scaler=none`, `aspect=false`, sans menu) | programme `.COM` d'exemple (vasm `vasmx86_std`) lancé par `[autoexec]` : contrôles, mode 0Ah, palette, registres 2, 3, 5 et 6845, fond d'octets 5Ah/C3h (quatre valeurs), sprite 21×13 à 16 couleurs masqué (largeur impaire) en (0, 0), (318, 93), (618, 187), palette identité puis registres 3 A 1 8 F 6 D 4 B 2 9 0 7 E 5 C ; fenêtre 640×400 (lignes doublées) ; cas négatif sur machine `cga` | **0 pixel différent** dans les deux cas ; refus correct (texte gris sur noir, aucun autre pixel). Second modèle du mode, pas un SL/TL/RL : statut des exports « validé par tests » |
 | `ql-linear` + routine 68008 (`ql-asm`), MODE 4 et MODE 8 (2026-11-26) | sQLux (ROM Minerva 1.98) | programme relogeable en `MDV1`, lancé par la commande de démarrage du BASIC (`RESPR`, `LBYTES`, `CALL`) ; superviseur, interruptions masquées, fond, sprite masqué en trois positions ; fenêtre 512×256 capturée dans Xephyr | **0 point différent** dans les deux modes |
 | `gs-shr` + routine 65816 (`gs-asm`), super haute résolution 320×200 (2026-11-26) | MAME 0.264 (`apple2gs` ROM 03, `apple2gsr1` ROM 01) | binaire brut injecté par Lua en `$00:2000` (PB = 0) ; NEWVIDEO avant l'image, SCB à 0, palette 0 de test, sprite en trois positions ; capture 704×231 | **0 point différent** avec les deux ROM |
 | `gs-shr` + `gs-asm`, palette par ligne `sw-shr320-scb` (2026-11-28) | MAME 0.264 (`apple2gs` ROM 03, `apple2gsr1` ROM 01) | sprite dont chaque ligne a sa palette, ligne vide, 16 palettes ; modèle avec les 200 SCB | **0 point différent** avec les deux ROM |
@@ -2996,4 +3081,5 @@ Le mode 13h est implémenté depuis le jalon 5 (voir [pc-vga]).
   la couleur.
 - Atari : adresse des registres de palette, résolutions true colour Falcon.
 - RISC OS : format des fichiers Sprite.
+- Tandy 1000 SL/TL/RL : séquence Video II (registre 3 compris) et adresse physique de la page à confirmer sur matériel ; signature distinguant un SL/TL/RL d'un EX/HX.
 - DAI : résolution verticale des modes 528 et inférieurs (l'éditeur retient 240 lignes en 528 points pour une raison de mémoire, non par une limite matérielle établie).

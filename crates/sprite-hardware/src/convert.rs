@@ -1687,6 +1687,31 @@ mod tests {
     }
 
     #[test]
+    fn conversion_to_tandy_is_compliant() {
+        let c = convert_project(
+            &gradient_project(),
+            "tandy-1000",
+            "sw-640x200",
+            ConversionOptions::default(),
+        )
+        .unwrap();
+        assert!(!c.report.has_errors(), "{:?}", c.report.diagnostics);
+        assert!(c.project.palettes[0].len() <= 16);
+        assert!(c.project.palettes[0].entries.iter().all(|e| e.0 < 16));
+        let f = c.project.frame(fr()).unwrap();
+        assert!(!f.is_opaque(Point::new(5, 3), Transparency::Mask));
+        // Retour vers le 10h de l'EGA : les codes RGBI restent exprimables.
+        let back = convert_project(
+            &c.project,
+            "pc-ega",
+            "sw-mode10h",
+            ConversionOptions::default(),
+        )
+        .unwrap();
+        assert!(!back.report.has_errors());
+    }
+
+    #[test]
     fn gradient_to_ham6_is_compliant() {
         let c = convert_project(
             &gradient_project(),

@@ -955,3 +955,44 @@
                   comportement en 3.23 est celui relevé dans DOSBox
                   (verification.md [gw-basic], ADR-070)}
 }
+
+% --- Tandy 1000 SL/TL/RL, Video II (ajout de l'utilisateur, 2026-12-08) ---
+@manual{tandy-sl-tr,
+  author       = {{Tandy Corporation}},
+  title        = {Tandy 1000 SL Technical Reference Manual},
+  url          = {https://www.manualslib.com/manual/1219946/Tandy-1000-Sl.html?page=26},
+  urldate      = {2026-12-08},
+  note         = {Section Video Controller (p.~26--27 de la copie) : circuit U26, « 6845-equivalent design », 128 Ko de DRAM partagés, palette de 16 registres remappables (1:1 par défaut). Le mode 640×200 en 16 couleurs n'y est pas décrit (verification.md [tandy-1000], ADR-071)}
+}
+
+@software{box86-tandy,
+  author       = {{86Box contributors}},
+  title        = {86Box : \texttt{src/video/vid\_tandy1k.c}},
+  url          = {https://github.com/86Box/86Box/blob/master/src/video/vid_tandy1k.c},
+  urldate      = {2026-12-08},
+  note         = {Émulation du circuit vidéo du Tandy 1000 SL/2 : registre 5 du Video Array → fenêtre linéaire de 64 Ko en A000h, 640×200 à 4 bits par pixel, quartet haut à gauche, registres 6845 de 8 bits}
+}
+
+@online{oemdisplay-tandy,
+  author       = {astrobleem},
+  title        = {oemdisplay-tandy : Tandy Video II 640x200x16 (TNDYV2.DRV)},
+  url          = {https://github.com/astrobleem/oemdisplay-tandy/blob/main/docs/TGA2.MD},
+  urldate      = {2026-12-08},
+  note         = {Pilote Windows 3.0 essayé dans 86Box avec les ROM d'un SL/2 (non essayé sur matériel) : séquence de mise en route (mode 0Ah, 6845, registre 5), page en 90000h sur 640 Ko, lignes de 320 octets}
+}
+
+@online{cdg-tandy11,
+  author       = {{Classic DOS Games}},
+  title        = {Graphics programming tutorial, chapitre 4 : TANDY11},
+  url          = {https://classicdosgames.com/tutorials/grafix/chapter4.html},
+  urldate      = {2026-12-08},
+  note         = {Mode 11 (640×200, 16 couleurs) des Tandy 1000 SL/TL/RL par le pilote résident TANDY11 ; mode absent du manuel technique du SL}
+}
+
+@online{dosbox-x,
+  author  = {{DOSBox-X Team}},
+  title   = {DOSBox-X},
+  url     = {https://dosbox-x.com/},
+  urldate = {2026-12-08},
+  note    = {Version 2024.03.01 SDL2 (paquet Ubuntu) utilisée par \texttt{sprite-verify tandy}, machine \texttt{tandy} (génération EX/HX) : second modèle du mode Video~II 640×200 en 16 couleurs, qui n'émule ni le SL, ni le TL, ni le RL (ADR-071)}
+}

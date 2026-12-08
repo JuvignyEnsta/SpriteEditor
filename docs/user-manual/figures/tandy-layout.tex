@@ -1,0 +1,46 @@
+% Tandy 1000 SL/TL/RL, Video II 640×200×16 : mémoire linéaire, format
+% tandy-linear et registres de palette.
+% Sources : crates/sprite-formats/src/native/tandy.rs (offset, encode_frame,
+% vecteur reference_vectors : 5×2 pixels 1, T, 15, 0, 6 | 9, 2, T, 12, 5 →
+% 0F 10 00 F0 0F 60 00 92 F0 0C 0F 50), crates/sprite-hardware/src/profiles/
+% tandy.rs ; référence [tandy-1000] de docs/hardware/verification.md (86Box).
+\begin{tikzpicture}[
+    nib/.style={draw, minimum width=0.8cm, minimum height=0.5cm, font=\scriptsize\ttfamily, inner sep=0pt},
+    hdr/.style={font=\tiny\ttfamily},
+    ttl/.style={font=\footnotesize\bfseries, anchor=east},
+    txt/.style={font=\scriptsize, anchor=west, align=left},
+    byte/.style={draw, minimum width=0.9cm, minimum height=0.5cm, font=\scriptsize\ttfamily, inner sep=0pt}]
+  % --- Lignes de la mémoire écran ---------------------------------------------
+  \node[ttl] at (-0.5,0.5) {\texttt{A000:}};
+  \foreach \a/\l [count=\i from 0] in {0/{ligne 0},320/{ligne 1},640/{ligne 2}} {
+    \node[draw, fill=gray!10, minimum width=2.3cm, minimum height=0.5cm, font=\scriptsize] at (\i*2.4+0.75,0.5) {\l};
+    \node[hdr] at (\i*2.4+0.75,0.95) {\a};
+  }
+  \node[font=\scriptsize] at (7.75,0.5) {\dots};
+  \node[txt] at (8.3,0.5) {fenêtre linéaire de 64~Ko (registre~5 du Video Array = 1) ;\\
+    320 octets par ligne, \textbf{sans entrelacement} ; octet de $(x, y)$ en $320\,y + x/2$};
+  % --- Un octet : deux pixels ---------------------------------------------------
+  \foreach \b [count=\i from 0] in {7,6,5,4,3,2,1,0}
+    \node[hdr] at (\i*0.8, -0.35) {b\b};
+  \node[ttl] at (-0.5,-0.8) {octet};
+  \foreach \v/\c [count=\i from 0] in {1/blue!12,0/blue!12,0/blue!12,1/blue!12,0/orange!15,1/orange!15,1/orange!15,0/orange!15}
+    \node[nib, fill=\c] at (\i*0.8,-0.8) {\v};
+  \node[font=\scriptsize] at (1.2,-1.35) {pixel $x$ pair = 9};
+  \node[font=\scriptsize] at (4.4,-1.35) {pixel $x+1$ = 6};
+  \node[txt] at (6.6,-0.8) {deux pixels par octet : pixel de \textbf{gauche} dans le
+    \textbf{quartet haut} ;\\ valeur $v$ (0 à 15) = registre de palette \texttt{10h} + $v$};
+  % --- Registres de palette -----------------------------------------------------
+  \node[ttl] at (-0.5,-2.1) {registre \texttt{10h}+$v$};
+  \foreach \t/\c [count=\i from 0] in {--/white,--/white,--/white,--/white,I/gray!25,R/red!20,V/green!20,B/blue!20}
+    \node[nib, fill=\c] at (\i*0.8,-2.1) {\t};
+  \node[txt] at (6.6,-2.1) {code RGBI \texttt{I R V B} : 16 registres \textbf{remappables}
+    parmi les 16 couleurs ;\\ index en \texttt{3DAh}, valeur en \texttt{3DEh} ; fichier \texttt{.pal} = 16 codes};
+  % --- Vecteur .tdy ---------------------------------------------------------------
+  \node[ttl] at (-0.5,-3.0) {\texttt{.tdy}};
+  \foreach \v/\c [count=\i from 0] in {0F/gray!20,10/yellow!25,00/gray!20,F0/yellow!25,0F/gray!20,60/yellow!25,00/gray!20,92/yellow!25,F0/gray!20,0C/yellow!25,0F/gray!20,50/yellow!25}
+    \node[byte, fill=\c] at (\i*0.95+0.45,-3.0) {\v};
+  \node[txt] at (11.7,-3.0) {masque (quartet \texttt{F} = transparent)\\
+    puis donnée, par octet d'écran ;\\ largeur impaire : bourrage transparent};
+  \node[txt, anchor=north west] at (-1.5,-3.6) {Vecteur : 5×2 pixels \texttt{1 T 15 0 6 | 9 2 T 12 5} (T = transparent).
+    Affichage : \texttt{écran = (écran AND masque) OR donnée}, à l'octet (2 pixels).};
+\end{tikzpicture}

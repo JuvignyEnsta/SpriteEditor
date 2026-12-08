@@ -225,6 +225,14 @@ Locomotive BASIC~1.1 des sprites de l'ASIC, est lui aussi
 \code{EmulatorVerified}, cpcec \code{-m3} avec la cartouche système,
 section~\ref{sec:basic-cpcplus-verif}.)
 
+\noindent (Ajout du 8~décembre 2026 : \code{tandy-linear} et
+\code{tandy-asm} restent \code{TestedByVectors} bien que
+\crate{sprite-verify tandy} exécute le programme d'exemple dans DOSBox-X
+avec 0~pixel différent : DOSBox-X n'émule qu'un Tandy de la génération
+EX/HX, sur lequel le mode Video~II n'existe pas, et ce contrôle sert de
+second modèle, pas de vérification du SL, du TL ou du RL ;
+section~\ref{sec:verif-tandy}, ADR-071.)
+
 Aucun n'est \code{HardwareVerified}. Un même format peut être vérifié en
 émulateur sur une machine et pas sur une autre : depuis le jalon~3, le trait
 porte \code{status\_for(\&self, machine, mode) -> ExportStatus}, qui vaut
@@ -427,6 +435,8 @@ compatible (section~\ref{sec:codegen}).
   \code{cga-asm} & idem & \code{cga\_draw.s} (routine du mode), \code{base.cgt} ou \code{.cgs} (première frame), \code{base.pal} (320×200), \code{exemple.s} (→ \code{exemple.com}) ; \code{EmulatorVerified} \\
   \code{ega-planar} & \code{pc-ega/sw-mode0dh}, \code{sw-mode10h} (8~décembre 2026) & \code{base\_<sprite>.egs} par sprite (masque + plans 0 à 3 par octet d'écran) ; 10h : \code{base.pal} (16~registres, premier sprite) ; \code{EmulatorVerified} (section~\ref{sec:exp-ega}) \\
   \code{ega-asm} & idem & \code{ega\_draw.s} (routine x86), \code{base.egs} (première frame), \code{base.pal} (10h), \code{exemple.s} (→ \code{exemple.com} ; omis au-delà de 60\,000~octets de frame) ; \code{EmulatorVerified} \\
+  \code{tandy-linear} & \code{tandy-1000/sw-640x200} (8~décembre 2026) & \code{base\_<sprite>.tdy} par sprite (masque puis donnée par octet d'écran de 2~pixels), \code{base.pal} (codes RGBI des registres \hex{10h}--\hex{1Fh}, premier sprite) ; \code{TestedByVectors} (section~\ref{sec:exp-tandy}) \\
+  \code{tandy-asm} & idem & \code{tandy\_draw.s} (routine x86), \code{base.tdy} (première frame), \code{base.pal}, \code{exemple.s} (→ \code{exemple.com} sans pilote résident ; omis au-delà de 60\,000~octets de frame) ; \code{TestedByVectors} (section~\ref{sec:asm-tandy}) \\
   \code{pc-gwbasic} & \code{pc-cga/sw-160x100}, \code{sw-320x200}, \code{pc-ega/sw-mode0dh}, \code{sw-mode10h} (8~décembre 2026) & \code{base.bas} (GW-BASIC~3.23 en texte, CR LF, lignes de 255~caractères au plus : modes graphiques, deux tableaux au format de \code{GET} par frame et \code{PUT \ldots,AND}/\code{OR} ; 160×100, 6845 reprogrammé et attributs par \code{PEEK}/\code{POKE} ; tampons de fond, exemple) ; options \code{ligne}, \code{pas}, \code{exemple}, \code{data}, \code{frames}, \code{fonds} ; refus au-delà de la mémoire de GW-BASIC ; \code{EmulatorVerified} (ADR-070, section~\ref{sec:basic-gwbasic-dev}) \\
   \code{msx1-patterns} & \code{msx1/hw-sprite}, \code{hw-composite}, \code{ti99/hw-sprite}, \code{hw-composite} & \code{base.pat} (mode composé : un motif par plan, section~\ref{sec:compose-tms}) ; \code{EmulatorVerified} (MSX1), \code{TestedByVectors} pour \code{ti99} (\code{status\_for}) \\
   \code{msx1-rom} & \code{msx1/hw-sprite}, \code{hw-composite} & \code{base.pat}, \code{exemple.asm} (→ \code{exemple.rom}, 16~Ko ; mode composé : plans superposés, \code{composite\_rom\_layout}) ; \code{EmulatorVerified} (jalon~3) \\
@@ -1903,6 +1913,81 @@ en 10h → $80 \times 349 + 79 = 27\,999$. Pour un projet neuf de 16×2 en 10h (
 \fichier{demo\_sprite1.egs} (20~octets), \fichier{demo.pal} (la palette du
 BIOS ci-dessus) et le manifeste. Routine et programme \code{.COM} :
 section~\ref{sec:asm-ega}.
+
+\subsection{Tandy 1000 SL/TL/RL : \code{.tdy} et \code{.pal} (ajout de l'utilisateur, 2026-12-08)}
+\label{sec:exp-tandy}
+
+Référence \code{[tandy-1000]} \cite{box86-tandy,oemdisplay-tandy}.
+Module \fichier{native/tandy.rs}, exporteurs \code{tandy-linear} et
+\code{tandy-asm} (machine \code{tandy-1000}, mode \code{sw-640x200},
+section~\ref{sec:mat-tandy}), statut \code{TestedByVectors} :
+
+\begin{itemize}
+  \item \textbf{frame} (\code{encode\_frame(frame, transparency)}, fichier
+    \code{base\_<sprite>.tdy}) : lignes de haut en bas,
+    $\lceil w/2 \rceil$ octets d'écran par ligne ; pour chacun
+    \textbf{deux octets}, masque puis donnée. Quartet de masque \hex{F} =
+    pixel transparent (quartet de donnée à~0), \hex{0} = opaque ; pixel de
+    gauche dans le quartet haut. Une largeur impaire est complétée à
+    droite par un pixel transparent ; un index supérieur à~15 donne
+    \code{NotCompliant}. Longueur : \code{frame\_len(w, h)} $=
+    2\,h\,\lceil w/2 \rceil$ ;
+  \item \textbf{adresse} (\code{offset(x, y)}) : $320\,y + x/2$ dans
+    \hex{A000h} (\code{ROW\_BYTES} = 320, \code{SCREEN\_BYTES} =
+    64\,000) ;
+  \item \textbf{palette} (\code{base.pal}, \code{encode\_palette(codes)}) :
+    16~octets, les codes RGBI \code{I R V B} (0 à~15) des registres de
+    palette \hex{10h} à \hex{1Fh} du \emph{Video Array}, entrées absentes
+    à~0 ; plus de 16~entrées ou un code supérieur à~15 donnent une erreur ;
+  \item \textbf{décodeur} et modèle : \code{decode\_frame} (\code{None} =
+    transparent ; longueur fausse, quartet de masque autre que \hex{0} ou
+    \hex{F}, donnée sous le masque : \code{Corrupt}),
+    \code{apply\_masked(screen, data, width\_bytes, start)} et
+    \code{pixel\_value(screen, x, y)}, qui reproduisent la routine sur une
+    image de la mémoire écran (test \code{masked\_application}, et modèle
+    de \crate{sprite-verify tandy}).
+\end{itemize}
+
+\begin{figure}[htbp]
+  \centering
+  \resizebox{\linewidth}{!}{\input{figures/fig-tandy-layout.tex}}
+  \caption{Tandy 1000 SL/TL/RL, Video~II : mémoire linéaire de 320~octets
+    par ligne, quartet haut = pixel de gauche, et format
+    \code{tandy-linear} (vecteur de \fichier{native/tandy.rs}).}
+  \label{fig:tandy-layout}
+\end{figure}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Vecteurs Tandy 1000 (tests de \fichier{native/tandy.rs} et
+    \code{tandy\_linear\_vectors\_and\_refusals}).}
+  \label{tab:vec-tandy}
+  \small
+  \begin{tabularx}{\linewidth}{@{}Xl@{}}
+    \toprule
+    Entrée & Octets attendus \\
+    \midrule
+    5×2 : 1, T, 15, 0, 6 \textbar{} 9, 2, T, 12, 5 & \hex{0F 10 00 F0 0F 60 00 92 F0 0C 0F 50} \\
+    \code{.pal} des codes $(7i + 3) \bmod 16$, $i = 0..15$ & \hex{03 0A 01 08 0F 06 0D 04 0B 02 09 00 07 0E 05 0C} \\
+    \code{.pal} de la palette par défaut (sortie réelle de \code{sprite-cli}) & \hex{00 01 02 03 04 05 06 07 08 09 0A 0B 0C 0D 0E 0F} \\
+    pixel d'index 16 ; registre de code 16 & refus \code{NotCompliant} \\
+    plein écran 640×200 & \code{exemple.s} omis (128\,000~octets) \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+Lecture du vecteur : premier octet d'écran de la ligne~0, pixels 1 et
+transparent, masque \hex{0F} et donnée \hex{10} ; troisième octet, pixel~6
+et bourrage, \hex{0F} et \hex{60} ; ligne~1, deuxième octet (transparent,
+12) : \hex{F0} et \hex{0C}. Adresses vérifiées par \code{addresses} et le
+doc-test d'\code{offset} : (0,~1) → 320, (3,~2) → 641, (639,~199) →
+63\,999. Pour un projet neuf de 16×2 (\code{sprite-cli new -{}-machine
+tandy-1000 -{}-mode sw-640x200 -{}-size 16x2 -{}-name demo} puis
+\code{export -{}-format tandy-linear}, sortie réelle), l'export produit
+\fichier{demo\_sprite1.tdy} (32~octets, tous nuls : pixels opaques
+d'index~0), \fichier{demo.pal} (16~octets ci-dessus) et le manifeste
+(1\,497~octets). Routine et programme \code{.COM} :
+section~\ref{sec:asm-tandy}.
 
 \subsection{Thomson TO9 : mode attributs (jalon~5)}
 \label{sec:exp-to9}
@@ -5660,6 +5745,93 @@ BIOS), \code{width}, \code{height}, \code{fill: [u8; 4]},
 \code{positions} ($x$ multiple de~8), \code{wait\_key}). Pour un projet
 neuf en 10h (sprite 16×16 par défaut, sortie réelle), \code{vasmx86\_std -Fbin}
 produit un \fichier{exemple.com} de 365~octets.
+
+\subsection{Tandy 1000 SL/TL/RL : \code{tandy\_draw\_masked} et programme sans pilote (2026-12-08)}
+\label{sec:asm-tandy}
+
+Exporteur \code{tandy-asm} : \fichier{tandy\_draw.s}, \code{base.tdy}
+(première frame du premier sprite), \code{base.pal} et
+\fichier{exemple.s}, omis avec une note du manifeste si la frame dépasse
+60\,000~octets (\code{TANDY\_EXAMPLE\_MAX}). Même assembleur et même
+syntaxe que pour le VGA, le CGA et l'EGA.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Contrat de la routine Tandy (commentaire d'en-tête de
+    \code{TANDY\_DRAW\_MASKED}).}
+  \label{tab:asm-tandy}
+  \small
+  \begin{tabularx}{\linewidth}{@{}lX@{}}
+    \toprule
+    Élément & Valeur \\
+    \midrule
+    CPU, assembleur & Intel 8086/8088, mode réel (jeu d\'instructions commun aux processeurs des SL, TL et RL) ; vasm \code{vasmx86\_std}, syntaxe AT\&T \\
+    Entrée & \code{DS:SI} = frame \code{.tdy}, \code{ES:DI} = \hex{A000h}:($320\,y + x/2$), \code{CX} = largeur en octets (2~pixels), \code{DX} = hauteur \\
+    Registres & détruit \code{AX}, \code{CX}, \code{DX}, \code{SI}, \code{DI}, \code{BP} ; \code{CLD} supposé \\
+    Prérequis & mode Video~II actif (registre~5 du \emph{Video Array} à~1) \\
+    Effet & \code{écran = (écran AND masque) OR donnée}, octet par octet \\
+    Granularité & 2~pixels horizontalement, une ligne verticalement ; aucun découpage \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\begin{lstlisting}[language={},caption={[Boucle de
+  \code{tandy\_draw\_masked}]Corps de \code{tandy\_draw\_masked}
+  (\fichier{crates/sprite-formats/src/asm.rs}).},label={lst:asm-tandy}]
+tandy_draw_masked:
+        movw %cx,%bp            # largeur
+tdm_row:
+        movw %bp,%cx
+        pushw %di
+tdm_byte:
+        lodsw                   # AL = masque, AH = donnée
+        andb %al,%es:(%di)
+        orb %ah,%es:(%di)
+        incw %di
+        loop tdm_byte
+        popw %di
+        addw $320,%di           # ligne suivante
+        decw %dx
+        jnz tdm_row
+        ret
+\end{lstlisting}
+
+\code{tandy\_example\_com(e: \&TandyExample<'\_>)} produit un \code{.COM}
+(\code{.org 0x100}) qui programme lui-même le mode, sans le pilote
+résident \code{TANDY11} \cite{cdg-tandy11} :
+
+\begin{enumerate}
+  \item \textbf{contrôles}, avant tout changement de mode : octet
+    \hex{FFFF:000E} = \hex{FF} et signature \hex{FC00:0000} = \hex{21}
+    (Tandy 1000), mot \hex{0040:0013} = 624 (\code{BIOS\_MEMORY\_KB}),
+    fin du bloc du programme (\code{PSP:0002}) $\geq$ \hex{9C00} et
+    \code{CS} $\leq$ \hex{8000} : la page en \hex{90000h} recouvre
+    \hex{9000h}--\hex{9BFFh}, qui doit appartenir au programme sans
+    contenir son code ni sa pile. En cas d'échec, message \code{INT 21h}
+    \code{AH} = 09h (\code{tr!}, ASCII seulement) et retour à DOS ; le
+    test \code{tandy\_example\_assembles} vérifie que les octets du
+    contrôle de mémoire précèdent \hex{B8 0A 00 CD 10} ;
+  \item \textbf{mise en route} : \code{INT 10h} \code{AX} = \hex{000Ah},
+    registres de palette \hex{10h}--\hex{1Fh} depuis le \code{.pal}
+    (\code{OUTB} de l'index en \hex{3DAh}, de la valeur en \hex{3DEh}),
+    registres~2 = 0 et~3 = \code{MODE\_CONTROL\_2} (table \code{va\_regs}),
+    6845 par \code{OUTW} en \hex{3D4h} depuis \code{CRTC\_640X200}, puis
+    registre~5 = \code{EXTENDED\_RAM} ;
+  \item \textbf{dessin} : fond de 32\,000~mots (\code{fill}, 0 dans
+    l'exporteur), un appel de \code{tandy\_draw\_masked} par position
+    ((256,~80) dans l'exporteur) ;
+  \item \textbf{sortie} : attente d'une touche, registre~5 = 0 (fin de la
+    fenêtre linéaire, avant que DOS ne réutilise \hex{9000h}--\hex{9BFFh})
+    et mode~3 ; ou boucle infinie (\code{wait\_key = false}).
+\end{enumerate}
+
+\noindent Paramètres : \code{TandyExample} (\code{data}, \code{palette},
+\code{width}, \code{height}, \code{fill: u16}, \code{positions} ($x$
+pair), \code{wait\_key}). Pour un projet neuf (sprite 16×16 par défaut,
+sortie réelle du 8~décembre 2026), \code{vasmx86\_std -Fbin} produit un
+\fichier{exemple.com} de 608~octets. La séquence vient de
+\fichier{TNDYV2.DRV} essayé dans 86Box \cite{oemdisplay-tandy} ; seule
+l'écriture du registre~3 est propre à l'éditeur (ADR-071).
 
 \subsection{Atari Falcon : \code{falcon\_draw\_masked} et \code{falcon\_tc\_draw} (jalon~5)}
 \label{sec:asm-falcon}

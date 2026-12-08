@@ -782,7 +782,8 @@ Ces raccourcis sont rappelés par \menu{Aide}{Raccourcis clavier} ;
     1.3 (et 3.x pour l'A1200) et vasmm68k\_mot ; hatari, hconsole et une image
     TOS ; mono et CSpect ; wine, dcmoto et vasm6809\_oldstyle ; Oricutron, la
     ROM \fichier{basic11b.rom} et vasm6502\_oldstyle ; dosbox et
-    vasmx86\_std pour les cibles \texttt{vga}, \texttt{cga} et \texttt{ega} ; mame, vasmarm\_std et les ROM
+    vasmx86\_std pour les cibles \texttt{vga}, \texttt{cga} et \texttt{ega} ;
+    dosbox-x et vasmx86\_std pour la cible \texttt{tandy} ; mame, vasmarm\_std et les ROM
     \fichier{aa310.zip} et \fichier{archimedes\_keyboard.zip} pour la cible
     \texttt{archimedes} ; mame et la ROM \fichier{ep128.zip} pour la cible
     \texttt{enterprise}, plus unzip, zip et la cartouche IS-BASIC pour la
@@ -1053,6 +1054,25 @@ Ces raccourcis sont rappelés par \menu{Aide}{Raccourcis clavier} ;
     64~Ko n'en affiche que quatre. Vérifiez aussi que le programme charge
     le fichier \fichier{.pal} (le programme d'exemple le fait par
     \texttt{INT 10h}, \texttt{AX = 1002h}).
+  \item[Tandy 1000 : \enquote{Tandy 1000 SL, TL ou RL requis.}]
+    Le programme d'exemple de \id{tandy-asm} n'a pas trouvé la signature
+    des Tandy 1000 (octet \texttt{21h} en \texttt{FC00:0000}) : il ne
+    s'exécute que sur un Tandy 1000, et le 640×200 en 16 couleurs
+    n'existe que sur les SL, TL et RL.
+  \item[Tandy 1000 : \enquote{640 Ko requis (BIOS a 624 Ko) et memoire
+    9000h-9BFFh libre.}]
+    La page vidéo du 640×200 en 16 couleurs occupe les 64~Ko du haut d'une
+    machine de 640~Ko, dont 48~Ko de mémoire DOS. Le programme refuse si le
+    BIOS n'annonce pas 624~Ko ou si un programme résident occupe cette
+    zone : démarrez sans programme résident chargé en haut de mémoire, avec
+    les 640~Ko installés.
+  \item[Tandy 1000 : image fausse sur un vrai SL, TL ou RL]
+    Le mode n'est pas documenté par Tandy ; l'éditeur suit le modèle de
+    l'émulateur 86Box, jamais vérifié sur la machine
+    (section~\ref{sec:tandy}). Sur un EX ou un HX, qui ont la même
+    signature mais pas ce mode, l'image est forcément fausse. Un relevé
+    sur un SL, un TL ou un RL (photo de l'écran du programme d'exemple)
+    permettrait de confirmer ou de corriger les règles.
   \item[PC EGA : l'exemple \fichier{exemple.s} manque]
     La frame dépasse 60\,000~octets et ne tiendrait pas dans un
     \fichier{.COM} ; le manifeste l'indique. Exportez un sprite plus petit,
@@ -1453,7 +1473,8 @@ Ces raccourcis sont rappelés par \menu{Aide}{Raccourcis clavier} ;
     pour le Sinclair QL (\id{ql-asm}) en 68008, pour les Thomson
     (\id{thomson-asm}) en 6809, pour l'Oric (\id{oric-asm}) et
     l'Apple~//e (\id{a2-asm}) en 6502, pour
-    le VGA (\id{vga-asm}), le CGA (\id{cga-asm}) et l'EGA (\id{ega-asm}) en x86 16~bits (syntaxe AT\&T) et pour
+    le VGA (\id{vga-asm}), le CGA (\id{cga-asm}), l'EGA (\id{ega-asm}) et le
+    Tandy 1000 (\id{tandy-asm}) en x86 16~bits (syntaxe AT\&T) et pour
     l'Archimedes (\id{archimedes-asm}) en ARM2, et, pour cc65, pour
     l'Apple IIGS (\id{gs-asm}) en 65816. Elles supposent que le
     sprite tient dans l'écran (pas de découpage aux bords) et ne restaurent
@@ -1461,7 +1482,7 @@ Ces raccourcis sont rappelés par \menu{Aide}{Raccourcis clavier} ;
     \id{cpcplus-cpr} et \id{next-nex} sont des démonstrations, pas des
     bibliothèques. Rien n'est fourni pour le C64, le TI-99/4A ni les
     sprites matériels de l'Amiga. \id{sam-asm}, \id{atari-asm},
-    \id{falcon-asm}, \id{amiga-asm}, \id{vga-asm}, \id{cga-asm}, \id{ega-asm}, \id{archimedes-asm},
+    \id{falcon-asm}, \id{amiga-asm}, \id{vga-asm}, \id{cga-asm}, \id{ega-asm}, \id{tandy-asm}, \id{archimedes-asm},
     \id{msx2plus-rom}, \id{thomson-asm}, \id{oric-asm}, \id{cpcplus-cpr}
     et les programmes d'exemple d'\id{ep-asm}, de \id{dai-asm}, de
     \id{ql-asm}, d'\id{a2-asm} et de \id{gs-asm} n'utilisent que la

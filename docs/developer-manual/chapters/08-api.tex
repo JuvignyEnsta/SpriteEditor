@@ -1155,6 +1155,28 @@ Points d'attention :
         \code{file} et \code{dosbox\_version} deviennent
         \code{pub(crate)} pour être partagés.
     \end{itemize}
+    Tandy 1000 SL/TL/RL (8~décembre 2026, ADR-071,
+    sections~\ref{sec:mat-tandy}, \ref{sec:exp-tandy}, \ref{sec:asm-tandy}
+    et~\ref{sec:verif-tandy}), sans variante nouvelle du modèle (règle
+    \code{Free}) :
+    \begin{itemize}
+      \item \code{sprite\_hardware::profiles::tandy} (module nouveau) :
+        \code{CRTC\_640X200}, \code{MODE\_CONTROL\_2},
+        \code{EXTENDED\_RAM}, \code{BIOS\_MEMORY\_KB},
+        \code{PAGE\_SEGMENT}, \code{MODES} ;
+      \item \code{sprite\_formats::native::tandy} (module nouveau) :
+        \code{ROW\_BYTES}, \code{LINES}, \code{SCREEN\_BYTES},
+        \code{offset} (doc-test), \code{frame\_len}, \code{encode\_frame},
+        \code{decode\_frame}, \code{encode\_palette},
+        \code{apply\_masked}, \code{pixel\_value} ;
+      \item \code{sprite\_formats::asm} : \code{TANDY\_DRAW\_MASKED},
+        \code{TandyExample}, \code{tandy\_example\_com} ;
+        \code{sprite\_formats::export} : exporteurs \code{TandyLinear}
+        (\code{tandy-linear}) et \code{TandyAsm} (\code{tandy-asm}) ;
+      \item côté \crate{sprite-verify} : module \code{tandy} (cible
+        \code{tandy}, DOSBox-X) ; \code{cga::find\_vasm} devient
+        \code{pub(crate)}.
+    \end{itemize}
     L'extrait du listing~\ref{lst:scene-api} (chapitre~\ref{chap:modele})
     montre la création, la validation et le rendu d'une scène.
 \end{itemize}

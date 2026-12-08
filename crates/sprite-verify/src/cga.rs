@@ -37,7 +37,7 @@ use std::thread::sleep;
 use std::time::Duration;
 
 /// vasm x86 : variable `VASMX86`, `PATH`, puis `~/Logiciels/vbcc/bin`.
-fn find_vasm() -> Option<String> {
+pub(crate) fn find_vasm() -> Option<String> {
     if let Ok(p) = std::env::var("VASMX86") {
         return Some(p);
     }

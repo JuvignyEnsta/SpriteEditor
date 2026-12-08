@@ -477,7 +477,7 @@
     Plus, msxec et openMSX pour le MSX, openMSX pour le MSX2+ et le turbo~R, SimCoupe pour
     le SAM Coupé, FS-UAE pour l'Amiga, Hatari pour l'Atari et le Falcon,
     CSpect pour le Spectrum Next, dcmoto pour les Thomson, Oricutron pour
-    l'Oric, DOSBox pour le CGA, l'EGA et le VGA, sQLux pour le Sinclair QL, MAME pour
+    l'Oric, DOSBox pour le CGA, l'EGA et le VGA, DOSBox-X pour le contrôle du Tandy 1000, sQLux pour le Sinclair QL, MAME pour
     l'Archimedes, l'Enterprise, le DAI, l'Apple~//e et l'Apple IIGS). Un export \enquote{validé par émulateur} y a été exécuté
     et l'écran obtenu comparé pixel par pixel, ou octet par octet
     (section~\ref{sec:verif-emulateur}).
@@ -1033,8 +1033,8 @@
     d'inception (section~\ref{sec:ql}).
   \item[Quartet] moitié d'un octet (4 bits). En MODE~4 du SAM Coupé, le
     quartet fort d'un octet est le pixel de gauche (figure~\ref{fig:sam-octets}),
-    comme en SCREEN~5 et~7 du MSX2 ; en 16 couleurs sur Archimedes, c'est
-    le quartet faible.
+    comme en SCREEN~5 et~7 du MSX2 et en 640×200 du Tandy 1000 ; en
+    16 couleurs sur Archimedes, c'est le quartet faible.
   \item[RAMTOP] variable système du ZX Spectrum : dernier octet utilisé
     par le BASIC, fixé par \texttt{CLEAR} ; la mémoire au-dessus est à
     l'abri du BASIC, même après \texttt{NEW} (figure~\ref{fig:basic-zx}).
@@ -1118,7 +1118,8 @@
     (\id{atari-asm}), \id{th\_draw\_attr}, \id{th\_draw\_bm4} et
     \id{th\_draw\_bm16} (\id{thomson-asm}), \id{vga\_draw\_masked}
     (\id{vga-asm}), \id{cga\_draw\_masked} et \id{cga\_text\_draw\_masked}
-    (\id{cga-asm}), \id{ega\_draw\_masked} (\id{ega-asm}), \id{falcon\_draw\_masked} et \id{falcon\_tc\_draw}
+    (\id{cga-asm}), \id{ega\_draw\_masked} (\id{ega-asm}), \id{tandy\_draw\_masked}
+    (\id{tandy-asm}), \id{falcon\_draw\_masked} et \id{falcon\_tc\_draw}
     (\id{falcon-asm}), \id{arc\_draw\_masked} (\id{archimedes-asm}),
     \id{yjk\_draw} (\id{msx2plus-rom}), \id{msx2\_bmp\_draw}
     (\id{msx2-bitmap-asm}), \id{ep\_draw\_masked} (\id{ep-asm}),
@@ -1267,7 +1268,7 @@
     \id{msx2-sw}, \id{msx2plus}, \id{turbor}, \id{sam}, \id{amiga},
     \id{aga}, \id{amiga-sw}, \id{apple2}, \id{apple2gs}, \id{archimedes},
     \id{atari}, \id{dai},
-    \id{enterprise}, \id{next}, \id{oric}, \id{ql}, \id{thomson}, \id{cga}, \id{ega}, \id{vga},
+    \id{enterprise}, \id{next}, \id{oric}, \id{ql}, \id{thomson}, \id{cga}, \id{ega}, \id{tandy}, \id{vga},
     \id{all}) dans un serveur Xephyr isolé (MAME sans fenêtre pour
     \id{enterprise}, \id{dai}, \id{apple2} et \id{apple2gs}) et compare l'écran émulé au résultat attendu
     (section~\ref{sec:verif-emulateur}). Le Falcon est vérifié par la cible
@@ -1294,6 +1295,15 @@
     \texttt{POKE} en 49\,155 à 49\,160 (section~\ref{sec:basic-c64-sys}).
   \item[Table lumineuse] (\emph{onion skin}) affichage en transparence des
     frames voisines (section~\ref{sec:onion}).
+  \item[Tandy 1000 SL/TL/RL] ordinateurs compatibles PC de Tandy
+    (1988--1990) dont le circuit vidéo offre, en plus des modes de la
+    génération précédente, un 640×200 en 16 couleurs (\enquote{Video~II})
+    non documenté par Tandy et sans numéro de mode BIOS. Machine
+    \id{tandy-1000} (section~\ref{sec:tandy}).
+  \item[\texttt{TANDY11}] pilote résident publié avec un tutoriel de
+    programmation graphique, qui ajoute à l'\texttt{INT 10h} un mode~11
+    (le 640×200 en 16 couleurs) sur les Tandy 1000 SL/TL/RL ; le programme
+    d'exemple de \id{tandy-asm} n'en a pas besoin.
   \item[Tableau des sprites (Picocomputer)] suite d'entrées en XRAM, une
     par sprite, que le VGA lit pour afficher les sprites du mode~4 ou~5 :
     position $x$, $y$, adresse de l'image et de la palette (8~octets ;
@@ -1373,7 +1383,7 @@
     \id{ql-asm}, \texttt{vasm6809\_oldstyle} (6809)
     celui de \id{thomson-asm}, \texttt{vasm6502\_oldstyle} (6502) ceux de
     \id{oric-asm} et d'\id{a2-asm}, \texttt{vasmx86\_std} (x86, syntaxe AT\&T) ceux de
-    \id{vga-asm}, de \id{cga-asm} et d'\id{ega-asm}, et \texttt{vasmarm\_std} (ARM2) celui de
+    \id{vga-asm}, de \id{cga-asm}, d'\id{ega-asm} et de \id{tandy-asm}, et \texttt{vasmarm\_std} (ARM2) celui de
     \id{archimedes-asm}.
   \item[VDU 19] commande de RISC OS qui fixe la couleur d'une entrée de la
     palette (\texttt{VDU 19,l,16,r,g,b}) ; le fichier \fichier{.pal} de
@@ -1388,6 +1398,12 @@
     figure~\ref{fig:basic-a2}).
   \item[Vecteur de référence] données binaires attendues, calculées à la main
     d'après la documentation, auxquelles un encodeur est comparé bit à bit.
+  \item[Video Array] partie du circuit vidéo des Tandy 1000 (et du
+    \emph{Video Gate Array} du PCjr) dont les registres s'atteignent par un
+    index écrit en \texttt{3DAh} et une valeur écrite en \texttt{3DEh} :
+    masque de palette (1), bordure (2), mode (3), mémoire étendue (5,
+    bit~0 = mémoire linéaire du 640×200 en 16 couleurs), registres de
+    palette (\texttt{10h}--\texttt{1Fh}).
   \item[VGA (Picocomputer)] circuit vidéo du Picocomputer 6502, second
     Raspberry Pi Pico (ou FPGA) qui lit la XRAM : canevas, trois plans,
     modes de texte, de tuiles, bitmap et de sprites (modes~4 et~5), réglés

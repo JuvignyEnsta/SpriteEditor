@@ -243,7 +243,7 @@ contiennent des données et leur description ; seuls les exports
 \id{dai-asm} : 8080 ; \id{atari-asm}, \id{falcon-asm}, \id{amiga-asm} :
 68000 ; \id{ql-asm} : 68008 ; \id{thomson-asm} : 6809 ; \id{oric-asm},
 \id{a2-asm} : 6502 ; \id{gs-asm} : 65816 ; \id{vga-asm},
-\id{cga-asm}, \id{ega-asm} : 8086 ; \id{archimedes-asm} : ARM2 ; routines et
+\id{cga-asm}, \id{ega-asm}, \id{tandy-asm} : 8086 ; \id{archimedes-asm} : ARM2 ; routines et
 programmes d'exemple, sections~\ref{sec:zx-asm} et~\ref{sec:exemples}),
 les générateurs de code (section~\ref{sec:codegen}) et les programmes
 BASIC (\id{cpc-basic}, \id{cpc-basic-ext}, \id{zx-basic},
@@ -646,7 +646,7 @@ sections~\ref{sec:sauv-vga} à~\ref{sec:sauv-to9}.
     logiciels (\id{cpc-asm}), du SAM
     Coupé (\id{sam-asm}, MODE~1 à~4), de l'Atari ST/STE (\id{atari-asm}) et
     du Falcon (\id{falcon-asm}), des Thomson (\id{thomson-asm}), de l'Oric
-    (\id{oric-asm}), du PC VGA (\id{vga-asm}), du PC CGA (\id{cga-asm}), du PC EGA (\id{ega-asm}), de l'Archimedes
+    (\id{oric-asm}), du PC VGA (\id{vga-asm}), du PC CGA (\id{cga-asm}), du PC EGA (\id{ega-asm}), du Tandy 1000 (\id{tandy-asm}), de l'Archimedes
     (\id{archimedes-asm}), du MSX2, du MSX2+ et du turbo~R en SCREEN~5
     à~8 (\id{msx2-bitmap-asm}),
     de l'Enterprise (\id{ep-asm}), du DAI (\id{dai-asm}), du Sinclair QL
@@ -816,7 +816,7 @@ L'assembleur dépend du processeur :
   6502 (Apple~//e) & \id{a2-asm} & \texttt{vasm6502\_oldstyle -Fbin -o exemple.bin exemple.s} \\
   65816 (IIGS) & \id{gs-asm} & \texttt{ca65 exemple.s \&\&}\newline
     \texttt{ld65 -C exemple.cfg -o exemple.bin exemple.o} \\
-  8086 (mode réel) & \id{vga-asm}, \id{cga-asm}, \id{ega-asm} & \texttt{vasmx86\_std -Fbin -o exemple.com exemple.s} \\
+  8086 (mode réel) & \id{vga-asm}, \id{cga-asm}, \id{ega-asm}, \id{tandy-asm} & \texttt{vasmx86\_std -Fbin -o exemple.com exemple.s} \\
   ARM2 & \id{archimedes-asm} & \texttt{vasmarm\_std -m2 -Fbin -o exemple exemple.s} \\
   \bottomrule
 \end{tabular}
@@ -1048,6 +1048,14 @@ commandes du tableau.
     frame en (128, 80) en 0Dh ou (256, 140) en 10h ; attente d'une touche,
     retour au mode texte (section~\ref{sec:sauv-ega}). Vérifié dans DOSBox
     0.74-3. \\
+  \id{tandy-asm} (Tandy 1000 SL/TL/RL) & \fichier{tandy\_draw.s},
+    \fichier{<nom>.tdy} (première frame), \fichier{<nom>.pal},
+    \fichier{exemple.s} → \fichier{exemple.com} (omis si la frame dépasse
+    60\,000~octets) &
+    contrôles de la machine et de la mémoire, mode 0Ah puis registres du
+    640×200×16, palette, fond noir, première frame en (256, 80) ; attente
+    d'une touche, retour au mode texte (section~\ref{sec:sauv-tandy}).
+    Contrôlé dans DOSBox-X (validé par tests). \\
   \id{falcon-asm} (Atari Falcon) & \fichier{falcon\_draw.s},
     \fichier{<nom>.fp8} ou \fichier{.ftc} (première frame),
     \fichier{<nom>.pal} (256 couleurs), \fichier{exemple.s} →
@@ -1103,7 +1111,7 @@ commandes du tableau.
 Les données sont \textbf{identiques} à celles de l'export natif
 correspondant (\id{cpc-linear} masqué, \id{sam-linear} masqué,
 \id{atari-planar}, \id{falcon-sprite}, \id{thomson-linear}, \id{oric-hires},
-\id{vga-linear}, \id{cga-linear}, \id{ega-planar}, \id{archimedes-sprite}, \id{msx2plus-yjk},
+\id{vga-linear}, \id{cga-linear}, \id{ega-planar}, \id{tandy-linear}, \id{archimedes-sprite}, \id{msx2plus-yjk},
 \id{msx2plus-yae}, \id{amiga-planar}, \id{next-sprites}, \id{cpcplus-asic},
 \id{msx1-patterns}, \id{msx2-sprites}, \id{msx2-bitmap}, \id{ep-linear},
 \id{dai-linear}, \id{ql-linear}, \id{a2-hgr}, \id{a2-lores},
@@ -1498,6 +1506,90 @@ et revient au mode texte. Un \fichier{.COM} tient dans 64~Ko : au-delà de
 fait 140\,000), \fichier{exemple.s} est omis et le manifeste le dit. Le
 mode 10h exige une carte de 128~Ko. Assemblage, sortie réelle pour un
 sprite 16×16 en 10h (365~octets) :
+\lstinline{vasmx86_std -Fbin -o exemple.com exemple.s}.
+
+\subsection{Tandy 1000 SL/TL/RL, 640×200 en 16 couleurs (\id{tandy-linear}, \id{tandy-asm})}
+\label{sec:sauv-tandy}
+
+Les deux exporteurs du mode \id{tandy-1000/sw-640x200}
+(section~\ref{sec:tandy}) sont \enquote{validés par tests (vecteurs)}.
+\id{sprite-verify tandy} exécute bien le programme d'exemple dans
+DOSBox-X~2024.03.01~\cite{dosbox-x} (machine \texttt{tandy}) avec deux palettes et obtient
+0~pixel différent, et vérifie que le programme refuse de s'exécuter sur une
+machine CGA ; mais DOSBox-X émule ce mode sur un Tandy 1000 d'une autre
+génération (EX/HX) et par une adaptation de son cru : ce contrôle ne vaut
+pas vérification sur un SL, un TL ou un RL, et le statut n'est pas relevé
+(section~\ref{sec:verif-emulateur}).
+
+\paragraph{\ui{Tandy 1000 SL/TL/RL : sprite masqué du 640×200 en
+16 couleurs (masque, donnée par octet), palette} (\id{tandy-linear}).}
+Un fichier par sprite, toutes ses frames à la suite :
+\begin{itemize}
+  \item \fichier{<nom>\_<sprite>.tdy} : par frame, lignes de haut en bas ;
+    pour chaque octet d'écran (\textbf{2 pixels}, celui de gauche dans le
+    quartet haut), \textbf{deux octets} : le masque (quartet \texttt{F} =
+    pixel transparent, \texttt{0} = opaque) puis la donnée (valeur du
+    pixel, 0 à~15, à~0 sous le masque). Une largeur impaire est complétée
+    à droite par un pixel transparent (figure~\ref{fig:tandy-layout}) ;
+  \item \fichier{<nom>.pal} : \textbf{16~octets}, les codes RGBI (0
+    à~15) des registres de palette \texttt{10h} à \texttt{1Fh}, d'après le
+    premier sprite. Exemple réel : la palette par défaut donne
+    \texttt{00 01 02 \dots{} 0F} ;
+  \item le manifeste.
+\end{itemize}
+Affichage : \texttt{écran = (écran AND masque) OR donnée}, octet par octet,
+à l'adresse \texttt{A000:}$320\,y + x/2$.
+
+\paragraph{\ui{Tandy 1000 SL/TL/RL : routine x86 d'affichage masqué en
+640×200×16 (vasm, AT\&T) + exemple .COM} (\id{tandy-asm}).} L'export
+produit \fichier{tandy\_draw.s} (la routine), \fichier{<nom>.tdy} (la
+\textbf{première frame du premier sprite}), \fichier{<nom>.pal} et
+\fichier{exemple.s}, pour \texttt{vasmx86\_std} \cite{vasm} (syntaxe AT\&T,
+\textbf{8086 en mode réel}).
+\begin{center}
+\begin{tabular}{@{}lp{11.5cm}@{}}
+  \toprule
+  Registre & Rôle \\
+  \midrule
+  \texttt{DS:SI} & adresse des données d'une frame (\fichier{.tdy}) \\
+  \texttt{ES:DI} & \texttt{ES = A000h} ; \texttt{DI} = $320 \times y +
+    x/2$ \\
+  \texttt{CX} & largeur en octets (2 pixels) \\
+  \texttt{DX} & hauteur en lignes \\
+  \midrule
+  Effet & \texttt{écran = (écran AND masque) OR donnée}, octet par octet \\
+  Détruits & \texttt{AX}, \texttt{CX}, \texttt{DX}, \texttt{SI},
+    \texttt{DI}, \texttt{BP} ; \texttt{CLD} supposé ; le mode doit être en
+    route \\
+  Position & à 2~pixels près horizontalement, à la ligne près ; aucun
+    découpage aux bords \\
+  \bottomrule
+\end{tabular}
+\end{center}
+\fichier{exemple.s} est un programme DOS \fichier{.COM} qui n'a besoin
+d'aucun pilote (\texttt{TANDY11} est inutile). Avant de toucher à l'écran,
+il vérifie :
+\begin{enumerate}
+  \item que la machine est un Tandy 1000 (octets \texttt{FFh} en
+    \texttt{FFFF:000E} et \texttt{21h} en \texttt{FC00:0000}) ;
+  \item que le BIOS annonce 624~Ko (machine de 640~Ko, page vidéo en
+    \texttt{90000h}) ;
+  \item que la mémoire \texttt{9000h}--\texttt{9BFFh}, prise par la page
+    vidéo, appartient au programme (aucun programme résident au-dessus).
+\end{enumerate}
+Sinon, il affiche \enquote{Tandy 1000 SL, TL ou RL requis.} ou
+\enquote{640 Ko requis (BIOS a 624 Ko) et memoire 9000h-9BFFh libre.} (en
+ASCII, sans accents, pour l'affichage DOS) et rend la main sans changer de
+mode. Il passe ensuite en mode 0Ah du BIOS, charge les 16~registres de
+palette du \fichier{.pal}, règle la bordure, le registre~3 (16~couleurs)
+et le contrôleur 6845 (une ligne par rangée), active la mémoire linéaire
+(registre~5 = 1), remplit l'écran de la valeur~0, affiche la première
+frame en \textbf{(256, 80)}, attend une touche, désactive la mémoire
+linéaire et revient au mode texte. La signature ne distingue pas un SL, TL
+ou RL d'un Tandy 1000 EX ou HX, qui n'a pas ce mode : sur ces machines,
+l'image affichée est fausse. Au-delà de 60\,000~octets de frame,
+\fichier{exemple.s} est omis. Assemblage, sortie réelle pour un sprite
+16×16 (608~octets) :
 \lstinline{vasmx86_std -Fbin -o exemple.com exemple.s}.
 
 \subsection{Atari Falcon 030 (\id{falcon-sprite}, \id{falcon-asm})}
@@ -4866,6 +4958,7 @@ Du moins au plus sûr :
   \id{cga-linear}, \id{cga-asm} & validé par émulateur & DOSBox 0.74-3 (\texttt{cga}), 160×100 et 320×200 avec les six jeux de couleurs (sept cas), sprite masqué en trois positions ; couleurs comparées à $\pm 4$ ; neige non émulée \\
   \id{ega-planar}, \id{ega-asm} & validé par émulateur & DOSBox 0.74-3 (\texttt{ega}), mode 0Dh avec la palette du BIOS et avec des registres remappés, mode 10h avec deux palettes (quatre cas), sprite masqué en trois positions ; couleurs comparées à $\pm 4$ ; carte de 64~Ko non vérifiée \\
   \id{pc-gwbasic} & validé par émulateur & GW-BASIC~3.23 (\fichier{GWBASIC.EXE} de l'utilisateur, lu en place) sous DOSBox 0.74-3 (\texttt{cga} et \texttt{ega} ; 8 décembre 2026) : programme exporté lancé par \texttt{GWBASIC PROG.BAS}, complété d'un fond à motif, d'affichages avec et sans sauvegarde et de restaurations (deux tampons) ; écran entier identique dans douze cas : 160×100, six jeux du 320×200, \texttt{DATA} hexadécimales et décimales, 30~frames, 0Dh, 10h, plus grand programme accepté et deux exemples livrés (section~\ref{sec:basic-gwbasic-verif}) ; BASICA et matériel non essayés \\
+  \id{tandy-linear}, \id{tandy-asm} & validé par tests (vecteurs) & contrôle dans DOSBox-X~2024.03.01 (\texttt{tandy}, 8 décembre 2026) : programme d'exemple, sprite masqué en trois positions avec la palette identité puis une palette permutée, 0 pixel différent ; refus correct sur une machine \texttt{cga}. DOSBox-X émule ce mode sur un Tandy 1000 de génération EX/HX par une adaptation de son cru : ce n'est pas un SL/TL/RL, le statut reste \enquote{validé par tests} ; MAME n'émule pas le mode et les ROM d'un SL ou d'un TL manquent (section~\ref{sec:sauv-tandy}) \\
   \id{archimedes-}\allowbreak\id{sprite}, \id{archimedes-}\allowbreak\id{asm} & validé par émulateur & MAME 0.264 \cite{archimedes-mame} (\texttt{aa310}, RISC OS 3.10, ROM fournies par l'utilisateur), modes 9, 12 et 13 \\
   \id{amiga-planar}, \id{amiga-asm} & validé par émulateur & FS-UAE 3.0.3 : OCS 320×256 en 32 et 16 couleurs, 640×256 en 16 couleurs, Extra Half-Brite et HAM6 (A500), AGA 320×256 en 256 couleurs et HAM8 (A1200), chacun avec la routine au blitter et la routine 68000 ; images \fichier{.iff} relues par \texttt{ilbmtoppm}, sauf en HAM8 (convention de Netpbm différente du matériel) \\
   \id{msx2plus-yjk}, \id{msx2plus-rom} & validé par émulateur & openMSX 19.1 : C-BIOS MSX2+ ; MSX turbo~R Panasonic FS-A1GT (ROM système fournies par l'utilisateur), cartouche exécutée en Z80 puis en R800, accès trop rapides au VDP émulés \\

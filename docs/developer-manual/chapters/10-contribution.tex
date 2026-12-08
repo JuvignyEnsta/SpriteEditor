@@ -1719,7 +1719,17 @@ un serveur Xephyr commun) et, du \textbf{jalon~5} (en cours d'après le
     \code{PEEK}/\code{POKE} en 160×100), règles de l'interpréteur relevées
     dans DOSBox, vérifié par GW-BASIC lui-même dans DOSBox, 0~pixel
     différent dans douze cas ; 9~tests de plus, 761 au total
-    (sections~\ref{sec:basic-gwbasic-dev} et~\ref{sec:verif-gwbasic}).
+    (sections~\ref{sec:basic-gwbasic-dev} et~\ref{sec:verif-gwbasic}) ;
+  \item Tandy 1000 SL/TL/RL, hors cahier (8~décembre 2026, ADR-071) :
+    machine \code{tandy-1000}, mode \code{sw-640x200} (Video~II, 640×200
+    en 16~couleurs RGBI remappables, mode non documenté par Tandy, règles
+    relevées dans 86Box) ; exports \code{tandy-linear} et \code{tandy-asm}
+    (routine 8086 et programme \code{.COM} qui programme lui-même le mode,
+    sans pilote résident), statut \enquote{validé par tests} ; contrôlés
+    dans DOSBox-X (machine EX/HX, second modèle), 0~pixel différent dans
+    deux cas et refus vérifié ; 11~tests de plus, 772 au total
+    (sections~\ref{sec:mat-tandy}, \ref{sec:exp-tandy}, \ref{sec:asm-tandy}
+    et~\ref{sec:verif-tandy}).
 \end{itemize}
 
 Restent pour le jalon~5, d'après le \fichier{README.md} et l'état réel du
@@ -1769,7 +1779,13 @@ code :
     (un SCB \hex{\$2n}), le mode 640 avec plusieurs palettes par ligne,
     une conversion qui compresserait les aplats en points de remplissage
     ou qui optimiserait le tramage du mode 640, la vérification sur IIGS
-    réel de la table de tête de ligne de MAME.
+    réel de la table de tête de ligne de MAME. Sur le Tandy 1000 SL/TL/RL,
+    ajouté hors cahier (ADR-071) : les modes 160×200 et 320×200 en
+    16~couleurs (modes BIOS 08h et 09h, quatre bancs de 8~Ko entrelacés,
+    communs à toute la famille Tandy 1000) ne sont pas proposés ; le
+    640×200 passerait à \enquote{validé par émulateur} dans 86Box avec les
+    ROM d'un SL/2 ou dans un MAME qui l'émule, et la valeur du registre~3
+    reste à confirmer sur matériel.
   \item[Exports] copies prédécalées pour l'Oric (position au pixel) ;
     découpage aux bords de l'écran dans les routines ; programme Enterprise
     qui rende la main à EXOS (l'exemple actuel coupe le système et

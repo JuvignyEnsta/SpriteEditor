@@ -6,7 +6,7 @@
 use crate::model::{MachineProfile, ModeProfile};
 use crate::profiles::{
     amiga, apple2, apple2gs, archimedes, atari, c64, cga, cpc, cpcplus, dai, ega, enterprise, msx1,
-    msx2, msx2plus, next, oric, pc, planned, ql, rp6502, sam, spectrum, thomson, ti99, vga,
+    msx2, msx2plus, next, oric, pc, planned, ql, rp6502, sam, spectrum, tandy, thomson, ti99, vga,
 };
 use sprite_i18n::ts;
 use std::sync::OnceLock;
@@ -54,6 +54,20 @@ const IMPLEMENTED: &[MachineProfile] = &[
         planned: &[],
         notes: ts!(
             "Sprites logiciels ; 4 plans de bits ; 16 couleurs RGBI en 200 lignes, 16 parmi 64 en 350 lignes."
+        ),
+    },
+    MachineProfile {
+        id: "tandy-1000",
+        name: "Tandy 1000 SL/TL/RL",
+        family: "Tandy",
+        models: &[
+            ts!("Tandy 1000 SL, SL/2, TL, TL/2, TL/3, RL, RLX (640 Ko de mémoire vive)"),
+            ts!("moniteur RGBI (Tandy CM-5, CM-11 ou compatible CGA)"),
+        ],
+        modes: tandy::MODES,
+        planned: &[],
+        notes: ts!(
+            "Sprites logiciels ; mode Video II 640×200 en 16 couleurs, non documenté par Tandy (règles relevées dans 86Box)."
         ),
     },
     MachineProfile {

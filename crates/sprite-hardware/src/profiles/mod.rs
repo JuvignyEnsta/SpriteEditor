@@ -26,6 +26,7 @@ pub mod ql;
 pub mod rp6502;
 pub mod sam;
 pub mod spectrum;
+pub mod tandy;
 pub mod thomson;
 pub mod ti99;
 pub mod vga;

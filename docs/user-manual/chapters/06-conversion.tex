@@ -953,6 +953,25 @@ jaune \texttt{\#FFFF00} = \texttt{rgbRGB 110110}), les entrées suivantes restan
 0Dh, la même commande (\lstinline{--mode sw-mode0dh}) signale 334~pixels
 changés et le ratio 1:1 → 5:6.
 
+\paragraph{Vers le Tandy 1000 SL/TL/RL.}
+\label{sec:conv-tandy}
+Vers \id{tandy-1000/sw-640x200} (section~\ref{sec:tandy}), chaque couleur
+est ramenée à la plus proche des 16 couleurs RGBI, et la palette ne garde
+que les couleurs utilisées (au plus 16 registres). Exemple réel avec le même
+personnage :
+\begin{lstlisting}
+$ sprite-cli convert examples/spectrum-perso.rsprite --machine tandy-1000 --mode sw-640x200 perso-tandy.rsprite
+perte : 334 pixel(s) ont changé de couleur (couleur cible la plus proche)
+perte : ratio de pixel différent (1:1 → 1:2) : l'image paraîtra déformée, aucun rééchantillonnage n'est appliqué
+projet converti : perso-tandy.rsprite
+$ sprite-cli validate perso-tandy.rsprite
+0 erreur(s), 0 avertissement(s)
+\end{lstlisting}
+L'export \id{tandy-linear} donne un \fichier{perso.pal} qui commence par
+\texttt{00 01 0E} (noir, bleu, jaune), les autres registres restant à~0.
+Les pixels du 640×200 sont deux fois plus hauts que larges à l'écran :
+sans rééchantillonnage, le personnage paraît étiré verticalement.
+
 \section{Convertir avec réparation}
 \label{sec:conversion-reparation}
 

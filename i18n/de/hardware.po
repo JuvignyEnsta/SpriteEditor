@@ -2223,3 +2223,18 @@ msgstr "Software, Modus 10h (640×350, 16 aus 64 Farben)"
 
 msgid "Quatre plans de bits en A000:0000, 80 octets par ligne et par plan ; 16 registres de palette libres parmi 64 couleurs (rgbRGB), moniteur Enhanced Color Display. 128 Ko de mémoire vidéo requis (4 couleurs avec 64 Ko, non proposé). Pixels de 1:1,37 affichés 3:4. Masque logiciel, position à l'octet (8 pixels)."
 msgstr "Vier Bitebenen bei A000:0000, 80 Bytes pro Zeile und Ebene; 16 frei wählbare Palettenregister aus 64 Farben (rgbRGB), Enhanced-Color-Display-Monitor. 128 KB Videospeicher erforderlich (4 Farben mit 64 KB, nicht angeboten). Pixel von 1:1,37 als 3:4 angezeigt. Software-Maske, Positionierung auf Byte-Grenzen (8 Pixel)."
+
+msgid "Tandy 1000 SL, SL/2, TL, TL/2, TL/3, RL, RLX (640 Ko de mémoire vive)"
+msgstr "Tandy 1000 SL, SL/2, TL, TL/2, TL/3, RL, RLX (640 KB Arbeitsspeicher)"
+
+msgid "moniteur RGBI (Tandy CM-5, CM-11 ou compatible CGA)"
+msgstr "RGBI-Monitor (Tandy CM-5, CM-11 oder CGA-kompatibel)"
+
+msgid "Sprites logiciels ; mode Video II 640×200 en 16 couleurs, non documenté par Tandy (règles relevées dans 86Box)."
+msgstr "Software-Sprites; Video-II-Modus 640×200 mit 16 Farben, von Tandy nicht dokumentiert (Regeln aus 86Box übernommen)."
+
+msgid "Logiciel, Video II 640×200, 16 couleurs RGBI"
+msgstr "Software, Video II 640×200, 16 RGBI-Farben"
+
+msgid "Mode non documenté par Tandy, programmé sans le BIOS (mode 0Ah, 6845 à une ligne par rangée, registre 5 du Video Array). Mémoire linéaire en A000:0000, 320 octets par ligne, pixel de gauche dans le quartet haut ; 16 registres de palette remappables parmi les 16 couleurs RGBI. 640 Ko de mémoire et BIOS à 624 Ko requis. Règles relevées dans 86Box, non vérifiées sur matériel. Masque logiciel, position à l'octet (2 pixels)."
+msgstr "Von Tandy nicht dokumentierter Modus, ohne BIOS programmiert (Modus 0Ah, 6845 mit einer Rasterzeile pro Zeichenzeile, Register 5 des Video Array). Linearer Speicher bei A000:0000, 320 Bytes pro Zeile, linkes Pixel im oberen Nibble; 16 Palettenregister, frei belegbar mit den 16 RGBI-Farben. 640 KB Speicher und ein BIOS mit 624 KB erforderlich. Regeln aus 86Box übernommen, nicht auf echter Hardware geprüft. Software-Maske, Positionierung auf das Byte genau (2 Pixel)."

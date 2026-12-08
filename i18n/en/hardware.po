@@ -2223,3 +2223,18 @@ msgstr "Software, mode 10h (640×350, 16 colors out of 64)"
 
 msgid "Quatre plans de bits en A000:0000, 80 octets par ligne et par plan ; 16 registres de palette libres parmi 64 couleurs (rgbRGB), moniteur Enhanced Color Display. 128 Ko de mémoire vidéo requis (4 couleurs avec 64 Ko, non proposé). Pixels de 1:1,37 affichés 3:4. Masque logiciel, position à l'octet (8 pixels)."
 msgstr "Four bit planes at A000:0000, 80 bytes per line and per plane; 16 palette registers freely chosen among 64 colors (rgbRGB), Enhanced Color Display monitor. 128 KB of video memory required (4 colors with 64 KB, not offered). 1:1.37 pixels displayed as 3:4. Software mask, byte positioning (8 pixels)."
+
+msgid "Tandy 1000 SL, SL/2, TL, TL/2, TL/3, RL, RLX (640 Ko de mémoire vive)"
+msgstr "Tandy 1000 SL, SL/2, TL, TL/2, TL/3, RL, RLX (640 KB of RAM)"
+
+msgid "moniteur RGBI (Tandy CM-5, CM-11 ou compatible CGA)"
+msgstr "RGBI monitor (Tandy CM-5, CM-11 or CGA compatible)"
+
+msgid "Sprites logiciels ; mode Video II 640×200 en 16 couleurs, non documenté par Tandy (règles relevées dans 86Box)."
+msgstr "Software sprites; Video II 640×200 mode in 16 colours, undocumented by Tandy (rules taken from 86Box)."
+
+msgid "Logiciel, Video II 640×200, 16 couleurs RGBI"
+msgstr "Software, Video II 640×200, 16 RGBI colours"
+
+msgid "Mode non documenté par Tandy, programmé sans le BIOS (mode 0Ah, 6845 à une ligne par rangée, registre 5 du Video Array). Mémoire linéaire en A000:0000, 320 octets par ligne, pixel de gauche dans le quartet haut ; 16 registres de palette remappables parmi les 16 couleurs RGBI. 640 Ko de mémoire et BIOS à 624 Ko requis. Règles relevées dans 86Box, non vérifiées sur matériel. Masque logiciel, position à l'octet (2 pixels)."
+msgstr "Mode undocumented by Tandy, programmed without the BIOS (mode 0Ah, 6845 at one scan line per row, Video Array register 5). Linear memory at A000:0000, 320 bytes per line, left pixel in the high nibble; 16 palette registers remappable among the 16 RGBI colours. 640 KB of memory and a BIOS reporting 624 KB required. Rules taken from 86Box, not verified on hardware. Software mask, byte positioning (2 pixels)."

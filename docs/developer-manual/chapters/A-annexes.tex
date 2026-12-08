@@ -38,7 +38,7 @@ crates/
                                   msx2,msx2plus,cpcplus,amiga,sam,atari,
                                   next,thomson,oric,archimedes,enterprise,
                                   dai,ql,apple2,apple2gs,rp6502,cga,ega,
-                                  planned}.rs
+                                  tandy,planned}.rs
   sprite-render/src/    lib.rs
   sprite-formats/src/   lib.rs error.rs project_file.rs png_io.rs atlas.rs
                         import.rs export.rs matrix.rs codegen.rs asm.rs
@@ -46,8 +46,8 @@ crates/
                                 msx2_bitmap,msx2plus,cpcplus,amiga,
                                 amiga_planar,sam,atari,next,thomson,oric,
                                 archimedes,enterprise,dai,ql,apple2,
-                                apple2gs,rp6502,cga,ega,cpc_dsk,zx_tap,msx_dsk,
-                                c64_prg,oric_tap,sam_basic}.rs
+                                apple2gs,rp6502,cga,ega,tandy,cpc_dsk,zx_tap,
+                                msx_dsk,c64_prg,oric_tap,sam_basic}.rs
                         basic/{mod,cpc,zx,zx_boriel,msx,msx_bmp,c64,ql,
                                apple2,oric,sam,thomson,dai,enterprise,
                                rp6502}.rs
@@ -66,7 +66,7 @@ crates/
                         a2_basic.rs oric_basic.rs sam_basic.rs
                         thomson_basic.rs dai_basic.rs ep_basic.rs
                         rp6502.rs rp6502_basic.rs cpcplus_basic.rs cga.rs
-                        ega.rs
+                        ega.rs gwbasic.rs tandy.rs
 docs/
   developer/            architecture-decisions.md
   requirements/         traceability.md
@@ -454,6 +454,14 @@ docs/
     dimensions et octets d'écran recouverts par un affichage, remis à
     l'écran par la restauration, qui libère le tampon
     (section~\ref{sec:basic-fonds}).
+  \item[Tandy 1000 SL/TL/RL] modèles tardifs de la famille Tandy 1000
+    (circuit vidéo compatible PCjr étendu, 128~Ko partagés), qui ont le
+    mode Video~II 640×200 en 16~couleurs, non
+    documenté par Tandy (machine \code{tandy-1000},
+    section~\ref{sec:mat-tandy}).
+  \item[\code{TANDY11}] pilote résident du tutoriel de classicdosgames
+    qui ajoute un mode~11 (le Video~II) à \code{INT 10h} ; le programme
+    d'exemple de \code{tandy-asm} n'en a pas besoin.
   \item[Tokenisation] forme d'un programme BASIC en mémoire : mots-clés
     codés sur un octet, numéro et longueur de ligne binaires ; sur le
     Spectrum, nombres suivis de \hex{\&0E} et d'une forme cachée de
@@ -479,6 +487,11 @@ docs/
     accès à \hex{\$C010} ; sans tampon, une touche arrivée avant la lecture
     de la précédente la remplace ; d'où la saisie touche par touche de la
     cible \code{a2-basic} (section~\ref{sec:basic-a2-verif}).
+  \item[\emph{Video Array} (Tandy 1000)] registres du circuit vidéo
+    adressés par un index écrit en \hex{3DAh} et une valeur écrite en
+    \hex{3DEh} : registre~2 bordure, registre~3 \emph{mode control~2},
+    registre~5 mémoire étendue (Video~II), registres \hex{10h}--\hex{1Fh}
+    palette.
   \item[VIDC] circuit vidéo de l'Acorn Archimedes (VIDC1) : 16~registres de
     12~bits ; en 256 couleurs, 4~bits du pixel passent par un registre et
     4~bits fournissent directement les bits forts des composantes.

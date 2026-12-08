@@ -5523,3 +5523,87 @@ msgstr "ein Rechteck der Farbe 0 löscht das vorige Frame"
 
 msgid "sprites « {} » et « {} » : couleurs différentes ; le programme GW-BASIC règle une seule palette pour tous les sprites"
 msgstr "Sprites „{}“ und „{}“: verschiedene Farben; das GW-BASIC-Programm stellt eine einzige Palette für alle Sprites ein"
+
+msgid "Tandy 1000 SL, TL ou RL requis."
+msgstr "Tandy 1000 SL, TL oder RL erforderlich."
+
+msgid "640 Ko requis (BIOS a 624 Ko) et memoire 9000h-9BFFh libre."
+msgstr "640 KB erforderlich (BIOS mit 624 KB) und Speicher 9000h-9BFFh frei."
+
+msgid "Palette (premier sprite) : .pal = registres 10h à 1Fh : {}."
+msgstr "Palette (erstes Sprite): .pal = Register 10h bis 1Fh: {}."
+
+msgid "Tandy 1000 SL/TL/RL : sprite masqué du 640×200 en 16 couleurs (masque, donnée par octet), palette"
+msgstr "Tandy 1000 SL/TL/RL: maskiertes Sprite für 640×200 mit 16 Farben (Maske, Daten pro Byte), Palette"
+
+msgid "Video II 640×200 en 16 couleurs. .tdy : par frame, lignes de haut en bas, pour chaque octet d'écran (2 pixels, pixel de gauche dans le quartet haut) deux octets : masque (quartet Fh = transparent) puis donnée (valeur = registre de palette 10h + valeur) ; octet du pixel (x, y) en A000:320×y+x/2 (mémoire linéaire, registre 5 du Video Array à 1). Affichage : écran = (écran AND masque) OR donnée. Fichier .pal : seize codes RGBI (0 à 15) des registres de palette 10h à 1Fh (index en 3DAh, valeur en 3DEh). Mode non documenté par Tandy : disposition relevée dans 86Box (SL/2) ; contrôlée dans DOSBox-X, pas sur matériel."
+msgstr "Video II 640×200 mit 16 Farben. .tdy: pro Frame, Zeilen von oben nach unten, für jedes Bildschirmbyte (2 Pixel, linkes Pixel im oberen Nibble) zwei Bytes: Maske (Nibble Fh = transparent), dann Daten (Wert = Palettenregister 10h + Wert); Byte des Pixels (x, y) bei A000:320×y+x/2 (linearer Speicher, Register 5 des Video Array auf 1). Anzeige: Bildschirm = (Bildschirm AND Maske) OR Daten. .pal-Datei: sechzehn RGBI-Codes (0 bis 15) der Palettenregister 10h bis 1Fh (Index an 3DAh, Wert an 3DEh). Von Tandy nicht dokumentierter Modus: Aufbau aus 86Box (SL/2) übernommen; in DOSBox-X geprüft, nicht auf echter Hardware."
+
+msgid "Tandy 1000 SL/TL/RL : routine x86 d'affichage masqué en 640×200×16 (vasm, AT&T) + exemple .COM"
+msgstr "Tandy 1000 SL/TL/RL: x86-Routine für maskiertes Zeichnen in 640×200×16 (vasm, AT&T) + .COM-Beispiel"
+
+msgid "tandy_draw.s (8086 mode réel, vasm vasmx86_std, syntaxe AT&T) : tandy_draw_masked, DS:SI = données tandy-linear d'une frame, ES:DI = A000h:(320×y+x/2), CX = largeur en octets, DX = hauteur ; détruit AX, CX, DX, SI, DI, BP ; positionnement à l'octet (2 pixels). exemple.s : vasmx86_std -Fbin -o exemple.com exemple.s (DOS, sans TANDY11) : contrôle la signature Tandy, le BIOS à 624 Ko et la place du programme (la page Video II en 90000h recouvre 48 Ko de mémoire DOS), puis mode BIOS 0Ah, palette 10h à 1Fh, registre 3 = 14h, 6845 à une ligne par rangée (R4 = FFh, R5 = 6, R6 = C8h, R7 = E0h, R9 = 0), registre 5 = 1, fond, première frame, attente d'une touche, registre 5 = 0 et mode texte ; omis si la frame dépasse 60 000 octets. Séquence relevée dans 86Box (SL/2) ; contrôlée dans DOSBox-X, pas sur matériel."
+msgstr "tandy_draw.s (8086 Real Mode, vasm vasmx86_std, AT&T-Syntax): tandy_draw_masked, DS:SI = tandy-linear-Daten eines Frames, ES:DI = A000h:(320×y+x/2), CX = Breite in Bytes, DX = Höhe; zerstört AX, CX, DX, SI, DI, BP; Positionierung auf das Byte genau (2 Pixel). exemple.s: vasmx86_std -Fbin -o exemple.com exemple.s (DOS, ohne TANDY11): prüft die Tandy-Signatur, das BIOS mit 624 KB und die Lage des Programms (die Video-II-Seite bei 90000h überdeckt 48 KB DOS-Speicher), dann BIOS-Modus 0Ah, Palette 10h bis 1Fh, Register 3 = 14h, 6845 mit einer Rasterzeile pro Zeichenzeile (R4 = FFh, R5 = 6, R6 = C8h, R7 = E0h, R9 = 0), Register 5 = 1, Hintergrund, erster Frame, Warten auf eine Taste, Register 5 = 0 und Textmodus; entfällt, wenn der Frame 60.000 Bytes überschreitet. Ablauf aus 86Box (SL/2) übernommen; in DOSBox-X geprüft, nicht auf echter Hardware."
+
+msgid "quartet de masque {m:X}h"
+msgstr "Masken-Nibble {m:X}h"
+
+msgid "palette Tandy : {} entrées (16 registres)"
+msgstr "Tandy-Palette: {} Einträge (16 Register)"
+
+msgid "palette Tandy : entrée {i}, code {} > 15"
+msgstr "Tandy-Palette: Eintrag {i}, Code {} > 15"
+
+msgid "tandy_draw_masked : sprite masqué Tandy 1000 640×200×16 (format tandy-linear .tdy)."
+msgstr "tandy_draw_masked: maskiertes Sprite Tandy 1000 640×200×16 (Format tandy-linear .tdy)."
+
+msgid "ES:DI = octet écran (ES = A000h, DI = 320 × y + x / 2),"
+msgstr "ES:DI = Bildschirmbyte (ES = A000h, DI = 320 × y + x / 2),"
+
+msgid "CX = largeur en octets (2 pixels), DX = hauteur."
+msgstr "CX = Breite in Bytes (2 Pixel), DX = Höhe."
+
+msgid "Tandy 1000 SL/TL/RL, Video II 640×200 en 16 couleurs, sans pilote résident."
+msgstr "Tandy 1000 SL/TL/RL, Video II 640×200 mit 16 Farben, ohne residenten Treiber."
+
+msgid "identification PC : octet FFFF:000E = FFh"
+msgstr "PC-Kennung: Byte FFFF:000E = FFh"
+
+msgid "signature des Tandy 1000 : FC00:0000 = 21h"
+msgstr "Tandy-1000-Signatur: FC00:0000 = 21h"
+
+msgid "mémoire annoncée par le BIOS"
+msgstr "vom BIOS gemeldeter Speicher"
+
+msgid "fin du bloc du programme (PSP:0002)"
+msgstr "Ende des Programmblocks (PSP:0002)"
+
+msgid "programme et pile sous 90000h"
+msgstr "Programm und Stack unter 90000h"
+
+msgid "mode BIOS 0Ah (640×200, 4 couleurs)"
+msgstr "BIOS-Modus 0Ah (640×200, 4 Farben)"
+
+msgid "Video Array : index en 3DAh, valeur en 3DEh"
+msgstr "Video Array: Index an 3DAh, Wert an 3DEh"
+
+msgid "registres de palette 10h à 1Fh"
+msgstr "Palettenregister 10h bis 1Fh"
+
+msgid "bordure, 16 couleurs"
+msgstr "Rahmen, 16 Farben"
+
+msgid "6845 : une ligne par rangée, 200 rangées"
+msgstr "6845: eine Rasterzeile pro Zeichenzeile, 200 Zeichenzeilen"
+
+msgid "registre 5 : mémoire linéaire en A000h"
+msgstr "Register 5: linearer Speicher bei A000h"
+
+msgid "fond (64 000 octets)"
+msgstr "Hintergrund (64.000 Bytes)"
+
+msgid "registre 5 = 0 : fin de la fenêtre linéaire"
+msgstr "Register 5 = 0: Ende des linearen Fensters"
+
+msgid "message, retour à DOS sans changer de mode"
+msgstr "Meldung, Rückkehr zu DOS ohne Moduswechsel"

@@ -1242,6 +1242,59 @@ outils de palette traitent les deux modes par les règles \code{Fixed} et
 Exports : section~\ref{sec:exp-ega} ; vérification :
 section~\ref{sec:verif-ega}.
 
+\subsection{Tandy 1000 SL/TL/RL : Video~II, 640×200 en 16 couleurs (ajout de l'utilisateur, 2026-12-08)}
+\label{sec:mat-tandy}
+
+\fichier{profiles/tandy.rs} (référence \code{[tandy-1000]}, ADR-071)
+décrit la machine \code{tandy-1000} et son unique mode
+\code{sw-640x200} : \code{SpriteKind::Software}, \code{Transparency::Mask},
+\code{SizeRule::Any} jusqu'à 640×200, grille 8×8, \code{limits: None},
+pixel affiché 1:2 (\code{PixelAspect::TALL} ; rapport réel 5:12).
+
+\paragraph{Nature des sources.} Le mode n'est \emph{pas} documenté par
+Tandy : le manuel technique du SL \cite{tandy-sl-tr} décrit le circuit
+vidéo (6845 équivalent, 128~Ko partagés, 16~registres de palette) mais
+pas ce mode, et le BIOS n'accepte que les modes 00h à 0Ah. Les règles
+viennent de l'émulateur 86Box \cite{box86-tandy} et des essais du pilote
+Windows \fichier{TNDYV2.DRV} \cite{oemdisplay-tandy}, menés dans 86Box
+avec les ROM d'un SL/2, pas sur matériel ; le pilote \code{TANDY11}
+\cite{cdg-tandy11} confirme la séquence. D'où le statut \enquote{validé
+par tests}, jamais \enquote{validé par émulateur} : aucun émulateur
+disponible ici n'émule un SL, un TL ou un RL (section~\ref{sec:verif-tandy}).
+
+\paragraph{Mise en route et mémoire.} Mode BIOS 0Ah, registres de
+palette \hex{10h}--\hex{1Fh} et bordure (registre~2) du \emph{Video
+Array} (index en \hex{3DAh}, valeur en \hex{3DEh}), 6845 à une ligne de
+balayage par rangée (\code{CRTC\_640X200} : R4 = \hex{FF}, R5 = 6,
+R6 = \hex{C8}, R7 = \hex{E0}, R9 = 0, R12 = R13 = 0 ; le test
+\code{crtc\_gives\_200\_single\_line\_rows} vérifie 200~lignes affichées
+sur 262), puis registre~5 à \code{EXTENDED\_RAM} = 1 : mémoire linéaire
+de 64~Ko vue en \hex{A000:0000}, 320~octets par ligne, pixel de gauche
+dans le quartet haut (figure~\ref{fig:tandy-layout}). L'éditeur écrit en
+plus le registre~3 à \code{MODE\_CONTROL\_2} = \hex{14h} : sans effet dans
+86Box, indispensable dans DOSBox-X (sans lui, l'écran est décodé à
+2~bits par pixel), effet sur le matériel inconnu (ADR-071). La page est
+en physique \hex{90000h} sur une machine de 640~Ko dont le BIOS annonce
+624~Ko (\code{BIOS\_MEMORY\_KB}, \code{PAGE\_SEGMENT}) : 48~Ko de mémoire
+DOS ordinaire sont écrasés, ce que le programme d'exemple vérifie avant
+de changer de mode.
+
+\paragraph{Couleurs.} La valeur d'un pixel désigne le registre de palette
+\hex{10h} + valeur, qui contient un code RGBI : palette physique de
+\code{pc-cga} (\code{cga::PHYSICAL}), règle \code{PaletteRule::Free} de
+16~entrées, palette par défaut identité. Le remappage permute les
+16~couleurs RGBI sans en ajouter (test \code{validate::tests::tandy\_palette} :
+permutation admise, code 16 refusé ; conversion :
+\code{convert::tests::conversion\_to\_tandy\_is\_compliant}).
+
+\paragraph{Ce qui n'est pas modélisé.} Les modes 160×200 et 320×200 en
+16~couleurs (modes BIOS 08h et 09h, quatre bancs de 8~Ko entrelacés),
+communs à toute la famille Tandy 1000, ne sont pas proposés ; la
+détection du programme d'exemple (signatures \hex{FFFF:000E} = \hex{FF}
+et \hex{FC00:0000} = \hex{21}) ne distingue pas un SL/TL/RL d'un EX/HX,
+sur lequel le mode n'existe pas. Exports : section~\ref{sec:exp-tandy} ;
+vérification : section~\ref{sec:verif-tandy}.
+
 \subsection{Thomson TO9 : mode attributs (jalon~5)}
 \label{sec:mat-to9}
 

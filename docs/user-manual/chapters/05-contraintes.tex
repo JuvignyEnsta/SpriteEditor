@@ -1084,6 +1084,12 @@ références des placements (sprite logiciel, sans limite de nombre).
     libres parmi 64 ; il faut une carte de 128~Ko (avec 64~Ko, le 10h n'a
     que 4~couleurs, cas non proposé) (section~\ref{sec:ega})
     \cite{ibm-ega-tr,wiki-ega}.
+  \item[Tandy 1000 SL/TL/RL] sprite logiciel à 4 bits par pixel en
+    640×200, aucune contrainte locale ; 16 registres de palette libres
+    parmi les 16 couleurs RGBI (un code supérieur à 15 est refusé). Le mode
+    n'est pas documenté par Tandy et suppose 640~Ko de mémoire ; ses règles
+    viennent de l'émulateur 86Box, non d'une mesure sur la machine
+    (section~\ref{sec:tandy}) \cite{tandy-sl-tr,box86-tandy,oemdisplay-tandy}.
   \item[Amstrad CPC] le nombre d'encres dépend du mode (16, 4 ou 2), choisies
     parmi 27 couleurs (parmi 4096 sur CPC Plus) ; la largeur doit
     correspondre à un nombre entier d'octets écran (multiple de 2, 4 ou

@@ -322,6 +322,14 @@ composantes secondaires, majuscules : primaires), par exemple
 \enquote{n° 20 rgbRGB 010100} pour le marron. La palette par défaut est
 celle du BIOS, qui reprend les 16 couleurs de la CGA.
 
+Sur le \textbf{Tandy 1000 SL/TL/RL} (\id{tandy-1000/sw-640x200},
+section~\ref{sec:tandy}), les 16 entrées sont les 16 registres de palette
+du circuit vidéo : chacune reçoit librement l'une des 16 couleurs RGBI
+(\kbd{Maj}+clic), et deux entrées peuvent porter la même couleur. La
+palette par défaut est l'identité (entrée~$i$ = couleur RGBI~$i$). Comme ce
+mode n'a pas de palette du BIOS, l'export écrit toujours les 16 registres
+(fichier \fichier{.pal}).
+
 \begin{attention}[Palettes imposées du Spectrum et des Thomson autres que le TO8 ; DAI en 16 couleurs ; Sinclair QL ; Apple~//e]
 La palette du Spectrum est fixe (\enquote{Palette imposée par le matériel : non
 modifiable.}), comme celles du MO5, du TO7/70 et du TO7 (mais pas celle du

@@ -1509,6 +1509,35 @@ mod tests {
         assert!(validate_project(&p).has_errors());
     }
 
+    #[test]
+    fn tandy_palette() {
+        // Seize registres remappables parmi les 16 couleurs RGBI : une
+        // permutation est admise, un code 16 refusé.
+        let codes: Vec<HwColor> = (0..16).map(|i| HwColor((i * 7 + 3) % 16)).collect();
+        let p = Project::new(
+            "t",
+            "tandy-1000",
+            "sw-640x200",
+            Palette::new("p", codes.clone()),
+            Size::new(9, 3),
+            0,
+        )
+        .unwrap();
+        assert!(!validate_project(&p).has_errors());
+        let mut bad = codes;
+        bad[2] = HwColor(16);
+        let p = Project::new(
+            "t",
+            "tandy-1000",
+            "sw-640x200",
+            Palette::new("p", bad),
+            Size::new(9, 3),
+            0,
+        )
+        .unwrap();
+        assert!(validate_project(&p).has_errors());
+    }
+
     fn spectrum_project(size: Size) -> Project {
         let (_, mode) = find_mode("zx-spectrum", "sw-attr8x8").unwrap();
         Project::new(

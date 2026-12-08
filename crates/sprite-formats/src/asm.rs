@@ -64,6 +64,8 @@
 //!   (PC MCGA/VGA, mode 13h) ; [`CGA_DRAW_MASKED`], [`CGA_TEXT_DRAW_MASKED`]
 //!   et [`cga_example_com`] (PC CGA, 320×200 et 160×100) ;
 //!   [`EGA_DRAW_MASKED`] et [`ega_example_com`] (PC EGA, modes 0Dh et 10h) ;
+//!   [`TANDY_DRAW_MASKED`] et [`tandy_example_com`] (Tandy 1000 SL/TL/RL,
+//!   Video II 640×200 en 16 couleurs) ;
 //! - ARM2 (vasm `vasmarm_std -m2`) : [`ARC_DRAW_MASKED`] et [`arc_example`]
 //!   (Archimedes, RISC OS).
 //!
@@ -2822,6 +2824,215 @@ start:  cld
 {routine}{palette_data}sprite: .incbin "{data}"
 "#,
         routine = EGA_DRAW_MASKED,
+        data = e.data,
+    )
+}
+
+/// Routine x86 16 bits d'affichage masqué Tandy 1000 SL/TL/RL, Video II
+/// 640×200 en 16 couleurs (vasm `vasmx86_std`, syntaxe AT&T), format
+/// `tandy-linear` (`.tdy`).
+///
+/// - **CPU** : 8086/8088 en mode réel (DOS) ; **assembleur** : vasm
+///   `vasmx86_std` ;
+/// - **entrée** : `DS:SI` = données d'une frame (masque, donnée par octet
+///   d'écran), `ES:DI` = octet du coin supérieur gauche (`ES = A000h`,
+///   `DI = 320 × y + x / 2`), `CX` = largeur en octets (`⌈largeur / 2⌉`),
+///   `DX` = hauteur en lignes ;
+/// - **détruit** : `AX`, `CX`, `DX`, `SI`, `DI`, `BP` ; `CLD` supposé ;
+/// - **masque** : `écran = (écran AND masque) OR donnée`, pixel de gauche
+///   dans le quartet haut ;
+/// - **positionnement** : à l'octet près (x pair), à la ligne près ; aucun
+///   découpage aux bords de l'écran. Le mode doit avoir été mis en route
+///   (registre 5 du Video Array à 1 : fenêtre linéaire en `A000h`).
+pub const TANDY_DRAW_MASKED: &str = r#"# ---------------------------------------------------------------------------
+# tandy_draw_masked : sprite masqué Tandy 1000 640×200×16 (format tandy-linear .tdy).
+#   CPU 8086 (mode réel), vasm vasmx86_std (syntaxe AT&T), DOS.
+#   Entrée : DS:SI = données d'une frame (masque, donnée par octet d'écran),
+#            ES:DI = octet écran (ES = A000h, DI = 320 × y + x / 2),
+#            CX = largeur en octets (2 pixels), DX = hauteur.
+#   Détruit : AX, CX, DX, SI, DI, BP. Direction : CLD supposé.
+#   Effet : écran = (écran AND masque) OR donnée, octet par octet.
+# ---------------------------------------------------------------------------
+tandy_draw_masked:
+        movw %cx,%bp            # largeur
+tdm_row:
+        movw %bp,%cx
+        pushw %di
+tdm_byte:
+        lodsw                   # AL = masque, AH = donnée
+        andb %al,%es:(%di)
+        orb %ah,%es:(%di)
+        incw %di
+        loop tdm_byte
+        popw %di
+        addw $320,%di           # ligne suivante
+        decw %dx
+        jnz tdm_row
+        ret
+"#;
+
+/// Paramètres du programme d'exemple Tandy 1000 SL/TL/RL.
+pub struct TandyExample<'a> {
+    /// Fichier de données (une frame `tandy-linear`).
+    pub data: &'a str,
+    /// Fichier `.pal` : codes RGBI des registres de palette `10h` à `1Fh`.
+    pub palette: &'a str,
+    /// Largeur en pixels.
+    pub width: u16,
+    /// Hauteur en lignes.
+    pub height: u16,
+    /// Mot de fond répété sur l'écran (deux octets, quatre pixels).
+    pub fill: u16,
+    /// Positions (x, y) en pixels, x pair.
+    pub positions: &'a [(u16, u16)],
+    /// Attendre une touche puis revenir au mode texte (sinon boucle).
+    pub wait_key: bool,
+}
+
+/// Programme d'exemple DOS `.COM` (vasm `vasmx86_std -Fbin`, origine
+/// `100h`) du mode Video II, sans pilote résident (`TANDY11` inutile) :
+///
+/// 1. **contrôles**, avant toute écriture dans un registre vidéo : octet
+///    `FFFF:000E` = FFh et `FC00:0000` = 21h (signature des Tandy 1000 ;
+///    elle ne distingue pas un SL/TL/RL d'un EX/HX, qui n'a pas de Video
+///    II), mémoire du BIOS (`0040:0013`) = 624 Ko, fin du bloc du programme
+///    (`PSP:0002`) au moins `9C00h` et segment du programme au plus
+///    `8000h` (programme et pile sous `90000h`) : la page Video II
+///    (`90000h`–`9FFFFh`, dont 48 Ko de mémoire DOS) appartient alors au
+///    programme ; sinon message et retour à DOS sans rien toucher ;
+/// 2. **mode** : `INT 10h`, `AX = 000Ah`, registres de palette `10h`–`1Fh`
+///    (fichier `.pal`), bordure à 0, registre 3 = [`MODE_CONTROL_2`]
+///    (16 couleurs), 6845 ([`CRTC_640X200`]), registre 5 = 1 (index en
+///    `3DAh`, valeur en `3DEh`) ;
+/// 3. fond (64 000 octets en `A000h`), sprite aux positions
+///    ([`TANDY_DRAW_MASKED`]) ;
+/// 4. attente d'une touche, registre 5 = 0 puis mode texte 80×25 (ou
+///    boucle).
+///
+/// Le programme et la frame doivent tenir dans le segment du `.COM`
+/// (64 Ko, pile comprise) : à l'appelant de ne pas dépasser environ
+/// 60 000 octets de données.
+///
+/// [`MODE_CONTROL_2`]: sprite_hardware::profiles::tandy::MODE_CONTROL_2
+/// [`CRTC_640X200`]: sprite_hardware::profiles::tandy::CRTC_640X200
+pub fn tandy_example_com(e: &TandyExample<'_>) -> String {
+    use sprite_hardware::profiles::tandy::{
+        BIOS_MEMORY_KB, CRTC_640X200, EXTENDED_RAM, MODE_CONTROL_2,
+    };
+    let mut calls = String::new();
+    for &(x, y) in e.positions {
+        let di = 320 * u32::from(y) + u32::from(x) / 2;
+        calls.push_str(&format!(
+            "        movw $sprite,%si\n        movw ${di},%di\n        movw ${},%cx\n        movw ${},%dx\n        call tandy_draw_masked\n",
+            u32::from(e.width).div_ceil(2),
+            e.height
+        ));
+    }
+    let end = if e.wait_key {
+        "        movb $0,%ah             # attente d'une touche (BIOS)\n        int $0x16\n        movw $0x3da,%dx         # registre 5 = 0 : fin de la fenêtre linéaire\n        movb $5,%al\n        outb %al,%dx\n        movb $0xde,%dl\n        xorb %al,%al\n        outb %al,%dx\n        movw $0x0003,%ax        # retour au mode texte\n        int $0x10\n        int $0x20\n"
+    } else {
+        "fin:    jmp fin\n"
+    };
+    let crtc: String = CRTC_640X200
+        .iter()
+        .map(|(r, v)| format!("{r},{v:#04x}"))
+        .collect::<Vec<_>>()
+        .join(", ");
+    // Messages DOS (INT 21h, AH = 09h) : ASCII seul, terminés par `$`.
+    let not_tandy = sprite_i18n::tr!("Tandy 1000 SL, TL ou RL requis.");
+    let no_memory = sprite_i18n::tr!("640 Ko requis (BIOS a 624 Ko) et memoire 9000h-9BFFh libre.");
+    format!(
+        r#"# Programme DOS d'exemple généré par l'éditeur de sprites rétro.
+# Assemblage : vasmx86_std -Fbin -o exemple.com <ce fichier>.s
+# Tandy 1000 SL/TL/RL, Video II 640×200 en 16 couleurs, sans pilote résident.
+        .code16
+        .org 0x100
+start:  cld
+        movw $0xffff,%ax        # identification PC : octet FFFF:000E = FFh
+        movw %ax,%es
+        cmpb $0xff,%es:0x0e
+        jne non_tandy
+        movw $0xfc00,%ax        # signature des Tandy 1000 : FC00:0000 = 21h
+        movw %ax,%es
+        cmpb $0x21,%es:0
+        jne non_tandy
+        movw $0x0040,%ax        # mémoire annoncée par le BIOS
+        movw %ax,%es
+        cmpw ${BIOS_MEMORY_KB},%es:0x13
+        jne sans_memoire
+        cmpw $0x9c00,0x02       # fin du bloc du programme (PSP:0002)
+        jb sans_memoire
+        movw %cs,%ax            # programme et pile sous 90000h
+        cmpw $0x8000,%ax
+        ja sans_memoire
+        movw $0x000a,%ax        # mode BIOS 0Ah (640×200, 4 couleurs)
+        int $0x10
+        movw $0x3da,%dx         # Video Array : index en 3DAh, valeur en 3DEh
+        movw $palette,%si
+        movb $0x10,%ah          # registres de palette 10h à 1Fh
+pal_l:  movb %ah,%al
+        outb %al,%dx
+        movb $0xde,%dl
+        lodsb
+        outb %al,%dx
+        movb $0xda,%dl
+        incb %ah
+        cmpb $0x20,%ah
+        jne pal_l
+        movw $va_regs,%si       # bordure, 16 couleurs
+        movw $2,%cx
+va_l:   lodsw                   # AL = registre, AH = valeur
+        outb %al,%dx
+        movb $0xde,%dl
+        movb %ah,%al
+        outb %al,%dx
+        movb $0xda,%dl
+        loop va_l
+        movb $0xd4,%dl          # 6845 : une ligne par rangée, 200 rangées
+        movw $crtc,%si
+        movw ${n},%cx
+crtc_l: lodsw                   # AL = registre, AH = valeur
+        outw %ax,%dx
+        loop crtc_l
+        movb $0xda,%dl          # registre 5 : mémoire linéaire en A000h
+        movb $5,%al
+        outb %al,%dx
+        movb $0xde,%dl
+        movb ${ext:#04x},%al
+        outb %al,%dx
+        movw $0xa000,%ax
+        movw %ax,%es
+        xorw %di,%di            # fond (64 000 octets)
+        movw $32000,%cx
+        movw ${fill:#06x},%ax
+        rep
+        stosw
+{calls}{end}
+non_tandy:
+        movw $msg_tandy,%dx
+        jmp refus
+sans_memoire:
+        movw $msg_memoire,%dx
+refus:  movb $9,%ah             # message, retour à DOS sans changer de mode
+        int $0x21
+        int $0x20
+msg_tandy:
+        .ascii "{not_tandy}\r\n$"
+msg_memoire:
+        .ascii "{no_memory}\r\n$"
+va_regs:
+        .byte 2,0, 3,{mc2:#04x}
+crtc:   .byte {crtc}
+{routine}palette:
+        .incbin "{palette}"
+sprite: .incbin "{data}"
+"#,
+        n = CRTC_640X200.len(),
+        ext = EXTENDED_RAM,
+        fill = e.fill,
+        mc2 = MODE_CONTROL_2,
+        routine = TANDY_DRAW_MASKED,
+        palette = e.palette,
         data = e.data,
     )
 }

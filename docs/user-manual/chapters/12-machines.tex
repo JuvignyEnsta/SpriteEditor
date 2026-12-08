@@ -216,6 +216,63 @@ chaque registre contient l'une de \textbf{64 couleurs}
   \label{fig:ega-palette}
 \end{figure}
 
+\subsection{Tandy 1000 SL/TL/RL (\id{tandy-1000}) --- mode Video~II 640×200}
+\label{sec:tandy}
+
+Un mode de sprites \textbf{logiciels} masqués dans le mode
+\enquote{Video~II} (parfois appelé ETGA) des Tandy 1000 SL, SL/2, TL,
+TL/2, TL/3, RL et RLX : \textbf{640×200 en 16 couleurs}, ajouté à la
+demande de l'utilisateur (8~décembre 2026)
+\cite{tandy-sl-tr,box86-tandy,oemdisplay-tandy,cdg-tandy11}.
+
+\begin{attention}[Un mode que Tandy n'a pas documenté]
+Le manuel technique du SL décrit le circuit vidéo et ses 16~registres de
+palette, mais pas ce mode, et le BIOS ne connaît que les modes 00h à~0Ah :
+à l'époque, seuls les programmes qui programmaient eux-mêmes les registres
+(ou le pilote résident \texttt{TANDY11}) l'utilisaient. Les règles de
+l'éditeur viennent de l'émulateur 86Box et des essais d'un pilote Windows
+faits dans 86Box avec les ROM d'un SL/2, \textbf{pas d'une mesure sur la
+machine}. Le contrôle de l'éditeur s'est fait dans DOSBox-X, qui émule ce
+mode sur une autre génération de Tandy 1000 : les exports sont donc
+seulement \textbf{validés par tests}.
+\end{attention}
+
+\begin{itemize}
+  \item \id{sw-640x200} : \textbf{640×200}, 4~bits par pixel, mémoire
+    linéaire de 320~octets par ligne vue en \texttt{A000:0000}, pixel de
+    gauche dans le quartet haut (figure~\ref{fig:tandy-layout}).
+  \item Couleurs : la valeur d'un pixel choisit l'un des \textbf{16
+    registres de palette}, et chaque registre contient l'une des
+    \textbf{16 couleurs RGBI} (les mêmes que la CGA, marron compris). Les
+    16 entrées sont donc libres parmi 16 ; la palette par défaut est
+    l'identité. Aucune couleur supplémentaire n'est possible.
+  \item Pixels deux fois plus hauts que larges à l'écran (5:12 en réalité),
+    affichés \textbf{1:2} ; grille 8×8 ; taille libre jusqu'à l'écran
+    (16×16 par défaut) ; masque logiciel optionnel.
+  \item Position : 2~pixels près (un octet) ; pas de sprites matériels.
+  \item Mémoire : la page vidéo occupe les 64~Ko du haut d'une machine de
+    \textbf{640~Ko}, dont 48~Ko de mémoire DOS ordinaire. Le programme
+    d'exemple vérifie la machine et la mémoire avant de toucher à l'écran
+    (section~\ref{sec:sauv-tandy}).
+  \item Exports : \id{png-atlas}, \id{tandy-linear} (masque et données,
+    palette des 16~registres) et \id{tandy-asm} (routine x86 16~bits pour
+    \texttt{vasmx86\_std}, programme \fichier{.COM} sans pilote résident),
+    \textbf{validés par tests}, générateurs de code
+    (section~\ref{sec:sauv-tandy}).
+  \item Non fait : modes 160×200 et 320×200 en 16 couleurs (modes 08h et
+    09h du BIOS) et 640×200 en 4 couleurs, pages multiples, défilement ;
+    rien n'est vérifié sur un vrai SL, TL ou RL.
+\end{itemize}
+
+\begin{figure}[htbp]
+  \centering
+  \resizebox{\linewidth}{!}{\input{figures/tandy-layout}}
+  \caption[Tandy 1000 : mémoire du 640×200]{Tandy 1000 SL/TL/RL : mémoire
+    linéaire du 640×200 en 16 couleurs, deux pixels par octet, registres
+    de palette et format \id{tandy-linear}.}
+  \label{fig:tandy-layout}
+\end{figure}
+
 \subsection{ZX Spectrum (\id{zx-spectrum}) --- 16K, 48K, 128K, +2, +3}
 
 Un seul mode, \id{sw-attr8x8} : sprite \textbf{logiciel} sur l'écran ULA de
@@ -2725,7 +2782,11 @@ proposé. Le PC EGA (section~\ref{sec:ega}), ajouté le même jour, est aussi
 hors cahier ; deux points de la demande ont été précisés : les
 \enquote{16 couleurs fixes} du 320×200 sont bien les 16 couleurs RGBI,
 mais la carte permettrait de les permuter par ses registres (non proposé),
-et le 640×350 en 16 couleurs parmi 64 exige 128~Ko de mémoire vidéo. Les
+et le 640×350 en 16 couleurs parmi 64 exige 128~Ko de mémoire vidéo. Le
+Tandy 1000 SL/TL/RL (section~\ref{sec:tandy}), ajouté le même jour, est
+aussi hors cahier : son mode 640×200 en 16 couleurs n'est pas documenté par
+Tandy, n'a pas de numéro de mode BIOS et emprunte 48~Ko de mémoire DOS ;
+les règles viennent d'un émulateur. Les
 informations recueillies pour les préparer, et les corrections apportées au
 cahier (tableau~\ref{tab:corrections}), sont consignées dans
 \fichier{docs/hardware/verification.md}.

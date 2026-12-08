@@ -45,7 +45,7 @@ use crate::error::FormatError;
 use crate::native::{
     ScopedFrame, amiga, amiga_planar, apple2, apple2gs, archimedes, atari, c64, cga, cpc, cpcplus,
     dai, ega, enterprise, hex, msx1, msx2, msx2_bitmap, msx2plus, next, oric, pc, ql, rp6502, sam,
-    sanitize, scoped_frames, spectrum, thomson, vga,
+    sanitize, scoped_frames, spectrum, tandy, thomson, vga,
 };
 use crate::png_io::encode_png;
 use sprite_core::{HwColor, Project, SpriteRef, Transparency};
@@ -363,6 +363,8 @@ static EXPORTERS: &[&dyn Exporter] = &[
     &EgaPlanar,
     &EgaAsm,
     &GwBasic,
+    &TandyLinear,
+    &TandyAsm,
     &Msx1Patterns,
     &MSX1_ROM,
     &Msx2Sprites,
@@ -504,11 +506,12 @@ pub fn run_export_with(
     let out = exporter.export(&ctx)?;
     let mut files = out.files;
     // Commentaires des sources assembleur dans la langue courante (vasm
-    // `vasmx86_std` des PC VGA, CGA et EGA : `#`, sinon `;`).
+    // `vasmx86_std` des PC VGA, CGA et EGA et du Tandy : `#`, sinon `;`).
     if sprite_i18n::lang() != sprite_i18n::Lang::Fr {
         let delim = if exporter.id().starts_with("vga")
             || exporter.id().starts_with("cga")
             || exporter.id().starts_with("ega")
+            || exporter.id().starts_with("tandy")
         {
             '#'
         } else {
@@ -5464,6 +5467,185 @@ impl Exporter for EgaAsm {
                 bytes: ega::encode_palette(&cc.codes)?.to_vec(),
             });
         }
+        let manifest = match program {
+            Some(program) => {
+                files.push(OutputFile {
+                    name: "exemple.s".into(),
+                    bytes: program.into_bytes(),
+                });
+                tr!(
+                    "exemple.s : « {} », frame {}, en ({x}, {y}) sur fond de valeur 0 ; une touche rend la main.",
+                    f.sprite.name,
+                    f.frame_index
+                )
+            }
+            None => tr!(
+                "exemple.s omis : la frame « {} » ({}×{}) dépasse 60 000 octets et ne tient pas dans un programme .COM.",
+                f.sprite.name,
+                size.width,
+                size.height
+            ),
+        };
+        Ok(ExportOutput {
+            files,
+            manifest: vec![manifest],
+            records: Vec::new(),
+        })
+    }
+}
+
+/// Taille maximale des données du programme d'exemple `.COM` du Tandy
+/// (routine, programme, frame et pile tiennent dans le segment de 64 Ko).
+const TANDY_EXAMPLE_MAX: usize = 60_000;
+
+/// Tandy 1000 SL/TL/RL : sprite masqué du Video II 640×200 en 16 couleurs
+/// (quatre bits par pixel, mémoire linéaire), palette.
+pub struct TandyLinear;
+
+impl Exporter for TandyLinear {
+    fn id(&self) -> &'static str {
+        "tandy-linear"
+    }
+    fn name(&self) -> &'static str {
+        t(
+            "Tandy 1000 SL/TL/RL : sprite masqué du 640×200 en 16 couleurs (masque, donnée par octet), palette",
+        )
+    }
+    fn status(&self) -> ExportStatus {
+        ExportStatus::TestedByVectors
+    }
+    fn description(&self) -> &'static str {
+        t(
+            "Video II 640×200 en 16 couleurs. .tdy : par frame, lignes de haut en bas, pour chaque octet d'écran \
+         (2 pixels, pixel de gauche dans le quartet haut) deux octets : masque (quartet Fh = transparent) puis \
+         donnée (valeur = registre de palette 10h + valeur) ; octet du pixel (x, y) en A000:320×y+x/2 (mémoire \
+         linéaire, registre 5 du Video Array à 1). Affichage : écran = (écran AND masque) OR donnée. Fichier .pal : \
+         seize codes RGBI (0 à 15) des registres de palette 10h à 1Fh (index en 3DAh, valeur en 3DEh). Mode non \
+         documenté par Tandy : disposition relevée dans 86Box (SL/2) ; contrôlée dans DOSBox-X, pas sur matériel.",
+        )
+    }
+    fn supports(&self, machine: &str, mode: &str) -> bool {
+        machine == "tandy-1000" && mode == "sw-640x200"
+    }
+    fn export(&self, ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatError> {
+        let mut files = Vec::new();
+        let mut manifest = Vec::new();
+        let mut records = Vec::new();
+        for &sref in &ctx.sprites {
+            let sprite = ctx.project.sprite(sref)?;
+            let frames = scoped_frames(ctx.project, &[sref]);
+            let len = tandy::frame_len(sprite.size.width, sprite.size.height);
+            let mut bytes = Vec::new();
+            for f in &frames {
+                bytes.extend(tandy::encode_frame(f.frame, ctx.mode.transparency)?);
+            }
+            let name = format!("{}_{}.tdy", ctx.base, sanitize(&sprite.name));
+            manifest.push(tr!(
+                "{name} : « {} » {}×{}, {} octets d'écran par ligne, {len} octets par frame",
+                sprite.name,
+                sprite.size.width,
+                sprite.size.height,
+                sprite.size.width.div_ceil(2)
+            ));
+            records.push((name.clone(), offsets(frames.iter().map(|_| len))));
+            files.push(OutputFile { name, bytes });
+        }
+        if let Some(sprite) = ctx
+            .sprites
+            .first()
+            .and_then(|r| ctx.project.sprite(*r).ok())
+        {
+            let cc = ColorContext::for_sprite(ctx.mode, ctx.project, sprite);
+            let pal = tandy::encode_palette(&cc.codes)?;
+            files.push(OutputFile {
+                name: format!("{}.pal", ctx.base),
+                bytes: pal.to_vec(),
+            });
+            manifest.push(tr!(
+                "Palette (premier sprite) : .pal = registres 10h à 1Fh : {}.",
+                pal.iter()
+                    .map(|v| format!("{v:X}h"))
+                    .collect::<Vec<_>>()
+                    .join(" ")
+            ));
+        }
+        Ok(ExportOutput {
+            files,
+            manifest,
+            records,
+        })
+    }
+}
+
+/// Tandy 1000 SL/TL/RL : routine x86 + programme `.COM` d'exemple qui met
+/// le Video II en route sans pilote résident.
+pub struct TandyAsm;
+
+impl Exporter for TandyAsm {
+    fn id(&self) -> &'static str {
+        "tandy-asm"
+    }
+    fn name(&self) -> &'static str {
+        t(
+            "Tandy 1000 SL/TL/RL : routine x86 d'affichage masqué en 640×200×16 (vasm, AT&T) + exemple .COM",
+        )
+    }
+    fn status(&self) -> ExportStatus {
+        ExportStatus::TestedByVectors
+    }
+    fn description(&self) -> &'static str {
+        t(
+            "tandy_draw.s (8086 mode réel, vasm vasmx86_std, syntaxe AT&T) : tandy_draw_masked, DS:SI = données \
+         tandy-linear d'une frame, ES:DI = A000h:(320×y+x/2), CX = largeur en octets, DX = hauteur ; détruit AX, \
+         CX, DX, SI, DI, BP ; positionnement à l'octet (2 pixels). exemple.s : vasmx86_std -Fbin -o exemple.com \
+         exemple.s (DOS, sans TANDY11) : contrôle la signature Tandy, le BIOS à 624 Ko et la place du programme \
+         (la page Video II en 90000h recouvre 48 Ko de mémoire DOS), puis mode BIOS 0Ah, palette 10h à 1Fh, \
+         registre 3 = 14h, 6845 à une ligne par rangée (R4 = FFh, R5 = 6, R6 = C8h, R7 = E0h, R9 = 0), registre 5 \
+         = 1, fond, première frame, attente d'une touche, registre 5 = 0 et mode texte ; omis si la frame dépasse \
+         60 000 octets. Séquence relevée dans 86Box (SL/2) ; contrôlée dans DOSBox-X, pas sur matériel.",
+        )
+    }
+    fn supports(&self, machine: &str, mode: &str) -> bool {
+        TandyLinear.supports(machine, mode)
+    }
+    fn export(&self, ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatError> {
+        let f = scoped_frames(ctx.project, &ctx.sprites)
+            .into_iter()
+            .next()
+            .ok_or_else(|| FormatError::Unsupported(tr!("aucun sprite")))?;
+        let data = tandy::encode_frame(f.frame, ctx.mode.transparency)?;
+        let size = f.frame.size();
+        let dn = format!("{}.tdy", ctx.base);
+        let pn = format!("{}.pal", ctx.base);
+        let (x, y) = (256, 80);
+        let cc = ColorContext::for_sprite(ctx.mode, ctx.project, f.sprite);
+        let palette = tandy::encode_palette(&cc.codes)?;
+        let big = data.len() > TANDY_EXAMPLE_MAX;
+        let program = (!big).then(|| {
+            crate::asm::tandy_example_com(&crate::asm::TandyExample {
+                data: &dn,
+                palette: &pn,
+                width: size.width as u16,
+                height: size.height as u16,
+                fill: 0,
+                positions: &[(x, y)],
+                wait_key: true,
+            })
+        });
+        let mut files = vec![
+            OutputFile {
+                name: "tandy_draw.s".into(),
+                bytes: crate::asm::TANDY_DRAW_MASKED.as_bytes().to_vec(),
+            },
+            OutputFile {
+                name: dn,
+                bytes: data,
+            },
+            OutputFile {
+                name: pn,
+                bytes: palette.to_vec(),
+            },
+        ];
         let manifest = match program {
             Some(program) => {
                 files.push(OutputFile {
@@ -14706,6 +14888,123 @@ mod tests {
         // Les exporteurs EGA ne prennent pas les autres machines.
         let cga = project("pc-cga", "sw-320x200");
         assert!(run_export(&cga, "ega-planar", &ExportScope::Project).is_err());
+    }
+
+    #[test]
+    fn tandy_example_assembles() {
+        let vasm = find_vasm("VASMX86", "vasmx86_std");
+        let Some(vasm) = vasm else {
+            eprintln!("vasmx86_std absent : assemblage non vérifié");
+            return;
+        };
+        let p = project("tandy-1000", "sw-640x200");
+        let files = run_export(&p, "tandy-asm", &ExportScope::Project).unwrap();
+        let tdy = files.iter().find(|f| f.name.ends_with(".tdy")).unwrap();
+        let pal = files.iter().find(|f| f.name.ends_with(".pal")).unwrap();
+        assert_eq!(pal.bytes, (0..16).collect::<Vec<u8>>());
+        let dir = std::env::temp_dir().join(format!("ex-tandy-{}", std::process::id()));
+        write_outputs(&dir, &files).unwrap();
+        let r = std::process::Command::new(&vasm)
+            .args(["-quiet", "-Fbin", "-o", "exemple.com", "exemple.s"])
+            .current_dir(&dir)
+            .output()
+            .unwrap();
+        assert!(r.status.success(), "{}", String::from_utf8_lossy(&r.stderr));
+        let com = std::fs::read(dir.join("exemple.com")).unwrap();
+        std::fs::remove_dir_all(&dir).unwrap();
+        let find = |needle: &[u8]| com.windows(needle.len()).position(|w| w == needle);
+        // CLD puis MOV AX, FFFFh : les contrôles précèdent tout le reste.
+        assert_eq!(&com[..4], &[0xFC, 0xB8, 0xFF, 0xFF]);
+        // MOV AX, 000Ah ; INT 10h (mode BIOS 0Ah) après les contrôles :
+        // CMP mot ES:[13h], 624 (0270h) puis CMP mot [2], 9C00h.
+        let mode = find(&[0xB8, 0x0A, 0x00, 0xCD, 0x10]).unwrap();
+        let memory = find(&[0x70, 0x02]).unwrap();
+        let block = find(&[0x00, 0x9C]).unwrap();
+        assert!(memory < mode && block < mode);
+        // Registres du Video Array (bordure, 16 couleurs) et du 6845.
+        assert!(find(&[2, 0, 3, 0x14]).is_some());
+        assert!(find(&[4, 0xFF, 5, 6, 6, 0xC8, 7, 0xE0, 9, 0, 12, 0, 13, 0]).is_some());
+        // Palette puis frame en fin de programme.
+        assert!(com.ends_with(&[pal.bytes.as_slice(), tdy.bytes.as_slice()].concat()));
+        assert!(com.len() < 0xFF00, "un .COM tient dans un segment");
+    }
+
+    #[test]
+    fn tandy_linear_vectors_and_refusals() {
+        // Palette remappée, 5 × 2 pixels (vecteur de `native::tandy`).
+        let codes: Vec<HwColor> = (0..16).map(|i| HwColor((i * 7 + 3) % 16)).collect();
+        let mut p = Project::new(
+            "v",
+            "tandy-1000",
+            "sw-640x200",
+            sprite_core::Palette::new("p", codes.clone()),
+            sprite_core::Size::new(5, 2),
+            0,
+        )
+        .unwrap();
+        let f = p
+            .frame_mut(sprite_core::SpriteRef::new(0, 0).anim(0).frame(0))
+            .unwrap();
+        let pixels = [
+            Some(1u32),
+            None,
+            Some(15),
+            Some(0),
+            Some(6),
+            Some(9),
+            Some(2),
+            None,
+            Some(12),
+            Some(5),
+        ];
+        for (i, v) in pixels.iter().enumerate() {
+            let ink = v.map_or(sprite_core::Ink::Erase, sprite_core::Ink::Color);
+            let pt = sprite_core::Point::new(i as i32 % 5, i as i32 / 5);
+            f.paint(pt, ink, Transparency::Mask);
+        }
+        let files = run_export(&p, "tandy-linear", &ExportScope::Project).unwrap();
+        let get = |ext: &str| {
+            files
+                .iter()
+                .find(|f| f.name.ends_with(ext))
+                .unwrap()
+                .bytes
+                .clone()
+        };
+        assert_eq!(
+            get(".tdy"),
+            vec![
+                0x0F, 0x10, 0x00, 0xF0, 0x0F, 0x60, 0x00, 0x92, 0xF0, 0x0C, 0x0F, 0x50
+            ]
+        );
+        let pal: Vec<u8> = codes.iter().map(|c| c.0 as u8).collect();
+        assert_eq!(get(".pal"), pal);
+        // Plein écran : 128 000 octets par frame, exemple .COM omis.
+        let (_, m) = find_mode("tandy-1000", "sw-640x200").unwrap();
+        let full = Project::new(
+            "plein",
+            "tandy-1000",
+            "sw-640x200",
+            default_palette(m),
+            sprite_core::Size::new(640, 200),
+            sprite_hardware::model::default_fill(m),
+        )
+        .unwrap();
+        let files = run_export(&full, "tandy-asm", &ExportScope::Project).unwrap();
+        assert!(files.iter().all(|f| f.name != "exemple.s"));
+        assert!(files.iter().any(|f| f.name == "tandy_draw.s"));
+        // Code hors des 16 couleurs RGBI : refusé par l'export natif.
+        let mut bad = project("tandy-1000", "sw-640x200");
+        bad.palettes[0].entries[3] = HwColor(16);
+        assert!(run_export(&bad, "tandy-linear", &ExportScope::Project).is_err());
+        // Les exporteurs Tandy ne prennent pas les autres machines, et les
+        // exports génériques prennent le Tandy.
+        let cga = project("pc-cga", "sw-160x100");
+        assert!(run_export(&cga, "tandy-linear", &ExportScope::Project).is_err());
+        let p = project("tandy-1000", "sw-640x200");
+        for id in ["png-atlas", "code-c", "code-rust", "code-python"] {
+            assert!(run_export(&p, id, &ExportScope::Project).is_ok(), "{id}");
+        }
     }
 
     #[test]

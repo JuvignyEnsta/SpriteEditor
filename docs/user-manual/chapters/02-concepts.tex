@@ -81,7 +81,7 @@ Il ne faut pas confondre :
     Plus (sprites et encres de l'écran), Amiga OCS/ECS, Atari STE, Archimedes en 16 couleurs, TO8, TO9
     et Apple IIGS,
     19\,268 en YJK sur MSX2+ et turbo~R, 65\,536 en couleur vraie du Falcon,
-    262\,144 sur PC VGA et Falcon en 256 couleurs, 16 (RGBI) sur PC CGA et en mode 0Dh du PC EGA, 64 en mode 10h du PC EGA, 16,7~millions sur Amiga
+    262\,144 sur PC VGA et Falcon en 256 couleurs, 16 (RGBI) sur PC CGA, en mode 0Dh du PC EGA et sur Tandy 1000, 64 en mode 10h du PC EGA, 16,7~millions sur Amiga
     AGA et en RGB 24 bits) ;
   \item la \textbf{palette logique} : la liste d'entrées (index) utilisée par
     le projet ; chaque pixel d'un mode indexé stocke un \emph{index} dans
@@ -94,7 +94,8 @@ Il ne faut pas confondre :
     ST, 256 sur Falcon ; 256 ou 16 entrées pour un sprite Next 8 ou 4 bits ;
     32 ou 16 couleurs en bitplans sur Amiga OCS/ECS, 256 sur AGA ; 256 sur
     PC VGA et en mode 13 de l'Archimedes, 16 en modes 9 et 12 ; 16 en
-    160×100 et 4 en 320×200 du PC CGA ; 16 dans les deux modes du PC EGA ; 16 en
+    160×100 et 4 en 320×200 du PC CGA ; 16 dans les deux modes du PC EGA et
+    en 640×200 du Tandy 1000 ; 16 en
     SCREEN~5 et~7 du MSX2, 4 en SCREEN~6 ; 2, 4 ou 16 sur l'Enterprise,
     avec au plus 2 couleurs par cellule de 8×1 points en mode ATTRIBUTE ;
     16 ou 4 sur le DAI, avec au plus 2 couleurs par champ de 8 points en
@@ -109,7 +110,8 @@ Selon le mode, la palette logique obéit à l'une de cinq règles, affichée dan
 la section \ui{Couleurs} :
 \begin{description}
   \item[libre] (CPC, modes logiciels du CPC Plus, PC indexé 256 couleurs,
-    PC VGA, PC EGA en mode 10h, MSX2 (sprites et SCREEN~5 à~7), SAM Coupé,
+    PC VGA, PC EGA en mode 10h, Tandy 1000 (16 registres parmi les 16 couleurs
+    RGBI), MSX2 (sprites et SCREEN~5 à~7), SAM Coupé,
     Atari ST, STE et Falcon en 256 couleurs, Spectrum Next, TO8, TO9,
     Archimedes en modes 9 et 12, Amiga en bitplans, Enterprise en 2 et
     4 couleurs, DAI en 4 couleurs, où les 4 entrées sont les registres de
@@ -206,7 +208,7 @@ l'éditeur applique le modèle imposé par le mode, sans jamais décider seul qu
 \begin{description}
   \item[Masque binaire] (tous les sprites logiciels : Spectrum, CPC et
     modes logiciels du CPC Plus, SAM
-    Coupé, Atari ST, STE et Falcon, Thomson, Oric, PC CGA, PC EGA, PC VGA, Archimedes,
+    Coupé, Atari ST, STE et Falcon, Thomson, Oric, PC CGA, PC EGA, Tandy 1000, PC VGA, Archimedes,
     MSX2 en SCREEN~5 à~8, MSX2+ et turbo~R, Amiga en bitplans, Enterprise,
     DAI ; PC RGB 24 bits, RGB 16 bits et indexé) : chaque pixel est opaque ou transparent, indépendamment de sa
     couleur. En YJK, le masque est en plus imposé par groupe entier de
@@ -301,7 +303,8 @@ l'Enterprise (320×256) ont des pixels carrés. Les pixels du mode
 de même rapport, sont en revanche affichés \textbf{5:6} dans les deux modes
 (160×100 et 320×200), comme ceux du mode 0Dh du PC EGA ; ceux du mode 10h
 (640×350, 1:1,37 en réalité) sont affichés \textbf{3:4}, l'approximation
-entière la plus proche. Ceux du DAI sont
+entière la plus proche, et ceux du 640×200 du Tandy 1000 (5:12 en réalité)
+\textbf{1:2}, comme le mode~2 du CPC. Ceux du DAI sont
 carrés en 352, 176 et 88 points (une ligne d'image y dure 2, 4 ou
 8 balayages) et \textbf{2:3} en 528 points : plus étroits que hauts, car
 528 points occupent la même largeur d'écran que 352. L'option \menu{Affichage}{Respecter le ratio des pixels du mode}
@@ -317,7 +320,7 @@ résolution et multicolore), 2×8 et 4×8 (octets des modes~0 et~1 du CPC, et
 (Amiga et Atari ST/STE : groupes de 16 pixels des bitplans), 16×16
 (sprite du Spectrum Next), 8×1 (groupes d'attributs des Thomson et octets
 du bitmap 4 du TO8) et 4×8 (groupes de 4 pixels du bitmap 16 du TO8).
-Au jalon 5 s'ajoutent : 8×8 (VGA, CGA, EGA, couleur vraie du Falcon, mode 13 de
+Au jalon 5 s'ajoutent : 8×8 (VGA, CGA, EGA, Tandy 1000, couleur vraie du Falcon, mode 13 de
 l'Archimedes, blocs d'attributs du MODE~1 du SAM Coupé), 8×1 (cellules
 d'attributs du MODE~2 du SAM Coupé, TO9), 4×8 (octets du MODE~3 du SAM
 Coupé), 2×8 (octets des modes 9 et 12 de l'Archimedes), 16×8 (groupes de

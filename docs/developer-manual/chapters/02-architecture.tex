@@ -108,7 +108,7 @@ respecte (\fichier{crates/sprite-hardware/src/lib.rs}).
     \midrule
     \code{model} & types descriptifs : \code{SupportLevel}, \code{SpriteKind}, \code{PaletteColor}, \code{PhysicalPalette}, \code{SlotRole}, \code{PaletteRule}, \code{ColorModel}, \code{SizeRule}, \code{Constraint}, \code{HardwareLimits}, \code{PixelAspect}, \code{ModeProfile}, \code{PlannedMode}, \code{MachineProfile} ; fonctions \code{default\_fill}, \code{default\_palette}, \code{expand\_level}, \code{reduce\_level} \\
     \code{catalog} & tableau \code{IMPLEMENTED}, \code{machines()}, \code{find\_machine}, \code{find\_mode} \\
-    \code{profiles} & \code{pc}, \code{spectrum}, \code{c64}, \code{cpc}, \code{msx1}, \code{ti99}, \code{msx2}, \code{cpcplus} (avec \code{magnification\_register}), \code{amiga} (\code{aga}, \code{planes}, \code{is\_hires}, \code{palette\_registers}, \code{half\_brite}), \code{sam}, \code{atari} (\code{hardware\_word}, \code{FALCON\_MODES}, \code{falcon\_vsetrgb}), \code{next} (\code{palette\_bytes}), \code{thomson} (\code{EF9369}, \code{ef9369\_bytes}, \code{rgb4}, \code{TO9\_MODES}), \code{oric} (\code{decode\_cell}) ; au jalon~5 \code{vga} (\code{dac\_bytes}), \code{archimedes} (\code{MODE13\_PALETTE}, \code{mode13\_rgb4}, \code{vdu19\_rgb}), \code{msx2plus}, \code{enterprise} (\code{NickDisplay}, \code{NickLayout}, \code{layout}, \code{pixels\_per\_byte}, \code{nick\_color}, \code{code\_of\_nick}, \code{fixbias}), \code{dai} (\code{PALETTE}, \code{DaiLayout}, \code{layout}), \code{ql} (Sinclair QL, ajouté hors cahier : \code{PALETTE}, \code{MODES}, \code{pixels\_per\_word}, \code{mc\_stat}), \code{apple2} (Apple //e, hors cahier : \code{PALETTE}, \code{LORES\_PALETTE}, \code{MODES}, \code{hgr\_group}, \code{hgr\_byte\_of}, \code{hgr\_line\_address}, \code{text\_row\_address}, \code{dhgr\_pattern}, rendu NTSC de MAME et \code{ntsc\_preview}), \code{apple2gs} (Apple IIGS, hors cahier : \code{MODES}, trois modes dont la palette par ligne et le mode remplissage, \code{pixels\_per\_byte}), \code{rp6502} (Picocomputer 6502, hors cahier : \code{MODES}, \code{ANSI256}, \code{vga\_color}, \code{bits\_per\_pixel}), \code{cga}, \code{ega} (PC CGA et EGA, hors cahier) ; \code{planned} (\code{planned::MACHINES} vide) \\
+    \code{profiles} & \code{pc}, \code{spectrum}, \code{c64}, \code{cpc}, \code{msx1}, \code{ti99}, \code{msx2}, \code{cpcplus} (avec \code{magnification\_register}), \code{amiga} (\code{aga}, \code{planes}, \code{is\_hires}, \code{palette\_registers}, \code{half\_brite}), \code{sam}, \code{atari} (\code{hardware\_word}, \code{FALCON\_MODES}, \code{falcon\_vsetrgb}), \code{next} (\code{palette\_bytes}), \code{thomson} (\code{EF9369}, \code{ef9369\_bytes}, \code{rgb4}, \code{TO9\_MODES}), \code{oric} (\code{decode\_cell}) ; au jalon~5 \code{vga} (\code{dac\_bytes}), \code{archimedes} (\code{MODE13\_PALETTE}, \code{mode13\_rgb4}, \code{vdu19\_rgb}), \code{msx2plus}, \code{enterprise} (\code{NickDisplay}, \code{NickLayout}, \code{layout}, \code{pixels\_per\_byte}, \code{nick\_color}, \code{code\_of\_nick}, \code{fixbias}), \code{dai} (\code{PALETTE}, \code{DaiLayout}, \code{layout}), \code{ql} (Sinclair QL, hors cahier : \code{PALETTE}, \code{MODES}, \code{pixels\_per\_word}, \code{mc\_stat}), \code{apple2} (Apple //e, hors cahier : \code{PALETTE}, \code{LORES\_PALETTE}, \code{MODES}, \code{hgr\_group}, \code{hgr\_byte\_of}, \code{hgr\_line\_address}, \code{text\_row\_address}, \code{dhgr\_pattern}, rendu NTSC de MAME et \code{ntsc\_preview}), \code{apple2gs} (Apple IIGS, hors cahier : \code{MODES}, trois modes dont la palette par ligne et le mode remplissage, \code{pixels\_per\_byte}), \code{rp6502} (Picocomputer 6502, hors cahier : \code{MODES}, \code{ANSI256}, \code{vga\_color}, \code{bits\_per\_pixel}), \code{cga}, \code{ega}, \code{tandy} (PC CGA, EGA et Tandy 1000, hors cahier) ; \code{planned} (\code{planned::MACHINES} vide) \\
     \code{context} & \code{ColorContext} (dont \code{direct\_palette}, couleurs de palette admises comme pixels en SCREEN~10/11), \code{snap\_direct}, \code{INVALID\_COLOR} \\
     \code{validate} & \code{Severity}, \code{Location}, \code{Diagnostic} (avec \code{covered\_by}, ADR-038), \code{Report}, \code{validate\_project}, \code{validate\_palette}, \code{validate\_sprite}, \code{validate\_frame}, \code{new\_errors} (règle du mode strict), \code{block\_issues}, \code{BlockIssue}, \code{BlockProblem} \\
     \code{yjk} & codage YJK du V9958 (jalon~5) : \code{Group}, \code{to\_rgb5}, \code{solve}, \code{best}, \code{encode}, \code{decode} ; pour SCREEN~10/11 (28~novembre 2026), \code{Luma} (\code{Full}, \code{Even}), \code{solve\_luma}, \code{best\_luma}, \code{YaePixel}, \code{yae\_byte}, \code{decode\_yae} (section~\ref{sec:mat-msx2plus}) \\
@@ -152,7 +152,7 @@ Trois niveaux strictement séparés (\fichier{crates/sprite-formats/src/lib.rs})
     msx2\_bitmap, enterprise, dai, ql, apple2, apple2gs\}}, puis
     \code{native::rp6502} (Picocomputer 6502, hors cahier : image XRAM,
     écrivain de ROM \code{.rp6502}, programme 65C02 précompilé),
-    \code{native::cga} et \code{native::ega} (PC CGA et EGA, hors cahier, 8~décembre 2026) (le Falcon
+    \code{native::cga}, \code{native::ega} et \code{native::tandy} (PC CGA, EGA et Tandy 1000 SL/TL/RL, hors cahier, 8~décembre 2026) (le Falcon
     est traité par \code{native::atari}, les MODE~1 à~3 du SAM par
     \code{native::sam}), \code{codegen} (générateurs C/C++,
     Rust, Python adossés aux exports natifs) et \code{asm} (routines Z80,
@@ -310,7 +310,7 @@ turbo~R), \fichier{enterprise} (cible
 résolution de l'Apple //e dans MAME) et
 \fichier{apple2gs} (cible \code{apple2gs}, super haute résolution 320 de
 l'Apple IIGS dans MAME, palette~0, palette par ligne et mode remplissage, puis
-octets et positions du mode 640), \fichier{cga} et \fichier{ega} (cibles \code{cga} et \code{ega}, PC CGA et EGA dans DOSBox, 8~décembre 2026), enfin \fichier{cpc\_basic} (cible
+octets et positions du mode 640), \fichier{cga} et \fichier{ega} (cibles \code{cga} et \code{ega}, PC CGA et EGA dans DOSBox, 8~décembre 2026), \fichier{tandy} (cible \code{tandy}, Video~II du Tandy 1000 SL/TL/RL dans DOSBox-X, même date, section~\ref{sec:verif-tandy}), enfin \fichier{cpc\_basic} (cible
 \code{cpc-basic}, 28~novembre 2026 : programmes BASIC exportés pour le CPC,
 chargés depuis une disquette dans cpcec, section~\ref{sec:verif-cpc-basic})
 et \fichier{zx\_basic} (cibles \code{zx-basic} et \code{zx-boriel}, même
@@ -350,9 +350,9 @@ Basic lancés par STOS~2.6 ou~2.5 sous Hatari, lecteur des disquettes
 et \fichier{gwbasic} (cible \code{gwbasic}, 8~décembre 2026 : programmes
 GW-BASIC~3.23 dans DOSBox, section~\ref{sec:basic-gwbasic-verif-dev}) ;
 le Falcon est une cible de \fichier{atari}) qui exécute
-des exports natifs dans seize émulateurs : Fuse,
+des exports natifs dans dix-sept émulateurs : Fuse,
 VICE, cpcec, ZXSEC (depuis le 28~novembre 2026), msxec, openMSX, SimCoupe, FS-UAE (A500 et A1200), Hatari,
-CSpect, dcmoto (sous wine), Oricutron, DOSBox, MAME (Archimedes,
+CSpect, dcmoto (sous wine), Oricutron, DOSBox, DOSBox-X, MAME (Archimedes,
 Enterprise, DAI, Apple //e et Apple IIGS), sQLux et RP6502-EMU, tous lancés dans un serveur Xephyr
 commun (\code{capture::display}), sauf MAME pour les cibles
 \code{enterprise}, \code{dai}, \code{apple2} et \code{apple2gs}, qui

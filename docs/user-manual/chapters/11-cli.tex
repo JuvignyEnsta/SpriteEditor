@@ -95,6 +95,8 @@ PC CGA [pc-cga] — export natif testé
 PC EGA [pc-ega] — export natif testé
     sw-mode0dh       Logiciel, mode 0Dh (320×200, 16 couleurs RGBI)          export natif testé
     sw-mode10h       Logiciel, mode 10h (640×350, 16 couleurs parmi 64)      export natif testé
+Tandy 1000 SL/TL/RL [tandy-1000] — export natif testé
+    sw-640x200       Logiciel, Video II 640×200, 16 couleurs RGBI            export natif testé
 ZX Spectrum [zx-spectrum] — export natif testé
     sw-attr8x8       Logiciel, écran 256×192, attributs 8×8                  export natif testé
 Commodore 64 [c64] — export natif testé
@@ -282,6 +284,8 @@ cga-asm        PC CGA : routine x86 d'affichage masqué (vasm, AT&T) + exemple .
 ega-planar     PC EGA : sprite masqué en quatre plans (masque + plans 0 à 3 par octet d'écran), palette du mode 10h validé par émulateur
 ega-asm        PC EGA : routine x86 d'affichage masqué en quatre plans (vasm, AT&T) + exemple .COM validé par émulateur
 pc-gwbasic     PC CGA et EGA : programme GW-BASIC 3.23 (PUT masqué ou POKE, sans code machine) validé par émulateur
+tandy-linear   Tandy 1000 SL/TL/RL : sprite masqué du 640×200 en 16 couleurs (masque, donnée par octet), palette validé par tests (vecteurs)
+tandy-asm      Tandy 1000 SL/TL/RL : routine x86 d'affichage masqué en 640×200×16 (vasm, AT&T) + exemple .COM validé par tests (vecteurs)
 msx1-patterns  TMS9918 (MSX1, TI-99/4A) : motifs de sprites (table des générateurs) validé par émulateur
 msx1-rom       MSX1 : cartouche d'exemple (.rom, sjasmplus) affichant les sprites validé par émulateur
 msx2-sprites   MSX2 : sprites mode 2 (motifs, couleurs par ligne, palette V9938) validé par émulateur
@@ -1047,6 +1051,21 @@ export/ega.manifest.txt (1596 octets)
 (\texttt{00 01 02 03 04 05 14 07 38 39 3A 3B 3C 3D 3E 3F}) ;
 \lstinline{vasmx86_std -Fbin -o exemple.com exemple.s} produit un
 \fichier{exemple.com} de 365~octets (section~\ref{sec:sauv-ega}).
+Pour le Tandy 1000 SL/TL/RL, sortie réelle :
+\begin{lstlisting}
+$ sprite-cli new --machine tandy-1000 --mode sw-640x200 --name tandy tandy.rsprite
+projet créé : tandy.rsprite
+$ sprite-cli export tandy.rsprite --format tandy-asm --out export
+export/tandy_draw.s (1045 octets)
+export/tandy.tdy (256 octets)
+export/tandy.pal (16 octets)
+export/exemple.s (4251 octets)
+export/tandy.manifest.txt (1589 octets)
+\end{lstlisting}
+\fichier{tandy.tdy} fait 8~octets d'écran × 16~lignes × 2 = 256~octets ;
+\fichier{tandy.pal} contient \texttt{00 01 02 \dots{} 0F} (palette
+identité) ; \lstinline{vasmx86_std -Fbin -o exemple.com exemple.s} produit
+un \fichier{exemple.com} de 608~octets (section~\ref{sec:sauv-tandy}).
 Avec \id{amiga-planar}, chaque frame produit en plus une image IFF ILBM
 (projet vide d'un sprite 16×16 en \id{amiga-ocs/sw-lores32}, nommé
 \enquote{Demo aocs}) :

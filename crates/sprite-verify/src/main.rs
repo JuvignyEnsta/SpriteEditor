@@ -94,6 +94,9 @@
 //!   DOSBox (`machine=cga` et `ega` : 160×100, les six jeux du 320×200,
 //!   0Dh, 10h, plus grand programme accepté, exemples livrés) ;
 //!   `GWBASIC.EXE` lu en place dans l'image de sa disquette ;
+//! - `tandy` : `tandy-linear`/`tandy-asm`, DOSBox-X (`machine=tandy` :
+//!   Video II 640×200 en 16 couleurs, palette identité et remappée ; second
+//!   modèle du mode, pas un SL/TL/RL : statut « validé par tests ») ;
 //! - `vga` : `vga-linear`/`vga-asm`, DOSBox (mode 13h) ;
 //! - exports BASIC (programme exporté complété de lignes de vérification) :
 //!   `cpc-basic` (cpcec, disquette `.dsk`), `cpcplus-basic` (cpcec `-m3`,
@@ -168,6 +171,7 @@ mod sam_basic;
 mod spectrum;
 mod stos;
 mod stx;
+mod tandy;
 mod thomson;
 mod thomson_basic;
 mod vga;
@@ -562,6 +566,13 @@ fn main() -> ExitCode {
             details: vec![format!("erreur : {e}")],
         }));
     }
+    if what == "tandy" || what == "all" {
+        results.push(tandy::run().unwrap_or_else(|e| Outcome {
+            name: "tandy",
+            ok: false,
+            details: vec![format!("erreur : {e}")],
+        }));
+    }
     if what == "vga" || what == "all" {
         results.push(vga::run().unwrap_or_else(|e| Outcome {
             name: "vga",
@@ -642,7 +653,7 @@ fn main() -> ExitCode {
     capture::shutdown();
     if results.is_empty() {
         eprintln!(
-            "usage : sprite-verify [spectrum|zx-basic|zx-boriel|c64|c64-composite|c64-basic|c64-basic-composite|cpc|cpc-basic|cpcplus|cpcplus-composite|cpcplus-basic|msx1|msx1-composite|msx-basic|msx-basic-bitmap|msx-basic-composite|msx2|msx2-or|msx2-composite|msx2-sw|msx2plus|turbor|sam|sam-basic|amiga|amiga-composite|aga|aga-composite|amiga-sw|amos|amos-tokens|amospro|amospro-tokens|stos|stos-tokens|apple2|a2-basic|apple2gs|archimedes|dai|dai-basic|enterprise|ep-basic|rp6502|rp6502-basic|rp6502-composite|atari|next|next-composite|oric|oric-basic|ql|ql-basic|thomson|thomson-basic|cga|ega|gwbasic|vga|all]"
+            "usage : sprite-verify [spectrum|zx-basic|zx-boriel|c64|c64-composite|c64-basic|c64-basic-composite|cpc|cpc-basic|cpcplus|cpcplus-composite|cpcplus-basic|msx1|msx1-composite|msx-basic|msx-basic-bitmap|msx-basic-composite|msx2|msx2-or|msx2-composite|msx2-sw|msx2plus|turbor|sam|sam-basic|amiga|amiga-composite|aga|aga-composite|amiga-sw|amos|amos-tokens|amospro|amospro-tokens|stos|stos-tokens|apple2|a2-basic|apple2gs|archimedes|dai|dai-basic|enterprise|ep-basic|rp6502|rp6502-basic|rp6502-composite|atari|next|next-composite|oric|oric-basic|ql|ql-basic|thomson|thomson-basic|cga|ega|gwbasic|tandy|vga|all]"
         );
         return ExitCode::from(2);
     }
