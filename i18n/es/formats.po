@@ -5533,18 +5533,6 @@ msgstr "Se requieren 640 KB (BIOS con 624 KB) y memoria 9000h-9BFFh libre."
 msgid "Palette (premier sprite) : .pal = registres 10h à 1Fh : {}."
 msgstr "Paleta (primer sprite): .pal = registros 10h a 1Fh: {}."
 
-msgid "Tandy 1000 SL/TL/RL : sprite masqué du 640×200 en 16 couleurs (masque, donnée par octet), palette"
-msgstr "Tandy 1000 SL/TL/RL: sprite enmascarado para 640×200 en 16 colores (máscara, dato por byte), paleta"
-
-msgid "Video II 640×200 en 16 couleurs. .tdy : par frame, lignes de haut en bas, pour chaque octet d'écran (2 pixels, pixel de gauche dans le quartet haut) deux octets : masque (quartet Fh = transparent) puis donnée (valeur = registre de palette 10h + valeur) ; octet du pixel (x, y) en A000:320×y+x/2 (mémoire linéaire, registre 5 du Video Array à 1). Affichage : écran = (écran AND masque) OR donnée. Fichier .pal : seize codes RGBI (0 à 15) des registres de palette 10h à 1Fh (index en 3DAh, valeur en 3DEh). Mode non documenté par Tandy : disposition relevée dans 86Box (SL/2) ; contrôlée dans DOSBox-X, pas sur matériel."
-msgstr "Video II 640×200 en 16 colores. .tdy: por frame, líneas de arriba abajo, para cada byte de pantalla (2 píxeles, píxel izquierdo en el nibble alto) dos bytes: máscara (nibble Fh = transparente) y luego dato (valor = registro de paleta 10h + valor); byte del píxel (x, y) en A000:320×y+x/2 (memoria lineal, registro 5 del Video Array a 1). Visualización: pantalla = (pantalla AND máscara) OR dato. Archivo .pal: dieciséis códigos RGBI (0 a 15) de los registros de paleta 10h a 1Fh (índice en 3DAh, valor en 3DEh). Modo no documentado por Tandy: disposición tomada de 86Box (SL/2); comprobada en DOSBox-X, no en hardware real."
-
-msgid "Tandy 1000 SL/TL/RL : routine x86 d'affichage masqué en 640×200×16 (vasm, AT&T) + exemple .COM"
-msgstr "Tandy 1000 SL/TL/RL: rutina x86 de dibujo enmascarado en 640×200×16 (vasm, AT&T) + ejemplo .COM"
-
-msgid "tandy_draw.s (8086 mode réel, vasm vasmx86_std, syntaxe AT&T) : tandy_draw_masked, DS:SI = données tandy-linear d'une frame, ES:DI = A000h:(320×y+x/2), CX = largeur en octets, DX = hauteur ; détruit AX, CX, DX, SI, DI, BP ; positionnement à l'octet (2 pixels). exemple.s : vasmx86_std -Fbin -o exemple.com exemple.s (DOS, sans TANDY11) : contrôle la signature Tandy, le BIOS à 624 Ko et la place du programme (la page Video II en 90000h recouvre 48 Ko de mémoire DOS), puis mode BIOS 0Ah, palette 10h à 1Fh, registre 3 = 14h, 6845 à une ligne par rangée (R4 = FFh, R5 = 6, R6 = C8h, R7 = E0h, R9 = 0), registre 5 = 1, fond, première frame, attente d'une touche, registre 5 = 0 et mode texte ; omis si la frame dépasse 60 000 octets. Séquence relevée dans 86Box (SL/2) ; contrôlée dans DOSBox-X, pas sur matériel."
-msgstr "tandy_draw.s (8086 modo real, vasm vasmx86_std, sintaxis AT&T): tandy_draw_masked, DS:SI = datos tandy-linear de un frame, ES:DI = A000h:(320×y+x/2), CX = ancho en bytes, DX = alto; destruye AX, CX, DX, SI, DI, BP; posicionamiento al byte (2 píxeles). exemple.s: vasmx86_std -Fbin -o exemple.com exemple.s (DOS, sin TANDY11): comprueba la firma Tandy, la BIOS con 624 KB y la posición del programa (la página Video II en 90000h se superpone a 48 KB de memoria DOS), luego modo BIOS 0Ah, paleta 10h a 1Fh, registro 3 = 14h, 6845 con una línea de barrido por fila (R4 = FFh, R5 = 6, R6 = C8h, R7 = E0h, R9 = 0), registro 5 = 1, fondo, primer frame, espera de una tecla, registro 5 = 0 y modo texto; se omite si el frame supera 60 000 bytes. Secuencia tomada de 86Box (SL/2); comprobada en DOSBox-X, no en hardware real."
-
 msgid "quartet de masque {m:X}h"
 msgstr "nibble de máscara {m:X}h"
 
@@ -5607,3 +5595,24 @@ msgstr "registro 5 = 0: fin de la ventana lineal"
 
 msgid "message, retour à DOS sans changer de mode"
 msgstr "mensaje, vuelta a DOS sin cambiar de modo"
+
+msgid "Tandy 1000 requis."
+msgstr "Tandy 1000 requerido."
+
+msgid "Mode 09h : 16 Ko libres requis sous le sommet de la memoire."
+msgstr "Modo 09h: se requieren 16 KB libres por debajo del tope de la memoria."
+
+msgid "mode Tandy inconnu : {}"
+msgstr "modo Tandy desconocido: {}"
+
+msgid "Tandy 1000 : sprite masqué en 16 couleurs (160×200, 320×200, 640×200 ; masque, donnée par octet), palette"
+msgstr "Tandy 1000: sprite enmascarado en 16 colores (160×200, 320×200, 640×200; máscara, dato por byte), paleta"
+
+msgid "Modes en 16 couleurs du Tandy 1000 : 160×200 (08h) et 320×200 (09h) de toute la famille, Video II 640×200 des SL/TL/RL. .tdy : par frame, lignes de haut en bas, pour chaque octet d'écran (2 pixels, pixel de gauche dans le quartet haut) deux octets : masque (quartet Fh = transparent) puis donnée (valeur = registre de palette 10h + valeur). Octet du pixel (x, y) : 160×200 en B800:2000h×(y mod 2)+80×(y div 2)+x/2 ; 320×200 en B800:2000h×(y mod 4)+160×(y div 4)+x/2 ; 640×200 en A000:320×y+x/2 (mémoire linéaire, registre 5 du Video Array à 1). Affichage : écran = (écran AND masque) OR donnée. Fichier .pal : seize codes RGBI (0 à 15) des registres de palette 10h à 1Fh (index en 3DAh, valeur en 3DEh). 160×200 et 320×200 vérifiés dans DOSBox (machine tandy) ; 640×200, mode non documenté par Tandy : disposition relevée dans 86Box (SL/2), contrôlée dans DOSBox-X, pas sur matériel."
+msgstr "Modos de 16 colores del Tandy 1000: 160×200 (08h) y 320×200 (09h) de toda la familia, Video II 640×200 de los SL/TL/RL. .tdy: por frame, líneas de arriba abajo, para cada byte de pantalla (2 píxeles, píxel izquierdo en el nibble alto) dos bytes: máscara (nibble Fh = transparente) y luego dato (valor = registro de paleta 10h + valor). Byte del píxel (x, y): 160×200 en B800:2000h×(y mod 2)+80×(y div 2)+x/2; 320×200 en B800:2000h×(y mod 4)+160×(y div 4)+x/2; 640×200 en A000:320×y+x/2 (memoria lineal, registro 5 del Video Array a 1). Visualización: pantalla = (pantalla AND máscara) OR dato. Archivo .pal: dieciséis códigos RGBI (0 a 15) de los registros de paleta 10h a 1Fh (índice en 3DAh, valor en 3DEh). 160×200 y 320×200 comprobados en DOSBox (máquina tandy); 640×200, modo no documentado por Tandy: disposición tomada de 86Box (SL/2), comprobada en DOSBox-X, no en hardware real."
+
+msgid "Tandy 1000 : routine x86 d'affichage masqué en 16 couleurs (vasm, AT&T) + exemple .COM"
+msgstr "Tandy 1000: rutina x86 de dibujo enmascarado en 16 colores (vasm, AT&T) + ejemplo .COM"
+
+msgid "tandy_draw.s (8086 mode réel, vasm vasmx86_std, syntaxe AT&T) : tandy_draw_masked, DS:SI = données tandy-linear d'une frame, ES:DI = octet d'écran (160×200 et 320×200 : B800h:2000h×(y mod 2 ou 4)+80 ou 160×(y div 2 ou 4)+x/2, la routine passant d'une banque à l'autre ; 640×200 : A000h:320×y+x/2), CX = largeur en octets, DX = hauteur ; détruit AX, CX, DX, SI, DI, BP ; positionnement à l'octet (2 pixels). exemple.s : vasmx86_std -Fbin -o exemple.com exemple.s (DOS) : contrôle la signature Tandy. 160×200 et 320×200 : mode BIOS 08h ou 09h (en 09h, contrôle que les 16 Ko sous le sommet annoncé par le BIOS appartiennent au programme), palette 10h à 1Fh, fond, première frame, attente d'une touche et mode texte ; vérifiés dans DOSBox (machine tandy). 640×200 (sans TANDY11) : contrôle le BIOS à 624 Ko et la place du programme (la page Video II en 90000h recouvre 48 Ko de mémoire DOS), puis mode BIOS 0Ah, palette, registre 3 = 14h, 6845 à une ligne par rangée (R4 = FFh, R5 = 6, R6 = C8h, R7 = E0h, R9 = 0), registre 5 = 1, fond, première frame, touche, registre 5 = 0 et mode texte ; séquence relevée dans 86Box (SL/2), contrôlée dans DOSBox-X, pas sur matériel. exemple.s est omis si la frame dépasse 60 000 octets."
+msgstr "tandy_draw.s (8086 modo real, vasm vasmx86_std, sintaxis AT&T): tandy_draw_masked, DS:SI = datos tandy-linear de un frame, ES:DI = byte de pantalla (160×200 y 320×200: B800h:2000h×(y mod 2 o 4)+80 o 160×(y div 2 o 4)+x/2, la rutina pasa de un banco al siguiente; 640×200: A000h:320×y+x/2), CX = ancho en bytes, DX = alto; destruye AX, CX, DX, SI, DI, BP; posicionamiento al byte (2 píxeles). exemple.s: vasmx86_std -Fbin -o exemple.com exemple.s (DOS): comprueba la firma Tandy. 160×200 y 320×200: modo BIOS 08h o 09h (en 09h se comprueba que los 16 KB por debajo del tope anunciado por la BIOS pertenecen al programa), paleta 10h a 1Fh, fondo, primer frame, espera de una tecla y modo texto; comprobados en DOSBox (máquina tandy). 640×200 (sin TANDY11): comprueba la BIOS con 624 KB y la posición del programa (la página Video II en 90000h se superpone a 48 KB de memoria DOS), luego modo BIOS 0Ah, paleta, registro 3 = 14h, 6845 con una línea de barrido por fila (R4 = FFh, R5 = 6, R6 = C8h, R7 = E0h, R9 = 0), registro 5 = 1, fondo, primer frame, tecla, registro 5 = 0 y modo texto; secuencia tomada de 86Box (SL/2), comprobada en DOSBox-X, no en hardware real. exemple.s se omite si el frame supera 60 000 bytes."

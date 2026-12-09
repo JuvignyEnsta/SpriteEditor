@@ -3304,34 +3304,46 @@ lecture du TR. \textbf{Limites} : DOSBox émule une carte de 256~Ko, le cas
 matériel. La variable \code{EGA\_PROBE=<source.s>} lance un source
 quelconque à la place des cas.
 
-\subsection{Tandy 1000 SL/TL/RL : second modèle dans DOSBox-X (8~décembre 2026)}
+\subsection{Tandy 1000 : trois modes dans DOSBox et DOSBox-X (8~et 9~décembre 2026)}
 \label{sec:verif-tandy}
 
-\paragraph{Émulateurs examinés.} Aucun émulateur disponible ne reproduit
-un SL, un TL ou un RL dans ce mode :
+\paragraph{Émulateurs examinés.} Deux émulateurs sont utilisés, les ROM
+Tandy sont disponibles mais inutiles ici :
 \begin{itemize}
+  \item \textbf{DOSBox}~0.74-3 \cite{dosbox} (machine \code{tandy}, Tandy
+    1000 d'origine) émule les deux modes BIOS graphiques 16~couleurs
+    (08h et 09h) : mémoire à \hex{B800:0000}, 2~banques de 8~Ko
+    entrelacées en 08h (80~octets par ligne), 4~banques en 09h
+    (160~octets par ligne), quartet haut = pixel de gauche, 16~registres
+    de palette remappables parmi les 16~couleurs RGBI.
+  \item \textbf{DOSBox-X}~2024.03.01 \cite{dosbox-x} (paquet Ubuntu,
+    machine \code{tandy} de la génération EX/HX, propre BIOS) : émule
+    aussi le 09h, mais affiche un écran noir sur le 08h de sa machine
+    \code{tandy} (comportement propre aux EX/HX sans Video Gate Array
+    complet, documenté dans la sortie de la cible) ; émule enfin le
+    640×200×16 par une adaptation (\enquote{hack}, dit son code) :
+    registre~5 du \emph{Video Array} → mémoire linéaire en \hex{A000h},
+    4~bits par pixel sur 640~points lorsque \hex{3D8h} a les bits 0
+    et~4 et le registre~3 le bit~4.
   \item \textbf{MAME} (0.264 installé, et la version de développement
-    consultée) n'émule pas l'organisation 640×200 en 16~couleurs : elle
-    figure dans la liste des choses à faire de \fichier{pc\_t1t.cpp} ; de
-    plus, les ROM du \code{t1000tl} (\fichier{8079037.u55},
-    \fichier{8079038.u57}, \fichier{8079027.u24}) sont absentes de
-    \fichier{\textasciitilde/Emulations/PC} ;
-  \item \textbf{86Box}, dont viennent les règles \cite{box86-tandy},
-    n'est pas installé et les ROM d'un SL/2 manquent ;
-  \item \textbf{DOSBox-X}~2024.03.01 \cite{dosbox-x} (paquet Ubuntu)
-    propose une machine \code{tandy} de la génération EX/HX, avec son
-    propre BIOS, dont l'affichage 640×200×16 est une adaptation
-    (\enquote{hack}, dit son code) : registre~5 du \emph{Video Array} →
-    mémoire linéaire en \hex{A000h}, 4~bits par pixel sur 640~points
-    lorsque \hex{3D8h} a les bits 0 et~4 et le registre~3 le bit~4.
+    consultée) n'émule \emph{pas} le mode 640×200×16 (il figure dans la
+    liste des choses à faire de \fichier{src/mame/pc/tandy1t.cpp}), alors
+    que les ROM du \code{t1000tl}, du \code{t1000sl2} et du \code{t1000rl}
+    sont disponibles
+    (\fichier{\textasciitilde/Emulations/PC/ibm5150.zip}, jeu fusionné
+    vérifié par \code{mame -rompath \textasciitilde/Emulations/PC
+    -verifyroms t1000tl t1000sl2 t1000rl}).
+  \item \textbf{86Box}, dont viennent les règles 640×200
+    \cite{box86-tandy}, n'est pas installé et les ROM d'un SL/2 ne
+    figurent pas dans un jeu MAME exploitable.
 \end{itemize}
 
-\fichier{tandy.rs} (cible \code{tandy}) utilise donc DOSBox-X comme
-\textbf{second modèle}, indépendant de 86Box : il confirme que le
-programme d'exemple s'exécute, que la séquence de mise en route est
-acceptée et que l'ordre des quartets, le pas de 320~octets et les
-registres \hex{10h} + valeur donnent l'image attendue. Il ne vaut pas
-validation sur SL/TL/RL, d'où le statut \code{TestedByVectors} conservé
+\fichier{tandy.rs} (cible \code{tandy}) couvre donc trois modes dans huit
+cas : 160×200 (08h) dans DOSBox seul ; 320×200 (09h) dans DOSBox et
+DOSBox-X ; 640×200 (Video~II) dans DOSBox-X seul comme \textbf{second
+modèle}, indépendant de 86Box. Les modes BIOS 08h et 09h sont
+\code{EmulatorVerified} (ADR-072) ; le 640×200 reste
+\code{TestedByVectors} parce qu'aucun émulateur ne joue un SL/TL/RL
 (ADR-071).
 
 \paragraph{Lancement.} \code{run\_dosbox\_x} assemble le \code{.COM}
@@ -3368,17 +3380,22 @@ traduite par le registre de palette puis par la palette RGBI de
 pixel du modèle est comparé à son bloc agrandi, tolérance $\pm 4$ par
 composante.
 
-\paragraph{Résultat (8~décembre 2026).} \enquote{DOSBox-X version
-2024.03.01 SDL2} : 0~pixel différent dans les deux cas (fenêtre agrandie
-1×2, soit 640×400) ; refus sur \code{cga} : 11\,514~points de texte gris,
-0~point d'une autre couleur. Un essai par \code{TANDY\_PROBE} sans
-l'écriture du registre~3 a donné une image décodée à 2~bits par pixel :
-DOSBox-X exige ce bit, 86Box l'ignore quand le registre~5 vaut~1, et son
-effet sur le matériel est inconnu (ADR-071). \textbf{Limites} : rien
-n'est vérifié sur un SL, un TL ou un RL, ni réel ni émulé ; le contrôle de
-mémoire (BIOS à 624~Ko) est satisfait par DOSBox-X mais n'a pas été
-confronté à un BIOS de SL ; aucun processus DOSBox-X ou Xephyr ne reste
-après la cible (vérifié par \code{ps}). La variable
+\paragraph{Résultat (9~décembre 2026).} \enquote{DOSBox version 0.74-3}
+et \enquote{DOSBox-X version 2024.03.01 SDL2} : \textbf{0~pixel différent}
+dans les huit cas (3~modes × 2~émulateurs × 2~palettes, sauf les deux
+cas 08h sous DOSBox-X qui ne sont pas lancés) et refus sur
+\code{machine=cga} à 11\,514~points de texte gris et 0~point d'une autre
+couleur. Fenêtres agrandies 2×1 (160×200), 1×1 (320×200) et 1×2
+(640×200). Un essai par \code{TANDY\_PROBE} du 640×200 sans l'écriture
+du registre~3 a donné une image décodée à 2~bits par pixel : DOSBox-X
+exige ce bit, 86Box l'ignore quand le registre~5 vaut~1, et son effet
+sur le matériel est inconnu (ADR-071). \textbf{Limites} : rien n'est
+vérifié sur matériel ; le 640×200 n'est joué que sur DOSBox-X (second
+modèle), pas sur un SL/TL/RL ; le 160×200 n'est joué que sur DOSBox
+(DOSBox-X affiche un écran noir sur sa machine \code{tandy} EX/HX). Le
+contrôle de mémoire (BIOS à 624~Ko) est satisfait par DOSBox-X mais n'a
+pas été confronté à un BIOS de SL ; aucun processus DOSBox, DOSBox-X ou
+Xephyr ne reste après la cible (vérifié par \code{ps}). La variable
 \code{TANDY\_PROBE=<source.s>} lance un source quelconque à la place des
 cas (capture dans \fichier{sonde.png}).
 

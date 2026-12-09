@@ -2871,8 +2871,62 @@ tdm_byte:
         ret
 "#;
 
-/// Paramètres du programme d'exemple Tandy 1000 SL/TL/RL.
+/// Routine `tandy_draw_masked` du mode décrit par `layout` : celle du
+/// 640×200 ([`TANDY_DRAW_MASKED`], mémoire linéaire) ou celle des modes
+/// entrelacés 160×200 et 320×200 (même format `.tdy`, même contrat ; la
+/// ligne suivante est dans la banque suivante, `DI += 2000h`, et après la
+/// dernière banque on revient à la banque 0 une rangée plus bas).
+pub fn tandy_routine(layout: &crate::native::tandy::Layout) -> String {
+    if layout.banks == 1 {
+        return TANDY_DRAW_MASKED.to_string();
+    }
+    let end = 0x2000 * layout.banks;
+    format!(
+        r#"# ---------------------------------------------------------------------------
+# tandy_draw_masked : sprite masqué Tandy 1000 {w}×200×16, mode BIOS {m:02X}h (format tandy-linear .tdy).
+#   CPU 8086 (mode réel), vasm vasmx86_std (syntaxe AT&T), DOS.
+#   Entrée : DS:SI = données d'une frame (masque, donnée par octet d'écran),
+#            ES:DI = octet écran (ES = B800h,
+#            DI = 2000h × (y mod {b}) + {l} × (y div {b}) + x / 2),
+#            CX = largeur en octets (2 pixels), DX = hauteur.
+#   Détruit : AX, CX, DX, SI, DI, BP. Direction : CLD supposé.
+#   Effet : écran = (écran AND masque) OR donnée, octet par octet.
+# ---------------------------------------------------------------------------
+tandy_draw_masked:
+        movw %cx,%bp            # largeur
+tdm_row:
+        movw %bp,%cx
+        pushw %di
+tdm_byte:
+        lodsw                   # AL = masque, AH = donnée
+        andb %al,%es:(%di)
+        orb %ah,%es:(%di)
+        incw %di
+        loop tdm_byte
+        popw %di
+        addw $0x2000,%di        # ligne suivante : banque suivante
+        cmpw ${end:#06x},%di
+        jb tdm_next
+        subw ${back:#06x},%di   # après la dernière banque : banque 0, rangée suivante
+tdm_next:
+        decw %dx
+        jnz tdm_row
+        ret
+"#,
+        w = layout.width,
+        m = layout.bios_mode,
+        b = layout.banks,
+        l = layout.row_bytes,
+        back = end - layout.row_bytes,
+    )
+}
+
+/// Paramètres du programme d'exemple Tandy 1000.
 pub struct TandyExample<'a> {
+    /// Disposition du mode ([`crate::native::tandy::LAYOUT_160`],
+    /// [`LAYOUT_320`](crate::native::tandy::LAYOUT_320) ou
+    /// [`LAYOUT_640`](crate::native::tandy::LAYOUT_640)).
+    pub layout: &'a crate::native::tandy::Layout,
     /// Fichier de données (une frame `tandy-linear`).
     pub data: &'a str,
     /// Fichier `.pal` : codes RGBI des registres de palette `10h` à `1Fh`.
@@ -2916,6 +2970,9 @@ pub struct TandyExample<'a> {
 /// [`MODE_CONTROL_2`]: sprite_hardware::profiles::tandy::MODE_CONTROL_2
 /// [`CRTC_640X200`]: sprite_hardware::profiles::tandy::CRTC_640X200
 pub fn tandy_example_com(e: &TandyExample<'_>) -> String {
+    if e.layout.banks > 1 {
+        return tandy_banked_example_com(e);
+    }
     use sprite_hardware::profiles::tandy::{
         BIOS_MEMORY_KB, CRTC_640X200, EXTENDED_RAM, MODE_CONTROL_2,
     };
@@ -3032,6 +3089,103 @@ sprite: .incbin "{data}"
         fill = e.fill,
         mc2 = MODE_CONTROL_2,
         routine = TANDY_DRAW_MASKED,
+        palette = e.palette,
+        data = e.data,
+    )
+}
+
+/// Programme d'exemple des modes 08h et 09h (160×200 et 320×200, toute
+/// la famille) : contrôle de la signature Tandy et, en 09h, de la mémoire
+/// (les 16 Ko sous le sommet annoncé par le BIOS doivent appartenir au
+/// programme et ne contenir ni son code ni sa pile), mode BIOS, palette
+/// `10h`–`1Fh` par le Video Array, fond, frame, attente d'une touche et
+/// mode texte.
+fn tandy_banked_example_com(e: &TandyExample<'_>) -> String {
+    let l = e.layout;
+    let mut calls = String::new();
+    for &(x, y) in e.positions {
+        calls.push_str(&format!(
+            "        movw $sprite,%si\n        movw ${},%di\n        movw ${},%cx\n        movw ${},%dx\n        call tandy_draw_masked\n",
+            l.offset(u32::from(x), u32::from(y)),
+            u32::from(e.width).div_ceil(2),
+            e.height
+        ));
+    }
+    let end = if e.wait_key {
+        "        movb $0,%ah             # attente d'une touche (BIOS)\n        int $0x16\n        movw $0x0003,%ax        # retour au mode texte\n        int $0x10\n        int $0x20\n"
+    } else {
+        "fin:    jmp fin\n"
+    };
+    // Le 320×200 occupe 32 Ko : 16 Ko de plus que la réserve du BIOS.
+    let memory = if l.banks == 4 {
+        "        movw $0x0040,%ax        # mémoire annoncée par le BIOS (Ko)\n        movw %ax,%es\n        movw %es:0x13,%ax\n        movb $6,%cl             # Ko -> paragraphes : sommet annoncé\n        shlw %cl,%ax\n        cmpw %ax,0x02           # bloc du programme (PSP:0002) jusqu'au sommet\n        jb sans_memoire\n        subw $0x1400,%ax        # 16 Ko vidéo de plus sous le sommet, puis 64 Ko\n        movw %cs,%bx            # programme et pile en dessous\n        cmpw %ax,%bx\n        ja sans_memoire\n"
+    } else {
+        ""
+    };
+    let not_tandy = sprite_i18n::tr!("Tandy 1000 requis.");
+    let no_memory =
+        sprite_i18n::tr!("Mode 09h : 16 Ko libres requis sous le sommet de la memoire.");
+    let refusal_memory = if l.banks == 4 {
+        format!(
+            "sans_memoire:\n        movw $msg_memoire,%dx\n        jmp refus\nmsg_memoire:\n        .ascii \"{no_memory}\\r\\n$\"\n"
+        )
+    } else {
+        String::new()
+    };
+    format!(
+        r#"# Programme DOS d'exemple généré par l'éditeur de sprites rétro.
+# Assemblage : vasmx86_std -Fbin -o exemple.com <ce fichier>.s
+# Tandy 1000 (toute la famille), {w}×200 en 16 couleurs, mode BIOS {m:02X}h.
+        .code16
+        .org 0x100
+start:  cld
+        movw $0xffff,%ax        # identification PC : octet FFFF:000E = FFh
+        movw %ax,%es
+        cmpb $0xff,%es:0x0e
+        jne non_tandy
+        movw $0xfc00,%ax        # signature des Tandy 1000 : FC00:0000 = 21h
+        movw %ax,%es
+        cmpb $0x21,%es:0
+        jne non_tandy
+{memory}        movw ${m:#06x},%ax        # mode BIOS {m:02X}h ({w}×200, 16 couleurs)
+        int $0x10
+        movw $0x3da,%dx         # Video Array : index en 3DAh, valeur en 3DEh
+        movw $palette,%si
+        movb $0x10,%ah          # registres de palette 10h à 1Fh
+pal_l:  movb %ah,%al
+        outb %al,%dx
+        movb $0xde,%dl
+        lodsb
+        outb %al,%dx
+        movb $0xda,%dl
+        incb %ah
+        cmpb $0x20,%ah
+        jne pal_l
+        movw $0xb800,%ax        # fenêtre de 32 Ko en B800h (page du BIOS)
+        movw %ax,%es
+        xorw %di,%di            # fond : {kb} Ko (banques entières)
+        movw ${words},%cx
+        movw ${fill:#06x},%ax
+        rep
+        stosw
+{calls}{end}
+non_tandy:
+        movw $msg_tandy,%dx
+refus:  movb $9,%ah             # message, retour à DOS sans changer de mode
+        int $0x21
+        int $0x20
+msg_tandy:
+        .ascii "{not_tandy}\r\n$"
+{refusal_memory}{routine}palette:
+        .incbin "{palette}"
+sprite: .incbin "{data}"
+"#,
+        w = l.width,
+        m = l.bios_mode,
+        kb = l.screen_bytes() / 1024,
+        words = l.screen_bytes() / 2,
+        fill = e.fill,
+        routine = tandy_routine(l),
         palette = e.palette,
         data = e.data,
     )

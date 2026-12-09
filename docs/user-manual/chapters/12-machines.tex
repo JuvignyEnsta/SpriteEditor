@@ -216,52 +216,63 @@ chaque registre contient l'une de \textbf{64 couleurs}
   \label{fig:ega-palette}
 \end{figure}
 
-\subsection{Tandy 1000 SL/TL/RL (\id{tandy-1000}) --- mode Video~II 640×200}
+\subsection{Tandy 1000 (\id{tandy-1000}) --- modes 160×200, 320×200 et Video~II 640×200}
 \label{sec:tandy}
 
-Un mode de sprites \textbf{logiciels} masqués dans le mode
-\enquote{Video~II} (parfois appelé ETGA) des Tandy 1000 SL, SL/2, TL,
-TL/2, TL/3, RL et RLX : \textbf{640×200 en 16 couleurs}, ajouté à la
-demande de l'utilisateur (8~décembre 2026)
+Trois modes de sprites \textbf{logiciels} masqués sur la famille
+Tandy 1000. Les modes \textbf{160×200} et \textbf{320×200 en 16~couleurs}
+(modes BIOS 08h et 09h) existent sur toute la famille (originel, EX, HX,
+SX, SL, TL, RL). Le mode \textbf{Video~II 640×200 en 16~couleurs} (parfois
+appelé ETGA) n'existe que sur les SL, SL/2, TL, TL/2, TL/3, RL et RLX ;
+Tandy ne l'a pas documenté. Ajoutés à la demande de l'utilisateur
+(8~décembre 2026, puis complément le 9~décembre)
 \cite{tandy-sl-tr,box86-tandy,oemdisplay-tandy,cdg-tandy11}.
 
-\begin{attention}[Un mode que Tandy n'a pas documenté]
-Le manuel technique du SL décrit le circuit vidéo et ses 16~registres de
-palette, mais pas ce mode, et le BIOS ne connaît que les modes 00h à~0Ah :
-à l'époque, seuls les programmes qui programmaient eux-mêmes les registres
-(ou le pilote résident \texttt{TANDY11}) l'utilisaient. Les règles de
-l'éditeur viennent de l'émulateur 86Box et des essais d'un pilote Windows
-faits dans 86Box avec les ROM d'un SL/2, \textbf{pas d'une mesure sur la
-machine}. Le contrôle de l'éditeur s'est fait dans DOSBox-X, qui émule ce
-mode sur une autre génération de Tandy 1000 : les exports sont donc
-seulement \textbf{validés par tests}.
+\begin{attention}[Trois modes et deux niveaux de confiance]
+Les modes 08h (160×200) et 09h (320×200) sont des \textbf{modes du BIOS},
+documentés par Tandy et hérités du PCjr. L'éditeur les a vérifiés dans
+DOSBox (Tandy 1000 d'origine) ; le 09h est aussi vérifié dans DOSBox-X.
+Le mode Video~II (640×200), lui, n'a pas de numéro de mode BIOS : les
+règles viennent de 86Box et du pilote \texttt{TNDYV2.DRV}, et le contrôle
+dans DOSBox-X porte sur une autre génération. Les exports 160×200 et
+320×200 sont donc \textbf{validés par émulateur}, et le 640×200 reste
+\textbf{validé par tests}.
 \end{attention}
 
 \begin{itemize}
+  \item \id{sw-160x200} : \textbf{160×200}, 4~bits par pixel, mode BIOS
+    08h. Deux banques de 8~Ko entrelacées en \texttt{B800:0000}
+    (lignes paires puis impaires), 80~octets par ligne, pixel de gauche
+    dans le quartet haut. Pixels 5:3 (deux fois plus larges que hauts),
+    affichés 2:1 ; grille 8×8 ; taille libre jusqu'à l'écran ; masque
+    logiciel.
+  \item \id{sw-320x200} : \textbf{320×200}, 4~bits par pixel, mode BIOS
+    09h. Quatre banques de 8~Ko entrelacées en \texttt{B800:0000}
+    (ligne modulo 4), 160~octets par ligne, mêmes conventions. Pixels
+    5:6, affichés 1:1 ; 32~Ko de mémoire vidéo dont 16~Ko au-dessus du
+    sommet DOS.
   \item \id{sw-640x200} : \textbf{640×200}, 4~bits par pixel, mémoire
-    linéaire de 320~octets par ligne vue en \texttt{A000:0000}, pixel de
-    gauche dans le quartet haut (figure~\ref{fig:tandy-layout}).
-  \item Couleurs : la valeur d'un pixel choisit l'un des \textbf{16
-    registres de palette}, et chaque registre contient l'une des
-    \textbf{16 couleurs RGBI} (les mêmes que la CGA, marron compris). Les
-    16 entrées sont donc libres parmi 16 ; la palette par défaut est
+    linéaire de 320~octets par ligne vue en \texttt{A000:0000}
+    (figure~\ref{fig:tandy-layout}). Mode Video~II non documenté, réservé
+    aux SL/TL/RL. Pixels 5:12, affichés 1:2.
+  \item Couleurs (les trois modes) : la valeur d'un pixel choisit l'un des
+    \textbf{16~registres de palette}, et chaque registre contient l'une
+    des \textbf{16~couleurs RGBI} (les mêmes que la CGA, marron compris).
+    Les 16~entrées sont donc libres parmi 16 ; la palette par défaut est
     l'identité. Aucune couleur supplémentaire n'est possible.
-  \item Pixels deux fois plus hauts que larges à l'écran (5:12 en réalité),
-    affichés \textbf{1:2} ; grille 8×8 ; taille libre jusqu'à l'écran
-    (16×16 par défaut) ; masque logiciel optionnel.
   \item Position : 2~pixels près (un octet) ; pas de sprites matériels.
-  \item Mémoire : la page vidéo occupe les 64~Ko du haut d'une machine de
+  \item Mémoire : le 640×200 occupe les 64~Ko du haut d'une machine de
     \textbf{640~Ko}, dont 48~Ko de mémoire DOS ordinaire. Le programme
     d'exemple vérifie la machine et la mémoire avant de toucher à l'écran
     (section~\ref{sec:sauv-tandy}).
-  \item Exports : \id{png-atlas}, \id{tandy-linear} (masque et données,
-    palette des 16~registres) et \id{tandy-asm} (routine x86 16~bits pour
+  \item Exports (les trois modes) : \id{png-atlas}, \id{tandy-linear}
+    (masque et données, entrelacement selon le mode, palette des
+    16~registres) et \id{tandy-asm} (routine x86 16~bits pour
     \texttt{vasmx86\_std}, programme \fichier{.COM} sans pilote résident),
-    \textbf{validés par tests}, générateurs de code
-    (section~\ref{sec:sauv-tandy}).
-  \item Non fait : modes 160×200 et 320×200 en 16 couleurs (modes 08h et
-    09h du BIOS) et 640×200 en 4 couleurs, pages multiples, défilement ;
-    rien n'est vérifié sur un vrai SL, TL ou RL.
+    générateurs de code (section~\ref{sec:sauv-tandy}).
+  \item Non fait : 640×200 en 4~couleurs, pages multiples, défilement ;
+    les modes texte Tandy et les modes 00h à 06h hérités de CGA ne sont
+    pas proposés ; rien n'est vérifié sur matériel.
 \end{itemize}
 
 \begin{figure}[htbp]

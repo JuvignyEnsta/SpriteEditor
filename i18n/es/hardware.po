@@ -2224,17 +2224,32 @@ msgstr "Software, modo 10h (640×350, 16 colores de 64)"
 msgid "Quatre plans de bits en A000:0000, 80 octets par ligne et par plan ; 16 registres de palette libres parmi 64 couleurs (rgbRGB), moniteur Enhanced Color Display. 128 Ko de mémoire vidéo requis (4 couleurs avec 64 Ko, non proposé). Pixels de 1:1,37 affichés 3:4. Masque logiciel, position à l'octet (8 pixels)."
 msgstr "Cuatro planos de bits en A000:0000, 80 bytes por línea y por plano; 16 registros de paleta libres entre 64 colores (rgbRGB), monitor Enhanced Color Display. Se requieren 128 KB de memoria de vídeo (4 colores con 64 KB, no disponible). Píxeles de 1:1,37 mostrados en 3:4. Máscara por software, posición al byte (8 píxeles)."
 
-msgid "Tandy 1000 SL, SL/2, TL, TL/2, TL/3, RL, RLX (640 Ko de mémoire vive)"
-msgstr "Tandy 1000 SL, SL/2, TL, TL/2, TL/3, RL, RLX (640 KB de memoria RAM)"
-
 msgid "moniteur RGBI (Tandy CM-5, CM-11 ou compatible CGA)"
 msgstr "monitor RGBI (Tandy CM-5, CM-11 o compatible CGA)"
 
-msgid "Sprites logiciels ; mode Video II 640×200 en 16 couleurs, non documenté par Tandy (règles relevées dans 86Box)."
-msgstr "Sprites por software; modo Video II 640×200 en 16 colores, no documentado por Tandy (reglas tomadas de 86Box)."
-
-msgid "Logiciel, Video II 640×200, 16 couleurs RGBI"
-msgstr "Software, Video II 640×200, 16 colores RGBI"
-
 msgid "Mode non documenté par Tandy, programmé sans le BIOS (mode 0Ah, 6845 à une ligne par rangée, registre 5 du Video Array). Mémoire linéaire en A000:0000, 320 octets par ligne, pixel de gauche dans le quartet haut ; 16 registres de palette remappables parmi les 16 couleurs RGBI. 640 Ko de mémoire et BIOS à 624 Ko requis. Règles relevées dans 86Box, non vérifiées sur matériel. Masque logiciel, position à l'octet (2 pixels)."
 msgstr "Modo no documentado por Tandy, programado sin la BIOS (modo 0Ah, 6845 con una línea de barrido por fila, registro 5 del Video Array). Memoria lineal en A000:0000, 320 bytes por línea, píxel izquierdo en el nibble alto; 16 registros de paleta reasignables entre los 16 colores RGBI. Se requieren 640 KB de memoria y una BIOS que indique 624 KB. Reglas tomadas de 86Box, no verificadas en hardware real. Máscara por software, posicionamiento al byte (2 píxeles)."
+
+msgid "160×200 et 320×200 en 16 couleurs : toute la famille Tandy 1000 (1000, A, SX, EX, HX, TX, SL, TL, RL)"
+msgstr "160×200 y 320×200 en 16 colores: toda la familia Tandy 1000 (1000, A, SX, EX, HX, TX, SL, TL, RL)"
+
+msgid "640×200 en 16 couleurs : Tandy 1000 SL, SL/2, TL, TL/2, TL/3, RL, RLX seulement (640 Ko de mémoire vive)"
+msgstr "640×200 en 16 colores: solo Tandy 1000 SL, SL/2, TL, TL/2, TL/3, RL, RLX (640 KB de memoria RAM)"
+
+msgid "Sprites logiciels ; modes BIOS 08h (160×200) et 09h (320×200) en 16 couleurs de toute la famille, et mode Video II 640×200 en 16 couleurs des seuls SL, TL et RL, non documenté par Tandy (règles relevées dans 86Box)."
+msgstr "Sprites por software; modos BIOS 08h (160×200) y 09h (320×200) en 16 colores de toda la familia, y modo Video II 640×200 en 16 colores solo de los SL, TL y RL, no documentado por Tandy (reglas tomadas de 86Box)."
+
+msgid "Logiciel, 160×200, 16 couleurs RGBI (mode 08h, toute la famille Tandy 1000)"
+msgstr "Software, 160×200, 16 colores RGBI (modo 08h, toda la familia Tandy 1000)"
+
+msgid "Mode BIOS 08h, commun à tous les Tandy 1000 (et au PCjr). Mémoire en B800:0000, deux banques de 8 Ko entrelacées (ligne paire, ligne impaire), 80 octets par ligne, pixel de gauche dans le quartet haut ; 16 registres de palette remappables parmi les 16 couleurs RGBI. Pixels de 5:3. Masque logiciel, position à l'octet (2 pixels)."
+msgstr "Modo BIOS 08h, común a todos los Tandy 1000 (y al PCjr). Memoria en B800:0000, dos bancos de 8 KB entrelazados (línea par, línea impar), 80 bytes por línea, píxel izquierdo en el nibble alto; 16 registros de paleta reasignables entre los 16 colores RGBI. Píxeles de 5:3. Máscara por software, posicionamiento al byte (2 píxeles)."
+
+msgid "Logiciel, 320×200, 16 couleurs RGBI (mode 09h, toute la famille Tandy 1000)"
+msgstr "Software, 320×200, 16 colores RGBI (modo 09h, toda la familia Tandy 1000)"
+
+msgid "Mode BIOS 09h, commun à tous les Tandy 1000 (et au PCjr). Mémoire en B800:0000, quatre banques de 8 Ko entrelacées (ligne modulo 4), 160 octets par ligne, pixel de gauche dans le quartet haut ; 16 registres de palette remappables parmi les 16 couleurs RGBI. 32 Ko de mémoire vidéo, dont 16 Ko pris sur la mémoire DOS sous le sommet annoncé par le BIOS. Masque logiciel, position à l'octet (2 pixels)."
+msgstr "Modo BIOS 09h, común a todos los Tandy 1000 (y al PCjr). Memoria en B800:0000, cuatro bancos de 8 KB entrelazados (línea módulo 4), 160 bytes por línea, píxel izquierdo en el nibble alto; 16 registros de paleta reasignables entre los 16 colores RGBI. 32 KB de memoria de vídeo, de los cuales 16 KB se toman de la memoria DOS por debajo del tope anunciado por la BIOS. Máscara por software, posicionamiento al byte (2 píxeles)."
+
+msgid "Logiciel, Video II 640×200, 16 couleurs RGBI (SL, TL et RL seulement)"
+msgstr "Software, Video II 640×200, 16 colores RGBI (solo SL, TL y RL)"

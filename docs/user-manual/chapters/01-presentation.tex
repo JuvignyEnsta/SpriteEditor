@@ -8,7 +8,7 @@ Rust qui permet de dessiner, d'animer et d'exporter des sprites destinés à des
 machines anciennes (ZX Spectrum, ZX Spectrum Next, Commodore~64, Amstrad
 CPC et CPC Plus, MSX1, MSX2, MSX2+ et turbo~R, TI-99/4A, SAM Coupé, Amiga
 OCS/ECS et AGA, Atari ST, STE et Falcon 030, Acorn Archimedes, Oric-1 et
-Atmos, Thomson MO5, TO7, TO7/70, TO8 et TO9, PC CGA, PC EGA, Tandy 1000 SL/TL/RL, PC MCGA/VGA, Enterprise
+Atmos, Thomson MO5, TO7, TO7/70, TO8 et TO9, PC CGA, PC EGA, Tandy 1000, PC MCGA/VGA, Enterprise
 64/128, DAI, Sinclair QL, Apple~//e, Apple IIGS, et une machine
 moderne, le Picocomputer 6502) ou à un PC moderne. Sa particularité est de \textbf{respecter les vraies limites
 graphiques} de la machine choisie, pendant l'édition comme à l'export :
@@ -76,8 +76,8 @@ Concrètement, l'éditeur :
   \item \textbf{Les vingt-deux familles de machines du cahier d'inception
     sont éditables}, ainsi que quatre machines ajoutées à la demande de
     l'utilisateur (Sinclair QL, Apple~//e, Apple IIGS, Picocomputer 6502,
-    PC CGA, PC EGA, Tandy 1000 SL/TL/RL), soit 33 profils de machine et \textbf{136 modes} (décompte de
-    \lstinline{sprite-cli profiles} du 8 décembre 2026), tous au statut
+    PC CGA, PC EGA, Tandy 1000), soit 33 profils de machine et \textbf{138 modes} (décompte de
+    \lstinline{sprite-cli profiles} du 9 décembre 2026), tous au statut
     \enquote{export natif testé} : PC moderne (4 modes), ZX Spectrum
     (1 mode), Commodore~64 (2 modes de sprites matériels), Amstrad CPC
     (modes 0, 1 et 2), MSX1 et TI-99/4A (sprites matériels), MSX2 (sprites
@@ -201,13 +201,14 @@ Concrètement, l'éditeur :
         16 couleurs libres parmi 64) ; données en quatre plans, routine x86
         et programme \fichier{.COM} d'exemple, vérifiés dans DOSBox
         (section~\ref{sec:ega}) ;
-      \item \textbf{Tandy 1000 SL/TL/RL} (8 décembre 2026, hors cahier, à
-        la demande de l'utilisateur) : sprites logiciels dans le mode
-        \enquote{Video~II} 640×200 en 16 couleurs, que Tandy n'a pas
-        documenté ; données à 4 bits par pixel, routine x86 et programme
-        \fichier{.COM} qui met le mode en route sans pilote résident ;
-        règles relevées dans l'émulateur 86Box, contrôlées dans DOSBox-X,
-        donc seulement \textbf{validées par tests} (section~\ref{sec:tandy}).
+      \item \textbf{Tandy 1000} (8 et 9 décembre 2026, hors cahier, à
+        la demande de l'utilisateur) : trois modes de sprites logiciels.
+        160×200 et 320×200 en 16~couleurs (modes BIOS 08h et~09h, toute la
+        famille), \textbf{validés par émulateur} dans DOSBox. Mode
+        \enquote{Video~II} 640×200 en 16~couleurs (SL/TL/RL seulement),
+        que Tandy n'a pas documenté : règles relevées dans 86Box,
+        contrôlées dans DOSBox-X sur une autre génération, donc seulement
+        \textbf{validées par tests} (section~\ref{sec:tandy}).
     \end{itemize}
   \item \textbf{Export de programmes BASIC} (28 novembre 2026) : pour
     l'Amstrad CPC 464/664/6128 en modes 0, 1 et~2, \id{cpc-basic}

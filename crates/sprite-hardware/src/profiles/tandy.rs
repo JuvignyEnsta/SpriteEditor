@@ -1,4 +1,35 @@
-//! Tandy 1000 SL/TL/RL — mode « Video II » 640×200 en 16 couleurs.
+//! Tandy 1000 — modes graphiques en 16 couleurs : 160×200 (mode BIOS 08h)
+//! et 320×200 (mode BIOS 09h) de **toute la famille**, communs avec le
+//! PCjr d'IBM, et « Video II » 640×200 des seuls **SL, TL et RL**.
+//!
+//! ## 160×200 et 320×200 (modes BIOS 08h et 09h, toute la famille)
+//!
+//! Règles (référence `tandy-1000`, voir `docs/hardware/verification.md` ;
+//! MAME `src/mame/pc/pc_t1t.cpp`, BIOS et commentaires de DOSBox-X
+//! `src/ints/int10_modes.cpp` et `src/ints/bios.cpp`) :
+//!
+//! - **mise en route** par le BIOS (`INT 10h`, `AH = 0`, modes 08h et
+//!   09h) ; aucun registre à programmer à la main ;
+//! - **mémoire** : quatre bits par pixel, pixel de **gauche** dans le
+//!   **quartet haut** ; le 6845 balaie deux (08h) ou quatre (09h) lignes
+//!   par rangée et la ligne de la rangée choisit une banque de 8 Ko :
+//!   08h = 16 Ko, **deux** banques, 80 octets par ligne ; 09h = 32 Ko,
+//!   **quatre** banques, 160 octets par ligne (registre de page `3DFh`,
+//!   bits 6–7 : mode d'adressage 16 ou 32 Ko). La fenêtre processeur de
+//!   32 Ko en `B800:0000` montre la page choisie par le BIOS ;
+//! - **mémoire vive** : la mémoire vidéo est le haut de la mémoire vive ;
+//!   le BIOS en réserve 16 Ko ([`BIOS_VIDEO_KB`]) et annonce le reste
+//!   (624 Ko sur 640). Le 320×200, qui occupe 32 Ko, recouvre donc 16 Ko
+//!   de mémoire DOS sous le sommet annoncé ; le 160×200 tient dans les
+//!   16 Ko réservés ;
+//! - **couleurs** : comme en 640×200, la valeur d'un pixel désigne le
+//!   registre de palette `10h + valeur` (masque de palette, registre 1,
+//!   à `0Fh`), qui contient un code RGBI : 16 couleurs **remappables**
+//!   parmi les 16 RGBI ; palette d'identité après le changement de mode ;
+//! - **pixels** : 320×200 sur un écran 4:3 donne des pixels de 5:6 ;
+//!   160×200, des pixels de 5:3 (très larges).
+//!
+//! ## 640×200 « Video II » (SL, TL et RL seulement)
 //!
 //! Règles (référence `tandy-1000`, voir `docs/hardware/verification.md`) :
 //!
@@ -80,34 +111,94 @@ pub const BIOS_MEMORY_KB: u16 = 624;
 /// Premier paragraphe de la page Video II sur une machine de 640 Ko.
 pub const PAGE_SEGMENT: u16 = 0x9000;
 
-/// Modes du Tandy 1000 SL/TL/RL.
-pub const MODES: &[ModeProfile] = &[ModeProfile {
-    id: "sw-640x200",
-    name: ts!("Logiciel, Video II 640×200, 16 couleurs RGBI"),
-    kind: SpriteKind::Software,
-    screen: Some(Size::new(640, 200)),
-    pixel_aspect: PixelAspect::TALL,
-    color: ColorModel::Indexed {
-        physical: super::cga::PHYSICAL,
-        max_entries: 16,
-        rule: PaletteRule::Free,
-    },
-    transparency: Transparency::Mask,
-    size_rule: SizeRule::Any {
-        max: Size::new(640, 200),
-    },
-    default_size: Size::new(16, 16),
-    grid: Size::new(8, 8),
-    constraints: &[],
-    limits: None,
-    default_palette: IDENTITY,
-    support: SupportLevel::NativeExport,
-    notes: ts!(
-        "Mode non documenté par Tandy, programmé sans le BIOS (mode 0Ah, 6845 à une ligne par rangée, registre 5 du Video Array). Mémoire linéaire en A000:0000, 320 octets par ligne, pixel de gauche dans le quartet haut ; 16 registres de palette remappables parmi les 16 couleurs RGBI. 640 Ko de mémoire et BIOS à 624 Ko requis. Règles relevées dans 86Box, non vérifiées sur matériel. Masque logiciel, position à l'octet (2 pixels)."
+/// Mémoire vidéo réservée par le BIOS au sommet de la mémoire vive (Ko) :
+/// le 320×200 (32 Ko) déborde de 16 Ko sous le sommet annoncé.
+pub const BIOS_VIDEO_KB: u16 = 16;
+
+/// Mode commun à toute la famille (160×200 ou 320×200).
+const fn family_mode(
+    id: &'static str,
+    name: &'static str,
+    width: u32,
+    pixel_aspect: PixelAspect,
+    notes: &'static str,
+) -> ModeProfile {
+    ModeProfile {
+        id,
+        name,
+        kind: SpriteKind::Software,
+        screen: Some(Size::new(width, 200)),
+        pixel_aspect,
+        color: ColorModel::Indexed {
+            physical: super::cga::PHYSICAL,
+            max_entries: 16,
+            rule: PaletteRule::Free,
+        },
+        transparency: Transparency::Mask,
+        size_rule: SizeRule::Any {
+            max: Size::new(width, 200),
+        },
+        default_size: Size::new(16, 16),
+        grid: Size::new(8, 8),
+        constraints: &[],
+        limits: None,
+        default_palette: IDENTITY,
+        support: SupportLevel::NativeExport,
+        notes,
+        references: &["tandy-1000"],
+        composition: None,
+    }
+}
+
+/// Modes du Tandy 1000 : 160×200 et 320×200 (toute la famille), puis
+/// 640×200 (SL, TL et RL seulement).
+pub const MODES: &[ModeProfile] = &[
+    family_mode(
+        "sw-160x200",
+        ts!("Logiciel, 160×200, 16 couleurs RGBI (mode 08h, toute la famille Tandy 1000)"),
+        160,
+        PixelAspect { x: 5, y: 3 },
+        ts!(
+            "Mode BIOS 08h, commun à tous les Tandy 1000 (et au PCjr). Mémoire en B800:0000, deux banques de 8 Ko entrelacées (ligne paire, ligne impaire), 80 octets par ligne, pixel de gauche dans le quartet haut ; 16 registres de palette remappables parmi les 16 couleurs RGBI. Pixels de 5:3. Masque logiciel, position à l'octet (2 pixels)."
+        ),
     ),
-    references: &["tandy-1000"],
-    composition: None,
-}];
+    family_mode(
+        "sw-320x200",
+        ts!("Logiciel, 320×200, 16 couleurs RGBI (mode 09h, toute la famille Tandy 1000)"),
+        320,
+        PixelAspect { x: 5, y: 6 },
+        ts!(
+            "Mode BIOS 09h, commun à tous les Tandy 1000 (et au PCjr). Mémoire en B800:0000, quatre banques de 8 Ko entrelacées (ligne modulo 4), 160 octets par ligne, pixel de gauche dans le quartet haut ; 16 registres de palette remappables parmi les 16 couleurs RGBI. 32 Ko de mémoire vidéo, dont 16 Ko pris sur la mémoire DOS sous le sommet annoncé par le BIOS. Masque logiciel, position à l'octet (2 pixels)."
+        ),
+    ),
+    ModeProfile {
+        id: "sw-640x200",
+        name: ts!("Logiciel, Video II 640×200, 16 couleurs RGBI (SL, TL et RL seulement)"),
+        kind: SpriteKind::Software,
+        screen: Some(Size::new(640, 200)),
+        pixel_aspect: PixelAspect::TALL,
+        color: ColorModel::Indexed {
+            physical: super::cga::PHYSICAL,
+            max_entries: 16,
+            rule: PaletteRule::Free,
+        },
+        transparency: Transparency::Mask,
+        size_rule: SizeRule::Any {
+            max: Size::new(640, 200),
+        },
+        default_size: Size::new(16, 16),
+        grid: Size::new(8, 8),
+        constraints: &[],
+        limits: None,
+        default_palette: IDENTITY,
+        support: SupportLevel::NativeExport,
+        notes: ts!(
+            "Mode non documenté par Tandy, programmé sans le BIOS (mode 0Ah, 6845 à une ligne par rangée, registre 5 du Video Array). Mémoire linéaire en A000:0000, 320 octets par ligne, pixel de gauche dans le quartet haut ; 16 registres de palette remappables parmi les 16 couleurs RGBI. 640 Ko de mémoire et BIOS à 624 Ko requis. Règles relevées dans 86Box, non vérifiées sur matériel. Masque logiciel, position à l'octet (2 pixels)."
+        ),
+        references: &["tandy-1000"],
+        composition: None,
+    },
+];
 
 #[cfg(test)]
 mod tests {
@@ -132,5 +223,28 @@ mod tests {
         // 640 Ko - 624 Ko = 16 Ko vidéo habituels ; page de 64 Ko en 9000h.
         assert_eq!(u32::from(PAGE_SEGMENT) * 16 + 0x10000, 640 * 1024);
         assert_eq!(u32::from(BIOS_MEMORY_KB) * 1024, 0x9C000);
+    }
+
+    #[test]
+    fn family_modes() {
+        let ids: Vec<&str> = MODES.iter().map(|m| m.id).collect();
+        assert_eq!(ids, ["sw-160x200", "sw-320x200", "sw-640x200"]);
+        for m in MODES {
+            assert_eq!(m.default_palette, IDENTITY);
+            assert!(matches!(
+                m.color,
+                ColorModel::Indexed {
+                    max_entries: 16,
+                    rule: PaletteRule::Free,
+                    ..
+                }
+            ));
+        }
+        // Pixels : 4:3 / (320 × 200) = 5:6, 4:3 / (160 × 200) = 5:3.
+        assert_eq!(MODES[0].pixel_aspect, PixelAspect { x: 5, y: 3 });
+        assert_eq!(MODES[1].pixel_aspect, PixelAspect { x: 5, y: 6 });
+        // 32 Ko pour le 320×200, 16 réservés par le BIOS : 16 Ko de plus.
+        assert_eq!(32 - BIOS_VIDEO_KB, 16);
+        assert_eq!(BIOS_MEMORY_KB + BIOS_VIDEO_KB, 640);
     }
 }

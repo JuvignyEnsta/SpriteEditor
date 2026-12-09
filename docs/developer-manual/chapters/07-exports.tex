@@ -225,13 +225,15 @@ Locomotive BASIC~1.1 des sprites de l'ASIC, est lui aussi
 \code{EmulatorVerified}, cpcec \code{-m3} avec la cartouche système,
 section~\ref{sec:basic-cpcplus-verif}.)
 
-\noindent (Ajout du 8~décembre 2026 : \code{tandy-linear} et
-\code{tandy-asm} restent \code{TestedByVectors} bien que
-\crate{sprite-verify tandy} exécute le programme d'exemple dans DOSBox-X
-avec 0~pixel différent : DOSBox-X n'émule qu'un Tandy de la génération
-EX/HX, sur lequel le mode Video~II n'existe pas, et ce contrôle sert de
-second modèle, pas de vérification du SL, du TL ou du RL ;
-section~\ref{sec:verif-tandy}, ADR-071.)
+\noindent (Ajout du 8~décembre 2026, puis du 9~décembre : \code{tandy-linear}
+et \code{tandy-asm} sont \code{EmulatorVerified} pour \code{sw-160x200}
+(DOSBox seul) et \code{sw-320x200} (DOSBox et DOSBox-X), qui sont des
+modes BIOS communs à toute la famille Tandy 1000 ; ils restent
+\code{TestedByVectors} pour \code{sw-640x200} parce que DOSBox-X n'y émule
+qu'un Tandy de la génération EX/HX, sur lequel le mode Video~II n'existe
+pas : le contrôle sert de second modèle, pas de vérification du SL, du
+TL ou du RL. \code{status\_for} porte cette distinction par mode ;
+section~\ref{sec:verif-tandy}, ADR-071 et ADR-072.)
 
 Aucun n'est \code{HardwareVerified}. Un même format peut être vérifié en
 émulateur sur une machine et pas sur une autre : depuis le jalon~3, le trait
@@ -435,8 +437,8 @@ compatible (section~\ref{sec:codegen}).
   \code{cga-asm} & idem & \code{cga\_draw.s} (routine du mode), \code{base.cgt} ou \code{.cgs} (première frame), \code{base.pal} (320×200), \code{exemple.s} (→ \code{exemple.com}) ; \code{EmulatorVerified} \\
   \code{ega-planar} & \code{pc-ega/sw-mode0dh}, \code{sw-mode10h} (8~décembre 2026) & \code{base\_<sprite>.egs} par sprite (masque + plans 0 à 3 par octet d'écran) ; 10h : \code{base.pal} (16~registres, premier sprite) ; \code{EmulatorVerified} (section~\ref{sec:exp-ega}) \\
   \code{ega-asm} & idem & \code{ega\_draw.s} (routine x86), \code{base.egs} (première frame), \code{base.pal} (10h), \code{exemple.s} (→ \code{exemple.com} ; omis au-delà de 60\,000~octets de frame) ; \code{EmulatorVerified} \\
-  \code{tandy-linear} & \code{tandy-1000/sw-640x200} (8~décembre 2026) & \code{base\_<sprite>.tdy} par sprite (masque puis donnée par octet d'écran de 2~pixels), \code{base.pal} (codes RGBI des registres \hex{10h}--\hex{1Fh}, premier sprite) ; \code{TestedByVectors} (section~\ref{sec:exp-tandy}) \\
-  \code{tandy-asm} & idem & \code{tandy\_draw.s} (routine x86), \code{base.tdy} (première frame), \code{base.pal}, \code{exemple.s} (→ \code{exemple.com} sans pilote résident ; omis au-delà de 60\,000~octets de frame) ; \code{TestedByVectors} (section~\ref{sec:asm-tandy}) \\
+  \code{tandy-linear} & \code{tandy-1000/sw-160x200}, \code{sw-320x200} (9~décembre 2026), \code{sw-640x200} (8~décembre 2026) & \code{base\_<sprite>.tdy} par sprite (masque puis donnée par octet d'écran de 2~pixels ; entrelacement selon le mode : 2~banques de 8~Ko en 08h, 4~banques en 09h, linéaire en 640×200), \code{base.pal} (codes RGBI des registres \hex{10h}--\hex{1Fh}, premier sprite) ; \code{EmulatorVerified} pour 08h et 09h, \code{TestedByVectors} pour 640×200 (section~\ref{sec:exp-tandy}) \\
+  \code{tandy-asm} & idem & \code{tandy\_draw.s} (routine x86 paramétrée par \code{LAYOUT\_\{160,320,640\}}), \code{base.tdy} (première frame), \code{base.pal}, \code{exemple.s} (→ \code{exemple.com} ; le 08h et le 09h passent par \code{INT 10h}, le 640×200 règle lui-même les registres sans pilote résident ; omis au-delà de 60\,000~octets de frame) ; statut par mode comme \code{tandy-linear} (section~\ref{sec:asm-tandy}) \\
   \code{pc-gwbasic} & \code{pc-cga/sw-160x100}, \code{sw-320x200}, \code{pc-ega/sw-mode0dh}, \code{sw-mode10h} (8~décembre 2026) & \code{base.bas} (GW-BASIC~3.23 en texte, CR LF, lignes de 255~caractères au plus : modes graphiques, deux tableaux au format de \code{GET} par frame et \code{PUT \ldots,AND}/\code{OR} ; 160×100, 6845 reprogrammé et attributs par \code{PEEK}/\code{POKE} ; tampons de fond, exemple) ; options \code{ligne}, \code{pas}, \code{exemple}, \code{data}, \code{frames}, \code{fonds} ; refus au-delà de la mémoire de GW-BASIC ; \code{EmulatorVerified} (ADR-070, section~\ref{sec:basic-gwbasic-dev}) \\
   \code{msx1-patterns} & \code{msx1/hw-sprite}, \code{hw-composite}, \code{ti99/hw-sprite}, \code{hw-composite} & \code{base.pat} (mode composé : un motif par plan, section~\ref{sec:compose-tms}) ; \code{EmulatorVerified} (MSX1), \code{TestedByVectors} pour \code{ti99} (\code{status\_for}) \\
   \code{msx1-rom} & \code{msx1/hw-sprite}, \code{hw-composite} & \code{base.pat}, \code{exemple.asm} (→ \code{exemple.rom}, 16~Ko ; mode composé : plans superposés, \code{composite\_rom\_layout}) ; \code{EmulatorVerified} (jalon~3) \\

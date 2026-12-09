@@ -1524,7 +1524,7 @@ mod tests {
         )
         .unwrap();
         assert!(!validate_project(&p).has_errors());
-        let mut bad = codes;
+        let mut bad = codes.clone();
         bad[2] = HwColor(16);
         let p = Project::new(
             "t",
@@ -1536,6 +1536,23 @@ mod tests {
         )
         .unwrap();
         assert!(validate_project(&p).has_errors());
+        // 160×200 et 320×200 : même palette remappable ; sprite plus large
+        // que l'écran refusé.
+        for (mode, width) in [("sw-160x200", 160), ("sw-320x200", 320)] {
+            let new = |w: u32| {
+                Project::new(
+                    "t",
+                    "tandy-1000",
+                    mode,
+                    Palette::new("p", codes.clone()),
+                    Size::new(w, 3),
+                    0,
+                )
+                .unwrap()
+            };
+            assert!(!validate_project(&new(width)).has_errors(), "{mode}");
+            assert!(validate_project(&new(width + 1)).has_errors(), "{mode}");
+        }
     }
 
     fn spectrum_project(size: Size) -> Project {

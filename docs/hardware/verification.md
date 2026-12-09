@@ -2389,10 +2389,13 @@ génération EX/HX, affichage 640×200×16 qualifié de « hack » dans son code
 indépendant de 86Box : il confirme le programme, l'ordre des quartets, le
 pas de 320 octets et les registres de palette, **pas** le comportement d'un
 SL/TL/RL. MAME ne convient pas : ni la 0.264 ni la version de développement
-n'émulent le mode, et les ROM du t1000tl (`8079037.u55`, `8079038.u57`,
-`8079027.u24`) sont absentes de `~/Emulations/PC` ; 86Box n'est pas
-installé et les ROM du SL/2 sont absentes. Statut des exports : **validé
-par tests**.
+n'émulent le mode 640×200×16 (il est dans la liste des choses à faire de
+`src/mame/pc/tandy1t.cpp`), même avec les ROM. Les ROM du t1000tl, du
+t1000sl2 et du t1000rl sont pourtant disponibles (`/home/juvigny/Emulations/PC/ibm5150.zip`,
+contrôlées par `mame -rompath /home/juvigny/Emulations/PC -verifyroms t1000tl t1000sl2 t1000rl`
+qui répond « good »). 86Box n'est pas installé et les ROM du SL/2 ne
+figurent pas dans un jeu MAME exploitable par 86Box. Statut des exports :
+**validé par tests**.
 
 **Écarts entre la demande et le matériel** : (1) mode non documenté par
 Tandy, règles relevées dans un émulateur ; (2) pas de mode BIOS : il faut
@@ -2402,6 +2405,41 @@ palette est remappable mais limitée aux 16 couleurs RGBI ; (5) le registre 3
 écrit par l'éditeur est une hypothèse ; (6) la signature ne distingue pas
 un SL/TL/RL d'un EX/HX : sur un EX/HX, le programme d'exemple met le mode
 en route sans effet utile (ni dommage connu).
+
+#### Modes 08h et 09h — 160×200 et 320×200 en 16 couleurs (demande de l'utilisateur, 2026-12-08, ADR-072)
+
+Demande complémentaire : ajouter les deux autres modes graphiques Tandy
+communs à toute la famille (160×200 et 320×200 en 16 couleurs). Les modes
+sont ajoutés à la machine `tandy-1000` sans toucher au 640×200, avec les
+libellés `sw-160x200` et `sw-320x200` ; les projets 640×200 existants
+restent valides à l'octet près (vérifié par `cmp.py`).
+
+| Point | Valeur retenue | Confiance |
+|---|---|---|
+| 160×200 (mode 08h) | mode BIOS 08h, deux banques de 8 Ko entrelacées (lignes paires dans la première, impaires dans la seconde), 80 octets par ligne, **pixel de gauche dans le quartet haut**, 16 registres de palette remappables parmi les 16 couleurs RGBI (hérités des 10h–1Fh du Video Array), pixels 5:3 (rapport affiché 2:1 par facteurs entiers) | haute (mode BIOS, Tandy 1000 Tech Ref), vérifié dans DOSBox (`machine=tandy`) |
+| 320×200 (mode 09h) | mode BIOS 09h, quatre banques de 8 Ko entrelacées (ligne modulo 4), 160 octets par ligne, mêmes conventions de quartet et de palette ; 32 Ko de mémoire vidéo dont 16 Ko au-dessus du sommet DOS | haute (mode BIOS, Tandy 1000 Tech Ref), vérifié dans DOSBox et DOSBox-X |
+| Palette | mêmes 16 registres que le 640×200, chargés par le BIOS au set-mode 08h ou 09h ; l'exporteur les remplace par la palette du projet dans tous les cas (chargement explicite) | haute |
+| Transparence | masque logiciel 1 bit ; la valeur 0 est une couleur | décision (règle du dépôt) |
+| Positionnement | à l'octet (2 pixels) | décision |
+
+**Vérification obtenue (2026-12-08)** : `sprite-verify tandy` dans
+DOSBox 0.74-3 (`machine=tandy`, Tandy 1000 d'origine) : 160×200 et 320×200,
+palette identité et palette permutée, **0 pixel différent** dans les quatre
+cas ; dans DOSBox-X 2024.03.01 (`machine=tandy`, génération EX/HX) :
+320×200 à **0 pixel différent** (deux cas). DOSBox-X affiche un écran
+noir sur le mode 08h de sa machine `tandy` (comportement propre aux EX/HX
+sans Video Gate Array complet) : ce cas n'est **pas** testé, et c'est
+documenté dans la sortie de la cible. Le mode 08h s'appuie donc seulement
+sur DOSBox ; le mode 09h est confirmé par deux émulateurs indépendants.
+Statut des deux exports pour ces modes : **validé par émulateur**.
+
+**Écarts entre la demande et le matériel** : (1) la demande portait
+uniquement sur le 640×200, les 08h/09h ont été proposés et acceptés
+ensuite ; (2) le 320×200 à 16 couleurs est spécifique à Tandy et PCjr
+(sur une carte CGA d'IBM, le mode 09h est en 4 couleurs intenses) : la
+machine `tandy-1000` est donc la seule qui le propose ; (3) DOSBox-X ne
+sert qu'à confirmer le 320×200 et le 640×200 ; le 160×200 n'est validé que
+par l'émulation d'origine de DOSBox.
 
 ### [atari-st] Atari ST / STE — sprites logiciels en bitplans (jalon 4)
 

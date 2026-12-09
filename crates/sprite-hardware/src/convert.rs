@@ -1688,6 +1688,32 @@ mod tests {
 
     #[test]
     fn conversion_to_tandy_is_compliant() {
+        // Les deux modes de toute la famille, palette RGBI libre.
+        for mode in ["sw-160x200", "sw-320x200"] {
+            let c = convert_project(
+                &gradient_project(),
+                "tandy-1000",
+                mode,
+                ConversionOptions::default(),
+            )
+            .unwrap();
+            assert!(
+                !c.report.has_errors(),
+                "{mode} : {:?}",
+                c.report.diagnostics
+            );
+            assert!(c.project.palettes[0].entries.iter().all(|e| e.0 < 16));
+            // Entre modes Tandy : mêmes règles de couleur, rien à perdre.
+            let other = convert_project(
+                &c.project,
+                "tandy-1000",
+                "sw-640x200",
+                ConversionOptions::default(),
+            )
+            .unwrap();
+            assert!(!other.report.has_errors());
+            assert_eq!(other.project.palettes[0], c.project.palettes[0]);
+        }
         let c = convert_project(
             &gradient_project(),
             "tandy-1000",

@@ -44,7 +44,7 @@ use crate::{Outcome, work_dir};
 use sprite_core::{HwColor, Ink, Palette, Project, Rgba8, Size, SpriteRef, Transparency};
 use sprite_formats::asm::{TandyExample, tandy_example_com};
 use sprite_formats::export::{ExportScope, run_export};
-use sprite_formats::native::tandy;
+use sprite_formats::native::tandy::{self, Layout};
 use sprite_formats::png_io::decode_png;
 use sprite_hardware::profiles::cga::PHYSICAL;
 use std::path::Path;
@@ -52,9 +52,42 @@ use std::process::{Command, Stdio};
 use std::thread::sleep;
 use std::time::Duration;
 
-/// Taille et positions du sprite (x pair, dans l'écran).
+/// Taille du sprite (largeur impaire : 11 octets d'écran par ligne).
 const SIZE: Size = Size::new(21, 13);
-const POSITIONS: [(u16, u16); 3] = [(0, 0), (318, 93), (618, 187)];
+
+/// Positions du sprite dans un écran de `width` pixels (x pair) : coin
+/// supérieur gauche, milieu (ligne 93 : banque 1 en 320×200), bords droit
+/// et bas (ligne 187 : banque 3) ; en 640×200 : (0, 0), (318, 93) et
+/// (618, 187).
+fn positions(width: u32) -> [(u16, u16); 3] {
+    let w = width as u16;
+    [(0, 0), (w / 2 - 2, 93), (w - 22, 187)]
+}
+
+/// Émulateur d'un cas.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Emulator {
+    /// DOSBox 0.74 (`machine=tandy` : Tandy 1000 d'origine, BIOS de DOSBox).
+    Dosbox,
+    /// DOSBox-X (`machine=tandy` : génération EX/HX).
+    DosboxX,
+}
+
+impl Emulator {
+    fn label(self) -> &'static str {
+        match self {
+            Emulator::Dosbox => "DOSBox",
+            Emulator::DosboxX => "DOSBox-X",
+        }
+    }
+
+    fn run(self, dir: &Path, src: &str, machine: &str, cap: &Path) -> Result<(), String> {
+        match self {
+            Emulator::Dosbox => crate::cga::run_dosbox(dir, src, machine, cap),
+            Emulator::DosboxX => run_dosbox_x(dir, src, machine, cap),
+        }
+    }
+}
 /// Fond : octets 5Ah et C3h (valeurs 5, 10, 12 et 3).
 const FILL: u16 = 0xC35A;
 /// Classes X11 essayées pour la fenêtre de DOSBox-X.
@@ -65,12 +98,12 @@ fn scrambled() -> Vec<u32> {
     (0..16).map(|i| (i * 7 + 3) % 16).collect()
 }
 
-/// Projet de test : couleurs 0 à 15 et pixels transparents.
-fn project(codes: &[u32]) -> Result<Project, String> {
+/// Projet de test du mode `mode` : couleurs 0 à 15 et pixels transparents.
+fn project(mode: &str, codes: &[u32]) -> Result<Project, String> {
     let mut p = Project::new(
         "verif-tandy",
         "tandy-1000",
-        "sw-640x200",
+        mode,
         Palette::new("p", codes.iter().copied().map(HwColor).collect()),
         SIZE,
         0,
@@ -145,19 +178,19 @@ fn run_dosbox_x(dir: &Path, src: &str, machine: &str, cap: &Path) -> Result<(), 
 /// d'agrandissement horizontal et vertical de la fenêtre.
 type Comparison = (usize, Option<String>, (u32, u32));
 
-/// Compare la capture `cap` (640×200 pixels, chacun agrandi d'un facteur
-/// entier, en général 1×2 dans DOSBox-X) à `want(x, y)` ; nombre d'écarts,
-/// premier écart et facteurs relevés.
-fn compare(cap: &Path, want: impl Fn(u32, u32) -> Rgba8) -> Result<Comparison, String> {
+/// Compare la capture `cap` (`width`×200 pixels, chacun agrandi d'un
+/// facteur entier par axe) à `want(x, y)` ; nombre d'écarts, premier écart
+/// et facteurs relevés.
+fn compare(cap: &Path, width: u32, want: impl Fn(u32, u32) -> Rgba8) -> Result<Comparison, String> {
     let img =
         decode_png(&std::fs::read(cap).map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
     let (w, h) = (img.size.width, img.size.height);
-    if w == 0 || h == 0 || w % 640 != 0 || h % 200 != 0 {
+    if w == 0 || h == 0 || w % width != 0 || h % 200 != 0 {
         return Err(format!(
-            "fenêtre DOSBox-X de {w}×{h} (multiple de 640×200 attendu)"
+            "fenêtre de {w}×{h} (multiple de {width}×200 attendu)"
         ));
     }
-    let (sx, sy) = (w / 640, h / 200);
+    let (sx, sy) = (w / width, h / 200);
     let (mut n, mut first) = (0, None);
     for y in 0..h {
         for x in 0..w {
@@ -180,47 +213,57 @@ fn rgbi(code: u32) -> Rgba8 {
     PHYSICAL.to_rgba(HwColor(code)).unwrap_or(Rgba8::BLACK)
 }
 
-/// Un cas : nom, libellé et palette (codes RGBI des registres 10h à 1Fh).
+/// Un cas : mode (`layout`), émulateur, nom, libellé et palette (codes
+/// RGBI des registres 10h à 1Fh).
 fn run_case(
     dir: &Path,
+    layout: &'static Layout,
+    emu: Emulator,
     name: &str,
     label: &str,
     codes: &[u32],
 ) -> Result<(usize, Vec<String>), String> {
     let dir = dir.join(name);
     std::fs::create_dir_all(dir.join("c")).map_err(|e| e.to_string())?;
-    let p = project(codes)?;
+    let p = project(layout.mode, codes)?;
     let files = run_export(&p, "tandy-linear", &ExportScope::Project).map_err(|e| e.to_string())?;
     let data = file(&files, ".tdy")?;
     let pal = file(&files, ".pal")?;
     std::fs::write(dir.join("sprite.tdy"), data).map_err(|e| e.to_string())?;
     std::fs::write(dir.join("sprite.pal"), pal).map_err(|e| e.to_string())?;
+    let positions = positions(layout.width);
     let src = tandy_example_com(&TandyExample {
+        layout,
         data: "sprite.tdy",
         palette: "sprite.pal",
         width: SIZE.width as u16,
         height: SIZE.height as u16,
         fill: FILL,
-        positions: &POSITIONS,
+        positions: &positions,
         wait_key: false,
     });
-    let mut screen: Vec<u8> = (0..tandy::SCREEN_BYTES)
+    // Modèle : fenêtre remplie comme par le programme, puis les octets
+    // exportés appliqués par le modèle de la routine.
+    let mut screen: Vec<u8> = (0..layout.screen_bytes())
         .map(|i| FILL.to_le_bytes()[i % 2])
         .collect();
     let width_bytes = SIZE.width.div_ceil(2) as usize;
-    for &(x, y) in &POSITIONS {
-        let start = tandy::offset(u32::from(x), u32::from(y));
-        tandy::apply_masked(&mut screen, data, width_bytes, start);
+    for &(x, y) in &positions {
+        layout.apply_masked(&mut screen, data, width_bytes, u32::from(x), u32::from(y));
     }
-    let cap = dir.join("capture-dosbox-x.png");
-    run_dosbox_x(&dir, &src, "tandy", &cap)?;
-    let (n, first, (sx, sy)) = compare(&cap, |x, y| {
-        let v = tandy::pixel_value(&screen, x, y);
+    let cap = dir.join(format!("capture-{}.png", emu.label().to_lowercase()));
+    emu.run(&dir, &src, "tandy", &cap)?;
+    let (n, first, (sx, sy)) = compare(&cap, layout.width, |x, y| {
+        let v = layout.pixel_value(&screen, x, y);
         rgbi(u32::from(pal[usize::from(v)]))
     })?;
     let mut details = vec![format!(
-        "  {label} : sprite {}×{} masqué, positions {POSITIONS:?}, fenêtre {sx}×{sy} points par pixel : {n} pixel(s) différent(s)",
-        SIZE.width, SIZE.height
+        "  {}×200 (mode {:02X}h), {}, {label} : sprite {}×{} masqué, positions {positions:?}, fenêtre {sx}×{sy} points par pixel : {n} pixel(s) différent(s)",
+        layout.width,
+        layout.bios_mode,
+        emu.label(),
+        SIZE.width,
+        SIZE.height
     )];
     if let Some(f) = first {
         details.push(format!("    premier écart : {f}"));
@@ -235,17 +278,18 @@ fn run_case(
 fn run_refusal(dir: &Path) -> Result<(bool, Vec<String>), String> {
     let dir = dir.join("refus-cga");
     std::fs::create_dir_all(dir.join("c")).map_err(|e| e.to_string())?;
-    let p = project(&(0..16).collect::<Vec<u32>>())?;
+    let p = project("sw-640x200", &(0..16).collect::<Vec<u32>>())?;
     let files = run_export(&p, "tandy-linear", &ExportScope::Project).map_err(|e| e.to_string())?;
     std::fs::write(dir.join("sprite.tdy"), file(&files, ".tdy")?).map_err(|e| e.to_string())?;
     std::fs::write(dir.join("sprite.pal"), file(&files, ".pal")?).map_err(|e| e.to_string())?;
     let src = tandy_example_com(&TandyExample {
+        layout: &tandy::LAYOUT_640,
         data: "sprite.tdy",
         palette: "sprite.pal",
         width: SIZE.width as u16,
         height: SIZE.height as u16,
         fill: FILL,
-        positions: &POSITIONS,
+        positions: &positions(640),
         wait_key: false,
     });
     let cap = dir.join("capture-dosbox-x.png");
@@ -293,8 +337,10 @@ fn version(dir: &Path) -> String {
 
 /// Exécute la vérification Tandy.
 pub fn run() -> Result<Outcome, String> {
-    if !crate::has("dosbox-x") {
-        return Err("outil manquant : dosbox-x".into());
+    for tool in ["dosbox", "dosbox-x"] {
+        if !crate::has(tool) {
+            return Err(format!("outil manquant : {tool}"));
+        }
     }
     let dir = work_dir("tandy")?;
     if let Ok(probe) = std::env::var("TANDY_PROBE") {
@@ -308,26 +354,36 @@ pub fn run() -> Result<Outcome, String> {
         });
     }
     let mut details = vec![
-        format!("émulateur : {} (machine tandy, génération EX/HX)", version(&dir)),
-        "portée : second modèle du mode (DOSBox-X), pas un SL/TL/RL ; statut inchangé (validé par tests)".into(),
+        format!(
+            "émulateurs : {} (machine tandy, Tandy 1000 d'origine) ; {} (machine tandy, génération EX/HX)",
+            crate::cga::dosbox_version(&dir),
+            version(&dir)
+        ),
+        "portée : 160×200 (mode BIOS 08h) dans DOSBox, 320×200 (mode BIOS 09h) dans DOSBox et DOSBox-X (statut validé par émulateur) ; 640×200 (mode Video II) dans DOSBox-X seulement, second modèle, pas un SL/TL/RL (statut validé par tests). DOSBox-X émule le mode 08h comme un écran noir (génération EX/HX) : non testé.".into(),
     ];
     let identity: Vec<u32> = (0..16).collect();
     let remap = scrambled();
+    let remap_label = format!(
+        "palette remappée {}",
+        remap.iter().map(|c| format!("{c:X}")).collect::<String>()
+    );
     let mut total = 0;
-    for (name, label, codes) in [
-        ("identite", "palette identité".to_owned(), identity),
-        (
-            "remap",
-            format!(
-                "palette remappée {}",
-                remap.iter().map(|c| format!("{c:X}")).collect::<String>()
-            ),
-            remap.clone(),
-        ),
-    ] {
-        let (n, d) = run_case(&dir, name, &label, &codes)?;
-        total += n;
-        details.extend(d);
+    let cases = [
+        (&tandy::LAYOUT_160, Emulator::Dosbox),
+        (&tandy::LAYOUT_320, Emulator::Dosbox),
+        (&tandy::LAYOUT_320, Emulator::DosboxX),
+        (&tandy::LAYOUT_640, Emulator::DosboxX),
+    ];
+    for (layout, emu) in cases {
+        for (name, label, codes) in [
+            ("identite", "palette identité", &identity),
+            ("remap", remap_label.as_str(), &remap),
+        ] {
+            let case = format!("{}-{}-{name}", layout.width, emu.label().to_lowercase());
+            let (n, d) = run_case(&dir, layout, emu, &case, label, codes)?;
+            total += n;
+            details.extend(d);
+        }
     }
     let (refused, d) = run_refusal(&dir)?;
     details.extend(d);
@@ -345,17 +401,23 @@ mod tests {
 
     #[test]
     fn test_projects_are_compliant() {
-        for codes in [(0..16).collect::<Vec<u32>>(), scrambled()] {
-            let report = sprite_hardware::validate::validate_project(&project(&codes).unwrap());
-            assert!(!report.has_errors());
+        for layout in [tandy::LAYOUT_160, tandy::LAYOUT_320, tandy::LAYOUT_640] {
+            for codes in [(0..16).collect::<Vec<u32>>(), scrambled()] {
+                let p = project(layout.mode, &codes).unwrap();
+                let report = sprite_hardware::validate::validate_project(&p);
+                assert!(!report.has_errors());
+            }
+            for (x, y) in positions(layout.width) {
+                assert!(x % 2 == 0 && u32::from(x) + SIZE.width.div_ceil(2) * 2 <= layout.width);
+                assert!(u32::from(y) + SIZE.height <= 200);
+            }
         }
+        assert_eq!(positions(640), [(0, 0), (318, 93), (618, 187)]);
+        // Lignes 93 et 187 : banques 1 et 3 du 320×200, 1 et 1 du 160×200.
+        assert_eq!((93 % 4, 187 % 4), (1, 3));
         let mut seen = scrambled();
         seen.sort_unstable();
         seen.dedup();
         assert_eq!(seen.len(), 16);
-        for &(x, y) in &POSITIONS {
-            assert!(x % 2 == 0 && u32::from(x) + SIZE.width.div_ceil(2) * 2 <= 640);
-            assert!(u32::from(y) + SIZE.height <= 200);
-        }
     }
 }

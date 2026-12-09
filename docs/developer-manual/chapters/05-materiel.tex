@@ -1242,14 +1242,22 @@ outils de palette traitent les deux modes par les règles \code{Fixed} et
 Exports : section~\ref{sec:exp-ega} ; vérification :
 section~\ref{sec:verif-ega}.
 
-\subsection{Tandy 1000 SL/TL/RL : Video~II, 640×200 en 16 couleurs (ajout de l'utilisateur, 2026-12-08)}
+\subsection{Tandy 1000 : trois modes 16~couleurs (ajout de l'utilisateur, 2026-12-08 et 2026-12-09)}
 \label{sec:mat-tandy}
 
-\fichier{profiles/tandy.rs} (référence \code{[tandy-1000]}, ADR-071)
-décrit la machine \code{tandy-1000} et son unique mode
-\code{sw-640x200} : \code{SpriteKind::Software}, \code{Transparency::Mask},
-\code{SizeRule::Any} jusqu'à 640×200, grille 8×8, \code{limits: None},
-pixel affiché 1:2 (\code{PixelAspect::TALL} ; rapport réel 5:12).
+\fichier{profiles/tandy.rs} (référence \code{[tandy-1000]}, ADR-071 et
+ADR-072) décrit la machine \code{tandy-1000} et ses trois modes, tous
+\code{SpriteKind::Software}, \code{Transparency::Mask}, \code{SizeRule::Any}
+jusqu'à la résolution de l'écran, grille 8×8, \code{limits: None} :
+\begin{itemize}
+  \item \code{sw-160x200} (mode BIOS 08h, toute la famille Tandy 1000 et
+    PCjr) : pixel affiché 2:1 (\code{PixelAspect::WIDE} ; rapport réel
+    5:3) ;
+  \item \code{sw-320x200} (mode BIOS 09h, toute la famille) : pixel
+    affiché 1:1 (rapport réel 5:6) ;
+  \item \code{sw-640x200} (mode Video~II, SL/TL/RL seulement) : pixel
+    affiché 1:2 (\code{PixelAspect::TALL} ; rapport réel 5:12).
+\end{itemize}
 
 \paragraph{Nature des sources.} Le mode n'est \emph{pas} documenté par
 Tandy : le manuel technique du SL \cite{tandy-sl-tr} décrit le circuit
@@ -1287,13 +1295,23 @@ de changer de mode.
 permutation admise, code 16 refusé ; conversion :
 \code{convert::tests::conversion\_to\_tandy\_is\_compliant}).
 
-\paragraph{Ce qui n'est pas modélisé.} Les modes 160×200 et 320×200 en
-16~couleurs (modes BIOS 08h et 09h, quatre bancs de 8~Ko entrelacés),
-communs à toute la famille Tandy 1000, ne sont pas proposés ; la
-détection du programme d'exemple (signatures \hex{FFFF:000E} = \hex{FF}
-et \hex{FC00:0000} = \hex{21}) ne distingue pas un SL/TL/RL d'un EX/HX,
-sur lequel le mode n'existe pas. Exports : section~\ref{sec:exp-tandy} ;
-vérification : section~\ref{sec:verif-tandy}.
+\paragraph{Modes 08h et 09h (ADR-072).} 160×200 et 320×200 en 16~couleurs
+partagent la palette et le format binaire du 640×200, avec des mémoires
+entrelacées à \hex{B800:0000} : deux banques de 8~Ko (lignes paires puis
+impaires) et 80~octets par ligne en 08h, quatre banques (ligne modulo~4)
+et 160~octets par ligne en 09h, mêmes conventions de quartet. Ces modes
+sont vérifiés dans DOSBox (Tandy 1000 d'origine) et, pour le 09h, aussi
+dans DOSBox-X ; le 08h de DOSBox-X affiche un écran noir
+(section~\ref{sec:verif-tandy}). DOSBox se charge lui-même du mode
+(\code{INT 10h}) : le \code{.COM} ne reprogramme ni le 6845 ni le registre
+5, il règle seulement les registres de palette.
+
+\paragraph{Détection.} La signature \hex{FFFF:000E} = \hex{FF} et
+\hex{FC00:0000} = \hex{21} identifie la famille Tandy 1000 mais ne
+distingue pas un SL/TL/RL d'un EX/HX ; sur un EX/HX, le \code{.COM} du
+640×200 met le mode en route sans effet utile (modes 08h et 09h
+inchangés). Exports : section~\ref{sec:exp-tandy} ; vérification :
+section~\ref{sec:verif-tandy}.
 
 \subsection{Thomson TO9 : mode attributs (jalon~5)}
 \label{sec:mat-to9}

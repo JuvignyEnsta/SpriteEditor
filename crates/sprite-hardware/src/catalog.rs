@@ -58,16 +58,21 @@ const IMPLEMENTED: &[MachineProfile] = &[
     },
     MachineProfile {
         id: "tandy-1000",
-        name: "Tandy 1000 SL/TL/RL",
+        name: "Tandy 1000",
         family: "Tandy",
         models: &[
-            ts!("Tandy 1000 SL, SL/2, TL, TL/2, TL/3, RL, RLX (640 Ko de mémoire vive)"),
+            ts!(
+                "160×200 et 320×200 en 16 couleurs : toute la famille Tandy 1000 (1000, A, SX, EX, HX, TX, SL, TL, RL)"
+            ),
+            ts!(
+                "640×200 en 16 couleurs : Tandy 1000 SL, SL/2, TL, TL/2, TL/3, RL, RLX seulement (640 Ko de mémoire vive)"
+            ),
             ts!("moniteur RGBI (Tandy CM-5, CM-11 ou compatible CGA)"),
         ],
         modes: tandy::MODES,
         planned: &[],
         notes: ts!(
-            "Sprites logiciels ; mode Video II 640×200 en 16 couleurs, non documenté par Tandy (règles relevées dans 86Box)."
+            "Sprites logiciels ; modes BIOS 08h (160×200) et 09h (320×200) en 16 couleurs de toute la famille, et mode Video II 640×200 en 16 couleurs des seuls SL, TL et RL, non documenté par Tandy (règles relevées dans 86Box)."
         ),
     },
     MachineProfile {

@@ -5498,8 +5498,18 @@ impl Exporter for EgaAsm {
 /// (routine, programme, frame et pile tiennent dans le segment de 64 Ko).
 const TANDY_EXAMPLE_MAX: usize = 60_000;
 
-/// Tandy 1000 SL/TL/RL : sprite masqué du Video II 640×200 en 16 couleurs
-/// (quatre bits par pixel, mémoire linéaire), palette.
+/// Statut des exporteurs Tandy selon le mode : 160×200 et 320×200 exécutés
+/// dans DOSBox (`machine=tandy`, cible `tandy`), 640×200 seulement contrôlé
+/// dans DOSBox-X, qui n'émule pas un SL/TL/RL (ADR-071, ADR-072).
+fn tandy_status(mode: &str) -> ExportStatus {
+    match mode {
+        "sw-160x200" | "sw-320x200" => ExportStatus::EmulatorVerified,
+        _ => ExportStatus::TestedByVectors,
+    }
+}
+
+/// Tandy 1000 : sprite masqué des modes en 16 couleurs (160×200, 320×200
+/// et Video II 640×200 ; quatre bits par pixel), palette.
 pub struct TandyLinear;
 
 impl Exporter for TandyLinear {
@@ -5508,24 +5518,30 @@ impl Exporter for TandyLinear {
     }
     fn name(&self) -> &'static str {
         t(
-            "Tandy 1000 SL/TL/RL : sprite masqué du 640×200 en 16 couleurs (masque, donnée par octet), palette",
+            "Tandy 1000 : sprite masqué en 16 couleurs (160×200, 320×200, 640×200 ; masque, donnée par octet), palette",
         )
     }
     fn status(&self) -> ExportStatus {
         ExportStatus::TestedByVectors
     }
+    fn status_for(&self, _machine: &str, mode: &str) -> ExportStatus {
+        tandy_status(mode)
+    }
     fn description(&self) -> &'static str {
         t(
-            "Video II 640×200 en 16 couleurs. .tdy : par frame, lignes de haut en bas, pour chaque octet d'écran \
-         (2 pixels, pixel de gauche dans le quartet haut) deux octets : masque (quartet Fh = transparent) puis \
-         donnée (valeur = registre de palette 10h + valeur) ; octet du pixel (x, y) en A000:320×y+x/2 (mémoire \
+            "Modes en 16 couleurs du Tandy 1000 : 160×200 (08h) et 320×200 (09h) de toute la famille, Video II \
+         640×200 des SL/TL/RL. .tdy : par frame, lignes de haut en bas, pour chaque octet d'écran (2 pixels, pixel \
+         de gauche dans le quartet haut) deux octets : masque (quartet Fh = transparent) puis donnée (valeur = \
+         registre de palette 10h + valeur). Octet du pixel (x, y) : 160×200 en B800:2000h×(y mod 2)+80×(y div \
+         2)+x/2 ; 320×200 en B800:2000h×(y mod 4)+160×(y div 4)+x/2 ; 640×200 en A000:320×y+x/2 (mémoire \
          linéaire, registre 5 du Video Array à 1). Affichage : écran = (écran AND masque) OR donnée. Fichier .pal : \
-         seize codes RGBI (0 à 15) des registres de palette 10h à 1Fh (index en 3DAh, valeur en 3DEh). Mode non \
-         documenté par Tandy : disposition relevée dans 86Box (SL/2) ; contrôlée dans DOSBox-X, pas sur matériel.",
+         seize codes RGBI (0 à 15) des registres de palette 10h à 1Fh (index en 3DAh, valeur en 3DEh). 160×200 et \
+         320×200 vérifiés dans DOSBox (machine tandy) ; 640×200, mode non documenté par Tandy : disposition \
+         relevée dans 86Box (SL/2), contrôlée dans DOSBox-X, pas sur matériel.",
         )
     }
     fn supports(&self, machine: &str, mode: &str) -> bool {
-        machine == "tandy-1000" && mode == "sw-640x200"
+        machine == "tandy-1000" && tandy::layout(mode).is_some()
     }
     fn export(&self, ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatError> {
         let mut files = Vec::new();
@@ -5577,8 +5593,8 @@ impl Exporter for TandyLinear {
     }
 }
 
-/// Tandy 1000 SL/TL/RL : routine x86 + programme `.COM` d'exemple qui met
-/// le Video II en route sans pilote résident.
+/// Tandy 1000 : routine x86 + programme `.COM` d'exemple (modes BIOS 08h et
+/// 09h, ou Video II 640×200 mis en route sans pilote résident).
 pub struct TandyAsm;
 
 impl Exporter for TandyAsm {
@@ -5586,23 +5602,28 @@ impl Exporter for TandyAsm {
         "tandy-asm"
     }
     fn name(&self) -> &'static str {
-        t(
-            "Tandy 1000 SL/TL/RL : routine x86 d'affichage masqué en 640×200×16 (vasm, AT&T) + exemple .COM",
-        )
+        t("Tandy 1000 : routine x86 d'affichage masqué en 16 couleurs (vasm, AT&T) + exemple .COM")
     }
     fn status(&self) -> ExportStatus {
         ExportStatus::TestedByVectors
     }
+    fn status_for(&self, _machine: &str, mode: &str) -> ExportStatus {
+        tandy_status(mode)
+    }
     fn description(&self) -> &'static str {
         t(
             "tandy_draw.s (8086 mode réel, vasm vasmx86_std, syntaxe AT&T) : tandy_draw_masked, DS:SI = données \
-         tandy-linear d'une frame, ES:DI = A000h:(320×y+x/2), CX = largeur en octets, DX = hauteur ; détruit AX, \
-         CX, DX, SI, DI, BP ; positionnement à l'octet (2 pixels). exemple.s : vasmx86_std -Fbin -o exemple.com \
-         exemple.s (DOS, sans TANDY11) : contrôle la signature Tandy, le BIOS à 624 Ko et la place du programme \
-         (la page Video II en 90000h recouvre 48 Ko de mémoire DOS), puis mode BIOS 0Ah, palette 10h à 1Fh, \
+         tandy-linear d'une frame, ES:DI = octet d'écran (160×200 et 320×200 : B800h:2000h×(y mod 2 ou 4)+80 ou \
+         160×(y div 2 ou 4)+x/2, la routine passant d'une banque à l'autre ; 640×200 : A000h:320×y+x/2), CX = \
+         largeur en octets, DX = hauteur ; détruit AX, CX, DX, SI, DI, BP ; positionnement à l'octet (2 pixels). \
+         exemple.s : vasmx86_std -Fbin -o exemple.com exemple.s (DOS) : contrôle la signature Tandy. 160×200 et \
+         320×200 : mode BIOS 08h ou 09h (en 09h, contrôle que les 16 Ko sous le sommet annoncé par le BIOS \
+         appartiennent au programme), palette 10h à 1Fh, fond, première frame, attente d'une touche et mode texte \
+         ; vérifiés dans DOSBox (machine tandy). 640×200 (sans TANDY11) : contrôle le BIOS à 624 Ko et la place du \
+         programme (la page Video II en 90000h recouvre 48 Ko de mémoire DOS), puis mode BIOS 0Ah, palette, \
          registre 3 = 14h, 6845 à une ligne par rangée (R4 = FFh, R5 = 6, R6 = C8h, R7 = E0h, R9 = 0), registre 5 \
-         = 1, fond, première frame, attente d'une touche, registre 5 = 0 et mode texte ; omis si la frame dépasse \
-         60 000 octets. Séquence relevée dans 86Box (SL/2) ; contrôlée dans DOSBox-X, pas sur matériel.",
+         = 1, fond, première frame, touche, registre 5 = 0 et mode texte ; séquence relevée dans 86Box (SL/2), \
+         contrôlée dans DOSBox-X, pas sur matériel. exemple.s est omis si la frame dépasse 60 000 octets.",
         )
     }
     fn supports(&self, machine: &str, mode: &str) -> bool {
@@ -5617,12 +5638,16 @@ impl Exporter for TandyAsm {
         let size = f.frame.size();
         let dn = format!("{}.tdy", ctx.base);
         let pn = format!("{}.pal", ctx.base);
-        let (x, y) = (256, 80);
+        let layout = tandy::layout(ctx.mode.id)
+            .ok_or_else(|| FormatError::Unsupported(tr!("mode Tandy inconnu : {}", ctx.mode.id)))?;
+        // Exemple vers le tiers gauche de l'écran, x pair.
+        let (x, y) = ((layout.width * 2 / 5) as u16, 80);
         let cc = ColorContext::for_sprite(ctx.mode, ctx.project, f.sprite);
         let palette = tandy::encode_palette(&cc.codes)?;
         let big = data.len() > TANDY_EXAMPLE_MAX;
         let program = (!big).then(|| {
             crate::asm::tandy_example_com(&crate::asm::TandyExample {
+                layout,
                 data: &dn,
                 palette: &pn,
                 width: size.width as u16,
@@ -5635,7 +5660,7 @@ impl Exporter for TandyAsm {
         let mut files = vec![
             OutputFile {
                 name: "tandy_draw.s".into(),
-                bytes: crate::asm::TANDY_DRAW_MASKED.as_bytes().to_vec(),
+                bytes: crate::asm::tandy_routine(layout).into_bytes(),
             },
             OutputFile {
                 name: dn,
