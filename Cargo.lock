@@ -3099,7 +3099,7 @@ dependencies = [
 
 [[package]]
 name = "sprite-app"
-version = "0.2.2"
+version = "0.2.3"
 dependencies = [
  "eframe",
  "rfd",
@@ -3112,7 +3112,7 @@ dependencies = [
 
 [[package]]
 name = "sprite-cli"
-version = "0.2.2"
+version = "0.2.3"
 dependencies = [
  "clap",
  "sprite-core",
@@ -3123,7 +3123,7 @@ dependencies = [
 
 [[package]]
 name = "sprite-core"
-version = "0.2.2"
+version = "0.2.3"
 dependencies = [
  "base64",
  "proptest",
@@ -3134,7 +3134,7 @@ dependencies = [
 
 [[package]]
 name = "sprite-formats"
-version = "0.2.2"
+version = "0.2.3"
 dependencies = [
  "png",
  "proptest",
@@ -3148,7 +3148,7 @@ dependencies = [
 
 [[package]]
 name = "sprite-hardware"
-version = "0.2.2"
+version = "0.2.3"
 dependencies = [
  "proptest",
  "sprite-core",
@@ -3157,18 +3157,18 @@ dependencies = [
 
 [[package]]
 name = "sprite-i18n"
-version = "0.2.2"
+version = "0.2.3"
 dependencies = [
  "sprite-i18n-macros",
 ]
 
 [[package]]
 name = "sprite-i18n-macros"
-version = "0.2.2"
+version = "0.2.3"
 
 [[package]]
 name = "sprite-render"
-version = "0.2.2"
+version = "0.2.3"
 dependencies = [
  "sprite-core",
  "sprite-hardware",
@@ -3177,7 +3177,7 @@ dependencies = [
 
 [[package]]
 name = "sprite-verify"
-version = "0.2.2"
+version = "0.2.3"
 dependencies = [
  "sprite-core",
  "sprite-formats",

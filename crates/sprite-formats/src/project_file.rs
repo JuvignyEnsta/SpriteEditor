@@ -8,7 +8,7 @@
 //! {
 //!   "format": "retro-sprite-editor/projet",
 //!   "version": 4,
-//!   "generator": "sprite-formats 0.2.2",
+//!   "generator": "sprite-formats 0.2.3",
 //!   "project": { "name": …, "machine": …, "mode": …, "palettes": […], "sheets": […] }
 //! }
 //! ```
