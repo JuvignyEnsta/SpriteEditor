@@ -41,7 +41,10 @@
 //!   [`crate::compose::repair`]) → la frame devient ce que le circuit
 //!   affichera : paire multicolore uniformisée (pixel de gauche), pixel
 //!   masqué remplacé par la couleur affichée, index sans couche effacé ;
-//!   [`repair_sprite_frame`] l'enchaîne après les réparations ci-dessus.
+//!   grille × couches du C64 (ADR-073), pixels des tuiles en surnombre
+//!   (au-delà des 8 sprites matériels) remplacés par ce que le circuit
+//!   affiche ; [`repair_sprite_frame`] l'enchaîne après les réparations
+//!   ci-dessus.
 
 use crate::context::{ColorContext, snap_direct};
 use crate::ham::{HamMode, approximate_frame_row, base_codes};
@@ -64,8 +67,10 @@ pub struct RepairOutcome {
 }
 
 /// Réparation d'une frame **d'un sprite** : [`repair_frame`], puis, dans un
-/// mode composé, [`crate::compose::repair`] avec la pile de couches du
-/// sprite. `None` si rien n'est à réparer.
+/// mode composé, [`crate::compose::repair_sprite`] avec la pile de couches
+/// du sprite (budget d'une grille × couches compris : les tuiles en surnombre
+/// sont calculées sur le sprite tel qu'il est). `None` si rien n'est à
+/// réparer.
 pub fn repair_sprite_frame(
     mode: &ModeProfile,
     ctx: &ColorContext,
@@ -78,7 +83,10 @@ pub fn repair_sprite_frame(
     };
     let stack = crate::compose::effective_stack(rule, sprite);
     let base = first.as_ref().map_or(frame, |o| &o.frame);
-    match (crate::compose::repair(rule, &stack, base), first) {
+    match (
+        crate::compose::repair_sprite(rule, &stack, sprite, base),
+        first,
+    ) {
         (None, first) => first,
         (Some(second), None) => Some(second),
         (Some(second), Some(mut first)) => {

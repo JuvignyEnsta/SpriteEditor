@@ -6,7 +6,9 @@
 //! - références des placements (sprite, animation, frame existants) ;
 //! - nombre de sprites matériels simultanés (`HardwareLimits::max_sprites`) ;
 //!   un sprite composé (mode doté d'une règle de composition) occupe
-//!   **autant de canaux que de couches** (`compose::channels`) ;
+//!   **autant de canaux que de couches** (`compose::channels`), et, dans
+//!   une grille × couches du C64 (ADR-073), autant que de tuiles occupées de
+//!   toutes ses couches ;
 //! - sprites par ligne de balayage (`HardwareLimits::max_per_line`) : le
 //!   matériel compte un sprite sur toutes les lignes de sa hauteur, pixels
 //!   transparents compris ; au-delà de la limite, les sprites de plus faible
@@ -756,6 +758,40 @@ mod tests {
             .find(|d| d.code == "scene.too-many-sprites")
             .unwrap();
         assert!(too_many.message.contains("11"), "{}", too_many.message);
+    }
+
+    /// Grille × couches du C64 (ADR-073) : chaque tuile occupée compte pour
+    /// un sprite matériel dans la scène, les tuiles vides non.
+    #[test]
+    fn c64_grid_counts_one_channel_per_occupied_tile() {
+        use sprite_core::{LayerKind, LayerStack};
+        let mut p = project("c64", "hw-composite", 2);
+        let size = Size::new(48, 42);
+        let s = &mut p.sheets[0].sprites[0];
+        s.size = size;
+        s.layers = Some(LayerStack::new([LayerKind::C64Hires { slot: 1 }]));
+        let mut f = sprite_core::Frame::new(size, 0).unwrap();
+        // Trois tuiles occupées sur quatre.
+        for (x, y) in [(0, 0), (30, 0), (0, 30)] {
+            f.pixels.set(Point::new(x, y), 4);
+        }
+        s.animations[0].frames[0] = f;
+        let (_, mode) = crate::catalog::find_mode("c64", "hw-composite").unwrap();
+        assert_eq!(crate::compose::channels(mode, &p.sheets[0].sprites[0]), 3);
+        // 3 + 3 + 1 + 1 = 8 : accepté ; 3 + 3 + 3 = 9 : refusé.
+        place(&mut p, &[(1, 0, 0), (1, 60, 0), (2, 120, 0), (2, 150, 0)]);
+        assert!(
+            !validate_scene(&p, 0)
+                .iter()
+                .any(|d| d.code == "scene.too-many-sprites")
+        );
+        place(&mut p, &[(1, 0, 0), (1, 60, 0), (1, 120, 0)]);
+        let d = validate_scene(&p, 0);
+        let too_many = d
+            .iter()
+            .find(|d| d.code == "scene.too-many-sprites")
+            .unwrap();
+        assert!(too_many.message.contains('9'), "{}", too_many.message);
     }
 
     #[test]

@@ -37,9 +37,10 @@ use eframe::egui::{self, Color32, RichText, Vec2};
 use sprite_core::{LayerKind, LayerStack, Px, Size, Sprite, SpriteRef, V9938Combine};
 use sprite_hardware::ModeProfile;
 use sprite_hardware::compose::{
-    V9938_CC, decompose_frame, effective_stack, layer_label, next_deduce_offsets, next_stack,
-    next_tiles, next_unified, omit_empty_tiles, or_closure, set_layers, stack_diagnostics,
-    stack_tiles, tile_diagnostics, tile_grid, v9938_or_stack, v9938_technique,
+    V9938_CC, decompose_frame, effective_stack, grid_cells, grid_sprites, layer_label,
+    next_deduce_offsets, next_stack, next_tiles, next_unified, omit_empty_tiles, or_closure,
+    set_layers, stack_diagnostics, stack_tiles, tile_diagnostics, tile_grid, v9938_or_stack,
+    v9938_technique,
 };
 use sprite_hardware::model::{AmigaChipset, CompositionRule, TileTarget};
 use sprite_hardware::validate::{Location, Severity};
@@ -196,6 +197,58 @@ fn unrepresentable_pixels(rule: CompositionRule, sprite: &Sprite, stack: &LayerS
         .flat_map(|a| &a.frames)
         .map(|f| decompose_frame(rule, stack, f).issues.len())
         .sum()
+}
+
+/// Sprites matériels d'une **grille × couches** (C64, image plus grande
+/// qu'une tuile de 24×21, ADR-073), par rang de couche : `(numéro, colonne,
+/// ligne)` de chaque tuile occupée. `None` hors grille (une couche = un
+/// sprite matériel).
+fn grid_numbers(
+    rule: CompositionRule,
+    stack: &LayerStack,
+    sprite: &Sprite,
+) -> Option<Vec<Vec<(usize, u8, u8)>>> {
+    let tile = rule.grid_tile()?;
+    if sprite.size == tile {
+        return None;
+    }
+    let mut out = vec![Vec::new(); stack.len()];
+    for (n, g) in grid_sprites(rule, stack, sprite).iter().enumerate() {
+        if let Some(v) = out.get_mut(g.rank) {
+            v.push((n, g.col, g.row));
+        }
+    }
+    Some(out)
+}
+
+/// Libellé des sprites matériels d'une couche en grille : « sprites n+1 à
+/// n+3 : tuiles (0, 0), (1, 0), (1, 1) », ou « aucune tuile occupée ».
+fn grid_layer_text(tiles: &[(usize, u8, u8)]) -> String {
+    let cells: Vec<String> = tiles
+        .iter()
+        .map(|&(_, c, r)| format!("({c}, {r})"))
+        .collect();
+    match tiles {
+        [] => t("aucune tuile occupée (aucun sprite matériel)").to_owned(),
+        [(n, ..)] => tr!("sprite n+{n} : tuile {}", cells.join(", ")),
+        [(a, ..), .., (b, ..)] => tr!("sprites n+{a} à n+{b} : tuiles {}", cells.join(", ")),
+    }
+}
+
+/// Texte du coût d'une grille × couches : tuiles occupées (= sprites
+/// matériels) sur le budget de la machine, grille de `cols`×`rows` tuiles.
+fn grid_cost_text(rule: CompositionRule, k: usize, cols: u32, rows: u32) -> String {
+    let max = rule.total_sprites();
+    let mut text = tr!(
+        "grille de {cols}×{rows} tuiles de 24×21 : {k} tuile(s) occupée(s) = {k} sprite(s) matériel(s) sur {max} (chaque tuile occupée d'une couche est un sprite, de sa couleur propre)"
+    );
+    if k > max {
+        text.push_str(&tr!(
+            " ; les tuiles au-delà du sprite n+{} ne seraient pas affichées (réparation assistée : les effacer)",
+            max - 1
+        ));
+    }
+    text
 }
 
 /// Texte du coût d'une pile de `k` couches selon la technique.
@@ -374,13 +427,23 @@ pub fn layers_body(app: &mut EditorApp, ui: &mut egui::Ui, st: &mut LayersState)
         }
     }
     let mut action: Option<(usize, isize)> = None; // (rang, −1 haut, +1 bas, 0 supprimer)
+    // Grille × couches (ADR-073) : sprites matériels de chaque couche du
+    // brouillon, d'après les pixels du sprite converti.
+    let draft_stack = LayerStack::new(st.draft.iter().copied());
+    let grid = st
+        .target
+        .and_then(|r| app.doc.project.sprite(r).ok())
+        .and_then(|s| grid_numbers(st.rule, &draft_stack, s));
     egui::Grid::new("couches-brouillon")
         .striped(true)
         .show(ui, |ui| {
             let n = st.draft.len();
             let or = v9938 && v9938_technique(&LayerStack::new(st.draft.iter().copied())).is_or();
             for (r, kind) in st.draft.iter_mut().enumerate() {
-                ui.label(tr!("sprite n+{r}"));
+                match grid.as_ref().and_then(|g| g.get(r)) {
+                    Some(tiles) => ui.label(grid_layer_text(tiles)),
+                    None => ui.label(tr!("sprite n+{r}")),
+                };
                 ui.label(layer_label(*kind, ""));
                 if v9938 {
                     ui.label(if or && r > 0 { "CC = 1" } else { "CC = 0" });
@@ -431,8 +494,28 @@ pub fn layers_body(app: &mut EditorApp, ui: &mut egui::Ui, st: &mut LayersState)
         }
         None => {}
     }
-    ui.label(cost_text(st.rule, st.draft.len()));
-    let stack = LayerStack::new(st.draft.iter().copied());
+    match (&grid, st.rule.grid_tile()) {
+        (Some(g), Some(tile)) => {
+            let (cols, rows) = grid_cells(tile, st.size);
+            ui.label(grid_cost_text(
+                st.rule,
+                g.iter().map(Vec::len).sum(),
+                cols,
+                rows,
+            ));
+        }
+        (None, Some(tile)) if st.size != tile => {
+            let (cols, rows) = grid_cells(tile, st.size);
+            ui.label(tr!(
+                "Grille de {cols}×{rows} tuiles de 24×21 : chaque tuile occupée d'une couche sera un sprite matériel, de la couleur propre de la couche ; {} au plus en tout, couches comprises.",
+                st.rule.total_sprites()
+            ));
+        }
+        _ => {
+            ui.label(cost_text(st.rule, st.draft.len()));
+        }
+    }
+    let stack = draft_stack;
     let diagnostics = stack_diagnostics(st.rule, &stack, Location::default());
     for d in &diagnostics {
         let colour = if d.severity == Severity::Error {
@@ -881,6 +964,7 @@ pub(crate) fn palette_groups(
     if !rule.index_per_layer() {
         return v9938_palette_groups(&stack, groups, entries);
     }
+    let grid = grid_numbers(rule, &stack, sprite);
     for (r, layer) in stack.layers.iter().enumerate() {
         let indices: Vec<usize> = layer
             .kind
@@ -889,13 +973,15 @@ pub(crate) fn palette_groups(
             .map(|i| i as usize)
             .filter(|&i| i < entries)
             .collect();
-        groups.push((
-            Some(tr!(
-                "{} — sprite n+{r}",
-                layer_label(layer.kind, &layer.name)
-            )),
-            indices,
-        ));
+        let header = match grid.as_ref().and_then(|g| g.get(r)) {
+            Some(tiles) => format!(
+                "{} — {}",
+                layer_label(layer.kind, &layer.name),
+                grid_layer_text(tiles)
+            ),
+            None => tr!("{} — sprite n+{r}", layer_label(layer.kind, &layer.name)),
+        };
+        groups.push((Some(header), indices));
     }
     let used = |i: usize| {
         sprite
@@ -1033,7 +1119,22 @@ impl EditorApp {
         };
         let ctx = self.doc.color_context();
         let stack = effective_stack(rule, &sprite).into_owned();
-        ui.label(stack_cost_text(rule, &stack));
+        let grid = grid_numbers(rule, &stack, &sprite);
+        match (&grid, rule.grid_tile()) {
+            (Some(g), Some(tile)) => {
+                let (cols, rows) = grid_cells(tile, sprite.size);
+                let k = g.iter().map(Vec::len).sum();
+                let text = grid_cost_text(rule, k, cols, rows);
+                if k > rule.total_sprites() {
+                    ui.colored_label(Color32::from_rgb(220, 50, 40), text);
+                } else {
+                    ui.label(text);
+                }
+            }
+            _ => {
+                ui.label(stack_cost_text(rule, &stack));
+            }
+        }
         let line = rule.per_line().unwrap_or(usize::MAX);
         let four_bit = matches!(rule, CompositionRule::NextRelative { four_bit: true, .. });
         for (r, layer) in stack.layers.iter().enumerate() {
@@ -1069,7 +1170,14 @@ impl EditorApp {
                     ui.painter()
                         .rect_filled(rect, 0.0, Color32::from_rgb(c.r, c.g, c.b));
                 }
-                if rule.sprites_per_layer() == 2 {
+                if let Some(tiles) = grid.as_ref().and_then(|g| g.get(r)) {
+                    // Grille × couches : une couche = ses tuiles occupées.
+                    ui.label(format!(
+                        "{} — {}",
+                        layer_label(layer.kind, &layer.name),
+                        grid_layer_text(tiles)
+                    ));
+                } else if rule.sprites_per_layer() == 2 {
                     // Amiga : une colonne = la paire attachée n+r (sprites
                     // 2(n+r) et 2(n+r)+1).
                     ui.label(tr!(
@@ -1295,6 +1403,64 @@ mod tests {
         assert!(matches!(app.dialog, Some(Dialog::Layers(_))));
         // L'affichage seul ne crée aucune étape d'historique.
         assert_eq!(app.doc.history.undo_len(), 1);
+    }
+
+    /// Grille × couches (ADR-073) : libellés des tuiles par couche, coût et
+    /// rendu du panneau, de la palette et du dialogue avec un sprite 72×42.
+    #[test]
+    fn grid_sprite_lists_tiles_per_layer_and_budget() {
+        let (ctx, mut app) = composite_app();
+        let (_, mode) = find_mode("c64", "hw-composite").unwrap();
+        let size = sprite_core::Size::new(72, 42);
+        let mut s = Sprite::new("grand", size, 0).unwrap();
+        s.layers = Some(LayerStack::new([
+            LayerKind::C64Hires { slot: 1 },
+            LayerKind::C64Multicolor,
+        ]));
+        let f = &mut s.animations[0].frames[0];
+        f.pixels.set(Point::new(30, 0), 4); // contour, tuile (1, 0)
+        for (x, y) in [(0, 0), (48, 0), (0, 21), (24, 21), (48, 21)] {
+            f.pixels.set(Point::new(x, y), 2);
+            f.pixels.set(Point::new(x + 1, y), 2);
+        }
+        let stack = s.layers.clone().unwrap();
+        let g = grid_numbers(rule(), &stack, &s).unwrap();
+        assert_eq!(g[0], vec![(0, 1, 0)]);
+        assert_eq!(g[1].len(), 5);
+        assert_eq!(grid_layer_text(&g[0]), "sprite n+0 : tuile (1, 0)");
+        assert_eq!(
+            grid_layer_text(&g[1]),
+            "sprites n+1 à n+5 : tuiles (0, 0), (2, 0), (0, 1), (1, 1), (2, 1)"
+        );
+        assert!(grid_cost_text(rule(), 6, 3, 2).contains("6 sprite(s) matériel(s) sur 8"));
+        assert!(grid_cost_text(rule(), 9, 3, 3).contains("au-delà du sprite n+7"));
+        // Hors grille (24×21) : une couche = un sprite.
+        let small = Sprite::new("p", sprite_core::Size::new(24, 21), 0).unwrap();
+        assert!(grid_numbers(rule(), &stack, &small).is_none());
+        let groups = palette_groups(mode, Some(&s), 16);
+        assert!(
+            groups[2]
+                .0
+                .as_deref()
+                .unwrap()
+                .contains("sprites n+1 à n+5")
+        );
+        // Rendu sans fenêtre du panneau et du dialogue.
+        app.doc.project.sheets[0].sprites[0] = s;
+        app.dialog = Some(Dialog::Layers(LayersState::for_sprite(
+            rule(),
+            app.doc.cursor.sprite,
+            app.doc.sprite().unwrap(),
+        )));
+        app.view.hardware_preview = true;
+        for _ in 0..2 {
+            let _ = ctx.run(egui::RawInput::default(), |ctx| {
+                egui::SidePanel::right("d").show(ctx, |ui| app.right_panel(ui));
+                egui::CentralPanel::default().show(ctx, |ui| app.canvas_panel(ui));
+                crate::dialogs::show(&mut app, ctx);
+            });
+        }
+        assert!(matches!(app.dialog, Some(Dialog::Layers(_))));
     }
 
     #[test]

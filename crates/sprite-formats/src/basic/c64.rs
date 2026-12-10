@@ -28,6 +28,19 @@
 //! `$D025`/`$D026`, `$D017`/`$D01D` et `$D01B` restent communs à toutes les
 //! couches. Les autres programmes gardent la forme simple, octet pour octet.
 //!
+//! **Forme grille** (grille × couches, ADR-073 : un sprite plus grand que
+//! 24×21, ou d'une tuile hors de la case (0, 0)) : chaque tuile occupée d'une
+//! couche est un sprite matériel, rangé comme une couche ci-dessus (dans
+//! l'ordre des numéros : couche de devant d'abord, puis ses tuiles ligne par
+//! ligne), avec un **décalage** `(24·colonne, 21·ligne)`, doublé avec
+//! l'agrandissement. Famille D : tableaux `dx()` et `dy()` en plus, que
+//! `composer` ajoute à `x` et `y` (X sur 9 bits, Y modulo 256 comme les
+//! registres) ; famille A : routine [`C64G_ROUTINE`] (4 octets par tuile dans
+//! la table : couleur et type, décalage X sur 16 bits, décalage Y). Un
+//! décalage Y de plus de 255 lignes (grille trop haute, agrandie) est
+//! refusé. Les programmes sans tuile décalée gardent la forme composée,
+//! octet pour octet.
+//!
 //! **Mémoire** : les blocs occupent le haut de `$2000–$3FFF` (le VIC voit
 //! l'image de la ROM des caractères en `$1000–$1FFF` de la banque 0 : les
 //! blocs ne peuvent pas y être). Le programme abaisse la fin de la mémoire
@@ -244,6 +257,149 @@ pub const C64C_CODE: [u8; 185] = [
     0x60, 0x01, 0x02, 0x04, 0x08, 0x10, 0x20, 0x40, 0x80,
 ];
 
+/// Source vasm (`vasm6502_oldstyle`) de la routine de la famille A pour les
+/// programmes à sprites composés en **grille × couches** (ADR-073), à
+/// assembler en `$C000`, suivie de l'étiquette `c64g_table`. Même interface
+/// que [`C64C_ROUTINE`] (paramètres en 49155–49160, `SYS 49152`), mais chaque
+/// sprite matériel (tuile occupée d'une couche) a dans la table, en plus de sa
+/// couleur et de son type, un décalage X sur 16 bits et un décalage Y sur
+/// 8 bits, ajoutés à la position de l'objet (X sur 9 bits avec son bit 8 dans
+/// `$D010`, Y modulo 256).
+pub const C64G_ROUTINE: &str = r#"; c64g : affichage d'un sprite composé en grille × couches (tuiles décalées) depuis le BASIC (SYS 49152).
+;   CPU 6502, vasm6502_oldstyle ; code en $C000 (RAM libre du C64).
+;   Paramètres (POKE) : 49155 premier sprite matériel h (0-7), 49156 sprite
+;   du projet, 49157/49158 x (bas, haut), 49159 y, 49160 frame.
+;   Table (c64g_table) : nombre de sprites, puis 4 octets par sprite :
+;   premier bloc (pointeur VIC), frames, sprites matériels N, position du
+;   premier dans la table ; puis 4 octets par sprite matériel (tuile) :
+;   couleur propre (bits 3-0, bit 7 = multicolore), décalage X (bas, haut),
+;   décalage Y.
+;   Effet, pour chaque sprite matériel r (0 = devant) : sprite h+r, pointeur
+;   $07F8+h+r = premier bloc + N*frame + r, couleur $D027+h+r, bit de $D01C,
+;   X + dx (9 bits, bit 8 dans $D010), Y + dy (modulo 256), sprite activé
+;   ($D015). Paramètre hors limites (h + N > 8 compris) : rien n'est modifié.
+;   Détruit A, X, Y.
+c64g_entry:
+        jmp c64g_go
+c64g_par:
+        byte 0,0,0,0,0,0        ; h, sprite, x bas, x haut, y, frame
+c64g_blk:
+        byte 0                  ; bloc du sprite matériel courant
+c64g_end:
+        byte 0                  ; h + N (premier sprite matériel non utilisé)
+c64g_xh:
+        byte 0                  ; bits 15-8 de X + dx
+c64g_out:
+        rts                     ; paramètre hors limites : rien n'est modifié
+c64g_go:
+        lda c64g_par+1          ; sprite du projet
+        cmp c64g_table
+        bcs c64g_out
+        asl
+        asl
+        tax                     ; 4 × sprite
+        lda c64g_par+5          ; frame
+        cmp c64g_table+2,x
+        bcs c64g_out
+        lda c64g_par            ; premier sprite matériel
+        cmp #8
+        bcs c64g_out
+        clc
+        adc c64g_table+3,x      ; h + N
+        cmp #9
+        bcs c64g_out
+        sta c64g_end
+        lda c64g_table+1,x      ; premier bloc
+        ldy c64g_par+5
+        beq c64g_first
+c64g_mul:
+        clc
+        adc c64g_table+3,x      ; + N par frame
+        dey
+        bne c64g_mul
+c64g_first:
+        sta c64g_blk
+        lda c64g_table+4,x
+        tax                     ; X = position de la tuile dans la table
+        ldy c64g_par            ; Y = sprite matériel
+c64g_tile:
+        lda c64g_blk
+        sta $07F8,y             ; pointeur
+        inc c64g_blk
+        lda c64g_table,x
+        and #$0F
+        sta $D027,y             ; couleur propre
+        lda c64g_bits,y
+        eor #$FF
+        and $D01C
+        sta $D01C               ; haute résolution par défaut
+        lda c64g_table,x
+        bpl c64g_hires
+        lda c64g_bits,y
+        ora $D01C
+        sta $D01C               ; tuile d'une couche multicolore
+c64g_hires:
+        lda c64g_bits,y
+        ora $D015
+        sta $D015               ; sprite activé
+        lda c64g_bits,y
+        eor #$FF
+        and $D010
+        sta $D010               ; bit 8 de X à 0
+        tya
+        asl
+        tay                     ; 2 × n
+        clc
+        lda c64g_par+2
+        adc c64g_table+1,x      ; X + dx, bits 7-0
+        sta $D000,y
+        lda c64g_par+3
+        adc c64g_table+2,x      ; bits 15-8, retenue comprise
+        sta c64g_xh
+        clc
+        lda c64g_par+4
+        adc c64g_table+3,x      ; Y + dy, modulo 256
+        sta $D001,y
+        tya
+        lsr
+        tay                     ; n
+        lda c64g_xh
+        lsr                     ; retenue = bit 8 de X + dx
+        bcc c64g_low
+        lda c64g_bits,y
+        ora $D010
+        sta $D010
+c64g_low:
+        inx
+        inx
+        inx
+        inx                     ; tuile suivante (4 octets)
+        iny
+        cpy c64g_end
+        bne c64g_tile
+        rts
+c64g_bits:
+        byte 1,2,4,8,16,32,64,128
+"#;
+
+/// Octets de [`C64G_ROUTINE`] assemblée en `$C000` (vasm6502_oldstyle),
+/// sans la table.
+pub const C64G_CODE: [u8; 206] = [
+    0x4C, 0x0D, 0xC0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x60, 0xAD, 0x04, 0xC0,
+    0xCD, 0xCE, 0xC0, 0xB0, 0xF7, 0x0A, 0x0A, 0xAA, 0xAD, 0x08, 0xC0, 0xDD, 0xD0, 0xC0, 0xB0, 0xEC,
+    0xAD, 0x03, 0xC0, 0xC9, 0x08, 0xB0, 0xE5, 0x18, 0x7D, 0xD1, 0xC0, 0xC9, 0x09, 0xB0, 0xDD, 0x8D,
+    0x0A, 0xC0, 0xBD, 0xCF, 0xC0, 0xAC, 0x08, 0xC0, 0xF0, 0x07, 0x18, 0x7D, 0xD1, 0xC0, 0x88, 0xD0,
+    0xF9, 0x8D, 0x09, 0xC0, 0xBD, 0xD2, 0xC0, 0xAA, 0xAC, 0x03, 0xC0, 0xAD, 0x09, 0xC0, 0x99, 0xF8,
+    0x07, 0xEE, 0x09, 0xC0, 0xBD, 0xCE, 0xC0, 0x29, 0x0F, 0x99, 0x27, 0xD0, 0xB9, 0xC6, 0xC0, 0x49,
+    0xFF, 0x2D, 0x1C, 0xD0, 0x8D, 0x1C, 0xD0, 0xBD, 0xCE, 0xC0, 0x10, 0x09, 0xB9, 0xC6, 0xC0, 0x0D,
+    0x1C, 0xD0, 0x8D, 0x1C, 0xD0, 0xB9, 0xC6, 0xC0, 0x0D, 0x15, 0xD0, 0x8D, 0x15, 0xD0, 0xB9, 0xC6,
+    0xC0, 0x49, 0xFF, 0x2D, 0x10, 0xD0, 0x8D, 0x10, 0xD0, 0x98, 0x0A, 0xA8, 0x18, 0xAD, 0x05, 0xC0,
+    0x7D, 0xCF, 0xC0, 0x99, 0x00, 0xD0, 0xAD, 0x06, 0xC0, 0x7D, 0xD0, 0xC0, 0x8D, 0x0B, 0xC0, 0x18,
+    0xAD, 0x07, 0xC0, 0x7D, 0xD1, 0xC0, 0x99, 0x01, 0xD0, 0x98, 0x4A, 0xA8, 0xAD, 0x0B, 0xC0, 0x4A,
+    0x90, 0x09, 0xB9, 0xC6, 0xC0, 0x0D, 0x10, 0xD0, 0x8D, 0x10, 0xD0, 0xE8, 0xE8, 0xE8, 0xE8, 0xC8,
+    0xCC, 0x0A, 0xC0, 0xD0, 0x86, 0x60, 0x01, 0x02, 0x04, 0x08, 0x10, 0x20, 0x40, 0x80,
+];
+
 /// Adresse de la routine (`SYS 49152`).
 pub const ROUTINE_ADDR: u16 = 0xC000;
 /// Fin de la zone des blocs (exclue) : fin de la banque VIC 0.
@@ -263,13 +419,31 @@ pub enum Family {
     Sys,
 }
 
-/// Couche d'un sprite composé (`c64/hw-composite`) : un sprite matériel.
+/// Couche d'un sprite composé (`c64/hw-composite`) : un sprite matériel ;
+/// dans une grille × couches (ADR-073), une tuile occupée d'une couche.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Layer {
     /// Couche multicolore (bit de `$D01C` à 1) ; sinon haute résolution.
     pub multicolor: bool,
     /// Couleur propre (`$D027+n`, code 0–15).
     pub color: u8,
+    /// Case `(colonne, ligne)` de la tuile dans la grille de 24×21 : le
+    /// sprite est placé en `X + 24·colonne`, `Y + 21·ligne` (×2 avec
+    /// l'agrandissement). `(0, 0)` hors grille.
+    pub cell: (u8, u8),
+}
+
+impl Layer {
+    /// Décalage `(dx, dy)` du sprite, en pixels d'écran (registres X et Y),
+    /// avec l'agrandissement ×2 éventuel (`$D01D`/`$D017`, commun à tous les
+    /// sprites du programme).
+    pub fn offset(&self, expand: bool) -> (u32, u32) {
+        let m = if expand { 2 } else { 1 };
+        (
+            24 * m * u32::from(self.cell.0),
+            21 * m * u32::from(self.cell.1),
+        )
+    }
 }
 
 /// Sprite exporté.
@@ -386,6 +560,74 @@ pub fn routine_table(sprites: &[SpriteData], first_blocks: &[u8]) -> Vec<u8> {
     t
 }
 
+/// Vrai si un sprite du programme a une tuile hors de la case (0, 0) : le
+/// programme prend alors la forme « grille » (décalages par sprite matériel,
+/// routine [`C64G_ROUTINE`] en famille A). Sinon, la forme « composée »
+/// d'avant la grille, octet pour octet.
+pub fn is_grid(sprites: &[SpriteData]) -> bool {
+    sprites
+        .iter()
+        .flat_map(|s| &s.layers)
+        .any(|l| l.cell != (0, 0))
+}
+
+/// Table de la routine [`C64G_ROUTINE`] (grille × couches) : nombre de
+/// sprites ; puis, par sprite, premier bloc, frames, sprites matériels `N` et
+/// position (en octets depuis le début de la table) de son premier ; puis
+/// 4 octets par sprite matériel : couleur propre (bits 3–0, bit 7 à 1 pour
+/// une tuile multicolore), décalage X (bas, haut) et décalage Y, agrandissement
+/// compris.
+///
+/// # Erreurs
+/// Table de plus de 256 octets ; décalage Y au-delà de 255 (registre de
+/// 8 bits : grille trop haute pour l'agrandissement vertical).
+pub fn grid_table(
+    sprites: &[SpriteData],
+    first_blocks: &[u8],
+    expand: bool,
+) -> Result<Vec<u8>, FormatError> {
+    let layers: usize = sprites.iter().map(|s| s.layers.len()).sum();
+    let len = 1 + 4 * sprites.len() + 4 * layers;
+    if len > 256 {
+        return Err(FormatError::Unsupported(tr!(
+            "table de la routine de {len} octets (256 au plus) : réduire le nombre de sprites ou de tuiles"
+        )));
+    }
+    let mut t = vec![sprites.len() as u8];
+    let mut at = 1 + 4 * sprites.len();
+    for (s, &b) in sprites.iter().zip(first_blocks) {
+        t.extend([b, s.frame_count() as u8, s.layers.len() as u8, at as u8]);
+        at += 4 * s.layers.len();
+    }
+    for s in sprites {
+        for l in &s.layers {
+            let (dx, dy) = grid_offset(s, l, expand)?;
+            t.extend([
+                (l.color & 0x0F) | if l.multicolor { 0x80 } else { 0 },
+                dx as u8,
+                (dx >> 8) as u8,
+                dy as u8,
+            ]);
+        }
+    }
+    Ok(t)
+}
+
+/// Décalage d'une tuile, refusé si le décalage Y dépasse les 8 bits du
+/// registre Y (une grille de plus de 255 lignes ne tient pas à l'écran).
+fn grid_offset(s: &SpriteData, l: &Layer, expand: bool) -> Result<(u32, u32), FormatError> {
+    let (dx, dy) = l.offset(expand);
+    if dy > 255 {
+        return Err(FormatError::Unsupported(tr!(
+            "sprite « {} » : décalage vertical de {dy} lignes pour la tuile ({}, {}) au-delà des 8 bits du registre Y ; réduire la hauteur de la grille ou retirer l'agrandissement",
+            s.name,
+            l.cell.0,
+            l.cell.1
+        )));
+    }
+    Ok((dx, dy))
+}
+
 /// Table de la routine [`C64C_ROUTINE`] (programme à couches) : nombre de
 /// sprites ; puis, par sprite, premier bloc, frames, couches `N` et position
 /// (en octets depuis le début de la table) de sa première couche ; puis un
@@ -473,8 +715,21 @@ pub fn program(p: &Params<'_>) -> Result<Generated, FormatError> {
             bytes.extend_from_slice(f);
         }
     }
+    let grid = composite && is_grid(p.sprites);
+    if grid {
+        for s in p.sprites {
+            for l in &s.layers {
+                grid_offset(s, l, p.expand)?;
+            }
+        }
+    }
     let routine = match p.family {
         Family::Vic => None,
+        Family::Sys if grid => {
+            let mut r = C64G_CODE.to_vec();
+            r.extend(grid_table(p.sprites, &first_blocks, p.expand)?);
+            Some(r)
+        }
         Family::Sys if composite => {
             let mut r = C64C_CODE.to_vec();
             r.extend(composite_table(p.sprites, &first_blocks)?);
@@ -729,6 +984,11 @@ fn pack(items: &[String], max: usize) -> Vec<String> {
 /// bit de `$D01C` du sprite matériel (`u`), et `composer` l'appelle pour
 /// chaque couche, du sprite matériel `h` (devant) à `h + n(s) − 1`. Famille
 /// A : routine [`C64C_ROUTINE`], mêmes `POKE` que la routine simple.
+///
+/// Grille × couches ([`is_grid`], ADR-073) : une « couche » est une tuile
+/// occupée ; tableaux `dx(i)` et `dy(i)` (décalages, agrandissement compris),
+/// que `composer` ajoute à `x` et `y` pour chaque sprite matériel ; famille A :
+/// routine [`C64G_ROUTINE`].
 fn composite_text(
     p: &Params<'_>,
     blocks: usize,
@@ -738,6 +998,9 @@ fn composite_text(
     format: DataFormat,
 ) -> Result<(String, CompositeLines), FormatError> {
     let mut prog = Program::new(p.start, p.step);
+    // Grille × couches (ADR-073) : décalage par sprite matériel ; sinon la
+    // forme d'avant la grille, octet pour octet.
+    let grid = is_grid(p.sprites);
     // Repères lus par `sprite-verify` (sortie française) : `rem afficher`,
     // `rem composer` et `rem sprite n … : blocs`.
     let family = c64_text(
@@ -785,7 +1048,11 @@ fn composite_text(
             c64_text(&s.name, 30),
             c64_text(t("blocs"), 7),
             first_blocks[n],
-            c64_text(&tr!(" a {last}, {} couche(s)", s.layers.len()), 24)
+            if grid {
+                c64_text(&tr!(" a {last}, {} tuile(s)", s.layers.len()), 24)
+            } else {
+                c64_text(&tr!(" a {last}, {} couche(s)", s.layers.len()), 24)
+            }
         ));
         let colours: Vec<String> = s
             .layers
@@ -798,17 +1065,37 @@ fn composite_text(
             colours.join(","),
             c64_text(t("(m = multicolore)"), 24)
         ));
+        if grid {
+            let cells: Vec<String> = s
+                .layers
+                .iter()
+                .map(|l| format!("{}.{}", l.cell.0, l.cell.1))
+                .collect();
+            prog.line(format!(
+                "rem   {} {} {}",
+                c64_text(t("tuiles"), 10),
+                cells.join(","),
+                c64_text(t("(colonne.ligne, 24x21)"), 24)
+            ));
+        }
     }
     let hi = blocks / 256;
     let layers: usize = p.sprites.iter().map(|s| s.layers.len()).sum();
     match p.family {
         Family::Vic => {
             let last = p.sprites.len() - 1;
-            prog.line(format!(
-                "poke 52,{hi}:poke 56,{hi}:clr:v=53248:dim q({last}),n({last}),p({last}),k({}),w({})",
-                layers - 1,
-                layers - 1
-            ));
+            if grid {
+                prog.line(format!(
+                    "poke 52,{hi}:poke 56,{hi}:clr:v=53248:dim q({last}),n({last}),p({last})"
+                ));
+                prog.line(format!("dim k({l}),w({l}),dx({l}),dy({l})", l = layers - 1));
+            } else {
+                prog.line(format!(
+                    "poke 52,{hi}:poke 56,{hi}:clr:v=53248:dim q({last}),n({last}),p({last}),k({}),w({})",
+                    layers - 1,
+                    layers - 1
+                ));
+            }
             let mut items = Vec::new();
             let mut at = 0;
             for (n, s) in p.sprites.iter().enumerate() {
@@ -822,6 +1109,11 @@ fn composite_text(
                 for l in &s.layers {
                     items.push(format!("k({i})={}", l.color));
                     items.push(format!("w({i})={}", u8::from(l.multicolor)));
+                    if grid {
+                        let (dx, dy) = l.offset(p.expand);
+                        items.push(format!("dx({i})={dx}"));
+                        items.push(format!("dy({i})={dy}"));
+                    }
                     i += 1;
                 }
             }
@@ -844,10 +1136,20 @@ fn composite_text(
         e = if p.expand { 255 } else { 0 }
     ));
     let mut example_line = None;
-    let shown_w = 24 * if p.expand { 2 } else { 1 };
-    let shown_h = 21 * if p.expand { 2 } else { 1 };
+    // Taille affichée du premier sprite (grille : toutes ses tuiles).
+    let (cols, rows) = p.sprites[0].layers.iter().fold((1, 1), |(c, r), l| {
+        (
+            c.max(usize::from(l.cell.0) + 1),
+            r.max(usize::from(l.cell.1) + 1),
+        )
+    });
+    let shown_w = 24 * cols * if p.expand { 2 } else { 1 };
+    let shown_h = 21 * rows * if p.expand { 2 } else { 1 };
     if let Some(ex) = &p.example {
-        let (x, y) = (24 + (320 - shown_w) / 2, 50 + (200 - shown_h) / 2);
+        let (x, y) = (
+            24 + 320usize.saturating_sub(shown_w) / 2,
+            50 + 200usize.saturating_sub(shown_h) / 2,
+        );
         let delay = (60.0 / ex.fps.max(0.5)).round().max(1.0) as u32;
         let frames = p.sprites[0].frame_count();
         prog.line("print chr$(147):poke 53280,0:poke 53281,0");
@@ -870,7 +1172,19 @@ fn composite_text(
         prog.line(format!("next f:goto {loop_at}"));
     }
     prog.line("end");
-    let (show_line, compose_line) = if p.family == Family::Vic {
+    let (show_line, compose_line) = if p.family == Family::Vic && grid {
+        // Y + décalage modulo 256, comme le registre ; X sur 9 bits.
+        let l =
+            prog.line("poke 2040+h,b:poke v+39+h,c:poke v+2*h,x and 255:poke v+1+2*h,y and 255");
+        prog.line("m=int(2^h+.5):poke v+16,(peek(v+16)and(255-m))or(-((x and 511)>255)*m)");
+        prog.line("poke v+28,(peek(v+28)and(255-m))or(u*m):poke v+21,peek(v+21)or m:return");
+        let c = prog.line("for r=0 to n(s)-1:b=q(s)+f*n(s)+r:i=p(s)+r:c=k(i):u=w(i)");
+        prog.line(format!(
+            "x=x+dx(i):y=y+dy(i):gosub {l}:x=x-dx(i):y=y-dy(i):h=h+1:next r"
+        ));
+        prog.line("h=h-n(s):return");
+        (Some(l), Some(c))
+    } else if p.family == Family::Vic {
         let l = prog.line("poke 2040+h,b:poke v+39+h,c:poke v+2*h,x and 255:poke v+1+2*h,y");
         prog.line("m=int(2^h+.5):poke v+16,(peek(v+16)and(255-m))or(-(x>255)*m)");
         prog.line("poke v+28,(peek(v+28)and(255-m))or(u*m):poke v+21,peek(v+21)or m:return");
@@ -1047,14 +1361,17 @@ mod tests {
                     Layer {
                         multicolor: false,
                         color: 1,
+                        cell: (0, 0),
                     },
                     Layer {
                         multicolor: true,
                         color: 5,
+                        cell: (0, 0),
                     },
                     Layer {
                         multicolor: false,
                         color: 3,
+                        cell: (0, 0),
                     },
                 ],
             },
@@ -1065,6 +1382,7 @@ mod tests {
                 layers: vec![Layer {
                     multicolor: false,
                     color: 10,
+                    cell: (0, 0),
                 }],
             },
         ]
@@ -1121,7 +1439,8 @@ mod tests {
                 layers: vec![
                     Layer {
                         multicolor: false,
-                        color: 1
+                        color: 1,
+                        cell: (0, 0),
                     };
                     2
                 ],
@@ -1129,6 +1448,80 @@ mod tests {
             .collect();
         let fb: Vec<u8> = (0..60).collect();
         assert!(composite_table(&lots, &fb).is_err());
+    }
+
+    /// Forme grille (ADR-073) : décalages par tuile, `composer` et routine
+    /// `c64g` ; refus d'un décalage Y au-delà de 255.
+    #[test]
+    fn grid_programs() {
+        let tile = |multicolor, color, cell| Layer {
+            multicolor,
+            color,
+            cell,
+        };
+        let s = vec![SpriteData {
+            name: "grand".into(),
+            // 1 frame × 3 tuiles : contour (1,0), corps (0,0) et (1,1).
+            frames: vec![[1; 64], [2; 64], [3; 64]],
+            color: 1,
+            layers: vec![
+                tile(false, 1, (1, 0)),
+                tile(true, 5, (0, 0)),
+                tile(true, 5, (1, 1)),
+            ],
+        }];
+        assert!(is_grid(&s));
+        assert!(!is_grid(&composed()));
+        let mut q = params(Family::Vic, &s);
+        q.data = Some(DataFormat::Hex);
+        let g = program(&q).unwrap();
+        let c = g.compose_line.unwrap();
+        let l = g.show_line.unwrap();
+        for want in [
+            "rem sprite 0 grand : blocs 252 a 254, 3 tuile(s)".to_owned(),
+            "rem   tuiles 1.0,0.0,1.1 (colonne.ligne, 24x21)".to_owned(),
+            "dim k(2),w(2),dx(2),dy(2)".to_owned(),
+            "q(0)=252:n(0)=3:p(0)=0:k(0)=1:w(0)=0:dx(0)=24:dy(0)=0:k(1)=5:w(1)=1".to_owned(),
+            "dx(1)=0:dy(1)=0:k(2)=5:w(2)=1:dx(2)=24:dy(2)=21".to_owned(),
+            format!("x=x+dx(i):y=y+dy(i):gosub {l}:x=x-dx(i):y=y-dy(i):h=h+1:next r"),
+            format!("{l} poke 2040+h,b:poke v+39+h,c:poke v+2*h,x and 255:poke v+1+2*h,y and 255"),
+            // Objet de 48×42 centré.
+            format!("for f=0 to 0:h=0:s=0:x=160:y=129:gosub {c}:t=ti"),
+        ] {
+            assert!(g.text.contains(&want), "{want}\n{}", g.text);
+        }
+        assert!(g.text.lines().all(|l| l.len() <= 80), "{}", g.text);
+        // Famille A, agrandi : routine c64g, décalages doublés.
+        let mut q = params(Family::Sys, &s);
+        q.expand = true;
+        let g = program(&q).unwrap();
+        let t = grid_table(&s, &g.first_blocks, true).unwrap();
+        assert_eq!(
+            t,
+            vec![1, 252, 1, 3, 5, 1, 48, 0, 0, 0x85, 0, 0, 0, 0x85, 48, 0, 42]
+        );
+        assert!(g.compose_line.is_none() && g.show_line.is_none());
+        // Décalage X sur 16 bits : colonne 7 agrandie = 336.
+        let wide = vec![SpriteData {
+            name: "large".into(),
+            frames: vec![[0; 64]; 2],
+            color: 1,
+            layers: vec![tile(false, 1, (0, 0)), tile(false, 1, (7, 0))],
+        }];
+        let t = grid_table(&wide, &[200], true).unwrap();
+        assert_eq!(&t[9..13], &[1, 0x50, 0x01, 0]);
+        // Décalage Y : ligne 7 agrandie = 294 lignes, refusé.
+        let tall = vec![SpriteData {
+            name: "haut".into(),
+            frames: vec![[0; 64]; 2],
+            color: 1,
+            layers: vec![tile(false, 1, (0, 0)), tile(false, 1, (0, 7))],
+        }];
+        let mut q = params(Family::Vic, &tall);
+        q.expand = true;
+        assert!(program(&q).is_err());
+        q.expand = false;
+        assert!(program(&q).is_ok());
     }
 
     /// La routine correspond à vasm (si `vasm6502_oldstyle` est disponible).
@@ -1159,6 +1552,7 @@ mod tests {
         for (name, source, table, code) in [
             ("b", C64B_ROUTINE, "c64b_table", &C64B_CODE[..]),
             ("c", C64C_ROUTINE, "c64c_table", &C64C_CODE[..]),
+            ("g", C64G_ROUTINE, "c64g_table", &C64G_CODE[..]),
         ] {
             std::fs::write(
                 dir.join(format!("{name}.s")),

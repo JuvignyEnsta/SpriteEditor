@@ -1608,8 +1608,6 @@ msgstr "verlustfreie Konvertierung"
 msgid "Sprites matériels composés (multicolore + couches haute résolution)"
 msgstr "Zusammengesetzte Hardware-Sprites (mehrfarbig + hochauflösende Ebenen)"
 
-msgid "Image en pixels haute résolution 24×21. Index 0 transparent ; 1, 2, 3 = couche multicolore ($D025 partagé, $D027+n propre, $D026 partagé), dont les deux pixels d'une paire ont la même valeur ; 3 + k = couche haute résolution k ($D027+n propre). Chaque couche est un sprite matériel (8 au plus), le plus petit numéro devant ; même position et même agrandissement pour toutes les couches."
-msgstr "Bild in hochauflösenden Pixeln 24×21. Index 0 transparent; 1, 2, 3 = Mehrfarbenebene ($D025 geteilt, $D027+n eigen, $D026 geteilt), deren zwei Pixel eines Paares denselben Wert haben; 3 + k = hochauflösende Ebene k ($D027+n eigen). Jede Ebene ist ein Hardware-Sprite (höchstens 8), die kleinste Nummer vorn; gleiche Position und gleiche Vergrößerung für alle Ebenen."
 
 msgid "{used} sprites visibles pour {max_sprites} sprites matériels"
 msgstr "{used} sichtbare Sprites für {max_sprites} Hardware-Sprites"
@@ -2253,3 +2251,27 @@ msgstr "BIOS-Modus 09h, gemeinsam für alle Tandy 1000 (und den PCjr). Speicher 
 
 msgid "Logiciel, Video II 640×200, 16 couleurs RGBI (SL, TL et RL seulement)"
 msgstr "Software, Video II 640×200, 16 RGBI-Farben (nur SL, TL und RL)"
+
+msgid "{} : {} tuile(s)"
+msgstr "{}: {} Kachel(n)"
+
+msgid "{} sprites matériels pour {max} (tuiles non vides de toutes les couches : {}) ; les tuiles n+{max} et suivantes ne seraient pas affichées"
+msgstr "{} Hardware-Sprites für {max} (nicht leere Kacheln aller Ebenen: {}); die Kacheln ab n+{max} würden nicht angezeigt"
+
+msgid "couche « {} », tuile ({col}, {row}) : sprite matériel n+{number}, au-delà des {max} de la machine ; {pixels} pixel(s) de la couche dans cette tuile ne seraient pas affichés"
+msgstr "Ebene „{}“, Kachel ({col}, {row}): Hardware-Sprite n+{number}, über die {max} der Maschine hinaus; {pixels} Pixel der Ebene in dieser Kachel würden nicht angezeigt"
+
+msgid "{budget} pixel(s) de tuiles en surnombre (au-delà des sprites matériels de la machine) remplacés par ce que le circuit affiche"
+msgstr "{budget} Pixel überzähliger Kacheln (über die Hardware-Sprites der Maschine hinaus) durch das ersetzt, was der Baustein anzeigt"
+
+msgid "réduire l'image, effacer les tuiles en trop, retirer une couche, ou réparer (pixels des tuiles en surnombre effacés)"
+msgstr "Bild verkleinern, überzählige Kacheln löschen, eine Ebene entfernen oder reparieren (Pixel überzähliger Kacheln gelöscht)"
+
+msgid "réduire l'image, effacer cette tuile, retirer une couche, ou réparer (pixels des tuiles en surnombre effacés)"
+msgstr "Bild verkleinern, diese Kachel löschen, eine Ebene entfernen oder reparieren (Pixel überzähliger Kacheln gelöscht)"
+
+msgid "multiple de {}×{} (une tuile par sprite matériel), max {}×{}"
+msgstr "Vielfaches von {}×{} (eine Kachel pro Hardware-Sprite), max. {}×{}"
+
+msgid "Image en pixels haute résolution, 24×21 ou multiple de 24×21 (grille de tuiles, 192×168 au plus). Index 0 transparent ; 1, 2, 3 = couche multicolore ($D025 partagé, $D027+n propre, $D026 partagé), dont les deux pixels d'une paire ont la même valeur ; 3 + k = couche haute résolution k ($D027+n propre). Chaque couche couvre toute l'image ; chacune de ses tuiles de 24×21 non vides est un sprite matériel (8 au plus en tout), placé à la position de l'objet + (24·colonne, 21·ligne), numéroté couche par couche, le plus petit numéro devant ; même agrandissement pour tous."
+msgstr "Bild in hochauflösenden Pixeln, 24×21 oder ein Vielfaches von 24×21 (Kachelraster, höchstens 192×168). Index 0 transparent; 1, 2, 3 = mehrfarbige Ebene ($D025 gemeinsam, $D027+n eigen, $D026 gemeinsam), deren zwei Pixel eines Paares denselben Wert haben; 3 + k = hochauflösende Ebene k ($D027+n eigen). Jede Ebene deckt das ganze Bild ab; jede ihrer nicht leeren 24×21-Kacheln ist ein Hardware-Sprite (insgesamt höchstens 8), an der Objektposition + (24·Spalte, 21·Zeile) platziert, Ebene für Ebene nummeriert, die kleinste Nummer vorn; gleiche Vergrößerung für alle."

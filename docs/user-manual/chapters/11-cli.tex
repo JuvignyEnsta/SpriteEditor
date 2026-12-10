@@ -851,7 +851,21 @@ $ sprite-cli layers heros.rsprite --sprite 0:0 --set hires1,hires1 x.rsprite
 erreur : projet incohérent : deux couches revendiquent l'index 4
 \end{lstlisting}
 \id{info} affiche alors la ligne \texttt{couches (de l'avant vers
-l'arrière) : hires1,mc,hires2} sous le sprite. Sur MSX1 :
+l'arrière) : hires1,mc,hires2} sous le sprite. Pour un sprite C64 plus grand
+que 24×21 (grille × couches, section~\ref{sec:c64-grille}), \id{layers}
+liste les sprites matériels, un par tuile occupée, avec leur décalage, puis
+l'erreur de budget s'il y a plus de 8 tuiles occupées (sortie réelle, sprite
+de 72×63 du test \fichier{layers\_c64\_grid.rs}) :
+\begin{lstlisting}
+$ sprite-cli layers a.rsprite --sprite 0:0
+« sprite1 » : 2 couche(s) (hires1,mc), de l'avant vers l'arrière
+grille de 3×3 tuiles de 24×21 : 3 sprite(s) matériel(s) sur 8 (un par tuile occupée)
+  sprite n+0 : couche 0 « Haute résolution 1 », tuile (1, 0) → X + 24, Y + 0
+  sprite n+1 : couche 1 « Multicolore », tuile (0, 0) → X + 0, Y + 0
+  sprite n+2 : couche 1 « Multicolore », tuile (2, 2) → X + 48, Y + 42
+\end{lstlisting}
+\lstinline{--set} signale de même un budget dépassé, sans refuser la pile
+(la réparation de l'éditeur efface les tuiles en trop). Sur MSX1 :
 \begin{lstlisting}
 $ sprite-cli new --machine msx1 --mode hw-composite --name balle balle.rsprite
 projet créé : balle.rsprite

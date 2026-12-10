@@ -429,7 +429,7 @@ par le validateur avec \code{project.unknown-mode} (test
     \code{zx-spectrum/sw-attr8x8} & 16 \code{Fixed} & \code{Mask} & \code{Aligned} 8, 256×192 & \code{SpectrumAttributes} ; grille 8×8 \\
     \code{c64/hw-hires} & 2 \code{Roles} / 16 & \code{Index(0)} & \code{Fixed} 24×21 & 8 sprites ; grille 8×21 \\
     \code{c64/hw-multicolor} & 4 \code{Roles} / 16 & \code{Index(0)} & \code{Fixed} 12×21 & pixel 2:1 ; grille 4×21 \\
-    \code{c64/hw-composite} & 11 \code{Roles} / 16 & \code{Index(0)} & \code{Fixed} 24×21 & sprites composés (\code{composition}, section~\ref{sec:compose-dev}) ; grille 2×21 \\
+    \code{c64/hw-composite} & 11 \code{Roles} / 16 & \code{Index(0)} & \code{TileMultiple} 24×21 à 192×168 & sprites composés (\code{composition}, section~\ref{sec:compose-dev}), grille × couches (section~\ref{sec:compose-grille}) ; grille 2×21 \\
     \code{cpc/sw-mode0} & 16 \code{Free} / 27 & \code{Mask} & \code{Aligned} 2, 160×200 & pixel 2:1 \\
     \code{cpc/sw-mode1} & 4 \code{Free} / 27 & \code{Mask} & \code{Aligned} 4, 320×200 & --- \\
     \code{cpc/sw-mode2} & 2 \code{Free} / 27 & \code{Mask} & \code{Aligned} 8, 640×200 & pixel 1:2 \\
@@ -5285,6 +5285,78 @@ n'a pas changé, pour garder identiques les manifestes des modes existants.
 trois blocs dans VICE et compare la capture à l'image composée, à X = 160 et
 161. Les exports BASIC placent une couche par sprite matériel (forme
 composée, section~\ref{sec:basic-compose}, ADR-059).
+
+\subsection{Grille × couches (ADR-073)}
+\label{sec:compose-grille}
+
+Depuis le 10~décembre 2026 (décision~8 de la proposition, exigence F57), un
+sprite de \code{c64/hw-composite} peut être plus grand qu'un sprite
+matériel. La règle de taille est \code{SizeRule::TileMultiple \{ tile:
+GRID\_TILE, max: 192×168, max\_tiles: 8 \}} (multiple de 24×21 ;
+\code{max\_tiles} est informatif, le budget est vérifié par la
+composition) ; la pile ne change pas, donc le format de projet non plus.
+\code{CompositionRule::grid\_tile} renvoie la tuile (24×21 au C64,
+\code{None} ailleurs) : c'est le point d'entrée que reprendront
+\code{PriorityOverlay} et \code{V9938Planes}.
+
+\begin{itemize}
+  \item \code{grid\_sprites(rule, stack, sprite) -> Vec<GridSprite>} :
+    sprites matériels dans l'ordre des numéros, \code{GridSprite \{ rank,
+    kind, col, row \}}. Une tuile est occupée si l'un des index de la
+    couche y apparaît dans \textbf{une} frame au moins (union des frames :
+    attribution stable, l'animation ne change que les pointeurs). Ordre :
+    couche par couche (rang croissant), puis tuiles ligne par ligne. Image
+    d'une seule tuile : un sprite par couche, vide ou non (identité avec
+    ADR-055) ; grille : couche vide sans sprite ; tout vide : tuile (0, 0)
+    de la première couche.
+  \item \code{grid\_diagnostics} : erreur \code{compose.grid-budget} au
+    niveau du sprite (\code{sprite\_diagnostics}) ;
+    \code{decompose\_sprite\_frame(rule, stack, sprite, frame)} : comme
+    \code{decompose\_frame}, plus \code{ComposeProblem::GridBudget \{ rank,
+    kind, col, row, number, max, pixels \}} localisé sur la tuile, et les
+    tuiles en surnombre effacées des couches (ce que le circuit affiche) :
+    l'aperçu matériel (\code{sprite\_render::layered\_frame}), la réparation
+    (\code{repair\_sprite}, appelée par
+    \code{repair::repair\_sprite\_frame}) et la validation partagent ainsi
+    la même décomposition.
+  \item \code{decompose} coupe chaque couche en tuiles après la
+    décomposition de l'image entière : \code{LayerFrame::cell} =
+    \code{Some((col, ligne))}, \code{offset} = $(24 \cdot col, 21 \cdot
+    ligne)$, résultats dans l'ordre des numéros. La propriété « sans
+    problème, image matérielle = image éditée » reste vraie
+    (\code{grid\_hardware\_image\_equals\_valid\_composed\_image}).
+  \item \code{channels} compte les tuiles occupées : les scènes signalent
+    \code{scene.too-many-sprites} au-delà de 8.
+  \item Conversion : \code{fit\_size} sur \code{TileMultiple} choisit
+    (\code{fit\_tiles}) la grille de 8 tuiles au plus qui couvre le plus de
+    pixels ; \code{convert\_c64\_layers} rogne une grille à sa tuile (0, 0)
+    vers les modes simples et le signale (\enquote{(rognage)}).
+\end{itemize}
+
+\begin{lstlisting}[language=Rust,caption={[Réparation d'une grille au-delà du budget]Doctest
+  de \code{repair\_sprite} (\fichier{crates/sprite-hardware/src/compose.rs}).},label={lst:repair-grid}]
+use sprite_core::{LayerKind, LayerStack, Point, Size, Sprite};
+use sprite_hardware::compose::repair_sprite;
+use sprite_hardware::model::CompositionRule;
+let rule = CompositionRule::C64MulticolorHires { max_sprites: 8 };
+// 9 tuiles haute résolution occupées (72×63) : la dernière est en trop.
+let mut s = Sprite::new("s", Size::new(72, 63), 0).unwrap();
+s.layers = Some(LayerStack::new([LayerKind::C64Hires { slot: 1 }]));
+for row in 0..3 {
+    for col in 0..3 {
+        s.animations[0].frames[0].pixels.set(Point::new(24 * col, 21 * row), 4);
+    }
+}
+let stack = s.layers.clone().unwrap();
+let fixed = repair_sprite(rule, &stack, &s, &s.animations[0].frames[0]).unwrap();
+assert_eq!(fixed.changed, 1);
+assert_eq!(fixed.frame.pixels.get(Point::new(48, 42)), Some(0));
+\end{lstlisting}
+
+Interface : \code{layers\_ui::\{grid\_numbers, grid\_layer\_text,
+grid\_cost\_text\}} (panneau, dialogue, groupes de la palette) ; CLI :
+\code{print\_grid} dans \code{sprite-cli layers}. Exports :
+section~\ref{sec:export-c64-grille}.
 
 \subsection{TMS9918A : plans monochromes superposés (ADR-056)}
 \label{sec:compose-tms}

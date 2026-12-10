@@ -5578,6 +5578,48 @@ la table vaut \code{02 F8 02 03 09 FE 01 01 0C 01 85 03 0A}. Si
 \code{h + N > 8}, si la frame ou le sprite sont hors table, la routine
 revient par \code{RTS} sans rien modifier.
 
+\paragraph{C64, grille × couches (ADR-073).}
+\label{sec:export-c64-grille}
+\code{c64\_composite\_raw} : pour un sprite plus grand que 24×21, un bloc de
+64~octets par \textbf{tuile occupée} (\code{LayerFrame} de
+\code{compose::decompose}, déjà dans l'ordre des numéros) et un manifeste
+« grille » (\code{c64\_grid\_manifest} : une ligne par sprite matériel avec
+couche, tuile, décalage et \hex{\$D027+n+i}, puis \hex{\$D01C},
+\hex{\$D025}/\hex{\$D026}) ; la première ligne du contenu ne change que si
+un sprite est en grille, si bien que les manifestes des projets de 24×21
+restent identiques. Vecteur de référence
+\code{export::tests::c64\_grid\_raw\_reference\_vector} (48×42 : contour sur
+la tuile (1, 0), corps multicolore sur (0, 0) et (1, 1) ; octets
+\hex{80} au bloc~0, \hex{10} au bloc~1, \hex{03} à l'octet 62 du bloc~2,
+\hex{\$D01C} = \hex{06}).
+
+BASIC : \code{Layer} gagne \code{cell : (u8, u8)} (\code{(0, 0)} hors
+grille) et \code{offset(expand)} ; \code{is\_grid} choisit la forme
+\enquote{grille} dès qu'une tuile est hors de (0, 0) ; sinon la forme
+composée ci-dessus est produite octet pour octet.
+\code{c64\_needs\_composite\_program} retient la forme composée dès qu'un
+sprite a plusieurs tuiles (\code{compose::grid\_sprites}). Famille~D :
+tableaux \code{dx()}, \code{dy()} (agrandissement compris) et
+\enquote{composer} :
+\begin{lstlisting}
+220 for r=0 to n(s)-1:b=q(s)+f*n(s)+r:i=p(s)+r:c=k(i):u=w(i)
+230 x=x+dx(i):y=y+dy(i):gosub 190:x=x-dx(i):y=y-dy(i):h=h+1:next r
+240 h=h-n(s):return
+\end{lstlisting}
+l'affichage prenant \code{y and 255} et le bit~8 de \code{x and 511}.
+Famille~A : routine \code{C64G\_ROUTINE} (\code{C64G\_CODE}, 206~octets,
+même interface que \code{c64c}) et table de \code{grid\_table} : nombre de
+sprites ; par sprite, premier bloc, frames, $N$ et position de sa première
+tuile en octets ; 4~octets par tuile (couleur bits~3--0 et bit~7
+multicolore, décalage X bas et haut, décalage Y). La routine calcule X +
+dx sur 16~bits (bit~8 dans \hex{\$D010}, sprite par sprite) et Y + dy
+modulo 256. Pour le sprite 48×21 de \code{grid\_programs} (tuiles (1, 0)
+haute résolution couleur~1, (0, 0) et (1, 1) multicolores couleur~5),
+agrandi : \code{01 FC 01 03 05 01 30 00 00 85 00 00 00 85 30 00 2A}.
+Refus (\code{FormatError::Unsupported}) : décalage Y au-delà de 255
+(huitième rangée d'une grille agrandie), table de plus de 256~octets.
+L'exemple centre toute la grille du premier sprite.
+
 \paragraph{MSX (\code{basic::msx}).} \code{SpriteData::planes} donne, en
 mode~1, la couleur de chaque plan (0 en mode~2, où les couleurs et le bit
 CC sont dans les 16~octets de chaque motif, \code{v9938\_colour\_table}).
@@ -5615,7 +5657,9 @@ Next n'a pas d'exporteur BASIC : rien n'est ajouté (limite).
     Test (fichier) & Vérifie \\
     \midrule
     \code{basic::c64::tests::composite\_programs} (\fichier{basic/c64.rs}) & blocs en \hex{\$3E00} (pointeurs 248 et 254), REM \enquote{composer} et \enquote{couleurs 1,5m,3}, tableaux \code{q n p k w}, sous-programme, exemple, registres communs, lignes de 80~caractères ; famille~A et table ci-dessus ; refus d'un sprite sans couches, de blocs non multiples de $N$, d'une table de plus de 256~octets \\
-    \code{basic::c64::tests::routine\_matches\_vasm} (\fichier{basic/c64.rs}) & \code{C64B\_CODE} \emph{et} \code{C64C\_CODE} = sortie de \code{vasm6502\_oldstyle} (rien n'est vérifié s'il est absent) \\
+    \code{basic::c64::tests::routine\_matches\_vasm} (\fichier{basic/c64.rs}) & \code{C64B\_CODE}, \code{C64C\_CODE} \emph{et} \code{C64G\_CODE} = sortie de \code{vasm6502\_oldstyle} (rien n'est vérifié s'il est absent) \\
+    \code{basic::c64::tests::grid\_programs} (\fichier{basic/c64.rs}) & forme grille : REM \enquote{tuiles}, \code{dim k w dx dy}, décalages, \enquote{composer}, \code{y and 255}, exemple centré sur 48×42 ; table \code{c64g} agrandie ; décalage X sur 16~bits (336) ; refus d'un décalage Y de 294 \\
+    \code{export::tests::c64\_basic\_grid\_programs} (\fichier{export.rs}) & blocs relus dans les \code{DATA} = blocs de \code{c64-raw} (grille 48×42) ; tableaux ; famille~A : \code{C64G\_CODE}, table et blocs ; tuile unique décalée : forme grille \\
     \code{basic::msx::tests::composite\_programs} (\fichier{basic/msx.rs}) & mode~1 : motifs 0 et~4, \code{DIM Q(1),N(1),O(1),K(2)}, tableaux, exemple, sous-programme, \code{END} avant lui ; mode~2 : \code{DIM C\$(4)}, \code{COLOR SPRITE\$(H+R)=C\$(M)}, REM du bit CC ; refus d'un sprite sans plans \\
     \code{export::tests::c64\_basic\_composite\_programs} (\fichier{export.rs}) & blocs relus dans les \code{DATA} = blocs de \code{c64-raw} ; tableaux et registres ; famille~A : \code{C64C\_CODE}, table et blocs ; statuts ; couche unique = programme (\fichier{.bas} et \fichier{.prg}) du sprite simple équivalent, octet pour octet ; couches uniques mélangées : forme composée ; refus de couleurs partagées différentes \\
     \code{export::tests::msx\_basic\_composite\_programs} (\fichier{export.rs}) & motifs relus dans les \code{DATA} = ceux de \code{msx1-patterns}, couleurs des plans dans l'ordre de la pile, sous-programme, statut ; plan unique = programme du sprite simple équivalent, octet pour octet \\
@@ -5632,8 +5676,9 @@ placent les objets, lance le \fichier{.prg} dans VICE (\code{x64sc}) et
 compare l'écran à l'image composée éditée (modèle indépendant de la
 décomposition) : famille~D à trois couches (frame~1 à X impair au-delà
 de~255), famille~A agrandie avec trois appels hors limites, couches uniques
-mélangées, couches uniques multicolores (forme simple) ; 0~pixel différent
-dans les quatre cas. \code{sprite-verify msx-basic-composite}
+mélangées, couches uniques multicolores (forme simple), plus deux cas en
+grille × couches (famille~D ; famille~A agrandie, sprites matériels 5 à~7
+au-delà de X~=~255) ; 0~pixel différent dans les six cas. \code{sprite-verify msx-basic-composite}
 (\fichier{msx\_basic\_composite.rs}) fait de même sur disquette
 (\code{AUTOEXEC.BAS}) : MSX1 dans msxec \code{-m0} et sur le turbo~R
 d'openMSX~19.1 (variable \code{OPENMSX\_SYSTEMROMS} pour les ROM système),

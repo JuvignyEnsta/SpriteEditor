@@ -983,6 +983,13 @@ impl Exporter for C64Raw {
 /// couche de rang `r` est destinée au sprite matériel `n + r` (`n` = premier
 /// sprite utilisé), car le sprite de plus petit numéro est devant
 /// (vic-ii.txt § 3.8.2).
+///
+/// Grille × couches (image plus grande que 24×21, ADR-073) : un bloc par
+/// **tuile occupée**, dans l'ordre des numéros de sprites (couche de devant
+/// d'abord, puis ses tuiles ligne par ligne) ; le `k`-ième bloc d'une frame
+/// est le sprite `n + k`. L'attribution est la même pour toutes les frames du
+/// sprite ; le manifeste donne le décalage `(24·col, 21·ligne)` de chaque
+/// sprite. Une image de 24×21 donne exactement les blocs d'avant la grille.
 fn c64_composite_raw(ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatError> {
     use sprite_core::LayerKind;
     use sprite_hardware::compose::{decompose, effective_stack, layer_label};
@@ -1021,10 +1028,21 @@ fn c64_composite_raw(ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatErro
         sizes.push(layers.len() * c64::BLOCK_SIZE);
     }
     // La description de l'exporteur (commune aux modes simples, inchangée)
-    // est complétée ici pour le mode composé.
-    let mut manifest = vec![tr!(
-        "Mode composé : chaque frame donne un bloc de 64 octets par couche, de la couche de devant (plus petit numéro de sprite, prioritaire sur le VIC-II) à celle de derrière ; chaque couche est encodée comme un sprite simple (haute résolution ou multicolore)."
-    )];
+    // est complétée ici pour le mode composé ; le texte d'avant la grille
+    // est gardé tel quel quand aucun sprite n'est en grille (ADR-073).
+    let mut any_grid = false;
+    for &sref in &ctx.sprites {
+        any_grid |= ctx.project.sprite(sref)?.size != c64_grid_tile();
+    }
+    let mut manifest = vec![if any_grid {
+        tr!(
+            "Mode composé : chaque frame donne un bloc de 64 octets par sprite matériel, c'est-à-dire par couche (sprite de 24×21) ou par tuile occupée d'une couche (grille × couches), de la couche de devant (plus petit numéro de sprite, prioritaire sur le VIC-II) à celle de derrière ; chaque bloc est encodé comme un sprite simple (haute résolution ou multicolore)."
+        )
+    } else {
+        tr!(
+            "Mode composé : chaque frame donne un bloc de 64 octets par couche, de la couche de devant (plus petit numéro de sprite, prioritaire sur le VIC-II) à celle de derrière ; chaque couche est encodée comme un sprite simple (haute résolution ou multicolore)."
+        )
+    }];
     let mut offset = 0;
     for (i, (f, n)) in frames.iter().zip(&sizes).enumerate() {
         manifest.push(tr!(
@@ -1040,6 +1058,10 @@ fn c64_composite_raw(ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatErro
         let stack = effective_stack(rule, sprite);
         let cc = ColorContext::for_sprite(ctx.mode, ctx.project, sprite);
         let code = |i: u32| cc.codes.get(i as usize).copied().unwrap_or(HwColor(0));
+        if sprite.size != c64_grid_tile() {
+            manifest.extend(c64_grid_manifest(ctx, rule, sprite, &stack, &cc)?);
+            continue;
+        }
         manifest.push(tr!(
             "sprite « {} » : {} couche(s) = sprites matériels n à n+{} (n = premier sprite utilisé, 0 à {}) ; chaque frame = {} bloc(s) de 64 octets consécutifs, couche de devant d'abord.",
             sprite.name,
@@ -1103,6 +1125,94 @@ fn c64_composite_raw(ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatErro
         manifest,
         records: vec![(format!("{}.spr", ctx.base), offsets(sizes))],
     })
+}
+
+/// Tuile d'une grille × couches du C64 (24×21, ADR-073).
+fn c64_grid_tile() -> sprite_core::Size {
+    sprite_hardware::profiles::c64::GRID_TILE
+}
+
+/// Manifeste `c64-raw` d'un sprite composé en **grille × couches** (image
+/// plus grande que 24×21, ADR-073) : un sprite matériel par tuile occupée,
+/// dans l'ordre des numéros (`compose::grid_sprites`), avec son décalage, sa
+/// couleur propre et le bit de `$D01C`.
+///
+/// # Erreurs
+/// Couche étrangère au C64 (exclue par la décomposition).
+fn c64_grid_manifest(
+    ctx: &ExportContext<'_>,
+    rule: sprite_hardware::model::CompositionRule,
+    sprite: &sprite_core::Sprite,
+    stack: &sprite_core::LayerStack,
+    cc: &ColorContext,
+) -> Result<Vec<String>, FormatError> {
+    use sprite_core::LayerKind;
+    use sprite_hardware::compose::{grid_cells, grid_sprites, layer_label};
+    let phys = ctx.mode.color.physical();
+    let code = |i: u32| cc.codes.get(i as usize).copied().unwrap_or(HwColor(0));
+    let tile = c64_grid_tile();
+    let (cols, rows) = grid_cells(tile, sprite.size);
+    let sprites = grid_sprites(rule, stack, sprite);
+    let k = sprites.len();
+    let mut out = vec![tr!(
+        "sprite « {} » : grille × couches de {cols}×{rows} tuiles de 24×21 ({}×{} pixels), {k} tuile(s) occupée(s) = sprites matériels n à n+{} (n = premier sprite utilisé, 0 à {}) ; chaque frame = {k} bloc(s) de 64 octets consécutifs, dans l'ordre des numéros : couche de devant d'abord, puis ses tuiles ligne par ligne.",
+        sprite.name,
+        sprite.size.width,
+        sprite.size.height,
+        k.saturating_sub(1),
+        8usize.saturating_sub(k)
+    )];
+    let mut d01c = 0u16;
+    for (i, g) in sprites.iter().enumerate() {
+        let layer = &stack.layers[g.rank];
+        let (kind, own) = match layer.kind {
+            LayerKind::C64Multicolor => {
+                d01c |= 1 << i.min(15);
+                (t("multicolore, bit de $D01C à 1"), code(2))
+            }
+            LayerKind::C64Hires { slot } => (
+                t("haute résolution, bit de $D01C à 0"),
+                code(LayerKind::C64_HIRES_BASE + u32::from(slot)),
+            ),
+            LayerKind::TmsPlane { .. }
+            | LayerKind::V9938Plane { .. }
+            | LayerKind::NextAnchor { .. }
+            | LayerKind::NextRelative { .. }
+            | LayerKind::Tile { .. } => {
+                return Err(FormatError::Unsupported(tr!(
+                    "sprite « {} » : couche étrangère au C64",
+                    sprite.name
+                )));
+            }
+        };
+        out.push(tr!(
+            "  sprite n+{i} : couche {} « {} » ({kind}), tuile ({}, {}) → X + {}, Y + {} (doublés avec l'agrandissement) ; $D027+n+{i} = {}",
+            g.rank,
+            layer_label(layer.kind, &layer.name),
+            g.col,
+            g.row,
+            u32::from(g.col) * tile.width,
+            u32::from(g.row) * tile.height,
+            phys.describe(own)
+        ));
+    }
+    if stack
+        .layers
+        .iter()
+        .any(|l| l.kind == LayerKind::C64Multicolor)
+    {
+        out.push(tr!(
+            "  $D025 = {} et $D026 = {} (partagés par tous les sprites multicolores)",
+            phys.describe(code(1)),
+            phys.describe(code(3))
+        ));
+    }
+    out.push(tr!(
+        "  avec n = 0 : $D01C = %{:08b} (${:02X}) ; X de chaque sprite = X de l'objet + son décalage (9 bits, bit 8 dans $D010 pour chaque sprite), Y = Y de l'objet + son décalage (8 bits) ; même agrandissement ($D017, $D01D) et même priorité sur le décor ($D01B) pour toutes les tuiles ; toutes les tuiles d'une couche ont sa couleur propre.",
+        d01c & 0xFF,
+        d01c & 0xFF
+    ));
+    Ok(out)
 }
 
 // ---------------------------------------------------------------------------
@@ -8864,9 +8974,13 @@ fn c64_needs_composite_program(ctx: &ExportContext<'_>) -> Result<bool, FormatEr
     for &sref in &ctx.sprites {
         let sprite = ctx.project.sprite(sref)?;
         let stack = sprite_hardware::compose::effective_stack(rule, sprite);
-        match stack.layers.as_slice() {
-            [layer] => {
-                let mc = layer.kind == LayerKind::C64Multicolor;
+        // Grille × couches (ADR-073) : un sprite d'une seule tuile en (0, 0)
+        // garde la forme simple ; plusieurs tuiles, ou une tuile décalée,
+        // demandent la forme composée (décalages par sprite matériel).
+        let tiles = sprite_hardware::compose::grid_sprites(rule, &stack, sprite);
+        match tiles.as_slice() {
+            [g] if (g.col, g.row) == (0, 0) => {
+                let mc = g.kind == LayerKind::C64Multicolor;
                 if *kind.get_or_insert(mc) != mc {
                     return Ok(true);
                 }
@@ -8933,6 +9047,7 @@ fn c64_composite_basic_export(
                     Layer {
                         multicolor: mc,
                         color: entry(if mc { 2 } else { 1 }),
+                        cell: l.cell.unwrap_or((0, 0)),
                     }
                 })
                 .collect();
@@ -9098,8 +9213,17 @@ fn composite_single_layer(
         return Ok(None);
     };
     let stack = sprite_hardware::compose::effective_stack(rule, sprite);
-    match stack.layers.as_slice() {
-        [layer] => Ok(Some(match layer.kind {
+    // Grille × couches du C64 (ADR-073) : la couche de l'unique tuile occupée.
+    let kinds: Vec<LayerKind> = if rule.grid_tile().is_some() {
+        sprite_hardware::compose::grid_sprites(rule, &stack, sprite)
+            .iter()
+            .map(|g| g.kind)
+            .collect()
+    } else {
+        stack.layers.iter().map(|l| l.kind).collect()
+    };
+    match kinds.as_slice() {
+        [kind] => Ok(Some(match *kind {
             LayerKind::C64Multicolor => (true, 2),
             LayerKind::C64Hires { slot } => (false, LayerKind::C64_HIRES_BASE + u32::from(slot)),
             LayerKind::TmsPlane { slot } => (false, u32::from(slot)),
@@ -16693,6 +16817,102 @@ mod tests {
         let p = composite_project(&[(0, 1), (1, 2)]);
         let err = run_export(&p, "c64-raw", &ExportScope::Project).unwrap_err();
         assert!(matches!(err, FormatError::NotCompliant { .. }), "{err}");
+    }
+
+    /// Projet `c64/hw-composite` d'un sprite en grille × couches (ADR-073) :
+    /// 48×42, contour haute résolution 1 devant (tuile (1, 0)), corps
+    /// multicolore derrière (tuiles (0, 0) et (1, 1)), tuile (0, 1) vide.
+    fn grid_project() -> Project {
+        use sprite_core::{LayerKind, LayerStack};
+        let (_, m) = find_mode("c64", "hw-composite").unwrap();
+        let size = sprite_core::Size::new(48, 42);
+        let mut p =
+            Project::new("grille", "c64", "hw-composite", default_palette(m), size, 0).unwrap();
+        let s = &mut p.sheets[0].sprites[0];
+        s.layers = Some(LayerStack::new([
+            LayerKind::C64Hires { slot: 1 },
+            LayerKind::C64Multicolor,
+        ]));
+        let f = &mut s.animations[0].frames[0];
+        f.pixels.set(Point::new(24, 0), 4); // contour, tuile (1, 0), pixel 0
+        f.pixels.set(Point::new(2, 0), 1); // corps, tuile (0, 0), paire 1
+        f.pixels.set(Point::new(3, 0), 1);
+        f.pixels.set(Point::new(46, 41), 3); // corps, tuile (1, 1), paire 11
+        f.pixels.set(Point::new(47, 41), 3);
+        p
+    }
+
+    /// Vecteur de référence de la grille × couches : un bloc par tuile
+    /// occupée, dans l'ordre des numéros (contour, puis les tuiles du corps
+    /// ligne par ligne) ; décalages et $D01C dans le manifeste.
+    #[test]
+    fn c64_grid_raw_reference_vector() {
+        let p = grid_project();
+        let files = run_export(&p, "c64-raw", &ExportScope::Project).unwrap();
+        let spr = files.iter().find(|f| f.name.ends_with(".spr")).unwrap();
+        let mut want = vec![0u8; 3 * c64::BLOCK_SIZE];
+        want[0] = 0x80; // sprite n : contour, pixel 0 de la tuile (1, 0)
+        want[64] = 0b00_01_00_00; // sprite n+1 : corps (0, 0), paire 1 = 01
+        want[128 + 20 * 3 + 2] = 0b00_00_00_11; // sprite n+2 : corps (1, 1), paire 11 = 11
+        assert_eq!(spr.bytes, want);
+        let manifest = files
+            .iter()
+            .find(|f| f.name.ends_with(".manifest.txt"))
+            .map(|f| String::from_utf8_lossy(&f.bytes).into_owned())
+            .unwrap();
+        for line in [
+            "grille × couches de 2×2 tuiles de 24×21 (48×42 pixels), 3 tuile(s) occupée(s) = sprites matériels n à n+2",
+            "sprite n+0 : couche 0 « Haute résolution 1 » (haute résolution, bit de $D01C à 0), tuile (1, 0) → X + 24, Y + 0",
+            "sprite n+1 : couche 1 « Multicolore » (multicolore, bit de $D01C à 1), tuile (0, 0) → X + 0, Y + 0",
+            "sprite n+2 : couche 1 « Multicolore » (multicolore, bit de $D01C à 1), tuile (1, 1) → X + 24, Y + 21",
+            "$D01C = %00000110 ($06)",
+            "192 octets (3 bloc(s))",
+        ] {
+            assert!(manifest.contains(line), "{line}\n{manifest}");
+        }
+    }
+
+    /// Exports BASIC d'une grille × couches : forme grille (décalages), blocs
+    /// de `c64-raw`, routine `c64g` et sa table en famille A.
+    #[test]
+    fn c64_basic_grid_programs() {
+        use crate::basic::c64::C64G_CODE;
+        let p = grid_project();
+        let raw = run_export(&p, "c64-raw", &ExportScope::Project).unwrap();
+        let spr = raw.iter().find(|f| f.name.ends_with(".spr")).unwrap();
+        let hex = ExportOptions::parse(["data=hex"]).unwrap();
+        let d = run_export_with(&p, "c64-basic-sprites", &ExportScope::Project, &hex).unwrap();
+        let text = String::from_utf8_lossy(&d[0].bytes).into_owned();
+        assert_eq!(hex_data(&text), spr.bytes, "{text}");
+        let c = |i: usize| p.palettes[0].entries[i].0;
+        for want in [
+            "rem   tuiles 1.0,0.0,1.1 (colonne.ligne, 24x21)".to_owned(),
+            format!("k(0)={}:w(0)=0:dx(0)=24:dy(0)=0:k(1)={}:w(1)=1", c(4), c(2)),
+            format!("dx(1)=0:dy(1)=0:k(2)={}:w(2)=1:dx(2)=24:dy(2)=21", c(2)),
+            "x=x+dx(i):y=y+dy(i):gosub".to_owned(),
+        ] {
+            assert!(text.contains(&want), "{want}\n{text}");
+        }
+        let a = run_export_with(&p, "c64-basic", &ExportScope::Project, &hex).unwrap();
+        let text = String::from_utf8_lossy(&a[0].bytes).into_owned();
+        let mut want = C64G_CODE.to_vec();
+        want.extend([1, 252, 1, 3, 5]);
+        want.extend([c(4) as u8, 24, 0, 0]);
+        want.extend([c(2) as u8 | 0x80, 0, 0, 0]);
+        want.extend([c(2) as u8 | 0x80, 24, 0, 21]);
+        want.extend(&spr.bytes);
+        assert_eq!(hex_data(&text), want, "{text}");
+        // Une seule tuile occupée, décalée en (1, 0) : forme grille aussi.
+        let mut one = grid_project();
+        let f = &mut one.sheets[0].sprites[0].animations[0].frames[0];
+        for v in f.pixels.data_mut() {
+            *v = 0;
+        }
+        f.pixels.set(Point::new(30, 5), 4);
+        let files =
+            run_export_with(&one, "c64-basic-sprites", &ExportScope::Project, &hex).unwrap();
+        let text = String::from_utf8_lossy(&files[0].bytes).into_owned();
+        assert!(text.contains("rem   tuiles 1.0"), "{text}");
     }
 
     /// Octets des lignes `DATA "…"` (hexadécimal) d'un programme BASIC, dans

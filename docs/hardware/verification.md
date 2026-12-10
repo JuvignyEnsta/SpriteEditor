@@ -122,6 +122,40 @@ registres du manifeste ; capture comparée pixel par pixel à l'image
 composée éditée (et non à la décomposition) : **0 écart** à X = 160 et à
 X = 161.
 
+##### Grille × couches (2026-12-10, ADR-073)
+
+Un objet **plus grand qu'un sprite** : l'image (multiple de 24×21, 192×168
+au plus) est coupée en tuiles de 24×21 depuis le coin haut gauche ; chaque
+tuile occupée d'une couche est un sprite matériel décalé de
+`(24·colonne, 21·ligne)`.
+
+| Point | Valeur retenue | Source | Confiance |
+|---|---|---|---|
+| Positions indépendantes | chaque sprite a son X (9 bits : `$D000+2n` + bit `n` de `$D010`) et son Y (`$D001+2n`, 8 bits) : des sprites décalés de 24 et 21 pixels se raccordent sans trou ni recouvrement | vic-ii.txt § 3.8 (registres 0–16) ; C64-Wiki *Sprite* | haute ; **validé par émulateur** (cas 72×42 à cheval sur X = 256 : bit 8 différent selon la tuile) |
+| Budget | 8 sprites en tout, et autant par ligne : une grille de `k` tuiles occupées sur `c` couches coûte `k` sprites ; au-delà, les sprites 8 et suivants n'existent pas | vic-ii.txt § 3.8.1 | haute ; erreur `compose.grid-budget`, problème localisé par tuile, `scene.too-many-sprites` |
+| Priorité entre tuiles | plus petit numéro devant, aussi entre sprites qui ne se recouvrent que partiellement ; numérotation couche par couche, donc toute tuile d'une couche de devant passe devant toute tuile d'une couche de derrière | vic-ii.txt § 3.8.2 | haute ; **validé par émulateur** (cas 48×21 : contour sur la tuile de droite devant le corps multicolore à deux tuiles ; cas 72×42 : couche haute résolution derrière, visible dans les trous du corps) |
+| Couleurs | une couche = une couleur propre, écrite dans le `$D027+n` de chacune de ses tuiles ; `$D025`/`$D026` communs ; bit `$D01C` par tuile selon le type de sa couche | C64-Wiki *Sprite* | haute ; **validé par émulateur** (manifeste relu par `sprite-verify`) |
+| Agrandissement | `$D017`/`$D01D` par sprite, mais commun à toutes les tuiles d'un objet : les décalages doublent (48, 42) | vic-ii.txt § 3.8 | haute ; **validé par émulateur** (`c64-basic-composite`, cas A agrandi) |
+| Bouclage | X + décalage au-delà de 511 et Y + décalage au-delà de 255 bouclent comme les registres | vic-ii.txt § 3.8 (largeur des registres) | haute ; **non signalé** par l'éditeur (position choisie par le programme) ; BASIC famille D : `x and 511`, `y and 255` |
+
+Vérification (2026-12-10) : `sprite-verify c64-composite` (VICE 3.7.1,
+`x64sc`, Pepto, filtre désactivé, isolation Xephyr de `capture.rs`) : les
+deux cas d'avant (0 écart) et trois cas en grille dont le programme prend
+les décalages, couleurs et `$D01C` **dans le manifeste** de `c64-raw` :
+48×42 haute résolution seule (4 sprites) en (100, 150), 48×21 multicolore +
+contour haute résolution (3 sprites) en (161, 120), 72×42 contour + corps
+multicolore de 6 tuiles + couche haute résolution derrière (8 sprites) en
+(240, 100), à cheval sur X = 256 ; capture comparée pixel par pixel à toute
+l'image composée éditée : **0 écart** dans les trois cas. Un premier essai
+du cas 48×42 en Y = 80 donnait 15 écarts, tous dus au texte de démarrage du
+BASIC sous le sprite (capture lue) : le cas a été déplacé sous le texte.
+`sprite-verify c64-basic-composite` : les quatre cas d'avant et deux cas en
+grille (sprite de 48×21 à 3 sprites et deux frames, sprite de 24×42 à
+2 sprites ; famille D forme « grille », famille A routine `c64g` agrandie
+avec trois appels hors limites ignorés ; dernier placement sur les
+sprites 5 à 7 au-delà de X = 255) : **0 pixel différent** dans les six cas.
+Aucun processus VICE ni Xephyr restant après chaque exécution (`ps`).
+
 ### [cpc-ga] Amstrad CPC 464/664/6128 — Gate Array
 
 | Point | Valeur retenue | Source | Confiance |
@@ -721,6 +755,23 @@ plans 0 à 12) dans msxec `-m1` (MSX2), `-m2` (MSX2+) et openMSX (FS-A1GT) ; spr
 (forme simple) en MSX1 et MSX2 dans msxec. Modèle tiré de l'**image
 composée** éditée (indépendant de la décomposition). Les cibles
 `c64-basic` et `msx-basic` (forme simple) restent à 0 écart.
+
+Grille × couches du C64 (2026-12-10, ADR-073) : troisième forme,
+**grille**, quand une tuile au moins est hors de la case (0, 0) ; une
+« couche » du programme est alors une tuile occupée, avec un décalage.
+
+| Point | Valeur retenue | Confiance |
+|---|---|---|
+| Famille D | tableaux `dx(i)`, `dy(i)` (décalages, ×2 avec `agrandi`) ajoutés à `x`, `y` par `composer` autour de l'appel d'affichage ; affichage : `poke v+1+2*h,y and 255` et bit 8 de `x and 511` dans `$D010` | vérifiée (cas `d-grille`) |
+| Routine `c64g` (famille A) | mêmes `POKE` 49155–49160 que `c64c` ; table : nombre de sprites, (premier bloc, frames, N, position), puis 4 octets par tuile (couleur bits 3–0 et bit 7 multicolore, décalage X bas et haut, décalage Y) ; X + dx sur 16 bits dont le bit 8 va dans `$D010`, Y + dy modulo 256 ; 206 octets de code ; `h + N > 8`, frame ou sprite hors table : `RTS` sans rien modifier | test `routine_matches_vasm` (vasm6502_oldstyle) ; vérifiée (cas `a-grille-agrandi`, trois appels hors limites) |
+| Refus | décalage Y > 255 (huitième rangée d'une grille agrandie) ; table de plus de 256 octets | tests `grid_programs` |
+| Identité | sans tuile décalée, la forme composée d'avant, octet pour octet | non-régression : 336 exports identiques à ceux de 5078bb9 |
+
+Vérification (2026-12-10) : `sprite-verify c64-basic-composite` : cas
+`d-grille` (famille D) et `a-grille-agrandi` (famille A, agrandi), sprite
+de 48×21 à 3 sprites matériels (frames 0 et 1) et sprite de 24×42 à
+2 sprites, derniers placements sur les sprites 5 à 7 au-delà de X = 255 :
+**0 pixel différent** ; les quatre cas d'avant restent à 0.
 
 ### [ql-basic] Sinclair QL — programmes SuperBASIC (2026-11-28)
 

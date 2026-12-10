@@ -21,7 +21,12 @@
 //! 3. **D, couches uniques de types différents** (un sprite multicolore et un
 //!    sprite haute résolution d'une couche) : forme « composée » du programme ;
 //! 4. **D, couches uniques multicolores** : forme des modes simples (aucun
-//!    `composer`), sous-programme d'affichage `h`, `b`, `c`, `x`, `y`.
+//!    `composer`), sous-programme d'affichage `h`, `b`, `c`, `x`, `y` ;
+//! 5. **D, grille × couches** (ADR-073) : un sprite de 48×21 (corps
+//!    multicolore sur deux tuiles, contour sur la tuile de droite : 3 sprites
+//!    matériels, deux frames) et un sprite de 24×42 (2 tuiles) ; forme
+//!    « grille » (`dx()`, `dy()`), dernier placement sur les sprites 5 à 7 ;
+//! 6. **A, même projet, agrandi** : routine `c64g`, décalages doublés.
 //!
 //! Modèle : écran 320×200 de couleur 6 ; chaque placement dessine **l'image
 //! composée éditée** (couleur de chaque index, indépendamment de la
@@ -78,6 +83,58 @@ pub fn layers_project() -> Result<Project, String> {
         .insert(LayerKind::C64_HIRES_BASE + 1, HwColor(SINGLE));
     for pt in size.rect().points() {
         if (pt.x * 2 + pt.y) % 5 < 2 {
+            b.animations[0].frames[0].pixels.set(pt, 4);
+        }
+    }
+    p.sheets[0].sprites.push(b);
+    Ok(p)
+}
+
+/// Cas 5 et 6 (grille × couches, ADR-073) : sprite 0 de 48×21 (3 sprites
+/// matériels), frames 0 et 1, puis sprite 1 de 24×42 (2 sprites matériels),
+/// puis sprite 0 frame 1 sur les sprites matériels 5 à 7, au-delà de X = 255.
+const PLACED_GRID: [Placed; 3] = [(0, 0, 0, 40, 60), (3, 1, 0, 300, 60), (5, 0, 1, 263, 160)];
+
+/// Projet des cas 5 et 6 : sprite 0 en grille 48×21 (corps multicolore sur
+/// les deux tuiles, contour haute résolution devant sur la tuile de droite),
+/// frame 1 décalée de deux pixels (mêmes tuiles occupées) ; sprite 1 de 24×42
+/// d'une couche haute résolution (deux tuiles l'une sous l'autre, couleur
+/// propre 10).
+pub fn grid_project() -> Result<Project, String> {
+    let hires = LayerKind::C64Hires { slot: 1 };
+    let px = |shift: i32| {
+        move |x: i32, y: i32| -> u32 {
+            let pair = (x + shift) / 2;
+            if x >= 24 && (x * 3 + y + shift) % 7 == 0 {
+                4
+            } else if (pair * 2 + y) % 5 == 4 {
+                0
+            } else {
+                1 + ((pair + y) % 3) as u32
+            }
+        }
+    };
+    let size = Size::new(48, 21);
+    let mut p = crate::c64_composite::grid_project(
+        "verif-c64-basic-grille",
+        size,
+        &[hires, LayerKind::C64Multicolor],
+        px(0),
+    )?;
+    let mut f1 = p.sheets[0].sprites[0].animations[0].frames[0].clone();
+    let shifted = px(2);
+    for pt in size.rect().points() {
+        f1.pixels.set(pt, shifted(pt.x, pt.y));
+    }
+    p.sheets[0].sprites[0].animations[0].frames.push(f1);
+    let tall = Size::new(24, 42);
+    let mut b = Sprite::new("b", tall, 0).map_err(|e| e.to_string())?;
+    b.id = p.next_sprite_id();
+    b.layers = Some(LayerStack::new([hires]));
+    b.own_colors
+        .insert(LayerKind::C64_HIRES_BASE + 1, HwColor(SINGLE));
+    for pt in tall.rect().points() {
+        if (pt.x * 2 + pt.y) % 5 < 2 || pt.y == 41 {
             b.animations[0].frames[0].pixels.set(pt, 4);
         }
     }
@@ -174,6 +231,8 @@ fn run_case(
     let show = gosub_of(&text, "afficher");
     // La forme composée annonce les couleurs des couches de chaque sprite.
     let composite_form = text.lines().any(|l| l.contains("rem   couleurs"));
+    // La forme grille (ADR-073) annonce en plus les tuiles.
+    let grid_form = text.lines().any(|l| l.contains("rem   tuiles"));
     let first_block = |s: usize| -> Result<u32, String> {
         text.lines()
             .find_map(|l| {
@@ -333,7 +392,9 @@ fn run_case(
     let opaque = screen.iter().filter(|&&c| c != BACKGROUND).count();
     let mut details = vec![format!(
         "{tag} : {id}, forme {}{}{} ; placements (h, sprite, frame, X, Y) {placed:?} ; {opaque} pixel(s) de sprite attendus ; capture {}×{}, écran en ({ox}, {oy}) ; écran ↔ images composées (320×200) : {mismatches} pixel(s) différent(s)",
-        if composite_form {
+        if grid_form {
+            "grille"
+        } else if composite_form {
             "composée"
         } else {
             "des modes simples"
@@ -375,7 +436,8 @@ pub fn run() -> Result<Outcome, String> {
     let layers = layers_project()?;
     let mixed = single_project(true)?;
     let single = single_project(false)?;
-    let cases: [(&str, &str, &Project, &[Placed], bool); 4] = [
+    let grid = grid_project()?;
+    let cases: [(&str, &str, &Project, &[Placed], bool); 6] = [
         (
             "d-3-couches",
             "c64-basic-sprites",
@@ -404,6 +466,8 @@ pub fn run() -> Result<Outcome, String> {
             &PLACED_SINGLE,
             false,
         ),
+        ("d-grille", "c64-basic-sprites", &grid, &PLACED_GRID, false),
+        ("a-grille-agrandi", "c64-basic", &grid, &PLACED_GRID, true),
     ];
     for (tag, id, project, placed, expand) in cases {
         match run_case(&dir, tag, id, project, placed, expand) {
@@ -435,10 +499,22 @@ mod tests {
             layers_project().unwrap(),
             single_project(true).unwrap(),
             single_project(false).unwrap(),
+            grid_project().unwrap(),
         ] {
             let report = sprite_hardware::validate::validate_project(&p);
             assert!(!report.has_errors(), "{:?}", report.diagnostics);
         }
+        // Grille : 3 puis 2 sprites matériels, mêmes tuiles pour les deux
+        // frames ; les placements tiennent dans les 8 sprites.
+        let g = grid_project().unwrap();
+        let (_, mode) = find_mode("c64", "hw-composite").unwrap();
+        let n: Vec<usize> = g.sheets[0]
+            .sprites
+            .iter()
+            .map(|s| sprite_hardware::compose::channels(mode, s))
+            .collect();
+        assert_eq!(n, vec![3, 2]);
+        assert!(PLACED_GRID.iter().all(|&(h, s, ..)| h as usize + n[s] <= 8));
         // La frame 1 diffère de la frame 0.
         let p = layers_project().unwrap();
         let s = &p.sheets[0].sprites[0];

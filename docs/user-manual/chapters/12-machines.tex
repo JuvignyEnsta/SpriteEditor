@@ -321,10 +321,15 @@ palette physique de 16 couleurs (valeurs d'affichage \enquote{Pepto}).
     de bits ; index 0 transparent, 1 = \texttt{\$D025} (partagé), 2 =
     \texttt{\$D027+n} (propre), 3 = \texttt{\$D026} (partagé) ; grille 4×21.
   \item \id{hw-composite} : sprite composé de plusieurs sprites matériels
-    superposés, 24×21 imposé ; une couche multicolore au plus (index 1 à
-    3, paires de pixels) et jusqu'à 7 couches haute résolution (index
-    $3 + k$), 8 couches en tout, dans un ordre libre ; grille 2×21 ;
-    \id{c64-raw} validé par émulateur ; section~\ref{sec:c64-compose}.
+    superposés, 24×21 par défaut ; une couche multicolore au plus (index 1
+    à 3, paires de pixels) et jusqu'à 7 couches haute résolution (index
+    $3 + k$), dans un ordre libre ; grille 2×21 ; \id{c64-raw} validé par
+    émulateur ; section~\ref{sec:c64-compose}. Plus grand qu'un sprite
+    (10~décembre 2026) : multiple de 24×21 jusqu'à 192×168, chaque tuile
+    occupée de 24×21 d'une couche étant un sprite matériel décalé de
+    $(24c, 21l)$, 8 sprites en tout (\emph{grille × couches},
+    section~\ref{sec:c64-grille}) ; exports \id{c64-raw},
+    \id{c64-basic-sprites} et \id{c64-basic} validés par émulateur.
   \item Limites vérifiées dans les scènes : 8 sprites matériels ; les 8
     peuvent partager une ligne (pas de limite par ligne ; le multiplexage
     logiciel n'est pas simulé). Agrandissement ×2 horizontal et vertical

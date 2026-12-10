@@ -5616,3 +5616,30 @@ msgstr "Tandy 1000: rutina x86 de dibujo enmascarado en 16 colores (vasm, AT&T) 
 
 msgid "tandy_draw.s (8086 mode réel, vasm vasmx86_std, syntaxe AT&T) : tandy_draw_masked, DS:SI = données tandy-linear d'une frame, ES:DI = octet d'écran (160×200 et 320×200 : B800h:2000h×(y mod 2 ou 4)+80 ou 160×(y div 2 ou 4)+x/2, la routine passant d'une banque à l'autre ; 640×200 : A000h:320×y+x/2), CX = largeur en octets, DX = hauteur ; détruit AX, CX, DX, SI, DI, BP ; positionnement à l'octet (2 pixels). exemple.s : vasmx86_std -Fbin -o exemple.com exemple.s (DOS) : contrôle la signature Tandy. 160×200 et 320×200 : mode BIOS 08h ou 09h (en 09h, contrôle que les 16 Ko sous le sommet annoncé par le BIOS appartiennent au programme), palette 10h à 1Fh, fond, première frame, attente d'une touche et mode texte ; vérifiés dans DOSBox (machine tandy). 640×200 (sans TANDY11) : contrôle le BIOS à 624 Ko et la place du programme (la page Video II en 90000h recouvre 48 Ko de mémoire DOS), puis mode BIOS 0Ah, palette, registre 3 = 14h, 6845 à une ligne par rangée (R4 = FFh, R5 = 6, R6 = C8h, R7 = E0h, R9 = 0), registre 5 = 1, fond, première frame, touche, registre 5 = 0 et mode texte ; séquence relevée dans 86Box (SL/2), contrôlée dans DOSBox-X, pas sur matériel. exemple.s est omis si la frame dépasse 60 000 octets."
 msgstr "tandy_draw.s (8086 modo real, vasm vasmx86_std, sintaxis AT&T): tandy_draw_masked, DS:SI = datos tandy-linear de un frame, ES:DI = byte de pantalla (160×200 y 320×200: B800h:2000h×(y mod 2 o 4)+80 o 160×(y div 2 o 4)+x/2, la rutina pasa de un banco al siguiente; 640×200: A000h:320×y+x/2), CX = ancho en bytes, DX = alto; destruye AX, CX, DX, SI, DI, BP; posicionamiento al byte (2 píxeles). exemple.s: vasmx86_std -Fbin -o exemple.com exemple.s (DOS): comprueba la firma Tandy. 160×200 y 320×200: modo BIOS 08h o 09h (en 09h se comprueba que los 16 KB por debajo del tope anunciado por la BIOS pertenecen al programa), paleta 10h a 1Fh, fondo, primer frame, espera de una tecla y modo texto; comprobados en DOSBox (máquina tandy). 640×200 (sin TANDY11): comprueba la BIOS con 624 KB y la posición del programa (la página Video II en 90000h se superpone a 48 KB de memoria DOS), luego modo BIOS 0Ah, paleta, registro 3 = 14h, 6845 con una línea de barrido por fila (R4 = FFh, R5 = 6, R6 = C8h, R7 = E0h, R9 = 0), registro 5 = 1, fondo, primer frame, tecla, registro 5 = 0 y modo texto; secuencia tomada de 86Box (SL/2), comprobada en DOSBox-X, no en hardware real. exemple.s se omite si el frame supera 60 000 bytes."
+
+msgid "table de la routine de {len} octets (256 au plus) : réduire le nombre de sprites ou de tuiles"
+msgstr "tabla de la rutina de {len} bytes (256 como máximo): reducir el número de sprites o de teselas"
+
+msgid "sprite « {} » : décalage vertical de {dy} lignes pour la tuile ({}, {}) au-delà des 8 bits du registre Y ; réduire la hauteur de la grille ou retirer l'agrandissement"
+msgstr "sprite «{}»: desplazamiento vertical de {dy} líneas para la tesela ({}, {}) más allá de los 8 bits del registro Y; reducir la altura de la cuadrícula o quitar la ampliación"
+
+msgid " a {last}, {} tuile(s)"
+msgstr " a {last}, {} tesela(s)"
+
+msgid "tuiles"
+msgstr "teselas"
+
+msgid "(colonne.ligne, 24x21)"
+msgstr "(columna.fila, 24x21)"
+
+msgid "sprite « {} » : grille × couches de {cols}×{rows} tuiles de 24×21 ({}×{} pixels), {k} tuile(s) occupée(s) = sprites matériels n à n+{} (n = premier sprite utilisé, 0 à {}) ; chaque frame = {k} bloc(s) de 64 octets consécutifs, dans l'ordre des numéros : couche de devant d'abord, puis ses tuiles ligne par ligne."
+msgstr "sprite «{}»: cuadrícula × capas de {cols}×{rows} teselas de 24×21 ({}×{} píxeles), {k} tesela(s) ocupada(s) = sprites de hardware n a n+{} (n = primer sprite usado, 0 a {}); cada frame = {k} bloque(s) consecutivo(s) de 64 bytes, en el orden de los números: primero la capa de delante, luego sus teselas fila por fila."
+
+msgid "  sprite n+{i} : couche {} « {} » ({kind}), tuile ({}, {}) → X + {}, Y + {} (doublés avec l'agrandissement) ; $D027+n+{i} = {}"
+msgstr "  sprite n+{i}: capa {} «{}» ({kind}), tesela ({}, {}) → X + {}, Y + {} (duplicados con la ampliación); $D027+n+{i} = {}"
+
+msgid "  avec n = 0 : $D01C = %{:08b} (${:02X}) ; X de chaque sprite = X de l'objet + son décalage (9 bits, bit 8 dans $D010 pour chaque sprite), Y = Y de l'objet + son décalage (8 bits) ; même agrandissement ($D017, $D01D) et même priorité sur le décor ($D01B) pour toutes les tuiles ; toutes les tuiles d'une couche ont sa couleur propre."
+msgstr "  con n = 0: $D01C = %{:08b} (${:02X}); X de cada sprite = X del objeto + su desplazamiento (9 bits, bit 8 en $D010 para cada sprite), Y = Y del objeto + su desplazamiento (8 bits); misma ampliación ($D017, $D01D) y misma prioridad sobre el fondo ($D01B) para todas las teselas; todas las teselas de una capa tienen su color propio."
+
+msgid "Mode composé : chaque frame donne un bloc de 64 octets par sprite matériel, c'est-à-dire par couche (sprite de 24×21) ou par tuile occupée d'une couche (grille × couches), de la couche de devant (plus petit numéro de sprite, prioritaire sur le VIC-II) à celle de derrière ; chaque bloc est encodé comme un sprite simple (haute résolution ou multicolore)."
+msgstr "Modo compuesto: cada frame da un bloque de 64 bytes por sprite de hardware, es decir por capa (sprite de 24×21) o por tesela ocupada de una capa (cuadrícula × capas), de la capa de delante (número de sprite más bajo, prioritario en el VIC-II) a la de detrás; cada bloque se codifica como un sprite simple (alta resolución o multicolor)."

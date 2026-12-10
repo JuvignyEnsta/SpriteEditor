@@ -571,6 +571,10 @@
     256~couleurs, sur le canal~101 : 180~lignes au-dessus d'une fenêtre
     de texte, à une adresse que choisit EXOS ; \id{ep-basic} la relève
     ensuite par \texttt{Z=USR(B+6,101)} (section~\ref{sec:basic-ep}).
+  \item[Grille × couches] sprite composé du C64 plus grand qu'un sprite
+    matériel : l'image, multiple de 24×21, est coupée en tuiles de 24×21 ;
+    chaque tuile occupée d'une couche est un sprite matériel, 8 en tout
+    (section~\ref{sec:c64-grille}).
   \item[Groupe de couleurs (Apple~//e)] l'un des deux jeux de couleurs
     de la haute résolution, violet/vert (bit~7 à~0) ou bleu/orange (bit~7
     à~1) ; un octet n'en utilise qu'un (diagnostic \id{a2.hgr.groups},

@@ -36,7 +36,16 @@
 //!   perdues (signalé) ;
 //! - `hw-composite` → `hw-hires` : un sprite d'une seule couche haute
 //!   résolution est converti sans perte ; sinon tous les pixels affichés
-//!   prennent l'unique couleur du sprite (signalé).
+//!   prennent l'unique couleur du sprite (signalé) ;
+//! - `hw-composite` → `hw-multicolor` ou `hw-hires`, sprite plus grand que
+//!   24×21 (grille × couches, ADR-073) : seule la tuile du coin supérieur
+//!   gauche est gardée (rognage signalé, même message que la conversion
+//!   générique), les index gardant leur sens comme ci-dessus.
+//!
+//! Vers `hw-composite` depuis une autre machine ou un autre mode, la taille
+//! est ramenée à la grille de tuiles de 24×21 la plus proche qui loge une
+//! couche pleine dans le budget de 8 sprites ([`fit_size`] : au plus 8
+//! cases, rognage minimal), au lieu de 24×21.
 //!
 //! Vers un autre mode composé depuis une autre machine, la conversion
 //! générique produit une couche multicolore, dont les paires sont ensuite
@@ -235,7 +244,32 @@ pub fn fit_size(rule: SizeRule, size: Size) -> Size {
             let fit = |d: u32| (d.div_ceil(s) * s).clamp(min, max / s * s);
             Size::new(fit(size.width), fit(size.height))
         }
+        SizeRule::TileMultiple {
+            tile,
+            max,
+            max_tiles,
+        } => fit_tiles(tile, max, max_tiles, size),
     }
+}
+
+/// Taille d'une grille × couches ([`SizeRule::TileMultiple`]) la plus proche
+/// de `size` : `c` colonnes et `l` lignes de tuiles, au plus celles qui
+/// couvrent `size` et celles que permet `max`, avec `c·l ≤ max_tiles` (une
+/// couche pleine reste dans le budget de sprites matériels). Parmi ces
+/// grilles, celle qui couvre le plus de pixels de `size` (rognage minimal),
+/// puis la plus petite. Au moins une tuile.
+fn fit_tiles(tile: Size, max: Size, max_tiles: u32, size: Size) -> Size {
+    let (tw, th) = (tile.width.max(1), tile.height.max(1));
+    let cols = size.width.div_ceil(tw).clamp(1, (max.width / tw).max(1));
+    let rows = size.height.div_ceil(th).clamp(1, (max.height / th).max(1));
+    let covered =
+        |c: u32, r: u32| u64::from((c * tw).min(size.width)) * u64::from((r * th).min(size.height));
+    let best = (1..=cols)
+        .flat_map(|c| (1..=rows).map(move |r| (c, r)))
+        .filter(|&(c, r)| c * r <= max_tiles.max(1))
+        .max_by_key(|&(c, r)| (covered(c, r), std::cmp::Reverse(c * r)))
+        .unwrap_or((1, 1));
+    Size::new(best.0 * tw, best.1 * th)
 }
 
 /// Convertit `src` vers `machine`/`mode`.
@@ -667,6 +701,19 @@ fn convert_c64_layers(
                         .collect();
                     sprite.layers = None;
                     let size = Size::new(if multi { 12 } else { 24 }, 21);
+                    // Grille × couches (ADR-073) : seule la tuile du coin
+                    // supérieur gauche tient dans un sprite simple.
+                    if sprite.size != Size::new(24, 21) {
+                        losses.push(tr!(
+                            "sprite « {} » : taille {}×{} → {}×{}{}",
+                            sprite.name,
+                            sprite.size.width,
+                            sprite.size.height,
+                            24,
+                            21,
+                            t(" (rognage)")
+                        ));
+                    }
                     sprite.size = size;
                     for anim in &mut sprite.animations {
                         for frame in &mut anim.frames {
@@ -1559,6 +1606,25 @@ mod tests {
         assert_eq!(fit_size(g, Size::new(10, 3)), Size::new(12, 4));
         assert_eq!(fit_size(g, Size::new(100, 70)), Size::new(64, 64));
     }
+
+    #[test]
+    fn tile_multiple_fit_keeps_a_full_layer_in_the_budget() {
+        let g = SizeRule::TileMultiple {
+            tile: Size::new(24, 21),
+            max: Size::new(192, 168),
+            max_tiles: 8,
+        };
+        assert_eq!(fit_size(g, Size::new(24, 21)), Size::new(24, 21));
+        assert_eq!(fit_size(g, Size::new(16, 16)), Size::new(24, 21));
+        assert_eq!(fit_size(g, Size::new(40, 40)), Size::new(48, 42));
+        // 64×64 : 3×4 = 12 cases > 8 ; 2×4 (48×64 couverts) bat 3×2 (64×42).
+        assert_eq!(fit_size(g, Size::new(64, 64)), Size::new(48, 84));
+        // Très large : 8 colonnes sur une ligne.
+        assert_eq!(fit_size(g, Size::new(320, 10)), Size::new(192, 21));
+        let s = fit_size(g, Size::new(320, 200));
+        assert!(g.accepts(s));
+        assert!((s.width / 24) * (s.height / 21) <= 8, "{s:?}");
+    }
     use super::*;
     use sprite_core::{Point, SpriteRef};
 
@@ -2347,6 +2413,15 @@ mod tests {
             "{:?}",
             c.report
         );
+        // Grille × couches (ADR-073) : 32×16 → 2 tuiles de 24×21, sans rognage.
+        assert_eq!(c.project.sheets[0].sprites[0].size, Size::new(48, 21));
+        assert!(
+            c.losses
+                .iter()
+                .any(|l| l.contains("32×16 → 48×21") && !l.contains("rognage")),
+            "{:?}",
+            c.losses
+        );
         // Et depuis un sprite composé vers le PC : couches abandonnées.
         let mut q = c.project.clone();
         q.sheets[0].sprites[0].layers = Some(sprite_core::LayerStack::new([
@@ -2360,6 +2435,64 @@ mod tests {
             "{:?}",
             back.losses
         );
+    }
+
+    #[test]
+    fn large_images_to_composite_stay_in_the_sprite_budget() {
+        let mut p = rgba_project();
+        let size = Size::new(100, 90);
+        p.sheets[0].sprites[0].size = size;
+        let mut f = Frame::new(size, 0).unwrap();
+        for pt in size.rect().points() {
+            let c = Rgba8::rgb((pt.x * 2) as u8, (pt.y * 2) as u8, 128);
+            f.pixels.set(pt, c.to_u32());
+        }
+        *p.frame_mut(fr()).unwrap() = f;
+        let c = convert_project(&p, "c64", "hw-composite", ConversionOptions::default()).unwrap();
+        let s = &c.project.sheets[0].sprites[0];
+        assert!(
+            s.size.width / 24 * (s.size.height / 21) <= 8,
+            "{:?}",
+            s.size
+        );
+        assert!(s.size.width > 24 || s.size.height > 21, "{:?}", s.size);
+        assert!(
+            c.losses.iter().any(|l| l.contains("rognage")),
+            "{:?}",
+            c.losses
+        );
+        assert!(!c.report.has_errors(), "{:?}", c.report);
+    }
+
+    #[test]
+    fn c64_grid_composite_to_simple_modes_crops_the_first_tile() {
+        use sprite_core::{LayerKind, LayerStack, Point};
+        let mut p = c64_project("hw-composite");
+        let size = Size::new(48, 42);
+        p.sheets[0].sprites[0].size = size;
+        p.sheets[0].sprites[0].layers = Some(LayerStack::new([LayerKind::C64Hires { slot: 1 }]));
+        let mut f = Frame::new(size, 0).unwrap();
+        f.pixels.set(Point::new(3, 2), 4);
+        f.pixels.set(Point::new(30, 30), 4);
+        *p.frame_mut(fr()).unwrap() = f;
+        assert!(!validate_project(&p).has_errors());
+        for mode in ["hw-hires", "hw-multicolor"] {
+            let c = convert_project(&p, "c64", mode, ConversionOptions::default()).unwrap();
+            let g = c.project.frame(fr()).unwrap();
+            assert_eq!(g.size().height, 21, "{mode}");
+            assert!(
+                c.losses
+                    .iter()
+                    .any(|l| l.contains("48×42 → 24×21 (rognage)")),
+                "{mode} : {:?}",
+                c.losses
+            );
+            assert!(!c.report.has_errors(), "{mode} : {:?}", c.report);
+        }
+        let h = convert_project(&p, "c64", "hw-hires", ConversionOptions::default()).unwrap();
+        let g = h.project.frame(fr()).unwrap();
+        assert_eq!(g.pixels.get(Point::new(3, 2)), Some(1));
+        assert_eq!(g.pixels.data().iter().filter(|&&v| v != 0).count(), 1);
     }
 
     #[test]

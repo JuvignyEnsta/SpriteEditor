@@ -1,0 +1,60 @@
+% Grille × couches du C64 (mode hw-composite, ADR-073) : image de 72×42
+% (3×2 tuiles de 24×21) faite d'une couche haute résolution devant et d'une
+% couche multicolore. Chaque tuile occupée d'une couche est un sprite
+% matériel ; les tuiles vides sont omises ; numéros couche par couche, puis
+% ligne par ligne (même règle que compose::grid_sprites, testée par
+% grid_tiles_are_numbered_layer_by_layer_and_empty_tiles_omitted).
+\begin{tikzpicture}[font=\footnotesize\sffamily,x=1.2cm,y=1.05cm,
+    tuile/.style={draw=gray!70,line width=0.4pt},
+    vide/.style={tuile,dashed,fill=gray!6},
+    hr/.style={tuile,fill=black!75},
+    mc/.style={tuile,fill=green!45!black!55},
+    num/.style={font=\scriptsize\sffamily\bfseries}]
+  % Coin haut gauche de la tuile (c, l) d'une grille d'origine (#1, #2) :
+  % x = #1 + c, y = #2 - l.
+  \newcommand{\cg}[5]{% origine x, origine y, colonne, ligne, style
+    \draw[#5] (#1+#3,#2-#4) rectangle ++(1,-1);}
+  % --- Couche 0 : haute résolution 1, devant.
+  \node[anchor=south west,align=left] at (0,4.25)
+    {\textbf{couche 0} : haute résolution~1 (devant)};
+  \cg{0}{4}{0}{0}{hr} \cg{0}{4}{1}{0}{hr}
+  \cg{0}{4}{2}{0}{vide} \cg{0}{4}{0}{1}{vide}
+  \cg{0}{4}{1}{1}{vide} \cg{0}{4}{2}{1}{vide}
+  \node[num,white] at (0.5,3.5) {$n+0$};
+  \node[num,white] at (1.5,3.5) {$n+1$};
+  % --- Couche 1 : multicolore, derrière.
+  \node[anchor=south west,align=left] at (0,0.25)
+    {\textbf{couche 1} : multicolore (derrière)};
+  \cg{0}{0}{0}{0}{mc} \cg{0}{0}{1}{0}{mc} \cg{0}{0}{2}{0}{mc}
+  \cg{0}{0}{0}{1}{mc} \cg{0}{0}{1}{1}{mc} \cg{0}{0}{2}{1}{vide}
+  \node[num,white] at (0.5,-0.5) {$n+2$};
+  \node[num,white] at (1.5,-0.5) {$n+3$};
+  \node[num,white] at (2.5,-0.5) {$n+4$};
+  \node[num,white] at (0.5,-1.5) {$n+5$};
+  \node[num,white] at (1.5,-1.5) {$n+6$};
+  \node[gray,align=center,font=\scriptsize\sffamily] at (2.5,-1.5) {vide :\\omise};
+  % --- Image composée : les deux couches superposées.
+  \node[anchor=south west,align=left] at (5,2.5)
+    {\textbf{image composée} (72×42, ce que l'on dessine)};
+  \foreach \c/\l in {0/0,1/0,2/0,0/1,1/1} { \cg{5}{2}{\c}{\l}{mc} }
+  \cg{5}{2}{2}{1}{vide}
+  \foreach \c in {0,1} {
+    \fill[black!75] (5+\c+0.1,1.9) rectangle ++(0.8,-0.25);
+    \fill[black!75] (5+\c+0.1,1.65) rectangle ++(0.15,-0.55);
+  }
+  \draw[gray!70,line width=0.4pt] (5,2) rectangle (8,0);
+  % Décalages des tuiles.
+  \foreach \c/\d in {0/0,1/24,2/48} {
+    \node[font=\scriptsize\sffamily,anchor=south] at (5+\c+0.5,2.05) {$X + \d$};
+  }
+  \foreach \l/\d in {0/0,1/21} {
+    \node[font=\scriptsize\sffamily,anchor=west] at (8,2-\l-0.5) {$Y + \d$};
+  }
+  \node[align=left,anchor=north west,font=\scriptsize\sffamily] at (5,-0.3)
+    {7 tuiles occupées = 7 sprites matériels sur 8\\
+     tuile de 24×21 en $(X + 24c,\ Y + 21l)$\\
+     toutes les tuiles d'une couche : sa couleur propre\\
+     plus petit numéro devant : la couche~0 reste devant};
+  \draw[->,gray] (3.2,3) -- (4.8,1.6);
+  \draw[->,gray] (3.2,-0.6) -- (4.8,0.6);
+\end{tikzpicture}

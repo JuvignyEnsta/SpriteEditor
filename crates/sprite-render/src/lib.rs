@@ -246,7 +246,9 @@ fn layered_frame(
     let mut shown = frame.clone();
     let mut mismatches = Vec::new();
     if view.hardware {
-        let d = sprite_hardware::compose::decompose_frame(rule, &stack, frame);
+        // Décomposition du sprite : budget d'une grille × couches compris
+        // (tuiles en surnombre non affichées, ADR-073).
+        let d = sprite_hardware::compose::decompose_sprite_frame(rule, &stack, sprite, frame);
         shown.pixels =
             sprite_hardware::compose::hardware_indices(&d, frame, |r| view.is_visible(r));
         // Écarts entre le circuit (toutes couches) et l'image éditée.
@@ -898,6 +900,39 @@ mod tests {
         )
         .unwrap();
         assert_eq!(a, b);
+    }
+
+    /// Grille × couches du C64 (ADR-073) : l'aperçu matériel n'affiche pas
+    /// une tuile au-delà des 8 sprites et la surligne.
+    #[test]
+    fn c64_grid_hardware_preview_drops_tiles_beyond_the_budget() {
+        use sprite_core::{Frame, LayerKind, LayerStack};
+        let (mut p, mode) = composite();
+        let size = Size::new(72, 63);
+        let s = &mut p.sheets[0].sprites[0];
+        s.size = size;
+        s.layers = Some(LayerStack::new([LayerKind::C64Hires { slot: 1 }]));
+        let mut f = Frame::new(size, 0).unwrap();
+        for i in 0..9 {
+            f.pixels.set(Point::new(24 * (i % 3), 21 * (i / 3)), 4);
+        }
+        s.animations[0].frames[0] = f;
+        let ctx = ColorContext::for_sprite(mode, &p, &p.sheets[0].sprites[0]);
+        let hw = view(
+            &p,
+            mode,
+            LayerView {
+                hidden: 0,
+                hardware: true,
+            },
+        );
+        // Huitième tuile (1, 2) affichée, neuvième (2, 2) non (fond noir
+        // surligné).
+        assert_eq!(hw.get(24, 42), Some(ctx.rgba(4)));
+        assert_eq!(
+            hw.get(48, 42),
+            Some(Rgba8::BLACK.blend(MISMATCH_COLOR, 0.6))
+        );
     }
 
     /// TMS9918A : l'aperçu matériel n'affiche pas un 5e plan (4 sprites par

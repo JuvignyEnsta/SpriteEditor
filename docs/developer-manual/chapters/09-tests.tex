@@ -931,6 +931,62 @@ Ajoutés avec les sprites composés du C64 (4~décembre 2026) :
     (section~\ref{sec:verif-c64-composite}).
 \end{description}
 
+Ajoutés avec la grille × couches du C64 (ADR-073,
+section~\ref{sec:compose-grille}, 10~décembre 2026) :
+
+\begin{description}[style=nextline]
+  \item[\fichier{sprite-hardware/src/model.rs}]
+    \code{size\_rules} étendu (\code{TileMultiple} : 192×168 et 72×63
+    acceptés ; 24×20, 0×21 et 24×189 refusés ; texte de \code{describe})
+    et doc-tests de \code{TileMultiple} (48×42 accepté, 36×21 et 216×21
+    refusés) et de \code{grid\_tile}.
+  \item[\fichier{sprite-hardware/src/compose.rs}]
+    \code{grid\_tiles\_are\_numbered\_layer\_by\_layer\_and\_empty\_tiles\_omitted},
+    \code{grid\_budget\_accepts\_eight\_sprites\_and\_locates\_the\_ninth}
+    (positif : 8 tuiles ; négatif : la 9\textsuperscript{e} localisée,
+    \code{compose.grid-budget}, réparation qui la vide),
+    \code{grid\_priority\_holds\_between\_tiles\_of\_different\_layers},
+    \code{grid\_decompose\_gives\_one\_hardware\_sprite\_per\_occupied\_tile}
+    (décalages, cases, tailles, couleurs propres partagées), la propriété
+    \code{grid\_hardware\_image\_equals\_valid\_composed\_image} (72×42,
+    tuiles vidées au hasard) et le doc-test de \code{repair\_sprite}.
+  \item[\fichier{sprite-hardware/src/scene.rs}]
+    \code{c64\_grid\_counts\_one\_channel\_per\_occupied\_tile} (3 tuiles
+    occupées sur 4 ; 8 sprites acceptés, 9 refusés).
+  \item[\fichier{sprite-hardware/src/convert.rs}]
+    \code{tile\_multiple\_fit\_keeps\_a\_full\_layer\_in\_the\_budget},
+    \code{large\_images\_to\_composite\_stay\_in\_the\_sprite\_budget},
+    \code{c64\_grid\_composite\_to\_simple\_modes\_crops\_the\_first\_tile} ;
+    \code{rgba\_to\_composite\_forms\_representable\_pairs} vérifie la
+    taille 48×21 et l'absence de rognage.
+  \item[\fichier{sprite-render/src/lib.rs}]
+    \code{c64\_grid\_hardware\_preview\_drops\_tiles\_beyond\_the\_budget}.
+  \item[\fichier{sprite-formats}]
+    \code{basic::c64::tests::grid\_programs},
+    \code{routine\_matches\_vasm} (\code{c64g}),
+    \code{export::tests::c64\_grid\_raw\_reference\_vector},
+    \code{export::tests::c64\_basic\_grid\_programs}
+    (section~\ref{sec:export-c64-grille}).
+  \item[\fichier{sprite-app/src/layers\_ui.rs}]
+    \code{grid\_sprite\_lists\_tiles\_per\_layer\_and\_budget} (libellés,
+    coût, groupes de la palette, rendu sans fenêtre du panneau et du
+    dialogue).
+  \item[\fichier{sprite-cli/tests/layers\_c64\_grid.rs}]
+    liste des sprites matériels, export de 3 blocs ; 10 tuiles : erreur de
+    budget affichée et export refusé.
+  \item[\fichier{sprite-verify}]
+    \code{grid\_cases\_are\_compliant\_and\_fill\_the\_expected\_sprites}
+    (\fichier{c64\_composite.rs}), \code{test\_projects\_are\_compliant}
+    étendu (\fichier{c64\_basic\_composite.rs}) ; cibles
+    \code{c64-composite} et \code{c64-basic-composite}
+    (section~\ref{sec:verif-c64-composite}).
+\end{description}
+Non-régression : 336 exports (6 projets de 24×21 tirés de
+\fichier{examples/} par conversion et \lstinline{layers --set}, les
+7 exporteurs compatibles, 4 jeux d'options, 2 langues) comparés à ceux
+d'un binaire construit depuis 5078bb9 dans un arbre de travail temporaire
+sous \fichier{target/} : 0 différence.
+
 Ajoutés avec les plans superposés du TMS9918A (MSX1 et TI-99/4A, ADR-056,
 section~\ref{sec:compose-tms}) :
 
@@ -2152,6 +2208,17 @@ sprite multicolore est en pixels haute résolution (point~(a) du §~2.2 de
 la proposition). L'effet d'un \code{\$D01B} différent entre couches n'est
 pas testé (point~(b), non vérifié).
 
+Grille × couches (10~décembre 2026, ADR-073) : \code{grid\_cases} ajoute
+trois cas, 48×42 haute résolution (4~sprites), 48×21 multicolore + contour
+(3~sprites) et 72×42 à 8~sprites à cheval sur X~=~256. Le programme
+(\code{build\_prg\_at} : une position par sprite, bit~8 de chaque X dans
+\hex{\$D010}) prend les décalages, les couleurs et \hex{\$D01C}
+\textbf{dans le manifeste} de \code{c64-raw} (\code{parse\_grid\_manifest}),
+et la capture est comparée à toute l'image composée : \textbf{0~écart}
+dans les trois cas (VICE 3.7.1). Le cas 48×42 est placé en Y~=~150 : en
+Y~=~80, le texte de démarrage du BASIC passait sous le sprite (15~écarts,
+capture lue).
+
 \subsection{Sprites composés du MSX1 dans msxec et openMSX (ADR-056)}
 \label{sec:verif-msx1-composite}
 
@@ -3310,7 +3377,7 @@ quelconque à la place des cas.
 \paragraph{Émulateurs examinés.} Deux émulateurs sont utilisés, les ROM
 Tandy sont disponibles mais inutiles ici :
 \begin{itemize}
-  \item \textbf{DOSBox}~0.74-3 \cite{dosbox} (machine \code{tandy}, Tandy
+  \item \textbf{DOSBox}~0.74-3 \cite{vga-dosbox} (machine \code{tandy}, Tandy
     1000 d'origine) émule les deux modes BIOS graphiques 16~couleurs
     (08h et 09h) : mémoire à \hex{B800:0000}, 2~banques de 8~Ko
     entrelacées en 08h (80~octets par ligne), 4~banques en 09h

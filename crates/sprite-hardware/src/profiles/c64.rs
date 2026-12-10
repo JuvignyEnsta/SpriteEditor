@@ -39,6 +39,21 @@
 //! couches (`layers` absent) est un sprite multicolore simple : la
 //! conversion depuis `hw-multicolor` est donc sans perte.
 //!
+//! ## Grille × couches (ADR-073)
+//!
+//! L'image d'un sprite composé peut mesurer un **multiple** de 24×21 pixels
+//! (jusqu'à 192×168). Chaque couche couvre toute l'image et se découpe en
+//! tuiles de 24×21 depuis le coin supérieur gauche ; chaque tuile non vide
+//! (dans au moins une frame du sprite) est un sprite matériel, placé en
+//! `X + 24·colonne`, `Y + 21·ligne` (×2 avec l'agrandissement `$D01D`/
+//! `$D017`, commun à toutes les tuiles), avec la couleur propre de sa couche.
+//! Les numéros sont attribués couche par couche, de l'avant vers l'arrière :
+//! toute tuile d'une couche est devant toute tuile des couches suivantes.
+//! Le total des tuiles de toutes les couches ne dépasse pas 8 ; le VIC-II
+//! n'a pas d'autre limite par ligne (« only display up to 8 sprites within
+//! one raster line », § 3.8.1, est déjà le nombre total de sprites). Les X
+//! sont sur 9 bits (bit 8 dans `$D010`), par tuile.
+//!
 //! Couleurs RGB : palette « Pepto » (approximation courante du signal
 //! VIC-II).
 
@@ -103,8 +118,13 @@ pub const COMPOSITE_ROLES: &[SlotRole] = &[
 ];
 
 /// Nombre de sprites matériels du VIC-II, donc de couches d'un sprite
-/// composé.
+/// composé (et de tuiles non vides en tout dans une grille × couches).
 pub const SPRITE_COUNT: u8 = 8;
+
+/// Tuile d'une grille × couches du mode composé (ADR-073) : la taille d'un
+/// sprite matériel, 24×21 pixels haute résolution (12×21 paires pour la
+/// couche multicolore).
+pub const GRID_TILE: Size = Size::new(24, 21);
 
 const LIMITS: HardwareLimits = HardwareLimits {
     max_sprites: Some(8),
@@ -180,19 +200,25 @@ pub const MODES: &[ModeProfile] = &[
             rule: PaletteRule::Roles(COMPOSITE_ROLES),
         },
         transparency: Transparency::Index(0),
-        size_rule: SizeRule::Fixed(Size::new(24, 21)),
-        default_size: Size::new(24, 21),
+        size_rule: SizeRule::TileMultiple {
+            tile: GRID_TILE,
+            max: Size::new(192, 168),
+            max_tiles: SPRITE_COUNT as u32,
+        },
+        default_size: GRID_TILE,
         grid: Size::new(2, 21),
         constraints: &[],
         limits: Some(LIMITS),
         default_palette: &[0, 11, 1, 12, 0, 1, 7, 2, 5, 6, 4],
         support: SupportLevel::NativeExport,
         notes: ts!(
-            "Image en pixels haute résolution 24×21. Index 0 transparent ; 1, 2, 3 = couche \
-                multicolore ($D025 partagé, $D027+n propre, $D026 partagé), dont les deux pixels \
-                d'une paire ont la même valeur ; 3 + k = couche haute résolution k ($D027+n propre). \
-                Chaque couche est un sprite matériel (8 au plus), le plus petit numéro devant ; \
-                même position et même agrandissement pour toutes les couches."
+            "Image en pixels haute résolution, 24×21 ou multiple de 24×21 (grille de tuiles, 192×168 \
+                au plus). Index 0 transparent ; 1, 2, 3 = couche multicolore ($D025 partagé, $D027+n \
+                propre, $D026 partagé), dont les deux pixels d'une paire ont la même valeur ; 3 + k = \
+                couche haute résolution k ($D027+n propre). Chaque couche couvre toute l'image ; \
+                chacune de ses tuiles de 24×21 non vides est un sprite matériel (8 au plus en tout), \
+                placé à la position de l'objet + (24·colonne, 21·ligne), numéroté couche par couche, \
+                le plus petit numéro devant ; même agrandissement pour tous."
         ),
         references: &["c64-vic"],
         composition: Some(CompositionRule::C64MulticolorHires {

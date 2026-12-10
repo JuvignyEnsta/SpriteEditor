@@ -1608,8 +1608,6 @@ msgstr "conversión sin pérdidas"
 msgid "Sprites matériels composés (multicolore + couches haute résolution)"
 msgstr "Sprites de hardware compuestos (multicolor + capas de alta resolución)"
 
-msgid "Image en pixels haute résolution 24×21. Index 0 transparent ; 1, 2, 3 = couche multicolore ($D025 partagé, $D027+n propre, $D026 partagé), dont les deux pixels d'une paire ont la même valeur ; 3 + k = couche haute résolution k ($D027+n propre). Chaque couche est un sprite matériel (8 au plus), le plus petit numéro devant ; même position et même agrandissement pour toutes les couches."
-msgstr "Imagen en píxeles de alta resolución 24×21. Índice 0 transparente; 1, 2, 3 = capa multicolor ($D025 compartido, $D027+n propio, $D026 compartido), cuyos dos píxeles de una pareja tienen el mismo valor; 3 + k = capa de alta resolución k ($D027+n propio). Cada capa es un sprite de hardware (8 como mucho), el número más bajo delante; misma posición y misma ampliación para todas las capas."
 
 msgid "{used} sprites visibles pour {max_sprites} sprites matériels"
 msgstr "{used} sprites visibles para {max_sprites} sprites de hardware"
@@ -2253,3 +2251,27 @@ msgstr "Modo BIOS 09h, común a todos los Tandy 1000 (y al PCjr). Memoria en B80
 
 msgid "Logiciel, Video II 640×200, 16 couleurs RGBI (SL, TL et RL seulement)"
 msgstr "Software, Video II 640×200, 16 colores RGBI (solo SL, TL y RL)"
+
+msgid "{} : {} tuile(s)"
+msgstr "{}: {} tesela(s)"
+
+msgid "{} sprites matériels pour {max} (tuiles non vides de toutes les couches : {}) ; les tuiles n+{max} et suivantes ne seraient pas affichées"
+msgstr "{} sprites de hardware para {max} (teselas no vacías de todas las capas: {}); las teselas n+{max} y siguientes no se mostrarían"
+
+msgid "couche « {} », tuile ({col}, {row}) : sprite matériel n+{number}, au-delà des {max} de la machine ; {pixels} pixel(s) de la couche dans cette tuile ne seraient pas affichés"
+msgstr "capa «{}», tesela ({col}, {row}): sprite de hardware n+{number}, más allá de los {max} de la máquina; {pixels} píxel(es) de la capa en esta tesela no se mostrarían"
+
+msgid "{budget} pixel(s) de tuiles en surnombre (au-delà des sprites matériels de la machine) remplacés par ce que le circuit affiche"
+msgstr "{budget} píxel(es) de teselas sobrantes (más allá de los sprites de hardware de la máquina) sustituidos por lo que muestra el circuito"
+
+msgid "réduire l'image, effacer les tuiles en trop, retirer une couche, ou réparer (pixels des tuiles en surnombre effacés)"
+msgstr "reducir la imagen, borrar las teselas sobrantes, quitar una capa o reparar (píxeles de las teselas sobrantes borrados)"
+
+msgid "réduire l'image, effacer cette tuile, retirer une couche, ou réparer (pixels des tuiles en surnombre effacés)"
+msgstr "reducir la imagen, borrar esta tesela, quitar una capa o reparar (píxeles de las teselas sobrantes borrados)"
+
+msgid "multiple de {}×{} (une tuile par sprite matériel), max {}×{}"
+msgstr "múltiplo de {}×{} (una tesela por sprite de hardware), máx. {}×{}"
+
+msgid "Image en pixels haute résolution, 24×21 ou multiple de 24×21 (grille de tuiles, 192×168 au plus). Index 0 transparent ; 1, 2, 3 = couche multicolore ($D025 partagé, $D027+n propre, $D026 partagé), dont les deux pixels d'une paire ont la même valeur ; 3 + k = couche haute résolution k ($D027+n propre). Chaque couche couvre toute l'image ; chacune de ses tuiles de 24×21 non vides est un sprite matériel (8 au plus en tout), placé à la position de l'objet + (24·colonne, 21·ligne), numéroté couche par couche, le plus petit numéro devant ; même agrandissement pour tous."
+msgstr "Imagen en píxeles de alta resolución, 24×21 o múltiplo de 24×21 (cuadrícula de teselas, 192×168 como máximo). Índice 0 transparente; 1, 2, 3 = capa multicolor ($D025 compartido, $D027+n propio, $D026 compartido), cuyos dos píxeles de un par tienen el mismo valor; 3 + k = capa de alta resolución k ($D027+n propio). Cada capa cubre toda la imagen; cada una de sus teselas de 24×21 no vacías es un sprite de hardware (8 como máximo en total), colocado en la posición del objeto + (24·columna, 21·fila), numerado capa por capa, el número más bajo delante; misma ampliación para todos."

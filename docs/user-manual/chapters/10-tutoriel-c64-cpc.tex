@@ -160,7 +160,9 @@ matériel.
   \item Chaque couche est un sprite matériel : un objet de $N$ couches
     utilise $N$ des 8 sprites du VIC-II, sur chacune de ses lignes. Avec deux
     couches, quatre objets tiennent sur une même ligne sans multiplexage.
-  \item Toutes les couches ont la même position et le même agrandissement.
+  \item Toutes les couches ont la même position et le même agrandissement
+    (un objet plus grand que 24×21 est découpé en tuiles,
+    section~\ref{sec:c64-grille}).
   \item Le sprite de plus petit numéro est \textbf{devant}
     \cite{c64wiki-sprite,vic-ii-bauer}. La couche du haut de la liste reçoit le premier
     numéro ($n$), la suivante $n+1$, etc.
@@ -196,7 +198,9 @@ derrière la couche multicolore.
 \begin{enumerate}
   \item \menu{Fichier}{Nouveau…}, machine \ui{Commodore 64}, mode
     \ui{Sprites matériels composés (multicolore + couches haute
-    résolution)}. La taille est imposée : 24×21 pixels haute résolution. Le
+    résolution)}. La taille par défaut est 24×21 pixels haute résolution
+    (un sprite matériel) ; un multiple de 24×21 jusqu'à 192×168 est accepté
+    (section~\ref{sec:c64-grille}). Le
     premier sprite n'a qu'une couche multicolore (il se comporte comme un
     sprite multicolore dessiné en pixels haute résolution).
   \item Dans le panneau \ui{Projet}, \ui{+ Sprite composé…} ouvre la
@@ -280,6 +284,62 @@ tous les sprites multicolores, la scène signale \id{scene.c64-mc-shared}
 quand deux sprites multicolores (simples ou composés) demandent des couleurs
 partagées différentes.
 
+\subsection{Plus grand qu'un sprite : grille × couches}
+\label{sec:c64-grille}
+
+Un sprite composé peut être plus grand qu'un sprite matériel : sa taille
+est alors un multiple de 24×21 (48×21, 48×42, 72×42\ldots, jusqu'à
+192×168), choisie à la création du sprite ou par \ui{Redimensionner le sprite / la planche…}.
+L'image est découpée en \textbf{tuiles} de 24×21 depuis le coin haut
+gauche, et chaque couche couvre toute l'image
+(figure~\ref{fig:c64-grille}) :
+\begin{itemize}
+  \item chaque tuile \textbf{occupée} d'une couche (au moins un pixel de la
+    couche, dans au moins une frame du sprite) est un sprite matériel,
+    placé en $(X + 24 \times \text{colonne},\ Y + 21 \times
+    \text{ligne})$ ; les tuiles vides ne coûtent rien ;
+  \item toutes les tuiles d'une couche ont la couleur propre de la couche
+    (et, pour la couche multicolore, les mêmes \texttt{\$D025} et
+    \texttt{\$D026}) ;
+  \item les numéros sont donnés couche par couche (couche du haut de la
+    liste d'abord), puis tuile par tuile, ligne par ligne : une couche
+    placée devant reste devant sur toute l'image ;
+  \item le VIC-II n'a que \textbf{8 sprites en tout} : au-delà, l'erreur
+    \id{compose.grid-budget} (\enquote{10 sprites matériels pour 8\ldots})
+    est signalée sur le sprite, et chaque tuile en trop sur la frame
+    (\enquote{couche « Multicolore », tuile (2, 2) : sprite matériel n+8,
+    au-delà des 8 de la machine\ldots}). L'aperçu matériel montre ce que le
+    circuit afficherait (les tuiles en trop disparaissent, surlignées) ;
+    \ui{Réparer la frame…} efface leurs pixels (une étape annulable) ; les
+    exports refusent le sprite tant que l'erreur demeure ;
+  \item l'agrandissement reste commun à toutes les tuiles : les décalages
+    doublent (48 et 42 pixels).
+\end{itemize}
+
+\begin{figure}[htbp]
+  \centering
+  \input{figures/c64-grille}
+  \caption[Grille × couches du C64]{Un sprite composé de 72×42 pixels
+    (3×2 tuiles de 24×21) et de deux couches. Les deux tuiles occupées du
+    contour (devant) reçoivent les numéros $n+0$ et $n+1$, les cinq tuiles
+    occupées du corps multicolore $n+2$ à $n+6$ ; la tuile vide du corps
+    est omise. L'objet coûte 7 des 8 sprites du VIC-II.}
+  \label{fig:c64-grille}
+\end{figure}
+
+Le panneau \ui{Couches} et la fenêtre \ui{Couches…} indiquent, pour chaque
+couche, ses sprites matériels (\enquote{Multicolore — sprites n+2 à n+6 :
+tuiles (0, 0), (1, 0), (2, 0), (0, 1), (1, 1)}) et le coût total
+(\enquote{grille de 3×2 tuiles de 24×21 : 7 tuile(s) occupée(s) = 7
+sprite(s) matériel(s) sur 8\ldots}, en rouge au-delà de 8). Dans une scène,
+chaque tuile occupée compte pour un sprite. Les conversions suivent la même
+règle : une image d'une autre machine convertie vers ce mode prend la plus
+grande grille de 8 tuiles au plus qui garde le plus de pixels (64×64 donne
+48×84), et un sprite en grille converti vers \id{hw-hires} ou
+\id{hw-multicolor} (24×21 imposé) est \textbf{rogné} à sa tuile du coin
+haut gauche, ce que la liste des pertes signale (\enquote{taille 72×42 →
+24×21 (rognage)}).
+
 \subsection{Exporter}
 
 L'export \ui{C64 : blocs de sprites VIC-II (64 octets) --- validé par
@@ -305,6 +365,29 @@ Y, agrandissements et priorité sur le décor (\texttt{\$D01B}), écrivez les
 couleurs indiquées et le masque \texttt{\$D01C} (décalé de $n$ bits si
 $n \neq 0$). Une frame non représentable fait échouer l'export avec le
 premier diagnostic.
+
+Pour un sprite en grille, il y a \textbf{un bloc par tuile occupée}, dans
+l'ordre des numéros, et le manifeste donne le décalage de chaque sprite.
+Sortie réelle pour un sprite de 48×21 (corps multicolore sur les deux
+tuiles, contour haute résolution sur la tuile de droite, couleurs de
+\id{sprite-verify c64-composite}) :
+\begin{lstlisting}
+sprite « sprite1 » : grille × couches de 2×1 tuiles de 24×21 (48×21 pixels), 3 tuile(s)
+  occupée(s) = sprites matériels n à n+2 (n = premier sprite utilisé, 0 à 5) ; [...]
+  sprite n+0 : couche 0 « Haute résolution 1 » (haute résolution, bit de $D01C à 0),
+    tuile (1, 0) → X + 24, Y + 0 (doublés avec l'agrandissement) ; $D027+n+0 = n° 1 blanc
+  sprite n+1 : couche 1 « Multicolore » (multicolore, bit de $D01C à 1),
+    tuile (0, 0) → X + 0, Y + 0 (doublés avec l'agrandissement) ; $D027+n+1 = n° 5 vert
+  sprite n+2 : couche 1 « Multicolore » (multicolore, bit de $D01C à 1),
+    tuile (1, 0) → X + 24, Y + 0 (doublés avec l'agrandissement) ; $D027+n+2 = n° 5 vert
+  $D025 = n° 2 rouge et $D026 = n° 7 jaune (partagés par tous les sprites multicolores)
+  avec n = 0 : $D01C = %00000110 ($06) ; X de chaque sprite = X de l'objet + son décalage
+  (9 bits, bit 8 dans $D010 pour chaque sprite), Y = Y de l'objet + son décalage (8 bits) ; [...]
+\end{lstlisting}
+Chaque sprite a son propre bit~8 de X dans \texttt{\$D010} : un objet à
+cheval sur $X = 256$ a des tuiles des deux côtés. X au-delà de 511 et Y
+au-delà de 255 bouclent comme les registres ; l'éditeur ne le signale pas,
+la position de l'objet appartenant au programme.
 
 Les exports BASIC \id{c64-basic-sprites} et \id{c64-basic}
 (section~\ref{sec:basic-c64-compose}) placent chaque couche sur un sprite

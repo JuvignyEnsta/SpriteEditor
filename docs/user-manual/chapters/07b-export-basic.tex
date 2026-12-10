@@ -5081,6 +5081,53 @@ d'une couche mêlant multicolore et haute résolution ; sprites
 multicolores d'une couche, forme simple) et compare l'écran à l'image
 composée : 0~pixel différent.
 
+\paragraph{Forme \enquote{grille}.} Quand un sprite est plus grand que
+24×21 (grille × couches, section~\ref{sec:c64-grille}), chaque tuile
+occupée d'une couche devient un sprite matériel avec un \textbf{décalage}.
+Dès qu'une tuile est hors du coin haut gauche, le programme prend une
+troisième forme ; sans tuile décalée, il garde la forme composée ci-dessus,
+octet pour octet. Famille~D, sortie réelle (programme de
+\id{sprite-verify c64-basic-composite} : un sprite de 48×21 à trois
+tuiles, un sprite de 24×42 à deux tuiles, sans les \texttt{DATA}) :
+\begin{lstlisting}
+50 rem sprite 0 sprite1 : blocs 248 a 253, 3 tuile(s)
+60 rem   couleurs 1,5m,5m (m = multicolore)
+70 rem   tuiles 1.0,0.0,1.0 (colonne.ligne, 24x21)
+80 rem sprite 1 b : blocs 254 a 255, 2 tuile(s)
+90 rem   couleurs 10,10 (m = multicolore)
+100 rem   tuiles 0.0,0.1 (colonne.ligne, 24x21)
+110 poke 52,62:poke 56,62:clr:v=53248:dim q(1),n(1),p(1)
+120 dim k(4),w(4),dx(4),dy(4)
+130 q(0)=248:n(0)=3:p(0)=0:q(1)=254:n(1)=2:p(1)=3:k(0)=1:w(0)=0:dx(0)=24
+…
+190 poke 2040+h,b:poke v+39+h,c:poke v+2*h,x and 255:poke v+1+2*h,y and 255
+200 m=int(2^h+.5):poke v+16,(peek(v+16)and(255-m))or(-((x and 511)>255)*m)
+210 poke v+28,(peek(v+28)and(255-m))or(u*m):poke v+21,peek(v+21)or m:return
+220 for r=0 to n(s)-1:b=q(s)+f*n(s)+r:i=p(s)+r:c=k(i):u=w(i)
+230 x=x+dx(i):y=y+dy(i):gosub 190:x=x-dx(i):y=y-dy(i):h=h+1:next r
+240 h=h-n(s):return
+\end{lstlisting}
+\begin{itemize}
+  \item Le REM \enquote{tuiles} donne la case (colonne.ligne) de chaque
+    sprite matériel, dans l'ordre des numéros ; \texttt{dx(i)} et
+    \texttt{dy(i)} sont les décalages en pixels d'écran (doublés avec
+    \texttt{agrandi=oui}).
+  \item \enquote{composer} ajoute le décalage à \texttt{x} et \texttt{y}
+    autour de l'affichage de chaque sprite ; l'affichage prend
+    \texttt{y and 255} et le bit~8 de \texttt{x and 511}, comme les
+    registres du VIC-II.
+  \item Famille~A : routine \texttt{c64g} (206~octets en \texttt{\$C000},
+    mêmes \texttt{POKE} 49155--49160), dont la table donne 4~octets par
+    tuile (couleur et type, décalage X sur 16~bits, décalage Y).
+  \item Refus : un décalage vertical au-delà de 255 (huitième rangée d'une
+    grille de 192×168 agrandie), une table de plus de 256~octets.
+  \item Le programme d'exemple centre toute la grille du premier sprite.
+\end{itemize}
+Validés par émulateur (10~décembre 2026) : deux cas de
+\lstinline{sprite-verify c64-basic-composite} (famille~D ; famille~A
+agrandie avec trois appels hors limites ; derniers placements sur les
+sprites matériels 5 à 7 au-delà de $x = 255$), 0~pixel différent.
+
 \subsection{Options de \id{c64-basic-sprites} et \id{c64-basic}}
 \label{sec:basic-c64-options}
 

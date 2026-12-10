@@ -1721,3 +1721,21 @@ msgstr "ninguna (no conforme)"
 
 msgid "Entrée 0 : fond (Maj+clic pour le choisir parmi les 16 couleurs)."
 msgstr "Entrada 0: fondo (Mayús+clic para elegirlo entre los 16 colores)."
+
+msgid "sprite n+{n} : tuile {}"
+msgstr "sprite n+{n}: tesela {}"
+
+msgid "sprites n+{a} à n+{b} : tuiles {}"
+msgstr "sprites n+{a} a n+{b}: teselas {}"
+
+msgid "grille de {cols}×{rows} tuiles de 24×21 : {k} tuile(s) occupée(s) = {k} sprite(s) matériel(s) sur {max} (chaque tuile occupée d'une couche est un sprite, de sa couleur propre)"
+msgstr "cuadrícula de {cols}×{rows} teselas de 24×21: {k} tesela(s) ocupada(s) = {k} sprite(s) de hardware de {max} (cada tesela ocupada de una capa es un sprite, con el color propio de la capa)"
+
+msgid " ; les tuiles au-delà du sprite n+{} ne seraient pas affichées (réparation assistée : les effacer)"
+msgstr "; las teselas más allá del sprite n+{} no se mostrarían (reparación asistida: borrarlas)"
+
+msgid "Grille de {cols}×{rows} tuiles de 24×21 : chaque tuile occupée d'une couche sera un sprite matériel, de la couleur propre de la couche ; {} au plus en tout, couches comprises."
+msgstr "Cuadrícula de {cols}×{rows} teselas de 24×21: cada tesela ocupada de una capa será un sprite de hardware, con el color propio de la capa; {} como máximo en total, todas las capas incluidas."
+
+msgid "aucune tuile occupée (aucun sprite matériel)"
+msgstr "ninguna tesela ocupada (ningún sprite de hardware)"

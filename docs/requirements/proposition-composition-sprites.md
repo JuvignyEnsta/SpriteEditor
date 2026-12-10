@@ -19,7 +19,11 @@
 > pas d'export BASIC sur le Next ni sur le TI-99/4A (aucun exporteur).
 > **Tranche 7 (méta-sprites du CPC Plus et du RP6502) implémentée** le
 > 2026-12-04 : modes `hw-composite-x1/x2/x4` du CPC Plus et
-> `hw-composite-1/2/4/8bpp` du RP6502, ADR-060, exigence F44. Les points marqués « non vérifié » seront confirmés par
+> `hw-composite-1/2/4/8bpp` du RP6502, ADR-060, exigence F44.
+> **Grille × couches (décision 8 du § 8)** : tranche C64 implémentée le
+> 2026-12-10 (`c64/hw-composite` jusqu'à 192×168, une tuile occupée de
+> 24×21 par sprite matériel et par couche, 8 au plus), ADR-073, exigence
+> F57 ; MSX1/TI puis MSX2 à suivre. Les points marqués « non vérifié » seront confirmés par
 > une documentation ou un émulateur avant d'être codés, comme l'exige
 > `CLAUDE.md`.
 
@@ -582,3 +586,17 @@ facultatives.
    basse résolution (`SPRES` = 00), comme les modes AGA existants. Le modèle
    distingue le jeu de circuits (`TileTarget::AmigaAttached { chipset,
    width }`). Réalisation : ADR-063, exigence F47.
+8. **Grille × couches (2026-12-10)** : l'utilisateur demande qu'un sprite
+   composé puisse être plus grand qu'un sprite matériel : l'image est
+   découpée en **tuiles** (grille) **et** en **couches** (superposition).
+   Chaque couche couvre toute l'image ; chacune de ses tuiles non vides est
+   un sprite matériel placé à la position de l'objet plus le décalage de la
+   tuile, de la couleur propre de la couche ; les tuiles vides sont omises ;
+   les numéros sont attribués couche par couche (l'ordre libre des couches
+   de la décision 2 est conservé) ; le budget de sprites de la machine
+   s'applique au total, scènes comprises, avec une erreur localisée et une
+   réparation assistée. Ordre : **C64** (même mode `c64/hw-composite`, tailles
+   multiples de 24×21 jusqu'à 192×168, ADR-073, exigence F57, fait le
+   2026-12-10), puis **MSX1/TI** (`PriorityOverlay`), puis **MSX2**
+   (`V9938Planes`). Format de projet inchangé (la pile ne change pas, seule
+   la taille grandit).

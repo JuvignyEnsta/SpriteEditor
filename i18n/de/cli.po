@@ -280,3 +280,9 @@ msgid "grid, grid-unified, omit-empty et auto-offsets sont réservés aux modes 
 msgstr "grid, grid-unified, omit-empty und auto-offsets sind Kachelmodi vorbehalten (Spectrum Next, Meta-Sprites von CPC Plus und RP6502, angehängte Spalten des Amiga)"
 msgid "le mode {}/{} n'a pas de sprites composés (convertir vers c64/hw-composite, msx1/hw-composite, ti99/hw-composite, msx2/hw-composite, spectrum-next/hw-composite-4bit, cpc-plus/hw-composite-x2, rp6502/hw-composite-8bpp, amiga-ocs/hw-composite ou amiga-aga/hw-composite-16/32/64)"
 msgstr "Modus {}/{} hat keine zusammengesetzten Sprites (umwandeln nach c64/hw-composite, msx1/hw-composite, ti99/hw-composite, msx2/hw-composite, spectrum-next/hw-composite-4bit, cpc-plus/hw-composite-x2, rp6502/hw-composite-8bpp, amiga-ocs/hw-composite oder amiga-aga/hw-composite-16/32/64)"
+
+msgid "grille de {cols}×{rows} tuiles de {}×{} : {} sprite(s) matériel(s) sur {max} (un par tuile occupée)"
+msgstr "Raster aus {cols}×{rows} Kacheln zu {}×{}: {} Hardware-Sprite(s) von {max} (eines pro belegter Kachel)"
+
+msgid "sprite n+{i} : couche {} « {label} », tuile ({}, {}) → X + {}, Y + {}"
+msgstr "Sprite n+{i}: Ebene {} „{label}“, Kachel ({}, {}) → X + {}, Y + {}"

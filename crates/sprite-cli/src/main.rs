@@ -320,6 +320,57 @@ fn parse_size(s: &str) -> Result<Size, String> {
     Ok(size)
 }
 
+/// Affiche les sprites matériels d'une **grille × couches** (C64, image
+/// plus grande qu'une tuile, ADR-073) : un par tuile occupée, dans l'ordre
+/// des numéros, avec sa couche, sa tuile et son décalage, puis le budget.
+fn print_grid(
+    rule: sprite_hardware::model::CompositionRule,
+    stack: &sprite_core::LayerStack,
+    sprite: &sprite_core::Sprite,
+    tile: sprite_core::Size,
+) {
+    use sprite_hardware::compose::{grid_cells, grid_sprites, layer_label};
+    let (cols, rows) = grid_cells(tile, sprite.size);
+    let sprites = grid_sprites(rule, stack, sprite);
+    let max = rule.total_sprites();
+    println!(
+        "{}",
+        tr!(
+            "grille de {cols}×{rows} tuiles de {}×{} : {} sprite(s) matériel(s) sur {max} (un par tuile occupée)",
+            tile.width,
+            tile.height,
+            sprites.len()
+        )
+    );
+    for (i, g) in sprites.iter().enumerate() {
+        let label = stack
+            .layers
+            .get(g.rank)
+            .map(|l| layer_label(l.kind, &l.name))
+            .unwrap_or_default();
+        println!(
+            "  {}",
+            tr!(
+                "sprite n+{i} : couche {} « {label} », tuile ({}, {}) → X + {}, Y + {}",
+                g.rank,
+                g.col,
+                g.row,
+                u32::from(g.col) * tile.width,
+                u32::from(g.row) * tile.height
+            )
+        );
+    }
+    for d in sprite_hardware::compose::grid_diagnostics(
+        rule,
+        stack,
+        sprite,
+        sprite_hardware::validate::Location::default(),
+    ) {
+        let e = d.message;
+        println!("{}", tr!("erreur : {e}"));
+    }
+}
+
 /// Pile demandée par `layers --set` : liste lue par
 /// [`sprite_hardware::compose::parse_stack`], ou, pour les modes à tuiles
 /// (sprites relatifs du Spectrum Next, méta-sprites du CPC Plus et du
@@ -636,6 +687,19 @@ fn run(cli: Cli) -> Result<ExitCode, String> {
                     eprintln!("{}", tr!("avertissement : {}", d.message));
                 }
                 let erased = sprite_hardware::compose::set_layers(rule, target, stack);
+                // Grille × couches (ADR-073) : budget dépassé signalé, sans
+                // bloquer (réparation assistée dans l'éditeur ou par
+                // `convert --repair`).
+                if let Some(stack) = &target.layers {
+                    for d in sprite_hardware::compose::grid_diagnostics(
+                        rule,
+                        stack,
+                        target,
+                        sprite_hardware::validate::Location::default(),
+                    ) {
+                        eprintln!("{}", tr!("avertissement : {}", d.message));
+                    }
+                }
                 let out =
                     output.ok_or_else(|| t("--set demande un projet de sortie").to_owned())?;
                 save_project(&out, &p).map_err(|e| e.to_string())?;
@@ -658,6 +722,10 @@ fn run(cli: Cli) -> Result<ExitCode, String> {
                     sprite_hardware::compose::stack_spec(&stack)
                 )
             );
+            if let Some(tile) = rule.grid_tile().filter(|&t| t != target.size) {
+                print_grid(rule, &stack, target, tile);
+                return Ok(ExitCode::SUCCESS);
+            }
             for (i, l) in stack.layers.iter().enumerate() {
                 let label = sprite_hardware::compose::layer_label(l.kind, &l.name);
                 let line = if rule.sprites_per_layer() == 2 {

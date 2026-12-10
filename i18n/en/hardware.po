@@ -1608,8 +1608,6 @@ msgstr "lossless conversion"
 msgid "Sprites matériels composés (multicolore + couches haute résolution)"
 msgstr "Composite hardware sprites (multicolour + high-resolution layers)"
 
-msgid "Image en pixels haute résolution 24×21. Index 0 transparent ; 1, 2, 3 = couche multicolore ($D025 partagé, $D027+n propre, $D026 partagé), dont les deux pixels d'une paire ont la même valeur ; 3 + k = couche haute résolution k ($D027+n propre). Chaque couche est un sprite matériel (8 au plus), le plus petit numéro devant ; même position et même agrandissement pour toutes les couches."
-msgstr "Image in 24×21 high-resolution pixels. Index 0 transparent; 1, 2, 3 = multicolour layer ($D025 shared, $D027+n own, $D026 shared), whose two pixels of a pair have the same value; 3 + k = high-resolution layer k ($D027+n own). Each layer is a hardware sprite (8 at most), lowest number in front; same position and same expansion for all layers."
 
 msgid "{used} sprites visibles pour {max_sprites} sprites matériels"
 msgstr "{used} visible sprites for {max_sprites} hardware sprites"
@@ -2253,3 +2251,27 @@ msgstr "BIOS mode 09h, shared by every Tandy 1000 (and the PCjr). Memory at B800
 
 msgid "Logiciel, Video II 640×200, 16 couleurs RGBI (SL, TL et RL seulement)"
 msgstr "Software, Video II 640×200, 16 RGBI colours (SL, TL and RL only)"
+
+msgid "{} : {} tuile(s)"
+msgstr "{}: {} tile(s)"
+
+msgid "{} sprites matériels pour {max} (tuiles non vides de toutes les couches : {}) ; les tuiles n+{max} et suivantes ne seraient pas affichées"
+msgstr "{} hardware sprites for {max} (non-empty tiles of all layers: {}); tiles n+{max} and beyond would not be displayed"
+
+msgid "couche « {} », tuile ({col}, {row}) : sprite matériel n+{number}, au-delà des {max} de la machine ; {pixels} pixel(s) de la couche dans cette tuile ne seraient pas affichés"
+msgstr "layer “{}”, tile ({col}, {row}): hardware sprite n+{number}, beyond the machine's {max}; {pixels} pixel(s) of the layer in this tile would not be displayed"
+
+msgid "{budget} pixel(s) de tuiles en surnombre (au-delà des sprites matériels de la machine) remplacés par ce que le circuit affiche"
+msgstr "{budget} pixel(s) of excess tiles (beyond the machine's hardware sprites) replaced by what the chip displays"
+
+msgid "réduire l'image, effacer les tuiles en trop, retirer une couche, ou réparer (pixels des tuiles en surnombre effacés)"
+msgstr "shrink the image, erase the extra tiles, remove a layer, or repair (pixels of excess tiles erased)"
+
+msgid "réduire l'image, effacer cette tuile, retirer une couche, ou réparer (pixels des tuiles en surnombre effacés)"
+msgstr "shrink the image, erase this tile, remove a layer, or repair (pixels of excess tiles erased)"
+
+msgid "multiple de {}×{} (une tuile par sprite matériel), max {}×{}"
+msgstr "multiple of {}×{} (one tile per hardware sprite), max {}×{}"
+
+msgid "Image en pixels haute résolution, 24×21 ou multiple de 24×21 (grille de tuiles, 192×168 au plus). Index 0 transparent ; 1, 2, 3 = couche multicolore ($D025 partagé, $D027+n propre, $D026 partagé), dont les deux pixels d'une paire ont la même valeur ; 3 + k = couche haute résolution k ($D027+n propre). Chaque couche couvre toute l'image ; chacune de ses tuiles de 24×21 non vides est un sprite matériel (8 au plus en tout), placé à la position de l'objet + (24·colonne, 21·ligne), numéroté couche par couche, le plus petit numéro devant ; même agrandissement pour tous."
+msgstr "Image in hires pixels, 24×21 or a multiple of 24×21 (tile grid, 192×168 at most). Index 0 transparent; 1, 2, 3 = multicolour layer ($D025 shared, $D027+n own, $D026 shared), whose two pixels of a pair have the same value; 3 + k = hires layer k ($D027+n own). Each layer covers the whole image; each of its non-empty 24×21 tiles is a hardware sprite (8 at most in total), placed at the object position + (24·column, 21·row), numbered layer by layer, the lowest number in front; same expansion for all."

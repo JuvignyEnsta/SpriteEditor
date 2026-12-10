@@ -7,7 +7,8 @@
 //!
 //! - [`decompose_frame`] : décomposition « au mieux » d'une frame (toujours
 //!   des couches, plus la liste des problèmes localisés) ; elle sert à
-//!   l'aperçu matériel et à la réparation ;
+//!   l'aperçu matériel et à la réparation ; [`decompose_sprite_frame`] y
+//!   ajoute le budget d'une grille × couches (sprite entier nécessaire) ;
 //! - [`decompose`] : décomposition stricte pour les exports (couches prêtes
 //!   pour les encodeurs des modes simples, ou diagnostics) ;
 //! - [`hardware_indices`] : ce que le circuit affiche, couches empilées selon
@@ -15,14 +16,15 @@
 //! - [`sprite_diagnostics`], [`frame_diagnostics`] : diagnostics de la
 //!   validation (pile de couches, pixels non représentables) ;
 //! - [`snap_pairs`] : peinture par paires de la couche multicolore ;
-//! - [`repair`] : réparation explicite (mode assisté).
+//! - [`repair`], [`repair_sprite`] : réparation explicite (mode assisté) ;
+//! - [`grid_sprites`] : sprites matériels d'une grille × couches (ADR-073).
 //!
 //! ## Commodore 64 ([`CompositionRule::C64MulticolorHires`])
 //!
 //! Références : C. Bauer, *The MOS 6567/6569 video controller (VIC-II)*
 //! (`vic-ii.txt`), § 3.8 ; C64-Wiki, *Sprite* ; clé `c64-vic` de
 //! `docs/hardware/verification.md`. L'image mesure 24×21 pixels **haute
-//! résolution**. Index 0 : transparent ; 1, 2, 3 : couche multicolore
+//! résolution** (ou un multiple, voir « Grille × couches » ci-dessous). Index 0 : transparent ; 1, 2, 3 : couche multicolore
 //! (`$D025`, `$D027+n`, `$D026`) ; `3 + k` : couche haute résolution de rang
 //! `k` (`$D027+n`). La pile va de l'avant vers l'arrière : la couche de rang
 //! `r` devient le sprite matériel `base + r`, car le sprite de plus petit
@@ -54,6 +56,23 @@
 //!
 //! Propriété (testée) : pour toute frame sans problème, [`hardware_indices`]
 //! redonne exactement l'image composée.
+//!
+//! ### Grille × couches (ADR-073)
+//!
+//! L'image peut mesurer un multiple de 24×21 (jusqu'à 192×168,
+//! [`CompositionRule::grid_tile`]). Les règles ci-dessus s'appliquent à toute
+//! l'image (une paire ne chevauche jamais deux tuiles : 24 est pair) ; chaque
+//! couche se découpe ensuite en tuiles de 24×21 depuis le coin supérieur
+//! gauche, et chaque tuile **occupée** (la couche y a un pixel dans au moins
+//! une frame du sprite) devient un sprite matériel placé à la position de
+//! l'objet + `(24·col, 21·ligne)`, avec la couleur propre de la couche
+//! ([`grid_sprites`]). Les numéros sont attribués couche par couche, de
+//! l'avant vers l'arrière : la priorité entre couches reste celle de la pile,
+//! d'une tuile à l'autre. Budget : 8 sprites en tout ; les tuiles au-delà
+//! donnent `compose.grid-budget` (sprite : [`grid_diagnostics`] ; frame,
+//! localisé sur la tuile : [`decompose_sprite_frame`]) et ne sont pas
+//! affichées par l'aperçu matériel. Une image de 24×21 donne exactement un
+//! sprite par couche, comme avant la grille.
 //!
 //! ## TMS9918A, MSX1 et TI-99/4A ([`CompositionRule::PriorityOverlay`])
 //!
@@ -603,7 +622,9 @@ pub fn next_deduce_offsets(
 /// Nombre de sprites matériels (canaux) qu'occupe un sprite dans `mode` :
 /// dans un mode composé, le nombre de couches multiplié par
 /// [`CompositionRule::sprites_per_layer`] (une colonne attachée de l'Amiga
-/// occupe deux canaux, sprite pair et sprite impair) ; 1 sinon.
+/// occupe deux canaux, sprite pair et sprite impair) ; pour une grille ×
+/// couches (C64, ADR-073), le nombre de tuiles occupées de toutes les couches
+/// ([`grid_sprites`]) ; 1 sinon.
 ///
 /// ```
 /// use sprite_core::{Size, Sprite};
@@ -614,6 +635,11 @@ pub fn next_deduce_offsets(
 /// ```
 pub fn channels(mode: &ModeProfile, sprite: &Sprite) -> usize {
     mode.composition.map_or(1, |rule| {
+        if rule.grid_tile().is_some() {
+            return grid_sprites(rule, &effective_stack(rule, sprite), sprite)
+                .len()
+                .max(1);
+        }
         effective_stack(rule, sprite).len().max(1) * rule.sprites_per_layer()
     })
 }
@@ -621,10 +647,23 @@ pub fn channels(mode: &ModeProfile, sprite: &Sprite) -> usize {
 /// Sprites matériels qui couvrent chaque ligne de l'image d'un sprite (une
 /// entrée par ligne, `sprite.size.height` entrées) : [`channels`] sur toutes
 /// les lignes, sauf pour les règles à tuiles (Spectrum Next, CPC Plus,
-/// RP6502, Amiga) où une tuile ne compte que sur les lignes de sa rangée
-/// (une colonne attachée de l'Amiga : deux canaux sur toute la hauteur).
+/// RP6502, Amiga) et les grilles × couches (C64) où une tuile ne compte que
+/// sur les lignes de sa rangée (une colonne attachée de l'Amiga : deux canaux
+/// sur toute la hauteur).
 pub fn channels_per_row(mode: &ModeProfile, sprite: &Sprite) -> Vec<usize> {
     let h = sprite.size.height as usize;
+    if let Some((rule, tile)) = mode.composition.and_then(|r| r.grid_tile().map(|t| (r, t))) {
+        let sprites = grid_sprites(rule, &effective_stack(rule, sprite), sprite);
+        let side = tile.height.max(1) as usize;
+        return (0..h)
+            .map(|y| {
+                sprites
+                    .iter()
+                    .filter(|g| usize::from(g.row) == y / side)
+                    .count()
+            })
+            .collect();
+    }
     match mode.composition.and_then(|r| r.tile_size().map(|s| (r, s))) {
         Some((rule, tile)) => {
             let tiles = stack_tiles(&effective_stack(rule, sprite));
@@ -641,6 +680,273 @@ pub fn channels_per_row(mode: &ModeProfile, sprite: &Sprite) -> Vec<usize> {
         }
         None => vec![channels(mode, sprite); h],
     }
+}
+
+/// Sprite matériel d'une **grille × couches** (ADR-073) : la tuile
+/// (`col`, `row`) de la couche de rang `rank` de la pile.
+///
+/// Voir [`CompositionRule::grid_tile`] et [`grid_sprites`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct GridSprite {
+    /// Rang de la couche dans la pile (0 = devant).
+    pub rank: usize,
+    /// Nature de la couche.
+    pub kind: LayerKind,
+    /// Colonne de la tuile (0 = gauche) : décalage `largeur de tuile · col`.
+    pub col: u8,
+    /// Ligne de la tuile (0 = haut) : décalage `hauteur de tuile · row`.
+    pub row: u8,
+}
+
+/// Nombre de colonnes et de lignes de tuiles de taille `tile` d'une image de
+/// taille `size` (`⌈largeur / largeur de tuile⌉`, de même en hauteur ; au
+/// moins 1 × 1, au plus 255 × 255).
+///
+/// ```
+/// use sprite_core::Size;
+/// use sprite_hardware::compose::grid_cells;
+/// assert_eq!(grid_cells(Size::new(24, 21), Size::new(48, 42)), (2, 2));
+/// assert_eq!(grid_cells(Size::new(24, 21), Size::new(24, 21)), (1, 1));
+/// ```
+pub fn grid_cells(tile: Size, size: Size) -> (u32, u32) {
+    (
+        size.width.div_ceil(tile.width.max(1)).clamp(1, 255),
+        size.height.div_ceil(tile.height.max(1)).clamp(1, 255),
+    )
+}
+
+/// Sprites matériels d'un sprite d'une **grille × couches** (règle dotée de
+/// [`CompositionRule::grid_tile`]), dans l'ordre des numéros de sprites :
+/// couche par couche, de l'avant vers l'arrière, puis tuile par tuile ligne
+/// par ligne. Le `k`-ième élément est le sprite matériel `n + k` (`n` =
+/// premier sprite utilisé). Le résultat n'est **pas** borné par le budget :
+/// les éléments de rang `CompositionRule::total_sprites` et au-delà sont les
+/// tuiles en surnombre (`compose.grid-budget`). Vide pour une règle sans
+/// grille.
+///
+/// Règles (ADR-073) :
+///
+/// - une tuile d'une couche est **occupée** si la couche y a au moins un
+///   pixel dans **une** frame du sprite (toutes les animations) : la même
+///   attribution vaut pour toutes les frames, si bien qu'une animation ne
+///   change que les pointeurs de sprites, jamais les numéros, les couleurs ni
+///   `$D01C` ; une tuile vide dans toutes les frames est omise ;
+/// - une image d'**une seule** tuile (24×21 sur le C64) donne exactement un
+///   sprite par couche, vide ou non, comme avant la grille (les exports des
+///   projets existants ne changent pas) ; dans une grille de plusieurs tuiles,
+///   une couche vide partout n'occupe aucun sprite (sauf si toutes le sont :
+///   la première couche garde alors sa tuile (0, 0), un objet a au moins un
+///   sprite) ;
+/// - les numéros sont attribués couche par couche : toute tuile d'une couche
+///   est devant toute tuile des couches placées derrière elle (le plus petit
+///   numéro est devant sur le VIC-II, vic-ii.txt § 3.8.2) ; les tuiles d'une
+///   même couche ne se recouvrent pas, leur ordre ne change pas l'image.
+///
+/// ```
+/// use sprite_core::{LayerKind, LayerStack, Point, Size, Sprite};
+/// use sprite_hardware::compose::grid_sprites;
+/// use sprite_hardware::model::CompositionRule;
+/// let rule = CompositionRule::C64MulticolorHires { max_sprites: 8 };
+/// let stack = LayerStack::new([LayerKind::C64Hires { slot: 1 }, LayerKind::C64Multicolor]);
+/// let mut s = Sprite::new("s", Size::new(48, 21), 0).unwrap();
+/// s.animations[0].frames[0].pixels.set(Point::new(30, 0), 4); // contour, tuile (1, 0)
+/// s.animations[0].frames[0].pixels.set(Point::new(2, 5), 2); // corps, tuile (0, 0)
+/// let g = grid_sprites(rule, &stack, &s);
+/// assert_eq!(g.len(), 2);
+/// assert_eq!((g[0].rank, g[0].col), (0, 1)); // sprite n : contour, devant
+/// assert_eq!((g[1].rank, g[1].col), (1, 0)); // sprite n+1 : corps
+/// ```
+pub fn grid_sprites(rule: CompositionRule, stack: &LayerStack, sprite: &Sprite) -> Vec<GridSprite> {
+    let Some(tile) = rule.grid_tile() else {
+        return Vec::new();
+    };
+    let (cols, rows) = grid_cells(tile, sprite.size);
+    let single = |rank: usize, kind: LayerKind| GridSprite {
+        rank,
+        kind,
+        col: 0,
+        row: 0,
+    };
+    if cols * rows == 1 {
+        return stack
+            .layers
+            .iter()
+            .enumerate()
+            .map(|(rank, l)| single(rank, l.kind))
+            .collect();
+    }
+    let cells = (cols * rows) as usize;
+    let cell_of = |x: i32, y: i32| (y as u32 / tile.height * cols + x as u32 / tile.width) as usize;
+    let mut used = vec![vec![false; cells]; stack.len()];
+    let frames = sprite.animations.iter().flat_map(|a| &a.frames);
+    if rule.index_per_layer() {
+        // Un index désigne une couche : la tuile est occupée là où l'image
+        // porte un index de la couche (pour la couche multicolore du C64, une
+        // paire ne chevauche jamais deux tuiles : 24 est pair).
+        for f in frames {
+            for p in f.size().rect().points() {
+                if let Some(r) = f.pixels.get(p).and_then(|v| stack.layer_of(v))
+                    && let Some(cell) = used[r].get_mut(cell_of(p.x, p.y))
+                {
+                    *cell = true;
+                }
+            }
+        }
+    } else {
+        // Couches sans index propre (V9938, tranche à venir) : pixels non nuls
+        // de chaque couche décomposée, ramenés aux coordonnées de l'image.
+        for f in frames {
+            let w = f.size().width.max(1);
+            for lp in decompose_frame(rule, stack, f).layers {
+                let lw = lp.frame.size().width.max(1);
+                for p in lp.frame.size().rect().points() {
+                    if lp.frame.pixels.get(p).unwrap_or(0) != 0
+                        && let Some(cell) = used
+                            .get_mut(lp.rank)
+                            .and_then(|u| u.get_mut(cell_of((p.x as u32 * w / lw) as i32, p.y)))
+                    {
+                        *cell = true;
+                    }
+                }
+            }
+        }
+    }
+    let mut out = Vec::new();
+    for (rank, layer) in stack.layers.iter().enumerate() {
+        for row in 0..rows {
+            for col in 0..cols {
+                if used[rank][(row * cols + col) as usize] {
+                    out.push(GridSprite {
+                        rank,
+                        kind: layer.kind,
+                        col: col as u8,
+                        row: row as u8,
+                    });
+                }
+            }
+        }
+    }
+    if out.is_empty() {
+        out.extend(stack.layers.first().map(|l| single(0, l.kind)));
+    }
+    out
+}
+
+/// Décomposition d'une frame **d'un sprite** : [`decompose_frame`], puis,
+/// pour une grille × couches ([`CompositionRule::grid_tile`]), le budget de
+/// sprites matériels : les tuiles en surnombre ([`grid_sprites`] au-delà de
+/// `CompositionRule::total_sprites`) ne sont pas affichées. Leurs pixels sont
+/// retirés des couches décomposées (l'aperçu matériel et la réparation les
+/// montrent transparents ou recouverts) et chaque tuile en surnombre qui a
+/// des pixels dans la frame donne un problème `compose.grid-budget` localisé
+/// sur sa case. Identique à [`decompose_frame`] pour les autres techniques et
+/// dans le budget.
+///
+/// Propriété (testée) : une frame sans problème est redonnée exactement par
+/// [`hardware_indices`].
+pub fn decompose_sprite_frame(
+    rule: CompositionRule,
+    stack: &LayerStack,
+    sprite: &Sprite,
+    frame: &Frame,
+) -> Decomposition {
+    let mut d = decompose_frame(rule, stack, frame);
+    let Some(tile) = rule.grid_tile() else {
+        return d;
+    };
+    let max = rule.total_sprites();
+    let sprites = grid_sprites(rule, stack, sprite);
+    let size = frame.size();
+    for (number, g) in sprites.iter().enumerate().skip(max) {
+        let cell = tile_cell(tile, g.col, g.row, size);
+        let Some(lp) = d.layers.iter_mut().find(|l| l.rank == g.rank) else {
+            continue;
+        };
+        let lw = lp.frame.size().width;
+        let (x0, x1) = (
+            cell.x as u32 * lw / size.width.max(1),
+            (cell.x as u32 + cell.width) * lw / size.width.max(1),
+        );
+        let mut lost = 0usize;
+        for y in cell.y..cell.y + cell.height as i32 {
+            for x in x0..x1 {
+                let p = Point::new(x as i32, y);
+                if lp.frame.pixels.get(p).unwrap_or(0) != 0 {
+                    lp.frame.pixels.set(p, 0);
+                    lost += 1;
+                }
+            }
+        }
+        if lost > 0 {
+            let pixels = if rule.index_per_layer() {
+                cell.points()
+                    .filter(|&p| frame.pixels.get(p).is_some_and(|v| g.kind.owns(v)))
+                    .count()
+            } else {
+                lost
+            };
+            d.issues.push(ComposeIssue {
+                problem: ComposeProblem::GridBudget {
+                    rank: g.rank,
+                    kind: g.kind,
+                    col: g.col,
+                    row: g.row,
+                    number,
+                    max,
+                    pixels,
+                },
+                region: cell,
+            });
+        }
+    }
+    d
+}
+
+/// Diagnostic de budget d'une grille × couches (code `compose.grid-budget`,
+/// erreur localisée sur le sprite) : plus de sprites matériels que la machine
+/// n'en a ([`grid_sprites`]), avec le détail par couche. Vide dans le budget,
+/// pour les autres techniques, et quand la pile a déjà trop de couches
+/// (signalé par [`stack_diagnostics`]). Les pixels perdus sont localisés
+/// frame par frame par [`decompose_sprite_frame`].
+pub fn grid_diagnostics(
+    rule: CompositionRule,
+    stack: &LayerStack,
+    sprite: &Sprite,
+    loc: Location,
+) -> Vec<Diagnostic> {
+    let max = rule.total_sprites();
+    if rule.grid_tile().is_none() || stack.len() > max {
+        return Vec::new();
+    }
+    let sprites = grid_sprites(rule, stack, sprite);
+    if sprites.len() <= max {
+        return Vec::new();
+    }
+    let detail: Vec<String> = stack
+        .layers
+        .iter()
+        .enumerate()
+        .map(|(rank, l)| {
+            tr!(
+                "{} : {} tuile(s)",
+                layer_label(l.kind, &l.name),
+                sprites.iter().filter(|g| g.rank == rank).count()
+            )
+        })
+        .collect();
+    vec![diag(
+        Severity::Error,
+        "compose.grid-budget",
+        tr!(
+            "{} sprites matériels pour {max} (tuiles non vides de toutes les couches : {}) ; les tuiles n+{max} et suivantes ne seraient pas affichées",
+            sprites.len(),
+            detail.join(", ")
+        ),
+        Some(t(
+            "réduire l'image, effacer les tuiles en trop, retirer une couche, ou réparer (pixels des tuiles en surnombre effacés)",
+        )),
+        loc,
+    )]
 }
 
 /// Libellé d'une couche (« Multicolore », « Haute résolution 2 », « Plan
@@ -979,6 +1285,25 @@ pub enum ComposeProblem {
         /// Ligne de la case.
         row: u8,
     },
+    /// Grille × couches (C64, ADR-073) : tuile d'une couche en surnombre (son
+    /// numéro de sprite dépasse le budget de la machine) ; ses pixels ne
+    /// seraient pas affichés.
+    GridBudget {
+        /// Rang de la couche dans la pile.
+        rank: usize,
+        /// Nature de la couche.
+        kind: LayerKind,
+        /// Colonne de la tuile.
+        col: u8,
+        /// Ligne de la tuile.
+        row: u8,
+        /// Rang du sprite matériel de la tuile (`n + number`), au moins `max`.
+        number: usize,
+        /// Sprites matériels de la machine (8 sur le VIC-II).
+        max: usize,
+        /// Pixels de la couche dans la tuile, pour cette frame.
+        pixels: usize,
+    },
 }
 
 impl ComposeProblem {
@@ -996,6 +1321,7 @@ impl ComposeProblem {
             ComposeProblem::NextSlice { .. } => "compose.next-slice",
             ComposeProblem::NextNibble { .. } => "compose.next-nibble",
             ComposeProblem::NoTile { .. } => "compose.no-tile",
+            ComposeProblem::GridBudget { .. } => "compose.grid-budget",
         }
     }
 }
@@ -1854,11 +2180,16 @@ fn tiles_shown(d: &Decomposition, frame: &Frame, visible: &impl Fn(usize) -> boo
     out
 }
 
-/// Couche prête pour un encodeur de mode simple.
+/// Sprite matériel prêt pour un encodeur de mode simple : une couche, ou,
+/// dans une grille × couches (C64, ADR-073), une tuile occupée d'une couche.
+///
+/// [`decompose`] rend ces sprites **dans l'ordre des numéros de sprites
+/// matériels** : le `k`-ième est le sprite `base + k` (le plus petit numéro
+/// est devant sur le VIC-II, le TMS9918A et le V9938).
 #[derive(Debug, Clone, PartialEq)]
 pub struct LayerFrame {
-    /// Rang dans la pile (0 = devant) : la couche devient le sprite matériel
-    /// `base + rang` (le plus petit numéro est devant sur le VIC-II).
+    /// Rang de la couche dans la pile (0 = devant). Hors grille × couches,
+    /// c'est aussi la position du sprite dans le résultat de [`decompose`].
     pub rank: usize,
     /// Nature de la couche.
     pub kind: LayerKind,
@@ -1889,12 +2220,19 @@ pub struct LayerFrame {
     /// (CPC Plus : `(16·col, 16·ligne)` en pixels de sprite, soit
     /// `16·agrandissement·col` pixels du mode 2 et `16·ligne` lignes ;
     /// RP6502 : `(64·col, 64·ligne)` pixels du canevas ; colonne attachée de
-    /// l'Amiga : `(16·col, 0)` pixels basse résolution, à ajouter à `HSTART`).
+    /// l'Amiga : `(16·col, 0)` pixels basse résolution, à ajouter à `HSTART`) ;
+    /// tuile d'une grille × couches du C64 : `(24·col, 21·ligne)` pixels haute
+    /// résolution (×2 avec l'agrandissement, multicolore comprise).
     pub offset: Point,
     /// V9938 : octet de la table de couleurs des sprites de chaque ligne
     /// (bit 6 CC, bits 3–0 code ; voir [`LayerPixels::line_attrs`]) ; vide
     /// pour les autres techniques.
     pub line_attrs: Vec<u8>,
+    /// Case `(colonne, ligne)` du sprite matériel dans la grille de l'image :
+    /// tuile d'une grille × couches (C64, ADR-073 ; `(0, 0)` pour une image
+    /// de 24×21), tuile du Spectrum Next ou d'un méta-sprite juxtaposé ;
+    /// `None` pour les couches superposées sans grille (TMS9918A, V9938).
+    pub cell: Option<(u8, u8)>,
 }
 
 /// Mode simple d'une couche (encodeur réutilisé) et identifiant de ce mode.
@@ -1969,9 +2307,10 @@ pub fn decompose(
     let mut errors: Vec<Diagnostic> = stack_diagnostics(rule, &stack, loc)
         .into_iter()
         .chain(tile_diagnostics(rule, &stack, sprite.size, loc))
+        .chain(grid_diagnostics(rule, &stack, sprite, loc))
         .filter(|d| d.severity == Severity::Error)
         .collect();
-    let d = decompose_frame(rule, &stack, frame);
+    let d = decompose_sprite_frame(rule, &stack, sprite, frame);
     errors.extend(issue_diagnostics(&d.issues, loc));
     if !errors.is_empty() {
         return Err(errors);
@@ -1979,8 +2318,22 @@ pub fn decompose(
     let tile_format = d.next;
     let ctx = crate::context::ColorContext::for_sprite(mode, project, sprite);
     let code = |i: Px| ctx.codes.get(i as usize).copied().unwrap_or(HwColor(0));
-    let mut out = Vec::with_capacity(d.layers.len());
-    for lp in d.layers {
+    // Grille × couches : une entrée par sprite matériel (tuile occupée d'une
+    // couche), dans l'ordre des numéros ; ailleurs, une par couche.
+    let cells: Vec<Option<(u8, u8)>>;
+    let layers = match rule.grid_tile() {
+        Some(tile) => {
+            let sprites = grid_sprites(rule, &stack, sprite);
+            cells = sprites.iter().map(|g| Some((g.col, g.row))).collect();
+            grid_tile_layers(&d.layers, &sprites, tile, frame)
+        }
+        None => {
+            cells = d.layers.iter().map(|l| l.kind.tile()).collect();
+            d.layers
+        }
+    };
+    let mut out = Vec::with_capacity(layers.len());
+    for (lp, cell) in layers.into_iter().zip(cells) {
         let entries = match lp.kind {
             LayerKind::C64Multicolor => vec![code(0), code(1), code(2), code(3)],
             LayerKind::C64Hires { slot } => {
@@ -2017,9 +2370,56 @@ pub fn decompose(
             palette: Palette::new(layer_label(lp.kind, ""), entries),
             offset,
             line_attrs: lp.line_attrs,
+            cell,
         });
     }
     Ok(out)
+}
+
+/// Découpe des couches décomposées (pleine image) en tuiles d'une grille ×
+/// couches : une [`LayerPixels`] par sprite matériel de `sprites`, dans
+/// l'ordre, réduite à la case de sa tuile (dans les coordonnées de la couche :
+/// 12×21 paires pour la couche multicolore du C64), d'origine le coin de la
+/// case dans l'image composée. Pour une image d'une seule tuile, chaque
+/// couche est redonnée telle quelle.
+fn grid_tile_layers(
+    layers: &[LayerPixels],
+    sprites: &[GridSprite],
+    tile: Size,
+    frame: &Frame,
+) -> Vec<LayerPixels> {
+    let size = frame.size();
+    let w = size.width.max(1);
+    sprites
+        .iter()
+        .filter_map(|g| {
+            let lp = layers.iter().find(|l| l.rank == g.rank)?;
+            let cell = tile_cell(tile, g.col, g.row, size);
+            let lw = lp.frame.size().width;
+            let x0 = cell.x as u32 * lw / w;
+            let tw = cell.width * lw / w;
+            let pixels = Raster::from_fn(Size::new(tw.max(1), cell.height.max(1)), |p| {
+                lp.frame
+                    .pixels
+                    .get(Point::new(x0 as i32 + p.x, cell.y + p.y))
+                    .unwrap_or(0)
+            })
+            .ok()?;
+            let rows = cell.y as usize..cell.y as usize + cell.height as usize;
+            Some(LayerPixels {
+                rank: lp.rank,
+                kind: lp.kind,
+                frame: layer_frame(pixels, frame),
+                displayed: lp.displayed,
+                line_attrs: lp
+                    .line_attrs
+                    .get(rows)
+                    .map(<[u8]>::to_vec)
+                    .unwrap_or_default(),
+                origin: Point::new(cell.x, cell.y),
+            })
+        })
+        .collect()
 }
 
 /// Diagnostics de la pile de couches (code `compose.stack`, erreurs) : trop
@@ -2363,6 +2763,10 @@ fn issue_diagnostics(issues: &[ComposeIssue], loc: Location) -> Vec<Diagnostic> 
             | ComposeProblem::LineColours { .. }
             | ComposeProblem::OrCode { .. }
             | ComposeProblem::OrLine { .. } => i64::from(issue.region.y),
+            // Une entrée par tuile en surnombre.
+            ComposeProblem::GridBudget { rank, col, row, .. } => {
+                ((rank as i64) << 16) | (i64::from(row) << 8) | i64::from(col)
+            }
         };
         groups
             .entry((issue.problem.code(), key))
@@ -2462,6 +2866,13 @@ fn issue_diagnostics(issues: &[ComposeIssue], loc: Location) -> Vec<Diagnostic> 
                     ),
                     t("repeindre avec une couleur de la tranche de la tuile, changer l'offset de la tuile (dialogue « Couches… », « Déduire les offsets »), ou réparer (couleur que le circuit affiche)"),
                 ),
+                ComposeProblem::GridBudget { kind, col, row, number, max, pixels, .. } => (
+                    tr!(
+                        "couche « {} », tuile ({col}, {row}) : sprite matériel n+{number}, au-delà des {max} de la machine ; {pixels} pixel(s) de la couche dans cette tuile ne seraient pas affichés",
+                        layer_label(kind, "")
+                    ),
+                    t("réduire l'image, effacer cette tuile, retirer une couche, ou réparer (pixels des tuiles en surnombre effacés)"),
+                ),
                 ComposeProblem::NextNibble { index } => (
                     tr!(
                         "ligne {} : {count} pixel(s) d'index de quartet bas 3 ; premier : pixel {} (index {index}) — le quartet 3 est transparent dans un motif 4 bits",
@@ -2505,7 +2916,7 @@ pub fn frame_diagnostics(
         return Vec::new();
     };
     let stack = effective_stack(rule, sprite);
-    let d = decompose_frame(rule, &stack, frame);
+    let d = decompose_sprite_frame(rule, &stack, sprite, frame);
     issue_diagnostics(&d.issues, loc)
 }
 
@@ -2543,6 +2954,7 @@ pub fn sprite_diagnostics(
     let stack = effective_stack(rule, sprite);
     let mut out = stack_diagnostics(rule, &stack, base);
     out.extend(tile_diagnostics(rule, &stack, sprite.size, base));
+    out.extend(grid_diagnostics(rule, &stack, sprite, base));
     for (ai, anim) in sprite.animations.iter().enumerate() {
         for (fi, frame) in anim.frames.iter().enumerate() {
             let loc = Location {
@@ -2550,7 +2962,7 @@ pub fn sprite_diagnostics(
                 frame: Some(fi),
                 ..base
             };
-            let d = decompose_frame(rule, &stack, frame);
+            let d = decompose_sprite_frame(rule, &stack, sprite, frame);
             out.extend(issue_diagnostics(&d.issues, loc));
         }
     }
@@ -2642,11 +3054,48 @@ pub fn snap_pairs(
 /// Les pixels des couches haute résolution placées devant ne changent pas.
 /// `None` si la frame n'a aucun problème.
 pub fn repair(rule: CompositionRule, stack: &LayerStack, frame: &Frame) -> Option<RepairOutcome> {
-    let d = decompose_frame(rule, stack, frame);
+    repair_decomposed(&decompose_frame(rule, stack, frame), frame)
+}
+
+/// Réparation explicite d'une frame **d'un sprite** : comme [`repair`], avec
+/// en plus le budget d'une grille × couches ([`decompose_sprite_frame`]) :
+/// les pixels des tuiles en surnombre, que le circuit n'afficherait pas,
+/// deviennent ce qu'il affiche (transparents, ou la couche placée derrière).
+/// `None` si la frame n'a aucun problème.
+///
+/// ```
+/// use sprite_core::{LayerKind, LayerStack, Point, Size, Sprite};
+/// use sprite_hardware::compose::repair_sprite;
+/// use sprite_hardware::model::CompositionRule;
+/// let rule = CompositionRule::C64MulticolorHires { max_sprites: 8 };
+/// // 9 tuiles haute résolution occupées (72×63) : la dernière est en trop.
+/// let mut s = Sprite::new("s", Size::new(72, 63), 0).unwrap();
+/// s.layers = Some(LayerStack::new([LayerKind::C64Hires { slot: 1 }]));
+/// for row in 0..3 {
+///     for col in 0..3 {
+///         s.animations[0].frames[0].pixels.set(Point::new(24 * col, 21 * row), 4);
+///     }
+/// }
+/// let stack = s.layers.clone().unwrap();
+/// let fixed = repair_sprite(rule, &stack, &s, &s.animations[0].frames[0]).unwrap();
+/// assert_eq!(fixed.changed, 1);
+/// assert_eq!(fixed.frame.pixels.get(Point::new(48, 42)), Some(0));
+/// ```
+pub fn repair_sprite(
+    rule: CompositionRule,
+    stack: &LayerStack,
+    sprite: &Sprite,
+    frame: &Frame,
+) -> Option<RepairOutcome> {
+    repair_decomposed(&decompose_sprite_frame(rule, stack, sprite, frame), frame)
+}
+
+/// Réparation d'après une décomposition au mieux (voir [`repair`]).
+fn repair_decomposed(d: &Decomposition, frame: &Frame) -> Option<RepairOutcome> {
     if d.issues.is_empty() {
         return None;
     }
-    let shown = hardware_indices(&d, frame, |_| true);
+    let shown = hardware_indices(d, frame, |_| true);
     let mut out = frame.clone();
     let mut changed = 0;
     for p in frame.size().rect().points() {
@@ -2702,6 +3151,19 @@ pub fn repair(rule: CompositionRule, stack: &LayerStack, frame: &Frame) -> Optio
     if cells > 0 {
         actions.push(tr!(
             "{cells} pixel(s) de cases sans tuile (non affichés) rendus transparents"
+        ));
+    }
+    let budget: usize = d
+        .issues
+        .iter()
+        .filter_map(|i| match i.problem {
+            ComposeProblem::GridBudget { pixels, .. } => Some(pixels),
+            _ => None,
+        })
+        .sum();
+    if budget > 0 {
+        actions.push(tr!(
+            "{budget} pixel(s) de tuiles en surnombre (au-delà des sprites matériels de la machine) remplacés par ce que le circuit affiche"
         ));
     }
     let orphans = count("compose.no-layer");
@@ -4263,6 +4725,263 @@ mod tests {
         assert_eq!(err[0].code, "compose.no-tile");
     }
 
+    // --- Grille × couches du C64 (ADR-073) ---------------------------------
+
+    /// Sprite C64 composé de taille `size`, de pile `kinds`, d'une frame dont
+    /// les pixels `(x, y, index)` sont donnés.
+    fn grid_sprite(size: Size, kinds: &[LayerKind], pixels: &[(i32, i32, Px)]) -> Sprite {
+        let mut s = Sprite::new("g", size, 0).unwrap();
+        s.layers = Some(LayerStack::new(kinds.iter().copied()));
+        for &(x, y, v) in pixels {
+            s.animations[0].frames[0].pixels.set(Point::new(x, y), v);
+        }
+        s
+    }
+
+    fn grid_of(s: &Sprite) -> Vec<(usize, u8, u8)> {
+        grid_sprites(RULE, s.layers.as_ref().unwrap(), s)
+            .iter()
+            .map(|g| (g.rank, g.col, g.row))
+            .collect()
+    }
+
+    #[test]
+    fn grid_tiles_are_numbered_layer_by_layer_and_empty_tiles_omitted() {
+        // 48×42 : contour haute résolution devant (tuiles (1,0) et (0,1)),
+        // corps multicolore (tuile (0,0)), couche haute résolution 2 vide.
+        let s = grid_sprite(
+            Size::new(48, 42),
+            &[hires(1), LayerKind::C64Multicolor, hires(2)],
+            &[(30, 0, 4), (0, 25, 4), (2, 3, 1), (3, 3, 1)],
+        );
+        assert_eq!(
+            grid_of(&s),
+            vec![(0, 1, 0), (0, 0, 1), (1, 0, 0)],
+            "couche vide d'une grille : aucun sprite"
+        );
+        let (_, mode) = find_mode("c64", "hw-composite").unwrap();
+        assert_eq!(channels(mode, &s), 3);
+        let rows = channels_per_row(mode, &s);
+        assert_eq!(rows.len(), 42);
+        assert_eq!((rows[0], rows[20], rows[21], rows[41]), (2, 2, 1, 1));
+        // Grille entièrement vide : la première couche garde un sprite.
+        let empty = grid_sprite(Size::new(48, 42), &[hires(1), hires(2)], &[]);
+        assert_eq!(grid_of(&empty), vec![(0, 0, 0)]);
+        // Une frame 2 qui occupe la tuile (1,1) du corps : la même
+        // attribution vaut pour toutes les frames.
+        let mut s2 = s.clone();
+        let mut f = s2.animations[0].frames[0].clone();
+        f.pixels.set(Point::new(40, 30), 2);
+        s2.animations[0].frames.push(f);
+        assert_eq!(
+            grid_of(&s2),
+            vec![(0, 1, 0), (0, 0, 1), (1, 0, 0), (1, 1, 1)]
+        );
+        // 24×21 : exactement une tuile par couche, vide ou non.
+        let one = grid_sprite(
+            Size::new(24, 21),
+            &[hires(1), LayerKind::C64Multicolor],
+            &[],
+        );
+        assert_eq!(grid_of(&one), vec![(0, 0, 0), (1, 0, 0)]);
+    }
+
+    #[test]
+    fn grid_budget_accepts_eight_sprites_and_locates_the_ninth() {
+        // 96×42 = 4×2 tuiles haute résolution pleines : 8 sprites, admis.
+        let full: Vec<(i32, i32, Px)> = (0..8).map(|i| (24 * (i % 4), 21 * (i / 4), 4)).collect();
+        let ok = grid_sprite(Size::new(96, 42), &[hires(1)], &full);
+        let stack = ok.layers.clone().unwrap();
+        assert!(grid_diagnostics(RULE, &stack, &ok, Location::default()).is_empty());
+        let f = &ok.animations[0].frames[0];
+        let d = decompose_sprite_frame(RULE, &stack, &ok, f);
+        assert!(d.issues.is_empty(), "{:?}", d.issues);
+        assert_eq!(hardware_indices(&d, f, |_| true), f.pixels);
+        // Une couche multicolore derrière, d'une tuile : 9 sprites.
+        let mut px = full.clone();
+        px.extend([(50, 30, 2), (51, 30, 2)]);
+        let bad = grid_sprite(
+            Size::new(96, 42),
+            &[hires(1), LayerKind::C64Multicolor],
+            &px,
+        );
+        let stack = bad.layers.clone().unwrap();
+        let sd = grid_diagnostics(RULE, &stack, &bad, Location::default());
+        assert_eq!(sd.len(), 1);
+        assert_eq!(sd[0].code, "compose.grid-budget");
+        assert_eq!(sd[0].severity, Severity::Error);
+        assert!(
+            sd[0].message.contains("9 sprites matériels pour 8"),
+            "{}",
+            sd[0].message
+        );
+        let f = &bad.animations[0].frames[0];
+        let d = decompose_sprite_frame(RULE, &stack, &bad, f);
+        assert_eq!(codes(&d), vec!["compose.grid-budget"]);
+        assert_eq!(d.issues[0].region, Rect::new(48, 21, 24, 21));
+        assert!(matches!(
+            d.issues[0].problem,
+            ComposeProblem::GridBudget {
+                rank: 1,
+                col: 2,
+                row: 1,
+                number: 8,
+                max: 8,
+                pixels: 2,
+                ..
+            }
+        ));
+        // Le circuit ne montre pas la tuile en surnombre.
+        let shown = hardware_indices(&d, f, |_| true);
+        assert_eq!(shown.get(Point::new(50, 30)), Some(0));
+        // Diagnostics : sprite (budget) et frame (tuile localisée).
+        let mut project = Project::new(
+            "g",
+            "c64",
+            "hw-composite",
+            default_palette(find_mode("c64", "hw-composite").unwrap().1),
+            Size::new(96, 42),
+            0,
+        )
+        .unwrap();
+        project.sheets[0].sprites[0] = bad.clone();
+        let (_, mode) = find_mode("c64", "hw-composite").unwrap();
+        let all = sprite_diagnostics(mode, &project, SpriteRef::new(0, 0));
+        let mut got: Vec<&str> = all.iter().map(|d| d.code).collect();
+        got.sort_unstable();
+        assert_eq!(got, vec!["compose.grid-budget", "compose.grid-budget"]);
+        assert!(all.iter().any(|d| d.location.frame == Some(0)
+            && d.location.region == Some(Rect::new(48, 21, 24, 21))
+            && d.message.contains("tuile (2, 1)")));
+        // Export refusé proprement.
+        let loc = Location::default();
+        assert!(decompose(mode, &project, &bad, f, loc).is_err());
+        // Réparation : la tuile en surnombre est vidée, le sprite redevient
+        // conforme.
+        let fixed = repair_sprite(RULE, &stack, &bad, f).unwrap();
+        assert_eq!(fixed.changed, 2);
+        let mut repaired = bad.clone();
+        repaired.animations[0].frames[0] = fixed.frame;
+        assert!(grid_diagnostics(RULE, &stack, &repaired, loc).is_empty());
+        project.sheets[0].sprites[0] = repaired.clone();
+        assert!(sprite_diagnostics(mode, &project, SpriteRef::new(0, 0)).is_empty());
+    }
+
+    #[test]
+    fn grid_priority_holds_between_tiles_of_different_layers() {
+        // 48×21. Couche haute résolution 1 DERRIÈRE la couche multicolore :
+        // dans la tuile (1,0), un pixel haute résolution sous une paire
+        // multicolore est masqué (le sprite du corps a un plus petit numéro,
+        // même s'il occupe une autre colonne que d'autres tuiles du contour).
+        let s = grid_sprite(
+            Size::new(48, 21),
+            &[LayerKind::C64Multicolor, hires(1)],
+            &[(0, 0, 4), (24, 0, 4), (25, 0, 2), (26, 4, 1), (27, 4, 1)],
+        );
+        assert_eq!(grid_of(&s), vec![(0, 1, 0), (1, 0, 0), (1, 1, 0)]);
+        let stack = s.layers.clone().unwrap();
+        let d = decompose_sprite_frame(RULE, &stack, &s, &s.animations[0].frames[0]);
+        assert_eq!(codes(&d), vec!["compose.c64-hidden"]);
+        // Devant : tout est représentable.
+        let front = grid_sprite(
+            Size::new(48, 21),
+            &[hires(1), LayerKind::C64Multicolor],
+            &[(0, 0, 4), (24, 0, 4), (25, 0, 2)],
+        );
+        let stack = front.layers.clone().unwrap();
+        let f = &front.animations[0].frames[0];
+        let d = decompose_sprite_frame(RULE, &stack, &front, f);
+        assert!(d.issues.is_empty(), "{:?}", d.issues);
+        assert_eq!(hardware_indices(&d, f, |_| true), f.pixels);
+    }
+
+    #[test]
+    fn grid_decompose_gives_one_hardware_sprite_per_occupied_tile() {
+        let (_, mode) = find_mode("c64", "hw-composite").unwrap();
+        // 48×42 multicolore (tuiles (0,0) et (1,1)) + haute résolution devant
+        // (tuile (1,0)).
+        let s = grid_sprite(
+            Size::new(48, 42),
+            &[hires(1), LayerKind::C64Multicolor],
+            &[(26, 1, 4), (2, 0, 1), (3, 0, 1), (46, 41, 3), (47, 41, 3)],
+        );
+        let mut project = Project::new(
+            "g",
+            "c64",
+            "hw-composite",
+            default_palette(mode),
+            Size::new(48, 42),
+            0,
+        )
+        .unwrap();
+        project.sheets[0].sprites[0] = s.clone();
+        let layers = decompose(
+            mode,
+            &project,
+            &s,
+            &s.animations[0].frames[0],
+            Location::default(),
+        )
+        .unwrap();
+        type Summary<'a> = (usize, &'a str, Point, Option<(u8, u8)>, Size);
+        let summary: Vec<Summary<'_>> = layers
+            .iter()
+            .map(|l| (l.rank, l.mode.id, l.offset, l.cell, l.frame.size()))
+            .collect();
+        assert_eq!(
+            summary,
+            vec![
+                (
+                    0,
+                    "hw-hires",
+                    Point::new(24, 0),
+                    Some((1, 0)),
+                    Size::new(24, 21)
+                ),
+                (
+                    1,
+                    "hw-multicolor",
+                    Point::new(0, 0),
+                    Some((0, 0)),
+                    Size::new(12, 21)
+                ),
+                (
+                    1,
+                    "hw-multicolor",
+                    Point::new(24, 21),
+                    Some((1, 1)),
+                    Size::new(12, 21)
+                ),
+            ]
+        );
+        assert_eq!(layers[0].frame.pixels.get(Point::new(2, 1)), Some(1));
+        assert_eq!(layers[1].frame.pixels.get(Point::new(1, 0)), Some(1));
+        assert_eq!(layers[2].frame.pixels.get(Point::new(11, 20)), Some(3));
+        // Toutes les tuiles d'une couche ont la même couleur propre.
+        assert_eq!(layers[1].palette.entries, layers[2].palette.entries);
+        // 24×21 : une entrée par couche, à l'origine, comme avant la grille.
+        let one = grid_sprite(
+            Size::new(24, 21),
+            &[hires(1), LayerKind::C64Multicolor],
+            &[(0, 0, 4)],
+        );
+        project.sheets[0].sprites[0] = one.clone();
+        let layers = decompose(
+            mode,
+            &project,
+            &one,
+            &one.animations[0].frames[0],
+            Location::default(),
+        )
+        .unwrap();
+        assert_eq!(layers.len(), 2);
+        assert!(
+            layers
+                .iter()
+                .all(|l| l.offset == Point::new(0, 0) && l.cell == Some((0, 0)))
+        );
+    }
+
     fn arb_stack() -> impl Strategy<Value = LayerStack> {
         // Couche multicolore présente ou non, à une position quelconque,
         // 0 à 3 couches haute résolution de rangs distincts.
@@ -4294,6 +5013,36 @@ mod tests {
             }
             let fixed = repair(RULE, &stack, &f).map_or(f, |r| r.frame);
             let d2 = decompose_frame(RULE, &stack, &fixed);
+            prop_assert!(d2.issues.is_empty(), "{:?}", d2.issues);
+            prop_assert_eq!(hardware_indices(&d2, &fixed, |_| true), fixed.pixels);
+        }
+
+        /// Même propriété pour une grille × couches du C64 (72×42, 6 tuiles
+        /// par couche, budget de 8 sprites souvent dépassé) : décomposition
+        /// d'une frame d'un sprite, réparation comprise.
+        #[test]
+        fn grid_hardware_image_equals_valid_composed_image(
+            stack in arb_stack(),
+            seed in prop::collection::vec(0u32..8, 72 * 42),
+            blank in prop::collection::vec(any::<bool>(), 6),
+        ) {
+            let size = Size::new(72, 42);
+            // Tuiles vidées au hasard, pour que le budget soit tantôt tenu.
+            let pixels = Raster::from_fn(size, |p| {
+                let cell = (p.y / 21 * 3 + p.x / 24) as usize;
+                if blank[cell] { 0 } else { seed[(p.y * 72 + p.x) as usize] }
+            }).unwrap();
+            let mut sprite = Sprite::new("g", size, 0).unwrap();
+            sprite.layers = Some(stack.clone());
+            sprite.animations[0].frames[0] = Frame::from_parts(pixels, None).unwrap();
+            let f = sprite.animations[0].frames[0].clone();
+            let d = decompose_sprite_frame(RULE, &stack, &sprite, &f);
+            if d.issues.is_empty() {
+                prop_assert_eq!(hardware_indices(&d, &f, |_| true), f.pixels.clone());
+            }
+            let fixed = repair_sprite(RULE, &stack, &sprite, &f).map_or(f, |r| r.frame);
+            sprite.animations[0].frames[0] = fixed.clone();
+            let d2 = decompose_sprite_frame(RULE, &stack, &sprite, &fixed);
             prop_assert!(d2.issues.is_empty(), "{:?}", d2.issues);
             prop_assert_eq!(hardware_indices(&d2, &fixed, |_| true), fixed.pixels);
         }

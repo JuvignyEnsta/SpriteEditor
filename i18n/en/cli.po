@@ -280,3 +280,9 @@ msgid "grid, grid-unified, omit-empty et auto-offsets sont réservés aux modes 
 msgstr "grid, grid-unified, omit-empty and auto-offsets are reserved for tiled modes (Spectrum Next, CPC Plus and RP6502 meta-sprites, Amiga attached columns)"
 msgid "le mode {}/{} n'a pas de sprites composés (convertir vers c64/hw-composite, msx1/hw-composite, ti99/hw-composite, msx2/hw-composite, spectrum-next/hw-composite-4bit, cpc-plus/hw-composite-x2, rp6502/hw-composite-8bpp, amiga-ocs/hw-composite ou amiga-aga/hw-composite-16/32/64)"
 msgstr "mode {}/{} has no composite sprites (convert to c64/hw-composite, msx1/hw-composite, ti99/hw-composite, msx2/hw-composite, spectrum-next/hw-composite-4bit, cpc-plus/hw-composite-x2, rp6502/hw-composite-8bpp, amiga-ocs/hw-composite or amiga-aga/hw-composite-16/32/64)"
+
+msgid "grille de {cols}×{rows} tuiles de {}×{} : {} sprite(s) matériel(s) sur {max} (un par tuile occupée)"
+msgstr "grid of {cols}×{rows} tiles of {}×{}: {} hardware sprite(s) of {max} (one per occupied tile)"
+
+msgid "sprite n+{i} : couche {} « {label} », tuile ({}, {}) → X + {}, Y + {}"
+msgstr "sprite n+{i}: layer {} “{label}”, tile ({}, {}) → X + {}, Y + {}"
