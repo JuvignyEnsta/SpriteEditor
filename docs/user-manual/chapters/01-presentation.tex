@@ -71,7 +71,7 @@ Concrètement, l'éditeur :
 
 \subsection{Ce qui est disponible dans cette version}
 
-\begin{verif}[État de la version 0.2.3 (jalon 5 en cours)]
+\begin{verif}[État de la version 0.2.4 (jalon 5 en cours)]
 \begin{itemize}[leftmargin=*]
   \item \textbf{Les vingt-deux familles de machines du cahier d'inception
     sont éditables}, ainsi que quatre machines ajoutées à la demande de
@@ -210,6 +210,16 @@ Concrètement, l'éditeur :
         contrôlées dans DOSBox-X sur une autre génération, donc seulement
         \textbf{validées par tests} (section~\ref{sec:tandy}).
     \end{itemize}
+  \item \textbf{Sprites matériels plus grands qu'un sprite : grille ×
+    couches} (10 décembre 2026, version 0.2.4) : les modes composés du
+    Commodore~64, du MSX1, du TI-99/4A, du MSX2, du MSX2+ et du turbo~R
+    acceptent une taille multiple de la taille d'un sprite ; chaque couche
+    est découpée en tuiles, une tuile occupée devient un sprite matériel, et
+    les limites réelles (8 sprites sur le C64 ; 32 sprites et 4 ou 8 par
+    ligne sur le TMS9918A et le V9938) sont vérifiées à l'édition et à
+    l'export, \textbf{validé par émulateur} dans VICE, msxec et openMSX
+    (sections~\ref{sec:c64-grille}, \ref{sec:tms-grille}
+    et~\ref{sec:v9938-grille}) ;
   \item \textbf{Export de programmes BASIC} (28 novembre 2026) : pour
     l'Amstrad CPC 464/664/6128 en modes 0, 1 et~2, \id{cpc-basic}
     (routine en \texttt{DATA}, \texttt{CALL base+3,sprite,x,y,frame}) et
@@ -349,8 +359,8 @@ lanceur pour le menu du bureau et son icône, les scripts
 Mint~20, Fedora~32, Red Hat, Rocky ou Alma~9 et leurs successeurs ;
 \lstinline{ldd --version} affiche la version du système) :
 \begin{lstlisting}[language=bash]
-tar xzf sprite-editor-0.2.3-linux-x86_64.tar.gz
-cd sprite-editor-0.2.3-linux-x86_64
+tar xzf sprite-editor-0.2.4-linux-x86_64.tar.gz
+cd sprite-editor-0.2.4-linux-x86_64
 ./install.sh                          # pour vous seul, dans ~/.local
 sudo ./install.sh --prefix /usr/local # ou pour tous les utilisateurs
 ./uninstall.sh                        # désinstaller (même --prefix)
