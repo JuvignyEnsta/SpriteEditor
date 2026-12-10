@@ -440,25 +440,30 @@ pub enum SizeRule {
     },
     /// Largeur multiple de `tile.width` et hauteur multiple de
     /// `tile.height`, jusqu'à `max` : image d'une **grille × couches**
-    /// (`CompositionRule::grid_tile`, ADR-073), découpée en tuiles de la
-    /// taille d'un sprite matériel (C64 : 24×21 pixels haute résolution,
-    /// `max` 192×168, soit 8 tuiles de large ou de haut).
+    /// (`CompositionRule::grid_tile`, ADR-073 et ADR-074), découpée en tuiles
+    /// de la taille d'un sprite matériel (C64 : 24×21 pixels haute
+    /// résolution, `max` 192×168, soit 8 tuiles de large ou de haut ;
+    /// TMS9918A : 8×8, ou 16×16 quand les deux dimensions en sont multiples,
+    /// `max` 256×192, l'écran).
     ///
-    /// `max_tiles` n'est **pas** imposé par [`SizeRule::accepts`] : les tuiles
-    /// vides n'occupent aucun sprite matériel, si bien qu'une grille de plus
-    /// de `max_tiles` cases peut rester dans le budget (le budget réel est
-    /// vérifié par la validation des sprites composés, `compose.grid-budget`).
-    /// Il sert à choisir une taille sûre lors d'une conversion
-    /// (`convert::fit_size`) : au plus `max_tiles` cases, de quoi loger une
-    /// couche pleine.
+    /// `max_tiles` et `max_per_row` ne sont **pas** imposés par
+    /// [`SizeRule::accepts`] : les tuiles vides n'occupent aucun sprite
+    /// matériel, si bien qu'une grille plus grande peut rester dans le budget
+    /// (le budget réel est vérifié par la validation des sprites composés,
+    /// `compose.grid-budget` et `compose.grid-line`). Ils servent à choisir
+    /// une taille sûre lors d'une conversion (`convert::fit_size`) : au plus
+    /// `max_tiles` cases et `max_per_row` colonnes, de quoi loger une couche
+    /// pleine.
     ///
     /// ```
     /// use sprite_core::Size;
     /// use sprite_hardware::model::SizeRule;
     /// let r = SizeRule::TileMultiple {
     ///     tile: Size::new(24, 21),
+    ///     large_tile: None,
     ///     max: Size::new(192, 168),
     ///     max_tiles: 8,
+    ///     max_per_row: 8,
     /// };
     /// assert!(r.accepts(Size::new(24, 21)));
     /// assert!(r.accepts(Size::new(48, 42)));
@@ -466,13 +471,22 @@ pub enum SizeRule {
     /// assert!(!r.accepts(Size::new(216, 21)));
     /// ```
     TileMultiple {
-        /// Taille d'une tuile (un sprite matériel).
+        /// Taille d'une tuile (un sprite matériel) ; l'image en est un
+        /// multiple.
         tile: Size,
+        /// Tuile plus grande employée quand les deux dimensions de l'image en
+        /// sont multiples (TMS9918A : sprites 16×16, bit SI du registre 1,
+        /// sinon 8×8) ; `None` si la tuile est unique (C64).
+        large_tile: Option<Size>,
         /// Taille maximale de l'image.
         max: Size,
         /// Cases au plus d'une taille choisie par conversion (budget de
         /// sprites matériels d'une couche pleine).
         max_tiles: u32,
+        /// Colonnes au plus d'une taille choisie par conversion (sprites par
+        /// ligne de balayage : 4 sur le TMS9918A ; 8 sur le C64, sans limite
+        /// inférieure au total).
+        max_per_row: u32,
     },
 }
 
@@ -528,8 +542,29 @@ impl SizeRule {
             SizeRule::Grid { step, min, max } => {
                 tr!("largeur et hauteur de {min} à {max} par pas de {step}")
             }
-            SizeRule::TileMultiple { tile, max, .. } => tr!(
+            SizeRule::TileMultiple {
+                tile,
+                large_tile: None,
+                max,
+                ..
+            } => tr!(
                 "multiple de {}×{} (une tuile par sprite matériel), max {}×{}",
+                tile.width,
+                tile.height,
+                max.width,
+                max.height
+            ),
+            SizeRule::TileMultiple {
+                tile,
+                large_tile: Some(large),
+                max,
+                ..
+            } => tr!(
+                "multiple de {}×{} (tuiles de {}×{} si les deux dimensions en sont multiples, sinon de {}×{} ; une tuile par sprite matériel), max {}×{}",
+                tile.width,
+                tile.height,
+                large.width,
+                large.height,
                 tile.width,
                 tile.height,
                 max.width,
@@ -756,6 +791,15 @@ pub enum CompositionRule {
     /// compte sur toutes les lignes de sa plage verticale, que son motif y ait
     /// des pixels ou non : ce point n'est pas écrit dans ces documents, il est
     /// constaté dans openMSX et msxec par `sprite-verify msx1-composite`.
+    ///
+    /// Grille × couches (ADR-074, [`CompositionRule::grid_tile`]) : l'image
+    /// peut mesurer un multiple de 8×8 ; chaque plan est alors découpé en
+    /// tuiles de 16×16 (ou de 8×8) et chaque tuile occupée est un sprite
+    /// matériel de la couleur du plan, placé à la position de l'objet +
+    /// (16·col, 16·ligne). `max_sprites` borne le nombre total de tuiles
+    /// occupées de tous les plans ; `per_line` le nombre de tuiles occupées
+    /// d'une même rangée (toutes les tuiles d'une rangée couvrent les mêmes
+    /// lignes).
     PriorityOverlay {
         /// Nombre maximal de plans (sprites matériels) : 32.
         max_sprites: u8,
@@ -1133,37 +1177,67 @@ impl CompositionRule {
         }
     }
 
-    /// Taille d'une tuile du modèle **grille × couches** (ADR-073), `None`
-    /// pour les techniques qui ne l'emploient pas. Dans ce modèle, chaque
-    /// couche superposée couvre **toute** l'image, découpée en tuiles de la
-    /// taille d'un sprite matériel depuis le coin supérieur gauche : chaque
-    /// tuile non vide d'une couche est un sprite matériel, placé à la position
-    /// de l'objet plus `(largeur·col, hauteur·ligne)`, avec la couleur propre
-    /// de la couche. Les numéros de sprites sont attribués couche par couche
-    /// (de l'avant vers l'arrière), ce qui garde la priorité entre couches
-    /// (voir `compose::grid_sprites`).
+    /// Taille d'une tuile du modèle **grille × couches** pour une image de
+    /// taille `size` (ADR-073, ADR-074), `None` pour les techniques qui ne
+    /// l'emploient pas. Dans ce modèle, chaque couche superposée couvre
+    /// **toute** l'image, découpée en tuiles de la taille d'un sprite matériel
+    /// depuis le coin supérieur gauche : chaque tuile non vide d'une couche
+    /// est un sprite matériel, placé à la position de l'objet plus
+    /// `(largeur·col, hauteur·ligne)`, avec la couleur propre de la couche.
+    /// Les numéros de sprites sont attribués couche par couche (de l'avant
+    /// vers l'arrière), ce qui garde la priorité entre couches (voir
+    /// `compose::grid_sprites`).
     ///
-    /// C64 : 24×21 pixels haute résolution (la couche multicolore y garde
-    /// ses pixels doubles : 12×21 paires). TMS9918A et V9938 : non encore
-    /// (tranches suivantes ; même mécanisme, tuile de la taille des sprites
-    /// du mode).
+    /// - C64 : 24×21 pixels haute résolution quelle que soit l'image (la
+    ///   couche multicolore y garde ses pixels doubles : 12×21 paires) ;
+    /// - TMS9918A (MSX1, TI-99/4A) : la taille des sprites est un réglage
+    ///   **global** du VDP (bit SI du registre 1 : 8×8 ou 16×16, MSX Red
+    ///   Book, ch. 2, *Mode Register 1*) ; la tuile est de **16×16** quand
+    ///   les deux dimensions de l'image sont multiples de 16 (moins de sprites
+    ///   par ligne pour la même largeur), de **8×8** sinon. Une image de 8×8
+    ///   ou de 16×16 est donc une seule tuile, comme avant la grille ;
+    /// - V9938 : non encore (tranche suivante).
     ///
     /// ```
     /// use sprite_core::Size;
     /// use sprite_hardware::model::CompositionRule;
     /// let c64 = CompositionRule::C64MulticolorHires { max_sprites: 8 };
-    /// assert_eq!(c64.grid_tile(), Some(Size::new(24, 21)));
+    /// assert_eq!(c64.grid_tile(Size::new(48, 42)), Some(Size::new(24, 21)));
     /// let tms = CompositionRule::PriorityOverlay { max_sprites: 32, per_line: 4 };
-    /// assert_eq!(tms.grid_tile(), None);
+    /// assert_eq!(tms.grid_tile(Size::new(32, 32)), Some(Size::new(16, 16)));
+    /// assert_eq!(tms.grid_tile(Size::new(24, 16)), Some(Size::new(8, 8)));
+    /// assert_eq!(tms.grid_tile(Size::new(8, 8)), Some(Size::new(8, 8)));
     /// ```
-    pub fn grid_tile(self) -> Option<sprite_core::Size> {
+    pub fn grid_tile(self, size: sprite_core::Size) -> Option<sprite_core::Size> {
         match self {
             CompositionRule::C64MulticolorHires { .. } => Some(sprite_core::Size::new(24, 21)),
-            CompositionRule::PriorityOverlay { .. }
-            | CompositionRule::V9938Planes { .. }
+            CompositionRule::PriorityOverlay { .. } => {
+                let side = if size.width.is_multiple_of(16) && size.height.is_multiple_of(16) {
+                    16
+                } else {
+                    8
+                };
+                Some(sprite_core::Size::new(side, side))
+            }
+            CompositionRule::V9938Planes { .. }
             | CompositionRule::NextRelative { .. }
             | CompositionRule::Tiles { .. } => None,
         }
+    }
+
+    /// Vrai si une image de taille `size` est une grille de **plusieurs**
+    /// tuiles ([`CompositionRule::grid_tile`]) : ses sprites matériels sont
+    /// alors les tuiles occupées des couches, et non une couche entière.
+    ///
+    /// ```
+    /// use sprite_core::Size;
+    /// use sprite_hardware::model::CompositionRule;
+    /// let tms = CompositionRule::PriorityOverlay { max_sprites: 32, per_line: 4 };
+    /// assert!(!tms.is_multi_tile(Size::new(16, 16)));
+    /// assert!(tms.is_multi_tile(Size::new(32, 16)));
+    /// ```
+    pub fn is_multi_tile(self, size: sprite_core::Size) -> bool {
+        self.grid_tile(size).is_some_and(|t| t != size)
     }
 
     /// Vrai si la technique admet ce type de couche (une couche C64 dans un
@@ -1410,8 +1484,10 @@ mod tests {
         assert!(!SizeRule::Fixed(Size::new(24, 21)).accepts(Size::new(24, 20)));
         let g = SizeRule::TileMultiple {
             tile: Size::new(24, 21),
+            large_tile: None,
             max: Size::new(192, 168),
             max_tiles: 8,
+            max_per_row: 8,
         };
         assert!(g.accepts(Size::new(192, 168)));
         assert!(g.accepts(Size::new(72, 63)));

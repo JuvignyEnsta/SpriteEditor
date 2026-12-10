@@ -987,6 +987,69 @@ Non-régression : 336 exports (6 projets de 24×21 tirés de
 d'un binaire construit depuis 5078bb9 dans un arbre de travail temporaire
 sous \fichier{target/} : 0 différence.
 
+Ajoutés avec la grille × couches du TMS9918A (MSX1 et TI-99/4A, ADR-074,
+section~\ref{sec:compose-tms-grille}, 10~décembre 2026) :
+
+\begin{description}[style=nextline]
+  \item[\fichier{sprite-hardware/src/compose.rs}]
+    \code{tms\_grid\_tile\_follows\_the\_image\_size} (16×16 ou 8×8 selon
+    l'image ; tailles acceptées et refusées par le profil),
+    \code{tms\_grid\_tiles\_are\_numbered\_plane\_by\_plane\_and\_empty\_tiles\_omitted}
+    (union des frames, image d'une tuile = un sprite par plan),
+    \code{tms\_grid\_priority\_holds\_between\_tiles\_of\_different\_planes},
+    \code{tms\_grid\_four\_sprites\_per\_line\_positive\_and\_negative}
+    (64×16 à 4 par rangée accepté ; 5\textsuperscript{e} tuile localisée,
+    \code{compose.grid-line}, aperçu et réparation ; cinq plans sur cinq
+    rangées valides ; image 16×16 : règle d'ADR-056 inchangée),
+    \code{tms\_grid\_total\_budget\_of\_32\_sprites} (48 tuiles : 16 en
+    surnombre ; 32 acceptées),
+    \code{tms\_grid\_decompose\_gives\_one\_entry\_per\_tile\_with\_offsets}
+    et la propriété
+    \code{tms\_grid\_hardware\_image\_equals\_valid\_composed\_image}
+    (48×32, 1 à 6 plans, tuiles vidées au hasard).
+  \item[\fichier{sprite-hardware/src/scene.rs}]
+    \code{tms\_grid\_tiles\_count\_per\_row\_and\_tile\_size\_is\_global}
+    (MSX1 et TI-99/4A : une tuile compte sur sa rangée seulement, 6 sprites
+    signalés ; 32×32 et 16×16 compatibles, 24×16 non, pour la scène et le
+    projet), \code{tms\_y\_208\_terminator\_is\_refused\_for\_every\_tile}
+    (sprite simple en 209 et $-47$ refusé, 208 accepté ; tuile de la rangée~1
+    seule signalée ; tuile omise ; C64 sans objet).
+  \item[\fichier{sprite-hardware/src/convert.rs}]
+    \code{tms\_tile\_multiple\_fit\_keeps\_four\_tiles\_per\_row},
+    \code{rgba\_to\_tms\_composite\_gives\_a\_grid\_within\_the\_budgets},
+    \code{tms\_grid\_composite\_to\_sprite\_crops\_the\_first\_tile} ; doc-tests
+    de \code{grid\_tile}, \code{hardware\_sprite\_size} et
+    \code{msx1::attribute\_y}.
+  \item[\fichier{sprite-render/src/lib.rs}]
+    \code{tms\_grid\_hardware\_preview\_drops\_the\_fifth\_tile\_of\_a\_row}.
+  \item[\fichier{sprite-formats}]
+    \code{export::tests::msx1\_grid\_patterns\_reference\_vector},
+    \code{msx1\_grid\_exports\_refuse\_a\_fifth\_tile\_on\_a\_row},
+    \code{msx1\_grid\_rom\_places\_tiles\_at\_their\_offsets} (et doc-test de
+    \code{grid\_rom\_layout}), \code{msx\_basic\_grid\_programs}
+    (section~\ref{sec:export-tms-grille}).
+  \item[\fichier{sprite-app/src/layers\_ui.rs}]
+    \code{tms\_grid\_cost\_shows\_sprites\_per\_row\_against\_the\_line\_limit}.
+  \item[\fichier{sprite-cli/tests/layers\_tms\_grid.rs}]
+    MSX1 et TI-99/4A : liste des sprites matériels et des rangées, export
+    de 3 motifs ; rangée de 5 sprites : erreur affichée et export refusé ;
+    \lstinline{--set} : avertissement sans blocage.
+  \item[\fichier{sprite-verify}]
+    \code{grid\_project} et \code{test\_projects\_are\_compliant\_and\_use\_every\_plane}
+    étendu (\fichier{msx1\_composite.rs}), \code{PLACED\_GRID} et
+    \code{test\_projects\_are\_compliant\_and\_programs\_compose} étendu
+    (\fichier{msx\_basic\_composite.rs}) ; cibles \code{msx1-composite} et
+    \code{msx-basic-composite} (section~\ref{sec:verif-msx1-composite}).
+\end{description}
+Non-régression : 276 exports (11 projets MSX1, TI-99/4A et C64 de taille
+simple, dont une grille C64 de 48×42, tirés de \fichier{examples/} par
+conversion et \lstinline{layers --set} ; exporteurs compatibles ; 4 jeux
+d'options ; 99 réussis, les autres refusant à l'identique une option
+inconnue) et 66 sorties de \lstinline{validate} (quatre langues),
+\lstinline{info} et \lstinline{layers}, comparés à ceux d'un binaire
+construit depuis 4a33055 dans un arbre de travail temporaire sous
+\fichier{target/} : 0 différence.
+
 Ajoutés avec les plans superposés du TMS9918A (MSX1 et TI-99/4A, ADR-056,
 section~\ref{sec:compose-tms}) :
 
@@ -2247,6 +2310,23 @@ priorité suit le rang et non le numéro de plan.
     que le cas départage les deux règles. La validation de la scène
     équivalente signale \code{scene.per-line} sur $y = 108$, hauteur~8 :
     exactement les lignes où le 5\textsuperscript{e} plan disparaît.
+\end{enumerate}
+Grille × couches (10~décembre 2026, ADR-074), deux cas de plus :
+\begin{enumerate}
+  \setcounter{enumi}{2}
+  \item \textbf{Cartouche d'exemple en grille} : projet \code{grid\_project}
+    (carré 32×32 sur un plan, bande 64×16 sur un plan — 4~sprites sur
+    chacune de ses lignes —, objet 32×16 dont les trois plans occupent la
+    tuile de gauche, celle de droite et une zone à cheval derrière),
+    cartouche \code{msx1-rom} exportée, objets en (8, 8), (8, 48) et
+    (8, 72) (\code{grid\_rom\_layout}) ; capture comparée aux images
+    composées éditées : 0~pixel différent dans les deux émulateurs.
+  \item \textbf{Octet Y = 208} : motifs de la bande, table écrite par une
+    cartouche dédiée : un sprite d'octet Y 208 (hors écran) puis les quatre
+    tuiles de la bande en (40, 80). Attendu : écran vide (la valeur arrête
+    la table) ; contre-épreuve avec l'octet 209 : la bande affichée. 0~pixel
+    différent dans les deux émulateurs et les deux variantes : c'est la
+    règle de \code{scene.tms-y208} et de la garde du BASIC.
 \end{enumerate}
 Il n'existe pas de cible TI-99/4A : aucune ROM du TI-99/4A n'est disponible
 et \crate{sprite-verify} n'a pas d'infrastructure TI (MAME \code{ti99\_4a}) ;

@@ -316,11 +316,35 @@ pub fn validate_project(project: &Project) -> Report {
         out.extend(crate::scene::validate_scene(project, i));
     }
     if mode.limits.is_some_and(|l| l.uniform_size) {
-        let mut sizes = project.sprites().map(|(_, s)| s.size);
-        if let Some(first) = sizes.next()
-            && sizes.any(|s| s != first)
+        // Grille × couches (ADR-074) : c'est la taille des **tuiles** (des
+        // sprites matériels) qui est un réglage global, pas celle des images.
+        if mode
+            .composition
+            .is_some_and(|r| project.sprites().any(|(_, s)| r.is_multi_tile(s.size)))
         {
-            out.push(diag(
+            let mut tiles = project
+                .sprites()
+                .map(|(_, s)| (s, hardware_sprite_size(mode, s.size)));
+            if let Some((first, tile)) = tiles.next()
+                && let Some((other, other_tile)) = tiles.find(|&(_, t)| t != tile)
+            {
+                out.push(diag(
+                    Severity::Error,
+                    "project.uniform-size",
+                    tr!("taille des sprites matériels commune à tout l'écran (réglage global) : « {} » ({}×{}) emploie des sprites de {}×{}, « {} » ({}×{}) des sprites de {}×{}",
+                        first.name, first.size.width, first.size.height, tile.width, tile.height,
+                        other.name, other.size.width, other.size.height, other_tile.width, other_tile.height
+                    ),
+                    Some(t("donner à toutes les images des dimensions multiples de 16 (sprites de 16×16) ou en garder une non multiple de 16 partout (sprites de 8×8)")),
+                    Location::default(),
+                ));
+            }
+        } else {
+            let mut sizes = project.sprites().map(|(_, s)| s.size);
+            if let Some(first) = sizes.next()
+                && sizes.any(|s| s != first)
+            {
+                out.push(diag(
                     Severity::Error,
                     "project.uniform-size",
                     tr!("tous les sprites doivent avoir la même taille sur ce matériel (réglage global) ; le premier mesure {}×{}",
@@ -329,9 +353,30 @@ pub fn validate_project(project: &Project) -> Report {
                     Some(t("redimensionner les sprites à une taille commune")),
                     Location::default(),
                 ));
+            }
         }
     }
     Report { diagnostics: out }
+}
+
+/// Taille des **sprites matériels** d'une image de taille `size` dans `mode` :
+/// la tuile d'une grille × couches (`CompositionRule::grid_tile`, ADR-073 et
+/// ADR-074), sinon l'image elle-même. C'est elle que fixent les réglages
+/// globaux de taille (registre 1 du TMS9918A).
+///
+/// ```
+/// use sprite_core::Size;
+/// use sprite_hardware::{find_mode, validate::hardware_sprite_size};
+/// let (_, m) = find_mode("msx1", "hw-composite").unwrap();
+/// assert_eq!(hardware_sprite_size(m, Size::new(32, 48)), Size::new(16, 16));
+/// assert_eq!(hardware_sprite_size(m, Size::new(24, 16)), Size::new(8, 8));
+/// let (_, s) = find_mode("msx1", "hw-sprite").unwrap();
+/// assert_eq!(hardware_sprite_size(s, Size::new(8, 8)), Size::new(8, 8));
+/// ```
+pub fn hardware_sprite_size(mode: &ModeProfile, size: Size) -> Size {
+    mode.composition
+        .and_then(|r| r.grid_tile(size))
+        .unwrap_or(size)
 }
 
 /// Valide une palette logique.

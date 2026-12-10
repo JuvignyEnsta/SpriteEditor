@@ -2,7 +2,7 @@
 //! plans monochromes superposés du TMS9918A, dans **msxec** (`-m0`) et
 //! **openMSX** (C-BIOS MSX1).
 //!
-//! Deux cas :
+//! Quatre cas :
 //!
 //! 1. **Cartouche d'exemple** (`msx1-rom` en mode composé, la cartouche
 //!    fournie à l'utilisateur, assemblée par sjasmplus) : un objet de trois
@@ -22,6 +22,20 @@
 //!    comptent ») donnerait un autre écran : le cas départage bien les deux
 //!    règles. Les lignes en surcharge doivent être celles du diagnostic
 //!    `scene.per-line` de la scène équivalente.
+//! 3. **Grille × couches** (ADR-074, cartouche `msx1-rom` exportée) : un
+//!    carré de 32×32 sur un plan (4 tuiles de 16×16), une bande de 64×16 sur
+//!    un plan (4 sprites sur chacune de ses lignes) et un objet de 32×16 dont
+//!    les plans de couleurs différentes occupent des zones différentes (plan
+//!    1 à gauche, plan 2 à droite, plan 3 derrière, à cheval sur les deux
+//!    tuiles : 4 sprites par ligne). L'écran est comparé pixel par pixel aux
+//!    images composées éditées, aux positions de [`grid_rom_layout`].
+//! 4. **Octet Y = 208 (&D0)** (motifs `msx1-patterns` de la bande, table
+//!    écrite ici) : quatre sprites visibles numérotés après un sprite dont
+//!    l'octet Y vaut 208 (ligne du haut 209, hors écran) ; l'écran attendu
+//!    est vide (la valeur arrête la lecture de la table, MSX2 Technical
+//!    Handbook, ch. 4, § 5.2.2). Contre-épreuve : avec l'octet Y 209, les
+//!    quatre sprites sont affichés. C'est la règle du diagnostic
+//!    `scene.tms-y208` et de la substitution 208 → 209 du BASIC.
 
 use crate::msxemu::{MsxEmu, capture};
 use crate::{Outcome, work_dir};
@@ -29,7 +43,7 @@ use sprite_core::{
     HwColor, LayerKind, LayerStack, Placement, Point, Project, Px, Rgba8, Scene, Size, Sprite,
 };
 use sprite_formats::asm::{MsxSprite, msx1_example_rom};
-use sprite_formats::export::{ExportScope, composite_rom_layout, run_export};
+use sprite_formats::export::{ExportScope, composite_rom_layout, grid_rom_layout, run_export};
 use sprite_formats::native::msx1::decode_pattern;
 use sprite_hardware::model::default_palette;
 use sprite_hardware::profiles::msx1::PALETTE;
@@ -114,6 +128,62 @@ pub fn test_project(a_rows: i32, b_stack: [u8; 2]) -> Result<Project, String> {
     Ok(p)
 }
 
+/// Projet de grille × couches (cas 3 et 4, et `msx-basic-composite`) :
+/// « carre » 32×32 sur le plan 2, « bande » 64×16 sur le plan 1, « zones »
+/// 32×16 de trois plans (plan 1 sur la tuile de gauche, plan 2 sur celle de
+/// droite, plan 3 derrière, à cheval sur les deux). Tuiles de 16×16
+/// partout (taille globale des sprites).
+pub fn grid_project() -> Result<Project, String> {
+    let (_, mode) = find_mode("msx1", "hw-composite").ok_or("profil absent")?;
+    let mut pal = default_palette(mode);
+    for (i, c) in [(1, 8), (2, 3), (3, 15)] {
+        pal.entries[i] = HwColor(c);
+    }
+    let mut p = Project::new(
+        "verif-msx1-grille",
+        "msx1",
+        "hw-composite",
+        pal,
+        Size::new(32, 32),
+        0,
+    )
+    .map_err(|e| e.to_string())?;
+    type Paint = fn(i32, i32) -> Px;
+    let objects: [(&str, Size, &[u8], Paint); 3] = [
+        ("carre", Size::new(32, 32), &[2], |x, y| {
+            // Contour et diagonale : les quatre tuiles sont occupées.
+            Px::from(x == 0 || y == 0 || x == 31 || y == 31 || x == y || (x + y) % 7 == 0) * 2
+        }),
+        ("bande", Size::new(64, 16), &[1], |x, y| {
+            Px::from((x * 3 + y * 5) % 4 < 2)
+        }),
+        ("zones", Size::new(32, 16), &[1, 2, 3], |x, y| {
+            if (12..20).contains(&x) && (4..12).contains(&y) && (x + y) % 2 == 0 {
+                3
+            } else if x < 12 && (x + y) % 3 == 0 {
+                1
+            } else if x >= 20 && (x * y) % 5 < 2 {
+                2
+            } else {
+                0
+            }
+        }),
+    ];
+    p.sheets[0].sprites.clear();
+    for (name, size, slots, paint) in objects {
+        let mut s = Sprite::new(name, size, 0).map_err(|e| e.to_string())?;
+        s.id = p.next_sprite_id();
+        s.layers = Some(LayerStack::new(
+            slots.iter().map(|&slot| LayerKind::TmsPlane { slot }),
+        ));
+        for pt in size.rect().points() {
+            s.animations[0].frames[0].pixels.set(pt, paint(pt.x, pt.y));
+        }
+        p.sheets[0].sprites.push(s);
+    }
+    Ok(p)
+}
+
 /// Code TMS9918 le plus proche parmi les candidats.
 fn classify(c: Rgba8, candidates: &[u32]) -> u32 {
     candidates
@@ -185,6 +255,16 @@ pub fn run() -> Result<Outcome, String> {
     std::fs::create_dir_all(&line_dir).map_err(|e| e.to_string())?;
     details.push("— cas 2 : limite de 4 sprites par ligne —".into());
     ok &= line_limit(&line_dir, &emus, &mut details)?;
+    let grid_dir = dir.join("grille");
+    std::fs::create_dir_all(&grid_dir).map_err(|e| e.to_string())?;
+    details.push("— cas 3 : grille × couches, cartouche d'exemple msx1-rom —".into());
+    ok &= grid_rom(&grid_dir, &emus, &mut details)?;
+    details.push("— cas 4 : octet Y = 208 (&D0) dans la table d'attributs —".into());
+    for (y_byte, tag) in [(208u8, "y208"), (209, "y209")] {
+        let d = dir.join(tag);
+        std::fs::create_dir_all(&d).map_err(|e| e.to_string())?;
+        ok &= y_terminator(&d, &emus, y_byte, &mut details)?;
+    }
     details.push(format!("fichiers : {}", dir.display()));
     Ok(Outcome {
         name: "msx1-composite",
@@ -247,6 +327,154 @@ fn example_rom(dir: &Path, emus: &[MsxEmu], details: &mut Vec<String>) -> Result
         details.push(format!("émulateur : {}", shot.label));
         details.push(format!(
             "  écran ↔ images composées éditées (256×192) : {mismatches} pixel(s) différent(s)"
+        ));
+        if let Some(f) = first {
+            details.push(format!("  premier écart (x, y, attendu, capturé) : {f:?}"));
+        }
+    }
+    Ok(ok)
+}
+
+/// Écran attendu des images composées éditées de `project` (frame 0), le
+/// haut de chaque objet à la position donnée, sur le fond `backdrop` ;
+/// renvoie aussi les couleurs employées.
+fn composed_screen(
+    project: &Project,
+    positions: &[(u8, u8)],
+    backdrop: u32,
+) -> Result<(Vec<u32>, Vec<u32>), String> {
+    let (_, mode) = find_mode(&project.machine, &project.mode).ok_or("profil absent")?;
+    let mut screen = vec![backdrop; 256 * 192];
+    let mut used = vec![backdrop];
+    for ((_, sprite), &(x, y)) in project.sprites().zip(positions) {
+        let ctx = ColorContext::for_sprite(mode, project, sprite);
+        let frame = &sprite.animations[0].frames[0];
+        for p in frame.size().rect().points() {
+            let v = frame.pixels.get(p).unwrap_or(0);
+            let (sx, sy) = (u32::from(x) + p.x as u32, u32::from(y) + p.y as u32);
+            if v != 0 && sx < 256 && sy < 192 {
+                let code = ctx.codes[v as usize].0;
+                used.push(code);
+                screen[(sy * 256 + sx) as usize] = code;
+            }
+        }
+    }
+    used.sort_unstable();
+    used.dedup();
+    Ok((screen, used))
+}
+
+/// Cas 3 : la cartouche exportée d'une grille × couches affiche les images
+/// composées éditées.
+fn grid_rom(dir: &Path, emus: &[MsxEmu], details: &mut Vec<String>) -> Result<bool, String> {
+    let project = grid_project()?;
+    let (_, mode) = find_mode("msx1", "hw-composite").ok_or("profil absent")?;
+    let report = sprite_hardware::validate::validate_project(&project);
+    if report.has_errors() {
+        return Err(format!(
+            "projet de test non conforme : {:?}",
+            report.diagnostics
+        ));
+    }
+    let files =
+        run_export(&project, "msx1-rom", &ExportScope::Project).map_err(|e| e.to_string())?;
+    for f in &files {
+        std::fs::write(dir.join(&f.name), &f.bytes).map_err(|e| e.to_string())?;
+    }
+    assemble(dir, "exemple.asm")?;
+    let objects: Vec<(u32, Vec<usize>, usize)> = project
+        .sprites()
+        .map(|(_, s)| {
+            (
+                s.size.width,
+                sprite_hardware::compose::channels_per_row(mode, s),
+                sprite_hardware::compose::channels(mode, s),
+            )
+        })
+        .collect();
+    let layout = grid_rom_layout(&objects, 4);
+    if layout.len() != objects.len() {
+        return Err(format!("disposition inattendue : {layout:?}"));
+    }
+    let (screen, used) = composed_screen(&project, &layout, ROM_BACKDROP)?;
+    let counts: Vec<usize> = objects.iter().map(|o| o.2).collect();
+    details.push(format!(
+        "objets : carre 32×32 (1 plan), bande 64×16 (1 plan), zones 32×16 (3 plans) en {layout:?} ; sprites matériels {counts:?} ; couleurs {used:?}, fond {ROM_BACKDROP}"
+    ));
+    let mut ok = true;
+    for &emu in emus {
+        let shot = capture(emu, dir, "exemple.rom", false)?;
+        let (mismatches, first) = compare(&shot, &screen, &used);
+        ok &= mismatches == 0;
+        details.push(format!("émulateur : {}", shot.label));
+        details.push(format!(
+            "  écran ↔ images composées éditées (256×192) : {mismatches} pixel(s) différent(s)"
+        ));
+        if let Some(f) = first {
+            details.push(format!("  premier écart (x, y, attendu, capturé) : {f:?}"));
+        }
+    }
+    Ok(ok)
+}
+
+/// Cas 4 : sprite 0 d'octet Y `y_byte` (hors écran), puis les quatre tuiles
+/// de la bande en (40, 80). Avec 208, l'écran attendu est vide.
+fn y_terminator(
+    dir: &Path,
+    emus: &[MsxEmu],
+    y_byte: u8,
+    details: &mut Vec<String>,
+) -> Result<bool, String> {
+    let mut project = grid_project()?;
+    // La bande seule : 4 tuiles de 16×16, motifs 0, 4, 8, 12.
+    project.sheets[0].sprites.retain(|s| s.name == "bande");
+    let files =
+        run_export(&project, "msx1-patterns", &ExportScope::Project).map_err(|e| e.to_string())?;
+    let pat = &files
+        .iter()
+        .find(|f| f.name.ends_with(".pat"))
+        .ok_or("pas de .pat")?
+        .bytes;
+    if pat.len() != 4 * 32 {
+        return Err(format!("{} octets de motifs au lieu de 128", pat.len()));
+    }
+    std::fs::write(dir.join("motifs.pat"), pat).map_err(|e| e.to_string())?;
+    let (_, mode) = find_mode("msx1", "hw-composite").ok_or("profil absent")?;
+    let colour = ColorContext::for_sprite(mode, &project, &project.sheets[0].sprites[0]).codes[1].0;
+    // `msx1_example_rom` écrit l'octet Y = ligne − 1.
+    let mut sprites: Vec<MsxSprite> = vec![(100, y_byte.wrapping_add(1), 0, colour as u8)];
+    for c in 0..4u8 {
+        sprites.push((40 + 16 * c, 80, 4 * c, colour as u8));
+    }
+    std::fs::write(
+        dir.join("verif.asm"),
+        msx1_example_rom("motifs.pat", "verif.rom", true, BACKDROP as u8, &sprites),
+    )
+    .map_err(|e| e.to_string())?;
+    assemble(dir, "verif.asm")?;
+    let (shown, _) = composed_screen(&project, &[(40, 80)], BACKDROP)?;
+    let screen = if y_byte == 208 {
+        vec![BACKDROP; 256 * 192]
+    } else {
+        shown
+    };
+    let candidates = [BACKDROP.min(colour), BACKDROP.max(colour)];
+    let mut ok = true;
+    details.push(format!(
+        "sprite 0 d'octet Y {y_byte} (&{y_byte:02X}) en x = 100, puis 4 sprites (bande 64×16) en (40, 80) : attendu {}",
+        if y_byte == 208 {
+            "aucun sprite affiché"
+        } else {
+            "la bande affichée"
+        }
+    ));
+    for &emu in emus {
+        let shot = capture(emu, dir, "verif.rom", false)?;
+        let (mismatches, first) = compare(&shot, &screen, &candidates);
+        ok &= mismatches == 0;
+        details.push(format!(
+            "  {} : {mismatches} pixel(s) différent(s)",
+            shot.label
         ));
         if let Some(f) = first {
             details.push(format!("  premier écart (x, y, attendu, capturé) : {f:?}"));
@@ -432,6 +660,16 @@ mod tests {
             for y in 0..16 {
                 assert!((0..16).any(|x| b.pixels.get(Point::new(x, y)) == Some(2)));
             }
+        }
+        // Grille : conforme, 4 + 4 + 4 sprites matériels, 4 par ligne au plus.
+        let g = grid_project().unwrap();
+        let report = sprite_hardware::validate::validate_project(&g);
+        assert!(!report.has_errors(), "{:?}", report.diagnostics);
+        let (_, mode) = find_mode("msx1", "hw-composite").unwrap();
+        for (_, s) in g.sprites() {
+            assert_eq!(sprite_hardware::compose::channels(mode, s), 4, "{}", s.name);
+            let rows = sprite_hardware::compose::channels_per_row(mode, s);
+            assert!(rows.iter().all(|&n| n <= 4), "{} : {rows:?}", s.name);
         }
         // Objet A du cas 2 : lignes 8 à 15 vides.
         let p = test_project(8, [1, 2]).unwrap();

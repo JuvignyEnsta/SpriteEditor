@@ -3725,6 +3725,36 @@ Le VDP n'affiche que 4~sprites par ligne : un objet de plus de 4~plans, ou
 plusieurs objets sur les mêmes lignes, perdent des plans
 (section~\ref{sec:tms-compose}).
 
+\paragraph{MSX1, forme \enquote{grille}.} Quand un sprite est plus grand
+qu'un sprite matériel (grille × couches, section~\ref{sec:tms-grille}),
+chaque tuile occupée d'un plan est un sprite du VDP ; les tableaux
+\texttt{DX()} et \texttt{DY()} donnent son décalage dans l'image (doublé
+avec l'option \id{agrandi}), \texttt{K()} sa couleur. Sortie réelle pour un
+sprite de 32×16 (plan~1 sur les deux tuiles, plan~2 sur celle de droite),
+sans les \texttt{DATA} :
+\begin{lstlisting}
+30 ' Composer : H=premier sprite, S=sprite, F=frame, X, Y : GOSUB 180 (sprites H a H+N(S)-1 en X+DX, Y+DY ; Y=208 devient 209)
+40 ' sprite 0 vaisseau : motifs 0 a 2, 3 plan(s) (motif 0+3*F+R), couleurs 15,15,8
+50 '   tuiles 0.0,1.0,1.0 (colonne.ligne, 16x16)
+60 SCREEN 2,2:COLOR 15,1,1:CLS:DEFINT A-Z
+70 DIM Q(0),N(0),O(0),K(2),DX(2),DY(2)
+80 Q(0)=0:N(0)=3:O(0)=0:K(0)=15:DX(0)=0:DY(0)=0:K(1)=15:DX(1)=16:DY(1)=0:K(2)=8:DX(2)=16:DY(2)=0
+…
+140 FOR F=0 TO 0:H=0:S=0:X=112:Y=87:GOSUB 180:TIME=0
+…
+180 FOR R=0 TO N(S)-1:I=O(S)+R:U=X+DX(I):V=(Y+DY(I)) AND 255:IF U>255 THEN U=0:V=209
+190 IF V=208 THEN V=209
+200 PUT SPRITE H+R,(U,V),K(I),Q(S)+F*N(S)+R:NEXT R:RETURN
+\end{lstlisting}
+\texttt{V} est l'octet Y du VDP (le sprite apparaît en \texttt{V+1}) ; un
+octet de 208 arrêterait la table d'attributs et ferait disparaître tous
+les sprites suivants : \enquote{composer} écrit 209 à la place (sprite
+caché, sous l'écran). Un \texttt{U} au-delà de 255 (X sur 8~bits) cache le
+sprite de la même façon. Un \texttt{X} négatif n'est pas traité. Tous les
+sprites doivent avoir la même taille de tuile (8×8 ou 16×16, registre~1) ;
+la forme grille n'existe qu'en mode~1 (MSX1). L'exemple centre toute la
+grille du premier sprite.
+
 \paragraph{MSX2 et suivants (mode~2).} Les 16~octets de couleur de chaque
 motif portent le \textbf{bit~6 (CC)} des plans combinés par OU ;
 \texttt{COLOR SPRITE\$} les écrit tels quels dans la table des couleurs du
@@ -3753,7 +3783,11 @@ Ces programmes sont \textbf{validés par émulateur} :
 3~plans sur MSX2) dans msxec (ROM MSX BASIC de 1983, 1985 et 1988) et dans
 openMSX~19.1 (turbo~R Panasonic FS-A1GT), et compare l'écran aux images
 composées : 0~pixel différent dans les sept cas, dont deux programmes de
-sprites d'un plan (forme simple). Le TI-99/4A partage le mode composé du
+sprites d'un plan (forme simple). La forme grille a été vérifiée le
+10~décembre~2026 dans msxec (MSX1, ROM de 1983) : carré de 32×32, bande de
+64×16 à 4~sprites par ligne, objet de trois plans, un objet dont une
+rangée tombe sur l'octet Y 208 et une bande coupée à X = 255 ; 0~pixel
+différent, de même dans openMSX sur le turbo~R FS-A1GT. Le TI-99/4A partage le mode composé du
 MSX1 mais n'a pas d'export BASIC.
 
 \subsection{Options de \id{msx-basic-sprites}}

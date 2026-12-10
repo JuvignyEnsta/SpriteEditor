@@ -1728,14 +1728,23 @@ msgstr "sprite n+{n}: tesela {}"
 msgid "sprites n+{a} à n+{b} : tuiles {}"
 msgstr "sprites n+{a} a n+{b}: teselas {}"
 
-msgid "grille de {cols}×{rows} tuiles de 24×21 : {k} tuile(s) occupée(s) = {k} sprite(s) matériel(s) sur {max} (chaque tuile occupée d'une couche est un sprite, de sa couleur propre)"
-msgstr "cuadrícula de {cols}×{rows} teselas de 24×21: {k} tesela(s) ocupada(s) = {k} sprite(s) de hardware de {max} (cada tesela ocupada de una capa es un sprite, con el color propio de la capa)"
-
 msgid " ; les tuiles au-delà du sprite n+{} ne seraient pas affichées (réparation assistée : les effacer)"
 msgstr "; las teselas más allá del sprite n+{} no se mostrarían (reparación asistida: borrarlas)"
 
-msgid "Grille de {cols}×{rows} tuiles de 24×21 : chaque tuile occupée d'une couche sera un sprite matériel, de la couleur propre de la couche ; {} au plus en tout, couches comprises."
-msgstr "Cuadrícula de {cols}×{rows} teselas de 24×21: cada tesela ocupada de una capa será un sprite de hardware, con el color propio de la capa; {} como máximo en total, todas las capas incluidas."
-
 msgid "aucune tuile occupée (aucun sprite matériel)"
 msgstr "ninguna tesela ocupada (ningún sprite de hardware)"
+
+msgid "grille de {cols}×{rows} tuiles de {}×{} : {k} tuile(s) occupée(s) = {k} sprite(s) matériel(s) sur {max} (chaque tuile occupée d'une couche est un sprite, de sa couleur propre)"
+msgstr "cuadrícula de {cols}×{rows} teselas de {}×{}: {k} tesela(s) ocupada(s) = {k} sprite(s) de hardware de {max} (cada tesela ocupada de una capa es un sprite, con el color propio de la capa)"
+
+msgid " ; sprites par rangée de tuiles (le VDP en affiche {line} par ligne) : {}"
+msgstr "; sprites por fila de teselas (el VDP muestra {line} por línea): {}"
+
+msgid " ; rangée(s) {} au-delà : leurs dernières tuiles ne seraient pas affichées (réparation assistée : les effacer)"
+msgstr "; fila(s) {} por encima del límite: sus últimas teselas no se mostrarían (reparación asistida: borrarlas)"
+
+msgid "Grille de {cols}×{rows} tuiles de {}×{} : chaque tuile occupée d'une couche sera un sprite matériel, de la couleur propre de la couche ; {} au plus en tout, couches comprises."
+msgstr "Cuadrícula de {cols}×{rows} teselas de {}×{}: cada tesela ocupada de una capa será un sprite de hardware, con el color propio de la capa; {} como máximo en total, todas las capas incluidas."
+
+msgid "Au plus {line} tuiles occupées par rangée, tous plans confondus : le VDP n'affiche que {line} sprites par ligne."
+msgstr "Como máximo {line} teselas ocupadas por fila, todos los planos juntos: el VDP solo muestra {line} sprites por línea."

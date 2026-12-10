@@ -286,3 +286,6 @@ msgstr "cuadrícula de {cols}×{rows} teselas de {}×{}: {} sprite(s) de hardwar
 
 msgid "sprite n+{i} : couche {} « {label} », tuile ({}, {}) → X + {}, Y + {}"
 msgstr "sprite n+{i}: capa {} «{label}», tesela ({}, {}) → X + {}, Y + {}"
+
+msgid "sprites par ligne ({per_line} au plus) : {}"
+msgstr "sprites por línea ({per_line} como máximo): {}"

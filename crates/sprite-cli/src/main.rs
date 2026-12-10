@@ -320,9 +320,11 @@ fn parse_size(s: &str) -> Result<Size, String> {
     Ok(size)
 }
 
-/// Affiche les sprites matériels d'une **grille × couches** (C64, image
-/// plus grande qu'une tuile, ADR-073) : un par tuile occupée, dans l'ordre
-/// des numéros, avec sa couche, sa tuile et son décalage, puis le budget.
+/// Affiche les sprites matériels d'une **grille × couches** (C64, ADR-073 ;
+/// MSX1 et TI-99/4A, ADR-074 ; image plus grande qu'une tuile) : un par tuile
+/// occupée, dans l'ordre des numéros, avec sa couche, sa tuile et son
+/// décalage, puis, pour une règle limitée par ligne, les sprites de chaque
+/// rangée de tuiles, et les erreurs de budget.
 fn print_grid(
     rule: sprite_hardware::model::CompositionRule,
     stack: &sprite_core::LayerStack,
@@ -357,6 +359,21 @@ fn print_grid(
                 g.row,
                 u32::from(g.col) * tile.width,
                 u32::from(g.row) * tile.height
+            )
+        );
+    }
+    if let Some(per_line) = rule.per_line() {
+        let counts: Vec<String> =
+            sprite_hardware::compose::grid_row_counts(rule, sprite.size, &sprites)
+                .iter()
+                .enumerate()
+                .map(|(r, n)| tr!("rangée {r} : {n}"))
+                .collect();
+        println!(
+            "{}",
+            tr!(
+                "sprites par ligne ({per_line} au plus) : {}",
+                counts.join(", ")
             )
         );
     }
@@ -664,9 +681,10 @@ fn run(cli: Cli) -> Result<ExitCode, String> {
             if let Some(spec) = set {
                 let stack = layers_spec(rule, &spec, target)?;
                 stack.check().map_err(|e| e.to_string())?;
-                let mut problems = sprite_hardware::compose::stack_diagnostics(
+                let mut problems = sprite_hardware::compose::sprite_stack_diagnostics(
                     rule,
                     &stack,
+                    target.size,
                     sprite_hardware::validate::Location::default(),
                 );
                 problems.extend(sprite_hardware::compose::tile_diagnostics(
@@ -687,7 +705,8 @@ fn run(cli: Cli) -> Result<ExitCode, String> {
                     eprintln!("{}", tr!("avertissement : {}", d.message));
                 }
                 let erased = sprite_hardware::compose::set_layers(rule, target, stack);
-                // Grille × couches (ADR-073) : budget dépassé signalé, sans
+                // Grille × couches (ADR-073, ADR-074) : budgets dépassés
+                // (total, et par ligne sur le TMS9918A) signalés, sans
                 // bloquer (réparation assistée dans l'éditeur ou par
                 // `convert --repair`).
                 if let Some(stack) = &target.layers {
@@ -722,7 +741,7 @@ fn run(cli: Cli) -> Result<ExitCode, String> {
                     sprite_hardware::compose::stack_spec(&stack)
                 )
             );
-            if let Some(tile) = rule.grid_tile().filter(|&t| t != target.size) {
+            if let Some(tile) = rule.grid_tile(target.size).filter(|&t| t != target.size) {
                 print_grid(rule, &stack, target, tile);
                 return Ok(ExitCode::SUCCESS);
             }

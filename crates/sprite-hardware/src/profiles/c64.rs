@@ -202,8 +202,10 @@ pub const MODES: &[ModeProfile] = &[
         transparency: Transparency::Index(0),
         size_rule: SizeRule::TileMultiple {
             tile: GRID_TILE,
+            large_tile: None,
             max: Size::new(192, 168),
             max_tiles: SPRITE_COUNT as u32,
+            max_per_row: SPRITE_COUNT as u32,
         },
         default_size: GRID_TILE,
         grid: Size::new(2, 21),

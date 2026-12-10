@@ -17,7 +17,9 @@
 //!   validation (pile de couches, pixels non représentables) ;
 //! - [`snap_pairs`] : peinture par paires de la couche multicolore ;
 //! - [`repair`], [`repair_sprite`] : réparation explicite (mode assisté) ;
-//! - [`grid_sprites`] : sprites matériels d'une grille × couches (ADR-073).
+//! - [`grid_sprites`], [`grid_hidden`], [`grid_row_counts`] : sprites
+//!   matériels d'une grille × couches (ADR-073 pour le C64, ADR-074 pour le
+//!   TMS9918A) et ceux que le circuit n'affiche pas.
 //!
 //! ## Commodore 64 ([`CompositionRule::C64MulticolorHires`])
 //!
@@ -106,6 +108,25 @@
 //!
 //! Choix « au mieux » : un pixel d'un plan non affiché ou sans couche est
 //! transparent dans l'aperçu matériel et après réparation.
+//!
+//! ### Grille × couches (ADR-074)
+//!
+//! L'image peut mesurer un multiple de 8×8 (jusqu'à 256×192,
+//! [`CompositionRule::grid_tile`]) : tuiles de 16×16 si ses deux dimensions
+//! sont multiples de 16, de 8×8 sinon (taille globale des sprites, registre
+//! 1). La règle 1 s'applique à toute l'image ; chaque plan se découpe ensuite
+//! en tuiles et chaque tuile **occupée** (dans au moins une frame) devient un
+//! sprite matériel de la couleur du plan, placé à la position de l'objet +
+//! `(16·col, 16·ligne)` ([`grid_sprites`], numérotation plan par plan puis
+//! tuile par tuile ligne par ligne, comme sur le C64). La règle 2 devient une
+//! règle **par rangée de tuiles** : les tuiles d'une rangée couvrent les
+//! mêmes lignes, le VDP n'affiche que les 4 premières par numéro
+//! ([`grid_hidden`]) ; au-delà, `compose.grid-line` (sprite : par rangée,
+//! [`grid_diagnostics`] ; frame : par tuile, [`decompose_sprite_frame`]). Au-delà
+//! de 32 sprites en tout, `compose.grid-budget`. L'avertissement
+//! `compose.tms-per-line` ne s'applique qu'aux images d'une seule tuile
+//! ([`sprite_stack_diagnostics`]). Une image de 8×8 ou de 16×16 donne
+//! exactement un sprite par plan, comme avant la grille.
 //!
 //! ## V9938/V9958, MSX2, MSX2+ et turbo R ([`CompositionRule::V9938Planes`])
 //!
@@ -635,7 +656,7 @@ pub fn next_deduce_offsets(
 /// ```
 pub fn channels(mode: &ModeProfile, sprite: &Sprite) -> usize {
     mode.composition.map_or(1, |rule| {
-        if rule.grid_tile().is_some() {
+        if rule.grid_tile(sprite.size).is_some() {
             return grid_sprites(rule, &effective_stack(rule, sprite), sprite)
                 .len()
                 .max(1);
@@ -652,7 +673,10 @@ pub fn channels(mode: &ModeProfile, sprite: &Sprite) -> usize {
 /// sur toute la hauteur).
 pub fn channels_per_row(mode: &ModeProfile, sprite: &Sprite) -> Vec<usize> {
     let h = sprite.size.height as usize;
-    if let Some((rule, tile)) = mode.composition.and_then(|r| r.grid_tile().map(|t| (r, t))) {
+    if let Some((rule, tile)) = mode
+        .composition
+        .and_then(|r| r.grid_tile(sprite.size).map(|t| (r, t)))
+    {
         let sprites = grid_sprites(rule, &effective_stack(rule, sprite), sprite);
         let side = tile.height.max(1) as usize;
         return (0..h)
@@ -757,7 +781,7 @@ pub fn grid_cells(tile: Size, size: Size) -> (u32, u32) {
 /// assert_eq!((g[1].rank, g[1].col), (1, 0)); // sprite n+1 : corps
 /// ```
 pub fn grid_sprites(rule: CompositionRule, stack: &LayerStack, sprite: &Sprite) -> Vec<GridSprite> {
-    let Some(tile) = rule.grid_tile() else {
+    let Some(tile) = rule.grid_tile(sprite.size) else {
         return Vec::new();
     };
     let (cols, rows) = grid_cells(tile, sprite.size);
@@ -832,15 +856,132 @@ pub fn grid_sprites(rule: CompositionRule, stack: &LayerStack, sprite: &Sprite) 
     out
 }
 
+/// Sprites matériels d'une grille × couches **non affichés** par le circuit,
+/// avec la raison (ADR-073, ADR-074).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum GridHidden {
+    /// Numéro au-delà du nombre de sprites de la machine
+    /// (`CompositionRule::total_sprites`) : `compose.grid-budget`.
+    Budget,
+    /// Au-delà des `per_line` premiers sprites de sa rangée de tuiles
+    /// (TMS9918A : 4 par ligne) ; `position` est son rang dans la rangée
+    /// (0 = premier, toujours au moins `per_line`) : `compose.grid-line`.
+    Line {
+        /// Rang du sprite parmi ceux de sa rangée, dans l'ordre des numéros.
+        position: usize,
+    },
+}
+
+/// Sprites matériels d'une grille × couches que le circuit n'affiche pas :
+/// `(numéro, raison)` dans l'ordre des numéros (`sprites` = résultat de
+/// [`grid_sprites`] pour une image de taille `size`).
+///
+/// - tout sprite de numéro au moins `CompositionRule::total_sprites` est en
+///   surnombre ([`GridHidden::Budget`]) : il n'existe pas dans la table ;
+/// - pour une règle limitée par ligne (TMS9918A, 4 par ligne) et une image de
+///   **plusieurs** tuiles, les tuiles d'une même rangée couvrent exactement
+///   les mêmes lignes (même Y de l'objet, même hauteur, rangées alignées) :
+///   le VDP n'affiche que les `per_line` premières par numéro (« up to 4
+///   sprites are placed in their order priority », MSX2 Technical Handbook,
+///   ch. 4, § 5.2.1), les suivantes ne le sont sur **aucune** de leurs lignes
+///   ([`GridHidden::Line`]). Seuls les sprites dans le budget total comptent.
+///   Une image d'une seule tuile garde la règle par plan d'ADR-056
+///   (`compose.tms-line-limit`, plans de rang 4 et plus).
+///
+/// Les sprites d'**autres** objets sur les mêmes lignes comptent aussi ; ils
+/// sont vérifiés par les scènes (`scene.per-line`).
+///
+/// ```
+/// use sprite_core::{LayerKind, LayerStack, Point, Size, Sprite};
+/// use sprite_hardware::compose::{grid_hidden, grid_sprites, GridHidden};
+/// use sprite_hardware::model::CompositionRule;
+/// let rule = CompositionRule::PriorityOverlay { max_sprites: 32, per_line: 4 };
+/// // 80×16 : une rangée de 5 tuiles de 16×16 sur un plan.
+/// let mut s = Sprite::new("s", Size::new(80, 16), 0).unwrap();
+/// s.layers = Some(LayerStack::new([LayerKind::TmsPlane { slot: 1 }]));
+/// for col in 0..5 {
+///     s.animations[0].frames[0].pixels.set(Point::new(16 * col, 3), 1);
+/// }
+/// let g = grid_sprites(rule, s.layers.as_ref().unwrap(), &s);
+/// assert_eq!(grid_hidden(rule, s.size, &g), vec![(4, GridHidden::Line { position: 4 })]);
+/// ```
+pub fn grid_hidden(
+    rule: CompositionRule,
+    size: Size,
+    sprites: &[GridSprite],
+) -> Vec<(usize, GridHidden)> {
+    let max = rule.total_sprites();
+    let per_line = rule
+        .per_line()
+        .filter(|_| rule.is_multi_tile(size))
+        .unwrap_or(usize::MAX);
+    let mut on_row: std::collections::BTreeMap<u8, usize> = std::collections::BTreeMap::new();
+    let mut out = Vec::new();
+    for (number, g) in sprites.iter().enumerate() {
+        if number >= max {
+            out.push((number, GridHidden::Budget));
+            continue;
+        }
+        let position = on_row.entry(g.row).or_default();
+        if *position >= per_line {
+            out.push((
+                number,
+                GridHidden::Line {
+                    position: *position,
+                },
+            ));
+        }
+        *position += 1;
+    }
+    out
+}
+
+/// Sprites matériels par rangée de tuiles d'une grille × couches (une entrée
+/// par rangée de la grille d'une image de taille `size`) : tuiles occupées de
+/// toutes les couches dans le budget total. C'est ce que le VDP compte sur
+/// chaque ligne de la rangée (TMS9918A : 4 au plus).
+///
+/// ```
+/// use sprite_core::{LayerKind, LayerStack, Point, Size, Sprite};
+/// use sprite_hardware::compose::{grid_row_counts, grid_sprites};
+/// use sprite_hardware::model::CompositionRule;
+/// let rule = CompositionRule::PriorityOverlay { max_sprites: 32, per_line: 4 };
+/// let mut s = Sprite::new("s", Size::new(32, 32), 0).unwrap();
+/// s.layers = Some(LayerStack::new([
+///     LayerKind::TmsPlane { slot: 1 },
+///     LayerKind::TmsPlane { slot: 2 },
+/// ]));
+/// let f = &mut s.animations[0].frames[0];
+/// f.pixels.set(Point::new(0, 0), 1); // plan 1, tuile (0, 0)
+/// f.pixels.set(Point::new(20, 0), 2); // plan 2, tuile (1, 0)
+/// f.pixels.set(Point::new(20, 20), 2); // plan 2, tuile (1, 1)
+/// let g = grid_sprites(rule, s.layers.as_ref().unwrap(), &s);
+/// assert_eq!(grid_row_counts(rule, s.size, &g), vec![2, 1]);
+/// ```
+pub fn grid_row_counts(rule: CompositionRule, size: Size, sprites: &[GridSprite]) -> Vec<usize> {
+    let Some(tile) = rule.grid_tile(size) else {
+        return Vec::new();
+    };
+    let (_, rows) = grid_cells(tile, size);
+    let mut out = vec![0; rows as usize];
+    for g in sprites.iter().take(rule.total_sprites()) {
+        if let Some(n) = out.get_mut(usize::from(g.row)) {
+            *n += 1;
+        }
+    }
+    out
+}
+
 /// Décomposition d'une frame **d'un sprite** : [`decompose_frame`], puis,
-/// pour une grille × couches ([`CompositionRule::grid_tile`]), le budget de
-/// sprites matériels : les tuiles en surnombre ([`grid_sprites`] au-delà de
-/// `CompositionRule::total_sprites`) ne sont pas affichées. Leurs pixels sont
-/// retirés des couches décomposées (l'aperçu matériel et la réparation les
-/// montrent transparents ou recouverts) et chaque tuile en surnombre qui a
-/// des pixels dans la frame donne un problème `compose.grid-budget` localisé
-/// sur sa case. Identique à [`decompose_frame`] pour les autres techniques et
-/// dans le budget.
+/// pour une grille × couches ([`CompositionRule::grid_tile`]), les budgets
+/// de sprites matériels ([`grid_hidden`]) : les tuiles en surnombre (au-delà
+/// de `CompositionRule::total_sprites`) et, sur le TMS9918A, celles qui
+/// dépassent 4 sprites sur leur rangée, ne sont pas affichées. Leurs pixels
+/// sont retirés des couches décomposées (l'aperçu matériel et la réparation
+/// les montrent transparents ou recouverts) et chaque tuile cachée qui a des
+/// pixels dans la frame donne un problème `compose.grid-budget` ou
+/// `compose.grid-line` localisé sur sa case. Identique à [`decompose_frame`]
+/// pour les autres techniques et dans les budgets.
 ///
 /// Propriété (testée) : une frame sans problème est redonnée exactement par
 /// [`hardware_indices`].
@@ -851,13 +992,17 @@ pub fn decompose_sprite_frame(
     frame: &Frame,
 ) -> Decomposition {
     let mut d = decompose_frame(rule, stack, frame);
-    let Some(tile) = rule.grid_tile() else {
+    let size = frame.size();
+    let Some(tile) = rule.grid_tile(size) else {
         return d;
     };
     let max = rule.total_sprites();
+    let per_line = rule.per_line().unwrap_or(usize::MAX);
     let sprites = grid_sprites(rule, stack, sprite);
-    let size = frame.size();
-    for (number, g) in sprites.iter().enumerate().skip(max) {
+    for (number, why) in grid_hidden(rule, size, &sprites) {
+        let Some(g) = sprites.get(number) else {
+            continue;
+        };
         let cell = tile_cell(tile, g.col, g.row, size);
         let Some(lp) = d.layers.iter_mut().find(|l| l.rank == g.rank) else {
             continue;
@@ -885,8 +1030,8 @@ pub fn decompose_sprite_frame(
             } else {
                 lost
             };
-            d.issues.push(ComposeIssue {
-                problem: ComposeProblem::GridBudget {
+            let problem = match why {
+                GridHidden::Budget => ComposeProblem::GridBudget {
                     rank: g.rank,
                     kind: g.kind,
                     col: g.col,
@@ -895,6 +1040,18 @@ pub fn decompose_sprite_frame(
                     max,
                     pixels,
                 },
+                GridHidden::Line { position } => ComposeProblem::GridLine {
+                    rank: g.rank,
+                    kind: g.kind,
+                    col: g.col,
+                    row: g.row,
+                    position,
+                    per_line,
+                    pixels,
+                },
+            };
+            d.issues.push(ComposeIssue {
+                problem,
                 region: cell,
             });
         }
@@ -902,12 +1059,18 @@ pub fn decompose_sprite_frame(
     d
 }
 
-/// Diagnostic de budget d'une grille × couches (code `compose.grid-budget`,
-/// erreur localisée sur le sprite) : plus de sprites matériels que la machine
-/// n'en a ([`grid_sprites`]), avec le détail par couche. Vide dans le budget,
-/// pour les autres techniques, et quand la pile a déjà trop de couches
-/// (signalé par [`stack_diagnostics`]). Les pixels perdus sont localisés
-/// frame par frame par [`decompose_sprite_frame`].
+/// Diagnostics de budget d'une grille × couches (erreurs localisées sur le
+/// sprite) :
+///
+/// - `compose.grid-budget` : plus de sprites matériels que la machine n'en a
+///   ([`grid_sprites`]), avec le détail par couche ;
+/// - `compose.grid-line` (TMS9918A, image de plusieurs tuiles) : une rangée de
+///   tuiles a plus de sprites que le VDP n'en affiche par ligne
+///   ([`grid_row_counts`]), une erreur par rangée, localisée sur ses lignes.
+///
+/// Vide dans les budgets, pour les autres techniques, et quand la pile a
+/// déjà trop de couches (signalé par [`stack_diagnostics`]). Les pixels
+/// perdus sont localisés frame par frame par [`decompose_sprite_frame`].
 pub fn grid_diagnostics(
     rule: CompositionRule,
     stack: &LayerStack,
@@ -915,38 +1078,102 @@ pub fn grid_diagnostics(
     loc: Location,
 ) -> Vec<Diagnostic> {
     let max = rule.total_sprites();
-    if rule.grid_tile().is_none() || stack.len() > max {
+    let Some(tile) = rule.grid_tile(sprite.size) else {
+        return Vec::new();
+    };
+    if stack.len() > max {
         return Vec::new();
     }
     let sprites = grid_sprites(rule, stack, sprite);
-    if sprites.len() <= max {
-        return Vec::new();
-    }
-    let detail: Vec<String> = stack
-        .layers
-        .iter()
-        .enumerate()
-        .map(|(rank, l)| {
+    let mut out = Vec::new();
+    if sprites.len() > max {
+        let detail: Vec<String> = stack
+            .layers
+            .iter()
+            .enumerate()
+            .map(|(rank, l)| {
+                tr!(
+                    "{} : {} tuile(s)",
+                    layer_label(l.kind, &l.name),
+                    sprites.iter().filter(|g| g.rank == rank).count()
+                )
+            })
+            .collect();
+        out.push(diag(
+            Severity::Error,
+            "compose.grid-budget",
             tr!(
-                "{} : {} tuile(s)",
-                layer_label(l.kind, &l.name),
-                sprites.iter().filter(|g| g.rank == rank).count()
-            )
-        })
-        .collect();
-    vec![diag(
-        Severity::Error,
-        "compose.grid-budget",
-        tr!(
-            "{} sprites matériels pour {max} (tuiles non vides de toutes les couches : {}) ; les tuiles n+{max} et suivantes ne seraient pas affichées",
-            sprites.len(),
-            detail.join(", ")
-        ),
-        Some(t(
-            "réduire l'image, effacer les tuiles en trop, retirer une couche, ou réparer (pixels des tuiles en surnombre effacés)",
-        )),
-        loc,
-    )]
+                "{} sprites matériels pour {max} (tuiles non vides de toutes les couches : {}) ; les tuiles n+{max} et suivantes ne seraient pas affichées",
+                sprites.len(),
+                detail.join(", ")
+            ),
+            Some(t(
+                "réduire l'image, effacer les tuiles en trop, retirer une couche, ou réparer (pixels des tuiles en surnombre effacés)",
+            )),
+            loc,
+        ));
+    }
+    if let Some(per_line) = rule.per_line().filter(|_| rule.is_multi_tile(sprite.size)) {
+        for (row, &n) in grid_row_counts(rule, sprite.size, &sprites)
+            .iter()
+            .enumerate()
+        {
+            if n <= per_line {
+                continue;
+            }
+            let cell = tile_cell(tile, 0, row as u8, sprite.size);
+            let tiles: Vec<String> = sprites
+                .iter()
+                .take(max)
+                .filter(|g| usize::from(g.row) == row)
+                .skip(per_line)
+                .map(|g| {
+                    let label = stack
+                        .layers
+                        .get(g.rank)
+                        .map(|l| layer_label(l.kind, &l.name))
+                        .unwrap_or_default();
+                    format!("{label} ({}, {})", g.col, g.row)
+                })
+                .collect();
+            out.push(diag(
+                Severity::Error,
+                "compose.grid-line",
+                tr!(
+                    "rangée de tuiles {row} (lignes {} à {} de l'image) : {n} sprites matériels sur chacune de ses lignes (tuiles occupées de tous les plans), le VDP n'en affiche que {per_line} par ligne ; non affichées : {}",
+                    cell.y,
+                    cell.y + cell.height as i32 - 1,
+                    tiles.join(", ")
+                ),
+                Some(t(
+                    "regrouper les couleurs d'une rangée sur moins de plans, effacer des tuiles, réduire la largeur, ou réparer (pixels des tuiles en trop effacés)",
+                )),
+                Location {
+                    region: Some(Rect::new(0, cell.y, sprite.size.width, cell.height)),
+                    ..loc
+                },
+            ));
+        }
+    }
+    out
+}
+
+/// Diagnostics de la pile de couches d'un sprite de taille `size` :
+/// [`stack_diagnostics`], sans l'avertissement `compose.tms-per-line` pour une
+/// grille de plusieurs tuiles (ADR-074) : les plans d'une grille ne couvrent
+/// pas tous les mêmes lignes, la limite par ligne y est vérifiée tuile par
+/// tuile ([`grid_diagnostics`], `compose.grid-line`).
+pub fn sprite_stack_diagnostics(
+    rule: CompositionRule,
+    stack: &LayerStack,
+    size: Size,
+    loc: Location,
+) -> Vec<Diagnostic> {
+    let mut out = stack_diagnostics(rule, stack, loc);
+    if rule.is_multi_tile(size) {
+        out.retain(|d| d.code != "compose.tms-per-line");
+    }
+    out
 }
 
 /// Libellé d'une couche (« Multicolore », « Haute résolution 2 », « Plan
@@ -1304,6 +1531,27 @@ pub enum ComposeProblem {
         /// Pixels de la couche dans la tuile, pour cette frame.
         pixels: usize,
     },
+    /// Grille × couches du TMS9918A (ADR-074) : tuile d'une couche au-delà
+    /// des `per_line` premiers sprites de sa rangée (toutes les tuiles d'une
+    /// rangée couvrent les mêmes lignes) ; ses pixels ne seraient pas
+    /// affichés.
+    GridLine {
+        /// Rang de la couche dans la pile.
+        rank: usize,
+        /// Nature de la couche.
+        kind: LayerKind,
+        /// Colonne de la tuile.
+        col: u8,
+        /// Ligne de la tuile.
+        row: u8,
+        /// Rang du sprite parmi ceux de sa rangée (0 = premier), au moins
+        /// `per_line`.
+        position: usize,
+        /// Sprites affichés au plus par ligne (4 sur le TMS9918A).
+        per_line: usize,
+        /// Pixels de la couche dans la tuile, pour cette frame.
+        pixels: usize,
+    },
 }
 
 impl ComposeProblem {
@@ -1322,6 +1570,7 @@ impl ComposeProblem {
             ComposeProblem::NextNibble { .. } => "compose.next-nibble",
             ComposeProblem::NoTile { .. } => "compose.no-tile",
             ComposeProblem::GridBudget { .. } => "compose.grid-budget",
+            ComposeProblem::GridLine { .. } => "compose.grid-line",
         }
     }
 }
@@ -1432,8 +1681,15 @@ fn mc_rank(stack: &LayerStack) -> Option<usize> {
 pub fn decompose_frame(rule: CompositionRule, stack: &LayerStack, frame: &Frame) -> Decomposition {
     match rule {
         CompositionRule::C64MulticolorHires { .. } => decompose_c64(stack, frame),
+        // Grille de plusieurs tuiles (ADR-074) : la limite par ligne se
+        // vérifie tuile par tuile (`decompose_sprite_frame`), pas par plan.
         CompositionRule::PriorityOverlay { per_line, .. } => {
-            decompose_tms(stack, frame, usize::from(per_line), rule.max_index())
+            let per_line = if rule.is_multi_tile(frame.size()) {
+                usize::MAX
+            } else {
+                usize::from(per_line)
+            };
+            decompose_tms(stack, frame, per_line, rule.max_index())
         }
         CompositionRule::V9938Planes { .. } => decompose_v9938(stack, frame),
         CompositionRule::NextRelative { four_bit, .. } => decompose_next(stack, frame, four_bit),
@@ -2229,9 +2485,10 @@ pub struct LayerFrame {
     /// pour les autres techniques.
     pub line_attrs: Vec<u8>,
     /// Case `(colonne, ligne)` du sprite matériel dans la grille de l'image :
-    /// tuile d'une grille × couches (C64, ADR-073 ; `(0, 0)` pour une image
-    /// de 24×21), tuile du Spectrum Next ou d'un méta-sprite juxtaposé ;
-    /// `None` pour les couches superposées sans grille (TMS9918A, V9938).
+    /// tuile d'une grille × couches (C64, ADR-073, `(0, 0)` pour une image
+    /// de 24×21 ; TMS9918A, ADR-074, `(0, 0)` pour une image de 8×8 ou de
+    /// 16×16), tuile du Spectrum Next ou d'un méta-sprite juxtaposé ; `None`
+    /// pour les couches superposées sans grille (V9938).
     pub cell: Option<(u8, u8)>,
 }
 
@@ -2304,7 +2561,7 @@ pub fn decompose(
     let stack = effective_stack(rule, sprite);
     // Les avertissements (plans jamais affichés mais vides) n'empêchent pas
     // l'export.
-    let mut errors: Vec<Diagnostic> = stack_diagnostics(rule, &stack, loc)
+    let mut errors: Vec<Diagnostic> = sprite_stack_diagnostics(rule, &stack, sprite.size, loc)
         .into_iter()
         .chain(tile_diagnostics(rule, &stack, sprite.size, loc))
         .chain(grid_diagnostics(rule, &stack, sprite, loc))
@@ -2321,7 +2578,7 @@ pub fn decompose(
     // Grille × couches : une entrée par sprite matériel (tuile occupée d'une
     // couche), dans l'ordre des numéros ; ailleurs, une par couche.
     let cells: Vec<Option<(u8, u8)>>;
-    let layers = match rule.grid_tile() {
+    let layers = match rule.grid_tile(sprite.size) {
         Some(tile) => {
             let sprites = grid_sprites(rule, &stack, sprite);
             cells = sprites.iter().map(|g| Some((g.col, g.row))).collect();
@@ -2763,8 +3020,10 @@ fn issue_diagnostics(issues: &[ComposeIssue], loc: Location) -> Vec<Diagnostic> 
             | ComposeProblem::LineColours { .. }
             | ComposeProblem::OrCode { .. }
             | ComposeProblem::OrLine { .. } => i64::from(issue.region.y),
-            // Une entrée par tuile en surnombre.
-            ComposeProblem::GridBudget { rank, col, row, .. } => {
+            // Une entrée par tuile en surnombre ou cachée par la limite par
+            // ligne.
+            ComposeProblem::GridBudget { rank, col, row, .. }
+            | ComposeProblem::GridLine { rank, col, row, .. } => {
                 ((rank as i64) << 16) | (i64::from(row) << 8) | i64::from(col)
             }
         };
@@ -2873,6 +3132,14 @@ fn issue_diagnostics(issues: &[ComposeIssue], loc: Location) -> Vec<Diagnostic> 
                     ),
                     t("réduire l'image, effacer cette tuile, retirer une couche, ou réparer (pixels des tuiles en surnombre effacés)"),
                 ),
+                ComposeProblem::GridLine { kind, col, row, position, per_line, pixels, .. } => (
+                    tr!(
+                        "couche « {} », tuile ({col}, {row}) : {}ᵉ sprite matériel de sa rangée, le VDP n'en affiche que {per_line} par ligne ; {pixels} pixel(s) de la couche dans cette tuile ne seraient pas affichés",
+                        layer_label(kind, ""),
+                        position + 1
+                    ),
+                    t("regrouper les couleurs de la rangée sur moins de plans, effacer cette tuile, ou réparer (pixels des tuiles en trop effacés)"),
+                ),
                 ComposeProblem::NextNibble { index } => (
                     tr!(
                         "ligne {} : {count} pixel(s) d'index de quartet bas 3 ; premier : pixel {} (index {index}) — le quartet 3 est transparent dans un motif 4 bits",
@@ -2952,7 +3219,7 @@ pub fn sprite_diagnostics(
         return Vec::new();
     };
     let stack = effective_stack(rule, sprite);
-    let mut out = stack_diagnostics(rule, &stack, base);
+    let mut out = sprite_stack_diagnostics(rule, &stack, sprite.size, base);
     out.extend(tile_diagnostics(rule, &stack, sprite.size, base));
     out.extend(grid_diagnostics(rule, &stack, sprite, base));
     for (ai, anim) in sprite.animations.iter().enumerate() {
@@ -3164,6 +3431,19 @@ fn repair_decomposed(d: &Decomposition, frame: &Frame) -> Option<RepairOutcome> 
     if budget > 0 {
         actions.push(tr!(
             "{budget} pixel(s) de tuiles en surnombre (au-delà des sprites matériels de la machine) remplacés par ce que le circuit affiche"
+        ));
+    }
+    let line: usize = d
+        .issues
+        .iter()
+        .filter_map(|i| match i.problem {
+            ComposeProblem::GridLine { pixels, .. } => Some(pixels),
+            _ => None,
+        })
+        .sum();
+    if line > 0 {
+        actions.push(tr!(
+            "{line} pixel(s) de tuiles au-delà de la limite de sprites par ligne remplacés par ce que le circuit affiche"
         ));
     }
     let orphans = count("compose.no-layer");
@@ -4982,6 +5262,288 @@ mod tests {
         );
     }
 
+    // --- Grille × couches du TMS9918A (ADR-074) ----------------------------
+
+    /// Sprite TMS9918A composé de taille `size`, de plans `slots` (de l'avant
+    /// vers l'arrière), d'une frame dont les pixels `(x, y, index)` sont
+    /// donnés.
+    fn tms_grid(size: Size, slots: &[u8], pixels: &[(i32, i32, Px)]) -> Sprite {
+        let kinds: Vec<LayerKind> = slots.iter().map(|&s| plan(s)).collect();
+        grid_sprite(size, &kinds, pixels)
+    }
+
+    fn tms_grid_of(s: &Sprite) -> Vec<(usize, u8, u8)> {
+        grid_sprites(TMS, s.layers.as_ref().unwrap(), s)
+            .iter()
+            .map(|g| (g.rank, g.col, g.row))
+            .collect()
+    }
+
+    #[test]
+    fn tms_grid_tile_follows_the_image_size() {
+        for (size, tile) in [
+            ((8, 8), 8),
+            ((16, 16), 16),
+            ((32, 32), 16),
+            ((48, 16), 16),
+            ((24, 16), 8),
+            ((16, 8), 8),
+            ((256, 192), 16),
+        ] {
+            let size = Size::new(size.0, size.1);
+            assert_eq!(TMS.grid_tile(size), Some(Size::new(tile, tile)), "{size:?}");
+        }
+        assert!(!TMS.is_multi_tile(Size::new(8, 8)));
+        assert!(!TMS.is_multi_tile(Size::new(16, 16)));
+        assert!(TMS.is_multi_tile(Size::new(16, 8)));
+        // Le profil accepte les multiples de 8 jusqu'à l'écran.
+        let (_, mode) = find_mode("msx1", "hw-composite").unwrap();
+        for ok in [(8, 8), (16, 16), (24, 8), (64, 16), (256, 192)] {
+            assert!(mode.size_rule.accepts(Size::new(ok.0, ok.1)), "{ok:?}");
+        }
+        for bad in [(12, 16), (16, 20), (264, 16), (16, 200)] {
+            assert!(!mode.size_rule.accepts(Size::new(bad.0, bad.1)), "{bad:?}");
+        }
+    }
+
+    #[test]
+    fn tms_grid_tiles_are_numbered_plane_by_plane_and_empty_tiles_omitted() {
+        // 32×32 : plan 2 devant (tuile (1, 0)), plan 1 derrière (tuiles
+        // (0, 0) et (1, 1)) ; tuile (0, 1) vide, plan 3 vide.
+        let s = tms_grid(
+            Size::new(32, 32),
+            &[2, 1, 3],
+            &[(20, 3, 2), (0, 0, 1), (31, 31, 1)],
+        );
+        assert_eq!(tms_grid_of(&s), vec![(0, 1, 0), (1, 0, 0), (1, 1, 1)]);
+        let (_, mode) = find_mode("msx1", "hw-composite").unwrap();
+        assert_eq!(channels(mode, &s), 3);
+        let rows = channels_per_row(mode, &s);
+        assert_eq!(rows.len(), 32);
+        assert!(rows[..16].iter().all(|&n| n == 2) && rows[16..].iter().all(|&n| n == 1));
+        // Occupation par union des frames : une seconde frame occupe (0, 1).
+        let mut t = s.clone();
+        let mut f1 = Frame::new(Size::new(32, 32), 0).unwrap();
+        f1.pixels.set(Point::new(3, 20), 1);
+        t.animations[0].frames.push(f1);
+        assert_eq!(
+            tms_grid_of(&t),
+            vec![(0, 1, 0), (1, 0, 0), (1, 0, 1), (1, 1, 1)]
+        );
+        // Une image d'une seule tuile garde un sprite par plan, vide ou non.
+        let one = tms_grid(Size::new(16, 16), &[1, 2, 3], &[(0, 0, 1)]);
+        assert_eq!(tms_grid_of(&one), vec![(0, 0, 0), (1, 0, 0), (2, 0, 0)]);
+        assert_eq!(channels(mode, &one), 3);
+    }
+
+    #[test]
+    fn tms_grid_priority_holds_between_tiles_of_different_planes() {
+        // Plan 1 devant : sa tuile (1, 0) a un numéro plus petit que la tuile
+        // (0, 0) du plan 2, et l'image matérielle redonne l'image composée.
+        let s = tms_grid(Size::new(32, 16), &[1, 2], &[(16, 0, 1), (0, 0, 2)]);
+        let g = grid_sprites(TMS, s.layers.as_ref().unwrap(), &s);
+        assert_eq!((g[0].rank, g[0].col), (0, 1));
+        assert_eq!((g[1].rank, g[1].col), (1, 0));
+        let f = &s.animations[0].frames[0];
+        let d = decompose_sprite_frame(TMS, s.layers.as_ref().unwrap(), &s, f);
+        assert!(d.issues.is_empty(), "{:?}", d.issues);
+        assert_eq!(hardware_indices(&d, f, |_| true), f.pixels);
+    }
+
+    #[test]
+    fn tms_grid_four_sprites_per_line_positive_and_negative() {
+        let loc = Location::default();
+        // 64×16 sur un plan : 4 tuiles sur la rangée, dans la limite.
+        let full: Vec<(i32, i32, Px)> = (0..4).map(|c| (16 * c, 5, 1)).collect();
+        let ok = tms_grid(Size::new(64, 16), &[1], &full);
+        let stack = ok.layers.clone().unwrap();
+        assert!(grid_diagnostics(TMS, &stack, &ok, loc).is_empty());
+        let (_, mode) = find_mode("msx1", "hw-composite").unwrap();
+        let mut project = Project::new(
+            "g",
+            "msx1",
+            "hw-composite",
+            default_palette(mode),
+            ok.size,
+            0,
+        )
+        .unwrap();
+        project.sheets[0].sprites[0] = ok.clone();
+        assert!(sprite_diagnostics(mode, &project, SpriteRef::new(0, 0)).is_empty());
+        // Un second plan sur la même rangée : 5 sprites, la tuile du plan 2
+        // (numéro 4, 5ᵉ de la rangée) n'est pas affichée.
+        let mut px = full.clone();
+        px.push((40, 2, 2));
+        let bad = tms_grid(Size::new(64, 16), &[1, 2], &px);
+        let stack = bad.layers.clone().unwrap();
+        let g = grid_sprites(TMS, &stack, &bad);
+        assert_eq!(
+            grid_hidden(TMS, bad.size, &g),
+            vec![(4, GridHidden::Line { position: 4 })]
+        );
+        assert_eq!(grid_row_counts(TMS, bad.size, &g), vec![5]);
+        let sd = grid_diagnostics(TMS, &stack, &bad, loc);
+        assert_eq!(sd.len(), 1);
+        assert_eq!(sd[0].code, "compose.grid-line");
+        assert_eq!(sd[0].severity, Severity::Error);
+        assert_eq!(sd[0].location.region, Some(Rect::new(0, 0, 64, 16)));
+        assert!(sd[0].message.contains("Plan 2 (2, 0)"), "{}", sd[0].message);
+        let f = &bad.animations[0].frames[0];
+        let d = decompose_sprite_frame(TMS, &stack, &bad, f);
+        assert_eq!(d.issues.len(), 1);
+        assert_eq!(d.issues[0].region, Rect::new(32, 0, 16, 16));
+        assert!(matches!(
+            d.issues[0].problem,
+            ComposeProblem::GridLine {
+                rank: 1,
+                col: 2,
+                row: 0,
+                position: 4,
+                per_line: 4,
+                pixels: 1,
+                ..
+            }
+        ));
+        // L'aperçu matériel n'affiche pas la tuile ; la réparation l'efface.
+        let shown = hardware_indices(&d, f, |_| true);
+        assert_eq!(shown.get(Point::new(40, 2)), Some(0));
+        assert_eq!(shown.get(Point::new(32, 5)), Some(1));
+        let fixed = repair_sprite(TMS, &stack, &bad, f).unwrap();
+        assert_eq!(fixed.changed, 1);
+        assert_eq!(fixed.frame.pixels.get(Point::new(40, 2)), Some(0));
+        // Cinq plans sur cinq rangées différentes : chaque rangée a un sprite,
+        // aucune erreur ni avertissement (contrairement à une image 16×16).
+        let five = tms_grid(
+            Size::new(16, 80),
+            &[1, 2, 3, 4, 5],
+            &[(0, 0, 1), (0, 16, 2), (0, 32, 3), (0, 48, 4), (0, 64, 5)],
+        );
+        let stack = five.layers.clone().unwrap();
+        assert!(grid_diagnostics(TMS, &stack, &five, loc).is_empty());
+        assert!(
+            sprite_stack_diagnostics(TMS, &stack, five.size, loc).is_empty(),
+            "plus de compose.tms-per-line en grille"
+        );
+        assert_eq!(
+            stack_diagnostics(TMS, &stack, loc)[0].code,
+            "compose.tms-per-line"
+        );
+        let d = decompose_sprite_frame(TMS, &stack, &five, &five.animations[0].frames[0]);
+        assert!(d.issues.is_empty(), "{:?}", d.issues);
+        // Image d'une seule tuile : la règle par plan d'ADR-056 demeure.
+        let single = tms_grid(Size::new(16, 16), &[1, 2, 3, 4, 5], &[(0, 0, 5)]);
+        let stack = single.layers.clone().unwrap();
+        assert_eq!(
+            sprite_stack_diagnostics(TMS, &stack, single.size, loc)[0].code,
+            "compose.tms-per-line"
+        );
+        let d = decompose_sprite_frame(TMS, &stack, &single, &single.animations[0].frames[0]);
+        assert_eq!(d.issues[0].problem.code(), "compose.tms-line-limit");
+    }
+
+    #[test]
+    fn tms_grid_total_budget_of_32_sprites() {
+        // 64×192 plein sur un plan : 4 tuiles par rangée × 12 rangées = 48
+        // sprites ; les numéros 32 à 47 (rangées 8 à 11) sont en surnombre.
+        let pixels: Vec<(i32, i32, Px)> = (0..12)
+            .flat_map(|r| (0..4).map(move |c| (16 * c, 16 * r, 1)))
+            .collect();
+        let s = tms_grid(Size::new(64, 192), &[1], &pixels);
+        let stack = s.layers.clone().unwrap();
+        let g = grid_sprites(TMS, &stack, &s);
+        assert_eq!(g.len(), 48);
+        let hidden = grid_hidden(TMS, s.size, &g);
+        assert_eq!(hidden.len(), 16);
+        assert!(
+            hidden
+                .iter()
+                .all(|&(n, w)| n >= 32 && w == GridHidden::Budget)
+        );
+        let sd = grid_diagnostics(TMS, &stack, &s, Location::default());
+        assert_eq!(sd.len(), 1);
+        assert_eq!(sd[0].code, "compose.grid-budget");
+        assert!(
+            sd[0].message.contains("48 sprites matériels pour 32"),
+            "{}",
+            sd[0].message
+        );
+        let f = &s.animations[0].frames[0];
+        let d = decompose_sprite_frame(TMS, &stack, &s, f);
+        assert_eq!(d.issues.len(), 16);
+        assert!(
+            d.issues
+                .iter()
+                .all(|i| i.problem.code() == "compose.grid-budget")
+        );
+        assert_eq!(d.issues[0].region, Rect::new(0, 128, 16, 16));
+        // 64×128 : 32 sprites, dans le budget.
+        let s = tms_grid(Size::new(64, 128), &[1], &pixels[..32]);
+        let stack = s.layers.clone().unwrap();
+        assert!(grid_diagnostics(TMS, &stack, &s, Location::default()).is_empty());
+    }
+
+    #[test]
+    fn tms_grid_decompose_gives_one_entry_per_tile_with_offsets() {
+        let (_, mode) = find_mode("msx1", "hw-composite").unwrap();
+        // 32×16 : plan 1 en (0, 0) et (1, 0), plan 2 en (1, 0) seulement.
+        let s = tms_grid(
+            Size::new(32, 16),
+            &[1, 2],
+            &[(1, 0, 1), (17, 15, 1), (16, 0, 2)],
+        );
+        let mut project = Project::new(
+            "g",
+            "msx1",
+            "hw-composite",
+            default_palette(mode),
+            Size::new(32, 16),
+            0,
+        )
+        .unwrap();
+        project.sheets[0].sprites[0] = s.clone();
+        let layers = decompose(
+            mode,
+            &project,
+            &s,
+            &s.animations[0].frames[0],
+            Location::default(),
+        )
+        .unwrap();
+        type Entry = (usize, Point, Option<(u8, u8)>, Size);
+        let summary: Vec<Entry> = layers
+            .iter()
+            .map(|l| (l.rank, l.offset, l.cell, l.frame.size()))
+            .collect();
+        assert_eq!(
+            summary,
+            vec![
+                (0, Point::new(0, 0), Some((0, 0)), Size::new(16, 16)),
+                (0, Point::new(16, 0), Some((1, 0)), Size::new(16, 16)),
+                (1, Point::new(16, 0), Some((1, 0)), Size::new(16, 16)),
+            ]
+        );
+        assert_eq!(layers[0].frame.pixels.get(Point::new(1, 0)), Some(1));
+        assert_eq!(layers[1].frame.pixels.get(Point::new(1, 15)), Some(1));
+        assert_eq!(layers[2].frame.pixels.get(Point::new(0, 0)), Some(1));
+        assert_eq!(layers[0].mode.id, "hw-sprite");
+        // Couleur de chaque tuile : celle de son plan.
+        assert_eq!(layers[0].palette.entries, layers[1].palette.entries);
+        assert_ne!(layers[1].palette.entries, layers[2].palette.entries);
+        // 16×16 : une entrée par plan, à l'origine, comme avant la grille.
+        let one = tms_grid(Size::new(16, 16), &[1, 2], &[(0, 0, 1)]);
+        project.sheets[0].sprites[0] = one.clone();
+        let layers = decompose(
+            mode,
+            &project,
+            &one,
+            &one.animations[0].frames[0],
+            Location::default(),
+        )
+        .unwrap();
+        assert_eq!(layers.len(), 2);
+        assert!(layers.iter().all(|l| l.offset == Point::new(0, 0)));
+    }
+
     fn arb_stack() -> impl Strategy<Value = LayerStack> {
         // Couche multicolore présente ou non, à une position quelconque,
         // 0 à 3 couches haute résolution de rangs distincts.
@@ -5067,6 +5629,38 @@ mod tests {
             let d2 = decompose_frame(TMS, &stack, &fixed);
             prop_assert!(d2.issues.is_empty(), "{:?}", d2.issues);
             prop_assert_eq!(hardware_indices(&d2, &fixed, |_| true), fixed.pixels);
+        }
+
+        /// Même propriété pour une grille × couches du TMS9918A (48×32, 6
+        /// tuiles de 16×16, 1 à 6 plans, tuiles vidées au hasard) : budgets
+        /// par ligne tantôt tenus, tantôt dépassés ; la réparation donne
+        /// toujours une frame valide.
+        #[test]
+        fn tms_grid_hardware_image_equals_valid_composed_image(
+            slots in prop::sample::subsequence((1u8..=8).collect::<Vec<_>>(), 1..=6).prop_shuffle(),
+            seed in prop::collection::vec(0u32..9, 48 * 32),
+            blank in prop::collection::vec(any::<bool>(), 6),
+        ) {
+            let size = Size::new(48, 32);
+            let stack = LayerStack::new(slots.into_iter().map(plan));
+            let pixels = Raster::from_fn(size, |p| {
+                let cell = (p.y / 16 * 3 + p.x / 16) as usize;
+                if blank[cell] { 0 } else { seed[(p.y * 48 + p.x) as usize] }
+            }).unwrap();
+            let mut sprite = Sprite::new("g", size, 0).unwrap();
+            sprite.layers = Some(stack.clone());
+            sprite.animations[0].frames[0] = Frame::from_parts(pixels, None).unwrap();
+            let f = sprite.animations[0].frames[0].clone();
+            let d = decompose_sprite_frame(TMS, &stack, &sprite, &f);
+            if d.issues.is_empty() {
+                prop_assert_eq!(hardware_indices(&d, &f, |_| true), f.pixels.clone());
+            }
+            let fixed = repair_sprite(TMS, &stack, &sprite, &f).map_or(f, |r| r.frame);
+            sprite.animations[0].frames[0] = fixed.clone();
+            let d2 = decompose_sprite_frame(TMS, &stack, &sprite, &fixed);
+            prop_assert!(d2.issues.is_empty(), "{:?}", d2.issues);
+            prop_assert_eq!(hardware_indices(&d2, &fixed, |_| true), fixed.pixels);
+            prop_assert!(grid_diagnostics(TMS, &stack, &sprite, Location::default()).is_empty());
         }
 
         /// Même propriété pour les tuiles du Spectrum Next en 4 bits (32×32,

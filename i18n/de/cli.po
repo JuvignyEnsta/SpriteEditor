@@ -286,3 +286,6 @@ msgstr "Raster aus {cols}×{rows} Kacheln zu {}×{}: {} Hardware-Sprite(s) von {
 
 msgid "sprite n+{i} : couche {} « {label} », tuile ({}, {}) → X + {}, Y + {}"
 msgstr "Sprite n+{i}: Ebene {} „{label}“, Kachel ({}, {}) → X + {}, Y + {}"
+
+msgid "sprites par ligne ({per_line} au plus) : {}"
+msgstr "Sprites je Zeile (höchstens {per_line}): {}"

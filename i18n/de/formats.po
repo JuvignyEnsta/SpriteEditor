@@ -5643,3 +5643,48 @@ msgstr "  mit n = 0: $D01C = %{:08b} (${:02X}); X jedes Sprites = X des Objekts 
 
 msgid "Mode composé : chaque frame donne un bloc de 64 octets par sprite matériel, c'est-à-dire par couche (sprite de 24×21) ou par tuile occupée d'une couche (grille × couches), de la couche de devant (plus petit numéro de sprite, prioritaire sur le VIC-II) à celle de derrière ; chaque bloc est encodé comme un sprite simple (haute résolution ou multicolore)."
 msgstr "Zusammengesetzter Modus: jeder Frame ergibt einen 64-Byte-Block pro Hardware-Sprite, also pro Ebene (Sprite von 24×21) oder pro belegter Kachel einer Ebene (Raster × Ebenen), von der vordersten Ebene (kleinste Sprite-Nummer, mit Vorrang auf dem VIC-II) bis zur hintersten; jeder Block wird wie ein einfaches Sprite kodiert (hochauflösend oder mehrfarbig)."
+
+msgid "grille × couches : sprites du mode 1 (MSX1) seulement"
+msgstr "Raster × Ebenen: nur Sprites des Modus 1 (MSX1)"
+
+msgid "sprite « {} » : {} décalage(s) pour {} sprite(s) matériel(s)"
+msgstr "Sprite „{}“: {} Versatz/Versätze für {} Hardware-Sprite(s)"
+
+msgid "' Composer : H=premier sprite, S=sprite, F=frame, X, Y : GOSUB {} (sprites H a H+N(S)-1 en X+DX, Y+DY ; Y=208 devient 209)"
+msgstr "' Kombinieren: H=erstes Sprite, S=Sprite, F=Frame, X, Y: GOSUB {} (Sprites H bis H+N(S)-1 bei X+DX, Y+DY; Y=208 wird 209)"
+
+msgid "'   tuiles {} (colonne.ligne, {}x{})"
+msgstr "'   Kacheln {} (Spalte.Reihe, {}x{})"
+
+msgid "Mode composé : chaque frame donne un motif par sprite matériel, c'est-à-dire par plan (sprite de 8×8 ou 16×16) ou par tuile occupée d'un plan (grille × couches), du plan de devant (plus petit numéro de sprite, prioritaire sur le TMS9918A) à celui de derrière ; chaque motif est encodé comme un sprite simple (bit 1 = couleur du plan)."
+msgstr "Zusammengesetzter Modus: jedes Frame ergibt ein Muster je Hardware-Sprite, also je Ebene (Sprite zu 8×8 oder 16×16) oder je belegter Kachel einer Ebene (Raster × Ebenen), von der vordersten Ebene (kleinste Sprite-Nummer, auf dem TMS9918A vorrangig) bis zur hintersten; jedes Muster ist wie ein einfaches Sprite kodiert (Bit 1 = Farbe der Ebene)."
+
+msgid "  frame #{i:<3} {:<32} décalage {offset:>6} (0x{offset:04X}), {n} octets ; numéros de motif des sprites matériels (dans l'ordre des numéros) : {list}"
+msgstr "  Frame #{i:<3} {:<32} Versatz {offset:>6} (0x{offset:04X}), {n} Bytes; Musternummern der Hardware-Sprites (in Nummernreihenfolge): {list}"
+
+msgid "sprite « {} » : grille × couches de {cols}×{rows} tuiles de {}×{} ({}×{} pixels), {k} tuile(s) occupée(s) = sprites matériels n à n+{} (n = premier plan utilisé, 0 à {}) ; chaque frame = {k} motif(s) consécutif(s), dans l'ordre des numéros : plan de devant d'abord, puis ses tuiles ligne par ligne."
+msgstr "Sprite „{}“: Raster × Ebenen aus {cols}×{rows} Kacheln zu {}×{} ({}×{} Pixel), {k} belegte Kachel(n) = Hardware-Sprites n bis n+{} (n = erste benutzte Sprite-Ebene, 0 bis {}); jedes Frame = {k} aufeinanderfolgende(s) Muster in Nummernreihenfolge: vorderste Ebene zuerst, dann ihre Kacheln Reihe für Reihe."
+
+msgid "  sprite n+{i} : couche {} « {} », tuile ({}, {}) → X + {}, Y + {} (doublés avec l'agrandissement) ; couleur (octet 3, bits 3–0) = {}"
+msgstr "  Sprite n+{i}: Ebene {} „{}“, Kachel ({}, {}) → X + {}, Y + {} (mit Vergrößerung verdoppelt); Farbe (Byte 3, Bits 3–0) = {}"
+
+msgid "rangée {r} : {n}"
+msgstr "Reihe {r}: {n}"
+
+msgid "  sprites matériels par rangée de tuiles ({} au plus sur une ligne, sprites des autres objets compris) : {}"
+msgstr "  Hardware-Sprites je Kachelreihe (höchstens {} auf einer Zeile, Sprites anderer Objekte eingeschlossen): {}"
+
+msgid "  table d'attributs (4 octets par sprite, en &1B00 sur MSX1), pour le sprite n+i : octet 0 = (Y + décalage Y − 1) modulo 256, jamais 208 (&D0, qui arrête la lecture de la table : écrire 209, sprite caché, pour une tuile qui y tomberait) ; octet 1 = X + décalage X sur 8 bits (une tuile au-delà de 255 est à cacher par Y = 209 ; de −32 à −1 : écrire la valeur + 32 et mettre le bit EC, bit 7 de l'octet 3) ; octet 2 = numéro de motif du sprite dans la frame ; octet 3 = couleur ; taille ({}×{}) et agrandissement globaux (registre 1)."
+msgstr "  Attributtabelle (4 Bytes je Sprite, bei &1B00 auf dem MSX1), für Sprite n+i: Byte 0 = (Y + Y-Versatz − 1) modulo 256, nie 208 (&D0, beendet das Lesen der Tabelle: für eine Kachel, die darauf fiele, 209 schreiben, verborgenes Sprite); Byte 1 = X + X-Versatz auf 8 Bit (eine Kachel jenseits von 255 ist mit Y = 209 zu verbergen; von −32 bis −1: den Wert + 32 schreiben und das EC-Bit setzen, Bit 7 von Byte 3); Byte 2 = Musternummer des Sprites im Frame; Byte 3 = Farbe; Größe ({}×{}) und Vergrößerung global (Register 1)."
+
+msgid "exemple.asm : {shown} objet(s) composé(s) affiché(s) en grille × couches, {} sprite(s) matériel(s) (tuiles de {}×{}) ; chaque tuile à la position de l'objet + son décalage, au plus 4 sprites par ligne et 32 en tout."
+msgstr "exemple.asm: {shown} zusammengesetzte(s) Objekt(e) als Raster × Ebenen angezeigt, {} Hardware-Sprite(s) (Kacheln zu {}×{}); jede Kachel an der Objektposition + ihrem Versatz, höchstens 4 Sprites je Zeile und 32 insgesamt."
+
+msgid "(+{dx}, +{dy}) couleur {c}"
+msgstr "(+{dx}, +{dy}) Farbe {c}"
+
+msgid "sprite {n} : « {} », grille × couches, {} sprite(s) matériel(s), motifs {} à {} : sprite r de la frame f = {} + {}·f + r ; décalages et couleurs : {}"
+msgstr "Sprite {n}: „{}“, Raster × Ebenen, {} Hardware-Sprite(s), Muster {} bis {}: Sprite r des Frames f = {} + {}·f + r; Versätze und Farben: {}"
+
+msgid "sprites composés en grille × couches : H=premier sprite, S=sprite, F=frame, X, Y puis GOSUB {l} ; le sprite H+r est placé en X + DX, (Y + DY) AND 255 (décalages doublés par l'option agrandi) ; un octet Y de 208 (&D0), qui arrêterait la table d'attributs, devient 209 (sprite caché, sous l'écran) ; un X au-delà de 255 cache le sprite ; 4 sprites par ligne au plus, sprites des autres objets compris."
+msgstr "als Raster × Ebenen zusammengesetzte Sprites: H=erstes Sprite, S=Sprite, F=Frame, X, Y, dann GOSUB {l}; Sprite H+r wird bei X + DX, (Y + DY) AND 255 platziert (Versätze durch die Option agrandi verdoppelt); ein Y-Byte von 208 (&D0), das die Attributtabelle beenden würde, wird 209 (verborgenes Sprite, unterhalb des Bildschirms); ein X jenseits von 255 verbirgt das Sprite; höchstens 4 Sprites je Zeile, Sprites anderer Objekte eingeschlossen."

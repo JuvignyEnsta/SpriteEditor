@@ -561,6 +561,89 @@ communes : la scène signale \enquote{6 sprites sur les lignes \ldots{}
 lui, affiche tous les sprites : c'est le diagnostic qui signale les lignes
 où le VDP en omettra (ceux de plus grand numéro).
 
+\subsection{Plus grand qu'un sprite : grille × couches}
+\label{sec:tms-grille}
+
+Comme sur le C64 (section~\ref{sec:c64-grille}), un sprite composé du
+TMS9918A peut être plus grand qu'un sprite matériel : sa taille est alors
+un \textbf{multiple de 8×8} (24×16, 32×32, 64×16\ldots, jusqu'à l'écran,
+256×192). L'image est découpée en \textbf{tuiles} de la taille des sprites
+du VDP : \textbf{16×16} si ses deux dimensions sont multiples de 16,
+\textbf{8×8} sinon. Chaque plan couvre toute l'image
+(figure~\ref{fig:tms-grille}) :
+\begin{itemize}
+  \item chaque tuile \textbf{occupée} d'un plan (au moins un pixel du plan,
+    dans au moins une frame) est un sprite matériel de la couleur du plan,
+    placé en $(X + T \times \text{colonne},\ Y + T \times \text{ligne})$,
+    $T$ étant le côté de la tuile ; les tuiles vides ne coûtent rien ;
+  \item les numéros sont donnés plan par plan (plan du haut de la liste
+    d'abord), puis tuile par tuile, ligne par ligne : un plan placé devant
+    reste devant sur toute l'image ;
+  \item \textbf{32 sprites en tout} : au-delà, l'erreur
+    \id{compose.grid-budget} est signalée sur le sprite et sur chaque
+    tuile en trop ;
+  \item \textbf{4 sprites par ligne} : les tuiles d'une même rangée
+    couvrent les mêmes lignes ; une rangée ne peut donc avoir que 4 tuiles
+    occupées, \textbf{tous plans confondus}. La 5\textsuperscript{e} (dans
+    l'ordre des numéros) et les suivantes ne seraient pas affichées :
+    erreur \id{compose.grid-line} sur la rangée (\enquote{rangée de tuiles
+    1 (lignes 16 à 31 de l'image) : 5 sprites matériels sur chacune de ses
+    lignes\ldots}) et sur chaque tuile cachée. L'aperçu matériel montre ce
+    que le VDP afficherait (tuiles cachées surlignées) ; \ui{Réparer la
+    frame…} efface leurs pixels (une étape annulable) ; les exports
+    refusent le sprite tant que l'erreur demeure. Contrairement à une image
+    de 8×8 ou 16×16, une pile de plus de 4 plans n'est pas en soi un
+    problème si les plans occupent des rangées différentes ;
+  \item taille des sprites (8×8 ou 16×16) et agrandissement restent
+    \textbf{globaux} (registre~1) : tous les sprites d'un projet doivent
+    avoir la même taille de tuile (\id{project.uniform-size} compare les
+    tuiles : une image de 32×32 et une de 16×16 vont ensemble, une de 24×16,
+    découpée en 8×8, non) ; l'agrandissement double les décalages.
+\end{itemize}
+
+\begin{figure}[htbp]
+  \centering
+  \input{figures/tms-grille}
+  \caption[Grille × couches du TMS9918A : 4 sprites par ligne]{Un sprite
+    composé de 64×32 pixels (4×2 tuiles de 16×16) et de deux plans. Les
+    tuiles occupées du plan~1 reçoivent les numéros $n+0$ à $n+6$, celles
+    du plan~2 $n+7$ et $n+8$. La rangée~0 a 4 sprites sur chacune de ses
+    lignes : tous sont affichés ; la rangée~1 en a 5 : la tuile $n+8$, la
+    5\textsuperscript{e} dans l'ordre des numéros, ne serait pas affichée
+    (erreur \id{compose.grid-line}).}
+  \label{fig:tms-grille}
+\end{figure}
+
+Le panneau \ui{Couches} et la fenêtre \ui{Couches…} indiquent, pour chaque
+plan, ses sprites matériels (\enquote{Plan 1 — sprites n+0 à n+6 : tuiles
+(0, 0), (1, 0), \ldots}) et le coût (\enquote{grille de 4×2 tuiles de
+16×16 : 9 tuile(s) occupée(s) = 9 sprite(s) matériel(s) sur 32 \ldots{} ;
+sprites par rangée de tuiles (le VDP en affiche 4 par ligne) : 4, 5 ;
+rangée(s) 1 au-delà\ldots}), en rouge dès qu'un budget est dépassé. Dans
+une scène, chaque tuile occupée compte pour un sprite, sur les lignes de sa
+rangée seulement (\id{scene.per-line}, \id{scene.too-many-sprites}).
+
+\paragraph{Pièges de coordonnées.} Le VDP place un sprite une ligne sous
+son octet Y (l'octet vaut la ligne du haut moins un) et un octet Y de
+\textbf{208} (\texttt{\&D0}) \textbf{arrête} la lecture de la table
+d'attributs : ce sprite et tous les suivants disparaissent
+\cite{msx-redbook,msx2-handbook}. Avec une grille, chaque tuile a son
+propre Y : une tuile dont la ligne du haut tombe sur 209 (ou $-47$) ferait
+disparaître tout le reste. Dans une scène, l'éditeur le signale (erreur
+\id{scene.tms-y208}, sur la tuile) ; le programme BASIC exporté remplace
+de lui-même 208 par 209 (sprite caché, sous l'écran). X tient sur 8~bits :
+une tuile au-delà de 255 n'est pas affichable (le BASIC la cache) ; à
+gauche de l'écran, de $-32$ à $-1$, il faut le bit EC du sprite (non géré
+par l'éditeur).
+
+Conversions : une image d'une autre machine convertie vers ce mode prend
+la plus grande grille de 4 tuiles par rangée et de 32 tuiles au plus qui
+garde le plus de pixels (40×40 donne 48×48) ; un sprite en grille converti
+vers \ui{Sprite matériel monochrome} (8×8 ou 16×16) est \textbf{rogné} à
+sa tuile du coin haut gauche, ce que la liste des pertes signale
+(\enquote{taille 32×32 → 16×16 (rognage)}). Entre le MSX1 et le
+TI-99/4A, la grille est copiée telle quelle.
+
 \subsection{Exporter}
 
 L'export \ui{TMS9918 (MSX1, TI-99/4A) : motifs de sprites (table des
@@ -587,12 +670,39 @@ l'export avec le premier diagnostic. L'export \id{msx1-rom} (MSX1) produit
 une cartouche d'exemple qui affiche chaque objet, ses plans superposés,
 sur des rangées de 4 plans au plus.
 
+Pour un sprite en grille, il y a \textbf{un motif par tuile occupée}, dans
+l'ordre des numéros, et le manifeste donne la tuile, le décalage et la
+couleur de chaque sprite matériel, les sprites par rangée et la façon
+d'écrire la table d'attributs. Sortie réelle pour un sprite de 32×16 (plan~1
+sur les deux tuiles, plan~2 sur celle de droite) :
+\begin{lstlisting}
+sprite « vaisseau » : grille × couches de 2×1 tuiles de 16×16 (32×16 pixels), 3 tuile(s)
+  occupée(s) = sprites matériels n à n+2 (n = premier plan utilisé, 0 à 29) ; [...]
+  sprite n+0 : couche 0 « Plan 1 », tuile (0, 0) → X + 0, Y + 0 (doublés avec
+    l'agrandissement) ; couleur (octet 3, bits 3–0) = n° 15 blanc
+  sprite n+1 : couche 0 « Plan 1 », tuile (1, 0) → X + 16, Y + 0 [...] = n° 15 blanc
+  sprite n+2 : couche 1 « Plan 2 », tuile (1, 0) → X + 16, Y + 0 [...] = n° 8 rouge moyen
+  sprites matériels par rangée de tuiles (4 au plus sur une ligne, sprites des autres
+    objets compris) : rangée 0 : 3
+  table d'attributs [...] : octet 0 = (Y + décalage Y − 1) modulo 256, jamais 208 (&D0,
+  qui arrête la lecture de la table : écrire 209, sprite caché, pour une tuile qui y
+  tomberait) ; octet 1 = X + décalage X sur 8 bits [...]
+\end{lstlisting}
+La cartouche \id{msx1-rom} place chaque tuile à la position de l'objet plus
+son décalage, en disposant les objets pour ne jamais dépasser 4 sprites
+par ligne ni 32 en tout.
+
 L'export \id{msx-basic-sprites} (section~\ref{sec:basic-msx-compose})
 place chaque plan sur un plan du VDP par un sous-programme
 \enquote{composer} : \texttt{PUT SPRITE H+R,(X,Y),K(O(S)+R),Q(S)+F*N(S)+R}
 pour chaque plan \texttt{R}, avec la couleur du plan (statut
 \enquote{validé par émulateur}, \lstinline{sprite-verify msx-basic-composite}, MSX1 dans msxec et sur le turbo~R d'openMSX). Le
-TI-99/4A n'a pas d'export BASIC (aucun exporteur TI Extended BASIC). En ligne de commande,
+TI-99/4A n'a pas d'export BASIC (aucun exporteur TI Extended BASIC). Pour
+un sprite en grille, le programme prend la forme \enquote{grille} : des
+tableaux \texttt{DX()} et \texttt{DY()} donnent le décalage de chaque
+sprite matériel (doublé avec l'option \texttt{agrandi}), et
+\enquote{composer} écrit 209 à la place d'un octet Y de 208 et cache une
+tuile au-delà de X = 255 (section~\ref{sec:basic-msx-compose}). En ligne de commande,
 \lstinline{sprite-cli layers} affiche ou modifie les plans
 (\lstinline{--set plan1,plan2,plan3}, chapitre~\ref{chap:cli}) et affiche
 l'avertissement au-delà de 4 plans :
@@ -611,14 +721,25 @@ et compare la capture pixel par pixel aux images composées : 0 écart. Un
 second cas place les deux objets sur des lignes communes (5 plans) : le
 5\textsuperscript{e} plan disparaît exactement sur les lignes de la
 hauteur du sprite, même là où son motif est vide, et ces lignes sont
-celles que signale \id{scene.per-line}. Le TI-99/4A utilise les mêmes
+celles que signale \id{scene.per-line}. Pour la grille × couches, deux cas
+de plus affichent la cartouche \id{msx1-rom} d'un carré de 32×32, d'une
+bande de 64×16 (4 sprites sur chacune de ses lignes) et d'un objet de
+32×16 dont les trois plans occupent des zones différentes (0 écart), et
+vérifient le piège de l'octet Y : un sprite d'octet Y 208 placé avant
+quatre sprites visibles les fait tous disparaître, l'octet 209 non. Le
+programme BASIC en grille (\lstinline{sprite-verify msx-basic-composite},
+dont un objet sur l'octet Y 208 et une tuile au-delà de X = 255) donne
+aussi 0 écart. Le TI-99/4A utilise les mêmes
 exports et le même processeur vidéo, mais n'a pas été émulé : statut
 \enquote{validé par tests (vecteurs)}.
 \end{verif}
 
 \begin{attention}[Limites]
 Pas de multiplexage (alternance de plans d'une image à l'autre pour
-dépasser 4 sprites par ligne) ; pas de décalage entre plans ; l'agrandissement n'est pas modélisé
+dépasser 4 sprites par ligne) ; pas de décalage entre plans autre que
+celui des tuiles ; une seule taille de tuile par projet (une image de 8×8
+et une grille de 32×32, découpée en 16×16, ne vont pas ensemble) ; bit EC
+(X négatif) non géré ; l'agrandissement n'est pas modélisé
 dans les scènes. Le comptage d'un sprite sur toute sa hauteur est vérifié
 dans des émulateurs, pas sur une machine réelle.
 \end{attention}

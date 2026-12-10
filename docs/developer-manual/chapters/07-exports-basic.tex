@@ -5634,6 +5634,44 @@ table des couleurs du plan, bit~6 (CC) compris : c'est ce que la
 vérification en émulateur a établi sur les ROM MSX2 et MSX2+ de Microsoft et
 sur le turbo~R (\emph{MSX2 Technical Handbook}, chap.~2, tableau~2.11).
 
+\paragraph{MSX1, grille × couches (ADR-074).}
+\label{sec:export-tms-grille}
+\code{msx1\_composite\_patterns} : pour un sprite plus grand qu'un sprite
+matériel, un motif par \textbf{tuile occupée} (\code{LayerFrame} de
+\code{compose::decompose}, dans l'ordre des numéros ; 8 ou 32~octets selon
+la tuile) et un manifeste « grille » (\code{tms\_grid\_manifest} : une
+ligne par sprite matériel avec couche, tuile, décalage et couleur, les
+sprites de chaque rangée, puis l'écriture de la table d'attributs :
+$(Y + d_y - 1) \bmod 256$, jamais 208 — écrire 209 —, X sur 8~bits, bit EC
+de $-32$ à $-1$). Les textes d'avant la grille (en-tête, lignes de frame)
+ne changent que si un sprite est en grille : les manifestes des projets de
+8×8 et 16×16 restent identiques. Vecteur
+\code{export::tests::msx1\_grid\_patterns\_reference\_vector} (16×8 en
+tuiles de 8×8 : \hex{80} au motif~0, \hex{40} au motif~1, \hex{01} au
+dernier octet du motif~2, MSX1 et TI-99/4A identiques ; 32×32 en tuiles de
+16×16 : blocs HG, BG, HD, BD de chaque tuile, tuile vide omise).
+\code{msx1-rom} : \code{msx1\_grid\_rom} place chaque \code{LayerFrame} à
+la position de l'objet plus son décalage, les objets étant rangés par
+\code{grid\_rom\_layout} (étagères, 4~sprites par ligne, 32 en tout) ;
+taille des sprites = tuile.
+
+BASIC : \code{SpriteData::offsets} (décalage de chaque sprite matériel en
+pixels de l'image, vide hors grille) ; la forme \enquote{grille} est
+choisie dès qu'un décalage est non nul (mode~1 seulement, sinon
+\code{FormatError::Unsupported}) ; elle ajoute \code{DX()} et \code{DY()}
+(doublés avec \code{agrandi}) et le sous-programme
+\begin{lstlisting}
+180 FOR R=0 TO N(S)-1:I=O(S)+R:U=X+DX(I):V=(Y+DY(I)) AND 255:IF U>255 THEN U=0:V=209
+190 IF V=208 THEN V=209
+200 PUT SPRITE H+R,(U,V),K(I),Q(S)+F*N(S)+R:NEXT R:RETURN
+\end{lstlisting}
+\code{msx\_needs\_composite\_program} retient la forme composée dès qu'un
+sprite a plusieurs tuiles ou une tuile décalée ; la taille commune et le
+paramètre \code{SCREEN m,taille} viennent de
+\code{validate::hardware\_sprite\_size}. L'exemple centre toute la grille
+du premier sprite. Sans grille, le texte et les octets d'avant sont
+produits à l'identique (vérifié par la non-régression ci-dessous).
+
 \paragraph{Traductions et déterminisme.} Les REM passent par \code{tr!} ;
 les données, les numéros de ligne et la ligne du sous-programme sont
 identiques dans les quatre langues. \fichier{tests/i18n\_exports.rs}
@@ -5663,6 +5701,8 @@ Next n'a pas d'exporteur BASIC : rien n'est ajouté (limite).
     \code{basic::msx::tests::composite\_programs} (\fichier{basic/msx.rs}) & mode~1 : motifs 0 et~4, \code{DIM Q(1),N(1),O(1),K(2)}, tableaux, exemple, sous-programme, \code{END} avant lui ; mode~2 : \code{DIM C\$(4)}, \code{COLOR SPRITE\$(H+R)=C\$(M)}, REM du bit CC ; refus d'un sprite sans plans \\
     \code{export::tests::c64\_basic\_composite\_programs} (\fichier{export.rs}) & blocs relus dans les \code{DATA} = blocs de \code{c64-raw} ; tableaux et registres ; famille~A : \code{C64C\_CODE}, table et blocs ; statuts ; couche unique = programme (\fichier{.bas} et \fichier{.prg}) du sprite simple équivalent, octet pour octet ; couches uniques mélangées : forme composée ; refus de couleurs partagées différentes \\
     \code{export::tests::msx\_basic\_composite\_programs} (\fichier{export.rs}) & motifs relus dans les \code{DATA} = ceux de \code{msx1-patterns}, couleurs des plans dans l'ordre de la pile, sous-programme, statut ; plan unique = programme du sprite simple équivalent, octet pour octet \\
+    \code{export::tests::msx\_basic\_grid\_programs} (\fichier{export.rs}) & forme grille : motifs relus = ceux de \code{msx1-patterns} ; \code{DIM \ldots DX(2),DY(2)}, décalages, garde 208 → 209 et X > 255, exemple centré ; \code{agrandi} double décalages et étendue ; grille d'un plan : forme grille ; tailles de tuile différentes : refus \\
+    \code{export::tests::msx1\_grid\_exports\_refuse\_a\_fifth\_tile\_on\_a\_row} (\fichier{export.rs}) & 5\textsuperscript{e} tuile sur une rangée : \code{msx1-patterns}, \code{msx1-rom} et \code{msx-basic-sprites} refusent (\code{NotCompliant}) ; 4 tuiles acceptées \\
     \code{export::tests::msx\_basic\_v9938\_composite\_programs} (\fichier{export.rs}) & OU de deux plans : motifs et octets de couleur relus dans les \code{DATA} = ceux de \code{msx2-sprites} (\hex{42} : code~2 avec CC) ; sous-programme ; statut \code{EmulatorVerified} sur MSX2, MSX2+ et turbo~R ; sprite d'un plan = programme du mode \code{hw-sprite-m2}, octet pour octet \\
     \code{tests/i18n\_exports.rs} & projets à couches dans les quatre langues (voir ci-dessus) \\
     \bottomrule
@@ -5684,7 +5724,12 @@ au-delà de X~=~255) ; 0~pixel différent dans les six cas. \code{sprite-verify 
 d'openMSX~19.1 (variable \code{OPENMSX\_SYSTEMROMS} pour les ROM système),
 MSX2 (OU à 4 et 3~plans, superposition, frame~1) dans msxec \code{-m1},
 \code{-m2} et sur le turbo~R, sprites d'un plan (forme simple) dans msxec ;
-0~pixel différent dans les sept cas. Non-régression : \code{cmp.py}
+0~pixel différent dans les sept cas. Grille × couches (10~décembre 2026) :
+projet \code{msx1\_composite::grid\_project} (carré 32×32, bande 64×16,
+objet 32×16 de trois plans), cinq placements dont un sur l'octet Y 208
+(sprites 0--3, hors écran : sans la garde, tous les sprites suivants
+disparaîtraient) et une bande coupée à X = 255 ; msxec \code{-m0} :
+0~pixel différent ; openMSX, turbo~R FS-A1GT : 0~pixel différent. Non-régression : \code{cmp.py}
 (exports de tous les modes par la CLI de ef8ed09 et par la nouvelle) : 791
 exports des 120 modes identiques ; dans les modes composés, pour des couches
 uniques, \fichier{.bas}, \fichier{.prg} et \fichier{.dsk} identiques, seule la

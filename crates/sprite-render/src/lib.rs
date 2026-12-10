@@ -986,6 +986,44 @@ mod tests {
         assert_eq!(p, before);
     }
 
+    /// Grille × couches du TMS9918A (ADR-074) : l'aperçu matériel n'affiche
+    /// pas la 5ᵉ tuile occupée d'une rangée (4 sprites par ligne) et la
+    /// surligne ; les autres rangées restent intactes.
+    #[test]
+    fn tms_grid_hardware_preview_drops_the_fifth_tile_of_a_row() {
+        use sprite_core::{Frame, LayerKind, LayerStack};
+        let (_, mode) = find_mode("ti99", "hw-composite").unwrap();
+        let size = Size::new(64, 32);
+        let mut p =
+            Project::new("t", "ti99", "hw-composite", default_palette(mode), size, 0).unwrap();
+        let s = &mut p.sheets[0].sprites[0];
+        s.layers = Some(LayerStack::new([
+            LayerKind::TmsPlane { slot: 1 },
+            LayerKind::TmsPlane { slot: 2 },
+        ]));
+        let mut f = Frame::new(size, 0).unwrap();
+        // Rangée 0 : 4 tuiles du plan 1 et une du plan 2 (5ᵉ, cachée).
+        for c in 0..4 {
+            f.pixels.set(Point::new(16 * c, 0), 1);
+        }
+        f.pixels.set(Point::new(17, 1), 2);
+        // Rangée 1 : une tuile du plan 2, affichée.
+        f.pixels.set(Point::new(40, 20), 2);
+        s.animations[0].frames[0] = f;
+        let ctx = ColorContext::for_sprite(mode, &p, &p.sheets[0].sprites[0]);
+        let hw = view(
+            &p,
+            mode,
+            LayerView {
+                hidden: 0,
+                hardware: true,
+            },
+        );
+        assert_eq!(hw.get(48, 0), Some(ctx.rgba(1)));
+        assert_eq!(hw.get(17, 1), Some(Rgba8::BLACK.blend(MISMATCH_COLOR, 0.6)));
+        assert_eq!(hw.get(40, 20), Some(ctx.rgba(2)));
+    }
+
     /// V9938 : l'image composée est en codes ; masquer un plan affiche ce que
     /// le VDP montrerait sans lui (le OU perd son bit), sans toucher aux
     /// données.

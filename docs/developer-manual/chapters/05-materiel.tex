@@ -434,7 +434,7 @@ par le validateur avec \code{project.unknown-mode} (test
     \code{cpc/sw-mode1} & 4 \code{Free} / 27 & \code{Mask} & \code{Aligned} 4, 320×200 & --- \\
     \code{cpc/sw-mode2} & 2 \code{Free} / 27 & \code{Mask} & \code{Aligned} 8, 640×200 & pixel 1:2 \\
     \code{msx1/hw-sprite} & 2 \code{Roles} / 16 & \code{Index(0)} & \code{OneOf} 8×8, 16×16 & 32 sprites, 4 par ligne, taille commune \\
-    \code{msx1/hw-composite} & 33 \code{Roles} / 16 & \code{Index(0)} & \code{OneOf} 8×8, 16×16 & plans superposés (\code{PriorityOverlay}, section~\ref{sec:compose-tms}) ; grille 8×8 \\
+    \code{msx1/hw-composite} & 33 \code{Roles} / 16 & \code{Index(0)} & \code{TileMultiple} 8×8 (16×16) à 256×192 & plans superposés (\code{PriorityOverlay}, section~\ref{sec:compose-tms}), grille × couches (section~\ref{sec:compose-tms-grille}) ; grille 8×8 \\
     \midrule
     \multicolumn{5}{@{}l}{\emph{Jalon 2} (\code{cpc-plus/…-x$n$} = \code{cpc-plus/hw-sprite-x$n$})} \\
     \code{ti99/hw-sprite}, \code{hw-composite} & \multicolumn{4}{l}{\code{ti99::MODES = msx1::MODES} (même VDP TMS9918A, mêmes règles)} \\
@@ -5292,12 +5292,14 @@ composée, section~\ref{sec:basic-compose}, ADR-059).
 Depuis le 10~décembre 2026 (décision~8 de la proposition, exigence F57), un
 sprite de \code{c64/hw-composite} peut être plus grand qu'un sprite
 matériel. La règle de taille est \code{SizeRule::TileMultiple \{ tile:
-GRID\_TILE, max: 192×168, max\_tiles: 8 \}} (multiple de 24×21 ;
-\code{max\_tiles} est informatif, le budget est vérifié par la
-composition) ; la pile ne change pas, donc le format de projet non plus.
-\code{CompositionRule::grid\_tile} renvoie la tuile (24×21 au C64,
-\code{None} ailleurs) : c'est le point d'entrée que reprendront
-\code{PriorityOverlay} et \code{V9938Planes}.
+GRID\_TILE, large\_tile: None, max: 192×168, max\_tiles: 8, max\_per\_row: 8
+\}} (multiple de 24×21 ; \code{max\_tiles} et \code{max\_per\_row} servent
+à \code{fit\_size}, le budget est vérifié par la composition) ; la pile ne
+change pas, donc le format de projet non plus.
+\code{CompositionRule::grid\_tile(size)} renvoie la tuile d'une image de
+taille \code{size} (24×21 au C64 ; 16×16 ou 8×8 au TMS9918A,
+section~\ref{sec:compose-tms-grille} ; \code{None} ailleurs) et
+\code{is\_multi\_tile(size)} dit si l'image a plus d'une tuile.
 
 \begin{itemize}
   \item \code{grid\_sprites(rule, stack, sprite) -> Vec<GridSprite>} :
@@ -5457,6 +5459,84 @@ captures msxec \code{-m0} et openMSX~19.1 (C-BIOS MSX1) comparées au
 modèle : 0 écart, et la zone \code{scene.per-line} coïncide avec les lignes
 où le 5\textsuperscript{e} plan disparaît. Pas de cible TI-99/4A : aucune
 ROM ni infrastructure d'émulation TI dans \code{sprite-verify}.
+
+\subsection{Grille × couches du TMS9918A (ADR-074)}
+\label{sec:compose-tms-grille}
+
+Deuxième tranche de la grille × couches (10~décembre 2026, exigence F58) :
+\code{msx1/hw-composite} (et donc \code{ti99/hw-composite}) accepte une
+image multiple de 8×8 jusqu'à 256×192 : \code{SizeRule::TileMultiple \{
+tile: 8×8, large\_tile: Some(GRID\_TILE\_LARGE), max: 256×192, max\_tiles:
+32, max\_per\_row: 4 \}}. Pas de nouveau mode : la pile de plans ne change
+pas, seule la taille grandit ; taille par défaut 16×16.
+
+\paragraph{Tuile.} \code{grid\_tile(size)} vaut 16×16 si les deux
+dimensions sont multiples de 16, 8×8 sinon : la tuile est la taille des
+sprites du VDP (bit SI du registre~1, globale), l'agrandissement (bit MAG)
+restant distinct. \code{validate::hardware\_sprite\_size(mode, size)}
+donne cette taille ; \code{project.uniform-size} et
+\code{scene.uniform-size} la comparent (et non la taille des images) dès
+qu'un sprite est en grille, l'export BASIC aussi. Une image de 8×8 ou
+16×16 garde exactement le comportement d'ADR-056 (\code{cell} = (0, 0),
+avertissement \code{compose.tms-per-line}, \code{compose.tms-line-limit}).
+
+\paragraph{Limite par ligne.} Les tuiles d'une même rangée couvrent les
+mêmes lignes : sur une rangée, seuls les 4 premiers sprites dans l'ordre
+des numéros (parmi les 32 premiers) sont affichés.
+\code{compose::grid\_hidden(rule, size, sprites)} rend, pour chaque
+sprite non affiché, \code{GridHidden::Budget} (numéro $\geq 32$) ou
+\code{GridHidden::Line \{ position \}} ; \code{grid\_row\_counts} les
+sprites de chaque rangée. \code{decompose\_frame} est appelée sans limite
+par plan pour une grille, puis \code{decompose\_sprite\_frame} efface les
+tuiles cachées et produit \code{ComposeProblem::GridLine \{ rank, kind,
+col, row, position, per\_line, pixels \}} (\code{compose.grid-line},
+localisé sur la tuile) ; \code{grid\_diagnostics} ajoute une erreur
+\code{compose.grid-line} par rangée trop pleine (zone = la rangée) ;
+\code{sprite\_stack\_diagnostics(rule, stack, size, loc)} retire
+\code{compose.tms-per-line} d'une grille (cinq plans sur cinq rangées
+différentes sont valides). La réparation efface les pixels des tuiles
+cachées ; la propriété « sans problème, image matérielle = image éditée »
+est vérifiée sur des grilles 48×32 (proptest
+\code{tms\_grid\_hardware\_image\_equals\_valid\_composed\_image}).
+
+\paragraph{Coordonnées.} \code{msx1::attribute\_y(top)} donne l'octet Y
+($\mathit{top} - 1$ modulo 256 ; MSX Red Book, ch.~2 : « a sprite will
+always be one pixel lower on the screen than the equivalent graphic point »)
+et \code{msx1::Y\_TERMINATOR} = 208 (« Setting this value in 208 (D0H)
+causes sprites after this plane not to be displayed », MSX2 Technical
+Handbook, ch.~4 §~5.2.2). \code{scene::tms\_y\_terminator} signale
+\code{scene.tms-y208} pour chaque placement valide et chaque sprite
+matériel (tuile comprise) dont l'octet Y vaudrait 208 ; le BASIC remplace
+208 par 209 (section~\ref{sec:basic-compose}) ; \code{grid\_rom\_layout}
+ne place jamais une tuile au-delà de la ligne 191. X sur 8~bits : une tuile
+au-delà de 255 n'est pas signalée dans les scènes (le rendu la coupe, comme
+le VDP) ; le bit EC n'est pas géré.
+
+\begin{lstlisting}[language=Rust,caption={[Octet Y d'un sprite du TMS9918A]Doctest
+  de \code{attribute\_y} (\fichier{crates/sprite-hardware/src/profiles/msx1.rs}).},label={lst:tms-attribute-y}]
+use sprite_hardware::profiles::msx1::{attribute_y, Y_TERMINATOR};
+assert_eq!(attribute_y(0), 255);
+assert_eq!(attribute_y(100), 99);
+assert_eq!(attribute_y(209), Y_TERMINATOR);
+assert_eq!(attribute_y(-47), Y_TERMINATOR);
+\end{lstlisting}
+
+\paragraph{Conversion.} \code{fit\_tiles} essaie les deux tailles de
+tuile, au plus \code{max\_per\_row} colonnes et \code{max\_tiles} tuiles,
+et garde la grille qui couvre le plus de pixels (puis la plus petite) :
+40×40 donne 48×48 (3×3 tuiles de 16), 320×10 donne 64×16.
+\code{convert\_tms\_layers} rogne une grille à sa tuile (0, 0) vers
+\code{hw-sprite} (\code{tms\_kept\_area}, perte « (rognage) ») ; MSX1 ↔
+TI-99/4A copie la grille telle quelle.
+
+\paragraph{Application, CLI.} \code{layers\_ui::grid\_cost\_text(rule,
+tile, k, (cols, rows), per\_row)} rend le texte et un drapeau de
+dépassement (budget total ou rangée de plus de 4 sprites, en rouge) ;
+\code{grid\_rows} compte les sprites par rangée ; le dialogue utilise
+\code{sprite\_stack\_diagnostics}. \code{sprite-cli layers} affiche, après
+la liste des sprites matériels, \enquote{sprites par ligne (4 au plus) :
+rangée 0 : \ldots} et les erreurs \code{compose.grid-line}. Exports :
+section~\ref{sec:export-tms-grille}.
 
 \subsection{V9938/V9958 : superposition et OU par bit CC (ADR-057)}
 \label{sec:compose-v9938}

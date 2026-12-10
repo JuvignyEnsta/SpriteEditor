@@ -1676,9 +1676,6 @@ msgstr "lossless conversion: each sprite becomes a single plane (index 1)"
 msgid "Sprites matériels composés (plans monochromes superposés)"
 msgstr "Composite hardware sprites (stacked monochrome planes)"
 
-msgid "Index 0 transparent ; index k = plan k (couleur d'attribut propre, 1–15). Chaque plan est un sprite matériel monochrome, le plus petit numéro devant ; même position, même taille et même agrandissement pour tous les plans. Un objet de N plans occupe N sprites sur chacune de ses lignes : le VDP n'en affiche que 4 par ligne."
-msgstr "Index 0 transparent; index k = plane k (own attribute colour, 1–15). Each plane is a monochrome hardware sprite, lowest number in front; same position, same size and same magnification for all planes. An object of N planes uses N sprites on each of its lines: the VDP shows only 4 per line."
-
 msgid "Plan {slot} (OU, code {code})"
 msgstr "Plane {slot} (OR, code {code})"
 
@@ -2275,3 +2272,36 @@ msgstr "multiple of {}×{} (one tile per hardware sprite), max {}×{}"
 
 msgid "Image en pixels haute résolution, 24×21 ou multiple de 24×21 (grille de tuiles, 192×168 au plus). Index 0 transparent ; 1, 2, 3 = couche multicolore ($D025 partagé, $D027+n propre, $D026 partagé), dont les deux pixels d'une paire ont la même valeur ; 3 + k = couche haute résolution k ($D027+n propre). Chaque couche couvre toute l'image ; chacune de ses tuiles de 24×21 non vides est un sprite matériel (8 au plus en tout), placé à la position de l'objet + (24·colonne, 21·ligne), numéroté couche par couche, le plus petit numéro devant ; même agrandissement pour tous."
 msgstr "Image in hires pixels, 24×21 or a multiple of 24×21 (tile grid, 192×168 at most). Index 0 transparent; 1, 2, 3 = multicolour layer ($D025 shared, $D027+n own, $D026 shared), whose two pixels of a pair have the same value; 3 + k = hires layer k ($D027+n own). Each layer covers the whole image; each of its non-empty 24×21 tiles is a hardware sprite (8 at most in total), placed at the object position + (24·column, 21·row), numbered layer by layer, the lowest number in front; same expansion for all."
+
+msgid "rangée de tuiles {row} (lignes {} à {} de l'image) : {n} sprites matériels sur chacune de ses lignes (tuiles occupées de tous les plans), le VDP n'en affiche que {per_line} par ligne ; non affichées : {}"
+msgstr "tile row {row} (image lines {} to {}): {n} hardware sprites on each of its lines (occupied tiles of all planes), the VDP shows only {per_line} per line; not shown: {}"
+
+msgid "couche « {} », tuile ({col}, {row}) : {}ᵉ sprite matériel de sa rangée, le VDP n'en affiche que {per_line} par ligne ; {pixels} pixel(s) de la couche dans cette tuile ne seraient pas affichés"
+msgstr "layer “{}”, tile ({col}, {row}): hardware sprite no. {} of its row, the VDP shows only {per_line} per line; {pixels} pixel(s) of the layer in this tile would not be shown"
+
+msgid "{line} pixel(s) de tuiles au-delà de la limite de sprites par ligne remplacés par ce que le circuit affiche"
+msgstr "{line} pixel(s) of tiles beyond the sprites-per-line limit replaced by what the chip shows"
+
+msgid "regrouper les couleurs d'une rangée sur moins de plans, effacer des tuiles, réduire la largeur, ou réparer (pixels des tuiles en trop effacés)"
+msgstr "group the colours of a row on fewer planes, erase tiles, reduce the width, or repair (pixels of the extra tiles erased)"
+
+msgid "regrouper les couleurs de la rangée sur moins de plans, effacer cette tuile, ou réparer (pixels des tuiles en trop effacés)"
+msgstr "group the colours of the row on fewer planes, erase this tile, or repair (pixels of the extra tiles erased)"
+
+msgid "multiple de {}×{} (tuiles de {}×{} si les deux dimensions en sont multiples, sinon de {}×{} ; une tuile par sprite matériel), max {}×{}"
+msgstr "multiple of {}×{} (tiles of {}×{} if both dimensions are multiples of it, otherwise of {}×{}; one tile per hardware sprite), max {}×{}"
+
+msgid "Index 0 transparent ; index k = plan k (couleur d'attribut propre, 1–15). Image de 8×8, de 16×16 ou multiple de 8×8 (grille de tuiles de 16×16 si les deux dimensions sont multiples de 16, sinon de 8×8 ; 256×192 au plus). Chaque plan couvre toute l'image ; chacune de ses tuiles non vides est un sprite matériel monochrome de la couleur du plan, placé à la position de l'objet + (T·colonne, T·ligne) où T est le côté de la tuile, numéroté plan par plan, le plus petit numéro devant ; même taille et même agrandissement pour tous. 32 sprites en tout et 4 par ligne : les tuiles occupées d'une même rangée, tous plans confondus."
+msgstr "Index 0 transparent; index k = plane k (own attribute colour, 1–15). Image of 8×8, 16×16 or a multiple of 8×8 (grid of 16×16 tiles if both dimensions are multiples of 16, otherwise of 8×8; 256×192 at most). Each plane covers the whole image; each of its non-empty tiles is a monochrome hardware sprite in the plane's colour, placed at the object position + (T·column, T·row) where T is the tile side, numbered plane by plane, the smallest number in front; same size and same magnification for all. 32 sprites in total and 4 per line: the occupied tiles of one row, all planes together."
+
+msgid "« {} », tuile ({col}, {row}) : ligne du haut {top}, l'octet Y de la table d'attributs vaudrait 208 (&D0), valeur qui arrête la lecture de la table : ce sprite matériel et tous les suivants ne seraient pas affichés"
+msgstr "“{}”, tile ({col}, {row}): top line {top}, the Y byte of the attribute table would be 208 (&D0), a value that stops the reading of the table: this hardware sprite and all following ones would not be shown"
+
+msgid "décaler le placement d'une ligne ; un programme doit écrire 209 (sprite caché) pour un sprite qui tombe sur 208"
+msgstr "move the placement by one line; a program must write 209 (hidden sprite) for a sprite that falls on 208"
+
+msgid "taille des sprites matériels commune à tout l'écran (réglage global) : « {} » ({}×{}) emploie des sprites de {}×{}, « {} » ({}×{}) des sprites de {}×{}"
+msgstr "hardware sprite size common to the whole screen (global setting): “{}” ({}×{}) uses {}×{} sprites, “{}” ({}×{}) uses {}×{} sprites"
+
+msgid "donner à toutes les images des dimensions multiples de 16 (sprites de 16×16) ou en garder une non multiple de 16 partout (sprites de 8×8)"
+msgstr "give all images dimensions that are multiples of 16 (16×16 sprites) or keep one dimension that is not a multiple of 16 everywhere (8×8 sprites)"

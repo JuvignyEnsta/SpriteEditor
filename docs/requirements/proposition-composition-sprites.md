@@ -23,7 +23,9 @@
 > **Grille × couches (décision 8 du § 8)** : tranche C64 implémentée le
 > 2026-12-10 (`c64/hw-composite` jusqu'à 192×168, une tuile occupée de
 > 24×21 par sprite matériel et par couche, 8 au plus), ADR-073, exigence
-> F57 ; MSX1/TI puis MSX2 à suivre. Les points marqués « non vérifié » seront confirmés par
+> F57 ; tranche MSX1/TI implémentée le même jour (`hw-composite` jusqu'à
+> 256×192, tuiles de 16×16 ou 8×8, 32 sprites et 4 tuiles par rangée),
+> ADR-074, exigence F58 ; MSX2 à suivre. Les points marqués « non vérifié » seront confirmés par
 > une documentation ou un émulateur avant d'être codés, comme l'exige
 > `CLAUDE.md`.
 
@@ -597,6 +599,9 @@ facultatives.
    s'applique au total, scènes comprises, avec une erreur localisée et une
    réparation assistée. Ordre : **C64** (même mode `c64/hw-composite`, tailles
    multiples de 24×21 jusqu'à 192×168, ADR-073, exigence F57, fait le
-   2026-12-10), puis **MSX1/TI** (`PriorityOverlay`), puis **MSX2**
+   2026-12-10), puis **MSX1/TI** (`PriorityOverlay`, même mode
+   `hw-composite`, tailles multiples de 8×8 jusqu'à 256×192, tuiles de
+   16×16 ou 8×8, 4 tuiles occupées par rangée, ADR-074, exigence F58, fait
+   le 2026-12-10), puis **MSX2**
    (`V9938Planes`). Format de projet inchangé (la pile ne change pas, seule
    la taille grandit).

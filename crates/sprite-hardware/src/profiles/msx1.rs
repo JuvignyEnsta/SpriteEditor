@@ -33,6 +33,34 @@
 //! conversion depuis `hw-sprite` est sans perte. Le TI-99/4A partage ces
 //! modes (même VDP, [`crate::profiles::ti99`]).
 //!
+//! ## Grille × couches (ADR-074)
+//!
+//! L'image d'un sprite composé peut mesurer un **multiple** de 8×8 pixels
+//! (jusqu'à l'écran, 256×192). Elle est découpée en tuiles de la taille des
+//! sprites du VDP : **16×16** si les deux dimensions sont multiples de 16,
+//! **8×8** sinon (taille globale, bit SI du registre 1 ; l'agrandissement,
+//! bit MAG, reste distinct et double tous les décalages). Chaque plan couvre
+//! toute l'image ; chacune de ses tuiles non vides (dans au moins une frame)
+//! est un sprite matériel de la couleur du plan, placé en `X + T·colonne`,
+//! `Y + T·ligne` (T, côté de la tuile : 8 ou 16). Les numéros sont attribués plan par plan, de l'avant vers
+//! l'arrière, puis tuile par tuile ligne par ligne. Budgets du TMS9918A :
+//! 32 sprites en tout, et **4 par ligne** : les tuiles occupées d'une même
+//! rangée, tous plans confondus, couvrent les mêmes lignes et ne doivent
+//! pas dépasser 4 (MSX2 Technical Handbook, ch. 4, § 5.2.1 ; comptage sur
+//! toute la hauteur constaté par `sprite-verify msx1-composite`).
+//!
+//! Pièges de coordonnées de la table d'attributs (MSX Red Book, ch. 2,
+//! *Sprite Attribute Table* ; MSX2 Technical Handbook, ch. 4, § 5.2.2,
+//! figure 4.61), à respecter pour **chaque** tuile : l'octet Y vaut la ligne
+//! du haut − 1 (le sprite apparaît une ligne sous sa coordonnée ; −1 = &FF
+//! pour la ligne 0) ; un Y de **208 (&D0)** arrête la lecture de la table
+//! (les sprites suivants disparaissent) : une tuile dont la ligne du haut
+//! serait 209 (ou −47) doit être cachée autrement (Y = 209, hors écran) ;
+//! X tient sur 8 bits (0 à 255) : une tuile au-delà du bord droit n'est pas
+//! représentable, une tuile à gauche de l'écran (−32 à −1) demande le bit EC
+//! (octet 3, bit 7 : décalage de 32 pixels vers la gauche), propre à chaque
+//! sprite.
+//!
 //! Couleurs RGB : approximation courante des sorties du TMS9918A.
 
 use crate::model::*;
@@ -77,6 +105,34 @@ pub const SPRITE_COUNT: u8 = 32;
 
 /// Sprites affichés au plus sur une ligne par le TMS9918A.
 pub const PER_LINE: u8 = 4;
+
+/// Tuile d'une grille × couches dont les deux dimensions sont multiples de
+/// 16 (ADR-074) : sprites 16×16 (bit SI du registre 1) ; sinon 8×8.
+pub const GRID_TILE_LARGE: Size = Size::new(16, 16);
+
+/// Valeur de l'octet Y de la table d'attributs qui **arrête** la lecture de
+/// la table : les sprites de numéro supérieur ne sont pas affichés (MSX Red
+/// Book, ch. 2, *Sprite Attribute Table* ; MSX2 Technical Handbook, ch. 4,
+/// § 5.2.2 : « Setting this value in 208 (D0H) causes sprites after this
+/// plane not to be displayed »).
+pub const Y_TERMINATOR: u8 = 208;
+
+/// Octet Y de la table d'attributs d'un sprite dont la ligne du haut à
+/// l'écran est `top` : `top − 1` modulo 256 (le VDP affiche un sprite une
+/// ligne sous sa coordonnée, « a sprite will always be one pixel lower on the
+/// screen than the equivalent graphic point », MSX Red Book, ch. 2 ; la
+/// ligne 0 correspond à &FF).
+///
+/// ```
+/// use sprite_hardware::profiles::msx1::{attribute_y, Y_TERMINATOR};
+/// assert_eq!(attribute_y(0), 255);
+/// assert_eq!(attribute_y(100), 99);
+/// assert_eq!(attribute_y(209), Y_TERMINATOR);
+/// assert_eq!(attribute_y(-47), Y_TERMINATOR);
+/// ```
+pub const fn attribute_y(top: i32) -> u8 {
+    (top - 1).rem_euclid(256) as u8
+}
 
 /// Rôles des index du mode composé : 0 transparent, 1 à 32 couleur propre
 /// du plan de même rang (octet 3 de la table d'attributs).
@@ -131,7 +187,13 @@ pub const MODES: &[ModeProfile] = &[
             rule: PaletteRule::Roles(COMPOSITE_ROLES),
         },
         transparency: Transparency::Index(0),
-        size_rule: SizeRule::OneOf(SIZES),
+        size_rule: SizeRule::TileMultiple {
+            tile: Size::new(8, 8),
+            large_tile: Some(GRID_TILE_LARGE),
+            max: Size::new(256, 192),
+            max_tiles: SPRITE_COUNT as u32,
+            max_per_row: PER_LINE as u32,
+        },
         default_size: Size::new(16, 16),
         grid: Size::new(8, 8),
         constraints: &[],
@@ -143,10 +205,13 @@ pub const MODES: &[ModeProfile] = &[
         ],
         support: SupportLevel::NativeExport,
         notes: ts!(
-            "Index 0 transparent ; index k = plan k (couleur d'attribut propre, 1–15). Chaque plan \
-                est un sprite matériel monochrome, le plus petit numéro devant ; même position, même \
-                taille et même agrandissement pour tous les plans. Un objet de N plans occupe N \
-                sprites sur chacune de ses lignes : le VDP n'en affiche que 4 par ligne."
+            "Index 0 transparent ; index k = plan k (couleur d'attribut propre, 1–15). Image de 8×8, \
+                de 16×16 ou multiple de 8×8 (grille de tuiles de 16×16 si les deux dimensions sont \
+                multiples de 16, sinon de 8×8 ; 256×192 au plus). Chaque plan couvre toute l'image ; \
+                chacune de ses tuiles non vides est un sprite matériel monochrome de la couleur du plan, \
+                placé à la position de l'objet + (T·colonne, T·ligne) où T est le côté de la tuile, numéroté plan par plan, le plus \
+                petit numéro devant ; même taille et même agrandissement pour tous. 32 sprites en tout et \
+                4 par ligne : les tuiles occupées d'une même rangée, tous plans confondus."
         ),
         references: &["tms9918"],
         composition: Some(CompositionRule::PriorityOverlay {

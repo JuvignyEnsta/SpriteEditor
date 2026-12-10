@@ -35,6 +35,18 @@
 //! plans d'un sprite restent donc consécutifs, plan de base en tête. Les
 //! programmes sans sprite de plusieurs plans gardent la forme simple, octet
 //! pour octet.
+//!
+//! **Forme grille** (mode 1, grille × couches du TMS9918A, ADR-074, dès
+//! qu'un sprite matériel est décalé) : chaque tuile occupée d'un plan est un
+//! sprite du VDP ; les tableaux `DX()` et `DY()` donnent son décalage dans
+//! l'image (×2 avec l'agrandissement) et « composer » place le sprite `H+R`
+//! en `U = X + DX`, `V = (Y + DY) AND 255` (l'octet Y du VDP). Deux pièges
+//! du TMS9918A y sont traités sprite par sprite : un `V` de **208**
+//! arrêterait la table d'attributs (MSX2 Technical Handbook, ch. 4,
+//! § 5.2.2 ; MSX Red Book, ch. 2) et devient **209** (sprite caché ; la
+//! ligne 209 est sous l'écran dans les deux cas) ; un `U` au-delà de 255 (X
+//! sur 8 bits) cache le sprite de la même façon. Un `X` négatif n'est pas
+//! traité (bit EC laissé au BASIC, non vérifié).
 
 use super::{DataFormat, Program, data_payloads};
 use crate::error::FormatError;
@@ -63,6 +75,11 @@ pub struct SpriteData {
     /// `f × plans + r`), et le programme fournit le sous-programme
     /// `composer`.
     pub planes: Vec<u8>,
+    /// Grille × couches (mode 1, ADR-074) : décalage `(dx, dy)` en pixels de
+    /// l'image de chaque sprite matériel de `planes` (même ordre), sans
+    /// l'agrandissement (le programme le double). **Vide** hors grille ; dès
+    /// qu'un décalage est non nul, le programme prend la forme « grille ».
+    pub offsets: Vec<(u16, u16)>,
 }
 
 impl SpriteData {
@@ -180,6 +197,27 @@ pub fn program(p: &Params<'_>) -> Result<Generated, FormatError> {
         }
     }
     let composite = p.sprites.iter().any(|s| !s.planes.is_empty());
+    let grid = p
+        .sprites
+        .iter()
+        .any(|s| s.offsets.iter().any(|&o| o != (0, 0)));
+    if grid {
+        if p.mode != SpriteMode::Mode1 {
+            return Err(FormatError::Unsupported(tr!(
+                "grille × couches : sprites du mode 1 (MSX1) seulement"
+            )));
+        }
+        for s in p.sprites {
+            if s.offsets.len() != s.planes.len() {
+                return Err(FormatError::Unsupported(tr!(
+                    "sprite « {} » : {} décalage(s) pour {} sprite(s) matériel(s)",
+                    s.name,
+                    s.offsets.len(),
+                    s.planes.len()
+                )));
+            }
+        }
+    }
     if composite {
         for s in p.sprites {
             if s.planes.is_empty() || s.planes.len() > 32 || s.patterns.len() % s.planes.len() != 0
@@ -450,11 +488,23 @@ fn composite_text(
             "' Afficher : COLOR SPRITE$(plan)=C$(motif):PUT SPRITE plan,(x,y),,motif (haut en y+1)"
         )),
     };
+    // Grille × couches (ADR-074) : un sprite matériel décalé au moins.
+    let grid = p
+        .sprites
+        .iter()
+        .any(|s| s.offsets.iter().any(|&o| o != (0, 0)));
     // Repère lu par `sprite-verify` (sortie française) : `' Composer`.
-    prog.line(tr!(
-        "' Composer : H=premier plan, S=sprite, F=frame, X, Y : GOSUB {} (plans H a H+N(S)-1, devant d'abord)",
-        "{comp}"
-    ));
+    if grid {
+        prog.line(tr!(
+            "' Composer : H=premier sprite, S=sprite, F=frame, X, Y : GOSUB {} (sprites H a H+N(S)-1 en X+DX, Y+DY ; Y=208 devient 209)",
+            "{comp}"
+        ));
+    } else {
+        prog.line(tr!(
+            "' Composer : H=premier plan, S=sprite, F=frame, X, Y : GOSUB {} (plans H a H+N(S)-1, devant d'abord)",
+            "{comp}"
+        ));
+    }
     if p.mode == SpriteMode::Mode2 {
         prog.line(tr!(
             "' Plans en OU : bit 6 (CC) des couleurs de C$ ; ils suivent leur plan de base (CC=0)"
@@ -480,6 +530,19 @@ fn composite_text(
             s.planes.len(),
             s.planes.len()
         ));
+        if grid {
+            let tiles: Vec<String> = s
+                .offsets
+                .iter()
+                .map(|&(dx, dy)| format!("{}.{}", u32::from(dx) / p.size, u32::from(dy) / p.size))
+                .collect();
+            prog.line(tr!(
+                "'   tuiles {} (colonne.ligne, {}x{})",
+                tiles.join(","),
+                p.size,
+                p.size
+            ));
+        }
     }
     let size_code = u8::from(p.size == 16) * 2 + u8::from(p.magnified);
     match p.mode {
@@ -520,7 +583,25 @@ fn composite_text(
         }
         at += s.planes.len();
     }
-    if p.mode == SpriteMode::Mode1 {
+    if p.mode == SpriteMode::Mode1 && grid {
+        // Forme grille : couleur et décalage de chaque sprite matériel.
+        let mag = if p.magnified { 2 } else { 1 };
+        let all = p
+            .sprites
+            .iter()
+            .flat_map(|s| s.planes.iter().zip(&s.offsets));
+        for (i, (c, &(dx, dy))) in all.enumerate() {
+            items.push(format!(
+                "K({i})={c}:DX({i})={}:DY({i})={}",
+                u32::from(dx) * mag,
+                u32::from(dy) * mag
+            ));
+        }
+        let n = planes - 1;
+        prog.line(format!(
+            "DIM Q({last}),N({last}),O({last}),K({n}),DX({n}),DY({n})"
+        ));
+    } else if p.mode == SpriteMode::Mode1 {
         let colours = p.sprites.iter().flat_map(|s| s.planes.iter());
         for (i, c) in colours.enumerate() {
             items.push(format!("K({i})={c}"));
@@ -561,8 +642,26 @@ fn composite_text(
     prog.line("NEXT L");
     let mut example_line = None;
     if let Some(ex) = &p.example {
-        let shown = p.size * if p.magnified { 2 } else { 1 };
-        let (x, y) = ((256 - shown) / 2, (192 - shown) / 2 - 1);
+        let mag = if p.magnified { 2 } else { 1 };
+        // Grille : tout l'objet centré (décalage maximal + un sprite).
+        let extent = |f: fn(&(u16, u16)) -> u16| {
+            p.sprites[0]
+                .offsets
+                .iter()
+                .map(f)
+                .max()
+                .map_or(0, u32::from)
+                + p.size
+        };
+        let (w, h) = if grid {
+            (extent(|o| o.0) * mag, extent(|o| o.1) * mag)
+        } else {
+            (p.size * mag, p.size * mag)
+        };
+        let (x, y) = (
+            256u32.saturating_sub(w) / 2,
+            (192u32.saturating_sub(h) / 2).saturating_sub(1),
+        );
         let delay = (60.0 / ex.fps.max(0.5)).round().max(1.0) as u32;
         let loop_at = prog.next_number();
         example_line = Some(loop_at);
@@ -575,7 +674,17 @@ fn composite_text(
         prog.line(format!("NEXT F:GOTO {loop_at}"));
     }
     prog.line("END");
-    let compose_line = prog.line(match p.mode {
+    let compose_line = if grid {
+        // U = X + décalage (8 bits : au-delà de 255, sprite caché) ; V =
+        // octet Y ; 208 arrêterait la table d'attributs : 209 le cache.
+        let at = prog.line(
+            "FOR R=0 TO N(S)-1:I=O(S)+R:U=X+DX(I):V=(Y+DY(I)) AND 255:IF U>255 THEN U=0:V=209",
+        );
+        prog.line("IF V=208 THEN V=209");
+        prog.line("PUT SPRITE H+R,(U,V),K(I),Q(S)+F*N(S)+R:NEXT R:RETURN");
+        at
+    } else {
+        prog.line(match p.mode {
         SpriteMode::Mode1 => {
             "FOR R=0 TO N(S)-1:PUT SPRITE H+R,(X,Y),K(O(S)+R),Q(S)+F*N(S)+R:NEXT R:RETURN"
                 .to_owned()
@@ -584,7 +693,8 @@ fn composite_text(
             "FOR R=0 TO N(S)-1:M=Q(S)+F*N(S)+R:COLOR SPRITE$(H+R)=C$(M):PUT SPRITE H+R,(X,Y),,M:NEXT R:RETURN"
                 .to_owned()
         }
-    });
+        })
+    };
     let data_first = prog.line(format!("DATA {}", payloads.len()));
     for payload in &payloads {
         prog.line(format!("DATA {payload}"));
@@ -629,6 +739,7 @@ mod tests {
                 },
                 color: 8,
                 planes: Vec::new(),
+                offsets: Vec::new(),
             },
             SpriteData {
                 name: "b".into(),
@@ -640,6 +751,7 @@ mod tests {
                 },
                 color: 3,
                 planes: Vec::new(),
+                offsets: Vec::new(),
             },
         ]
     }
@@ -690,6 +802,7 @@ mod tests {
                 colors: vec![],
                 color: 8,
                 planes: vec![8, 3],
+                offsets: Vec::new(),
             },
             SpriteData {
                 name: "b".into(),
@@ -697,6 +810,7 @@ mod tests {
                 colors: vec![],
                 color: 10,
                 planes: vec![10],
+                offsets: Vec::new(),
             },
         ];
         assert_eq!((s[0].plane_count(), s[0].frame_count()), (2, 2));
@@ -757,6 +871,7 @@ mod tests {
                 colors: vec![],
                 color: 1,
                 planes: Vec::new(),
+                offsets: Vec::new(),
             };
             1
         ];

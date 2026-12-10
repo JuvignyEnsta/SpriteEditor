@@ -1676,9 +1676,6 @@ msgstr "conversión sin pérdidas: cada sprite pasa a ser un único plano (índi
 msgid "Sprites matériels composés (plans monochromes superposés)"
 msgstr "Sprites de hardware compuestos (planos monocromos superpuestos)"
 
-msgid "Index 0 transparent ; index k = plan k (couleur d'attribut propre, 1–15). Chaque plan est un sprite matériel monochrome, le plus petit numéro devant ; même position, même taille et même agrandissement pour tous les plans. Un objet de N plans occupe N sprites sur chacune de ses lignes : le VDP n'en affiche que 4 par ligne."
-msgstr "Índice 0 transparente; índice k = plano k (color de atributo propio, 1–15). Cada plano es un sprite de hardware monocromo, el número más bajo delante; misma posición, mismo tamaño y misma ampliación para todos los planos. Un objeto de N planos ocupa N sprites en cada una de sus líneas: el VDP solo muestra 4 por línea."
-
 msgid "Plan {slot} (OU, code {code})"
 msgstr "Plano {slot} (O, código {code})"
 
@@ -2275,3 +2272,36 @@ msgstr "múltiplo de {}×{} (una tesela por sprite de hardware), máx. {}×{}"
 
 msgid "Image en pixels haute résolution, 24×21 ou multiple de 24×21 (grille de tuiles, 192×168 au plus). Index 0 transparent ; 1, 2, 3 = couche multicolore ($D025 partagé, $D027+n propre, $D026 partagé), dont les deux pixels d'une paire ont la même valeur ; 3 + k = couche haute résolution k ($D027+n propre). Chaque couche couvre toute l'image ; chacune de ses tuiles de 24×21 non vides est un sprite matériel (8 au plus en tout), placé à la position de l'objet + (24·colonne, 21·ligne), numéroté couche par couche, le plus petit numéro devant ; même agrandissement pour tous."
 msgstr "Imagen en píxeles de alta resolución, 24×21 o múltiplo de 24×21 (cuadrícula de teselas, 192×168 como máximo). Índice 0 transparente; 1, 2, 3 = capa multicolor ($D025 compartido, $D027+n propio, $D026 compartido), cuyos dos píxeles de un par tienen el mismo valor; 3 + k = capa de alta resolución k ($D027+n propio). Cada capa cubre toda la imagen; cada una de sus teselas de 24×21 no vacías es un sprite de hardware (8 como máximo en total), colocado en la posición del objeto + (24·columna, 21·fila), numerado capa por capa, el número más bajo delante; misma ampliación para todos."
+
+msgid "rangée de tuiles {row} (lignes {} à {} de l'image) : {n} sprites matériels sur chacune de ses lignes (tuiles occupées de tous les plans), le VDP n'en affiche que {per_line} par ligne ; non affichées : {}"
+msgstr "fila de teselas {row} (líneas {} a {} de la imagen): {n} sprites de hardware en cada una de sus líneas (teselas ocupadas de todos los planos), el VDP solo muestra {per_line} por línea; no mostradas: {}"
+
+msgid "couche « {} », tuile ({col}, {row}) : {}ᵉ sprite matériel de sa rangée, le VDP n'en affiche que {per_line} par ligne ; {pixels} pixel(s) de la couche dans cette tuile ne seraient pas affichés"
+msgstr "capa «{}», tesela ({col}, {row}): sprite de hardware n.º {} de su fila, el VDP solo muestra {per_line} por línea; {pixels} píxel(es) de la capa en esta tesela no se mostrarían"
+
+msgid "{line} pixel(s) de tuiles au-delà de la limite de sprites par ligne remplacés par ce que le circuit affiche"
+msgstr "{line} píxel(es) de teselas más allá del límite de sprites por línea sustituidos por lo que muestra el chip"
+
+msgid "regrouper les couleurs d'une rangée sur moins de plans, effacer des tuiles, réduire la largeur, ou réparer (pixels des tuiles en trop effacés)"
+msgstr "agrupar los colores de una fila en menos planos, borrar teselas, reducir la anchura o reparar (píxeles de las teselas sobrantes borrados)"
+
+msgid "regrouper les couleurs de la rangée sur moins de plans, effacer cette tuile, ou réparer (pixels des tuiles en trop effacés)"
+msgstr "agrupar los colores de la fila en menos planos, borrar esta tesela o reparar (píxeles de las teselas sobrantes borrados)"
+
+msgid "multiple de {}×{} (tuiles de {}×{} si les deux dimensions en sont multiples, sinon de {}×{} ; une tuile par sprite matériel), max {}×{}"
+msgstr "múltiplo de {}×{} (teselas de {}×{} si ambas dimensiones son múltiplos, si no de {}×{}; una tesela por sprite de hardware), máx. {}×{}"
+
+msgid "Index 0 transparent ; index k = plan k (couleur d'attribut propre, 1–15). Image de 8×8, de 16×16 ou multiple de 8×8 (grille de tuiles de 16×16 si les deux dimensions sont multiples de 16, sinon de 8×8 ; 256×192 au plus). Chaque plan couvre toute l'image ; chacune de ses tuiles non vides est un sprite matériel monochrome de la couleur du plan, placé à la position de l'objet + (T·colonne, T·ligne) où T est le côté de la tuile, numéroté plan par plan, le plus petit numéro devant ; même taille et même agrandissement pour tous. 32 sprites en tout et 4 par ligne : les tuiles occupées d'une même rangée, tous plans confondus."
+msgstr "Índice 0 transparente; índice k = plano k (color de atributo propio, 1–15). Imagen de 8×8, de 16×16 o múltiplo de 8×8 (cuadrícula de teselas de 16×16 si ambas dimensiones son múltiplos de 16, si no de 8×8; 256×192 como máximo). Cada plano cubre toda la imagen; cada una de sus teselas no vacías es un sprite de hardware monocromo del color del plano, colocado en la posición del objeto + (T·columna, T·fila), donde T es el lado de la tesela, numerado plano a plano, el número más pequeño delante; mismo tamaño y misma ampliación para todos. 32 sprites en total y 4 por línea: las teselas ocupadas de una misma fila, todos los planos juntos."
+
+msgid "« {} », tuile ({col}, {row}) : ligne du haut {top}, l'octet Y de la table d'attributs vaudrait 208 (&D0), valeur qui arrête la lecture de la table : ce sprite matériel et tous les suivants ne seraient pas affichés"
+msgstr "«{}», tesela ({col}, {row}): línea superior {top}, el byte Y de la tabla de atributos valdría 208 (&D0), valor que detiene la lectura de la tabla: este sprite de hardware y todos los siguientes no se mostrarían"
+
+msgid "décaler le placement d'une ligne ; un programme doit écrire 209 (sprite caché) pour un sprite qui tombe sur 208"
+msgstr "desplazar la colocación una línea; un programa debe escribir 209 (sprite oculto) para un sprite que cae en 208"
+
+msgid "taille des sprites matériels commune à tout l'écran (réglage global) : « {} » ({}×{}) emploie des sprites de {}×{}, « {} » ({}×{}) des sprites de {}×{}"
+msgstr "tamaño de los sprites de hardware común a toda la pantalla (ajuste global): «{}» ({}×{}) usa sprites de {}×{}, «{}» ({}×{}) sprites de {}×{}"
+
+msgid "donner à toutes les images des dimensions multiples de 16 (sprites de 16×16) ou en garder une non multiple de 16 partout (sprites de 8×8)"
+msgstr "dar a todas las imágenes dimensiones múltiplos de 16 (sprites de 16×16) o conservar en todas una dimensión no múltiplo de 16 (sprites de 8×8)"

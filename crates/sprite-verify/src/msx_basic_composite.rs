@@ -21,6 +21,16 @@
 //!   plans 0–3 et B sur les plans 4–6 (7 sprites par ligne), C frame 0 sur
 //!   les plans 7–9 et C frame 1 sur les plans 10–12 ; msxec `-m1` (MSX2) et
 //!   `-m2` (MSX2+), openMSX (turbo R), fond de code 0 (noir) ;
+//! - **grille × couches MSX1** (ADR-074) : projet `grid_project` de la
+//!   cible `msx1-composite` (carré 32×32 et bande 64×16 sur un plan, objet
+//!   32×16 de trois plans sur des zones différentes, tuiles de 16×16) ; le
+//!   programme prend la forme « grille » (`DX()`, `DY()`). Placements : le
+//!   carré en (200, 192) sur les sprites 0–3, dont la rangée 1 tombe sur
+//!   l'octet Y **208** (remplacé par 209 : sans cette garde, les sprites
+//!   suivants disparaîtraient tous) ; le carré visible, la bande (4 sprites
+//!   par ligne), l'objet de trois plans ; une seconde bande en x = 220 dont
+//!   la 4e tuile (x = 268, au-delà de 255) est cachée par le programme ;
+//!   msxec `-m0` et openMSX (turbo R) ;
 //! - **sprites d'un plan** (MSX1 et MSX2, msxec `-m0` et `-m1`) : le
 //!   programme garde la forme des modes simples (aucun `composer`) ; les
 //!   lignes ajoutées placent les sprites par `PUT SPRITE` (et
@@ -56,6 +66,17 @@ const PLACED_MSX2: [Placed; 4] = [
     (4, 1, 0, 120, 29),
     (7, 2, 0, 40, 99),
     (10, 2, 1, 120, 99),
+];
+
+/// MSX1 en grille × couches (`grid_project`, 4 sprites matériels par objet) :
+/// carré hors écran (octet Y 192 puis 208 → 209), carré, bande, objet de
+/// trois plans, bande coupée à droite (tuile en x = 268 cachée).
+const PLACED_GRID: [Placed; 5] = [
+    (0, 0, 0, 200, 192),
+    (4, 0, 0, 40, 19),
+    (8, 1, 0, 100, 69),
+    (12, 2, 0, 180, 119),
+    (16, 1, 0, 220, 149),
 ];
 
 /// Sprites d'un plan : sprite 0 sur le plan 0, sprite 1 sur le plan 1.
@@ -303,7 +324,11 @@ fn run_case(
     let single = project
         .sprites()
         .all(|(_, s)| s.layers.as_ref().is_some_and(|l| l.len() == 1));
+    let grid = mode
+        .composition
+        .is_some_and(|rule| project.sprites().any(|(_, s)| rule.is_multi_tile(s.size)));
     let (placed, backdrop, clear): (&[Placed], u32, &str) = match (msx1, single) {
+        _ if grid => (&PLACED_GRID, 4, "COLOR 15,4,4:CLS"),
         (_, true) => (
             &PLACED_SINGLE,
             if msx1 { 4 } else { 0 },
@@ -421,9 +446,10 @@ pub fn run() -> Result<Outcome, String> {
     let p2 = msx2_project()?;
     let s1 = msx1_single_project()?;
     let s2 = msx2_single_project()?;
+    let g1 = crate::msx1_composite::grid_project()?;
     let mut ok = true;
     let mut details = Vec::new();
-    let cases: [(bool, &Project, Run, &str); 7] = [
+    let cases: [(bool, &Project, Run, &str); 9] = [
         (true, &p1, Run::Msxec("-m0"), "msx1-msxec"),
         (true, &p1, Run::TurboR, "msx1-turbor-openmsx"),
         (false, &p2, Run::Msxec("-m1"), "msx2-msxec"),
@@ -431,6 +457,8 @@ pub fn run() -> Result<Outcome, String> {
         (false, &p2, Run::TurboR, "msx2-turbor-openmsx"),
         (true, &s1, Run::Msxec("-m0"), "msx1-un-plan-msxec"),
         (false, &s2, Run::Msxec("-m1"), "msx2-un-plan-msxec"),
+        (true, &g1, Run::Msxec("-m0"), "msx1-grille-msxec"),
+        (true, &g1, Run::TurboR, "msx1-grille-turbor-openmsx"),
     ];
     for (msx1, project, run, tag) in cases {
         match run_case(&dir, msx1, project, run, tag) {
@@ -473,5 +501,16 @@ mod tests {
         let t = program(&msx1_single_project().unwrap(), &PLACED_SINGLE, "CLS").unwrap();
         assert!(!t.contains("Composer"), "{t}");
         assert!(t.contains("PUT SPRITE 1,(120,99),3,1"), "{t}");
+        // Grille : forme « grille », gardes de l'octet Y 208 et de X > 255.
+        let g = crate::msx1_composite::grid_project().unwrap();
+        let t = program(&g, &PLACED_GRID, "CLS").unwrap();
+        for want in [
+            "DX(1)=16:DY(1)=0",
+            "IF V=208 THEN V=209",
+            "IF U>255 THEN U=0:V=209",
+        ] {
+            assert!(t.contains(want), "{want}\n{t}");
+        }
+        assert!(t.contains("H=16:S=1:F=0:X=220:Y=149:GOSUB "), "{t}");
     }
 }

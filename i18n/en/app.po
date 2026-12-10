@@ -1728,14 +1728,23 @@ msgstr "sprite n+{n}: tile {}"
 msgid "sprites n+{a} à n+{b} : tuiles {}"
 msgstr "sprites n+{a} to n+{b}: tiles {}"
 
-msgid "grille de {cols}×{rows} tuiles de 24×21 : {k} tuile(s) occupée(s) = {k} sprite(s) matériel(s) sur {max} (chaque tuile occupée d'une couche est un sprite, de sa couleur propre)"
-msgstr "grid of {cols}×{rows} tiles of 24×21: {k} occupied tile(s) = {k} hardware sprite(s) of {max} (each occupied tile of a layer is one sprite, in the layer's own colour)"
-
 msgid " ; les tuiles au-delà du sprite n+{} ne seraient pas affichées (réparation assistée : les effacer)"
 msgstr "; tiles beyond sprite n+{} would not be displayed (assisted repair: erase them)"
 
-msgid "Grille de {cols}×{rows} tuiles de 24×21 : chaque tuile occupée d'une couche sera un sprite matériel, de la couleur propre de la couche ; {} au plus en tout, couches comprises."
-msgstr "Grid of {cols}×{rows} tiles of 24×21: each occupied tile of a layer will be one hardware sprite, in the layer's own colour; {} at most in total, all layers included."
-
 msgid "aucune tuile occupée (aucun sprite matériel)"
 msgstr "no occupied tile (no hardware sprite)"
+
+msgid "grille de {cols}×{rows} tuiles de {}×{} : {k} tuile(s) occupée(s) = {k} sprite(s) matériel(s) sur {max} (chaque tuile occupée d'une couche est un sprite, de sa couleur propre)"
+msgstr "grid of {cols}×{rows} tiles of {}×{}: {k} occupied tile(s) = {k} hardware sprite(s) of {max} (each occupied tile of a layer is one sprite, in the layer's own colour)"
+
+msgid " ; sprites par rangée de tuiles (le VDP en affiche {line} par ligne) : {}"
+msgstr "; sprites per tile row (the VDP shows {line} per line): {}"
+
+msgid " ; rangée(s) {} au-delà : leurs dernières tuiles ne seraient pas affichées (réparation assistée : les effacer)"
+msgstr "; row(s) {} over the limit: their last tiles would not be shown (assisted repair: erase them)"
+
+msgid "Grille de {cols}×{rows} tuiles de {}×{} : chaque tuile occupée d'une couche sera un sprite matériel, de la couleur propre de la couche ; {} au plus en tout, couches comprises."
+msgstr "Grid of {cols}×{rows} tiles of {}×{}: each occupied tile of a layer will be one hardware sprite, in the layer's own colour; at most {} in total, all layers included."
+
+msgid "Au plus {line} tuiles occupées par rangée, tous plans confondus : le VDP n'affiche que {line} sprites par ligne."
+msgstr "At most {line} occupied tiles per row, all planes together: the VDP shows only {line} sprites per line."

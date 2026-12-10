@@ -1728,14 +1728,23 @@ msgstr "Sprite n+{n}: Kachel {}"
 msgid "sprites n+{a} à n+{b} : tuiles {}"
 msgstr "Sprites n+{a} bis n+{b}: Kacheln {}"
 
-msgid "grille de {cols}×{rows} tuiles de 24×21 : {k} tuile(s) occupée(s) = {k} sprite(s) matériel(s) sur {max} (chaque tuile occupée d'une couche est un sprite, de sa couleur propre)"
-msgstr "Raster aus {cols}×{rows} Kacheln zu 24×21: {k} belegte Kachel(n) = {k} Hardware-Sprite(s) von {max} (jede belegte Kachel einer Ebene ist ein Sprite in der Eigenfarbe der Ebene)"
-
 msgid " ; les tuiles au-delà du sprite n+{} ne seraient pas affichées (réparation assistée : les effacer)"
 msgstr "; Kacheln nach Sprite n+{} würden nicht angezeigt (unterstützte Reparatur: sie löschen)"
 
-msgid "Grille de {cols}×{rows} tuiles de 24×21 : chaque tuile occupée d'une couche sera un sprite matériel, de la couleur propre de la couche ; {} au plus en tout, couches comprises."
-msgstr "Raster aus {cols}×{rows} Kacheln zu 24×21: jede belegte Kachel einer Ebene wird ein Hardware-Sprite in der Eigenfarbe der Ebene; höchstens {} insgesamt, alle Ebenen eingeschlossen."
-
 msgid "aucune tuile occupée (aucun sprite matériel)"
 msgstr "keine belegte Kachel (kein Hardware-Sprite)"
+
+msgid "grille de {cols}×{rows} tuiles de {}×{} : {k} tuile(s) occupée(s) = {k} sprite(s) matériel(s) sur {max} (chaque tuile occupée d'une couche est un sprite, de sa couleur propre)"
+msgstr "Raster aus {cols}×{rows} Kacheln zu {}×{}: {k} belegte Kachel(n) = {k} Hardware-Sprite(s) von {max} (jede belegte Kachel einer Ebene ist ein Sprite in der Eigenfarbe der Ebene)"
+
+msgid " ; sprites par rangée de tuiles (le VDP en affiche {line} par ligne) : {}"
+msgstr "; Sprites je Kachelreihe (der VDP zeigt {line} je Zeile): {}"
+
+msgid " ; rangée(s) {} au-delà : leurs dernières tuiles ne seraient pas affichées (réparation assistée : les effacer)"
+msgstr "; Reihe(n) {} über der Grenze: ihre letzten Kacheln würden nicht angezeigt (unterstützte Reparatur: sie löschen)"
+
+msgid "Grille de {cols}×{rows} tuiles de {}×{} : chaque tuile occupée d'une couche sera un sprite matériel, de la couleur propre de la couche ; {} au plus en tout, couches comprises."
+msgstr "Raster aus {cols}×{rows} Kacheln zu {}×{}: jede belegte Kachel einer Ebene wird ein Hardware-Sprite in der Eigenfarbe der Ebene; höchstens {} insgesamt, alle Ebenen eingeschlossen."
+
+msgid "Au plus {line} tuiles occupées par rangée, tous plans confondus : le VDP n'affiche que {line} sprites par ligne."
+msgstr "Höchstens {line} belegte Kacheln je Reihe, alle Ebenen zusammen: der VDP zeigt nur {line} Sprites je Zeile."

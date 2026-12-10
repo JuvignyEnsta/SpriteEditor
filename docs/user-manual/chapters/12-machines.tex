@@ -385,7 +385,14 @@ Un mode, \id{hw-sprite} : sprite \textbf{matériel} monochrome
     transparent, index $k$ = plan~$k$ (1 à 32) avec sa couleur d'attribut ;
     jusqu'à 32 plans, dont seuls les 4 premiers de la pile peuvent être
     affichés (4 sprites par ligne) ; \id{msx1-patterns} et \id{msx1-rom}
-    validés par émulateur ; section~\ref{sec:tms-compose}.
+    validés par émulateur ; section~\ref{sec:tms-compose}. Plus grand
+    qu'un sprite (10~décembre 2026) : multiple de 8×8 jusqu'à 256×192,
+    découpé en tuiles de 16×16 (si les deux dimensions sont multiples de
+    16) ou de 8×8, chaque tuile occupée d'un plan étant un sprite matériel
+    décalé de $(Tc, Tl)$ ; 32 sprites en tout et 4 tuiles occupées par
+    rangée, tous plans confondus (\emph{grille × couches},
+    section~\ref{sec:tms-grille}) ; \id{msx1-patterns}, \id{msx1-rom} et
+    \id{msx-basic-sprites} validés par émulateur.
   \item Exports : \id{png-atlas}, \id{msx1-patterns} et \id{msx1-rom}
     (cartouche d'exemple), validés par émulateur (msxec et openMSX),
     générateurs de code ; programme BASIC \id{msx-basic-sprites}
@@ -405,7 +412,8 @@ Exports : \id{png-atlas}, \id{msx1-patterns} (commun avec le MSX1 ;
 \enquote{validé par tests (vecteurs)} pour le TI-99/4A, qui n'a pas été
 émulé, alors qu'il est \enquote{validé par émulateur} pour le MSX1),
 générateurs de code. Le mode \id{hw-composite} (plans superposés,
-section~\ref{sec:tms-compose}) est lui aussi commun avec le MSX1 ;
+section~\ref{sec:tms-compose}) est lui aussi commun avec le MSX1, grille
+× couches comprise (section~\ref{sec:tms-grille}) ;
 \id{msx1-patterns} y est \enquote{validé par tests (vecteurs)}. Les autres
 modes du TI-99/4A ne sont pas proposés.
 

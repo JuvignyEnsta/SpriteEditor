@@ -262,6 +262,48 @@ lignes où le 5ᵉ plan disparaît. **TI-99/4A non émulé** (ni ROM ni
 infrastructure TI dans `sprite-verify`) : `msx1-patterns` y reste « validé
 par tests (vecteurs) ».
 
+#### Grille × couches (2026-12-10, ADR-074)
+
+Un objet **plus grand qu'un sprite** : l'image (multiple de 8×8, 256×192 au
+plus) est coupée en tuiles de 16×16 si ses deux dimensions sont multiples
+de 16, de 8×8 sinon ; chaque tuile occupée d'un plan est un sprite matériel
+décalé de `(T·colonne, T·ligne)`.
+
+| Point | Valeur retenue | Source | Confiance |
+|---|---|---|---|
+| Taille des tuiles | taille des sprites du VDP, 8×8 ou 16×16, **globale** (bit SI du registre 1) : une seule taille de tuile pour tout l'écran ; l'agrandissement (bit MAG) est distinct et double les décalages | MSX Red Book, ch. 2 (registre 1) ; MSX2 Technical Handbook, ch. 4 § 5.2 | haute ; `project.uniform-size`/`scene.uniform-size` comparent les tuiles |
+| Positions indépendantes | chaque sprite a ses octets Y et X : des sprites décalés de 8 ou 16 pixels se raccordent sans trou | Red Book, ch. 2, *Sprite Attribute Table* ; Technical Handbook, fig. 4.61 | haute ; **validé par émulateur** (cas 3) |
+| Limite par ligne | les tuiles d'une même rangée couvrent les mêmes lignes : 4 tuiles occupées au plus par rangée, tous plans confondus ; au-delà, les sprites de plus grand numéro disparaissent sur ces lignes | Technical Handbook, ch. 4 § 5.2.1 ; règle « toute la hauteur » vérifiée par le cas 2 d'ADR-056 | haute ; **validé par émulateur** (cas 3 : bande de 64×16 à 4 sprites par ligne et objet de trois plans à 4 sprites par ligne affichés en entier) ; erreur `compose.grid-line` |
+| Octet Y | ligne du haut − 1, modulo 256 (&FF pour la ligne 0) : « a sprite will always be one pixel lower on the screen than the equivalent graphic point » ; « the top line of the screen is not 0 but 255 » | Red Book, ch. 2 ; Technical Handbook, ch. 4 § 5.2.2 | haute ; **validé par émulateur** (toutes les cartouches écrivent Y − 1) |
+| Y = 208 | « special vertical coordinate value of 208 (D0H) » : les sprites suivants sont ignorés ; « Setting this value in 208 (D0H) causes sprites after this plane not to be displayed » | Red Book, ch. 2 ; Technical Handbook, ch. 4 § 5.2.2, fig. 4.61 | haute ; **validé par émulateur** (cas 4 : sprite 0 d'octet Y 208 hors écran puis 4 sprites visibles : écran vide ; avec 209 : les 4 sprites affichés) ; erreur `scene.tms-y208`, BASIC 208 → 209 |
+| X | 8 bits, 0 à 255 ; bit EC (octet 3, bit 7) : décalage de 32 pixels vers la gauche (« will shift the sprite thirty-two pixels to the left ») | Red Book, ch. 2 ; Technical Handbook, ch. 4 § 5.2.2 | haute ; EC **non géré** par l'éditeur ; tuile au-delà de 255 cachée par le BASIC (cas BASIC : bande coupée à X = 255, **validé par émulateur**) |
+| Désaccord avec `inception.md` | aucun | — | — |
+
+Vérification (2026-12-10) : `sprite-verify msx1-composite`, msxec 20241224
+`-m0` et openMSX 19.1 (C-BIOS MSX1), isolation Xephyr de `capture.rs`. Les
+deux cas d'avant (0 écart), puis : cas 3, cartouche `msx1-rom` exportée
+d'un carré de 32×32 sur un plan (4 tuiles de 16×16), d'une bande de 64×16
+sur un plan (4 sprites sur chacune de ses lignes) et d'un objet de 32×16
+dont les trois plans occupent la tuile de gauche, celle de droite et une
+zone à cheval derrière (4 sprites par ligne), en (8, 8), (8, 48) et
+(8, 72), capture comparée aux images composées éditées : **0 pixel
+différent** dans les deux émulateurs ; cas 4, motifs de la bande et table
+écrite par la cartouche : un sprite d'octet Y 208 puis quatre sprites en
+(40, 80) : écran vide attendu et obtenu (**0 pixel différent**), et avec
+l'octet 209 les quatre sprites affichés (**0 pixel différent**).
+`sprite-verify msx-basic-composite` : programme `msx-basic-sprites` en
+forme « grille », cinq placements (le carré en (200, 192) sur les sprites
+0–3, dont la rangée 1 tombe sur l'octet Y 208 ; le carré, la bande et
+l'objet de trois plans visibles ; une bande en X = 220 dont la 4ᵉ tuile,
+X = 268, est cachée) dans msxec `-m0` (ROM MSX BASIC 1983, Disk BASIC 1.0) :
+**0 pixel différent** (sans la substitution 208 → 209, les sprites 2 et
+suivants auraient disparu, cf. cas 4) ; même programme dans openMSX 19.1,
+machine Panasonic FS-A1GT (turbo R, ROM système désignées par
+`OPENMSX_SYSTEMROMS=~/Emulations/MSX`) : **0 pixel différent**. La cible
+complète (11 cas msxec et openMSX turbo R, cas d'avant compris) est
+**réussie**, 0 pixel différent partout (relancée le même jour). Aucun processus openMSX, msxec ni Xephyr
+restant après chaque exécution (`ps`). TI-99/4A toujours non émulé.
+
 ### [v9938] MSX2 — sprites en mode 2 (jalon 2)
 
 | Point | Valeur retenue | Confiance |

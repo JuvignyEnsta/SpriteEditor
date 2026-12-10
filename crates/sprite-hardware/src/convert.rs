@@ -68,7 +68,17 @@
 //!   sprite) ; un sprite de plusieurs plans garde les pixels que le VDP
 //!   affiche, tous dans la couleur du plan le plus utilisé (signalé) ;
 //! - `hw-composite` d'une machine à l'autre (MSX1 ↔ TI-99/4A) : copie à
-//!   l'identique.
+//!   l'identique, grilles comprises ;
+//! - `hw-composite` → `hw-sprite`, sprite plus grand qu'un sprite matériel
+//!   (grille × couches, ADR-074) : seule la tuile du coin supérieur gauche
+//!   (16×16 ou 8×8) est gardée, d'après ce que le VDP affiche (budgets
+//!   compris), avec la perte « taille W×H → T×T (rognage) ».
+//!
+//! Vers `msx1/hw-composite` (ou `ti99/hw-composite`) depuis une autre
+//! machine ou un autre mode, [`fit_size`] choisit la grille la plus proche
+//! dont une couche pleine tient dans les budgets du TMS9918A : 4 tuiles par
+//! rangée au plus (4 sprites par ligne) et 32 en tout, en tuiles de 16×16 de
+//! préférence (8×8 pour une petite image : 8×8 reste 8×8).
 //!
 //! ## Plans du mode 2 du V9938 (ADR-057)
 //!
@@ -246,30 +256,54 @@ pub fn fit_size(rule: SizeRule, size: Size) -> Size {
         }
         SizeRule::TileMultiple {
             tile,
+            large_tile,
             max,
             max_tiles,
-        } => fit_tiles(tile, max, max_tiles, size),
+            max_per_row,
+        } => fit_tiles(tile, large_tile, max, (max_tiles, max_per_row), size),
     }
 }
 
 /// Taille d'une grille × couches ([`SizeRule::TileMultiple`]) la plus proche
-/// de `size` : `c` colonnes et `l` lignes de tuiles, au plus celles qui
-/// couvrent `size` et celles que permet `max`, avec `c·l ≤ max_tiles` (une
-/// couche pleine reste dans le budget de sprites matériels). Parmi ces
-/// grilles, celle qui couvre le plus de pixels de `size` (rognage minimal),
-/// puis la plus petite. Au moins une tuile.
-fn fit_tiles(tile: Size, max: Size, max_tiles: u32, size: Size) -> Size {
-    let (tw, th) = (tile.width.max(1), tile.height.max(1));
-    let cols = size.width.div_ceil(tw).clamp(1, (max.width / tw).max(1));
-    let rows = size.height.div_ceil(th).clamp(1, (max.height / th).max(1));
+/// de `size` : `c` colonnes et `l` lignes de tuiles de taille `tile` ou
+/// `large_tile`, au plus celles qui couvrent `size` et celles que permet
+/// `max`, avec `c·l ≤ max_tiles` et `c ≤ max_per_row` (`limits`) : une couche
+/// pleine reste dans le budget de sprites matériels, au total et par ligne.
+/// Parmi ces grilles, celle qui couvre le plus de pixels de `size` (rognage
+/// minimal), puis la plus petite en surface, puis celle qui a le moins de
+/// tuiles. Au moins une tuile.
+fn fit_tiles(
+    tile: Size,
+    large_tile: Option<Size>,
+    max: Size,
+    limits: (u32, u32),
+    size: Size,
+) -> Size {
+    let (max_tiles, max_per_row) = limits;
+    let candidates = |t: Size| {
+        let (tw, th) = (t.width.max(1), t.height.max(1));
+        let cols = size
+            .width
+            .div_ceil(tw)
+            .clamp(1, (max.width / tw).clamp(1, max_per_row.max(1)));
+        let rows = size.height.div_ceil(th).clamp(1, (max.height / th).max(1));
+        (1..=cols)
+            .flat_map(move |c| (1..=rows).map(move |r| (c, r)))
+            .filter(move |&(c, r)| c * r <= max_tiles.max(1))
+            .map(move |(c, r)| (Size::new(c * tw, r * th), c * r))
+    };
     let covered =
-        |c: u32, r: u32| u64::from((c * tw).min(size.width)) * u64::from((r * th).min(size.height));
-    let best = (1..=cols)
-        .flat_map(|c| (1..=rows).map(move |r| (c, r)))
-        .filter(|&(c, r)| c * r <= max_tiles.max(1))
-        .max_by_key(|&(c, r)| (covered(c, r), std::cmp::Reverse(c * r)))
-        .unwrap_or((1, 1));
-    Size::new(best.0 * tw, best.1 * th)
+        |s: Size| u64::from(s.width.min(size.width)) * u64::from(s.height.min(size.height));
+    candidates(tile)
+        .chain(large_tile.into_iter().flat_map(candidates))
+        .max_by_key(|&(s, n)| {
+            (
+                covered(s),
+                std::cmp::Reverse(s.area()),
+                std::cmp::Reverse(n),
+            )
+        })
+        .map_or(tile, |(s, _)| s)
 }
 
 /// Convertit `src` vers `machine`/`mode`.
@@ -864,14 +898,19 @@ fn convert_tms_layers(
                 let stack = crate::compose::effective_stack(rule, sprite);
                 let ctx = ColorContext::for_sprite(src_mode, src, sprite);
                 let mut count: BTreeMap<usize, usize> = BTreeMap::new();
+                // Grille × couches (ADR-074) : seule la tuile (0, 0) est
+                // gardée ; les plans sont comptés sur elle.
+                let kept = tms_kept_area(rule, sprite.size);
                 for frame in sprite.animations.iter().flat_map(|a| &a.frames) {
-                    let d = crate::compose::decompose_frame(rule, &stack, frame);
+                    let d = crate::compose::decompose_sprite_frame(rule, &stack, sprite, frame);
                     if !d.issues.is_empty() {
                         fixed += 1;
                     }
                     for lp in d.layers.iter().filter(|l| l.displayed) {
-                        *count.entry(lp.rank).or_default() +=
-                            lp.frame.pixels.data().iter().filter(|&&v| v != 0).count();
+                        *count.entry(lp.rank).or_default() += kept
+                            .points()
+                            .filter(|&p| lp.frame.pixels.get(p).unwrap_or(0) != 0)
+                            .count();
                     }
                 }
                 let best = (0..stack.len())
@@ -892,6 +931,7 @@ fn convert_tms_layers(
                 chosen.push((slot, effective));
             }
             let first_slot = chosen.first().map_or(1, |c| c.0);
+            let mut cropped: Vec<String> = Vec::new();
             for pal in &mut out.palettes {
                 let old = pal.clone();
                 pal.entries = vec![code(&old, 0), code(&old, usize::from(first_slot))];
@@ -912,17 +952,33 @@ fn convert_tms_layers(
                     } else {
                         BTreeMap::new()
                     };
+                    let original = sprite.clone();
+                    let kept = tms_kept_area(rule, sprite.size);
+                    if kept.size() != sprite.size {
+                        cropped.push(tr!(
+                            "sprite « {} » : taille {}×{} → {}×{}{}",
+                            sprite.name,
+                            sprite.size.width,
+                            sprite.size.height,
+                            kept.width,
+                            kept.height,
+                            t(" (rognage)")
+                        ));
+                    }
                     sprite.layers = None;
+                    sprite.size = kept.size();
                     for frame in sprite.animations.iter_mut().flat_map(|a| &mut a.frames) {
-                        let d = crate::compose::decompose_frame(rule, &stack, frame);
+                        let d =
+                            crate::compose::decompose_sprite_frame(rule, &stack, &original, frame);
                         let shown = crate::compose::hardware_indices(&d, frame, |_| true);
-                        frame.pixels = Raster::from_fn(frame.size(), |p| {
+                        frame.pixels = Raster::from_fn(kept.size(), |p| {
                             Px::from(shown.get(p).unwrap_or(0) != 0)
                         })?;
                         frame.mask = None;
                     }
                 }
             }
+            losses.append(&mut cropped);
             if merged > 0 {
                 losses.push(tr!(
                     "{merged} sprite(s) de plusieurs plans réduit(s) à une seule couleur (celle du plan le plus utilisé) : un sprite simple n'a qu'une couleur"
@@ -945,6 +1001,19 @@ fn convert_tms_layers(
         losses,
         report,
     }))
+}
+
+/// Zone gardée d'un sprite composé du TMS9918A converti en sprite simple :
+/// toute l'image (8×8 ou 16×16), ou la tuile du coin supérieur gauche d'une
+/// grille × couches (ADR-074 : un sprite simple n'a qu'un sprite matériel).
+fn tms_kept_area(rule: crate::model::CompositionRule, size: Size) -> sprite_core::Rect {
+    let tile = rule.grid_tile(size).unwrap_or(size);
+    sprite_core::Rect::new(
+        0,
+        0,
+        tile.width.min(size.width),
+        tile.height.min(size.height),
+    )
 }
 
 /// Vrai pour les machines dotées du VDP V9938 ou V9958 (mêmes sprites du
@@ -1611,8 +1680,10 @@ mod tests {
     fn tile_multiple_fit_keeps_a_full_layer_in_the_budget() {
         let g = SizeRule::TileMultiple {
             tile: Size::new(24, 21),
+            large_tile: None,
             max: Size::new(192, 168),
             max_tiles: 8,
+            max_per_row: 8,
         };
         assert_eq!(fit_size(g, Size::new(24, 21)), Size::new(24, 21));
         assert_eq!(fit_size(g, Size::new(16, 16)), Size::new(24, 21));
@@ -2493,6 +2564,98 @@ mod tests {
         let g = h.project.frame(fr()).unwrap();
         assert_eq!(g.pixels.get(Point::new(3, 2)), Some(1));
         assert_eq!(g.pixels.data().iter().filter(|&&v| v != 0).count(), 1);
+    }
+
+    /// Grille × couches du TMS9918A (ADR-074) : taille ajustée dans les
+    /// budgets (4 tuiles par rangée, 32 en tout), tuiles de 16×16 dès que
+    /// possible.
+    #[test]
+    fn tms_tile_multiple_fit_keeps_four_tiles_per_row() {
+        let (_, mode) = find_mode("msx1", "hw-composite").unwrap();
+        let g = mode.size_rule;
+        assert_eq!(fit_size(g, Size::new(16, 16)), Size::new(16, 16));
+        assert_eq!(fit_size(g, Size::new(8, 8)), Size::new(8, 8));
+        assert_eq!(fit_size(g, Size::new(32, 32)), Size::new(32, 32));
+        // 40×40 : 5 tuiles de 8 par rangée > 4 ; 3×3 tuiles de 16 (48×48).
+        assert_eq!(fit_size(g, Size::new(40, 40)), Size::new(48, 48));
+        // Très large : 4 tuiles de 16 au plus sur une rangée.
+        assert_eq!(fit_size(g, Size::new(320, 10)), Size::new(64, 16));
+        for big in [Size::new(320, 200), Size::new(100, 90), Size::new(256, 192)] {
+            let s = fit_size(g, big);
+            assert!(g.accepts(s), "{s:?}");
+            let t = mode.composition.unwrap().grid_tile(s).unwrap();
+            assert!(s.width / t.width <= 4, "{s:?}");
+            assert!((s.width / t.width) * (s.height / t.height) <= 32, "{s:?}");
+        }
+    }
+
+    #[test]
+    fn rgba_to_tms_composite_gives_a_grid_within_the_budgets() {
+        let mut p = rgba_project();
+        let size = Size::new(40, 40);
+        p.sheets[0].sprites[0].size = size;
+        let mut f = Frame::new(size, 0).unwrap();
+        for pt in size.rect().points() {
+            let c = if pt.x < 20 {
+                Rgba8::rgb(250, 10, 10)
+            } else {
+                Rgba8::rgb(10, 10, 240)
+            };
+            f.pixels.set(pt, c.to_u32());
+        }
+        *p.frame_mut(fr()).unwrap() = f;
+        for machine in ["msx1", "ti99"] {
+            let c =
+                convert_project(&p, machine, "hw-composite", ConversionOptions::default()).unwrap();
+            let s = &c.project.sheets[0].sprites[0];
+            assert_eq!(s.size, Size::new(48, 48), "{machine}");
+            assert!(!c.report.has_errors(), "{machine} : {:?}", c.report);
+            let (_, mode) = find_mode(machine, "hw-composite").unwrap();
+            // La conversion générique remplit le plan 1 (comme pour une image
+            // 16×16) : 3 tuiles par rangée, 9 sprites matériels.
+            let rows = crate::compose::channels_per_row(mode, s);
+            assert!(rows.iter().all(|&n| n <= 4), "{rows:?}");
+            assert_eq!(crate::compose::channels(mode, s), 9, "{machine}");
+        }
+    }
+
+    #[test]
+    fn tms_grid_composite_to_sprite_crops_the_first_tile() {
+        use sprite_core::{LayerKind, LayerStack, Point};
+        for machine in ["msx1", "ti99"] {
+            let mut p = tms_project(machine, "hw-composite");
+            let size = Size::new(32, 32);
+            p.sheets[0].sprites[0].size = size;
+            p.sheets[0].sprites[0].layers = Some(LayerStack::new([
+                LayerKind::TmsPlane { slot: 1 },
+                LayerKind::TmsPlane { slot: 2 },
+            ]));
+            let mut f = Frame::new(size, 0).unwrap();
+            f.pixels.set(Point::new(3, 2), 2);
+            f.pixels.set(Point::new(4, 2), 2);
+            f.pixels.set(Point::new(5, 2), 1);
+            f.pixels.set(Point::new(30, 30), 1);
+            *p.frame_mut(fr()).unwrap() = f;
+            assert!(!validate_project(&p).has_errors());
+            let c = convert_project(&p, "msx1", "hw-sprite", ConversionOptions::default()).unwrap();
+            assert!(!c.report.has_errors(), "{:?}", c.report);
+            assert!(
+                c.losses
+                    .iter()
+                    .any(|l| l.contains("32×32 → 16×16 (rognage)")),
+                "{:?}",
+                c.losses
+            );
+            let g = c.project.frame(fr()).unwrap();
+            assert_eq!(g.size(), Size::new(16, 16));
+            assert_eq!(g.pixels.data().iter().filter(|&&v| v != 0).count(), 3);
+            // Plan 2 (deux pixels sur la tuile gardée) donne la couleur.
+            assert_eq!(c.project.palettes[0].entries[1], HwColor(8));
+            // Composé → composé : la grille est conservée telle quelle.
+            let ti =
+                convert_project(&p, "ti99", "hw-composite", ConversionOptions::default()).unwrap();
+            assert_eq!(ti.project.sheets, p.sheets);
+        }
     }
 
     #[test]

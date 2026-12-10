@@ -865,7 +865,25 @@ grille de 3×3 tuiles de 24×21 : 3 sprite(s) matériel(s) sur 8 (un par tuile o
   sprite n+2 : couche 1 « Multicolore », tuile (2, 2) → X + 48, Y + 42
 \end{lstlisting}
 \lstinline{--set} signale de même un budget dépassé, sans refuser la pile
-(la réparation de l'éditeur efface les tuiles en trop). Sur MSX1 :
+(la réparation de l'éditeur efface les tuiles en trop). Pour un sprite
+MSX1 ou TI-99/4A en grille (section~\ref{sec:tms-grille}), \id{layers}
+ajoute les sprites de chaque rangée de tuiles et l'erreur de limite par
+ligne (sortie réelle, sprite de 64×32 de la figure~\ref{fig:tms-grille}) :
+\begin{lstlisting}
+$ sprite-cli layers grille.rsprite --sprite 0:0
+« vaisseau » : 2 couche(s) (plan1,plan2), de l'avant vers l'arrière
+grille de 4×2 tuiles de 16×16 : 9 sprite(s) matériel(s) sur 32 (un par tuile occupée)
+  sprite n+0 : couche 0 « Plan 1 », tuile (0, 0) → X + 0, Y + 0
+  [...]
+  sprite n+6 : couche 0 « Plan 1 », tuile (3, 1) → X + 48, Y + 16
+  sprite n+7 : couche 1 « Plan 2 », tuile (3, 0) → X + 48, Y + 0
+  sprite n+8 : couche 1 « Plan 2 », tuile (1, 1) → X + 16, Y + 16
+sprites par ligne (4 au plus) : rangée 0 : 4, rangée 1 : 5
+erreur : rangée de tuiles 1 (lignes 16 à 31 de l'image) : 5 sprites matériels sur
+chacune de ses lignes (tuiles occupées de tous les plans), le VDP n'en affiche que 4
+par ligne ; non affichées : Plan 2 (1, 1)
+\end{lstlisting}
+Sur MSX1 :
 \begin{lstlisting}
 $ sprite-cli new --machine msx1 --mode hw-composite --name balle balle.rsprite
 projet créé : balle.rsprite

@@ -39,8 +39,8 @@ use sprite_hardware::ModeProfile;
 use sprite_hardware::compose::{
     V9938_CC, decompose_frame, effective_stack, grid_cells, grid_sprites, layer_label,
     next_deduce_offsets, next_stack, next_tiles, next_unified, omit_empty_tiles, or_closure,
-    set_layers, stack_diagnostics, stack_tiles, tile_diagnostics, tile_grid, v9938_or_stack,
-    v9938_technique,
+    set_layers, sprite_stack_diagnostics, stack_diagnostics, stack_tiles, tile_diagnostics,
+    tile_grid, v9938_or_stack, v9938_technique,
 };
 use sprite_hardware::model::{AmigaChipset, CompositionRule, TileTarget};
 use sprite_hardware::validate::{Location, Severity};
@@ -199,17 +199,16 @@ fn unrepresentable_pixels(rule: CompositionRule, sprite: &Sprite, stack: &LayerS
         .sum()
 }
 
-/// Sprites matériels d'une **grille × couches** (C64, image plus grande
-/// qu'une tuile de 24×21, ADR-073), par rang de couche : `(numéro, colonne,
-/// ligne)` de chaque tuile occupée. `None` hors grille (une couche = un
-/// sprite matériel).
+/// Sprites matériels d'une **grille × couches** (image plus grande qu'une
+/// tuile : 24×21 sur le C64, ADR-073 ; 8×8 ou 16×16 sur le TMS9918A,
+/// ADR-074), par rang de couche : `(numéro, colonne, ligne)` de chaque tuile
+/// occupée. `None` hors grille (une couche = un sprite matériel).
 fn grid_numbers(
     rule: CompositionRule,
     stack: &LayerStack,
     sprite: &Sprite,
 ) -> Option<Vec<Vec<(usize, u8, u8)>>> {
-    let tile = rule.grid_tile()?;
-    if sprite.size == tile {
+    if !rule.is_multi_tile(sprite.size) {
         return None;
     }
     let mut out = vec![Vec::new(); stack.len()];
@@ -235,20 +234,68 @@ fn grid_layer_text(tiles: &[(usize, u8, u8)]) -> String {
     }
 }
 
-/// Texte du coût d'une grille × couches : tuiles occupées (= sprites
-/// matériels) sur le budget de la machine, grille de `cols`×`rows` tuiles.
-fn grid_cost_text(rule: CompositionRule, k: usize, cols: u32, rows: u32) -> String {
+/// Coût d'une grille × couches : texte (tuiles occupées = sprites matériels
+/// sur le budget de la machine, grille de `cols`×`rows` tuiles de `tile` ;
+/// pour une règle limitée par ligne, sprites de chaque rangée de tuiles,
+/// `per_row`) et vrai si un budget est dépassé (affichage en rouge).
+fn grid_cost_text(
+    rule: CompositionRule,
+    tile: Size,
+    k: usize,
+    (cols, rows): (u32, u32),
+    per_row: &[usize],
+) -> (String, bool) {
     let max = rule.total_sprites();
     let mut text = tr!(
-        "grille de {cols}×{rows} tuiles de 24×21 : {k} tuile(s) occupée(s) = {k} sprite(s) matériel(s) sur {max} (chaque tuile occupée d'une couche est un sprite, de sa couleur propre)"
+        "grille de {cols}×{rows} tuiles de {}×{} : {k} tuile(s) occupée(s) = {k} sprite(s) matériel(s) sur {max} (chaque tuile occupée d'une couche est un sprite, de sa couleur propre)",
+        tile.width,
+        tile.height
     );
+    let mut over = k > max;
     if k > max {
         text.push_str(&tr!(
             " ; les tuiles au-delà du sprite n+{} ne seraient pas affichées (réparation assistée : les effacer)",
             max - 1
         ));
     }
-    text
+    if let Some(line) = rule.per_line() {
+        let list: Vec<String> = per_row.iter().map(usize::to_string).collect();
+        text.push_str(&tr!(
+            " ; sprites par rangée de tuiles (le VDP en affiche {line} par ligne) : {}",
+            list.join(", ")
+        ));
+        let full: Vec<String> = per_row
+            .iter()
+            .enumerate()
+            .filter(|&(_, &n)| n > line)
+            .map(|(r, _)| r.to_string())
+            .collect();
+        if !full.is_empty() {
+            over = true;
+            text.push_str(&tr!(
+                " ; rangée(s) {} au-delà : leurs dernières tuiles ne seraient pas affichées (réparation assistée : les effacer)",
+                full.join(", ")
+            ));
+        }
+    }
+    (text, over)
+}
+
+/// Sprites matériels par rangée de tuiles d'une grille × couches (voir
+/// `compose::grid_row_counts`), d'après les tuiles occupées de `grid`.
+fn grid_rows(rule: CompositionRule, size: Size, grid: &[Vec<(usize, u8, u8)>]) -> Vec<usize> {
+    let rows = rule
+        .grid_tile(size)
+        .map_or(1, |t| grid_cells(t, size).1 as usize);
+    let mut out = vec![0; rows];
+    for &(n, _, row) in grid.iter().flatten() {
+        if n < rule.total_sprites()
+            && let Some(c) = out.get_mut(usize::from(row))
+        {
+            *c += 1;
+        }
+    }
+    out
 }
 
 /// Texte du coût d'une pile de `k` couches selon la technique.
@@ -494,29 +541,41 @@ pub fn layers_body(app: &mut EditorApp, ui: &mut egui::Ui, st: &mut LayersState)
         }
         None => {}
     }
-    match (&grid, st.rule.grid_tile()) {
+    match (&grid, st.rule.grid_tile(st.size)) {
         (Some(g), Some(tile)) => {
-            let (cols, rows) = grid_cells(tile, st.size);
-            ui.label(grid_cost_text(
+            let (text, over) = grid_cost_text(
                 st.rule,
+                tile,
                 g.iter().map(Vec::len).sum(),
-                cols,
-                rows,
-            ));
+                grid_cells(tile, st.size),
+                &grid_rows(st.rule, st.size, g),
+            );
+            if over {
+                ui.colored_label(Color32::from_rgb(220, 50, 40), text);
+            } else {
+                ui.label(text);
+            }
         }
         (None, Some(tile)) if st.size != tile => {
             let (cols, rows) = grid_cells(tile, st.size);
             ui.label(tr!(
-                "Grille de {cols}×{rows} tuiles de 24×21 : chaque tuile occupée d'une couche sera un sprite matériel, de la couleur propre de la couche ; {} au plus en tout, couches comprises.",
+                "Grille de {cols}×{rows} tuiles de {}×{} : chaque tuile occupée d'une couche sera un sprite matériel, de la couleur propre de la couche ; {} au plus en tout, couches comprises.",
+                tile.width,
+                tile.height,
                 st.rule.total_sprites()
             ));
+            if let Some(line) = st.rule.per_line() {
+                ui.label(tr!(
+                    "Au plus {line} tuiles occupées par rangée, tous plans confondus : le VDP n'affiche que {line} sprites par ligne."
+                ));
+            }
         }
         _ => {
             ui.label(cost_text(st.rule, st.draft.len()));
         }
     }
     let stack = draft_stack;
-    let diagnostics = stack_diagnostics(st.rule, &stack, Location::default());
+    let diagnostics = sprite_stack_diagnostics(st.rule, &stack, st.size, Location::default());
     for d in &diagnostics {
         let colour = if d.severity == Severity::Error {
             Color32::from_rgb(220, 50, 40)
@@ -1120,12 +1179,16 @@ impl EditorApp {
         let ctx = self.doc.color_context();
         let stack = effective_stack(rule, &sprite).into_owned();
         let grid = grid_numbers(rule, &stack, &sprite);
-        match (&grid, rule.grid_tile()) {
+        match (&grid, rule.grid_tile(sprite.size)) {
             (Some(g), Some(tile)) => {
-                let (cols, rows) = grid_cells(tile, sprite.size);
-                let k = g.iter().map(Vec::len).sum();
-                let text = grid_cost_text(rule, k, cols, rows);
-                if k > rule.total_sprites() {
+                let (text, over) = grid_cost_text(
+                    rule,
+                    tile,
+                    g.iter().map(Vec::len).sum(),
+                    grid_cells(tile, sprite.size),
+                    &grid_rows(rule, sprite.size, g),
+                );
+                if over {
                     ui.colored_label(Color32::from_rgb(220, 50, 40), text);
                 } else {
                     ui.label(text);
@@ -1135,7 +1198,12 @@ impl EditorApp {
                 ui.label(stack_cost_text(rule, &stack));
             }
         }
-        let line = rule.per_line().unwrap_or(usize::MAX);
+        // Grille de plusieurs tuiles (ADR-074) : la limite par ligne porte sur
+        // les tuiles de chaque rangée (coût ci-dessus), pas sur les plans.
+        let line = rule
+            .per_line()
+            .filter(|_| grid.is_none())
+            .unwrap_or(usize::MAX);
         let four_bit = matches!(rule, CompositionRule::NextRelative { four_bit: true, .. });
         for (r, layer) in stack.layers.iter().enumerate() {
             ui.horizontal(|ui| {
@@ -1405,6 +1473,54 @@ mod tests {
         assert_eq!(app.doc.history.undo_len(), 1);
     }
 
+    /// Grille × couches du TMS9918A (ADR-074) : tuiles de 16×16 ou 8×8 selon
+    /// l'image, sprites par rangée de tuiles comparés aux 4 sprites par
+    /// ligne (rouge au-delà).
+    #[test]
+    fn tms_grid_cost_shows_sprites_per_row_against_the_line_limit() {
+        let rule = CompositionRule::PriorityOverlay {
+            max_sprites: 32,
+            per_line: 4,
+        };
+        let size = sprite_core::Size::new(64, 32);
+        let mut s = Sprite::new("grand", size, 0).unwrap();
+        s.layers = Some(LayerStack::new(
+            (1..=2).map(|slot| LayerKind::TmsPlane { slot }),
+        ));
+        let f = &mut s.animations[0].frames[0];
+        for c in 0..4 {
+            f.pixels.set(Point::new(16 * c, 16), 1);
+        }
+        f.pixels.set(Point::new(0, 0), 2);
+        let stack = s.layers.clone().unwrap();
+        let g = grid_numbers(rule, &stack, &s).unwrap();
+        assert_eq!(g[0].len(), 4);
+        assert_eq!(g[1], vec![(4, 0, 0)]);
+        let rows = grid_rows(rule, size, &g);
+        assert_eq!(rows, vec![1, 4]);
+        let tile = rule.grid_tile(size).unwrap();
+        let (text, over) = grid_cost_text(rule, tile, 5, (4, 2), &rows);
+        assert!(
+            text.contains("grille de 4×2 tuiles de 16×16 : 5 tuile(s)"),
+            "{text}"
+        );
+        assert!(
+            text.contains("le VDP en affiche 4 par ligne) : 1, 4"),
+            "{text}"
+        );
+        assert!(!over, "{text}");
+        let (text, over) = grid_cost_text(rule, tile, 6, (4, 2), &[1, 5]);
+        assert!(over && text.contains("rangée(s) 1 au-delà"), "{text}");
+        // 16×16 : pas de grille, la règle par plan d'ADR-056 demeure.
+        let small = Sprite::new("p", sprite_core::Size::new(16, 16), 0).unwrap();
+        assert!(grid_numbers(rule, &stack, &small).is_none());
+        // 24×8 : tuiles de 8×8.
+        assert_eq!(
+            rule.grid_tile(sprite_core::Size::new(24, 8)),
+            Some(sprite_core::Size::new(8, 8))
+        );
+    }
+
     /// Grille × couches (ADR-073) : libellés des tuiles par couche, coût et
     /// rendu du panneau, de la palette et du dialogue avec un sprite 72×42.
     #[test]
@@ -1432,8 +1548,12 @@ mod tests {
             grid_layer_text(&g[1]),
             "sprites n+1 à n+5 : tuiles (0, 0), (2, 0), (0, 1), (1, 1), (2, 1)"
         );
-        assert!(grid_cost_text(rule(), 6, 3, 2).contains("6 sprite(s) matériel(s) sur 8"));
-        assert!(grid_cost_text(rule(), 9, 3, 3).contains("au-delà du sprite n+7"));
+        let tile = sprite_core::Size::new(24, 21);
+        let (text, over) = grid_cost_text(rule(), tile, 6, (3, 2), &[]);
+        assert!(text.contains("tuiles de 24×21 : 6 tuile(s)"), "{text}");
+        assert!(text.contains("6 sprite(s) matériel(s) sur 8") && !over);
+        let (text, over) = grid_cost_text(rule(), tile, 9, (3, 3), &[]);
+        assert!(text.contains("au-delà du sprite n+7") && over);
         // Hors grille (24×21) : une couche = un sprite.
         let small = Sprite::new("p", sprite_core::Size::new(24, 21), 0).unwrap();
         assert!(grid_numbers(rule(), &stack, &small).is_none());

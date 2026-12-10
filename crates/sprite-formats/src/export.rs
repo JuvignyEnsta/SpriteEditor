@@ -1507,9 +1507,21 @@ fn msx1_composite_patterns(ctx: &ExportContext<'_>) -> Result<ExportOutput, Form
         numbers.push(nums);
         sizes.push(bytes.len() - start);
     }
-    let mut manifest = vec![tr!(
-        "Mode composé : chaque frame donne un motif par plan, du plan de devant (plus petit numéro de sprite, prioritaire sur le TMS9918A) à celui de derrière ; chaque plan est encodé comme un sprite simple (bit 1 = couleur du plan)."
-    )];
+    // Grille × couches (ADR-074) : le texte d'avant la grille est gardé tel
+    // quel quand aucun sprite n'est plus grand qu'un sprite matériel.
+    let mut any_grid = false;
+    for &sref in &ctx.sprites {
+        any_grid |= rule.is_multi_tile(ctx.project.sprite(sref)?.size);
+    }
+    let mut manifest = vec![if any_grid {
+        tr!(
+            "Mode composé : chaque frame donne un motif par sprite matériel, c'est-à-dire par plan (sprite de 8×8 ou 16×16) ou par tuile occupée d'un plan (grille × couches), du plan de devant (plus petit numéro de sprite, prioritaire sur le TMS9918A) à celui de derrière ; chaque motif est encodé comme un sprite simple (bit 1 = couleur du plan)."
+        )
+    } else {
+        tr!(
+            "Mode composé : chaque frame donne un motif par plan, du plan de devant (plus petit numéro de sprite, prioritaire sur le TMS9918A) à celui de derrière ; chaque plan est encodé comme un sprite simple (bit 1 = couleur du plan)."
+        )
+    }];
     let mut offset = 0;
     for (i, ((f, n), nums)) in frames.iter().zip(&sizes).zip(&numbers).enumerate() {
         let list = nums
@@ -1517,10 +1529,17 @@ fn msx1_composite_patterns(ctx: &ExportContext<'_>) -> Result<ExportOutput, Form
             .map(usize::to_string)
             .collect::<Vec<_>>()
             .join(", ");
-        manifest.push(tr!(
-            "  frame #{i:<3} {:<32} décalage {offset:>6} (0x{offset:04X}), {n} octets ; numéros de motif des plans (devant d'abord) : {list}",
-            f.label()
-        ));
+        manifest.push(if any_grid {
+            tr!(
+                "  frame #{i:<3} {:<32} décalage {offset:>6} (0x{offset:04X}), {n} octets ; numéros de motif des sprites matériels (dans l'ordre des numéros) : {list}",
+                f.label()
+            )
+        } else {
+            tr!(
+                "  frame #{i:<3} {:<32} décalage {offset:>6} (0x{offset:04X}), {n} octets ; numéros de motif des plans (devant d'abord) : {list}",
+                f.label()
+            )
+        });
         offset += n;
     }
     if bytes.len() > 2048 {
@@ -1535,6 +1554,10 @@ fn msx1_composite_patterns(ctx: &ExportContext<'_>) -> Result<ExportOutput, Form
         let sprite = ctx.project.sprite(sref)?;
         let stack = effective_stack(rule, sprite);
         let cc = ColorContext::for_sprite(ctx.mode, ctx.project, sprite);
+        if rule.is_multi_tile(sprite.size) {
+            manifest.extend(tms_grid_manifest(ctx, rule, sprite, &stack, &cc));
+            continue;
+        }
         let n = stack.len();
         manifest.push(tr!(
             "sprite « {} » : {n} plan(s) = plans de sprites n à n+{} (n = premier plan utilisé, 0 à {}) ; chaque frame = {n} motif(s) consécutif(s), plan de devant d'abord.",
@@ -1573,6 +1596,71 @@ fn msx1_composite_patterns(ctx: &ExportContext<'_>) -> Result<ExportOutput, Form
         manifest,
         records: vec![(format!("{}.pat", ctx.base), offsets(sizes))],
     })
+}
+
+/// Manifeste `msx1-patterns` d'un sprite composé en **grille × couches**
+/// (image plus grande qu'un sprite matériel, ADR-074) : un sprite matériel
+/// par tuile occupée, dans l'ordre des numéros (`compose::grid_sprites`),
+/// avec sa tuile, son décalage et sa couleur ; sprites par rangée (4 au plus
+/// par ligne) ; écriture de la table d'attributs tuile par tuile, avec les
+/// pièges de coordonnées du TMS9918A (Y − 1, Y = 208 qui termine la table,
+/// X sur 8 bits, bit EC).
+fn tms_grid_manifest(
+    ctx: &ExportContext<'_>,
+    rule: sprite_hardware::model::CompositionRule,
+    sprite: &sprite_core::Sprite,
+    stack: &sprite_core::LayerStack,
+    cc: &ColorContext,
+) -> Vec<String> {
+    use sprite_hardware::compose::{grid_cells, grid_row_counts, grid_sprites, layer_label};
+    let phys = ctx.mode.color.physical();
+    let tile = rule.grid_tile(sprite.size).unwrap_or(sprite.size);
+    let (cols, rows) = grid_cells(tile, sprite.size);
+    let sprites = grid_sprites(rule, stack, sprite);
+    let k = sprites.len();
+    let mut out = vec![tr!(
+        "sprite « {} » : grille × couches de {cols}×{rows} tuiles de {}×{} ({}×{} pixels), {k} tuile(s) occupée(s) = sprites matériels n à n+{} (n = premier plan utilisé, 0 à {}) ; chaque frame = {k} motif(s) consécutif(s), dans l'ordre des numéros : plan de devant d'abord, puis ses tuiles ligne par ligne.",
+        sprite.name,
+        tile.width,
+        tile.height,
+        sprite.size.width,
+        sprite.size.height,
+        k.saturating_sub(1),
+        32usize.saturating_sub(k)
+    )];
+    for (i, g) in sprites.iter().enumerate() {
+        let Some(layer) = stack.layers.get(g.rank) else {
+            continue;
+        };
+        let index = layer.kind.indices().first().copied().unwrap_or(0);
+        let colour = cc.codes.get(index as usize).copied().unwrap_or(HwColor(0));
+        out.push(tr!(
+            "  sprite n+{i} : couche {} « {} », tuile ({}, {}) → X + {}, Y + {} (doublés avec l'agrandissement) ; couleur (octet 3, bits 3–0) = {}",
+            g.rank,
+            layer_label(layer.kind, &layer.name),
+            g.col,
+            g.row,
+            u32::from(g.col) * tile.width,
+            u32::from(g.row) * tile.height,
+            phys.describe(colour)
+        ));
+    }
+    let counts: Vec<String> = grid_row_counts(rule, sprite.size, &sprites)
+        .iter()
+        .enumerate()
+        .map(|(r, n)| tr!("rangée {r} : {n}"))
+        .collect();
+    out.push(tr!(
+        "  sprites matériels par rangée de tuiles ({} au plus sur une ligne, sprites des autres objets compris) : {}",
+        rule.per_line().unwrap_or(4),
+        counts.join(", ")
+    ));
+    out.push(tr!(
+        "  table d'attributs (4 octets par sprite, en &1B00 sur MSX1), pour le sprite n+i : octet 0 = (Y + décalage Y − 1) modulo 256, jamais 208 (&D0, qui arrête la lecture de la table : écrire 209, sprite caché, pour une tuile qui y tomberait) ; octet 1 = X + décalage X sur 8 bits (une tuile au-delà de 255 est à cacher par Y = 209 ; de −32 à −1 : écrire la valeur + 32 et mettre le bit EC, bit 7 de l'octet 3) ; octet 2 = numéro de motif du sprite dans la frame ; octet 3 = couleur ; taille ({}×{}) et agrandissement globaux (registre 1).",
+        tile.width,
+        tile.height
+    ));
+    out
 }
 
 /// Routine assembleur Z80 d'affichage masqué + données + exemple.
@@ -4921,6 +5009,12 @@ fn msx1_composite_rom(ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatErr
     for f in &frames {
         decomposed.push(decompose_scoped(ctx, f)?);
     }
+    // Grille × couches (ADR-074) : disposition par profil de lignes.
+    if let Some(rule) = ctx.mode.composition
+        && frames.iter().any(|f| rule.is_multi_tile(f.sprite.size))
+    {
+        return msx1_grid_rom(ctx, &frames, &decomposed);
+    }
     let size = frames.first().map_or(16, |f| f.frame.size().width);
     let planes: Vec<usize> = decomposed.iter().map(Vec::len).collect();
     let layout = composite_rom_layout(&planes, size, 4);
@@ -4951,6 +5045,126 @@ fn msx1_composite_rom(ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatErr
         manifest: vec![tr!(
             "exemple.asm : {shown} objet(s) composé(s) affiché(s), {} plan(s) ; plans d'un objet à la même position (plan de devant d'abord), au plus 4 plans par rangée (4 sprites par ligne).",
             placed.len()
+        )],
+        records: Vec::new(),
+    })
+}
+
+/// Disposition des objets d'une cartouche d'exemple en **grille × couches**
+/// (ADR-074) : `objects[i]` = (largeur de l'objet en pixels, sprites
+/// matériels sur chacune de ses lignes, nombre de sprites). Les objets sont
+/// rangés de gauche à droite sur des étagères séparées de 8 pixels ; un objet
+/// passe à l'étagère suivante s'il dépasserait le bord droit (256) ou
+/// `per_line` sprites sur une de ses lignes (sprites des objets de la même
+/// étagère compris). Arrêt au bas de l'écran (192 lignes) ou au 32ᵉ sprite.
+/// Chaque position est au plus (255, 191) moins la taille de l'objet : aucune
+/// tuile n'a donc un octet Y de 208.
+///
+/// ```
+/// use sprite_formats::export::grid_rom_layout;
+/// // Deux objets de 32×32 à 2 sprites par ligne : côte à côte (4 par ligne).
+/// let row = vec![2; 32];
+/// let objects = [(32, row.clone(), 4), (32, row.clone(), 4), (32, row, 4)];
+/// assert_eq!(grid_rom_layout(&objects, 4), vec![(8, 8), (48, 8), (8, 48)]);
+/// ```
+pub fn grid_rom_layout(objects: &[(u32, Vec<usize>, usize)], per_line: usize) -> Vec<(u8, u8)> {
+    let mut lines = vec![0usize; 192];
+    let (mut x, mut y, mut shelf) = (8u32, 8u32, 0u32);
+    let mut total = 0usize;
+    let mut out = Vec::new();
+    for (w, rows, k) in objects {
+        let h = rows.len() as u32;
+        if total + k > 32 {
+            break;
+        }
+        let fits = |x: u32, y: u32, lines: &[usize]| {
+            x + w <= 256
+                && y + h <= 192
+                && rows
+                    .iter()
+                    .enumerate()
+                    .all(|(l, n)| lines[y as usize + l] + n <= per_line)
+        };
+        if !fits(x, y, &lines) {
+            (x, y, shelf) = (8, y + shelf + 8, 0);
+            if !fits(x, y, &lines) {
+                break;
+            }
+        }
+        for (l, n) in rows.iter().enumerate() {
+            lines[y as usize + l] += n;
+        }
+        out.push((x as u8, y as u8));
+        x += w + 8;
+        shelf = shelf.max(h);
+        total += k;
+    }
+    out
+}
+
+/// `msx1-rom` en **grille × couches** (ADR-074) : les sprites matériels de
+/// chaque frame (tuiles occupées, dans l'ordre des numéros, données de
+/// `msx1-patterns`) sont placés à la position de l'objet plus leur décalage,
+/// les objets étant disposés par [`grid_rom_layout`] (4 sprites par ligne au
+/// plus, 32 en tout). Taille des sprites (registre 1) : celle des tuiles.
+fn msx1_grid_rom(
+    ctx: &ExportContext<'_>,
+    frames: &[ScopedFrame<'_>],
+    decomposed: &[Vec<sprite_hardware::compose::LayerFrame>],
+) -> Result<ExportOutput, FormatError> {
+    let tile = frames.first().map_or(sprite_core::Size::new(16, 16), |f| {
+        sprite_hardware::validate::hardware_sprite_size(ctx.mode, f.sprite.size)
+    });
+    let objects: Vec<(u32, Vec<usize>, usize)> = frames
+        .iter()
+        .zip(decomposed)
+        .map(|(f, layers)| {
+            let size = f.sprite.size;
+            let mut rows = vec![0usize; size.height as usize];
+            for l in layers {
+                let y0 = l.offset.y.max(0) as usize;
+                for n in rows.iter_mut().skip(y0).take(tile.height as usize) {
+                    *n += 1;
+                }
+            }
+            (size.width, rows, layers.len())
+        })
+        .collect();
+    let layout = grid_rom_layout(&objects, 4);
+    let mut pat = Vec::new();
+    let mut placed = Vec::new();
+    for (layers, &(x, y)) in decomposed.iter().zip(&layout) {
+        for l in layers {
+            let patn = (pat.len() / 8) as u8;
+            pat.extend(msx1::encode_pattern(&l.frame)?);
+            let colour = l.palette.entries.get(1).map_or(15, |c| c.0) as u8;
+            placed.push((
+                x.saturating_add(l.offset.x.clamp(0, 255) as u8),
+                y.saturating_add(l.offset.y.clamp(0, 255) as u8),
+                patn,
+                colour,
+            ));
+        }
+    }
+    let pn = format!("{}.pat", ctx.base);
+    let program = crate::asm::msx1_example_rom(&pn, "exemple.rom", tile.width == 16, 1, &placed);
+    let shown = layout.len();
+    Ok(ExportOutput {
+        files: vec![
+            OutputFile {
+                name: pn,
+                bytes: pat,
+            },
+            OutputFile {
+                name: "exemple.asm".into(),
+                bytes: program.into_bytes(),
+            },
+        ],
+        manifest: vec![tr!(
+            "exemple.asm : {shown} objet(s) composé(s) affiché(s) en grille × couches, {} sprite(s) matériel(s) (tuiles de {}×{}) ; chaque tuile à la position de l'objet + son décalage, au plus 4 sprites par ligne et 32 en tout.",
+            placed.len(),
+            tile.width,
+            tile.height
         )],
         records: Vec::new(),
     })
@@ -8476,7 +8690,10 @@ impl Exporter for MsxBasicSprites {
         let composite = msx_needs_composite_program(ctx)?;
         for &sref in &ctx.sprites {
             let sprite = ctx.project.sprite(sref)?;
-            if *size.get_or_insert(sprite.size) != sprite.size {
+            // Taille des sprites matériels : celle des tuiles d'une grille ×
+            // couches (ADR-074), sinon celle de l'image.
+            let hw = sprite_hardware::validate::hardware_sprite_size(ctx.mode, sprite.size);
+            if *size.get_or_insert(hw) != hw {
                 return Err(FormatError::Unsupported(tr!(
                     "sprite « {} » : tous les sprites doivent avoir la même taille (registre global du VDP)",
                     sprite.name
@@ -8508,6 +8725,7 @@ impl Exporter for MsxBasicSprites {
                 colors: Vec::new(),
                 color: cc.codes.get(colour_index).map_or(15, |c| c.0 as u8),
                 planes: Vec::new(),
+                offsets: Vec::new(),
             };
             for f in &frames {
                 match mode {
@@ -8561,7 +8779,7 @@ impl Exporter for MsxBasicSprites {
             data: crate::basic::data_choice(ctx.options)?,
             mode,
             screen: ctx.options.number("screen", default_screen, 1..=12)? as u8,
-            size: first.size.width,
+            size: sprite_hardware::validate::hardware_sprite_size(ctx.mode, first.size).width,
             magnified: ctx.options.flag("agrandi", false)?,
             palette,
             example: if ctx.options.flag("exemple", true)? {
@@ -8602,7 +8820,29 @@ impl Exporter for MsxBasicSprites {
                 crate::basic::DataFormat::Decimal => t("hexadécimal"),
             }
         )];
+        let grid = sprites
+            .iter()
+            .any(|s| s.offsets.iter().any(|&o| o != (0, 0)));
         for (n, s) in sprites.iter().enumerate() {
+            if grid {
+                let tiles: Vec<String> = s
+                    .offsets
+                    .iter()
+                    .zip(&s.planes)
+                    .map(|(&(dx, dy), c)| tr!("(+{dx}, +{dy}) couleur {c}"))
+                    .collect();
+                manifest.push(tr!(
+                    "sprite {n} : « {} », grille × couches, {} sprite(s) matériel(s), motifs {} à {} : sprite r de la frame f = {} + {}·f + r ; décalages et couleurs : {}",
+                    s.name,
+                    s.planes.len(),
+                    g.first_patterns[n],
+                    g.first_patterns[n] + s.patterns.len() as u32 - 1,
+                    g.first_patterns[n],
+                    s.planes.len(),
+                    tiles.join(", ")
+                ));
+                continue;
+            }
             if composite {
                 manifest.push(tr!(
                     "sprite {n} : « {} », {} plan(s), motifs {} à {} : plan r de la frame f = {} + {}·f + r{}",
@@ -8637,7 +8877,11 @@ impl Exporter for MsxBasicSprites {
                 }
             ));
         }
-        if let Some(l) = g.compose_line {
+        if let Some(l) = g.compose_line.filter(|_| grid) {
+            manifest.push(tr!(
+                "sprites composés en grille × couches : H=premier sprite, S=sprite, F=frame, X, Y puis GOSUB {l} ; le sprite H+r est placé en X + DX, (Y + DY) AND 255 (décalages doublés par l'option agrandi) ; un octet Y de 208 (&D0), qui arrêterait la table d'attributs, devient 209 (sprite caché, sous l'écran) ; un X au-delà de 255 cache le sprite ; 4 sprites par ligne au plus, sprites des autres objets compris."
+            ));
+        } else if let Some(l) = g.compose_line {
             manifest.push(match mode {
                 SpriteMode::Mode1 => tr!(
                     "sprites composés : H=premier plan, S=sprite, F=frame, X, Y puis GOSUB {l} ; les plans H à H+N−1 reçoivent la même position (plan de devant d'abord) ; 4 sprites par ligne au plus, plans des autres objets compris."
@@ -8695,7 +8939,16 @@ fn msx_needs_composite_program(ctx: &ExportContext<'_>) -> Result<bool, FormatEr
     };
     for &sref in &ctx.sprites {
         let sprite = ctx.project.sprite(sref)?;
-        if sprite_hardware::compose::effective_stack(rule, sprite).len() > 1 {
+        let stack = sprite_hardware::compose::effective_stack(rule, sprite);
+        // Grille × couches (ADR-074) : un sprite d'une seule tuile en (0, 0)
+        // garde la forme simple ; plusieurs tuiles, ou une tuile décalée,
+        // demandent la forme composée (décalages par sprite matériel).
+        if rule.grid_tile(sprite.size).is_some() {
+            let tiles = sprite_hardware::compose::grid_sprites(rule, &stack, sprite);
+            if !matches!(tiles.as_slice(), [g] if (g.col, g.row) == (0, 0)) {
+                return Ok(true);
+            }
+        } else if stack.len() > 1 {
             return Ok(true);
         }
     }
@@ -8727,6 +8980,7 @@ fn msx_composite_sprite(
         colors: Vec::new(),
         color: 0,
         planes: Vec::new(),
+        offsets: Vec::new(),
     };
     for (i, f) in frames.iter().enumerate() {
         let layers = decompose_scoped(ctx, f)?;
@@ -8737,9 +8991,20 @@ fn msx_composite_sprite(
                 SpriteMode::Mode2 => 0,
             })
             .collect();
+        // Grille × couches (ADR-074) : décalage de chaque sprite matériel.
+        let offsets: Vec<(u16, u16)> = layers
+            .iter()
+            .map(|l| {
+                (
+                    l.offset.x.clamp(0, i32::from(u16::MAX)) as u16,
+                    l.offset.y.clamp(0, i32::from(u16::MAX)) as u16,
+                )
+            })
+            .collect();
         if i == 0 {
             data.planes = planes;
-        } else if planes != data.planes {
+            data.offsets = offsets;
+        } else if planes != data.planes || offsets != data.offsets {
             return Err(FormatError::Unsupported(tr!(
                 "sprite « {} » : plans différents d'une frame à l'autre",
                 sprite.name
@@ -9213,8 +9478,9 @@ fn composite_single_layer(
         return Ok(None);
     };
     let stack = sprite_hardware::compose::effective_stack(rule, sprite);
-    // Grille × couches du C64 (ADR-073) : la couche de l'unique tuile occupée.
-    let kinds: Vec<LayerKind> = if rule.grid_tile().is_some() {
+    // Grille × couches (C64, ADR-073 ; TMS9918A, ADR-074) : la couche de
+    // l'unique tuile occupée.
+    let kinds: Vec<LayerKind> = if rule.grid_tile(sprite.size).is_some() {
         sprite_hardware::compose::grid_sprites(rule, &stack, sprite)
             .iter()
             .map(|g| g.kind)
@@ -17253,6 +17519,210 @@ mod tests {
         h.sheets[0].sprites[0].name = p.sheets[0].sprites[0].name.clone();
         let b = run_export(&h, "msx-basic-sprites", &ExportScope::Project).unwrap();
         assert_eq!(a[0].bytes, b[0].bytes);
+    }
+
+    /// Projet `machine/hw-composite` (TMS9918A) d'un sprite composé en
+    /// grille × couches de taille `size`, de plans `slots` (devant d'abord)
+    /// et de pixels `(x, y, index)` sur la frame 0.
+    fn tms_grid_project(
+        machine: &str,
+        size: sprite_core::Size,
+        slots: &[u8],
+        pixels: &[(i32, i32, u32)],
+    ) -> Project {
+        use sprite_core::{LayerKind, LayerStack};
+        let (_, m) = find_mode(machine, "hw-composite").unwrap();
+        let mut p = Project::new(
+            "grille",
+            machine,
+            "hw-composite",
+            default_palette(m),
+            size,
+            0,
+        )
+        .unwrap();
+        let s = &mut p.sheets[0].sprites[0];
+        s.layers = Some(LayerStack::new(
+            slots.iter().map(|&slot| LayerKind::TmsPlane { slot }),
+        ));
+        let f = &mut s.animations[0].frames[0];
+        for &(x, y, v) in pixels {
+            f.pixels.set(Point::new(x, y), v);
+        }
+        p
+    }
+
+    /// Vecteur de référence de la grille × couches du TMS9918A (ADR-074) :
+    /// 16×8 en tuiles de 8×8, plan 1 sur les deux tuiles, plan 2 sur la
+    /// seconde ; un motif par tuile occupée, dans l'ordre des numéros.
+    #[test]
+    fn msx1_grid_patterns_reference_vector() {
+        let size = sprite_core::Size::new(16, 8);
+        let mut out = Vec::new();
+        for machine in ["msx1", "ti99"] {
+            let p = tms_grid_project(machine, size, &[1, 2], &[(0, 0, 1), (9, 0, 1), (15, 7, 2)]);
+            let files = run_export(&p, "msx1-patterns", &ExportScope::Project).unwrap();
+            let pat = files.iter().find(|f| f.name.ends_with(".pat")).unwrap();
+            let mut want = vec![0u8; 3 * 8];
+            want[0] = 0x80; // n+0 : plan 1, tuile (0, 0), pixel (0, 0)
+            want[8] = 0x40; // n+1 : plan 1, tuile (1, 0), pixel (9, 0) = bit 6
+            want[23] = 0x01; // n+2 : plan 2, tuile (1, 0), pixel (15, 7)
+            assert_eq!(pat.bytes, want, "{machine}");
+            let manifest = manifest_of(&files);
+            for line in [
+                "grille × couches de 2×1 tuiles de 8×8 (16×8 pixels), 3 tuile(s) occupée(s)",
+                "numéros de motif des sprites matériels (dans l'ordre des numéros) : 0, 1, 2",
+                "sprite n+1 : couche 0 « Plan 1 », tuile (1, 0) → X + 8, Y + 0",
+                "sprite n+2 : couche 1 « Plan 2 », tuile (1, 0) → X + 8, Y + 0",
+                "rangée 0 : 3",
+                "jamais 208 (&D0",
+            ] {
+                assert!(manifest.contains(line), "{line}\n{manifest}");
+            }
+            out.push(pat.bytes.clone());
+        }
+        assert_eq!(out[0], out[1]);
+        // 32×32 en tuiles de 16×16 : blocs HG, BG, HD, BD de chaque tuile ;
+        // tuile (0, 1) vide omise.
+        let p = tms_grid_project(
+            "msx1",
+            sprite_core::Size::new(32, 32),
+            &[1],
+            &[(0, 0, 1), (24, 0, 1), (31, 31, 1)],
+        );
+        let files = run_export(&p, "msx1-patterns", &ExportScope::Project).unwrap();
+        let pat = files.iter().find(|f| f.name.ends_with(".pat")).unwrap();
+        assert_eq!(pat.bytes.len(), 3 * 32);
+        assert_eq!(pat.bytes[0], 0x80);
+        // Tuile (1, 0), pixel local (8, 0) : bloc HD (octets 16 à 23), bit 7.
+        assert_eq!(pat.bytes[32 + 16], 0x80);
+        // Tuile (1, 1), pixel local (15, 15) : dernier octet, bit 0.
+        assert_eq!(pat.bytes[3 * 32 - 1], 0x01);
+        assert!(manifest_of(&files).contains(": 0, 4, 8"));
+    }
+
+    /// Une 5ᵉ tuile occupée sur une rangée (4 sprites par ligne) ou un 33ᵉ
+    /// sprite : l'export natif échoue proprement ; 4 tuiles passent.
+    #[test]
+    fn msx1_grid_exports_refuse_a_fifth_tile_on_a_row() {
+        let size = sprite_core::Size::new(64, 16);
+        let four: Vec<(i32, i32, u32)> = (0..4).map(|c| (16 * c, 0, 1)).collect();
+        let p = tms_grid_project("msx1", size, &[1, 2], &four);
+        assert!(run_export(&p, "msx1-patterns", &ExportScope::Project).is_ok());
+        let mut five = four.clone();
+        five.push((20, 3, 2));
+        let q = tms_grid_project("ti99", size, &[1, 2], &five);
+        let err = run_export(&q, "msx1-patterns", &ExportScope::Project).unwrap_err();
+        assert!(matches!(err, FormatError::NotCompliant { .. }), "{err}");
+        let q = tms_grid_project("msx1", size, &[1, 2], &five);
+        for e in ["msx1-patterns", "msx1-rom", "msx-basic-sprites"] {
+            let err = run_export(&q, e, &ExportScope::Project).unwrap_err();
+            assert!(
+                matches!(err, FormatError::NotCompliant { .. }),
+                "{e} : {err}"
+            );
+        }
+    }
+
+    /// Cartouche d'exemple en grille : chaque tuile à la position de l'objet
+    /// plus son décalage, octet Y = haut − 1, motifs des tuiles.
+    #[test]
+    fn msx1_grid_rom_places_tiles_at_their_offsets() {
+        assert_eq!(
+            grid_rom_layout(&[(16, vec![2; 8], 2), (16, vec![3; 8], 3)], 4),
+            vec![(8, 8), (8, 24)]
+        );
+        let p = tms_grid_project(
+            "msx1",
+            sprite_core::Size::new(16, 8),
+            &[1, 2],
+            &[(0, 0, 1), (9, 0, 1), (15, 7, 2)],
+        );
+        let files = run_export(&p, "msx1-rom", &ExportScope::Project).unwrap();
+        let asm = files.iter().find(|f| f.name == "exemple.asm").unwrap();
+        let text = String::from_utf8_lossy(&asm.bytes);
+        let e = &p.palettes[0].entries;
+        for want in [
+            format!("db 7, 8, 0, {}\n", e[1].0),
+            format!("db 7, 16, 1, {}\n", e[1].0),
+            format!("db 7, 16, 2, {}\n", e[2].0),
+        ] {
+            assert!(text.contains(&want), "{want}\n{text}");
+        }
+        let pat = files.iter().find(|f| f.name.ends_with(".pat")).unwrap();
+        assert_eq!(pat.bytes.len(), 24);
+        assert!(manifest_of(&files).contains("3 sprite(s) matériel(s) (tuiles de 8×8)"));
+    }
+
+    /// Export BASIC MSX1 en grille × couches : forme « grille » (tableaux
+    /// DX/DY, garde de l'octet Y 208 et du X au-delà de 255), décalages
+    /// doublés par `agrandi`, exemple centré sur toute la grille.
+    #[test]
+    fn msx_basic_grid_programs() {
+        let p = tms_grid_project(
+            "msx1",
+            sprite_core::Size::new(16, 8),
+            &[1, 2],
+            &[(0, 0, 1), (9, 0, 1), (15, 7, 2)],
+        );
+        let raw = run_export(&p, "msx1-patterns", &ExportScope::Project).unwrap();
+        let pat = raw.iter().find(|f| f.name.ends_with(".pat")).unwrap();
+        let hex = ExportOptions::parse(["data=hex"]).unwrap();
+        let c = run_export_with(&p, "msx-basic-sprites", &ExportScope::Project, &hex).unwrap();
+        let text = String::from_utf8_lossy(&c[0].bytes).into_owned();
+        assert_eq!(hex_data(&text), pat.bytes, "{text}");
+        let e = &p.palettes[0].entries;
+        let (c1, c2) = (e[1].0, e[2].0);
+        for want in [
+            "' Composer : H=premier sprite, S=sprite, F=frame, X, Y : GOSUB ".to_owned(),
+            "'   tuiles 0.0,1.0,1.0 (colonne.ligne, 8x8)".to_owned(),
+            "SCREEN 2,0:".to_owned(),
+            "DIM Q(0),N(0),O(0),K(2),DX(2),DY(2)".to_owned(),
+            format!(
+                "Q(0)=0:N(0)=3:O(0)=0:K(0)={c1}:DX(0)=0:DY(0)=0:K(1)={c1}:DX(1)=8:DY(1)=0:K(2)={c2}:DX(2)=8:DY(2)=0"
+            ),
+            "FOR R=0 TO N(S)-1:I=O(S)+R:U=X+DX(I):V=(Y+DY(I)) AND 255:IF U>255 THEN U=0:V=209"
+                .to_owned(),
+            "IF V=208 THEN V=209".to_owned(),
+            "PUT SPRITE H+R,(U,V),K(I),Q(S)+F*N(S)+R:NEXT R:RETURN".to_owned(),
+            // Objet de 16×8 centré : X = (256 − 16) / 2, Y = (192 − 8) / 2 − 1.
+            "FOR F=0 TO 0:H=0:S=0:X=120:Y=91:GOSUB ".to_owned(),
+        ] {
+            assert!(text.contains(&want), "{want}\n{text}");
+        }
+        let manifest = manifest_of(&c);
+        assert!(
+            manifest.contains("(+8, +0) couleur") && manifest.contains("devient 209"),
+            "{manifest}"
+        );
+        // Agrandi : décalages et étendue doublés.
+        let mag = ExportOptions::parse(["data=hex", "agrandi=oui"]).unwrap();
+        let c = run_export_with(&p, "msx-basic-sprites", &ExportScope::Project, &mag).unwrap();
+        let text = String::from_utf8_lossy(&c[0].bytes).into_owned();
+        assert!(text.contains("SCREEN 2,1:"), "{text}");
+        assert!(text.contains(":DX(1)=16:DY(1)=0:"), "{text}");
+        assert!(text.contains("X=112:Y=87:GOSUB "), "{text}");
+        // Un seul plan sur une grille 32×16 : forme grille aussi ; un sprite
+        // d'une tuile garde la forme simple (voir msx_basic_composite_programs).
+        let one = tms_grid_project(
+            "msx1",
+            sprite_core::Size::new(32, 16),
+            &[1],
+            &[(0, 0, 1), (16, 0, 1)],
+        );
+        let c = run_export(&one, "msx-basic-sprites", &ExportScope::Project).unwrap();
+        let text = String::from_utf8_lossy(&c[0].bytes).into_owned();
+        assert!(text.contains("SCREEN 2,2:"), "{text}");
+        assert!(text.contains(":DX(1)=16:DY(1)=0"), "{text}");
+        // Tailles de sprites matériels différentes (tuiles 16×16 et 8×8) :
+        // refusé (registre 1 global).
+        let mut mixed = one.clone();
+        let small = tms_grid_project("msx1", sprite_core::Size::new(24, 8), &[1], &[(0, 0, 1)]);
+        let mut s2 = small.sheets[0].sprites[0].clone();
+        s2.name = "petit".into();
+        mixed.sheets[0].sprites.push(s2);
+        mixed.assign_ids();
+        assert!(run_export(&mixed, "msx-basic-sprites", &ExportScope::Project).is_err());
     }
 
     /// Projet `machine/hw-composite` (V9938) 8×8 d'un sprite de pile `stack`

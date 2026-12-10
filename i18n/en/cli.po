@@ -286,3 +286,6 @@ msgstr "grid of {cols}×{rows} tiles of {}×{}: {} hardware sprite(s) of {max} (
 
 msgid "sprite n+{i} : couche {} « {label} », tuile ({}, {}) → X + {}, Y + {}"
 msgstr "sprite n+{i}: layer {} “{label}”, tile ({}, {}) → X + {}, Y + {}"
+
+msgid "sprites par ligne ({per_line} au plus) : {}"
+msgstr "sprites per line ({per_line} at most): {}"
