@@ -4950,7 +4950,9 @@ impl Exporter for MsxRom {
                 name: paln.clone(),
                 bytes: msx2::encode_palette(&cc.codes),
             });
-            crate::asm::msx2_example_rom(&pn, &cn, &paln, "exemple.rom", 1, &placed2)
+            // Taille des sprites globale au VDP (R1, bit SI) : celle du projet
+            // (taille uniforme), 8×8 comprise.
+            crate::asm::msx2_example_rom_sized(&pn, &cn, &paln, "exemple.rom", 1, size16, &placed2)
         } else {
             crate::asm::msx1_example_rom(&pn, "exemple.rom", size16, 1, &placed1)
         };
@@ -11923,7 +11925,9 @@ fn msx2_composite_rom(ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatErr
         format!("{}.col", ctx.base),
         format!("{}.pal", ctx.base),
     );
-    let program = crate::asm::msx2_example_rom(&pn, &cn, &paln, "exemple.rom", 1, &placed);
+    // R1 suit la taille des plans (bit SI : 16×16 ou 8×8).
+    let program =
+        crate::asm::msx2_example_rom_sized(&pn, &cn, &paln, "exemple.rom", 1, size == 16, &placed);
     let shown = layout.len();
     Ok(ExportOutput {
         files: vec![
@@ -18189,6 +18193,35 @@ mod tests {
                 matches!(err, FormatError::NotCompliant { .. }),
                 "{e} : {err}"
             );
+        }
+    }
+
+    /// Cartouche `msx2-rom` hors grille : R1 suit la taille des sprites du
+    /// projet (bit SI du V9938 : `&42` en 16×16, `&40` en 8×8), en sprite
+    /// simple comme en mode composé, sur les trois machines du V9938/V9958.
+    /// Régression : la cartouche d'un projet 8×8 réglait R1 = `&42`.
+    #[test]
+    fn msx2_rom_register1_follows_sprite_size() {
+        for machine in ["msx2", "msx2plus", "msx-turbo-r"] {
+            for mode in ["hw-sprite-m2", "hw-composite"] {
+                for (side, r1) in [(8, "0x40"), (16, "0x42")] {
+                    let (_, m) = find_mode(machine, mode).unwrap();
+                    let p = Project::new(
+                        "Démo",
+                        machine,
+                        mode,
+                        default_palette(m),
+                        sprite_core::Size::new(side, side),
+                        sprite_hardware::model::default_fill(m),
+                    )
+                    .unwrap();
+                    let files = run_export(&p, "msx2-rom", &ExportScope::Project).unwrap();
+                    let asm = files.iter().find(|f| f.name == "exemple.asm").unwrap();
+                    let text = String::from_utf8_lossy(&asm.bytes);
+                    let want = format!("db 0x06, 0, {r1}, 1,");
+                    assert!(text.contains(&want), "{machine}/{mode} {side}×{side}");
+                }
+            }
         }
     }
 

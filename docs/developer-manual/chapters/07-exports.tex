@@ -5504,7 +5504,8 @@ programment directement le circuit vidéo puis copient les données exportées.
     = ligne $-$ 1, terminateur \hex{\&D0}). L'exporteur affiche au plus 32
     frames, quatre par ligne, couleur = index~1 de chaque sprite.
   \item[\code{msx2-rom} (\code{msx2\_example\_rom})] V9938 en Graphic~4
-    (SCREEN~5, 192 lignes : R0 = \hex{\&06}, R1 = \hex{\&42}, R5 = \hex{\&EF} et
+    (SCREEN~5, 192 lignes : R0 = \hex{\&06}, R1 = \hex{\&42} pour des sprites
+    16×16 et \hex{\&40} en 8×8, bit SI, \code{msx2\_example\_rom\_sized}, R5 = \hex{\&EF} et
     R11 = 0 → attributs en \hex{\&7600}, table de couleurs en \hex{\&7400},
     R6 = \hex{\&0F} → motifs en \hex{\&7800}, R8 = \hex{\&08}) ; effacement de la
     page~0 ; palette par R16 = 0 puis 32 octets sur le port \hex{\&9A} ; copie
