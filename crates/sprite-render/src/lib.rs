@@ -1024,6 +1024,54 @@ mod tests {
         assert_eq!(hw.get(40, 20), Some(ctx.rgba(2)));
     }
 
+    /// Grille × couches du V9938 (ADR-075) : l'aperçu matériel n'affiche
+    /// pas la 9ᵉ tuile occupée d'une rangée (8 sprites par ligne) et la
+    /// surligne ; chaque tuile garde ses propres couleurs par ligne.
+    #[test]
+    fn v9938_grid_hardware_preview_drops_the_ninth_tile_of_a_row() {
+        use sprite_core::{Frame, LayerKind, LayerStack, V9938Combine};
+        let (_, mode) = find_mode("msx2plus", "hw-composite").unwrap();
+        let size = Size::new(144, 32);
+        let mut p = Project::new(
+            "t",
+            "msx2plus",
+            "hw-composite",
+            default_palette(mode),
+            size,
+            0,
+        )
+        .unwrap();
+        let s = &mut p.sheets[0].sprites[0];
+        s.layers = Some(LayerStack::new([LayerKind::V9938Plane {
+            slot: 1,
+            combine: V9938Combine::Overlay,
+        }]));
+        let mut f = Frame::new(size, 0).unwrap();
+        // Rangée 0 : 9 tuiles d'un plan, une couleur différente par tuile.
+        for c in 0..9 {
+            f.pixels.set(Point::new(16 * c, 0), 2 + c as u32);
+        }
+        // Rangée 1 : une tuile, affichée.
+        f.pixels.set(Point::new(40, 20), 3);
+        s.animations[0].frames[0] = f;
+        let ctx = ColorContext::for_sprite(mode, &p, &p.sheets[0].sprites[0]);
+        let hw = view(
+            &p,
+            mode,
+            LayerView {
+                hidden: 0,
+                hardware: true,
+            },
+        );
+        assert_eq!(hw.get(0, 0), Some(ctx.rgba(2)));
+        assert_eq!(hw.get(112, 0), Some(ctx.rgba(9)));
+        assert_eq!(
+            hw.get(128, 0),
+            Some(Rgba8::BLACK.blend(MISMATCH_COLOR, 0.6))
+        );
+        assert_eq!(hw.get(40, 20), Some(ctx.rgba(3)));
+    }
+
     /// V9938 : l'image composée est en codes ; masquer un plan affiche ce que
     /// le VDP montrerait sans lui (le OU perd son bit), sans toucher aux
     /// données.

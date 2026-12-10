@@ -440,11 +440,12 @@ pub enum SizeRule {
     },
     /// Largeur multiple de `tile.width` et hauteur multiple de
     /// `tile.height`, jusqu'à `max` : image d'une **grille × couches**
-    /// (`CompositionRule::grid_tile`, ADR-073 et ADR-074), découpée en tuiles
-    /// de la taille d'un sprite matériel (C64 : 24×21 pixels haute
+    /// (`CompositionRule::grid_tile`, ADR-073, ADR-074 et ADR-075), découpée
+    /// en tuiles de la taille d'un sprite matériel (C64 : 24×21 pixels haute
     /// résolution, `max` 192×168, soit 8 tuiles de large ou de haut ;
     /// TMS9918A : 8×8, ou 16×16 quand les deux dimensions en sont multiples,
-    /// `max` 256×192, l'écran).
+    /// `max` 256×192, l'écran ; V9938/V9958 : mêmes tuiles, `max` 256×208,
+    /// 32 cases et 8 colonnes pour une couche pleine).
     ///
     /// `max_tiles` et `max_per_row` ne sont **pas** imposés par
     /// [`SizeRule::accepts`] : les tuiles vides n'occupent aucun sprite
@@ -475,8 +476,8 @@ pub enum SizeRule {
         /// multiple.
         tile: Size,
         /// Tuile plus grande employée quand les deux dimensions de l'image en
-        /// sont multiples (TMS9918A : sprites 16×16, bit SI du registre 1,
-        /// sinon 8×8) ; `None` si la tuile est unique (C64).
+        /// sont multiples (TMS9918A et V9938 : sprites 16×16, bit SI du
+        /// registre 1, sinon 8×8) ; `None` si la tuile est unique (C64).
         large_tile: Option<Size>,
         /// Taille maximale de l'image.
         max: Size,
@@ -484,8 +485,8 @@ pub enum SizeRule {
         /// sprites matériels d'une couche pleine).
         max_tiles: u32,
         /// Colonnes au plus d'une taille choisie par conversion (sprites par
-        /// ligne de balayage : 4 sur le TMS9918A ; 8 sur le C64, sans limite
-        /// inférieure au total).
+        /// ligne de balayage : 4 sur le TMS9918A, 8 sur le V9938 ; 8 sur le
+        /// C64, sans limite inférieure au total).
         max_per_row: u32,
     },
 }
@@ -830,6 +831,16 @@ pub enum CompositionRule {
     /// et `sprite-verify msx2-composite`). Un objet a donc `per_line` plans au
     /// plus, et `max_or` plans au plus en OU (codes de 4 bits : 4 plans
     /// donnent déjà les 15 couleurs).
+    ///
+    /// Grille × couches (ADR-075, [`CompositionRule::grid_tile`]) : l'image
+    /// peut mesurer un multiple de 8×8 ; chaque plan est découpé en tuiles de
+    /// 16×16 (ou de 8×8) et chaque tuile occupée est un sprite matériel avec
+    /// sa propre table de couleurs par ligne (la décomposition par ligne se
+    /// fait tuile par tuile). Les sprites sont numérotés case par case : un
+    /// groupe OU est formé des tuiles d'une même case, plan de base (CC = 0)
+    /// en tête, car un plan à CC = 1 se combine avec le plan à CC = 0 de
+    /// numéro inférieur **le plus proche**. 32 sprites en tout et `per_line`
+    /// tuiles occupées par rangée.
     V9938Planes {
         /// Sprites affichés au plus sur une ligne : 8.
         per_line: u8,
@@ -1178,15 +1189,15 @@ impl CompositionRule {
     }
 
     /// Taille d'une tuile du modèle **grille × couches** pour une image de
-    /// taille `size` (ADR-073, ADR-074), `None` pour les techniques qui ne
+    /// taille `size` (ADR-073, ADR-074, ADR-075), `None` pour les techniques qui ne
     /// l'emploient pas. Dans ce modèle, chaque couche superposée couvre
     /// **toute** l'image, découpée en tuiles de la taille d'un sprite matériel
     /// depuis le coin supérieur gauche : chaque tuile non vide d'une couche
     /// est un sprite matériel, placé à la position de l'objet plus
     /// `(largeur·col, hauteur·ligne)`, avec la couleur propre de la couche.
     /// Les numéros de sprites sont attribués couche par couche (de l'avant
-    /// vers l'arrière), ce qui garde la priorité entre couches (voir
-    /// `compose::grid_sprites`).
+    /// vers l'arrière), ce qui garde la priorité entre couches, sauf sur le
+    /// V9938 où ils le sont case par case (voir `compose::grid_sprites`).
     ///
     /// - C64 : 24×21 pixels haute résolution quelle que soit l'image (la
     ///   couche multicolore y garde ses pixels doubles : 12×21 paires) ;
@@ -1196,7 +1207,13 @@ impl CompositionRule {
     ///   les deux dimensions de l'image sont multiples de 16 (moins de sprites
     ///   par ligne pour la même largeur), de **8×8** sinon. Une image de 8×8
     ///   ou de 16×16 est donc une seule tuile, comme avant la grille ;
-    /// - V9938 : non encore (tranche suivante).
+    /// - V9938/V9958 (MSX2, MSX2+, turbo R, sprite mode 2, ADR-075) : même
+    ///   règle que le TMS9918A (bit SI du registre 1, *V9938 Technical Data
+    ///   Book*, registre R#1) ; chaque tuile d'un plan a en plus **sa propre**
+    ///   table de couleurs par ligne (16 octets par sprite). Les numéros y
+    ///   sont attribués **case par case** (puis plan par plan dans la case),
+    ///   et non couche par couche, pour la règle du bit CC (voir
+    ///   `compose::grid_sprites`).
     ///
     /// ```
     /// use sprite_core::Size;
@@ -1207,11 +1224,15 @@ impl CompositionRule {
     /// assert_eq!(tms.grid_tile(Size::new(32, 32)), Some(Size::new(16, 16)));
     /// assert_eq!(tms.grid_tile(Size::new(24, 16)), Some(Size::new(8, 8)));
     /// assert_eq!(tms.grid_tile(Size::new(8, 8)), Some(Size::new(8, 8)));
+    /// let v9938 = CompositionRule::V9938Planes { per_line: 8, max_or: 4 };
+    /// assert_eq!(v9938.grid_tile(Size::new(64, 16)), Some(Size::new(16, 16)));
+    /// assert_eq!(v9938.grid_tile(Size::new(16, 16)), Some(Size::new(16, 16)));
+    /// assert_eq!(v9938.grid_tile(Size::new(24, 8)), Some(Size::new(8, 8)));
     /// ```
     pub fn grid_tile(self, size: sprite_core::Size) -> Option<sprite_core::Size> {
         match self {
             CompositionRule::C64MulticolorHires { .. } => Some(sprite_core::Size::new(24, 21)),
-            CompositionRule::PriorityOverlay { .. } => {
+            CompositionRule::PriorityOverlay { .. } | CompositionRule::V9938Planes { .. } => {
                 let side = if size.width.is_multiple_of(16) && size.height.is_multiple_of(16) {
                     16
                 } else {
@@ -1219,9 +1240,7 @@ impl CompositionRule {
                 };
                 Some(sprite_core::Size::new(side, side))
             }
-            CompositionRule::V9938Planes { .. }
-            | CompositionRule::NextRelative { .. }
-            | CompositionRule::Tiles { .. } => None,
+            CompositionRule::NextRelative { .. } | CompositionRule::Tiles { .. } => None,
         }
     }
 

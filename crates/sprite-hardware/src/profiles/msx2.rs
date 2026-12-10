@@ -38,6 +38,44 @@
 //! depuis `hw-sprite-m2` est sans perte. Le MSX2+ et le turbo R (V9958)
 //! reprennent ce mode tel quel.
 //!
+//! ## Grille × couches (ADR-075)
+//!
+//! L'image d'un sprite composé peut mesurer un **multiple** de 8×8 pixels
+//! (jusqu'à 256×208, la plus grande hauteur multiple de 16 qui tienne dans
+//! les 212 lignes de SCREEN 5 à 8). Elle est découpée en tuiles de la taille
+//! des sprites du VDP : **16×16** si les deux dimensions sont multiples de
+//! 16, **8×8** sinon (taille globale, bit SI de R#1 ; l'agrandissement, bit
+//! MAG, reste distinct et double tous les décalages). Chaque plan couvre
+//! toute l'image ; chacune de ses tuiles non vides (dans au moins une frame)
+//! est un sprite matériel avec **sa propre** table de couleurs de 16 octets
+//! (la décomposition par ligne se fait tuile par tuile), placé en
+//! `X + T·colonne`, `Y + T·ligne`. Les numéros sont attribués **case par
+//! case** (ligne par ligne), puis plan par plan dans la case : un groupe OU
+//! est formé des tuiles d'une même case, plan de base (CC = 0) en tête, car
+//! un plan à CC = 1 prend la priorité du plan à CC = 0 de numéro inférieur
+//! le plus proche (MSX2 Technical Handbook, ch. 4, § 5.3.2 ; openMSX,
+//! `SpriteConverter::drawMode2`, ADR-057) ; numérotés couche par couche, les plans à CC = 1 de la première
+//! case suivraient le plan de base de la dernière case et ne se combineraient
+//! avec rien. En OU, la tuile du plan de base d'une case est gardée dès que
+//! la case a une tuile occupée (sinon ses plans à CC = 1 pourraient se
+//! trouver en tête de ligne, non affichés). Budgets du V9938 : 32 sprites en
+//! tout et **8 par ligne**, plans à CC = 1 compris ; un sprite compte sur
+//! toute sa plage verticale (openMSX, `SpriteChecker::checkSprites2` :
+//! seule la plage de Y est testée, pas le motif ; constaté par
+//! `sprite-verify msx2-composite`).
+//!
+//! Pièges de coordonnées de la table d'attributs (MSX2 Technical Handbook,
+//! ch. 4, § 5.3.2 ; V9938 Technical Data Book), pour **chaque** tuile :
+//! l'octet Y vaut la ligne du haut − 1 (comme en mode 1) ; c'est **216
+//! (&D8)** qui arrête la lecture de la table en sprite mode 2 (« setting this
+//! value to 216 (D8H) causes sprites after this sprite plane not to be
+//! displayed »), et non 208 comme en mode 1 : une tuile dont la ligne du haut
+//! serait 217 (ou −39) doit être cachée autrement (octet Y = 217 : ligne
+//! 218, sous les 212 lignes ; erreur de scène `scene.v9938-y216`) ; X tient
+//! sur 8 bits ; le bit EC est dans l'octet de couleur de **chaque ligne**
+//! (non géré). La table de couleurs d'un sprite est placée 512 octets avant
+//! la table d'attributs, 16 octets par sprite, dans l'ordre des numéros.
+//!
 //! Modes bitmap (référence `v9938-bitmap`) : page 0 de la VRAM, lignes
 //! consécutives, adresse d'un octet `y × octets_par_ligne + x / pixels_par_octet`
 //! (moins de 64 Kio : `&0000–&D3FF` au plus) :
@@ -187,6 +225,34 @@ pub const PER_LINE: u8 = 8;
 /// Plans au plus d'un groupe OU : 4 (codes de couleur de 4 bits).
 pub const MAX_OR_PLANES: u8 = 4;
 
+/// Sprites du V9938 en sprite mode 2 : 32 (MSX2 Technical Handbook, ch. 4,
+/// § 5.3).
+pub const SPRITE_COUNT: u8 = 32;
+
+/// Valeur de l'octet Y de la table d'attributs qui **arrête** la lecture de
+/// la table en sprite mode 2 : 216 (&D8), et non 208 comme en mode 1 (MSX2
+/// Technical Handbook, ch. 4, § 5.3.2 : « setting this value to 216 (D8H)
+/// causes sprites after this sprite plane not to be displayed » ; constaté
+/// dans msxec et openMSX par `sprite-verify msx2-composite`, cas de l'octet
+/// Y 216, ADR-075). Sur 212 lignes, un octet Y de 208 désigne la ligne 209,
+/// visible.
+pub const Y_TERMINATOR: u8 = 216;
+
+/// Octet Y de la table d'attributs d'un sprite du mode 2 dont la ligne du
+/// haut à l'écran est `top` : `top − 1` modulo 256, comme en mode 1
+/// ([`super::msx1::attribute_y`]).
+///
+/// ```
+/// use sprite_hardware::profiles::msx2::{attribute_y, Y_TERMINATOR};
+/// assert_eq!(attribute_y(0), 255);
+/// assert_eq!(attribute_y(217), Y_TERMINATOR);
+/// assert_eq!(attribute_y(-39), Y_TERMINATOR);
+/// assert_ne!(attribute_y(209), Y_TERMINATOR); // 208 n'arrête rien en mode 2
+/// ```
+pub const fn attribute_y(top: i32) -> u8 {
+    super::msx1::attribute_y(top)
+}
+
 /// Sprites matériels **composés** du mode 2 (ADR-057) : plans superposés ou
 /// combinés par OU (bit CC), voir le commentaire du module et
 /// [`crate::compose`]. Repris tel quel par le MSX2+ et le turbo R.
@@ -194,8 +260,18 @@ pub const HW_COMPOSITE_M2: ModeProfile = ModeProfile {
     id: "hw-composite",
     name: ts!("Sprites matériels composés mode 2 (plans superposés ou combinés par OU)"),
     constraints: &[],
+    // Grille × couches (ADR-075) : multiple de 8×8, tuiles de 16×16 si les
+    // deux dimensions en sont multiples ; 208 = plus grande hauteur multiple
+    // de 16 dans les 212 lignes de SCREEN 5 à 8.
+    size_rule: SizeRule::TileMultiple {
+        tile: Size::new(8, 8),
+        large_tile: Some(Size::new(16, 16)),
+        max: Size::new(256, 208),
+        max_tiles: SPRITE_COUNT as u32,
+        max_per_row: PER_LINE as u32,
+    },
     notes: ts!(
-        "Image en codes de couleur (0 transparent, 1–15), répartie entre les plans ligne par ligne. Superposition : N plans = N couleurs par ligne, le plus petit numéro devant. OU (bit CC) : là où les plans se recouvrent, le VDP affiche le OU de leurs codes (codes 1, 2, 4, 8 : 15 couleurs avec 4 plans). Même position, même taille ; un objet de N plans occupe N des 8 sprites de chacune de ses lignes."
+        "Image en codes de couleur (0 transparent, 1–15), répartie entre les plans ligne par ligne. Superposition : N plans = N couleurs par ligne, le plus petit numéro devant. OU (bit CC) : là où les plans se recouvrent, le VDP affiche le OU de leurs codes (codes 1, 2, 4, 8 : 15 couleurs avec 4 plans). Image de 8×8, de 16×16 ou multiple de 8×8 (grille de tuiles de 16×16 si les deux dimensions sont multiples de 16, sinon de 8×8 ; 256×208 au plus) : chaque tuile non vide d'un plan est un sprite matériel avec sa propre table de couleurs par ligne, numéroté case par case (plan de base puis plans en OU de la case). 32 sprites en tout et 8 par ligne : les tuiles occupées d'une même rangée, plans à CC = 1 compris."
     ),
     composition: Some(CompositionRule::V9938Planes {
         per_line: PER_LINE,

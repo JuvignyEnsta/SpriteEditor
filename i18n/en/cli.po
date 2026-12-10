@@ -289,3 +289,6 @@ msgstr "sprite n+{i}: layer {} “{label}”, tile ({}, {}) → X + {}, Y + {}"
 
 msgid "sprites par ligne ({per_line} au plus) : {}"
 msgstr "sprites per line ({per_line} at most): {}"
+
+msgid "V9938 : numéros case par case (plan de base puis plans en OU de la case) ; chaque tuile a sa propre table de couleurs par ligne"
+msgstr "V9938: numbers cell by cell (base plane then the cell's OR planes); each tile has its own per-line colour table"

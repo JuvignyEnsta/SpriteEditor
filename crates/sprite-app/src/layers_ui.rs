@@ -227,10 +227,23 @@ fn grid_layer_text(tiles: &[(usize, u8, u8)]) -> String {
         .iter()
         .map(|&(_, c, r)| format!("({c}, {r})"))
         .collect();
+    // Numéros consécutifs (couche par couche : C64, TMS9918A) ou non (V9938,
+    // case par case, ADR-075).
+    let consecutive = tiles.windows(2).all(|w| w[1].0 == w[0].0 + 1);
     match tiles {
         [] => t("aucune tuile occupée (aucun sprite matériel)").to_owned(),
         [(n, ..)] => tr!("sprite n+{n} : tuile {}", cells.join(", ")),
-        [(a, ..), .., (b, ..)] => tr!("sprites n+{a} à n+{b} : tuiles {}", cells.join(", ")),
+        [(a, ..), .., (b, ..)] if consecutive => {
+            tr!("sprites n+{a} à n+{b} : tuiles {}", cells.join(", "))
+        }
+        _ => {
+            let numbers: Vec<String> = tiles.iter().map(|&(n, ..)| format!("n+{n}")).collect();
+            tr!(
+                "sprites {} : tuiles {}",
+                numbers.join(", "),
+                cells.join(", ")
+            )
+        }
     }
 }
 
@@ -246,11 +259,19 @@ fn grid_cost_text(
     per_row: &[usize],
 ) -> (String, bool) {
     let max = rule.total_sprites();
-    let mut text = tr!(
-        "grille de {cols}×{rows} tuiles de {}×{} : {k} tuile(s) occupée(s) = {k} sprite(s) matériel(s) sur {max} (chaque tuile occupée d'une couche est un sprite, de sa couleur propre)",
-        tile.width,
-        tile.height
-    );
+    let mut text = if matches!(rule, CompositionRule::V9938Planes { .. }) {
+        tr!(
+            "grille de {cols}×{rows} tuiles de {}×{} : {k} tuile(s) occupée(s) = {k} sprite(s) matériel(s) sur {max} (chaque tuile occupée d'un plan est un sprite, avec sa propre table de couleurs par ligne ; numéros case par case, plan de base puis plans en OU)",
+            tile.width,
+            tile.height
+        )
+    } else {
+        tr!(
+            "grille de {cols}×{rows} tuiles de {}×{} : {k} tuile(s) occupée(s) = {k} sprite(s) matériel(s) sur {max} (chaque tuile occupée d'une couche est un sprite, de sa couleur propre)",
+            tile.width,
+            tile.height
+        )
+    };
     let mut over = k > max;
     if k > max {
         text.push_str(&tr!(
@@ -558,12 +579,21 @@ pub fn layers_body(app: &mut EditorApp, ui: &mut egui::Ui, st: &mut LayersState)
         }
         (None, Some(tile)) if st.size != tile => {
             let (cols, rows) = grid_cells(tile, st.size);
-            ui.label(tr!(
-                "Grille de {cols}×{rows} tuiles de {}×{} : chaque tuile occupée d'une couche sera un sprite matériel, de la couleur propre de la couche ; {} au plus en tout, couches comprises.",
-                tile.width,
-                tile.height,
-                st.rule.total_sprites()
-            ));
+            if matches!(st.rule, CompositionRule::V9938Planes { .. }) {
+                ui.label(tr!(
+                    "Grille de {cols}×{rows} tuiles de {}×{} : chaque tuile occupée d'un plan sera un sprite matériel, avec sa propre table de couleurs par ligne (couleurs choisies tuile par tuile) ; {} au plus en tout, plans compris ; en OU, la tuile du plan de base d'une case occupée est toujours gardée.",
+                    tile.width,
+                    tile.height,
+                    st.rule.total_sprites()
+                ));
+            } else {
+                ui.label(tr!(
+                    "Grille de {cols}×{rows} tuiles de {}×{} : chaque tuile occupée d'une couche sera un sprite matériel, de la couleur propre de la couche ; {} au plus en tout, couches comprises.",
+                    tile.width,
+                    tile.height,
+                    st.rule.total_sprites()
+                ));
+            }
             if let Some(line) = st.rule.per_line() {
                 ui.label(tr!(
                     "Au plus {line} tuiles occupées par rangée, tous plans confondus : le VDP n'affiche que {line} sprites par ligne."
@@ -1331,18 +1361,34 @@ impl EditorApp {
                     ))
                     .weak(),
                 );
+                // Grille × couches (ADR-075) : une table par tuile, donc une
+                // colonne par plan et par colonne de tuiles.
+                let size = frame.size();
+                let cols = d
+                    .layers
+                    .first()
+                    .map_or(1, |l| (l.line_attrs.len() / size.height.max(1) as usize).max(1));
+                let tw = (size.width as usize / cols).max(1) as i32;
                 egui::Grid::new("v9938-codes").striped(true).show(ui, |ui| {
                     ui.label(t("ligne"));
-                    for l in &d.layers {
-                        ui.label(tr!("n+{}", l.rank));
+                    for c in 0..cols {
+                        for l in &d.layers {
+                            if cols > 1 {
+                                ui.label(tr!("plan {} col. {c}", l.rank));
+                            } else {
+                                ui.label(tr!("n+{}", l.rank));
+                            }
+                        }
                     }
                     ui.end_row();
-                    for y in 0..frame.size().height as usize {
+                    for y in 0..size.height as i32 {
                         ui.label(y.to_string());
-                        for l in &d.layers {
-                            let a = l.line_attrs.get(y).copied().unwrap_or(0);
-                            let cc = if a & V9938_CC != 0 { "+" } else { "" };
-                            ui.label(format!("{cc}{}", a & 15));
+                        for c in 0..cols as i32 {
+                            for l in &d.layers {
+                                let a = l.line_attr(sprite_core::Point::new(c * tw, y));
+                                let cc = if a & V9938_CC != 0 { "+" } else { "" };
+                                ui.label(format!("{cc}{}", a & 15));
+                            }
                         }
                         ui.end_row();
                     }
@@ -1471,6 +1517,68 @@ mod tests {
         assert!(matches!(app.dialog, Some(Dialog::Layers(_))));
         // L'affichage seul ne crée aucune étape d'historique.
         assert_eq!(app.doc.history.undo_len(), 1);
+    }
+
+    /// Grille × couches du V9938 (ADR-075) : numéros case par case (non
+    /// consécutifs pour un plan), coût comparé aux 8 sprites par ligne,
+    /// tableau des codes par ligne avec une colonne par plan et par colonne
+    /// de tuiles.
+    #[test]
+    fn v9938_grid_numbers_and_cost() {
+        let rule = CompositionRule::V9938Planes {
+            per_line: 8,
+            max_or: 4,
+        };
+        let size = sprite_core::Size::new(48, 16);
+        let mut s = Sprite::new("grand", size, 0).unwrap();
+        s.layers = Some(LayerStack::new([
+            LayerKind::V9938Plane {
+                slot: 1,
+                combine: V9938Combine::OrCode(1),
+            },
+            LayerKind::V9938Plane {
+                slot: 2,
+                combine: V9938Combine::OrCode(2),
+            },
+        ]));
+        let f = &mut s.animations[0].frames[0];
+        for c in 0..3 {
+            f.pixels.set(sprite_core::Point::new(16 * c, 0), 3);
+        }
+        let stack = s.layers.clone().unwrap();
+        let g = grid_numbers(rule, &stack, &s).unwrap();
+        assert_eq!(g[0], vec![(0, 0, 0), (2, 1, 0), (4, 2, 0)]);
+        assert_eq!(
+            grid_layer_text(&g[0]),
+            "sprites n+0, n+2, n+4 : tuiles (0, 0), (1, 0), (2, 0)"
+        );
+        let rows = grid_rows(rule, size, &g);
+        assert_eq!(rows, vec![6]);
+        let tile = rule.grid_tile(size).unwrap();
+        let (text, over) = grid_cost_text(rule, tile, 6, (3, 1), &rows);
+        assert!(
+            text.contains("propre table de couleurs par ligne"),
+            "{text}"
+        );
+        assert!(
+            text.contains("le VDP en affiche 8 par ligne) : 6") && !over,
+            "{text}"
+        );
+        let (_, over) = grid_cost_text(rule, tile, 10, (5, 1), &[10]);
+        assert!(over);
+        // Le panneau et sa table des codes s'affichent sans erreur.
+        let (ctx, mut app) = composite_app();
+        let (_, mode) = find_mode("msx2", "hw-composite").unwrap();
+        let mut p =
+            sprite_core::Project::new("t", "msx2", "hw-composite", default_palette(mode), size, 0)
+                .unwrap();
+        p.sheets[0].sprites[0] = s.clone();
+        app.set_document(crate::document::Document::new(p, None));
+        let _ = ctx.run(egui::RawInput::default(), |ctx| {
+            egui::CentralPanel::default().show(ctx, |ui| {
+                app.v9938_line_table(ui, rule, &stack);
+            });
+        });
     }
 
     /// Grille × couches du TMS9918A (ADR-074) : tuiles de 16×16 ou 8×8 selon

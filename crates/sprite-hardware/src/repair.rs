@@ -41,10 +41,10 @@
 //!   [`crate::compose::repair`]) → la frame devient ce que le circuit
 //!   affichera : paire multicolore uniformisée (pixel de gauche), pixel
 //!   masqué remplacé par la couleur affichée, index sans couche effacé ;
-//!   grille × couches (C64, ADR-073 ; TMS9918A, ADR-074), pixels des tuiles
-//!   en surnombre (au-delà des 8 ou 32 sprites matériels) ou au-delà de la
-//!   limite de 4 sprites par ligne du TMS9918A remplacés par ce que le
-//!   circuit affiche ; [`repair_sprite_frame`] l'enchaîne après les réparations
+//!   grille × couches (C64, ADR-073 ; TMS9918A, ADR-074 ; V9938, ADR-075),
+//!   pixels des tuiles en surnombre (au-delà des 8 ou 32 sprites matériels)
+//!   ou au-delà de la limite de sprites par ligne (4 sur le TMS9918A, 8 sur
+//!   le V9938) remplacés par ce que le circuit affiche ; [`repair_sprite_frame`] l'enchaîne après les réparations
 //!   ci-dessus.
 
 use crate::context::{ColorContext, snap_direct};

@@ -1748,9 +1748,6 @@ msgstr "Tamaño y ampliación comunes. Combinación O (bit CC): en las escenas (
 msgid "Sprites matériels composés mode 2 (plans superposés ou combinés par OU)"
 msgstr "Sprites hardware compuestos modo 2 (planos superpuestos o combinados por O)"
 
-msgid "Image en codes de couleur (0 transparent, 1–15), répartie entre les plans ligne par ligne. Superposition : N plans = N couleurs par ligne, le plus petit numéro devant. OU (bit CC) : là où les plans se recouvrent, le VDP affiche le OU de leurs codes (codes 1, 2, 4, 8 : 15 couleurs avec 4 plans). Même position, même taille ; un objet de N plans occupe N des 8 sprites de chacune de ses lignes."
-msgstr "Imagen en códigos de color (0 transparente, 1–15), repartida entre los planos línea a línea. Superposición: N planos = N colores por línea, el número más bajo delante. O (bit CC): donde los planos se solapan, el VDP muestra el O de sus códigos (códigos 1, 2, 4, 8: 15 colores con 4 planos). Misma posición, mismo tamaño; un objeto de N planos ocupa N de los 8 sprites de cada una de sus líneas."
-
 msgid "Ancre ({col}, {row}), groupe unifié"
 msgstr "Ancla ({col}, {row}), grupo unificado"
 
@@ -2305,3 +2302,15 @@ msgstr "tamaño de los sprites de hardware común a toda la pantalla (ajuste glo
 
 msgid "donner à toutes les images des dimensions multiples de 16 (sprites de 16×16) ou en garder une non multiple de 16 partout (sprites de 8×8)"
 msgstr "dar a todas las imágenes dimensiones múltiplos de 16 (sprites de 16×16) o conservar en todas una dimensión no múltiplo de 16 (sprites de 8×8)"
+
+msgid "{cleared} pixel(s) qui emploient une tuile non affichée rendus transparents (V9938 : sinon la tuile resterait occupée)"
+msgstr "{cleared} píxel(es) que usan una tesela no mostrada vueltos transparentes (V9938: si no, la tesela seguiría ocupada)"
+
+msgid "Image en codes de couleur (0 transparent, 1–15), répartie entre les plans ligne par ligne. Superposition : N plans = N couleurs par ligne, le plus petit numéro devant. OU (bit CC) : là où les plans se recouvrent, le VDP affiche le OU de leurs codes (codes 1, 2, 4, 8 : 15 couleurs avec 4 plans). Image de 8×8, de 16×16 ou multiple de 8×8 (grille de tuiles de 16×16 si les deux dimensions sont multiples de 16, sinon de 8×8 ; 256×208 au plus) : chaque tuile non vide d'un plan est un sprite matériel avec sa propre table de couleurs par ligne, numéroté case par case (plan de base puis plans en OU de la case). 32 sprites en tout et 8 par ligne : les tuiles occupées d'une même rangée, plans à CC = 1 compris."
+msgstr "Imagen en códigos de color (0 transparente, 1–15), repartida entre los planos línea a línea. Superposición: N planos = N colores por línea, el número más bajo delante. O (bit CC): donde los planos se solapan, el VDP muestra el O de sus códigos (códigos 1, 2, 4, 8: 15 colores con 4 planos). Imagen de 8×8, de 16×16 o múltiplo de 8×8 (cuadrícula de teselas de 16×16 si ambas dimensiones son múltiplos de 16, si no de 8×8; 256×208 como máximo): cada tesela no vacía de un plano es un sprite de hardware con su propia tabla de colores por línea, numerado casilla a casilla (plano base y luego los planos en O de la casilla). 32 sprites en total y 8 por línea: las teselas ocupadas de una misma fila, planos con CC = 1 incluidos."
+
+msgid "« {} », tuile ({col}, {row}) : ligne du haut {top}, l'octet Y de la table d'attributs vaudrait 216 (&D8), valeur qui arrête la lecture de la table en sprite mode 2 : ce sprite matériel et tous les suivants ne seraient pas affichés"
+msgstr "«{}», tesela ({col}, {row}): línea superior {top}, el byte Y de la tabla de atributos valdría 216 (&D8), valor que detiene la lectura de la tabla en el modo de sprites 2: este sprite de hardware y todos los siguientes no se mostrarían"
+
+msgid "décaler le placement d'une ligne ; un programme doit écrire 217 (sprite caché, sous les 212 lignes) pour un sprite qui tombe sur 216"
+msgstr "desplazar la colocación una línea; un programa debe escribir 217 (sprite oculto, bajo las 212 líneas) para un sprite que cae en 216"

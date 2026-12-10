@@ -5644,9 +5644,6 @@ msgstr "  con n = 0: $D01C = %{:08b} (${:02X}); X de cada sprite = X del objeto 
 msgid "Mode composé : chaque frame donne un bloc de 64 octets par sprite matériel, c'est-à-dire par couche (sprite de 24×21) ou par tuile occupée d'une couche (grille × couches), de la couche de devant (plus petit numéro de sprite, prioritaire sur le VIC-II) à celle de derrière ; chaque bloc est encodé comme un sprite simple (haute résolution ou multicolore)."
 msgstr "Modo compuesto: cada frame da un bloque de 64 bytes por sprite de hardware, es decir por capa (sprite de 24×21) o por tesela ocupada de una capa (cuadrícula × capas), de la capa de delante (número de sprite más bajo, prioritario en el VIC-II) a la de detrás; cada bloque se codifica como un sprite simple (alta resolución o multicolor)."
 
-msgid "grille × couches : sprites du mode 1 (MSX1) seulement"
-msgstr "cuadrícula × capas: solo sprites del modo 1 (MSX1)"
-
 msgid "sprite « {} » : {} décalage(s) pour {} sprite(s) matériel(s)"
 msgstr "sprite «{}»: {} desplazamiento(s) para {} sprite(s) de hardware"
 
@@ -5688,3 +5685,33 @@ msgstr "sprite {n}: «{}», cuadrícula × capas, {} sprite(s) de hardware, patr
 
 msgid "sprites composés en grille × couches : H=premier sprite, S=sprite, F=frame, X, Y puis GOSUB {l} ; le sprite H+r est placé en X + DX, (Y + DY) AND 255 (décalages doublés par l'option agrandi) ; un octet Y de 208 (&D0), qui arrêterait la table d'attributs, devient 209 (sprite caché, sous l'écran) ; un X au-delà de 255 cache le sprite ; 4 sprites par ligne au plus, sprites des autres objets compris."
 msgstr "sprites compuestos en cuadrícula × capas: H=primer sprite, S=sprite, F=fotograma, X, Y y luego GOSUB {l}; el sprite H+r se coloca en X + DX, (Y + DY) AND 255 (desplazamientos duplicados por la opción agrandi); un byte Y de 208 (&D0), que detendría la tabla de atributos, pasa a 209 (sprite oculto, bajo la pantalla); una X más allá de 255 oculta el sprite; como máximo 4 sprites por línea, sprites de otros objetos incluidos."
+
+msgid "' Composer : H=premier sprite, S=sprite, F=frame, X, Y : GOSUB {} (sprites H a H+N(S)-1 en X+DX, Y+DY ; Y=216 devient 217)"
+msgstr "' Componer: H=primer sprite, S=sprite, F=fotograma, X, Y: GOSUB {} (sprites H a H+N(S)-1 en X+DX, Y+DY; Y=216 pasa a 217)"
+
+msgid "sprites composés en grille × couches (sprite mode 2) : H=premier sprite, S=sprite, F=frame, X, Y puis GOSUB {l} ; pour chaque sprite matériel H+r, COLOR SPRITE$(H+r)=C$(motif) écrit sa table de 16 octets de couleur (bit 6 CC posé sur les tuiles en OU, qui suivent la tuile du plan de base de leur case), puis il est placé en X + DX, (Y + DY) AND 255 (décalages doublés par l'option agrandi) ; un octet Y de 216 (&D8), qui arrêterait la table d'attributs en sprite mode 2, devient 217 (sprite caché, sous les 212 lignes) ; un X au-delà de 255 cache le sprite ; 8 sprites par ligne au plus, plans à CC = 1 et sprites des autres objets compris."
+msgstr "sprites compuestos en cuadrícula × capas (modo de sprites 2): H=primer sprite, S=sprite, F=fotograma, X, Y y luego GOSUB {l}; para cada sprite de hardware H+r, COLOR SPRITE$(H+r)=C$(patrón) escribe su tabla de color de 16 bytes (bit 6 CC activado en las teselas en O, que siguen a la tesela del plano base de su casilla), y luego se coloca en X + DX, (Y + DY) AND 255 (desplazamientos duplicados por la opción agrandi); un byte Y de 216 (&D8), que detendría la tabla de atributos en el modo de sprites 2, pasa a 217 (sprite oculto, bajo las 212 líneas); una X más allá de 255 oculta el sprite; como máximo 8 sprites por línea, planos con CC = 1 y sprites de otros objetos incluidos."
+
+msgid "Mode composé : chaque frame donne, pour chaque sprite matériel (plan d'un sprite de 8×8 ou 16×16, ou tuile occupée d'un plan en grille × couches), dans l'ordre des numéros, un motif dans .pat et 16 octets de couleur dans .col ; bit 6 (CC) posé sur les plans combinés par OU, EC et IC à 0."
+msgstr "Modo compuesto: cada fotograma da, para cada sprite de hardware (plano de un sprite de 8×8 o 16×16, o tesela ocupada de un plano en cuadrícula × capas), en el orden de los números, un patrón en .pat y 16 bytes de color en .col; bit 6 (CC) activado en los planos combinados por O, EC e IC a 0."
+
+msgid "  frame #{i:<3} {:<32} motifs des sprites matériels (dans l'ordre des numéros) : {} ; couleurs à l'offset {c0}"
+msgstr "  fotograma #{i:<3} {:<32} patrones de los sprites de hardware (en el orden de los números): {}; colores en el desplazamiento {c0}"
+
+msgid "sprite « {} » : grille × couches de {cols}×{rows} tuiles de {}×{} ({}×{} pixels), {k} tuile(s) occupée(s) = sprites matériels n à n+{} (n = premier sprite utilisé, 0 à {}) ; {} ; chaque frame = {k} motif(s) et {k} table(s) de couleurs consécutifs, dans l'ordre des numéros : case par case (ligne par ligne), plan de base puis plans suivants de la case, chaque tuile avec sa propre table de couleurs par ligne."
+msgstr "sprite «{}»: cuadrícula × capas de {cols}×{rows} teselas de {}×{} ({}×{} píxeles), {k} tesela(s) ocupada(s) = sprites de hardware n a n+{} (n = primer sprite usado, 0 a {}); {}; cada fotograma = {k} patrón(es) y {k} tabla(s) de colores consecutivos, en el orden de los números: casilla a casilla (fila por fila), plano base y luego los planos siguientes de la casilla, cada tesela con su propia tabla de colores por línea."
+
+msgid "  sprite n+{i} : couche {} « {} », tuile ({}, {}) → X + {}, Y + {} (doublés avec l'agrandissement) ; CC = {}"
+msgstr "  sprite n+{i}: capa {} «{}», tesela ({}, {}) → X + {}, Y + {} (duplicados con la ampliación); CC = {}"
+
+msgid "  sprites matériels par rangée de tuiles ({} au plus sur une ligne, plans à CC = 1 et sprites des autres objets compris) : {}"
+msgstr "  sprites de hardware por fila de teselas ({} como máximo en una línea, planos con CC = 1 y sprites de otros objetos incluidos): {}"
+
+msgid "  table d'attributs (4 octets par sprite), pour le sprite n+i : octet 0 = (Y + décalage Y − 1) modulo 256, jamais 216 (&D8, qui arrête la lecture de la table en sprite mode 2 : écrire 217, sprite caché sous les 212 lignes, pour une tuile qui y tomberait ; 208 est une valeur ordinaire) ; octet 1 = X + décalage X sur 8 bits (une tuile au-delà de 255 est à cacher par Y = 217 ; le décalage EC se pose ligne par ligne dans la table de couleurs, non géré) ; octet 2 = numéro de motif du sprite dans la frame ; table de couleurs : les 16 octets du sprite n+i, à l'adresse de la table + 16·(n+i) ; taille ({}×{}) et agrandissement globaux (R#1)."
+msgstr "  tabla de atributos (4 bytes por sprite), para el sprite n+i: byte 0 = (Y + desplazamiento Y − 1) módulo 256, nunca 216 (&D8, que detiene la lectura de la tabla en el modo de sprites 2: escribir 217, sprite oculto bajo las 212 líneas, para una tesela que cayera en él; 208 es un valor ordinario); byte 1 = X + desplazamiento X en 8 bits (una tesela más allá de 255 debe ocultarse con Y = 217; el desplazamiento EC se fija línea a línea en la tabla de colores, no gestionado); byte 2 = número de patrón del sprite en el fotograma; tabla de colores: los 16 bytes del sprite n+i, en la dirección de la tabla + 16·(n+i); tamaño ({}×{}) y ampliación globales (R#1)."
+
+msgid "exemple.asm : {shown} objet(s) composé(s) affiché(s) en grille × couches, {} sprite(s) matériel(s) (tuiles de {}×{}, chacune avec sa table de couleurs, bit CC compris) ; chaque tuile à la position de l'objet + son décalage, au plus 8 sprites par ligne et 32 en tout."
+msgstr "exemple.asm: {shown} objeto(s) compuesto(s) mostrado(s) en cuadrícula × capas, {} sprite(s) de hardware (teselas de {}×{}, cada una con su tabla de colores, bit CC incluido); cada tesela en la posición del objeto + su desplazamiento, como máximo 8 sprites por línea y 32 en total."
+
+msgid "sprite {n} : « {} », grille × couches, {} sprite(s) matériel(s), motifs {} à {} : sprite r de la frame f = {} + {}·f + r ; décalages : {} (couleurs ligne par ligne dans C$(motif))"
+msgstr "sprite {n}: «{}», cuadrícula × capas, {} sprite(s) de hardware, patrones {} a {}: sprite r del fotograma f = {} + {}·f + r; desplazamientos: {} (colores línea a línea en C$(patrón))"

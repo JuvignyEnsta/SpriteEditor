@@ -1748,3 +1748,15 @@ msgstr "Grid of {cols}×{rows} tiles of {}×{}: each occupied tile of a layer wi
 
 msgid "Au plus {line} tuiles occupées par rangée, tous plans confondus : le VDP n'affiche que {line} sprites par ligne."
 msgstr "At most {line} occupied tiles per row, all planes together: the VDP shows only {line} sprites per line."
+
+msgid "sprites {} : tuiles {}"
+msgstr "sprites {}: tiles {}"
+
+msgid "grille de {cols}×{rows} tuiles de {}×{} : {k} tuile(s) occupée(s) = {k} sprite(s) matériel(s) sur {max} (chaque tuile occupée d'un plan est un sprite, avec sa propre table de couleurs par ligne ; numéros case par case, plan de base puis plans en OU)"
+msgstr "grid of {cols}×{rows} tiles of {}×{}: {k} occupied tile(s) = {k} hardware sprite(s) out of {max} (each occupied tile of a plane is one sprite, with its own per-line colour table; numbered cell by cell, base plane then OR planes)"
+
+msgid "Grille de {cols}×{rows} tuiles de {}×{} : chaque tuile occupée d'un plan sera un sprite matériel, avec sa propre table de couleurs par ligne (couleurs choisies tuile par tuile) ; {} au plus en tout, plans compris ; en OU, la tuile du plan de base d'une case occupée est toujours gardée."
+msgstr "Grid of {cols}×{rows} tiles of {}×{}: each occupied tile of a plane will be one hardware sprite, with its own per-line colour table (colours chosen tile by tile); at most {} in total, planes included; with OR, the base-plane tile of an occupied cell is always kept."
+
+msgid "plan {} col. {c}"
+msgstr "plane {} col. {c}"

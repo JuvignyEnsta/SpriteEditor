@@ -3751,9 +3751,9 @@ octet de 208 arrêterait la table d'attributs et ferait disparaître tous
 les sprites suivants : \enquote{composer} écrit 209 à la place (sprite
 caché, sous l'écran). Un \texttt{U} au-delà de 255 (X sur 8~bits) cache le
 sprite de la même façon. Un \texttt{X} négatif n'est pas traité. Tous les
-sprites doivent avoir la même taille de tuile (8×8 ou 16×16, registre~1) ;
-la forme grille n'existe qu'en mode~1 (MSX1). L'exemple centre toute la
-grille du premier sprite.
+sprites doivent avoir la même taille de tuile (8×8 ou 16×16, registre~1).
+L'exemple centre toute la grille du premier sprite. La forme grille existe
+aussi en mode~2 (paragraphe suivant).
 
 \paragraph{MSX2 et suivants (mode~2).} Les 16~octets de couleur de chaque
 motif portent le \textbf{bit~6 (CC)} des plans combinés par OU ;
@@ -3777,6 +3777,35 @@ Les plans superposés (\texttt{sup1}\ldots) utilisent le même programme,
 sans bit CC. Les plans à CC~=~1 comptent dans la limite de 8~sprites par
 ligne.
 
+\paragraph{MSX2 et suivants, forme \enquote{grille}.} Pour un sprite plus
+grand qu'un sprite matériel (section~\ref{sec:v9938-grille}), chaque tuile
+occupée d'un plan est un sprite du VDP avec sa propre table de couleurs ;
+\texttt{O()} donne la première tuile de chaque sprite, \texttt{DX()} et
+\texttt{DY()} leurs décalages. Sortie réelle (carré de 32×32 en
+superposition, bande de 64×16 en OU de codes 2 et 4, bande de 128×16),
+sans les \texttt{DATA} :
+\begin{lstlisting}
+30 ' Composer : H=premier sprite, S=sprite, F=frame, X, Y : GOSUB 250 (sprites H a H+N(S)-1 en X+DX, Y+DY ; Y=216 devient 217)
+40 ' Plans en OU : bit 6 (CC) des couleurs de C$ ; ils suivent leur plan de base (CC=0)
+50 ' sprite 0 carre : motifs 0 a 7, 8 plan(s) (motif 0+8*F+R)
+60 '   tuiles 0.0,0.0,1.0,1.0,0.1,0.1,1.1,1.1 (colonne.ligne, 16x16)
+…
+110 CLEAR 680:SCREEN 5,2:COLOR 15,0,0:CLS:DEFINT A-Z:DIM C$(23)
+…
+150 DIM Q(2),N(2),O(2),DX(23),DY(23)
+160 Q(0)=0:N(0)=8:O(0)=0:Q(1)=8:N(1)=8:O(1)=8:Q(2)=16:N(2)=8:O(2)=16:DX(0)=0:DY(0)=0:...
+…
+250 FOR R=0 TO N(S)-1:I=O(S)+R:M=Q(S)+F*N(S)+R:U=X+DX(I):V=(Y+DY(I)) AND 255:IF U>255 THEN U=0:V=217
+260 IF V=216 THEN V=217
+270 COLOR SPRITE$(H+R)=C$(M):PUT SPRITE H+R,(U,V),,M:NEXT R:RETURN
+\end{lstlisting}
+Les tuiles d'une case se suivent (plan de base, puis plans en OU) : c'est
+ce qui permet au bit CC de combiner les bons sprites. En sprite mode~2,
+c'est un octet Y de \textbf{216} qui arrêterait la table d'attributs :
+\enquote{composer} écrit 217 à la place (sprite caché, sous les 212
+lignes) ; 208 est une valeur ordinaire. Un \texttt{U} au-delà de 255 cache
+la tuile.
+
 Ces programmes sont \textbf{validés par émulateur} :
 \lstinline{sprite-verify msx-basic-composite} lance la disquette exportée
 (objets de 3 et 2~plans sur MSX1 ; OU à 4 et 3~plans et superposition à
@@ -3787,7 +3816,11 @@ sprites d'un plan (forme simple). La forme grille a été vérifiée le
 10~décembre~2026 dans msxec (MSX1, ROM de 1983) : carré de 32×32, bande de
 64×16 à 4~sprites par ligne, objet de trois plans, un objet dont une
 rangée tombe sur l'octet Y 208 et une bande coupée à X = 255 ; 0~pixel
-différent, de même dans openMSX sur le turbo~R FS-A1GT. Le TI-99/4A partage le mode composé du
+différent, de même dans openMSX sur le turbo~R FS-A1GT. La forme grille du mode~2 a été vérifiée le même jour dans msxec (MSX2 et
+MSX2+, ROM de 1985 et 1988) et sur le turbo~R d'openMSX : carré de 32×32 en
+superposition, bande de 64×16 en OU et bande de 128×16 à 8~sprites par
+ligne, les 32~sprites employés, dont un objet dont une rangée tombe sur
+l'octet Y 216 et une tuile au-delà de X = 255 ; 0~pixel différent. Le TI-99/4A partage le mode composé du
 MSX1 mais n'a pas d'export BASIC.
 
 \subsection{Options de \id{msx-basic-sprites}}

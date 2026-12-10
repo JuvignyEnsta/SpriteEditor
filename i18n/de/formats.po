@@ -5644,9 +5644,6 @@ msgstr "  mit n = 0: $D01C = %{:08b} (${:02X}); X jedes Sprites = X des Objekts 
 msgid "Mode composé : chaque frame donne un bloc de 64 octets par sprite matériel, c'est-à-dire par couche (sprite de 24×21) ou par tuile occupée d'une couche (grille × couches), de la couche de devant (plus petit numéro de sprite, prioritaire sur le VIC-II) à celle de derrière ; chaque bloc est encodé comme un sprite simple (haute résolution ou multicolore)."
 msgstr "Zusammengesetzter Modus: jeder Frame ergibt einen 64-Byte-Block pro Hardware-Sprite, also pro Ebene (Sprite von 24×21) oder pro belegter Kachel einer Ebene (Raster × Ebenen), von der vordersten Ebene (kleinste Sprite-Nummer, mit Vorrang auf dem VIC-II) bis zur hintersten; jeder Block wird wie ein einfaches Sprite kodiert (hochauflösend oder mehrfarbig)."
 
-msgid "grille × couches : sprites du mode 1 (MSX1) seulement"
-msgstr "Raster × Ebenen: nur Sprites des Modus 1 (MSX1)"
-
 msgid "sprite « {} » : {} décalage(s) pour {} sprite(s) matériel(s)"
 msgstr "Sprite „{}“: {} Versatz/Versätze für {} Hardware-Sprite(s)"
 
@@ -5688,3 +5685,33 @@ msgstr "Sprite {n}: „{}“, Raster × Ebenen, {} Hardware-Sprite(s), Muster {}
 
 msgid "sprites composés en grille × couches : H=premier sprite, S=sprite, F=frame, X, Y puis GOSUB {l} ; le sprite H+r est placé en X + DX, (Y + DY) AND 255 (décalages doublés par l'option agrandi) ; un octet Y de 208 (&D0), qui arrêterait la table d'attributs, devient 209 (sprite caché, sous l'écran) ; un X au-delà de 255 cache le sprite ; 4 sprites par ligne au plus, sprites des autres objets compris."
 msgstr "als Raster × Ebenen zusammengesetzte Sprites: H=erstes Sprite, S=Sprite, F=Frame, X, Y, dann GOSUB {l}; Sprite H+r wird bei X + DX, (Y + DY) AND 255 platziert (Versätze durch die Option agrandi verdoppelt); ein Y-Byte von 208 (&D0), das die Attributtabelle beenden würde, wird 209 (verborgenes Sprite, unterhalb des Bildschirms); ein X jenseits von 255 verbirgt das Sprite; höchstens 4 Sprites je Zeile, Sprites anderer Objekte eingeschlossen."
+
+msgid "' Composer : H=premier sprite, S=sprite, F=frame, X, Y : GOSUB {} (sprites H a H+N(S)-1 en X+DX, Y+DY ; Y=216 devient 217)"
+msgstr "' Kombinieren: H=erstes Sprite, S=Sprite, F=Frame, X, Y: GOSUB {} (Sprites H bis H+N(S)-1 bei X+DX, Y+DY; Y=216 wird 217)"
+
+msgid "sprites composés en grille × couches (sprite mode 2) : H=premier sprite, S=sprite, F=frame, X, Y puis GOSUB {l} ; pour chaque sprite matériel H+r, COLOR SPRITE$(H+r)=C$(motif) écrit sa table de 16 octets de couleur (bit 6 CC posé sur les tuiles en OU, qui suivent la tuile du plan de base de leur case), puis il est placé en X + DX, (Y + DY) AND 255 (décalages doublés par l'option agrandi) ; un octet Y de 216 (&D8), qui arrêterait la table d'attributs en sprite mode 2, devient 217 (sprite caché, sous les 212 lignes) ; un X au-delà de 255 cache le sprite ; 8 sprites par ligne au plus, plans à CC = 1 et sprites des autres objets compris."
+msgstr "als Raster × Ebenen zusammengesetzte Sprites (Sprite-Modus 2): H=erstes Sprite, S=Sprite, F=Frame, X, Y, dann GOSUB {l}; für jedes Hardware-Sprite H+r schreibt COLOR SPRITE$(H+r)=C$(Muster) seine 16 Byte lange Farbtabelle (Bit 6 CC bei den ODER-Kacheln gesetzt, die auf die Kachel der Basisebene ihres Feldes folgen), dann wird es bei X + DX, (Y + DY) AND 255 platziert (Versätze durch die Option agrandi verdoppelt); ein Y-Byte von 216 (&D8), das die Attributtabelle im Sprite-Modus 2 beenden würde, wird 217 (verborgenes Sprite, unterhalb der 212 Zeilen); ein X jenseits von 255 verbirgt das Sprite; höchstens 8 Sprites je Zeile, Ebenen mit CC = 1 und Sprites anderer Objekte eingeschlossen."
+
+msgid "Mode composé : chaque frame donne, pour chaque sprite matériel (plan d'un sprite de 8×8 ou 16×16, ou tuile occupée d'un plan en grille × couches), dans l'ordre des numéros, un motif dans .pat et 16 octets de couleur dans .col ; bit 6 (CC) posé sur les plans combinés par OU, EC et IC à 0."
+msgstr "Zusammengesetzter Modus: jeder Frame liefert für jedes Hardware-Sprite (Ebene eines 8×8- oder 16×16-Sprites oder belegte Kachel einer Ebene bei Raster × Ebenen) in der Reihenfolge der Nummern ein Muster in .pat und 16 Farbbytes in .col; Bit 6 (CC) bei den per ODER kombinierten Ebenen gesetzt, EC und IC auf 0."
+
+msgid "  frame #{i:<3} {:<32} motifs des sprites matériels (dans l'ordre des numéros) : {} ; couleurs à l'offset {c0}"
+msgstr "  Frame #{i:<3} {:<32} Muster der Hardware-Sprites (in der Reihenfolge der Nummern): {}; Farben ab Offset {c0}"
+
+msgid "sprite « {} » : grille × couches de {cols}×{rows} tuiles de {}×{} ({}×{} pixels), {k} tuile(s) occupée(s) = sprites matériels n à n+{} (n = premier sprite utilisé, 0 à {}) ; {} ; chaque frame = {k} motif(s) et {k} table(s) de couleurs consécutifs, dans l'ordre des numéros : case par case (ligne par ligne), plan de base puis plans suivants de la case, chaque tuile avec sa propre table de couleurs par ligne."
+msgstr "Sprite „{}“: Raster × Ebenen aus {cols}×{rows} Kacheln zu {}×{} ({}×{} Pixel), {k} belegte Kachel(n) = Hardware-Sprites n bis n+{} (n = erstes verwendetes Sprite, 0 bis {}); {}; jeder Frame = {k} aufeinanderfolgende Muster und {k} Farbtabelle(n) in der Reihenfolge der Nummern: Feld für Feld (Zeile für Zeile), Basisebene, dann die folgenden Ebenen des Feldes, jede Kachel mit eigener Farbtabelle pro Zeile."
+
+msgid "  sprite n+{i} : couche {} « {} », tuile ({}, {}) → X + {}, Y + {} (doublés avec l'agrandissement) ; CC = {}"
+msgstr "  Sprite n+{i}: Ebene {} „{}“, Kachel ({}, {}) → X + {}, Y + {} (mit Vergrößerung verdoppelt); CC = {}"
+
+msgid "  sprites matériels par rangée de tuiles ({} au plus sur une ligne, plans à CC = 1 et sprites des autres objets compris) : {}"
+msgstr "  Hardware-Sprites je Kachelreihe (höchstens {} auf einer Zeile, Ebenen mit CC = 1 und Sprites anderer Objekte eingeschlossen): {}"
+
+msgid "  table d'attributs (4 octets par sprite), pour le sprite n+i : octet 0 = (Y + décalage Y − 1) modulo 256, jamais 216 (&D8, qui arrête la lecture de la table en sprite mode 2 : écrire 217, sprite caché sous les 212 lignes, pour une tuile qui y tomberait ; 208 est une valeur ordinaire) ; octet 1 = X + décalage X sur 8 bits (une tuile au-delà de 255 est à cacher par Y = 217 ; le décalage EC se pose ligne par ligne dans la table de couleurs, non géré) ; octet 2 = numéro de motif du sprite dans la frame ; table de couleurs : les 16 octets du sprite n+i, à l'adresse de la table + 16·(n+i) ; taille ({}×{}) et agrandissement globaux (R#1)."
+msgstr "  Attributtabelle (4 Bytes pro Sprite), für Sprite n+i: Byte 0 = (Y + Y-Versatz − 1) modulo 256, nie 216 (&D8, das im Sprite-Modus 2 das Lesen der Tabelle beendet: 217 schreiben, ein unterhalb der 212 Zeilen verborgenes Sprite, für eine Kachel, die darauf fiele; 208 ist ein gewöhnlicher Wert); Byte 1 = X + X-Versatz auf 8 Bit (eine Kachel jenseits von 255 ist mit Y = 217 zu verbergen; die EC-Verschiebung wird Zeile für Zeile in der Farbtabelle gesetzt, nicht unterstützt); Byte 2 = Musternummer des Sprites im Frame; Farbtabelle: die 16 Bytes von Sprite n+i an der Tabellenadresse + 16·(n+i); Größe ({}×{}) und Vergrößerung global (R#1)."
+
+msgid "exemple.asm : {shown} objet(s) composé(s) affiché(s) en grille × couches, {} sprite(s) matériel(s) (tuiles de {}×{}, chacune avec sa table de couleurs, bit CC compris) ; chaque tuile à la position de l'objet + son décalage, au plus 8 sprites par ligne et 32 en tout."
+msgstr "exemple.asm: {shown} zusammengesetzte(s) Objekt(e) als Raster × Ebenen angezeigt, {} Hardware-Sprite(s) (Kacheln zu {}×{}, jede mit ihrer Farbtabelle, CC-Bit eingeschlossen); jede Kachel an der Objektposition + ihrem Versatz, höchstens 8 Sprites je Zeile und 32 insgesamt."
+
+msgid "sprite {n} : « {} », grille × couches, {} sprite(s) matériel(s), motifs {} à {} : sprite r de la frame f = {} + {}·f + r ; décalages : {} (couleurs ligne par ligne dans C$(motif))"
+msgstr "Sprite {n}: „{}“, Raster × Ebenen, {} Hardware-Sprite(s), Muster {} bis {}: Sprite r des Frames f = {} + {}·f + r; Versätze: {} (Farben Zeile für Zeile in C$(Muster))"

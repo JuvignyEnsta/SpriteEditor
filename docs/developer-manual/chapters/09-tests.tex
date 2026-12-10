@@ -1050,6 +1050,70 @@ inconnue) et 66 sorties de \lstinline{validate} (quatre langues),
 construit depuis 4a33055 dans un arbre de travail temporaire sous
 \fichier{target/} : 0 différence.
 
+Ajoutés avec la grille × couches du V9938 (MSX2, MSX2+ et turbo~R,
+ADR-075, section~\ref{sec:compose-v9938-grille}, 10~décembre 2026) :
+
+\begin{description}[style=nextline]
+  \item[\fichier{sprite-hardware/src/compose.rs}]
+    \code{v9938\_grid\_tile\_follows\_the\_image\_size\_and\_profile},
+    \code{v9938\_grid\_line\_colours\_are\_chosen\_tile\_by\_tile},
+    \code{v9938\_grid\_numbers\_cell\_by\_cell\_and\_keeps\_the\_or\_base}
+    (48×16 en OU : base gardée, CC des tuiles),
+    \code{v9938\_grid\_or\_groups\_do\_not\_mix\_between\_cells} (32×16 en
+    OU 1, 2, 4, 8 ; contre-épreuve : la numérotation couche par couche
+    donne une autre image),
+    \code{v9938\_grid\_eight\_per\_line\_and\_32\_in\_total} (128×16 : 8
+    tuiles acceptées, la 9\textsuperscript{e} localisée et réparée ;
+    128×80 : 32 acceptées, 33 refusées) et la propriété
+    \code{v9938\_grid\_hardware\_image\_equals\_valid\_composed\_image}
+    (48×32, trois techniques, 1 à 4 plans, cases vides), qui compare aussi
+    le modèle indépendant \code{vdp\_mode2} appliqué aux sprites exportés ;
+    doc-tests de \code{grid\_tile}, \code{LayerPixels::line\_attr} et
+    \code{msx2::attribute\_y}.
+  \item[\fichier{sprite-hardware/src/scene.rs}]
+    \code{v9938\_grid\_tiles\_count\_per\_row\_and\_tile\_size\_is\_global}
+    (MSX2, MSX2+, turbo~R : 9 sprites signalés sur les lignes 12 à 25 ;
+    tailles de tuile), \code{v9938\_y\_216\_terminator\_is\_refused\_for\_every\_tile}
+    (\code{hw-sprite-m2} en 217 et $-39$ refusé, 209 accepté ; tuile de la
+    rangée~1 seule signalée).
+  \item[\fichier{sprite-hardware/src/convert.rs}]
+    \code{v9938\_tile\_multiple\_fit\_keeps\_eight\_tiles\_per\_row},
+    \code{rgba\_to\_v9938\_composite\_gives\_a\_grid\_within\_the\_budgets}
+    (40×40 en OU → 32×48, rognage signalé ; une couleur par ligne de tuile :
+    un plan, sans rognage),
+    \code{v9938\_grid\_composite\_to\_sprite\_crops\_the\_first\_tile}.
+  \item[\fichier{sprite-render/src/lib.rs}]
+    \code{v9938\_grid\_hardware\_preview\_drops\_the\_ninth\_tile\_of\_a\_row}.
+  \item[\fichier{sprite-formats}]
+    \code{export::tests::msx2\_grid\_sprites\_reference\_vector},
+    \code{msx2\_grid\_exports\_refuse\_a\_ninth\_tile\_on\_a\_row},
+    \code{msx2\_grid\_rom\_places\_tiles\_at\_their\_offsets},
+    \code{msx\_basic\_mode2\_grid\_programs},
+    \code{msx2\_grid\_scene\_colour\_table\_lists\_every\_tile}
+    (section~\ref{sec:export-v9938-grille}).
+  \item[\fichier{sprite-app/src/layers\_ui.rs}]
+    \code{v9938\_grid\_numbers\_and\_cost}.
+  \item[\fichier{sprite-cli/tests/layers\_v9938\_grid.rs}]
+    MSX2, MSX2+, turbo~R : sprites matériels case par case, rangées, export
+    de 4 motifs et 4 tables (CC sur les tuiles en OU) ; rangée de 10
+    sprites : erreur et export refusé ; \lstinline{--set} : avertissement.
+  \item[\fichier{sprite-verify}]
+    \code{grid\_project}, \code{grid\_project\_small}, \code{grid\_rom},
+    \code{y\_terminator}, \code{shoot\_all} (\fichier{msx2\_composite.rs}),
+    \code{PLACED\_GRID\_MSX2} (\fichier{msx\_basic\_composite.rs}) ;
+    section~\ref{sec:verif-msx2-composite}.
+\end{description}
+
+Non-régression (même procédure qu'avec ADR-074) : 28~projets de taille
+simple, dérivés de \fichier{examples/} par \lstinline{convert} et
+\lstinline{layers --set} (MSX2, MSX2+ et turbo~R en \code{hw-sprite-m2} et
+\code{hw-composite} superposé, en OU et libre, MSX1, TI-99/4A et C64) :
+768~exports (12~exporteurs compatibles, 4~jeux d'options ; 276 réussis, les
+autres refus identiques) et 168~sorties de \lstinline{validate} (quatre
+langues), \lstinline{info} et \lstinline{layers} identiques à l'octet près
+à celles d'un \lstinline{sprite-cli} construit depuis 77c605d dans un arbre
+de travail temporaire sous \fichier{target/} : 0~différence.
+
 Ajoutés avec les plans superposés du TMS9918A (MSX1 et TI-99/4A, ADR-056,
 section~\ref{sec:compose-tms}) :
 
@@ -2360,6 +2424,30 @@ séparées.
     \enquote{recouvrement seulement} : 237. La validation de la scène
     équivalente signale \code{scene.per-line} sur $y = 112$, hauteur~4.
 \end{enumerate}
+Grille × couches (10~décembre 2026, ADR-075), deux cas de plus, exécutés
+sur MSX2 (msxec \code{-m1}, openMSX C-BIOS MSX2), MSX2+ (C-BIOS) et
+turbo~R (FS-A1GT, \code{OPENMSX\_SYSTEMROMS=\$HOME/Emulations/MSX}) par
+\code{shoot\_all} :
+\begin{enumerate}
+  \setcounter{enumi}{2}
+  \item \textbf{Cartouches d'exemple en grille} : \code{grid\_project}
+    (tuiles de 16×16 : carré 32×32 de deux plans superposés, deux couleurs
+    par ligne et par tuile, différentes d'une tuile à l'autre ; bande 64×16
+    en OU de codes 2 et 4, 8 sprites sur chacune de ses lignes ; bande
+    128×16 d'un plan, 8 sprites par ligne) et \code{grid\_project\_small}
+    (tuiles de 8×8, R1 = \hex{40} : objet 24×16 en OU, ligne 40×8) ;
+    cartouches \code{msx2-rom} exportées, positions de
+    \code{grid\_rom\_layout} (\code{grid\_objects} : sprites par ligne de
+    pixels) ; capture comparée aux images composées éditées : 0~pixel
+    différent sur les quatre machines, pour les deux projets.
+  \item \textbf{Octet Y = 216} : motifs et couleurs \code{msx2-sprites} de
+    la bande 128×16, table écrite par une cartouche dédiée : un sprite
+    d'octet Y 216 puis les huit tuiles en (40, 80). Attendu : écran vide ;
+    contre-épreuves 208 (fin de table du mode~1, ordinaire en mode~2) et
+    217 : la bande affichée. 0~pixel différent dans les trois variantes et
+    sur les quatre machines : c'est la règle de \code{scene.v9938-y216} et
+    de la garde du BASIC.
+\end{enumerate}
 La cible \code{msx2-or} utilise désormais la table \fichier{-scene1.col}
 exportée (bit CC posé par l'export) et la compare à la table construite à la
 main (0~écart dans openMSX ; msxec : écart attendu sur les lignes sans
@@ -2434,7 +2522,12 @@ le modèle dessine l'\emph{image composée} éditée de chaque placement
 (couleur de chaque index ou code), indépendamment de la décomposition ;
 haut de l'objet en $y + 1$ sur MSX. Résultat consigné le 4~décembre 2026
 dans \fichier{verification.md} (\code{[composite-basic]}) : \textbf{0~pixel
-différent} dans les quatre cas du C64 et les sept cas du MSX.
+différent} dans les quatre cas du C64 et les sept cas du MSX. Grille × couches du mode~2 (10~décembre 2026, ADR-075) :
+\code{PLACED\_GRID\_MSX2}, quatre placements de \code{msx2\_composite::grid\_project}
+qui emploient les 32 sprites (dont une rangée sur l'octet Y 216 et une
+tuile en X = 262), dans msxec \code{-m1}, \code{-m2} et sur le turbo~R :
+0~pixel différent ; le délai de capture passe à 90~s au-delà de 700~octets
+de \code{DATA} (\code{shoot(\ldots, secs)}). Cible complète : 12~cas.
 
 \subsection{Méta-sprites du CPC Plus et du RP6502 (ADR-060)}
 \label{sec:verif-meta-sprites}

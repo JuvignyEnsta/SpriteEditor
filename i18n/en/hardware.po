@@ -1748,9 +1748,6 @@ msgstr "Common size and magnification. OR combination (CC bit): in scenes (“OR
 msgid "Sprites matériels composés mode 2 (plans superposés ou combinés par OU)"
 msgstr "Composite mode 2 hardware sprites (planes overlaid or combined by OR)"
 
-msgid "Image en codes de couleur (0 transparent, 1–15), répartie entre les plans ligne par ligne. Superposition : N plans = N couleurs par ligne, le plus petit numéro devant. OU (bit CC) : là où les plans se recouvrent, le VDP affiche le OU de leurs codes (codes 1, 2, 4, 8 : 15 couleurs avec 4 plans). Même position, même taille ; un objet de N plans occupe N des 8 sprites de chacune de ses lignes."
-msgstr "Image in color codes (0 transparent, 1–15), distributed among the planes line by line. Overlay: N planes = N colors per line, the lowest number in front. OR (CC bit): where the planes overlap, the VDP shows the OR of their codes (codes 1, 2, 4, 8: 15 colors with 4 planes). Same position, same size; an object of N planes uses N of the 8 sprites of each of its lines."
-
 msgid "Ancre ({col}, {row}), groupe unifié"
 msgstr "Anchor ({col}, {row}), unified group"
 
@@ -2305,3 +2302,15 @@ msgstr "hardware sprite size common to the whole screen (global setting): “{}�
 
 msgid "donner à toutes les images des dimensions multiples de 16 (sprites de 16×16) ou en garder une non multiple de 16 partout (sprites de 8×8)"
 msgstr "give all images dimensions that are multiples of 16 (16×16 sprites) or keep one dimension that is not a multiple of 16 everywhere (8×8 sprites)"
+
+msgid "{cleared} pixel(s) qui emploient une tuile non affichée rendus transparents (V9938 : sinon la tuile resterait occupée)"
+msgstr "{cleared} pixel(s) using a tile that is not shown made transparent (V9938: otherwise the tile would stay occupied)"
+
+msgid "Image en codes de couleur (0 transparent, 1–15), répartie entre les plans ligne par ligne. Superposition : N plans = N couleurs par ligne, le plus petit numéro devant. OU (bit CC) : là où les plans se recouvrent, le VDP affiche le OU de leurs codes (codes 1, 2, 4, 8 : 15 couleurs avec 4 plans). Image de 8×8, de 16×16 ou multiple de 8×8 (grille de tuiles de 16×16 si les deux dimensions sont multiples de 16, sinon de 8×8 ; 256×208 au plus) : chaque tuile non vide d'un plan est un sprite matériel avec sa propre table de couleurs par ligne, numéroté case par case (plan de base puis plans en OU de la case). 32 sprites en tout et 8 par ligne : les tuiles occupées d'une même rangée, plans à CC = 1 compris."
+msgstr "Image in color codes (0 transparent, 1–15), distributed among the planes line by line. Overlay: N planes = N colors per line, the lowest number in front. OR (CC bit): where the planes overlap, the VDP shows the OR of their codes (codes 1, 2, 4, 8: 15 colors with 4 planes). Image of 8×8, 16×16 or a multiple of 8×8 (grid of 16×16 tiles if both dimensions are multiples of 16, otherwise of 8×8; at most 256×208): each non-empty tile of a plane is one hardware sprite with its own per-line colour table, numbered cell by cell (base plane then the cell's OR planes). 32 sprites in total and 8 per line: the occupied tiles of one row, CC = 1 planes included."
+
+msgid "« {} », tuile ({col}, {row}) : ligne du haut {top}, l'octet Y de la table d'attributs vaudrait 216 (&D8), valeur qui arrête la lecture de la table en sprite mode 2 : ce sprite matériel et tous les suivants ne seraient pas affichés"
+msgstr "“{}”, tile ({col}, {row}): top line {top}, the Y byte of the attribute table would be 216 (&D8), a value that stops the reading of the table in sprite mode 2: this hardware sprite and all following ones would not be shown"
+
+msgid "décaler le placement d'une ligne ; un programme doit écrire 217 (sprite caché, sous les 212 lignes) pour un sprite qui tombe sur 216"
+msgstr "move the placement by one line; a program must write 217 (hidden sprite, below the 212 lines) for a sprite that falls on 216"

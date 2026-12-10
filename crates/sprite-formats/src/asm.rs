@@ -1048,6 +1048,24 @@ pub fn msx2_example_rom(
     backdrop: u8,
     sprites: &[(u8, u8, u8)],
 ) -> String {
+    msx2_example_rom_sized(pat, col, pal, rom, backdrop, true, sprites)
+}
+
+/// [`msx2_example_rom`] avec la taille des sprites : `large` vrai pour des
+/// sprites 16×16 (R1 = `&42`, bit SI), faux pour des sprites 8×8 (R1 =
+/// `&40`), comme la grille × couches en tuiles de 8×8 (ADR-075). Les
+/// numéros de motif de `sprites` comptent en blocs de 8 octets dans les deux
+/// cas (multiples de 4 en 16×16).
+pub fn msx2_example_rom_sized(
+    pat: &str,
+    col: &str,
+    pal: &str,
+    rom: &str,
+    backdrop: u8,
+    large: bool,
+    sprites: &[(u8, u8, u8)],
+) -> String {
+    let r1: u8 = if large { 0x42 } else { 0x40 };
     let mut attrs = String::new();
     for &(x, y, patn) in sprites {
         attrs.push_str(&format!(
@@ -1145,7 +1163,7 @@ vram_copie:
         ret
 
 registres:
-        db 0x06, 0, 0x42, 1, 0x1F, 2, 0xEF, 5, 0x0F, 6, 0x{backdrop:02X}, 7, 0x08, 8, 0x00, 9, 0x00, 11, 0xFF
+        db 0x06, 0, 0x{r1:02X}, 1, 0x1F, 2, 0xEF, 5, 0x0F, 6, 0x{backdrop:02X}, 7, 0x08, 8, 0x00, 9, 0x00, 11, 0xFF
 attributs:
 {attrs}        db 0xD8
 attributs_fin:

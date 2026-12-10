@@ -5672,6 +5672,51 @@ paramètre \code{SCREEN m,taille} viennent de
 du premier sprite. Sans grille, le texte et les octets d'avant sont
 produits à l'identique (vérifié par la non-régression ci-dessous).
 
+\paragraph{MSX2, grille × couches (ADR-075).}
+\label{sec:export-v9938-grille}
+\code{msx2\_composite\_sprites} : pour un sprite en grille, un motif et
+16~octets de couleur (\code{v9938\_colour\_table}, CC posé sur les tuiles
+de rang~$> 0$ en OU) par \textbf{tuile occupée}, dans l'ordre des numéros
+(case par case) ; en-tête et lignes de frame propres à la grille
+(\enquote{motifs des sprites matériels (dans l'ordre des numéros)}) dès
+qu'un sprite est en grille, textes d'avant sinon ; manifeste
+\code{v9938\_grid\_manifest} : une ligne par sprite matériel (couche,
+tuile, décalage, CC), sprites par rangée, table d'attributs ($(Y + d_y -
+1) \bmod 256$, jamais 216 — écrire 217 —, 208 ordinaire, X sur 8~bits,
+EC non géré). Vecteur \code{msx2\_grid\_sprites\_reference\_vector}
+(16×8 en tuiles de 8×8, OU de codes 1 et 2 : motifs \hex{80},
+\hex{40}, \hex{40}\ldots\hex{01} ; couleurs \hex{01}, \hex{01},
+\hex{42} ; MSX2, MSX2+ et turbo~R identiques). Scènes :
+\code{msx2\_scene\_tables} compte les tuiles (\code{channels}) et
+\code{msx2\_placement\_planes} rend chaque table avec le décalage de sa
+tuile. \code{msx2-rom} : \code{msx2\_grid\_rom}, \code{grid\_rom\_layout(objets,
+8)}, \code{asm::msx2\_example\_rom\_sized(\ldots, large, \ldots)} (R1 =
+\hex{42} en 16×16, \hex{40} en 8×8 ; \code{msx2\_example\_rom} garde
+\hex{42}, octets inchangés).
+
+BASIC : la forme \enquote{grille} existe désormais en mode~2 ; elle ajoute
+\code{O()}, \code{DX()}, \code{DY()} et le sous-programme (sortie réelle,
+projet \code{grid\_project} de \code{sprite-verify}, sans les \code{DATA}) :
+\begin{lstlisting}
+30 ' Composer : H=premier sprite, S=sprite, F=frame, X, Y : GOSUB 250 (sprites H a H+N(S)-1 en X+DX, Y+DY ; Y=216 devient 217)
+40 ' Plans en OU : bit 6 (CC) des couleurs de C$ ; ils suivent leur plan de base (CC=0)
+70 ' sprite 1 ou : motifs 8 a 15, 8 plan(s) (motif 8+8*F+R)
+80 '   tuiles 0.0,0.0,1.0,1.0,2.0,2.0,3.0,3.0 (colonne.ligne, 16x16)
+…
+150 DIM Q(2),N(2),O(2),DX(23),DY(23)
+…
+250 FOR R=0 TO N(S)-1:I=O(S)+R:M=Q(S)+F*N(S)+R:U=X+DX(I):V=(Y+DY(I)) AND 255:IF U>255 THEN U=0:V=217
+260 IF V=216 THEN V=217
+270 COLOR SPRITE$(H+R)=C$(M):PUT SPRITE H+R,(U,V),,M:NEXT R:RETURN
+\end{lstlisting}
+\code{COLOR SPRITE\$} écrit la table de chaque tuile avant son
+\code{PUT SPRITE} ; les tuiles en OU suivent la tuile du plan de base de
+leur case (numérotation case par case). Écrans admis en mode~2 :
+\code{SCREEN 4}, 5 et~7 ; l'exemple centre la grille sur 192~lignes.
+Tests : \code{export::tests::msx\_basic\_mode2\_grid\_programs} (\code{DATA}
+= motifs et tables de \code{msx2-sprites}, tableaux, gardes ; un sprite
+16×16 d'un plan garde la forme simple).
+
 \paragraph{Traductions et déterminisme.} Les REM passent par \code{tr!} ;
 les données, les numéros de ligne et la ligne du sous-programme sont
 identiques dans les quatre langues. \fichier{tests/i18n\_exports.rs}

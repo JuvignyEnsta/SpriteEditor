@@ -1,0 +1,56 @@
+% Grille × couches du V9938 (MSX2, MSX2+, turbo R ; mode hw-composite,
+% ADR-075) : image de 48×16 (3×1 tuiles de 16×16) faite de deux plans en
+% OU de codes 1 (plan de base, CC = 0) et 2 (CC = 1). Case 0 : codes 1, 2
+% et 3 ; case 1 : code 2 seulement ; case 2 : code 1 seulement.
+% Numérotation case par case, puis plan par plan dans la case
+% (compose::grid_sprites) ; la tuile du plan de base d'une case occupée est
+% gardée même vide (case 1) ; la tuile vide du plan 2 en case 2 est omise.
+% Données vérifiées par le test
+% compose::tests::v9938_grid_numbers_cell_by_cell_and_keeps_the_or_base
+% (48×16, même règle ; codes 1, 2, 4 dans le test).
+\begin{tikzpicture}[font=\footnotesize\sffamily,x=1cm,y=1cm,
+    tuile/.style={draw=gray!70,line width=0.4pt},
+    vide/.style={tuile,dashed,fill=gray!6},
+    garde/.style={tuile,dashed,fill=blue!8,draw=blue!60!black},
+    base/.style={tuile,fill=blue!55!black!70},
+    ou/.style={tuile,fill=orange!80!black!70},
+    num/.style={font=\scriptsize\sffamily\bfseries},
+    cas/.style={draw=gray!50,rounded corners=2pt,inner sep=2pt}]
+  % Tuile de la colonne #1 de la rangée d'ordonnée #2 (haut), style #3.
+  \newcommand{\vg}[3]{\draw[#3] (1.2*#1,#2) rectangle ++(1,-1);}
+  % --- Plan 1 : OU, code 1, CC = 0 (plan de base).
+  \node[anchor=east,align=right] at (-0.2,2.5)
+    {\textbf{plan 1}\\OU, code 1\\CC = 0 (base)};
+  \vg{0}{3}{base} \vg{1}{3}{garde} \vg{2}{3}{base}
+  \node[num,white] at (0.5,2.5) {$n+0$};
+  \node[num,blue!60!black] at (1.7,2.62) {$n+2$};
+  \node[font=\tiny\sffamily,blue!60!black] at (1.7,2.3) {gardée vide};
+  \node[num,white] at (2.9,2.5) {$n+4$};
+  % --- Plan 2 : OU, code 2, CC = 1.
+  \node[anchor=east,align=right] at (-0.2,1.2)
+    {\textbf{plan 2}\\OU, code 2\\CC = 1};
+  \vg{0}{1.7}{ou} \vg{1}{1.7}{ou} \vg{2}{1.7}{vide}
+  \node[num,white] at (0.5,1.2) {$n+1$};
+  \node[num,white] at (1.7,1.2) {$n+3$};
+  \node[font=\tiny\sffamily,gray] at (2.9,1.2) {omise};
+  % Cases (colonnes) : groupes de OU.
+  \foreach \c in {0,1,2} {
+    \node[font=\scriptsize\sffamily] at (1.2*\c+0.5,3.3) {case \c};
+    \draw[gray!60,dotted,line width=0.6pt] (1.2*\c-0.08,3.1) rectangle ++(1.16,-2.48);
+  }
+  \node[font=\scriptsize\sffamily,align=center,anchor=north] at (1.7,0.5)
+    {image de 48×16\\tuiles de 16×16 en $(X + 16c,\ Y)$};
+  % --- Ordre de la table d'attributs (à droite).
+  \node[anchor=north west,align=left] (liste) at (4.2,3.4)
+    {\textbf{numéros case par case}\\[1pt]
+     $n+0$ case 0, plan 1 : CC = 0\\
+     $n+1$ case 0, plan 2 : CC = 1 $\to$ OU avec $n+0$\\
+     $n+2$ case 1, plan 1 : CC = 0 (motif vide)\\
+     $n+3$ case 1, plan 2 : CC = 1 $\to$ OU avec $n+2$\\
+     $n+4$ case 2, plan 1 : CC = 0\\[3pt]
+     5 sprites sur 32 ; 5 sur chaque ligne (8 au plus)};
+  \node[anchor=north west,align=left,text=red!70!black,font=\scriptsize\sffamily]
+    at ([yshift=-3pt]liste.south west)
+    {plan par plan, le plan 2 de la case 0 suivrait le plan 1\\
+     de la case 2 au lieu du sien : le OU serait perdu};
+\end{tikzpicture}

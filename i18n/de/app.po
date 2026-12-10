@@ -1748,3 +1748,15 @@ msgstr "Raster aus {cols}×{rows} Kacheln zu {}×{}: jede belegte Kachel einer E
 
 msgid "Au plus {line} tuiles occupées par rangée, tous plans confondus : le VDP n'affiche que {line} sprites par ligne."
 msgstr "Höchstens {line} belegte Kacheln je Reihe, alle Ebenen zusammen: der VDP zeigt nur {line} Sprites je Zeile."
+
+msgid "sprites {} : tuiles {}"
+msgstr "Sprites {}: Kacheln {}"
+
+msgid "grille de {cols}×{rows} tuiles de {}×{} : {k} tuile(s) occupée(s) = {k} sprite(s) matériel(s) sur {max} (chaque tuile occupée d'un plan est un sprite, avec sa propre table de couleurs par ligne ; numéros case par case, plan de base puis plans en OU)"
+msgstr "Raster aus {cols}×{rows} Kacheln zu {}×{}: {k} belegte Kachel(n) = {k} Hardware-Sprite(s) von {max} (jede belegte Kachel einer Ebene ist ein Sprite mit eigener Farbtabelle pro Zeile; Nummern Feld für Feld, Basisebene, dann ODER-Ebenen)"
+
+msgid "Grille de {cols}×{rows} tuiles de {}×{} : chaque tuile occupée d'un plan sera un sprite matériel, avec sa propre table de couleurs par ligne (couleurs choisies tuile par tuile) ; {} au plus en tout, plans compris ; en OU, la tuile du plan de base d'une case occupée est toujours gardée."
+msgstr "Raster aus {cols}×{rows} Kacheln zu {}×{}: jede belegte Kachel einer Ebene wird ein Hardware-Sprite mit eigener Farbtabelle pro Zeile (Farben Kachel für Kachel gewählt); höchstens {} insgesamt, Ebenen eingeschlossen; bei ODER wird die Kachel der Basisebene eines belegten Feldes immer behalten."
+
+msgid "plan {} col. {c}"
+msgstr "Ebene {} Sp. {c}"

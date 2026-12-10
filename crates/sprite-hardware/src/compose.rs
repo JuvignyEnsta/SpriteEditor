@@ -19,7 +19,8 @@
 //! - [`repair`], [`repair_sprite`] : réparation explicite (mode assisté) ;
 //! - [`grid_sprites`], [`grid_hidden`], [`grid_row_counts`] : sprites
 //!   matériels d'une grille × couches (ADR-073 pour le C64, ADR-074 pour le
-//!   TMS9918A) et ceux que le circuit n'affiche pas.
+//!   TMS9918A, ADR-075 pour le V9938/V9958) et ceux que le circuit n'affiche
+//!   pas.
 //!
 //! ## Commodore 64 ([`CompositionRule::C64MulticolorHires`])
 //!
@@ -180,6 +181,34 @@
 //!
 //! Propriété (testée) : pour toute frame sans problème, [`hardware_indices`]
 //! redonne exactement l'image composée, pour les trois techniques.
+//!
+//! ### Grille × couches (ADR-075)
+//!
+//! L'image peut mesurer un multiple de 8×8 (jusqu'à 256×208,
+//! [`CompositionRule::grid_tile`]) : tuiles de 16×16 si ses deux dimensions
+//! sont multiples de 16, de 8×8 sinon (taille globale des sprites, bit SI du
+//! registre 1 ; l'agrandissement MAG est distinct). Chaque plan couvre toute
+//! l'image ; la décomposition choisit les codes **tuile par tuile** sur
+//! chaque ligne (une colonne de tuiles = un octet de couleur par ligne,
+//! [`LayerPixels::line_attr`]) et chaque tuile **occupée** d'un plan (dans au
+//! moins une frame) devient un sprite matériel avec sa propre table de
+//! couleurs par ligne. Numérotation **case par case** (ligne par ligne), puis
+//! plan par plan dans la case ([`grid_sprites`]) : c'est la seule qui laisse
+//! les plans à CC = 1 d'une case juste après son plan de base, condition du
+//! OU (une numérotation plan par plan mettrait le plan de base de la case
+//! suivante entre les deux et casserait la chaîne CC). En OU, la tuile du
+//! plan de base d'une case occupée est **toujours gardée**, même vide : elle
+//! porte la ligne à CC = 0 sans laquelle les plans à CC = 1 de la case ne
+//! seraient pas affichés. Le OU ne joue qu'entre sprites qui se recouvrent :
+//! les tuiles de cases différentes ne se recouvrent jamais. Budgets : 32
+//! sprites en tout (`compose.grid-budget`) et 8 par ligne
+//! (`compose.grid-line`, par rangée de tuiles, plans à CC = 1 compris :
+//! un sprite compte sur toute sa plage verticale, motif vide compris). La
+//! réparation rend transparents les pixels qui mettent un bit dans une tuile
+//! non affichée (sinon la tuile resterait occupée). Propriété (testée) : pour
+//! toute frame sans problème de grille, l'image affichée — par
+//! [`hardware_indices`] et par un modèle indépendant du VDP appliqué aux
+//! sprites exportés — est l'image composée.
 //!
 //! ## ZX Spectrum Next, sprites relatifs ([`CompositionRule::NextRelative`])
 //!
@@ -764,7 +793,17 @@ pub fn grid_cells(tile: Size, size: Size) -> (u32, u32) {
 /// - les numéros sont attribués couche par couche : toute tuile d'une couche
 ///   est devant toute tuile des couches placées derrière elle (le plus petit
 ///   numéro est devant sur le VIC-II, vic-ii.txt § 3.8.2) ; les tuiles d'une
-///   même couche ne se recouvrent pas, leur ordre ne change pas l'image.
+///   même couche ne se recouvrent pas, leur ordre ne change pas l'image ;
+/// - **V9938** (ADR-075) : numéros attribués **case par case** (ligne par
+///   ligne), puis plan par plan dans la case. La priorité des plans est
+///   gardée là où elle compte (deux tuiles de cases différentes ne se
+///   recouvrent pas) et le groupe OU d'une case est consécutif, plan de base
+///   (CC = 0) en tête : un plan à CC = 1 se combine avec le plan à CC = 0 de
+///   numéro inférieur le plus proche (MSX2 Technical Handbook, ch. 4,
+///   § 5.3.2 ; openMSX `SpriteConverter::drawMode2` n'ajoute au plan de base
+///   que les plans à CC = 1 qui le suivent immédiatement). En OU, la tuile du
+///   plan de base d'une case est gardée dès qu'une tuile de la case est
+///   occupée.
 ///
 /// ```
 /// use sprite_core::{LayerKind, LayerStack, Point, Size, Sprite};
@@ -817,8 +856,9 @@ pub fn grid_sprites(rule: CompositionRule, stack: &LayerStack, sprite: &Sprite) 
             }
         }
     } else {
-        // Couches sans index propre (V9938, tranche à venir) : pixels non nuls
-        // de chaque couche décomposée, ramenés aux coordonnées de l'image.
+        // Couches sans index propre (V9938, ADR-075) : pixels non nuls de
+        // chaque couche décomposée (tuile par tuile), ramenés aux coordonnées
+        // de l'image.
         for f in frames {
             let w = f.size().width.max(1);
             for lp in decompose_frame(rule, stack, f).layers {
@@ -835,17 +875,48 @@ pub fn grid_sprites(rule: CompositionRule, stack: &LayerStack, sprite: &Sprite) 
             }
         }
     }
+    let v9938 = matches!(rule, CompositionRule::V9938Planes { .. });
+    if v9938 && v9938_technique(stack).is_or() {
+        // V9938 en OU (ADR-075) : le plan de base (CC = 0) d'une case est
+        // gardé dès que la case a une tuile occupée ; sans lui, les plans à
+        // CC = 1 de la case suivraient un autre plan de base ou, en tête de
+        // ligne, ne seraient pas affichés.
+        for cell in 0..cells {
+            if used.iter().any(|u| u.get(cell).copied().unwrap_or(false))
+                && let Some(base) = used.first_mut().and_then(|u| u.get_mut(cell))
+            {
+                *base = true;
+            }
+        }
+    }
     let mut out = Vec::new();
-    for (rank, layer) in stack.layers.iter().enumerate() {
+    let mut push = |rank: usize, col: u32, row: u32| {
+        if used[rank][(row * cols + col) as usize] {
+            out.push(GridSprite {
+                rank,
+                kind: stack.layers[rank].kind,
+                col: col as u8,
+                row: row as u8,
+            });
+        }
+    };
+    if v9938 {
+        // V9938 (ADR-075) : case par case, puis plan par plan dans la case.
+        // Un plan à CC = 1 se combine avec le plan à CC = 0 de numéro
+        // inférieur le plus proche (MSX2 Technical Handbook, ch. 4, § 5.3.2) :
+        // le groupe OU d'une case doit être consécutif, plan de base en tête.
         for row in 0..rows {
             for col in 0..cols {
-                if used[rank][(row * cols + col) as usize] {
-                    out.push(GridSprite {
-                        rank,
-                        kind: layer.kind,
-                        col: col as u8,
-                        row: row as u8,
-                    });
+                for rank in 0..stack.len() {
+                    push(rank, col, row);
+                }
+            }
+        }
+    } else {
+        for rank in 0..stack.len() {
+            for row in 0..rows {
+                for col in 0..cols {
+                    push(rank, col, row);
                 }
             }
         }
@@ -1512,7 +1583,7 @@ pub enum ComposeProblem {
         /// Ligne de la case.
         row: u8,
     },
-    /// Grille × couches (C64, ADR-073) : tuile d'une couche en surnombre (son
+    /// Grille × couches (C64, TMS9918A, V9938) : tuile d'une couche en surnombre (son
     /// numéro de sprite dépasse le budget de la machine) ; ses pixels ne
     /// seraient pas affichés.
     GridBudget {
@@ -1531,8 +1602,8 @@ pub enum ComposeProblem {
         /// Pixels de la couche dans la tuile, pour cette frame.
         pixels: usize,
     },
-    /// Grille × couches du TMS9918A (ADR-074) : tuile d'une couche au-delà
-    /// des `per_line` premiers sprites de sa rangée (toutes les tuiles d'une
+    /// Grille × couches du TMS9918A ou du V9938 (ADR-074, ADR-075) : tuile
+    /// d'une couche au-delà des `per_line` premiers sprites de sa rangée (toutes les tuiles d'une
     /// rangée couvrent les mêmes lignes) ; ses pixels ne seraient pas
     /// affichés.
     GridLine {
@@ -1547,7 +1618,8 @@ pub enum ComposeProblem {
         /// Rang du sprite parmi ceux de sa rangée (0 = premier), au moins
         /// `per_line`.
         position: usize,
-        /// Sprites affichés au plus par ligne (4 sur le TMS9918A).
+        /// Sprites affichés au plus par ligne (4 sur le TMS9918A, 8 sur le
+        /// V9938).
         per_line: usize,
         /// Pixels de la couche dans la tuile, pour cette frame.
         pixels: usize,
@@ -1609,12 +1681,55 @@ pub struct LayerPixels {
     pub displayed: bool,
     /// V9938 : octet de la table de couleurs des sprites pour chaque ligne
     /// de la frame (bit 6 CC, bits 3–0 code couleur ; EC et IC à 0). Vide
-    /// pour les autres techniques.
+    /// pour les autres techniques. Grille × couches de plusieurs colonnes de
+    /// tuiles (ADR-075) : un octet par ligne **et par colonne de tuiles**
+    /// (chaque tuile est un sprite matériel qui a sa propre table), rangés
+    /// ligne par ligne, `cols · y + colonne` ; la largeur d'une colonne est
+    /// la largeur de la frame divisée par `cols` = `line_attrs.len() /
+    /// hauteur`. Lire avec [`LayerPixels::line_attr`].
     pub line_attrs: Vec<u8>,
     /// Coin supérieur gauche de la couche dans l'image composée : (0, 0) pour
     /// les couches superposées (C64, TMS9918A, V9938) ; celui de la case de
     /// la tuile sinon (Spectrum Next, méta-sprite juxtaposé).
     pub origin: Point,
+}
+
+impl LayerPixels {
+    /// V9938 : octet de la table de couleurs qui s'applique au pixel `p` de
+    /// la couche (celui de sa ligne, et, dans une grille × couches de
+    /// plusieurs colonnes, de la colonne de tuiles qui le contient, voir
+    /// [`LayerPixels::line_attrs`]) ; 0 hors de la frame ou pour les autres
+    /// techniques.
+    ///
+    /// ```
+    /// use sprite_core::{Frame, LayerKind, LayerStack, Point, Size, V9938Combine};
+    /// use sprite_hardware::compose::decompose_frame;
+    /// use sprite_hardware::model::CompositionRule;
+    /// let rule = CompositionRule::V9938Planes { per_line: 8, max_or: 4 };
+    /// let stack = LayerStack::new([LayerKind::V9938Plane { slot: 1, combine: V9938Combine::Overlay }]);
+    /// // 32×16 : deux tuiles de 16×16, une couleur par ligne dans chacune.
+    /// let mut f = Frame::new(Size::new(32, 16), 0).unwrap();
+    /// f.pixels.set(Point::new(3, 0), 5);
+    /// f.pixels.set(Point::new(20, 0), 9);
+    /// let d = decompose_frame(rule, &stack, &f);
+    /// assert!(d.issues.is_empty());
+    /// assert_eq!(d.layers[0].line_attr(Point::new(3, 0)), 5);
+    /// assert_eq!(d.layers[0].line_attr(Point::new(20, 0)), 9);
+    /// ```
+    pub fn line_attr(&self, p: Point) -> u8 {
+        let size = self.frame.size();
+        let h = size.height.max(1) as usize;
+        let cols = self.line_attrs.len() / h;
+        if cols == 0 || p.x < 0 || p.y < 0 || p.y as u32 >= size.height {
+            return 0;
+        }
+        let tw = (size.width as usize / cols).max(1);
+        let col = (p.x as usize / tw).min(cols - 1);
+        self.line_attrs
+            .get(p.y as usize * cols + col)
+            .copied()
+            .unwrap_or(0)
+    }
 }
 
 /// Format des motifs d'un groupe de sprites relatifs du Spectrum Next.
@@ -1691,7 +1806,14 @@ pub fn decompose_frame(rule: CompositionRule, stack: &LayerStack, frame: &Frame)
             };
             decompose_tms(stack, frame, per_line, rule.max_index())
         }
-        CompositionRule::V9938Planes { .. } => decompose_v9938(stack, frame),
+        // Grille de plusieurs colonnes de tuiles (ADR-075) : codes choisis
+        // tuile par tuile, une table de couleurs par sprite matériel.
+        CompositionRule::V9938Planes { .. } => decompose_v9938(
+            stack,
+            frame,
+            rule.grid_tile(frame.size())
+                .filter(|_| rule.is_multi_tile(frame.size())),
+        ),
         CompositionRule::NextRelative { four_bit, .. } => decompose_next(stack, frame, four_bit),
         CompositionRule::Tiles { target } => decompose_tiles(target.tile_size(), stack, frame),
     }
@@ -2148,8 +2270,16 @@ fn v9938_line_codes(
 }
 
 /// Décomposition V9938 (voir la documentation du module) : un plan par
-/// couche, avec l'octet de la table de couleurs de chaque ligne.
-fn decompose_v9938(stack: &LayerStack, frame: &Frame) -> Decomposition {
+/// couche, avec l'octet de la table de couleurs de chaque ligne. Pour une
+/// grille × couches (ADR-075, `tile` = tuile de l'image, plusieurs
+/// colonnes), le choix des codes se fait **tuile par tuile** : chaque
+/// tranche de ligne de largeur `tile.width` a ses propres octets de couleur
+/// (chaque tuile est un sprite matériel avec sa propre table de 16 octets),
+/// rangés dans [`LayerPixels::line_attrs`] ligne par ligne, colonne de
+/// tuiles par colonne (`cols · y + colonne`). Une image d'une seule colonne
+/// de tuiles (8×8, 16×16, ou grille d'une colonne) a un octet par ligne,
+/// comme avant la grille.
+fn decompose_v9938(stack: &LayerStack, frame: &Frame, tile: Option<Size>) -> Decomposition {
     let size = frame.size();
     let n = stack.len();
     let combine = v9938_technique(stack);
@@ -2165,63 +2295,72 @@ fn decompose_v9938(stack: &LayerStack, frame: &Frame) -> Decomposition {
             _ => 0,
         })
         .collect();
+    // Largeur d'une tranche de ligne (tuile) et nombre de tranches.
+    let tw = tile
+        .map_or(size.width, |t| t.width)
+        .clamp(1, size.width.max(1));
+    let cols = size.width.div_ceil(tw).max(1);
     let mut planes: Vec<Raster<Px>> = (0..n).filter_map(|_| Raster::new(size, 0).ok()).collect();
-    let mut attrs = vec![Vec::with_capacity(size.height as usize); n];
+    let mut attrs = vec![Vec::with_capacity((size.height * cols) as usize); n];
     let mut issues = Vec::new();
     for y in 0..size.height as i32 {
-        let row: Vec<Px> = (0..size.width as i32)
-            .map(|x| frame.pixels.get(Point::new(x, y)).unwrap_or(0))
-            .collect();
-        let mut counts = [0usize; 16];
-        for &v in row.iter().filter(|&&v| (1..16).contains(&v)) {
-            counts[v as usize] += 1;
-        }
-        let line = v9938_line_codes(combine, &fixed, n, &counts);
-        for (r, a) in attrs.iter_mut().enumerate() {
-            let cc = if or && r > 0 { V9938_CC } else { 0 };
-            a.push(cc | line.codes[r]);
-        }
-        for (x, &v) in row.iter().enumerate() {
-            // 0 : transparent ; au-delà de 15 : `frame.index-range`.
-            if v == 0 || v > 15 {
-                continue;
+        for col in 0..cols {
+            let x0 = (col * tw) as i32;
+            let x1 = ((col + 1) * tw).min(size.width) as i32;
+            let row: Vec<Px> = (x0..x1)
+                .map(|x| frame.pixels.get(Point::new(x, y)).unwrap_or(0))
+                .collect();
+            let mut counts = [0usize; 16];
+            for &v in row.iter().filter(|&&v| (1..16).contains(&v)) {
+                counts[v as usize] += 1;
             }
-            let p = Point::new(x as i32, y);
-            let mut shown: Px = 0;
-            for (r, &c) in line.codes.iter().enumerate() {
-                let hit = if or {
-                    c != 0 && Px::from(c) & !v == 0
-                } else {
-                    c != 0 && Px::from(c) == v && line.kept & (1 << v) != 0
-                };
-                if hit {
-                    if let Some(plane) = planes.get_mut(r) {
-                        plane.set(p, Px::from(c));
-                    }
-                    shown |= Px::from(c);
+            let line = v9938_line_codes(combine, &fixed, n, &counts);
+            for (r, a) in attrs.iter_mut().enumerate() {
+                let cc = if or && r > 0 { V9938_CC } else { 0 };
+                a.push(cc | line.codes[r]);
+            }
+            for (dx, &v) in row.iter().enumerate() {
+                // 0 : transparent ; au-delà de 15 : `frame.index-range`.
+                if v == 0 || v > 15 {
+                    continue;
                 }
+                let p = Point::new(x0 + dx as i32, y);
+                let mut shown: Px = 0;
+                for (r, &c) in line.codes.iter().enumerate() {
+                    let hit = if or {
+                        c != 0 && Px::from(c) & !v == 0
+                    } else {
+                        c != 0 && Px::from(c) == v && line.kept & (1 << v) != 0
+                    };
+                    if hit {
+                        if let Some(plane) = planes.get_mut(r) {
+                            plane.set(p, Px::from(c));
+                        }
+                        shown |= Px::from(c);
+                    }
+                }
+                if shown == v {
+                    continue;
+                }
+                let problem = match combine {
+                    V9938Combine::Overlay => ComposeProblem::LineColours {
+                        index: v,
+                        colours: line.colours,
+                        planes: n,
+                    },
+                    V9938Combine::OrCode(_) => ComposeProblem::OrCode { index: v, shown },
+                    V9938Combine::OrFree => ComposeProblem::OrLine {
+                        index: v,
+                        shown,
+                        colours: line.colours,
+                        planes: n,
+                    },
+                };
+                issues.push(ComposeIssue {
+                    problem,
+                    region: Rect::new(p.x, p.y, 1, 1),
+                });
             }
-            if shown == v {
-                continue;
-            }
-            let problem = match combine {
-                V9938Combine::Overlay => ComposeProblem::LineColours {
-                    index: v,
-                    colours: line.colours,
-                    planes: n,
-                },
-                V9938Combine::OrCode(_) => ComposeProblem::OrCode { index: v, shown },
-                V9938Combine::OrFree => ComposeProblem::OrLine {
-                    index: v,
-                    shown,
-                    colours: line.colours,
-                    planes: n,
-                },
-            };
-            issues.push(ComposeIssue {
-                problem,
-                region: Rect::new(p.x, p.y, 1, 1),
-            });
         }
     }
     let layers = stack
@@ -2251,8 +2390,7 @@ fn decompose_v9938(stack: &LayerStack, frame: &Frame) -> Decomposition {
 /// l'éditeur (`visible` faux) garde sa place dans la ligne (il reste le plan
 /// de base des plans à CC = 1) mais n'a plus aucun pixel.
 fn v9938_shown(layers: &[LayerPixels], p: Point, visible: &impl Fn(usize) -> bool) -> Px {
-    let y = p.y.max(0) as usize;
-    let attr = |l: &LayerPixels| l.line_attrs.get(y).copied().unwrap_or(0);
+    let attr = |l: &LayerPixels| l.line_attr(p);
     let bit = |l: &LayerPixels| visible(l.rank) && l.frame.pixels.get(p).is_some_and(|v| v != 0);
     let Some(first) = layers.iter().position(|l| attr(l) & V9938_CC == 0) else {
         return 0;
@@ -2662,17 +2800,21 @@ fn grid_tile_layers(
                     .unwrap_or(0)
             })
             .ok()?;
-            let rows = cell.y as usize..cell.y as usize + cell.height as usize;
+            // V9938 : table de couleurs propre à la tuile (ADR-075), lue à
+            // sa colonne sur chacune de ses lignes.
+            let line_attrs = if lp.line_attrs.is_empty() {
+                Vec::new()
+            } else {
+                (cell.y..cell.y + cell.height as i32)
+                    .map(|y| lp.line_attr(Point::new(cell.x, y)))
+                    .collect()
+            };
             Some(LayerPixels {
                 rank: lp.rank,
                 kind: lp.kind,
                 frame: layer_frame(pixels, frame),
                 displayed: lp.displayed,
-                line_attrs: lp
-                    .line_attrs
-                    .get(rows)
-                    .map(<[u8]>::to_vec)
-                    .unwrap_or_default(),
+                line_attrs,
                 origin: Point::new(cell.x, cell.y),
             })
         })
@@ -3348,13 +3490,59 @@ pub fn repair(rule: CompositionRule, stack: &LayerStack, frame: &Frame) -> Optio
 /// assert_eq!(fixed.changed, 1);
 /// assert_eq!(fixed.frame.pixels.get(Point::new(48, 42)), Some(0));
 /// ```
+///
+/// V9938 (ADR-075) : un pixel dont la décomposition met un bit dans une
+/// tuile non affichée devient **transparent** (et non le code affiché par
+/// les autres plans) : en OU, ce code affiché contient souvent le code du
+/// plan caché, et la décomposition de la frame réparée occuperait de nouveau
+/// la tuile en trop ; transparent, il n'occupe plus aucun plan et la frame
+/// réparée tient dans les budgets.
 pub fn repair_sprite(
     rule: CompositionRule,
     stack: &LayerStack,
     sprite: &Sprite,
     frame: &Frame,
 ) -> Option<RepairOutcome> {
-    repair_decomposed(&decompose_sprite_frame(rule, stack, sprite, frame), frame)
+    let d = decompose_sprite_frame(rule, stack, sprite, frame);
+    let mut outcome = repair_decomposed(&d, frame)?;
+    if rule.index_per_layer() || !rule.is_multi_tile(frame.size()) {
+        return Some(outcome);
+    }
+    let Some(tile) = rule.grid_tile(frame.size()) else {
+        return Some(outcome);
+    };
+    let full = decompose_frame(rule, stack, frame);
+    let sprites = grid_sprites(rule, stack, sprite);
+    let mut cleared = 0usize;
+    for (number, _) in grid_hidden(rule, frame.size(), &sprites) {
+        let Some(g) = sprites.get(number) else {
+            continue;
+        };
+        let Some(lp) = full.layers.iter().find(|l| l.rank == g.rank) else {
+            continue;
+        };
+        for p in tile_cell(tile, g.col, g.row, frame.size()).points() {
+            if lp.frame.pixels.get(p).unwrap_or(0) != 0
+                && outcome.frame.pixels.get(p).unwrap_or(0) != 0
+            {
+                outcome.frame.pixels.set(p, 0);
+                cleared += 1;
+            }
+        }
+    }
+    if cleared > 0 {
+        outcome.changed = frame
+            .pixels
+            .data()
+            .iter()
+            .zip(outcome.frame.pixels.data())
+            .filter(|(a, b)| a != b)
+            .count();
+        outcome.actions.push(tr!(
+            "{cleared} pixel(s) qui emploient une tuile non affichée rendus transparents (V9938 : sinon la tuile resterait occupée)"
+        ));
+    }
+    Some(outcome)
 }
 
 /// Réparation d'après une décomposition au mieux (voir [`repair`]).
@@ -5544,6 +5732,291 @@ mod tests {
         assert!(layers.iter().all(|l| l.offset == Point::new(0, 0)));
     }
 
+    // --- Grille × couches du V9938 (ADR-075) ------------------------------
+
+    /// Modèle **indépendant** du VDP en sprite mode 2 (règle d'openMSX,
+    /// ADR-057), appliqué aux sprites matériels rendus par [`decompose`] dans
+    /// l'ordre des numéros, chacun à son décalage et avec sa propre table de
+    /// couleurs : sur chaque ligne, les 8 premiers sprites dont la plage
+    /// verticale la couvre ; ceux à CC = 1 placés avant le premier à CC = 0 ne
+    /// sont pas affichés ; pour chaque pixel, le premier sprite qui a un bit
+    /// et un code non nul donne son code, OU ceux des sprites à CC = 1
+    /// consécutifs qui le suivent et ont un bit au même endroit.
+    fn vdp_mode2(layers: &[LayerFrame], size: Size) -> Raster<Px> {
+        let mut out = Raster::new(size, 0).unwrap();
+        for y in 0..size.height as i32 {
+            let on: Vec<&LayerFrame> = layers
+                .iter()
+                .filter(|l| y >= l.offset.y && y < l.offset.y + l.frame.size().height as i32)
+                .take(8)
+                .collect();
+            let attr = |l: &LayerFrame| {
+                l.line_attrs
+                    .get((y - l.offset.y) as usize)
+                    .copied()
+                    .unwrap_or(0)
+            };
+            let bit = |l: &LayerFrame, x: i32| {
+                l.frame
+                    .pixels
+                    .get(Point::new(x - l.offset.x, y - l.offset.y))
+                    .is_some_and(|v| v != 0)
+            };
+            let Some(first) = on.iter().position(|l| attr(l) & V9938_CC == 0) else {
+                continue;
+            };
+            for x in 0..size.width as i32 {
+                for (i, l) in on.iter().enumerate().skip(first) {
+                    let code = attr(l) & 15;
+                    if code == 0 || !bit(l, x) {
+                        continue;
+                    }
+                    let mut c = code;
+                    for m in on[i + 1..].iter().take_while(|m| attr(m) & V9938_CC != 0) {
+                        if bit(m, x) {
+                            c |= attr(m) & 15;
+                        }
+                    }
+                    out.set(Point::new(x, y), Px::from(c));
+                    break;
+                }
+            }
+        }
+        out
+    }
+
+    /// Projet `machine/hw-composite` (V9938/V9958) dont le sprite 0 est `s`.
+    fn v9938_project(machine: &str, s: &Sprite) -> Project {
+        let (_, mode) = find_mode(machine, "hw-composite").unwrap();
+        let mut p = Project::new(
+            "g",
+            machine,
+            "hw-composite",
+            default_palette(mode),
+            s.size,
+            0,
+        )
+        .unwrap();
+        p.sheets[0].sprites[0] = s.clone();
+        p
+    }
+
+    /// Sprites matériels exportés de la frame 0 de `s` (`decompose`).
+    fn v9938_export(machine: &str, s: &Sprite) -> Result<Vec<LayerFrame>, Vec<Diagnostic>> {
+        let (_, mode) = find_mode(machine, "hw-composite").unwrap();
+        let p = v9938_project(machine, s);
+        decompose(mode, &p, s, &s.animations[0].frames[0], Location::default())
+    }
+
+    fn v9938_grid_of(s: &Sprite) -> Vec<(usize, u8, u8)> {
+        grid_sprites(V9938, s.layers.as_ref().unwrap(), s)
+            .iter()
+            .map(|g| (g.rank, g.col, g.row))
+            .collect()
+    }
+
+    #[test]
+    fn v9938_grid_tile_follows_the_image_size_and_profile() {
+        for (size, tile) in [
+            ((8, 8), 8),
+            ((16, 16), 16),
+            ((32, 32), 16),
+            ((64, 16), 16),
+            ((24, 16), 8),
+            ((256, 208), 16),
+        ] {
+            let size = Size::new(size.0, size.1);
+            assert_eq!(
+                V9938.grid_tile(size),
+                Some(Size::new(tile, tile)),
+                "{size:?}"
+            );
+        }
+        assert!(!V9938.is_multi_tile(Size::new(16, 16)));
+        assert!(V9938.is_multi_tile(Size::new(32, 16)));
+        for machine in ["msx2", "msx2plus", "msx-turbo-r"] {
+            let (_, mode) = find_mode(machine, "hw-composite").unwrap();
+            for ok in [(8, 8), (16, 16), (24, 8), (128, 16), (256, 208)] {
+                assert!(mode.size_rule.accepts(Size::new(ok.0, ok.1)), "{ok:?}");
+            }
+            for bad in [(12, 16), (16, 20), (264, 16), (16, 216)] {
+                assert!(!mode.size_rule.accepts(Size::new(bad.0, bad.1)), "{bad:?}");
+            }
+            // Le mode simple reste 8×8 ou 16×16.
+            let (_, simple) = find_mode(machine, "hw-sprite-m2").unwrap();
+            assert!(!simple.size_rule.accepts(Size::new(32, 16)));
+        }
+    }
+
+    /// Les couleurs se choisissent tuile par tuile : deux tuiles d'une même
+    /// ligne ont chacune leur table, un seul plan suffit là où il en faudrait
+    /// deux pour toute la largeur.
+    #[test]
+    fn v9938_grid_line_colours_are_chosen_tile_by_tile() {
+        let s = grid_sprite(
+            Size::new(32, 16),
+            &[m2(1, V9938Combine::Overlay)],
+            &[(0, 0, 5), (31, 0, 9), (3, 7, 2)],
+        );
+        let stack = s.layers.clone().unwrap();
+        let f = &s.animations[0].frames[0];
+        let d = decompose_sprite_frame(V9938, &stack, &s, f);
+        assert!(d.issues.is_empty(), "{:?}", d.issues);
+        assert_eq!(d.layers[0].line_attrs.len(), 2 * 16);
+        assert_eq!(d.layers[0].line_attr(Point::new(0, 0)), 5);
+        assert_eq!(d.layers[0].line_attr(Point::new(16, 0)), 9);
+        assert_eq!(hardware_indices(&d, f, |_| true), f.pixels);
+        let layers = v9938_export("msx2", &s).unwrap();
+        assert_eq!(layers.len(), 2);
+        assert_eq!(layers[0].line_attrs.len(), 16);
+        assert_eq!((layers[0].line_attrs[0], layers[1].line_attrs[0]), (5, 9));
+        assert_eq!(layers[0].line_attrs[7], 2);
+        assert_eq!(layers[1].offset, Point::new(16, 0));
+        assert_eq!(vdp_mode2(&layers, s.size), f.pixels);
+        // Une image d'une seule tuile garde un octet par ligne.
+        let one = grid_sprite(Size::new(16, 16), &[m2(1, V9938Combine::Overlay)], &[]);
+        let d = decompose_frame(
+            V9938,
+            one.layers.as_ref().unwrap(),
+            &one.animations[0].frames[0],
+        );
+        assert_eq!(d.layers[0].line_attrs.len(), 16);
+    }
+
+    /// Numérotation case par case, plan de base en tête ; en OU, la tuile du
+    /// plan de base d'une case occupée est gardée même vide ; les tuiles
+    /// vides des autres plans et les cases vides sont omises.
+    #[test]
+    fn v9938_grid_numbers_cell_by_cell_and_keeps_the_or_base() {
+        // 48×16, OU 1, 2, 4 : case 0 codes 3 (plans 1 et 2), case 1 vide,
+        // case 2 code 4 seul (plan 3 ; plan de base vide mais gardé).
+        let s = grid_sprite(
+            Size::new(48, 16),
+            &[
+                m2(1, V9938Combine::OrCode(1)),
+                m2(2, V9938Combine::OrCode(2)),
+                m2(3, V9938Combine::OrCode(4)),
+            ],
+            &[(2, 2, 3), (40, 5, 4)],
+        );
+        assert_eq!(
+            v9938_grid_of(&s),
+            vec![(0, 0, 0), (1, 0, 0), (0, 2, 0), (2, 2, 0)]
+        );
+        let layers = v9938_export("msx2plus", &s).unwrap();
+        let cc: Vec<bool> = layers
+            .iter()
+            .map(|l| l.line_attrs[5] & V9938_CC != 0)
+            .collect();
+        assert_eq!(cc, vec![false, true, false, true]);
+        assert_eq!(vdp_mode2(&layers, s.size), s.animations[0].frames[0].pixels);
+        // Superposition : pas de tuile de base imposée.
+        let o = grid_sprite(
+            Size::new(48, 16),
+            &[m2(1, V9938Combine::Overlay), m2(2, V9938Combine::Overlay)],
+            &[(2, 2, 3), (3, 2, 7), (40, 5, 4)],
+        );
+        assert_eq!(v9938_grid_of(&o), vec![(0, 0, 0), (1, 0, 0), (0, 2, 0)]);
+    }
+
+    /// Le OU n'agit qu'entre sprites qui se recouvrent : deux cases voisines
+    /// en OU ne se combinent pas, et une numérotation couche par couche
+    /// casserait les groupes (le plan à CC = 1 de la case 0 suivrait le plan
+    /// de base de la case 1).
+    #[test]
+    fn v9938_grid_or_groups_do_not_mix_between_cells() {
+        let s = grid_sprite(
+            Size::new(32, 16),
+            &[
+                m2(1, V9938Combine::OrCode(1)),
+                m2(2, V9938Combine::OrCode(2)),
+                m2(3, V9938Combine::OrCode(4)),
+                m2(4, V9938Combine::OrCode(8)),
+            ],
+            &[(0, 0, 3), (15, 0, 15), (16, 0, 12), (31, 0, 1), (20, 9, 6)],
+        );
+        let f = &s.animations[0].frames[0];
+        let stack = s.layers.clone().unwrap();
+        let d = decompose_sprite_frame(V9938, &stack, &s, f);
+        assert!(d.issues.is_empty(), "{:?}", d.issues);
+        assert_eq!(hardware_indices(&d, f, |_| true), f.pixels);
+        let layers = v9938_export("msx-turbo-r", &s).unwrap();
+        let cells: Vec<_> = layers.iter().map(|l| (l.rank, l.cell)).collect();
+        assert_eq!(
+            cells,
+            vec![
+                (0, Some((0, 0))),
+                (1, Some((0, 0))),
+                (2, Some((0, 0))),
+                (3, Some((0, 0))),
+                (0, Some((1, 0))),
+                (1, Some((1, 0))),
+                (2, Some((1, 0))),
+                (3, Some((1, 0))),
+            ]
+        );
+        assert_eq!(vdp_mode2(&layers, s.size), f.pixels);
+        // Contre-épreuve : les mêmes sprites rangés couche par couche
+        // donnent une autre image (le OU de la case 0 est perdu).
+        let mut by_layer = layers.clone();
+        by_layer.sort_by_key(|l| l.rank);
+        assert_ne!(vdp_mode2(&by_layer, s.size), f.pixels);
+    }
+
+    /// 8 sprites par ligne (plans à CC = 1 compris) : 8 tuiles sur une
+    /// rangée passent, une 9ᵉ est refusée, cachée par l'aperçu et effacée
+    /// par la réparation ; 32 sprites en tout.
+    #[test]
+    fn v9938_grid_eight_per_line_and_32_in_total() {
+        let loc = Location::default();
+        let overlay = [m2(1, V9938Combine::Overlay), m2(2, V9938Combine::Overlay)];
+        // 128×16 : 8 tuiles d'un plan sur la rangée.
+        let eight: Vec<(i32, i32, Px)> = (0..8).map(|c| (16 * c, 4, 3)).collect();
+        let ok = grid_sprite(Size::new(128, 16), &overlay, &eight);
+        let stack = ok.layers.clone().unwrap();
+        assert!(grid_diagnostics(V9938, &stack, &ok, loc).is_empty());
+        let layers = v9938_export("msx2", &ok).unwrap();
+        assert_eq!(layers.len(), 8);
+        assert_eq!(
+            vdp_mode2(&layers, ok.size),
+            ok.animations[0].frames[0].pixels
+        );
+        // Une 2ᵉ couleur sur la ligne 4 de la tuile 7 : 9 sprites sur la rangée.
+        let mut nine = eight.clone();
+        nine.push((113, 4, 9));
+        let bad = grid_sprite(Size::new(128, 16), &overlay, &nine);
+        let d = grid_diagnostics(V9938, &stack, &bad, loc);
+        let line = d.iter().find(|d| d.code == "compose.grid-line").unwrap();
+        assert_eq!(line.location.region, Some(Rect::new(0, 0, 128, 16)));
+        assert!(line.message.contains("que 8 par ligne"), "{}", line.message);
+        assert!(v9938_export("msx2", &bad).is_err());
+        let f = &bad.animations[0].frames[0];
+        let dd = decompose_sprite_frame(V9938, &stack, &bad, f);
+        assert!(
+            dd.issues
+                .iter()
+                .any(|i| i.problem.code() == "compose.grid-line")
+        );
+        let fixed = repair_sprite(V9938, &stack, &bad, f).unwrap();
+        assert_eq!(fixed.frame.pixels.get(Point::new(113, 4)), Some(0));
+        assert_eq!(fixed.frame.pixels.get(Point::new(112, 4)), Some(3));
+        // 32 sprites : 8×4 rangées passent, une tuile de plus non.
+        let mut all: Vec<(i32, i32, Px)> = Vec::new();
+        for r in 0..4 {
+            for c in 0..8 {
+                all.push((16 * c, 16 * r, 1));
+            }
+        }
+        let full = grid_sprite(Size::new(128, 80), &overlay, &all);
+        assert!(grid_diagnostics(V9938, &stack, &full, loc).is_empty());
+        all.push((0, 64, 2));
+        let over = grid_sprite(Size::new(128, 80), &overlay, &all);
+        let d = grid_diagnostics(V9938, &stack, &over, loc);
+        assert!(d.iter().any(|d| d.code == "compose.grid-budget"), "{d:?}");
+        let (_, mode) = find_mode("msx2", "hw-composite").unwrap();
+        assert_eq!(channels(mode, &over), 33);
+    }
+
     fn arb_stack() -> impl Strategy<Value = LayerStack> {
         // Couche multicolore présente ou non, à une position quelconque,
         // 0 à 3 couches haute résolution de rangs distincts.
@@ -5722,6 +6195,51 @@ mod tests {
             let d2 = decompose_frame(RP4, &stack, &fixed);
             prop_assert!(d2.issues.is_empty(), "{:?}", d2.issues);
             prop_assert_eq!(hardware_indices(&d2, &fixed, |_| true), fixed.pixels);
+        }
+
+        /// Grille × couches du V9938 (48×32, 6 tuiles de 16×16, trois
+        /// techniques, tuiles vidées au hasard) : sans problème, l'aperçu
+        /// matériel **et** le modèle indépendant du VDP appliqué aux sprites
+        /// exportés redonnent l'image ; la réparation donne toujours une
+        /// frame valide.
+        #[test]
+        fn v9938_grid_hardware_image_equals_valid_composed_image(
+            technique in 0u8..3,
+            n in 1u8..=4,
+            fixed in prop::collection::vec(1u8..16, 4),
+            seed in prop::collection::vec(0u32..16, 48 * 32),
+            blank in prop::collection::vec(any::<bool>(), 6),
+            sparse in 0u32..4,
+        ) {
+            let size = Size::new(48, 32);
+            let stack = match technique {
+                0 => uniform(n, V9938Combine::Overlay),
+                1 => or_codes(&fixed[..usize::from(n)]),
+                _ => uniform(n, V9938Combine::OrFree),
+            };
+            let pixels = Raster::from_fn(size, |p| {
+                let cell = (p.y / 16 * 3 + p.x / 16) as usize;
+                let v = seed[(p.y * 48 + p.x) as usize];
+                // Pixels clairsemés : moins de couleurs par ligne de tuile.
+                if blank[cell] || v % 4 < sparse { 0 } else { v }
+            }).unwrap();
+            let mut sprite = Sprite::new("g", size, 0).unwrap();
+            sprite.layers = Some(stack.clone());
+            sprite.animations[0].frames[0] = Frame::from_parts(pixels, None).unwrap();
+            let f = sprite.animations[0].frames[0].clone();
+            let d = decompose_sprite_frame(V9938, &stack, &sprite, &f);
+            if d.issues.is_empty() {
+                prop_assert_eq!(hardware_indices(&d, &f, |_| true), f.pixels.clone());
+            }
+            let fixed = repair_sprite(V9938, &stack, &sprite, &f).map_or(f, |r| r.frame);
+            sprite.animations[0].frames[0] = fixed.clone();
+            let d2 = decompose_sprite_frame(V9938, &stack, &sprite, &fixed);
+            prop_assert!(d2.issues.is_empty(), "{:?}", d2.issues);
+            prop_assert_eq!(hardware_indices(&d2, &fixed, |_| true), fixed.pixels.clone());
+            if grid_diagnostics(V9938, &stack, &sprite, Location::default()).is_empty() {
+                let layers = v9938_export("msx2", &sprite).unwrap();
+                prop_assert_eq!(vdp_mode2(&layers, size), fixed.pixels);
+            }
         }
 
         /// Même propriété pour les plans du V9938, dans les trois techniques

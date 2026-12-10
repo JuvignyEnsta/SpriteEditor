@@ -25,7 +25,11 @@
 > 24×21 par sprite matériel et par couche, 8 au plus), ADR-073, exigence
 > F57 ; tranche MSX1/TI implémentée le même jour (`hw-composite` jusqu'à
 > 256×192, tuiles de 16×16 ou 8×8, 32 sprites et 4 tuiles par rangée),
-> ADR-074, exigence F58 ; MSX2 à suivre. Les points marqués « non vérifié » seront confirmés par
+> ADR-074, exigence F58 ; tranche MSX2/MSX2+/turbo R implémentée le même
+> jour (`hw-composite` jusqu'à 256×208, tuiles de 16×16 ou 8×8 avec chacune
+> sa table de couleurs par ligne, numéros case par case pour le OU, 32
+> sprites et 8 par ligne), ADR-075, exigence F59 : **les trois tranches de
+> la décision 8 sont faites**. Les points marqués « non vérifié » seront confirmés par
 > une documentation ou un émulateur avant d'être codés, comme l'exige
 > `CLAUDE.md`.
 
@@ -602,6 +606,12 @@ facultatives.
    2026-12-10), puis **MSX1/TI** (`PriorityOverlay`, même mode
    `hw-composite`, tailles multiples de 8×8 jusqu'à 256×192, tuiles de
    16×16 ou 8×8, 4 tuiles occupées par rangée, ADR-074, exigence F58, fait
-   le 2026-12-10), puis **MSX2**
-   (`V9938Planes`). Format de projet inchangé (la pile ne change pas, seule
-   la taille grandit).
+   le 2026-12-10), puis **MSX2, MSX2+ et turbo R** (`V9938Planes`, même
+   mode `hw-composite`, tailles multiples de 8×8 jusqu'à 256×208, tuiles de
+   16×16 ou 8×8, chaque tuile avec sa propre table de couleurs par ligne ;
+   numéros **case par case** puis plan par plan dans la case, seule
+   numérotation compatible avec le OU (bit CC), tuile du plan de base
+   toujours gardée en OU ; 32 sprites et 8 par ligne, plans à CC = 1
+   compris ; octet Y 216 refusé dans les scènes, ADR-075, exigence F59, fait
+   le 2026-12-10). **Les trois tranches sont faites.** Format de projet
+   inchangé (la pile ne change pas, seule la taille grandit).

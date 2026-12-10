@@ -5670,8 +5670,8 @@ plans combinés (\code{msx2\_placement\_planes}), et le manifeste des plans
 par \code{composite\_rom\_layout} (8 plans par rangée) et copie leur table de
 couleurs. \code{msx-basic-sprites} écrit les couleurs de chaque plan, bit CC
 compris, par \code{COLOR SPRITE\$} (section~\ref{sec:basic-compose}).
-Statuts : \code{EmulatorVerified}, sauf \code{status\_for("msx-turbo-r",
-"hw-composite")} = \code{TestedByVectors} (non émulé). Exemple hexadécimal
+Statuts : \code{EmulatorVerified} sur les trois machines (turbo~R émulé
+le 4~décembre 2026, Panasonic FS-A1GT). Exemple hexadécimal
 validé (\code{export::tests::msx2\_composite\_sprites\_reference\_vector} et
 sortie réelle) : sprite 16×16 de quatre plans en OU de codes 1, 2, 4, 8,
 fichier \fichier{.col} :
@@ -5694,6 +5694,102 @@ zone de \code{scene.per-line} est contrôlée. Résultat : 0 écart avec la
 règle retenue. \code{sprite-verify msx2-or} lit désormais la table
 \fichier{-scene1.col} exportée et la compare à la table construite à la
 main.
+
+\subsection{Grille × couches du V9938 (ADR-075)}
+\label{sec:compose-v9938-grille}
+
+Troisième et dernière tranche de la grille × couches (10~décembre 2026,
+exigence F59) : \code{msx2::HW\_COMPOSITE\_M2} (MSX2, MSX2+, turbo~R)
+accepte une image multiple de 8×8 jusqu'à 256×208 :
+\code{SizeRule::TileMultiple \{ tile: 8×8, large\_tile: Some(16×16), max:
+256×208, max\_tiles: 32, max\_per\_row: 8 \}} ; \code{grid\_tile} suit la
+règle du TMS9918A (16×16 si les deux dimensions en sont multiples, 8×8
+sinon). Constantes \code{msx2::SPRITE\_COUNT} = 32, \code{msx2::Y\_TERMINATOR}
+= 216, \code{msx2::attribute\_y}. Une image d'une seule tuile garde le
+comportement d'ADR-057.
+
+\paragraph{Décomposition tuile par tuile.} Chaque plan couvre toute
+l'image, mais chaque tuile a sa propre table de couleurs : \code{decompose\_v9938(stack,
+frame, tile)} choisit les codes de chaque ligne \textbf{par colonne de
+tuiles} (les trois techniques s'appliquent à chaque tranche de $T$ pixels).
+\code{LayerPixels::line\_attrs} contient alors $\mathit{cols} \times h$
+octets, rangés \code{cols·y + col} ; \code{LayerPixels::line\_attr(point)}
+rend l'octet qui s'applique à un pixel (un octet par ligne pour une image
+d'une colonne) ; \code{grid\_tile\_layers} découpe ensuite chaque plan en
+tuiles, chacune avec les 16 (ou 8) octets de ses lignes.
+
+\begin{lstlisting}[language=Rust,caption={[Octet de couleur d'un pixel en grille]Doctest
+  de \code{LayerPixels::line\_attr} (\fichier{crates/sprite-hardware/src/compose.rs}) :
+  32×16 en superposition, une couleur par tuile.},label={lst:v9938-line-attr}]
+use sprite_core::{Frame, LayerKind, LayerStack, Point, Size, V9938Combine};
+use sprite_hardware::compose::decompose_frame;
+use sprite_hardware::model::CompositionRule;
+let rule = CompositionRule::V9938Planes { per_line: 8, max_or: 4 };
+let stack = LayerStack::new([LayerKind::V9938Plane { slot: 1, combine: V9938Combine::Overlay }]);
+// 32×16 : deux tuiles de 16×16, une couleur par ligne dans chacune.
+let mut f = Frame::new(Size::new(32, 16), 0).unwrap();
+f.pixels.set(Point::new(3, 0), 5);
+f.pixels.set(Point::new(20, 0), 9);
+let d = decompose_frame(rule, &stack, &f);
+assert!(d.issues.is_empty());
+assert_eq!(d.layers[0].line_attr(Point::new(3, 0)), 5);
+assert_eq!(d.layers[0].line_attr(Point::new(20, 0)), 9);
+\end{lstlisting}
+
+\paragraph{Numérotation.} \code{grid\_sprites} numérote les sprites d'une
+grille V9938 \textbf{case par case} (cases ligne par ligne), puis par rang
+de couche dans la case. Une numérotation couche par couche (celle du C64
+et du TMS9918A) intercalerait le plan de base d'une autre case entre un
+plan de base et ses plans à CC~=~1 : le OU de la case serait perdu, ce que
+montre la contre-épreuve du test
+\code{v9938\_grid\_or\_groups\_do\_not\_mix\_between\_cells}. En OU, la
+tuile du plan de base (rang 0) d'une case occupée est toujours gardée,
+même vide : elle porte la ligne à CC~=~0 qui ouvre la chaîne. L'occupation
+se calcule sur la décomposition complète de chaque frame (les plans du
+V9938 n'ont pas d'index propre).
+
+\paragraph{Budgets, réparation, scènes.} Mêmes mécanismes qu'au
+TMS9918A (\code{grid\_hidden}, \code{grid\_row\_counts},
+\code{grid\_diagnostics}, \code{compose.grid-budget}, \code{compose.grid-line})
+avec 32 sprites et 8 par ligne, plans à CC~=~1 compris.
+\code{repair\_sprite} rend en plus transparents les pixels qui mettent un
+bit dans une tuile cachée : en OU à codes fixes, un code qui inclut celui
+d'un plan caché réoccuperait sinon la tuile (cas trouvé par le test de
+propriété). Dans les scènes, \code{scene::hardware\_cells} énumère les
+sprites matériels d'un placement (tuiles comprises) et
+\code{scene::y\_terminator} signale \code{scene.tms-y208} (références
+\code{tms9918}) ou \code{scene.v9938-y216} (références \code{v9938},
+\code{hw-sprite-m2} compris) : en sprite mode~2, c'est l'octet Y 216 qui
+arrête la table (\emph{MSX2 Technical Handbook}, ch.~4 §~5.3.2), 208 y est
+ordinaire.
+
+\begin{lstlisting}[language=Rust,caption={[Octet Y d'un sprite du V9938]Doctest
+  de \code{msx2::attribute\_y} (\fichier{crates/sprite-hardware/src/profiles/msx2.rs}).},label={lst:v9938-attribute-y}]
+use sprite_hardware::profiles::msx2::{attribute_y, Y_TERMINATOR};
+assert_eq!(attribute_y(0), 255);
+assert_eq!(attribute_y(217), Y_TERMINATOR);
+assert_eq!(attribute_y(-39), Y_TERMINATOR);
+assert_ne!(attribute_y(209), Y_TERMINATOR); // 208 n'arrête rien en mode 2
+\end{lstlisting}
+
+\paragraph{Propriété.} Le proptest
+\code{v9938\_grid\_hardware\_image\_equals\_valid\_composed\_image}
+(grilles 48×32, trois techniques, 1 à 4 plans, cases vides) vérifie que,
+sans problème de grille, \code{hardware\_indices} redonne l'image
+composée, puis qu'un modèle \textbf{indépendant} du VDP (\code{vdp\_mode2} :
+8 premiers sprites de la ligne, chaîne CC, OU des recouvrements) appliqué
+aux sprites \emph{exportés} (positions, motifs, tables de couleurs) donne
+la même image.
+
+\paragraph{Conversion, application, CLI.} \code{v9938\_or\_budget\_fit}
+réduit la grille d'une conversion générique qui reçoit les quatre plans en
+OU (au plus \code{max\_tiles}/4 tuiles et \code{max\_per\_row}/4
+colonnes) ; \code{convert\_v9938\_layers} rogne une grille à sa tuile
+(0, 0) vers \code{hw-sprite-m2}. \code{layers\_ui::grid\_layer\_text} liste
+les numéros non consécutifs, \code{grid\_cost\_text} a une variante V9938,
+\code{v9938\_line\_table} une colonne par plan et par colonne de tuiles ;
+\code{sprite-cli layers} ajoute la ligne \enquote{V9938 : numéros case par
+case\ldots}. Exports : section~\ref{sec:export-v9938-grille}.
 
 \subsection{Spectrum Next : ancre et sprites relatifs (ADR-058)}
 \label{sec:compose-next}

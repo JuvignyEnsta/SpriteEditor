@@ -1748,3 +1748,15 @@ msgstr "Cuadrícula de {cols}×{rows} teselas de {}×{}: cada tesela ocupada de 
 
 msgid "Au plus {line} tuiles occupées par rangée, tous plans confondus : le VDP n'affiche que {line} sprites par ligne."
 msgstr "Como máximo {line} teselas ocupadas por fila, todos los planos juntos: el VDP solo muestra {line} sprites por línea."
+
+msgid "sprites {} : tuiles {}"
+msgstr "sprites {}: teselas {}"
+
+msgid "grille de {cols}×{rows} tuiles de {}×{} : {k} tuile(s) occupée(s) = {k} sprite(s) matériel(s) sur {max} (chaque tuile occupée d'un plan est un sprite, avec sa propre table de couleurs par ligne ; numéros case par case, plan de base puis plans en OU)"
+msgstr "cuadrícula de {cols}×{rows} teselas de {}×{}: {k} tesela(s) ocupada(s) = {k} sprite(s) de hardware de {max} (cada tesela ocupada de un plano es un sprite, con su propia tabla de colores por línea; números casilla a casilla, plano base y luego planos en O)"
+
+msgid "Grille de {cols}×{rows} tuiles de {}×{} : chaque tuile occupée d'un plan sera un sprite matériel, avec sa propre table de couleurs par ligne (couleurs choisies tuile par tuile) ; {} au plus en tout, plans compris ; en OU, la tuile du plan de base d'une case occupée est toujours gardée."
+msgstr "Cuadrícula de {cols}×{rows} teselas de {}×{}: cada tesela ocupada de un plano será un sprite de hardware, con su propia tabla de colores por línea (colores elegidos tesela a tesela); {} como máximo en total, planos incluidos; en O, la tesela del plano base de una casilla ocupada se conserva siempre."
+
+msgid "plan {} col. {c}"
+msgstr "plano {} col. {c}"

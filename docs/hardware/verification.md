@@ -392,6 +392,57 @@ dans openMSX 19.1 (Panasonic FS-A1GT, ROM système de l'utilisateur via
 
 Non géré : décalage EC, bit IC, décalage entre plans, multiplexage.
 
+#### Grille × couches (2026-12-10, ADR-075)
+
+Un sprite de `hw-composite` peut mesurer un multiple de 8×8 jusqu'à
+256×208 : chaque plan est découpé en tuiles de la taille des sprites du
+VDP et chaque tuile occupée d'un plan est un sprite matériel avec sa propre
+table de couleurs par ligne, décalé de `(T·colonne, T·ligne)`.
+
+| Point | Valeur retenue | Source | Confiance |
+|---|---|---|---|
+| Taille des tuiles | 8×8 ou 16×16, **globale** (bit SI du registre 1) ; MAG distinct | Handbook ch. 4 § 5.3 (« Except for this, it is the same as the sprite mode 1 ») ; [tms9918-composite] | haute ; `project.uniform-size`/`scene.uniform-size` comparent les tuiles |
+| Table de couleurs par tuile | chaque sprite a ses 16 octets de couleur : deux tuiles côte à côte d'un même plan peuvent avoir des couleurs différentes sur la même ligne | Handbook ch. 4 § 5.3.2 (une table de 16 octets par plan de sprite) | haute ; **validé par émulateur** (cas 3 : carré de 32×32 en superposition à deux couleurs par ligne et par tuile, différentes d'une tuile à l'autre) |
+| OU entre tuiles | un sprite à CC = 1 se combine avec le sprite à CC = 0 de numéro inférieur le plus proche, là où leurs motifs se recouvrent : les plans en OU d'une case doivent suivre immédiatement son plan de base ; numérotation case par case retenue | Handbook ch. 4 § 5.3.2 ; openMSX `drawMode2` | haute ; **validé par émulateur** (cas 3 : bande de 64×16 en OU de codes 2 et 4, 4 cases × 2 plans, et objet 24×16 en OU en tuiles 8×8) |
+| Plan de base gardé | en OU, la tuile du plan de base d'une case occupée est gardée même vide (elle porte la ligne à CC = 0) | règle d'openMSX ([v9938-composite], « plan de base vide ») ; choix de l'éditeur (msxec diffère, ADR-018) | haute ; coût d'un sprite par case dont le plan de base est vide |
+| Limite par ligne | les tuiles d'une même rangée couvrent les mêmes lignes : 8 tuiles occupées au plus par rangée, plans à CC = 1 compris | Handbook § 5.3.1 ; règle « CC comptés » vérifiée par le cas 2 | haute ; **validé par émulateur** (cas 3 : bandes de 64×16 en OU et de 128×16 à 8 sprites par ligne affichées en entier) ; erreur `compose.grid-line` |
+| Octet Y | ligne du haut − 1 modulo 256, comme en mode 1 | Handbook ch. 4 § 5.3 et § 5.2.2 | haute ; **validé par émulateur** |
+| Y = 216 | « setting this value to 216 (D8H) causes sprites after this sprite plane not to be displayed » ; 208 n'a pas de rôle en mode 2 | Handbook ch. 4 § 5.3.2 | haute ; **validé par émulateur** (cas 4 : sprite 0 d'octet Y 216 puis 8 sprites visibles : écran vide ; avec 208 et avec 217 : les 8 sprites affichés) ; erreur `scene.v9938-y216`, BASIC 216 → 217 |
+| X | 8 bits ; EC (bit 7 de chaque octet de couleur) : décalage de 32 pixels à gauche, réglable ligne par ligne | Handbook ch. 4 § 5.3.2 | haute ; EC **non géré** ; tuile au-delà de 255 cachée par le BASIC |
+| Désaccord avec `inception.md` | aucun | — | — |
+
+Vérification (2026-12-10) : `sprite-verify msx2-composite`, msxec 20241224
+`-m1`, openMSX 19.1 (C-BIOS MSX2, C-BIOS MSX2+, Panasonic FS-A1GT avec
+`OPENMSX_SYSTEMROMS=~/Emulations/MSX`), isolation Xephyr de `capture.rs`.
+Les deux cas d'avant : 0 écart (cas 1 sur les quatre machines, cas 2 :
+0 pixel avec la règle retenue, 42 et 237 avec les règles concurrentes).
+Cas 3, cartouches `msx2-rom` exportées : tuiles de 16×16 (carré 32×32 de
+deux plans superposés, 8 sprites ; bande 64×16 en OU de codes 2 et 4,
+8 sprites sur chacune de ses lignes ; bande 128×16 d'un plan, 8 sprites
+par ligne ; en (8, 8), (8, 48) et (8, 72)) et tuiles de 8×8 (R1 = &40 ;
+objet 24×16 en OU, 12 sprites dont 6 par ligne ; ligne 40×8, 5 sprites ;
+en (8, 8) et (8, 32)) : **0 pixel différent** sur les quatre machines, codes
+1 à 15 employés (code 1 = couleur du fond, non discriminé). Cas 4 (motifs
+et couleurs `msx2-sprites` de la bande 128×16, table écrite par la
+cartouche) : sprite 0 d'octet Y 216 puis les 8 tuiles en (40, 80) : écran
+vide attendu et obtenu ; octets 208 et 217 : bande affichée ; **0 pixel
+différent** dans les trois variantes et sur les quatre machines.
+`sprite-verify msx-basic-composite` : programme `msx-basic-sprites` en
+forme « grille » du mode 2 (`grid_project` : carré 32×32, bande 64×16 en
+OU, bande 128×16), quatre placements qui emploient les 32 sprites : le
+carré en (200, 200) sur les sprites 0–7, dont la rangée 1 tombe sur
+l'octet Y 216 (remplacé par 217 : sans cette garde, tous les sprites
+suivants disparaîtraient, cf. cas 4) ; le carré visible ; la bande en OU
+(8 sprites par ligne) ; la bande d'un plan en X = 150, dont la 8ᵉ tuile
+(X = 262) est cachée par le programme ; dans msxec `-m1` (MSX2, ROM de
+1985) et `-m2` (MSX2+, ROM de 1988), Disk BASIC 1.0, et openMSX 19.1 sur le
+Panasonic FS-A1GT : **0 pixel différent** (2717 pixels de sprite, 15
+couleurs). Capture à 90 s au lieu de 40 : le chargement des 1152 octets de
+`DATA` est plus long (une première exécution à 40 s capturait l'écran
+avant les sprites). Cible complète : 12 cas, tous à 0 pixel différent.
+Aucun processus openMSX, msxec ni Xephyr restant après chaque exécution
+(`ps`).
+
 ### [dai-pgg] DAI Personal Computer — générateur graphique programmable (jalon 5, 2026-11-23 et 2026-11-26)
 
 | Point | Valeur retenue | Confiance |

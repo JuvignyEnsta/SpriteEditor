@@ -178,9 +178,10 @@ entièrement hors de l'écran est ignoré par les règles de limites.
     du Spectrum Next compte autant de sprites que de tuiles, et chaque tuile
     ne compte, par ligne, que sur les 16 lignes de sa rangée
     (section~\ref{sec:next-compose}) ; un sprite composé en grille × couches
-    (C64, MSX1, TI-99/4A) compte autant de sprites que de tuiles occupées,
-    chacune sur les lignes de sa rangée seulement
-    (sections~\ref{sec:c64-grille} et~\ref{sec:tms-grille}). \\
+    (C64, MSX1, TI-99/4A, MSX2) compte autant de sprites que de tuiles
+    occupées, chacune sur les lignes de sa rangée seulement
+    (sections~\ref{sec:c64-grille}, \ref{sec:tms-grille}
+    et~\ref{sec:v9938-grille}). \\
   \id{scene.c64-mc-shared} & erreur & C64 : deux sprites multicolores
     (simples ou composés) de la scène demandent des couleurs partagées
     \texttt{\$D025}/\texttt{\$D026} différentes, alors que ces registres
@@ -199,6 +200,12 @@ entièrement hors de l'écran est ignoré par les règles de limites.
     lecture de la table d'attributs, ce sprite et tous les suivants ne
     seraient pas affichés ; décaler le placement d'une ligne
     (section~\ref{sec:tms-grille}). \\
+  \id{scene.v9938-y216} & erreur & MSX2, MSX2+, turbo~R (sprite mode~2,
+    sprites simples et composés) : un sprite (ou une tuile d'une grille ×
+    couches) placé de sorte que son octet Y vaudrait 216 (\texttt{\&D8},
+    ligne du haut 217 ou $-39$) : en sprite mode~2, c'est cette valeur, et
+    non 208, qui arrête la lecture de la table d'attributs ; décaler le
+    placement d'une ligne (section~\ref{sec:v9938-grille}). \\
   \id{scene.unaligned} & avert. & sprite placé hors de la grille des
     attributs (8×8 sur Spectrum ; abscisse non multiple de 8 sur les
     Thomson en mode attributs, sur le DAI en 16 couleurs et en mode

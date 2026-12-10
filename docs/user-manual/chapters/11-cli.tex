@@ -883,6 +883,28 @@ erreur : rangée de tuiles 1 (lignes 16 à 31 de l'image) : 5 sprites matériels
 chacune de ses lignes (tuiles occupées de tous les plans), le VDP n'en affiche que 4
 par ligne ; non affichées : Plan 2 (1, 1)
 \end{lstlisting}
+Pour un sprite MSX2, MSX2+ ou turbo~R en grille
+(section~\ref{sec:v9938-grille}), les numéros vont case par case et une
+ligne le rappelle (sortie réelle, 32×32 en OU de codes 1 et 2 : code~3 sur
+la case (0,~0), code~2 seul sur la case (1,~1), dont la tuile du plan de
+base est gardée) :
+\begin{lstlisting}
+$ sprite-cli layers a.rsprite --sprite 0:0
+« sprite1 » : 2 couche(s) (or1=1,or2=2), de l'avant vers l'arrière
+grille de 2×2 tuiles de 16×16 : 4 sprite(s) matériel(s) sur 32 (un par tuile occupée)
+V9938 : numéros case par case (plan de base puis plans en OU de la case) ; chaque
+tuile a sa propre table de couleurs par ligne
+  sprite n+0 : couche 0 « Plan 1 (OU, code 1) », tuile (0, 0) → X + 0, Y + 0
+  sprite n+1 : couche 1 « Plan 2 (OU, code 2) », tuile (0, 0) → X + 0, Y + 0
+  sprite n+2 : couche 0 « Plan 1 (OU, code 1) », tuile (1, 1) → X + 16, Y + 16
+  sprite n+3 : couche 1 « Plan 2 (OU, code 2) », tuile (1, 1) → X + 16, Y + 16
+sprites par ligne (8 au plus) : rangée 0 : 2, rangée 1 : 2
+\end{lstlisting}
+Cinq cases occupées sur une rangée de 80×16 donnent 10 sprites sur ses
+lignes : \enquote{erreur : rangée de tuiles 0 (lignes 0 à 15 de l'image) :
+10 sprites matériels sur chacune de ses lignes [\ldots], le VDP n'en affiche
+que 8 par ligne ; non affichées : Plan 1 (OU, code 1) (4, 0), Plan 2 (OU,
+code 2) (4, 0)}.
 Sur MSX1 :
 \begin{lstlisting}
 $ sprite-cli new --machine msx1 --mode hw-composite --name balle balle.rsprite

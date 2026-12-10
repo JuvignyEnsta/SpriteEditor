@@ -921,6 +921,87 @@ signale la zone de lignes fautives, où le VDP omettra le sprite de plus
 grand numéro. La case \ui{OU} des placements (section~\ref{sec:scene-ou})
 reste disponible pour combiner des sprites distincts.
 
+\subsection{Plus grand qu'un sprite : grille × couches}
+\label{sec:v9938-grille}
+
+Comme sur le C64 et le MSX1 (sections~\ref{sec:c64-grille}
+et~\ref{sec:tms-grille}), un sprite composé du V9938 peut être plus grand
+qu'un sprite matériel : sa taille est alors un \textbf{multiple de 8×8}
+(24×16, 32×32, 128×16\ldots, jusqu'à 256×208). L'image est découpée en
+\textbf{tuiles} de la taille des sprites du VDP : \textbf{16×16} si ses
+deux dimensions sont multiples de 16, \textbf{8×8} sinon. Chaque plan
+couvre toute l'image (figure~\ref{fig:v9938-grille}) :
+\begin{itemize}
+  \item chaque tuile \textbf{occupée} d'un plan est un sprite matériel,
+    placé en $(X + T \times \text{colonne},\ Y + T \times \text{ligne})$,
+    avec \textbf{sa propre table de couleurs par ligne} : l'éditeur choisit
+    les codes tuile par tuile. En superposition à 2 plans, une ligne de
+    48 pixels peut donc employer 2 couleurs dans chacune de ses 3 tuiles ;
+  \item les numéros sont donnés \textbf{case par case} (cases ligne par
+    ligne), puis plan par plan dans la case. C'est la seule façon de
+    garder le OU : un plan à CC~=~1 se combine avec le plan à CC~=~0 qui
+    le précède immédiatement ; numérotés plan par plan, les plans d'une
+    case seraient séparés par le plan de base d'une autre case. Le OU ne
+    joue d'ailleurs qu'entre sprites qui se recouvrent : les tuiles de
+    deux cases différentes ne se combinent jamais ;
+  \item en OU, la tuile du \textbf{plan de base} d'une case occupée est
+    \textbf{toujours gardée}, même si son motif y est vide : elle porte la
+    ligne à CC~=~0 sans laquelle les plans combinés de la case ne seraient
+    pas affichés. En superposition, les tuiles vides ne coûtent rien ;
+  \item \textbf{32 sprites en tout} (\id{compose.grid-budget}) et
+    \textbf{8 sprites par ligne} : une rangée de tuiles ne peut avoir que
+    8 tuiles occupées, \textbf{tous plans confondus, plans à CC~=~1
+    compris} (\id{compose.grid-line}, sur la rangée et sur chaque tuile
+    cachée). L'aperçu matériel montre ce que le VDP afficherait (tuiles
+    cachées surlignées) ; \ui{Réparer la frame…} rend transparents les
+    pixels des tuiles cachées (une étape annulable) ; les exports refusent
+    le sprite tant que l'erreur demeure ;
+  \item taille des sprites (8×8 ou 16×16) et agrandissement restent
+    \textbf{globaux} (registre~1) : tous les sprites d'un projet doivent
+    avoir la même taille de tuile (\id{project.uniform-size}).
+\end{itemize}
+
+\begin{figure}[htbp]
+  \centering
+  \input{figures/v9938-grille}
+  \caption[Grille × couches du V9938 : le OU case par case]{Un sprite
+    composé de 48×16 pixels (3 tuiles de 16×16) et de deux plans en OU de
+    codes 1 et 2. Les numéros vont case par case : chaque plan à CC~=~1
+    suit le plan de base de sa propre case. La tuile du plan~1 de la
+    case~1 est gardée bien que vide ; celle du plan~2 de la case~2,
+    vide, est omise.}
+  \label{fig:v9938-grille}
+\end{figure}
+
+Le panneau \ui{Couches} indique pour chaque plan ses sprites matériels,
+numéros non consécutifs compris (\enquote{Plan 1 (OU, code 1) — sprites
+n+0, n+2, n+4 : tuiles (0, 0), (1, 0), (2, 0)}), et le coût, comparé aux 8
+sprites par ligne ; la section \ui{Codes par ligne} a une colonne par plan
+\emph{et} par colonne de tuiles (\enquote{plan 1 col. 0}\ldots). Dans une
+scène, chaque tuile occupée compte pour un sprite, sur les lignes de sa
+rangée seulement.
+
+\paragraph{Pièges de coordonnées.} Comme en mode~1, le VDP place un sprite
+une ligne sous son octet Y ; mais en sprite mode~2, c'est l'octet Y
+\textbf{216} (\texttt{\&D8}), et non 208, qui \textbf{arrête} la lecture de
+la table d'attributs \cite{msx2-handbook} : une tuile dont la ligne du haut
+tombe sur 217 (ou $-39$) ferait disparaître tous les sprites suivants. Dans
+une scène, l'éditeur le signale, pour les sprites simples du mode~2 comme
+pour chaque tuile (erreur \id{scene.v9938-y216}) ; le programme BASIC
+exporté remplace de lui-même 216 par 217 (sprite caché, sous les 212
+lignes). 208 est une valeur ordinaire en mode~2. X tient sur 8~bits : une
+tuile au-delà de 255 n'est pas affichable (le BASIC la cache) ; le bit EC
+(décalage de 32 pixels, réglable ligne par ligne) n'est pas géré.
+
+Conversions : une image d'une autre machine convertie vers ce mode prend
+la plus grande grille de 8 tuiles par rangée et de 32 tuiles au plus qui
+garde le plus de pixels ; si elle reçoit les quatre plans en OU, la grille
+est réduite pour que quatre plans pleins tiennent dans les budgets
+(40×40 donne 32×48, \enquote{(rognage)} dans la liste des pertes). Un
+sprite en grille converti vers \ui{Sprite matériel mode 2} est rogné à sa
+tuile du coin haut gauche. Entre MSX2, MSX2+ et turbo~R, la grille est
+copiée telle quelle.
+
 \subsection{Exporter}
 
 L'export \ui{MSX2 : sprites mode 2 (motifs, couleurs par ligne, palette
@@ -960,6 +1041,30 @@ affiche chaque objet, ses plans superposés, sur des rangées de 8 plans au
 plus. Pour les scènes, \id{msx2-sprites} écrit aussi la table de couleurs
 de la scène, bit CC posé (section~\ref{sec:scene-ou}).
 
+Pour un sprite en grille, il y a \textbf{un motif et 16 octets de couleur
+par tuile occupée}, dans l'ordre des numéros (case par case), et le
+manifeste donne la couche, la tuile, le décalage et le bit CC de chaque
+sprite matériel, les sprites par rangée et la façon d'écrire la table
+d'attributs. Sortie réelle pour un sprite de 16×8 (tuiles de 8×8, OU de
+codes 1 et 2, plan~1 sur la case~0, les deux plans sur la case~1) :
+\begin{lstlisting}
+sprite « sprite1 » : grille × couches de 2×1 tuiles de 8×8 (16×8 pixels), 3 tuile(s)
+  occupée(s) = sprites matériels n à n+2 (n = premier sprite utilisé, 0 à 29) ; [...]
+  sprite n+0 : couche 0 « Plan 1 (OU, code 1) », tuile (0, 0) → X + 0, Y + 0 [...] ; CC = 0
+  sprite n+1 : couche 0 « Plan 1 (OU, code 1) », tuile (1, 0) → X + 8, Y + 0 [...] ; CC = 0
+  sprite n+2 : couche 1 « Plan 2 (OU, code 2) », tuile (1, 0) → X + 8, Y + 0 [...] ; CC = 1
+  sprites matériels par rangée de tuiles (8 au plus sur une ligne, plans à CC = 1 et
+    sprites des autres objets compris) : rangée 0 : 3
+  table d'attributs [...] : octet 0 = (Y + décalage Y − 1) modulo 256, jamais 216 (&D8, qui
+  arrête la lecture de la table en sprite mode 2 : écrire 217 [...] ; 208 est une valeur
+  ordinaire) ; octet 1 = X + décalage X sur 8 bits [...]
+\end{lstlisting}
+Le fichier \fichier{.col} a 3 × 16 octets : \texttt{01}\ldots{} pour
+$n+0$ et $n+1$, \texttt{42}\ldots{} ($\$40 \mid 2$) pour $n+2$. La
+cartouche \id{msx2-rom} place chaque tuile à la position de l'objet plus
+son décalage, sans dépasser 8 sprites par ligne ni 32 en tout, et règle le
+VDP en sprites 8×8 ou 16×16 selon la taille des tuiles.
+
 L'export \id{msx-basic-sprites} (section~\ref{sec:basic-msx-compose})
 écrit les 16~octets de couleur de chaque plan, bit CC compris, par
 \texttt{COLOR SPRITE\$} avant de le placer (sortie réelle pour
@@ -972,7 +1077,13 @@ L'export \id{msx-basic-sprites} (section~\ref{sec:basic-msx-compose})
 \end{lstlisting}
 Statut \enquote{validé par émulateur} : \lstinline{sprite-verify msx-basic-composite} exécute ces programmes dans le BASIC de Microsoft
 (MSX2 de 1985 et MSX2+ de 1988 dans msxec) et sur le turbo~R d'openMSX
-(OU à 4 et 3~plans, superposition) : 0~écart.
+(OU à 4 et 3~plans, superposition) : 0~écart. Pour un sprite en grille, le
+programme prend la forme \enquote{grille} : les tableaux \texttt{O()},
+\texttt{DX()} et \texttt{DY()} donnent la première tuile et le décalage de
+chaque sprite matériel ; \enquote{composer} écrit la table de couleurs de
+chaque tuile par \texttt{COLOR SPRITE\$}, remplace un octet Y de 216 par
+217 et cache une tuile au-delà de X = 255
+(section~\ref{sec:basic-msx-compose}).
 
 \begin{verif}
 \id{msx2-sprites} et \id{msx2-rom} en mode composé sont \textbf{validés par
@@ -985,15 +1096,26 @@ quatre lignes communes, dont un objet dont le plan de base est vide sur ses
 premières lignes : les deux émulateurs confirment que les plans à CC~=~1
 comptent dans la limite de 8 par ligne et qu'ils s'affichent au-dessus d'un
 plan de base au motif vide ; les lignes où un sprite disparaît sont celles
-que signale \id{scene.per-line}. Le turbo~R utilise les mêmes exports et le
-même VDP que le MSX2+, mais n'a pas été émulé avec ces deux exports : statut
-\enquote{validé par tests (vecteurs)} ; l'export BASIC, lui, a été exécuté
-sur le turbo~R d'openMSX.
+que signale \id{scene.per-line}. La cartouche du premier cas a aussi été
+exécutée sur le turbo~R d'openMSX (Panasonic FS-A1GT) : 0 écart, d'où le
+statut \enquote{validé par émulateur} sur les trois machines. Pour la grille
+× couches, deux cartouches \id{msx2-rom} de plus (tuiles de 16×16 : un
+carré de 32×32 en superposition à deux couleurs par tuile, une bande de
+64×16 en OU et une bande de 128×16, 8 sprites par ligne chacune ; tuiles de
+8×8 : un objet de 24×16 en OU et une ligne de 40×8) donnent 0 écart dans
+msxec et sur les MSX2, MSX2+ et turbo~R d'openMSX ; un sprite d'octet Y 216
+placé avant huit sprites visibles les fait tous disparaître, les octets
+208 et 217 non. Le programme BASIC en grille (dont un objet sur l'octet Y
+216 et une tuile au-delà de X = 255) est lui aussi vérifié
+(\lstinline{sprite-verify msx-basic-composite}).
 \end{verif}
 
 \begin{attention}[Limites]
 Pas de décalage EC (32 pixels à gauche) ni de bit IC ; pas de décalage entre
-plans ; pas de multiplexage. La règle d'affichage des plans à CC~=~1 suit openMSX ; elle est
+plans autre que celui des tuiles ; pas de multiplexage ; une seule taille de
+tuile par projet ; en OU, la tuile du plan de base d'une case est gardée
+même vide (un sprite de plus) ; dans une scène, un placement \ui{OU} d'un
+sprite en grille n'a pas été vérifié en émulateur. La règle d'affichage des plans à CC~=~1 suit openMSX ; elle est
 vérifiée dans deux émulateurs, pas sur une machine réelle.
 \end{attention}
 

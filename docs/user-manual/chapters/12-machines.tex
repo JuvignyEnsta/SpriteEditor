@@ -442,7 +442,14 @@ SCREEN~5 à~8 (jalon 5, section~\ref{sec:msx2-sw})
     au plus, 15 couleurs par ligne avec les codes 1, 2, 4 et 8) ; image en
     codes de couleur 0 à 15 répartie entre les plans ligne par ligne ;
     \id{msx2-sprites} et \id{msx2-rom} validés par émulateur, bit CC posé
-    à l'export ; section~\ref{sec:v9938-compose}.
+    à l'export ; section~\ref{sec:v9938-compose}. Image plus grande qu'un
+    sprite (multiple de 8×8 jusqu'à 256×208) : chaque tuile occupée d'un
+    plan est un sprite avec sa propre table de couleurs par ligne, numéros
+    case par case, 32 sprites et 8 par ligne (\emph{grille × couches},
+    section~\ref{sec:v9938-grille}).
+  \item Octet Y 216 (\texttt{\&D8}) : arrête la table d'attributs en
+    sprite mode~2 (208 en mode~1) ; signalé dans les scènes
+    (\id{scene.v9938-y216}).
   \item Exports : \id{png-atlas}, \id{msx2-sprites} et \id{msx2-rom}
     (cartouche d'exemple), validés par émulateur (msxec et openMSX),
     générateurs de code ; programme BASIC \id{msx-basic-sprites}

@@ -47,6 +47,15 @@
 //! ligne 209 est sous l'écran dans les deux cas) ; un `U` au-delà de 255 (X
 //! sur 8 bits) cache le sprite de la même façon. Un `X` négatif n'est pas
 //! traité (bit EC laissé au BASIC, non vérifié).
+//!
+//! **Forme grille du mode 2** (grille × couches du V9938/V9958, ADR-075) :
+//! même principe, avec `COLOR SPRITE$(H+R)=C$(M)` avant chaque `PUT
+//! SPRITE` (chaque tuile a sa propre table de 16 octets de couleur, bit CC
+//! compris) ; les sprites d'une case sont consécutifs, plan de base en tête,
+//! si bien que les tuiles en OU suivent leur plan de base. En sprite mode 2,
+//! c'est un `V` de **216 (&D8)** qui arrêterait la table d'attributs (MSX2
+//! Technical Handbook, ch. 4, § 5.3.2) : il devient **217** (ligne 218, sous
+//! les 212 lignes), comme un `U` au-delà de 255.
 
 use super::{DataFormat, Program, data_payloads};
 use crate::error::FormatError;
@@ -75,7 +84,7 @@ pub struct SpriteData {
     /// `f × plans + r`), et le programme fournit le sous-programme
     /// `composer`.
     pub planes: Vec<u8>,
-    /// Grille × couches (mode 1, ADR-074) : décalage `(dx, dy)` en pixels de
+    /// Grille × couches (mode 1, ADR-074 ; mode 2, ADR-075) : décalage `(dx, dy)` en pixels de
     /// l'image de chaque sprite matériel de `planes` (même ordre), sans
     /// l'agrandissement (le programme le double). **Vide** hors grille ; dès
     /// qu'un décalage est non nul, le programme prend la forme « grille ».
@@ -202,11 +211,6 @@ pub fn program(p: &Params<'_>) -> Result<Generated, FormatError> {
         .iter()
         .any(|s| s.offsets.iter().any(|&o| o != (0, 0)));
     if grid {
-        if p.mode != SpriteMode::Mode1 {
-            return Err(FormatError::Unsupported(tr!(
-                "grille × couches : sprites du mode 1 (MSX1) seulement"
-            )));
-        }
         for s in p.sprites {
             if s.offsets.len() != s.planes.len() {
                 return Err(FormatError::Unsupported(tr!(
@@ -494,7 +498,12 @@ fn composite_text(
         .iter()
         .any(|s| s.offsets.iter().any(|&o| o != (0, 0)));
     // Repère lu par `sprite-verify` (sortie française) : `' Composer`.
-    if grid {
+    if grid && p.mode == SpriteMode::Mode2 {
+        prog.line(tr!(
+            "' Composer : H=premier sprite, S=sprite, F=frame, X, Y : GOSUB {} (sprites H a H+N(S)-1 en X+DX, Y+DY ; Y=216 devient 217)",
+            "{comp}"
+        ));
+    } else if grid {
         prog.line(tr!(
             "' Composer : H=premier sprite, S=sprite, F=frame, X, Y : GOSUB {} (sprites H a H+N(S)-1 en X+DX, Y+DY ; Y=208 devient 209)",
             "{comp}"
@@ -578,7 +587,7 @@ fn composite_text(
     for (n, s) in p.sprites.iter().enumerate() {
         items.push(format!("Q({n})={}", first_patterns[n]));
         items.push(format!("N({n})={}", s.planes.len()));
-        if p.mode == SpriteMode::Mode1 {
+        if p.mode == SpriteMode::Mode1 || grid {
             items.push(format!("O({n})={at}"));
         }
         at += s.planes.len();
@@ -610,6 +619,20 @@ fn composite_text(
             "DIM Q({last}),N({last}),O({last}),K({})",
             planes - 1
         ));
+    } else if grid {
+        // Forme grille du mode 2 (ADR-075) : décalage de chaque sprite
+        // matériel ; les couleurs (et le bit CC) sont dans C$().
+        let mag = if p.magnified { 2 } else { 1 };
+        let all = p.sprites.iter().flat_map(|s| s.offsets.iter());
+        for (i, &(dx, dy)) in all.enumerate() {
+            items.push(format!(
+                "DX({i})={}:DY({i})={}",
+                u32::from(dx) * mag,
+                u32::from(dy) * mag
+            ));
+        }
+        let n = planes - 1;
+        prog.line(format!("DIM Q({last}),N({last}),O({last}),DX({n}),DY({n})"));
     } else {
         prog.line(format!("DIM Q({last}),N({last})"));
     }
@@ -674,7 +697,17 @@ fn composite_text(
         prog.line(format!("NEXT F:GOTO {loop_at}"));
     }
     prog.line("END");
-    let compose_line = if grid {
+    let compose_line = if grid && p.mode == SpriteMode::Mode2 {
+        // Mode 2 (ADR-075) : c'est 216 qui arrête la table d'attributs
+        // (MSX2 Technical Handbook, ch. 4, § 5.3.2) ; 217 cache le sprite
+        // (ligne 218, sous les 212 lignes).
+        let at = prog.line(
+            "FOR R=0 TO N(S)-1:I=O(S)+R:M=Q(S)+F*N(S)+R:U=X+DX(I):V=(Y+DY(I)) AND 255:IF U>255 THEN U=0:V=217",
+        );
+        prog.line("IF V=216 THEN V=217");
+        prog.line("COLOR SPRITE$(H+R)=C$(M):PUT SPRITE H+R,(U,V),,M:NEXT R:RETURN");
+        at
+    } else if grid {
         // U = X + décalage (8 bits : au-delà de 255, sprite caché) ; V =
         // octet Y ; 208 arrêterait la table d'attributs : 209 le cache.
         let at = prog.line(

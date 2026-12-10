@@ -321,7 +321,8 @@ fn parse_size(s: &str) -> Result<Size, String> {
 }
 
 /// Affiche les sprites matériels d'une **grille × couches** (C64, ADR-073 ;
-/// MSX1 et TI-99/4A, ADR-074 ; image plus grande qu'une tuile) : un par tuile
+/// MSX1 et TI-99/4A, ADR-074 ; MSX2, MSX2+ et turbo R, ADR-075 ; image plus
+/// grande qu'une tuile) : un par tuile
 /// occupée, dans l'ordre des numéros, avec sa couche, sa tuile et son
 /// décalage, puis, pour une règle limitée par ligne, les sprites de chaque
 /// rangée de tuiles, et les erreurs de budget.
@@ -344,6 +345,17 @@ fn print_grid(
             sprites.len()
         )
     );
+    if matches!(
+        rule,
+        sprite_hardware::model::CompositionRule::V9938Planes { .. }
+    ) {
+        println!(
+            "{}",
+            t(
+                "V9938 : numéros case par case (plan de base puis plans en OU de la case) ; chaque tuile a sa propre table de couleurs par ligne"
+            )
+        );
+    }
     for (i, g) in sprites.iter().enumerate() {
         let label = stack
             .layers

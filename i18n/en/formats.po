@@ -5644,9 +5644,6 @@ msgstr "  with n = 0: $D01C = %{:08b} (${:02X}); X of each sprite = object X + i
 msgid "Mode composé : chaque frame donne un bloc de 64 octets par sprite matériel, c'est-à-dire par couche (sprite de 24×21) ou par tuile occupée d'une couche (grille × couches), de la couche de devant (plus petit numéro de sprite, prioritaire sur le VIC-II) à celle de derrière ; chaque bloc est encodé comme un sprite simple (haute résolution ou multicolore)."
 msgstr "Composite mode: each frame gives one 64-byte block per hardware sprite, i.e. per layer (24×21 sprite) or per occupied tile of a layer (grid × layers), from the front layer (lowest sprite number, with priority on the VIC-II) to the back one; each block is encoded as a simple sprite (hires or multicolour)."
 
-msgid "grille × couches : sprites du mode 1 (MSX1) seulement"
-msgstr "grid × layers: mode 1 (MSX1) sprites only"
-
 msgid "sprite « {} » : {} décalage(s) pour {} sprite(s) matériel(s)"
 msgstr "sprite “{}”: {} offset(s) for {} hardware sprite(s)"
 
@@ -5688,3 +5685,33 @@ msgstr "sprite {n}: “{}”, grid × layers, {} hardware sprite(s), patterns {}
 
 msgid "sprites composés en grille × couches : H=premier sprite, S=sprite, F=frame, X, Y puis GOSUB {l} ; le sprite H+r est placé en X + DX, (Y + DY) AND 255 (décalages doublés par l'option agrandi) ; un octet Y de 208 (&D0), qui arrêterait la table d'attributs, devient 209 (sprite caché, sous l'écran) ; un X au-delà de 255 cache le sprite ; 4 sprites par ligne au plus, sprites des autres objets compris."
 msgstr "sprites composed as grid × layers: H=first sprite, S=sprite, F=frame, X, Y then GOSUB {l}; sprite H+r is placed at X + DX, (Y + DY) AND 255 (offsets doubled by the agrandi option); a Y byte of 208 (&D0), which would stop the attribute table, becomes 209 (hidden sprite, below the screen); an X beyond 255 hides the sprite; at most 4 sprites per line, sprites of other objects included."
+
+msgid "' Composer : H=premier sprite, S=sprite, F=frame, X, Y : GOSUB {} (sprites H a H+N(S)-1 en X+DX, Y+DY ; Y=216 devient 217)"
+msgstr "' Compose: H=first sprite, S=sprite, F=frame, X, Y: GOSUB {} (sprites H to H+N(S)-1 at X+DX, Y+DY; Y=216 becomes 217)"
+
+msgid "sprites composés en grille × couches (sprite mode 2) : H=premier sprite, S=sprite, F=frame, X, Y puis GOSUB {l} ; pour chaque sprite matériel H+r, COLOR SPRITE$(H+r)=C$(motif) écrit sa table de 16 octets de couleur (bit 6 CC posé sur les tuiles en OU, qui suivent la tuile du plan de base de leur case), puis il est placé en X + DX, (Y + DY) AND 255 (décalages doublés par l'option agrandi) ; un octet Y de 216 (&D8), qui arrêterait la table d'attributs en sprite mode 2, devient 217 (sprite caché, sous les 212 lignes) ; un X au-delà de 255 cache le sprite ; 8 sprites par ligne au plus, plans à CC = 1 et sprites des autres objets compris."
+msgstr "sprites composed as grid × layers (sprite mode 2): H=first sprite, S=sprite, F=frame, X, Y then GOSUB {l}; for each hardware sprite H+r, COLOR SPRITE$(H+r)=C$(pattern) writes its 16-byte colour table (bit 6 CC set on the OR tiles, which follow the base-plane tile of their cell), then it is placed at X + DX, (Y + DY) AND 255 (offsets doubled by the agrandi option); a Y byte of 216 (&D8), which would stop the attribute table in sprite mode 2, becomes 217 (hidden sprite, below the 212 lines); an X beyond 255 hides the sprite; at most 8 sprites per line, CC = 1 planes and sprites of other objects included."
+
+msgid "Mode composé : chaque frame donne, pour chaque sprite matériel (plan d'un sprite de 8×8 ou 16×16, ou tuile occupée d'un plan en grille × couches), dans l'ordre des numéros, un motif dans .pat et 16 octets de couleur dans .col ; bit 6 (CC) posé sur les plans combinés par OU, EC et IC à 0."
+msgstr "Composite mode: each frame gives, for each hardware sprite (plane of an 8×8 or 16×16 sprite, or occupied tile of a plane in grid × layers), in number order, a pattern in .pat and 16 colour bytes in .col; bit 6 (CC) set on the planes combined by OR, EC and IC at 0."
+
+msgid "  frame #{i:<3} {:<32} motifs des sprites matériels (dans l'ordre des numéros) : {} ; couleurs à l'offset {c0}"
+msgstr "  frame #{i:<3} {:<32} hardware sprite patterns (in number order): {}; colours at offset {c0}"
+
+msgid "sprite « {} » : grille × couches de {cols}×{rows} tuiles de {}×{} ({}×{} pixels), {k} tuile(s) occupée(s) = sprites matériels n à n+{} (n = premier sprite utilisé, 0 à {}) ; {} ; chaque frame = {k} motif(s) et {k} table(s) de couleurs consécutifs, dans l'ordre des numéros : case par case (ligne par ligne), plan de base puis plans suivants de la case, chaque tuile avec sa propre table de couleurs par ligne."
+msgstr "sprite “{}”: grid × layers of {cols}×{rows} tiles of {}×{} ({}×{} pixels), {k} occupied tile(s) = hardware sprites n to n+{} (n = first sprite used, 0 to {}); {}; each frame = {k} consecutive pattern(s) and {k} colour table(s), in number order: cell by cell (row by row), base plane then the cell's following planes, each tile with its own per-line colour table."
+
+msgid "  sprite n+{i} : couche {} « {} », tuile ({}, {}) → X + {}, Y + {} (doublés avec l'agrandissement) ; CC = {}"
+msgstr "  sprite n+{i}: layer {} “{}”, tile ({}, {}) → X + {}, Y + {} (doubled with magnification); CC = {}"
+
+msgid "  sprites matériels par rangée de tuiles ({} au plus sur une ligne, plans à CC = 1 et sprites des autres objets compris) : {}"
+msgstr "  hardware sprites per tile row ({} at most on a line, CC = 1 planes and sprites of other objects included): {}"
+
+msgid "  table d'attributs (4 octets par sprite), pour le sprite n+i : octet 0 = (Y + décalage Y − 1) modulo 256, jamais 216 (&D8, qui arrête la lecture de la table en sprite mode 2 : écrire 217, sprite caché sous les 212 lignes, pour une tuile qui y tomberait ; 208 est une valeur ordinaire) ; octet 1 = X + décalage X sur 8 bits (une tuile au-delà de 255 est à cacher par Y = 217 ; le décalage EC se pose ligne par ligne dans la table de couleurs, non géré) ; octet 2 = numéro de motif du sprite dans la frame ; table de couleurs : les 16 octets du sprite n+i, à l'adresse de la table + 16·(n+i) ; taille ({}×{}) et agrandissement globaux (R#1)."
+msgstr "  attribute table (4 bytes per sprite), for sprite n+i: byte 0 = (Y + Y offset − 1) modulo 256, never 216 (&D8, which stops the reading of the table in sprite mode 2: write 217, a sprite hidden below the 212 lines, for a tile that would fall on it; 208 is an ordinary value); byte 1 = X + X offset on 8 bits (a tile beyond 255 must be hidden with Y = 217; the EC shift is set line by line in the colour table, not handled); byte 2 = pattern number of the sprite in the frame; colour table: the 16 bytes of sprite n+i, at the table address + 16·(n+i); size ({}×{}) and magnification are global (R#1)."
+
+msgid "exemple.asm : {shown} objet(s) composé(s) affiché(s) en grille × couches, {} sprite(s) matériel(s) (tuiles de {}×{}, chacune avec sa table de couleurs, bit CC compris) ; chaque tuile à la position de l'objet + son décalage, au plus 8 sprites par ligne et 32 en tout."
+msgstr "exemple.asm: {shown} composite object(s) shown as grid × layers, {} hardware sprite(s) ({}×{} tiles, each with its colour table, CC bit included); each tile at the object position + its offset, at most 8 sprites per line and 32 in total."
+
+msgid "sprite {n} : « {} », grille × couches, {} sprite(s) matériel(s), motifs {} à {} : sprite r de la frame f = {} + {}·f + r ; décalages : {} (couleurs ligne par ligne dans C$(motif))"
+msgstr "sprite {n}: “{}”, grid × layers, {} hardware sprite(s), patterns {} to {}: sprite r of frame f = {} + {}·f + r; offsets: {} (colours line by line in C$(pattern))"

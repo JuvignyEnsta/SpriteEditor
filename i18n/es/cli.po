@@ -289,3 +289,6 @@ msgstr "sprite n+{i}: capa {} «{label}», tesela ({}, {}) → X + {}, Y + {}"
 
 msgid "sprites par ligne ({per_line} au plus) : {}"
 msgstr "sprites por línea ({per_line} como máximo): {}"
+
+msgid "V9938 : numéros case par case (plan de base puis plans en OU de la case) ; chaque tuile a sa propre table de couleurs par ligne"
+msgstr "V9938: números casilla a casilla (plano base y luego los planos en O de la casilla); cada tesela tiene su propia tabla de colores por línea"

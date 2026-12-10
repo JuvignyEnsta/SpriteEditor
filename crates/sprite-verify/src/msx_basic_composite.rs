@@ -31,6 +31,17 @@
 //!   par ligne), l'objet de trois plans ; une seconde bande en x = 220 dont
 //!   la 4e tuile (x = 268, au-delà de 255) est cachée par le programme ;
 //!   msxec `-m0` et openMSX (turbo R) ;
+//! - **grille × couches MSX2** (ADR-075) : projet `grid_project` de la
+//!   cible `msx2-composite` (carré 32×32 de deux plans superposés, bande
+//!   64×16 en OU de codes 2 et 4, bande 128×16 d'un plan, tuiles de 16×16,
+//!   8 sprites matériels chacun) ; forme « grille » du mode 2 (`DX()`,
+//!   `DY()`, `COLOR SPRITE$` par tuile). Placements : le carré en (200, 200)
+//!   sur les sprites 0–7, dont la rangée 1 tombe sur l'octet Y **216**
+//!   (remplacé par 217 : sans cette garde, les sprites suivants
+//!   disparaîtraient tous) ; le carré visible ; la bande en OU (8 sprites par
+//!   ligne) ; la bande d'un plan en x = 150, dont la 8e tuile (x = 262) est
+//!   cachée par le programme ; les 32 sprites sont employés ; msxec `-m1`,
+//!   `-m2` et openMSX (turbo R) ;
 //! - **sprites d'un plan** (MSX1 et MSX2, msxec `-m0` et `-m1`) : le
 //!   programme garde la forme des modes simples (aucun `composer`) ; les
 //!   lignes ajoutées placent les sprites par `PUT SPRITE` (et
@@ -77,6 +88,17 @@ const PLACED_GRID: [Placed; 5] = [
     (8, 1, 0, 100, 69),
     (12, 2, 0, 180, 119),
     (16, 1, 0, 220, 149),
+];
+
+/// MSX2 en grille × couches (`msx2_composite::grid_project`, 8 sprites
+/// matériels par objet, les 32 sprites employés) : carré dont la rangée 1
+/// tombe sur l'octet Y 216 (→ 217), carré visible, bande en OU (8 sprites
+/// par ligne), bande d'un plan coupée à droite (tuile en x = 262 cachée).
+const PLACED_GRID_MSX2: [Placed; 4] = [
+    (0, 0, 0, 200, 200),
+    (8, 0, 0, 40, 19),
+    (16, 1, 0, 100, 69),
+    (24, 2, 0, 150, 119),
 ];
 
 /// Sprites d'un plan : sprite 0 sur le plan 0, sprite 1 sur le plan 1.
@@ -166,13 +188,15 @@ pub fn msx2_project() -> Result<Project, String> {
 }
 
 /// Exécute la disquette `dsk` ; renvoie l'image, l'origine de l'écran, son
-/// échelle et un libellé. `tall` : écran de 212 lignes (SCREEN 5).
+/// échelle et un libellé. `tall` : écran de 212 lignes (SCREEN 5) ; `secs` :
+/// délai avant la capture (le chargement des `DATA` par le BASIC est lent).
 fn shoot(
     dir: &Path,
     dsk: &Path,
     run: Run,
     tag: &str,
     tall: bool,
+    secs: u32,
 ) -> Result<(Image, (u32, u32), u32, String), String> {
     match run {
         Run::Msxec(model) => {
@@ -184,7 +208,7 @@ fn shoot(
                 cmd.current_dir(parent);
             }
             // Chargement des DATA plus long que pour `msx-basic` (13 motifs).
-            run_and_capture(&mut cmd, "msxec", 40, &cap)?;
+            run_and_capture(&mut cmd, "msxec", u64::from(secs), &cap)?;
             let img = sprite_formats::png_io::decode_png(
                 &std::fs::read(&cap).map_err(|e| e.to_string())?,
             )
@@ -199,7 +223,7 @@ fn shoot(
         }
         Run::TurboR => {
             let (m, roms) = crate::msx2plus::turbo_r_machine()?;
-            let img = openmsx_raw_disk(dir, dsk, &m, tag, 40, Some(&roms))?;
+            let img = openmsx_raw_disk(dir, dsk, &m, tag, secs, Some(&roms))?;
             Ok((
                 img,
                 if tall { (32, 14) } else { (32, 24) },
@@ -328,7 +352,8 @@ fn run_case(
         .composition
         .is_some_and(|rule| project.sprites().any(|(_, s)| rule.is_multi_tile(s.size)));
     let (placed, backdrop, clear): (&[Placed], u32, &str) = match (msx1, single) {
-        _ if grid => (&PLACED_GRID, 4, "COLOR 15,4,4:CLS"),
+        _ if grid && msx1 => (&PLACED_GRID, 4, "COLOR 15,4,4:CLS"),
+        _ if grid => (&PLACED_GRID_MSX2, 0, "COLOR 15,0,0:CLS"),
         (_, true) => (
             &PLACED_SINGLE,
             if msx1 { 4 } else { 0 },
@@ -407,7 +432,17 @@ fn run_case(
             .min_by_key(|&k| rgb(k).distance2(c))
             .unwrap_or(0)
     };
-    let (img, origin, scale, label) = shoot(dir, &dsk, run, tag, !msx1)?;
+    // 40 s suffisent jusqu'à ~700 octets de DATA (13 motifs de mode 2) ; la
+    // grille du mode 2 en a 1152 (24 motifs et leurs couleurs).
+    let data_bytes: usize = text
+        .lines()
+        .filter_map(|l| {
+            l.split_once("DATA \"")
+                .map(|(_, r)| r.split('"').next().unwrap_or("").len() / 2)
+        })
+        .sum();
+    let secs = if data_bytes > 700 { 90 } else { 40 };
+    let (img, origin, scale, label) = shoot(dir, &dsk, run, tag, !msx1, secs)?;
     let mut mismatches = 0;
     let mut first = None;
     for y in 0..192u32 {
@@ -447,9 +482,10 @@ pub fn run() -> Result<Outcome, String> {
     let s1 = msx1_single_project()?;
     let s2 = msx2_single_project()?;
     let g1 = crate::msx1_composite::grid_project()?;
+    let g2 = crate::msx2_composite::grid_project()?;
     let mut ok = true;
     let mut details = Vec::new();
-    let cases: [(bool, &Project, Run, &str); 9] = [
+    let cases: [(bool, &Project, Run, &str); 12] = [
         (true, &p1, Run::Msxec("-m0"), "msx1-msxec"),
         (true, &p1, Run::TurboR, "msx1-turbor-openmsx"),
         (false, &p2, Run::Msxec("-m1"), "msx2-msxec"),
@@ -459,6 +495,9 @@ pub fn run() -> Result<Outcome, String> {
         (false, &s2, Run::Msxec("-m1"), "msx2-un-plan-msxec"),
         (true, &g1, Run::Msxec("-m0"), "msx1-grille-msxec"),
         (true, &g1, Run::TurboR, "msx1-grille-turbor-openmsx"),
+        (false, &g2, Run::Msxec("-m1"), "msx2-grille-msxec"),
+        (false, &g2, Run::Msxec("-m2"), "msx2plus-grille-msxec"),
+        (false, &g2, Run::TurboR, "msx2-grille-turbor-openmsx"),
     ];
     for (msx1, project, run, tag) in cases {
         match run_case(&dir, msx1, project, run, tag) {
@@ -512,5 +551,16 @@ mod tests {
             assert!(t.contains(want), "{want}\n{t}");
         }
         assert!(t.contains("H=16:S=1:F=0:X=220:Y=149:GOSUB "), "{t}");
+        // Grille du mode 2 : garde de l'octet Y 216, COLOR SPRITE$ par tuile.
+        let g = crate::msx2_composite::grid_project().unwrap();
+        let t = program(&g, &PLACED_GRID_MSX2, "CLS").unwrap();
+        for want in [
+            "IF V=216 THEN V=217",
+            "IF U>255 THEN U=0:V=217",
+            "COLOR SPRITE$(H+R)=C$(M)",
+            "H=24:S=2:F=0:X=150:Y=119:GOSUB ",
+        ] {
+            assert!(t.contains(want), "{want}\n{t}");
+        }
     }
 }

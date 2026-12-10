@@ -7,7 +7,8 @@
 //! - nombre de sprites matériels simultanés (`HardwareLimits::max_sprites`) ;
 //!   un sprite composé (mode doté d'une règle de composition) occupe
 //!   **autant de canaux que de couches** (`compose::channels`), et, dans
-//!   une grille × couches (C64, ADR-073 ; TMS9918A, ADR-074), autant que de
+//!   une grille × couches (C64, ADR-073 ; TMS9918A, ADR-074 ; V9938,
+//!   ADR-075), autant que de
 //!   tuiles occupées de toutes ses couches, chacune comptée sur les lignes de
 //!   sa rangée seulement (`compose::channels_per_row`) ;
 //! - sprites par ligne de balayage (`HardwareLimits::max_per_line`) : le
@@ -36,7 +37,8 @@
 //!   matériels, donc des tuiles d'une grille × couches (ADR-074) ;
 //! - TMS9918A : aucun sprite matériel (tuile comprise) dont l'octet Y de la
 //!   table d'attributs vaudrait 208 (&D0), valeur qui arrête la table
-//!   (`scene.tms-y208`) ;
+//!   (`scene.tms-y208`) ; V9938/V9958 en sprite mode 2 (MSX2, MSX2+,
+//!   turbo R) : 216 (&D8), `scene.v9938-y216` (ADR-075) ;
 //! - écrans à attributs : le color clash est vérifié sur l'**image assemblée**
 //!   (pixels opaques de tous les sprites, le premier placement devant), avec
 //!   les blocs de l'écran ; un placement non aligné sur la grille des blocs
@@ -213,9 +215,14 @@ pub fn validate_scene(project: &Project, index: usize) -> Vec<Diagnostic> {
         }
     }
 
-    // TMS9918A : un octet Y de 208 arrête la table d'attributs.
-    if mode.kind == crate::model::SpriteKind::Hardware && mode.references.contains(&"tms9918") {
-        out.extend(tms_y_terminator(project, mode, scene, base));
+    // TMS9918A : un octet Y de 208 arrête la table d'attributs ; V9938 et
+    // V9958 en sprite mode 2 : 216 (ADR-075).
+    if mode.kind == crate::model::SpriteKind::Hardware {
+        if mode.references.contains(&"tms9918") {
+            out.extend(y_terminator(project, mode, scene, base, false));
+        } else if mode.references.contains(&"v9938") {
+            out.extend(y_terminator(project, mode, scene, base, true));
+        }
     }
     // C64 : $D025/$D026 communs à tous les sprites multicolores.
     if project.machine == "c64" {
@@ -257,70 +264,103 @@ pub fn validate_scene(project: &Project, index: usize) -> Vec<Diagnostic> {
     out
 }
 
-/// TMS9918A (MSX1, TI-99/4A) : sprites matériels dont l'octet Y de la table
-/// d'attributs vaudrait **208 (&D0)**, valeur qui arrête la lecture de la
-/// table (MSX Red Book, ch. 2, *Sprite Attribute Table* ; MSX2 Technical
-/// Handbook, ch. 4, § 5.2.2) : ce sprite et tous ceux de numéro supérieur
-/// disparaîtraient, alors que le rendu de la scène les montre. L'octet Y vaut
-/// la ligne du haut − 1 modulo 256 (`profiles::msx1::attribute_y`) : la ligne
-/// 209 (sous l'écran) et la ligne −47 (au-dessus) sont concernées. Chaque
-/// tuile d'une grille × couches (ADR-074) est un sprite, à sa propre ligne ;
-/// tous les placements valides sont examinés, même hors de l'écran (ils
-/// occupent la table d'attributs comme les autres).
-fn tms_y_terminator(
+/// Sprites matériels d'un sprite dans `mode` : `(colonne, ligne, case dans
+/// l'image)` de chaque tuile occupée d'une grille × couches (ADR-073 à 075),
+/// sinon l'image entière (un sprite par couche, tous à la même position).
+fn hardware_cells(
+    mode: &crate::model::ModeProfile,
+    sprite: &sprite_core::Sprite,
+) -> Vec<(u8, u8, Rect)> {
+    match mode
+        .composition
+        .and_then(|r| r.grid_tile(sprite.size).map(|t| (r, t)))
+    {
+        Some((rule, tile)) => {
+            let stack = crate::compose::effective_stack(rule, sprite);
+            crate::compose::grid_sprites(rule, &stack, sprite)
+                .iter()
+                .map(|g| {
+                    let c = crate::compose::tile_cell(tile, g.col, g.row, sprite.size);
+                    (g.col, g.row, c)
+                })
+                .collect()
+        }
+        None => vec![(0, 0, sprite.size.rect())],
+    }
+}
+
+/// Sprites matériels dont l'octet Y de la table d'attributs vaudrait la
+/// valeur qui **arrête** la lecture de la table : ce sprite et tous ceux de
+/// numéro supérieur disparaîtraient, alors que le rendu de la scène les
+/// montre. Tous les placements valides sont examinés, même hors de l'écran
+/// (ils occupent la table d'attributs comme les autres) ; chaque tuile d'une
+/// grille × couches est un sprite, à sa propre ligne.
+///
+/// - TMS9918A (MSX1, TI-99/4A, `v9938` faux) : **208 (&D0)** (MSX Red Book,
+///   ch. 2, *Sprite Attribute Table* ; MSX2 Technical Handbook, ch. 4,
+///   § 5.2.2) ; l'octet Y vaut la ligne du haut − 1 modulo 256
+///   (`profiles::msx1::attribute_y`) : lignes 209 et −47 (`scene.tms-y208`,
+///   ADR-074) ;
+/// - V9938/V9958 en sprite mode 2 (MSX2, MSX2+, turbo R, `v9938` vrai) :
+///   **216 (&D8)** (« setting this value to 216 (D8H) causes sprites after
+///   this sprite plane not to be displayed », MSX2 Technical Handbook,
+///   ch. 4, § 5.3.2 ; vérifié par `sprite-verify msx2-composite`) ; même
+///   octet Y = ligne du haut − 1 (`profiles::msx2::attribute_y`) : lignes
+///   217 et −39 (`scene.v9938-y216`, ADR-075). En mode 2, 208 est une valeur
+///   ordinaire (ligne 209, visible sur 212 lignes).
+fn y_terminator(
     project: &Project,
     mode: &crate::model::ModeProfile,
     scene: &sprite_core::Scene,
     base: Location,
+    v9938: bool,
 ) -> Vec<Diagnostic> {
-    use crate::profiles::msx1::{Y_TERMINATOR, attribute_y};
+    let (terminator, code) = if v9938 {
+        (crate::profiles::msx2::Y_TERMINATOR, "scene.v9938-y216")
+    } else {
+        (crate::profiles::msx1::Y_TERMINATOR, "scene.tms-y208")
+    };
     let mut out = Vec::new();
     for (i, pl) in scene.placements.iter().enumerate() {
         let Some((_, sprite)) = project.sprite_by_id(pl.sprite) else {
             continue;
         };
-        // (colonne, ligne, rectangle) de chaque sprite matériel.
-        let cells: Vec<(u8, u8, Rect)> = match mode
-            .composition
-            .and_then(|r| r.grid_tile(sprite.size).map(|t| (r, t)))
-        {
-            Some((rule, tile)) => {
-                let stack = crate::compose::effective_stack(rule, sprite);
-                crate::compose::grid_sprites(rule, &stack, sprite)
-                    .iter()
-                    .map(|g| {
-                        let c = crate::compose::tile_cell(tile, g.col, g.row, sprite.size);
-                        (g.col, g.row, c)
-                    })
-                    .collect()
-            }
-            None => vec![(0, 0, sprite.size.rect())],
-        };
         let mut seen = Vec::new();
-        for (col, row, cell) in cells {
+        for (col, row, cell) in hardware_cells(mode, sprite) {
             let top = pl.at.y + cell.y;
-            if attribute_y(top) != Y_TERMINATOR || seen.contains(&(col, row)) {
+            if crate::profiles::msx1::attribute_y(top) != terminator || seen.contains(&(col, row)) {
                 continue;
             }
             seen.push((col, row));
+            let (message, hint) = if v9938 {
+                (
+                    tr!(
+                        "« {} », tuile ({col}, {row}) : ligne du haut {top}, l'octet Y de la table d'attributs vaudrait 216 (&D8), valeur qui arrête la lecture de la table en sprite mode 2 : ce sprite matériel et tous les suivants ne seraient pas affichés",
+                        sprite.name
+                    ),
+                    t(
+                        "décaler le placement d'une ligne ; un programme doit écrire 217 (sprite caché, sous les 212 lignes) pour un sprite qui tombe sur 216",
+                    ),
+                )
+            } else {
+                (
+                    tr!(
+                        "« {} », tuile ({col}, {row}) : ligne du haut {top}, l'octet Y de la table d'attributs vaudrait 208 (&D0), valeur qui arrête la lecture de la table : ce sprite matériel et tous les suivants ne seraient pas affichés",
+                        sprite.name
+                    ),
+                    t(
+                        "décaler le placement d'une ligne ; un programme doit écrire 209 (sprite caché) pour un sprite qui tombe sur 208",
+                    ),
+                )
+            };
             out.push(diag(
                 Severity::Error,
-                "scene.tms-y208",
-                tr!(
-                    "« {} », tuile ({col}, {row}) : ligne du haut {top}, l'octet Y de la table d'attributs vaudrait 208 (&D0), valeur qui arrête la lecture de la table : ce sprite matériel et tous les suivants ne seraient pas affichés",
-                    sprite.name
-                ),
-                Some(t(
-                    "décaler le placement d'une ligne ; un programme doit écrire 209 (sprite caché) pour un sprite qui tombe sur 208",
-                )),
+                code,
+                message,
+                Some(hint),
                 Location {
                     placement: Some(i),
-                    region: Some(Rect::new(
-                        pl.at.x + cell.x,
-                        top,
-                        cell.width,
-                        cell.height,
-                    )),
+                    region: Some(Rect::new(pl.at.x + cell.x, top, cell.width, cell.height)),
                     ..base
                 },
             ));
@@ -903,6 +943,106 @@ mod tests {
                 .iter()
                 .any(|d| d.code == "scene.tms-y208")
         );
+    }
+
+    /// Grille × couches du V9938 (ADR-075) : chaque tuile occupée compte
+    /// dans les 32 sprites et sur les lignes de sa rangée seulement (8 par
+    /// ligne) ; la taille commune est celle des tuiles.
+    #[test]
+    fn v9938_grid_tiles_count_per_row_and_tile_size_is_global() {
+        use sprite_core::{LayerKind, LayerStack, V9938Combine};
+        for machine in ["msx2", "msx2plus", "msx-turbo-r"] {
+            let mut p = project(machine, "hw-composite", 2);
+            let size = Size::new(64, 32);
+            let s = &mut p.sheets[0].sprites[0];
+            s.size = size;
+            s.layers = Some(LayerStack::new([LayerKind::V9938Plane {
+                slot: 1,
+                combine: V9938Combine::Overlay,
+            }]));
+            let mut f = sprite_core::Frame::new(size, 0).unwrap();
+            // Rangée 0 : 4 tuiles ; rangée 1 : 1 tuile.
+            for (x, y) in [(0, 0), (16, 0), (32, 0), (48, 0), (0, 20)] {
+                f.pixels.set(Point::new(x, y), 5);
+            }
+            s.animations[0].frames[0] = f;
+            let (_, mode) = crate::catalog::find_mode(machine, "hw-composite").unwrap();
+            assert_eq!(crate::compose::channels(mode, &p.sheets[0].sprites[0]), 5);
+            // Objet 16×16 de 4 plans en OU : 4 + 4 = 8 sprites sur les lignes
+            // 10–25, accepté.
+            p.sheets[0].sprites[1].layers = Some(crate::compose::v9938_or_stack());
+            place(&mut p, &[(1, 0, 10), (2, 100, 10)]);
+            let d = validate_scene(&p, 0);
+            assert!(d.iter().all(|d| d.severity != Severity::Error), "{d:?}");
+            // Un 9ᵉ sprite (sprite simple de 16×16 en OU 1 plan) : refusé.
+            let mut extra = p.sheets[0].sprites[1].clone();
+            extra.id = 3;
+            extra.layers = None;
+            p.sheets[0].sprites.push(extra);
+            place(&mut p, &[(1, 0, 10), (2, 100, 10), (3, 150, 12)]);
+            let d = validate_scene(&p, 0);
+            let pl = d.iter().find(|d| d.code == "scene.per-line").unwrap();
+            assert_eq!(pl.location.region, Some(Rect::new(0, 12, 256, 14)));
+            assert!(pl.message.starts_with('9'), "{}", pl.message);
+            // Taille commune : 64×32 (tuiles 16×16) et 16×16 acceptés, 24×16
+            // (tuiles 8×8) refusé.
+            assert!(!d.iter().any(|d| d.code == "scene.uniform-size"));
+            p.sheets[0].sprites[1].size = Size::new(24, 16);
+            for f in p.sheets[0].sprites[1].animations[0].frames.iter_mut() {
+                *f = sprite_core::Frame::new(Size::new(24, 16), 0).unwrap();
+            }
+            let d = validate_scene(&p, 0);
+            assert!(d.iter().any(|d| d.code == "scene.uniform-size"), "{d:?}");
+        }
+    }
+
+    /// V9938 en sprite mode 2 : c'est l'octet Y 216 (&D8) qui arrête la
+    /// table (`scene.v9938-y216`), pour les sprites simples et chaque
+    /// tuile ; 208 y est une valeur ordinaire.
+    #[test]
+    fn v9938_y_216_terminator_is_refused_for_every_tile() {
+        use sprite_core::{LayerKind, LayerStack, V9938Combine};
+        let mut p = project("msx2", "hw-sprite-m2", 1);
+        place(&mut p, &[(1, 10, 217)]);
+        let d = validate_scene(&p, 0);
+        let y = d.iter().find(|d| d.code == "scene.v9938-y216").unwrap();
+        assert_eq!(y.severity, Severity::Error);
+        assert!(y.message.contains("216 (&D8)"), "{}", y.message);
+        // 209 (octet 208) : valeur ordinaire en mode 2, ni 216 ni 208.
+        place(&mut p, &[(1, 10, 209)]);
+        let d = validate_scene(&p, 0);
+        assert!(
+            !d.iter()
+                .any(|d| d.code == "scene.v9938-y216" || d.code == "scene.tms-y208")
+        );
+        place(&mut p, &[(1, 10, -39)]);
+        assert!(
+            validate_scene(&p, 0)
+                .iter()
+                .any(|d| d.code == "scene.v9938-y216")
+        );
+        // Grille : la rangée 1 d'un objet placé en y = 201 a sa ligne du haut
+        // en 217.
+        for machine in ["msx2plus", "msx-turbo-r"] {
+            let mut p = project(machine, "hw-composite", 1);
+            let size = Size::new(16, 32);
+            let s = &mut p.sheets[0].sprites[0];
+            s.size = size;
+            s.layers = Some(LayerStack::new([LayerKind::V9938Plane {
+                slot: 1,
+                combine: V9938Combine::Overlay,
+            }]));
+            let mut f = sprite_core::Frame::new(size, 0).unwrap();
+            f.pixels.set(Point::new(0, 0), 4);
+            f.pixels.set(Point::new(0, 16), 4);
+            s.animations[0].frames[0] = f;
+            place(&mut p, &[(1, 30, 201)]);
+            let d = validate_scene(&p, 0);
+            let y: Vec<_> = d.iter().filter(|d| d.code == "scene.v9938-y216").collect();
+            assert_eq!(y.len(), 1, "{d:?}");
+            assert_eq!(y[0].location.region, Some(Rect::new(30, 217, 16, 16)));
+            assert!(y[0].message.contains("tuile (0, 1)"), "{}", y[0].message);
+        }
     }
 
     #[test]
