@@ -550,7 +550,19 @@ fn composite_clash(
     };
     let kind = CompositeKind::for_mode(mode, constraint);
     // Codes matériels rencontrés (CompositeKind::Codes) : palette de scène.
-    let mut codes: Vec<HwColor> = Vec::new();
+    // Registres communs à l'écran (TED multicolore : $FF15, $FF16) : ceux
+    // du premier sprite placé occupent les premières entrées, comme dans la
+    // palette de chaque sprite (la validation du projet signale des
+    // palettes aux registres communs différents).
+    let mut codes: Vec<HwColor> = match (constraint, placed.first()) {
+        (Constraint::SharedColorsPerBlock { shared, .. }, Some(p)) => {
+            crate::validate::shared_codes(
+                &ColorContext::for_sprite(mode, project, p.sprite),
+                shared,
+            )
+        }
+        _ => Vec::new(),
+    };
     let Ok(mut composite) = Frame::new(size, 0) else {
         return Vec::new();
     };

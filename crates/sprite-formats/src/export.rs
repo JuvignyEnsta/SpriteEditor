@@ -44,8 +44,8 @@ use crate::atlas::{self, AtlasOptions};
 use crate::error::FormatError;
 use crate::native::{
     ScopedFrame, amiga, amiga_planar, apple2, apple2gs, archimedes, atari, c64, cga, cpc, cpcplus,
-    dai, ega, enterprise, hex, msx1, msx2, msx2_bitmap, msx2plus, next, oric, pc, ql, rp6502, sam,
-    sanitize, scoped_frames, spectrum, tandy, thomson, vga,
+    dai, ega, enterprise, hex, msx1, msx2, msx2_bitmap, msx2plus, next, oric, pc, plus4, ql,
+    rp6502, sam, sanitize, scoped_frames, spectrum, tandy, thomson, vga,
 };
 use crate::png_io::encode_png;
 use sprite_core::{HwColor, Project, SpriteRef, Transparency};
@@ -356,6 +356,8 @@ static EXPORTERS: &[&dyn Exporter] = &[
     &OricAsm,
     &OricBasic,
     &OricBasicExt,
+    &Plus4Bitmap,
+    &Plus4Asm,
     &VgaLinear,
     &VgaAsm,
     &CgaLinear,
@@ -5437,6 +5439,237 @@ impl Exporter for OricAsm {
             records: Vec::new(),
         })
     }
+}
+
+// ---------------------------------------------------------------------------
+// Commodore Plus/4, C16 et C116 (TED)
+// ---------------------------------------------------------------------------
+
+/// Statut des exports Plus/4 (le même pour les deux modes) : vecteurs de
+/// référence, programme assemblé, et `sprite-verify plus4` (VICE 3.7.1
+/// `xplus4`, noyau PAL 318004-03, modèles Plus/4 et C16, haute résolution et
+/// multicolore : écran entier identique au modèle, le 12/12/2026).
+const PLUS4_STATUS: ExportStatus = ExportStatus::EmulatorVerified;
+
+/// Mode bitmap du TED d'un contexte d'export.
+fn plus4_mode(ctx: &ExportContext<'_>) -> Result<plus4::Plus4Mode, FormatError> {
+    plus4::Plus4Mode::from_mode_id(ctx.mode.id)
+        .ok_or_else(|| FormatError::Unsupported(tr!("mode {} inconnu", ctx.mode.id)))
+}
+
+/// Sprite bitmap masqué du TED (Plus/4, C16, C116).
+pub struct Plus4Bitmap;
+
+impl Exporter for Plus4Bitmap {
+    fn id(&self) -> &'static str {
+        "plus4-bitmap"
+    }
+    fn name(&self) -> &'static str {
+        t("Plus/4 et C16 : sprite bitmap masqué + attributs de cellule (TED)")
+    }
+    fn status(&self) -> ExportStatus {
+        PLUS4_STATUS
+    }
+    fn description(&self) -> &'static str {
+        t(
+            "Par frame, cellules de 8×8 pixels (haute résolution) ou de 4×8 pixels doubles (multicolore), \
+         ligne de cellules par ligne de cellules : pour chaque cellule, 8 octets de masque puis 8 octets de \
+         données (bit 7 = pixel de gauche ; masque 1 = pixel transparent ; écran = (écran AND masque) OR \
+         données, dans l'ordre du bitmap du TED : 8 octets consécutifs par cellule) ; puis 4 octets par \
+         cellule : luminance AND, luminance OR, couleur AND, couleur OR (matrice de luminance en base $FF14, \
+         matrice de couleur en base + $400). Haute résolution : bit 1 = quartet haut de la couleur et \
+         luminance bits 2–0, bit 0 = quartet bas et bits 6–4 (2 couleurs : la plus fréquente sur les bits \
+         à 0). Multicolore : 00 = $FF15, 01 = quartet haut / bits 2–0, 10 = quartet bas / bits 6–4, 11 = \
+         $FF16 ; les couleurs des entrées 0 et 1 de la palette sont codées 00 et 11. Une cellule sans pixel \
+         opaque garde ses attributs ; une couleur seule ne remplace que les quartets « bit à 1 ». 20 octets \
+         par cellule. Position : à la cellule près. Routine d'affichage : voir plus4-asm.",
+        )
+    }
+    fn supports(&self, machine: &str, mode: &str) -> bool {
+        machine == "plus4" && plus4::Plus4Mode::from_mode_id(mode).is_some()
+    }
+    fn export(&self, ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatError> {
+        let mode = plus4_mode(ctx)?;
+        let mut files = Vec::new();
+        let mut manifest = Vec::new();
+        let mut records = Vec::new();
+        for &sref in &ctx.sprites {
+            let sprite = ctx.project.sprite(sref)?;
+            let cc = ColorContext::for_sprite(ctx.mode, ctx.project, sprite);
+            let frames = scoped_frames(ctx.project, &[sref]);
+            let len = plus4::encoded_len(mode, sprite.size);
+            let (cw, ch) = plus4::cells(mode, sprite.size);
+            let mut bytes = Vec::new();
+            for f in &frames {
+                bytes.extend(plus4::encode_frame(mode, &cc, f.frame)?);
+            }
+            let name = format!("{}_{}.p4s", ctx.base, sanitize(&sprite.name));
+            manifest.push(tr!(
+                "{name} : « {} » {}×{}, {cw}×{ch} cellules, {} frame(s) de {len} octets (bitmap {} octets, puis attributs {} octets)",
+                sprite.name,
+                sprite.size.width,
+                sprite.size.height,
+                frames.len(),
+                16 * cw * ch,
+                4 * cw * ch
+            ));
+            if mode == plus4::Plus4Mode::Multicolor {
+                let (ff15, ff16) = plus4::shared_registers(&cc.codes);
+                manifest.push(tr!(
+                    "  registres communs : $FF15 = ${ff15:02X} (paire 00), $FF16 = ${ff16:02X} (paire 11)"
+                ));
+            }
+            manifest.extend(frame_index_lines(&frames, |_| len));
+            if let Some(first) = bytes.get(..bytes.len().min(16)) {
+                manifest.push(tr!("  premiers octets : {}", hex(first)));
+            }
+            records.push((name.clone(), offsets(frames.iter().map(|_| len))));
+            files.push(OutputFile { name, bytes });
+        }
+        Ok(ExportOutput {
+            files,
+            manifest,
+            records,
+        })
+    }
+}
+
+/// Routine 6502 d'affichage masqué Plus/4 + programme `.prg` d'exemple.
+pub struct Plus4Asm;
+
+impl Exporter for Plus4Asm {
+    fn id(&self) -> &'static str {
+        "plus4-asm"
+    }
+    fn name(&self) -> &'static str {
+        t("Plus/4 et C16 : routine 6502 d'affichage masqué (vasm) + programme .prg d'exemple")
+    }
+    fn status(&self) -> ExportStatus {
+        PLUS4_STATUS
+    }
+    fn description(&self) -> &'static str {
+        t(
+            "plus4_draw.s : routine plus4_draw_masked (6502, vasm6502_oldstyle) : page zéro $D0/$D1 = données \
+         plus4-bitmap d'une frame, $D2/$D3 = adresse bitmap de la cellule en haut à gauche (base + 320 × \
+         ligne + 8 × colonne), $D4/$D5 = adresse de luminance de cette cellule (base + 40 × ligne + \
+         colonne ; couleur = + $400), $D6 = largeur et $D7 = hauteur en cellules ; détruit A, X, Y, \
+         $D0–$DD. exemple.s : vasm6502_oldstyle -Fbin -o exemple.prg exemple.s produit un .prg chargé en \
+         $1001 (ligne BASIC 10 SYS4109, LOAD puis RUN) qui masque les interruptions, remplit le bitmap \
+         ($2000) et les matrices ($0800 luminance, $0C00 couleur), passe en mode bitmap ($FF06 bit 5, \
+         $FF07 bit 4 en multicolore, $FF12 : bitmap en $2000 lu en RAM, $FF14 = $08) et affiche la \
+         première frame ; le programme et ses données tiennent sous $2000, donc dans les 16 Ko d'un C16.",
+        )
+    }
+    fn supports(&self, machine: &str, mode: &str) -> bool {
+        Plus4Bitmap.supports(machine, mode)
+    }
+    fn export(&self, ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatError> {
+        let mode = plus4_mode(ctx)?;
+        let f = scoped_frames(ctx.project, &ctx.sprites)
+            .into_iter()
+            .next()
+            .ok_or_else(|| FormatError::Unsupported(tr!("aucun sprite")))?;
+        let cc = ColorContext::for_sprite(ctx.mode, ctx.project, f.sprite);
+        let data = plus4::encode_frame(mode, &cc, f.frame)?;
+        let (cw, ch) = plus4::cells(mode, f.frame.size());
+        let mut files = vec![OutputFile {
+            name: "plus4_draw.s".into(),
+            bytes: crate::asm::PLUS4_DRAW_MASKED.as_bytes().to_vec(),
+        }];
+        let mut manifest = vec![tr!("plus4_draw.s : routine plus4_draw_masked.")];
+        if data.len() > crate::asm::PLUS4_PRG_FRAME_MAX {
+            manifest.push(tr!(
+                "Pas de programme d'exemple : la première frame ({} octets) ne tient pas sous le bitmap ($2000) avec le programme (au plus {} octets, pour rester chargeable sur un C16).",
+                data.len(),
+                crate::asm::PLUS4_PRG_FRAME_MAX
+            ));
+            return Ok(ExportOutput {
+                files,
+                manifest,
+                records: Vec::new(),
+            });
+        }
+        let positions = plus4_example_positions(cw, ch);
+        let multicolor = mode == plus4::Plus4Mode::Multicolor;
+        let (ff15, ff16) = if multicolor {
+            plus4::shared_registers(&cc.codes)
+        } else {
+            (0, 0)
+        };
+        let dn = format!("{}_exemple.p4s", ctx.base);
+        let program = crate::asm::plus4_example_prg(&crate::asm::Plus4Example {
+            data: &dn,
+            multicolor,
+            ff15,
+            ff16,
+            border: 0x00,
+            pattern: PLUS4_PATTERN[usize::from(multicolor)],
+            lum: PLUS4_BACKGROUND.0,
+            col: PLUS4_BACKGROUND.1,
+            cells: (cw as u8, ch as u8),
+            positions: &positions,
+        });
+        let places: Vec<String> = positions
+            .iter()
+            .map(|(c, r)| tr!("cellule ({c}, {r})"))
+            .collect();
+        manifest.push(tr!(
+            "exemple.s : « {} », frame {}, {cw}×{ch} cellules, en {} ; fond : motif ${:02X}/${:02X}, luminance ${:02X}, couleur ${:02X}, bordure $00{}.",
+            f.sprite.name,
+            f.frame_index,
+            places.join(", "),
+            PLUS4_PATTERN[usize::from(multicolor)][0],
+            PLUS4_PATTERN[usize::from(multicolor)][1],
+            PLUS4_BACKGROUND.0,
+            PLUS4_BACKGROUND.1,
+            if multicolor {
+                tr!(", $FF15 = ${ff15:02X}, $FF16 = ${ff16:02X}")
+            } else {
+                String::new()
+            }
+        ));
+        files.push(OutputFile {
+            name: dn,
+            bytes: data,
+        });
+        files.push(OutputFile {
+            name: "exemple.s".into(),
+            bytes: program.into_bytes(),
+        });
+        Ok(ExportOutput {
+            files,
+            manifest,
+            records: Vec::new(),
+        })
+    }
+}
+
+/// Motif du fond du programme d'exemple Plus/4 (octets des lignes paires et
+/// impaires) : damier en haute résolution ; en multicolore, les quatre
+/// paires `00 01 10 11` puis `11 10 01 00`.
+pub const PLUS4_PATTERN: [[u8; 2]; 2] = [[0xAA, 0x55], [0x1B, 0xE4]];
+
+/// Octets de luminance et de couleur du fond du programme d'exemple :
+/// « bit à 1 » = blanc luminance 5 (`$51`), « bit à 0 » = bleu luminance 2
+/// (`$26`).
+pub const PLUS4_BACKGROUND: (u8, u8) = (0x25, 0x16);
+
+/// Positions (colonne, ligne) en cellules de la frame dans le programme
+/// d'exemple Plus/4 : (2, 2), puis une seconde copie décalée si elle tient
+/// à l'écran (40 × 25 cellules).
+pub fn plus4_example_positions(cw: u32, ch: u32) -> Vec<(u8, u8)> {
+    let (sw, sh) = plus4::SCREEN_CELLS;
+    let first = if cw + 2 <= sw && ch + 2 <= sh {
+        (2, 2)
+    } else {
+        (0, 0)
+    };
+    let mut out = vec![first];
+    let second = (first.0 + cw + 2, first.1 + 2);
+    if second.0 + cw <= sw && second.1 + ch <= sh {
+        out.push(second);
+    }
+    out.into_iter().map(|(c, r)| (c as u8, r as u8)).collect()
 }
 
 /// Vrai pour le 160×100 de la CGA (sinon 320×200).
@@ -15305,6 +15538,180 @@ mod tests {
         assert_eq!(last as usize, 0x0500 + code_len - 1);
         assert_eq!(&tap[11..13], &[0x05, 0x00]);
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// Projet Plus/4 de 8×8 (haute résolution) ou 4×8 (multicolore) : rouge
+    /// luminance 3 et bleu luminance 5 en haute résolution, jaune et cyan en
+    /// multicolore, plus les registres communs.
+    fn plus4_cell_project(mode: &str) -> Project {
+        let (_, m) = find_mode("plus4", mode).unwrap();
+        let multi = mode == "sw-multicolor";
+        let size = if multi {
+            sprite_core::Size::new(4, 8)
+        } else {
+            sprite_core::Size::new(8, 8)
+        };
+        let mut p = Project::new("Démo", "plus4", mode, default_palette(m), size, 0).unwrap();
+        let skip = if multi { 2 } else { 0 };
+        let idx = |p: &Project, code: u32| {
+            (p.palettes[0].entries[skip..]
+                .iter()
+                .position(|c| c.0 == code)
+                .unwrap()
+                + skip) as u32
+        };
+        let (a, b) = if multi {
+            (idx(&p, 0x67), idx(&p, 0x23))
+        } else {
+            (idx(&p, 0x32), idx(&p, 0x56))
+        };
+        let f = p
+            .frame_mut(sprite_core::SpriteRef::new(0, 0).anim(0).frame(0))
+            .unwrap();
+        for pt in size.rect().points() {
+            let v = match (multi, pt.y, pt.x) {
+                (true, 0, 0) => 0,
+                (true, 0, 1) => 1,
+                (true, 0, 3) => b,
+                (true, _, _) => a,
+                (false, 0, x) if x < 4 => a,
+                (false, _, _) => b,
+            };
+            f.paint(pt, Ink::Color(v), Transparency::Mask);
+        }
+        p
+    }
+
+    #[test]
+    fn plus4_bitmap_reference_vectors() {
+        let p = plus4_cell_project("sw-hires");
+        let files = run_export(&p, "plus4-bitmap", &ExportScope::Project).unwrap();
+        let data = files.iter().find(|f| f.name.ends_with(".p4s")).unwrap();
+        assert_eq!(
+            data.bytes,
+            vec![
+                0, 0, 0, 0, 0, 0, 0, 0, 0xF0, 0, 0, 0, 0, 0, 0, 0, 0x88, 0x53, 0x00, 0x26
+            ]
+        );
+        let p = plus4_cell_project("sw-multicolor");
+        let files = run_export(&p, "plus4-bitmap", &ExportScope::Project).unwrap();
+        let data = files.iter().find(|f| f.name.ends_with(".p4s")).unwrap();
+        assert_eq!(
+            data.bytes,
+            vec![
+                0, 0, 0, 0, 0, 0, 0, 0, 0x36, 0x55, 0x55, 0x55, 0x55, 0x55, 0x55, 0x55, 0x88, 0x26,
+                0x00, 0x73
+            ]
+        );
+        let manifest = files
+            .iter()
+            .find(|f| f.name.ends_with(".manifest.txt"))
+            .unwrap();
+        let text = String::from_utf8_lossy(&manifest.bytes);
+        assert!(
+            text.contains("$FF15 = $00 (paire 00), $FF16 = $71 (paire 11)"),
+            "{text}"
+        );
+        assert!(text.contains("1×1 cellules"), "{text}");
+        // Code C : mêmes octets que l'export natif.
+        let c = run_export(&p, "code-c", &ExportScope::Project).unwrap();
+        let src = String::from_utf8_lossy(&c[0].bytes).into_owned();
+        assert!(src.contains("0x36, 0x55"), "{src}");
+    }
+
+    #[test]
+    fn plus4_example_assembles_into_a_c16_prg() {
+        let vasm = find_vasm("VASM6502", "vasm6502_oldstyle");
+        let Some(vasm) = vasm else {
+            eprintln!("vasm6502_oldstyle absent : assemblage non vérifié");
+            return;
+        };
+        for mode in ["sw-hires", "sw-multicolor"] {
+            let p = project("plus4", mode);
+            let files = run_export(&p, "plus4-asm", &ExportScope::Project).unwrap();
+            let dir = std::env::temp_dir().join(format!("ex-plus4-{mode}-{}", std::process::id()));
+            write_outputs(&dir, &files).unwrap();
+            for (src, out) in [
+                ("exemple.s", "exemple.prg"),
+                ("plus4_draw.s", "routine.bin"),
+            ] {
+                let r = std::process::Command::new(&vasm)
+                    .args(["-quiet", "-Fbin", "-o", out, src])
+                    .current_dir(&dir)
+                    .output()
+                    .unwrap();
+                assert!(
+                    r.status.success(),
+                    "{mode} {src} : {}",
+                    String::from_utf8_lossy(&r.stderr)
+                );
+            }
+            let prg = std::fs::read(dir.join("exemple.prg")).unwrap();
+            // Adresse de chargement $1001, ligne 10 SYS4109, fin du BASIC.
+            assert_eq!(
+                &prg[..15],
+                &[
+                    0x01, 0x10, 0x0B, 0x10, 0x0A, 0x00, 0x9E, b'4', b'1', b'0', b'9', 0, 0, 0, 0x78
+                ],
+                "{mode}"
+            );
+            // Tout sous $2000 (C16 : 16 Ko, bitmap en $2000).
+            assert!(
+                prg.len() <= 2 + 0x2000 - 0x1001,
+                "{mode} : {} octets",
+                prg.len()
+            );
+            // Les données de la frame terminent le programme.
+            let data = files
+                .iter()
+                .find(|f| f.name.ends_with("_exemple.p4s"))
+                .unwrap();
+            assert!(prg.ends_with(&data.bytes), "{mode}");
+            std::fs::remove_dir_all(&dir).unwrap();
+        }
+    }
+
+    #[test]
+    fn plus4_example_is_omitted_for_a_frame_too_large_for_the_c16() {
+        let (_, m) = find_mode("plus4", "sw-hires").unwrap();
+        let p = Project::new(
+            "Grand",
+            "plus4",
+            "sw-hires",
+            default_palette(m),
+            sprite_core::Size::new(320, 200),
+            0,
+        )
+        .unwrap();
+        let files = run_export(&p, "plus4-asm", &ExportScope::Project).unwrap();
+        assert!(files.iter().all(|f| f.name != "exemple.s"));
+        let manifest = files
+            .iter()
+            .find(|f| f.name.ends_with(".manifest.txt"))
+            .unwrap();
+        let text = String::from_utf8_lossy(&manifest.bytes);
+        assert!(
+            text.contains("Pas de programme d'exemple : la première frame (20000 octets)"),
+            "{text}"
+        );
+        assert_eq!(plus4_example_positions(40, 25), vec![(0, 0)]);
+        assert_eq!(plus4_example_positions(2, 2), vec![(2, 2), (6, 4)]);
+    }
+
+    #[test]
+    fn plus4_export_refuses_a_non_compliant_cell() {
+        let mut p = plus4_cell_project("sw-multicolor");
+        // Troisième couleur propre dans la cellule.
+        let f = p
+            .frame_mut(sprite_core::SpriteRef::new(0, 0).anim(0).frame(0))
+            .unwrap();
+        f.paint(
+            sprite_core::Point::new(2, 3),
+            Ink::Color(40),
+            Transparency::Mask,
+        );
+        let e = run_export(&p, "plus4-bitmap", &ExportScope::Project).unwrap_err();
+        assert!(matches!(e, FormatError::NotCompliant { .. }), "{e}");
     }
 
     #[test]

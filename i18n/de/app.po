@@ -1760,3 +1760,12 @@ msgstr "Raster aus {cols}×{rows} Kacheln zu {}×{}: jede belegte Kachel einer E
 
 msgid "plan {} col. {c}"
 msgstr "Ebene {} Sp. {c}"
+
+msgid "{max} couleurs propres par bloc {}×{} en plus des {shared} couleurs communes à l'écran (entrées 0 à {})"
+msgstr "{max} eigene Farben pro {}×{}-Block zusätzlich zu den {shared} bildschirmweiten Farben (Einträge 0 bis {})"
+
+msgid "Plus/4 multicolore : les entrées 0 et 1 sont les registres communs $FF15 et $FF16 (Maj+clic pour les choisir) ; les entrées suivantes sont les 121 couleurs du TED."
+msgstr "Plus/4 Mehrfarbig: Die Einträge 0 und 1 sind die bildschirmweiten Register $FF15 und $FF16 (Umschalt+Klick zum Wählen); die folgenden Einträge sind die 121 TED-Farben."
+
+msgid "registres communs libres + couleurs imposées"
+msgstr "freie bildschirmweite Register + feste Farben"

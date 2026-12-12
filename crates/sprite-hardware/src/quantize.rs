@@ -79,6 +79,45 @@ pub fn background_and_set_palette(
     best.map(|(_, c)| c).unwrap_or_default()
 }
 
+/// Palette d'une règle
+/// [`PaletteRule::SharedThenFixed`](crate::model::PaletteRule::SharedThenFixed)
+/// (TED multicolore) : les `shared` registres communs reçoivent les
+/// couleurs physiques les plus fréquentes de `colors` (couleur, poids ;
+/// chaque couleur ramenée à la plus proche de la palette physique, à
+/// égalité de poids le plus petit code), à défaut les entrées de `default`
+/// ; puis les codes imposés `fixed`.
+///
+/// ```
+/// use sprite_core::{HwColor, Rgba8};
+/// use sprite_hardware::profiles::plus4::{CODES, PHYSICAL};
+/// use sprite_hardware::quantize::shared_then_fixed_palette;
+/// let colours = [(Rgba8::rgb(255, 255, 255), 10), (Rgba8::BLACK, 3)];
+/// let p = shared_then_fixed_palette(PHYSICAL, 2, &CODES, &[HwColor(0), HwColor(0x71)], &colours);
+/// assert_eq!(&p[..2], &[HwColor(0x71), HwColor(0)]);
+/// assert_eq!(p.len(), 123);
+/// ```
+pub fn shared_then_fixed_palette(
+    physical: PhysicalPalette,
+    shared: u8,
+    fixed: &[u32],
+    default: &[HwColor],
+    colors: &[(Rgba8, usize)],
+) -> Vec<HwColor> {
+    let mut weight: BTreeMap<HwColor, usize> = BTreeMap::new();
+    for &(c, n) in colors {
+        *weight.entry(physical.nearest(c)).or_default() += n;
+    }
+    let mut ranked: Vec<(HwColor, usize)> = weight.into_iter().collect();
+    ranked.sort_by_key(|&(code, n)| (std::cmp::Reverse(n), code));
+    let shared = usize::from(shared);
+    let mut out: Vec<HwColor> = ranked.into_iter().map(|(c, _)| c).take(shared).collect();
+    for i in out.len()..shared {
+        out.push(default.get(i).copied().unwrap_or(HwColor(0)));
+    }
+    out.extend(fixed.iter().map(|&c| HwColor(c)));
+    out
+}
+
 /// Palette Extra Half-Brite de l'Amiga (64 entrées) : 32 registres choisis
 /// comme une palette libre ([`free_palette`] sur la palette 12 bits), complétés
 /// par du noir s'il y a moins de 32 couleurs, puis leurs 32 demi-teintes

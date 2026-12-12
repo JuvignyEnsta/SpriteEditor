@@ -6,7 +6,8 @@
 use crate::model::{MachineProfile, ModeProfile};
 use crate::profiles::{
     amiga, apple2, apple2gs, archimedes, atari, c64, cga, cpc, cpcplus, dai, ega, enterprise, msx1,
-    msx2, msx2plus, next, oric, pc, planned, ql, rp6502, sam, spectrum, tandy, thomson, ti99, vga,
+    msx2, msx2plus, next, oric, pc, planned, plus4, ql, rp6502, sam, spectrum, tandy, thomson,
+    ti99, vga,
 };
 use sprite_i18n::ts;
 use std::sync::OnceLock;
@@ -92,6 +93,21 @@ const IMPLEMENTED: &[MachineProfile] = &[
         modes: c64::MODES,
         planned: planned::C64,
         notes: "",
+    },
+    MachineProfile {
+        id: "plus4",
+        name: ts!("Commodore Plus/4, C16 et C116"),
+        family: "Commodore",
+        models: &[
+            ts!("Commodore Plus/4 (64 Ko)"),
+            ts!("Commodore 16 et 116 (16 Ko)"),
+            "TED 7360 (NTSC) / 8360 (PAL)",
+        ],
+        modes: plus4::MODES,
+        planned: &[],
+        notes: ts!(
+            "Sprites logiciels uniquement (le TED n'a pas de sprite matériel) ; 121 couleurs (16 teintes × 8 luminances, noir unique)."
+        ),
     },
     MachineProfile {
         id: "cpc",
@@ -484,6 +500,10 @@ mod tests {
                                 .map(|&c| sprite_core::HwColor(c))
                                 .collect();
                             assert!(rule.color_set(&codes).is_some(), "{}/{}", m.id, mode.id);
+                        }
+                        PaletteRule::SharedThenFixed { shared, fixed } => {
+                            let d = mode.default_palette;
+                            assert_eq!(&d[usize::from(shared)..], fixed, "{}/{}", m.id, mode.id);
                         }
                         PaletteRule::HalfBrite => {
                             let d = mode.default_palette;

@@ -319,6 +319,19 @@ pub enum PaletteRule {
     /// `3D9h`, ou par le bit 2 du registre `3D8h` en mode 5 ; voir
     /// `profiles::cga`). La palette compte donc toujours `1 + n` entrées.
     BackgroundAndSet(&'static [ColorSet]),
+    /// Entrées 0 à `shared − 1` **libres** : couleurs de registres communs à
+    /// tout l'écran (multicolore bitmap du TED : `$FF15` pour la paire `00`,
+    /// `$FF16` pour la paire `11`, voir `profiles::plus4`) ; entrées
+    /// suivantes : la palette imposée `fixed`, dans l'ordre. La palette
+    /// compte donc toujours `shared + fixed.len()` entrées ; une couleur
+    /// peut figurer à la fois parmi les registres communs et dans la partie
+    /// imposée (c'est la contrainte de bloc qui décide du codage).
+    SharedThenFixed {
+        /// Nombre d'entrées libres en tête (registres communs).
+        shared: u8,
+        /// Codes imposés des entrées `shared` et suivantes.
+        fixed: &'static [u32],
+    },
 }
 
 /// Jeu de couleurs imposé d'une règle [`PaletteRule::BackgroundAndSet`].
@@ -657,6 +670,22 @@ pub enum Constraint {
     /// après un pixel transparent doivent être des couleurs de base : leur
     /// voisin de gauche est le décor, inconnu.
     HoldAndModify(crate::ham::HamMode),
+    /// Au plus `max` couleurs matérielles distinctes parmi les pixels
+    /// opaques de chaque bloc `block`, **sans compter** les couleurs des
+    /// `shared` premières entrées de la palette (registres communs à tout
+    /// l'écran, règle [`PaletteRule::SharedThenFixed`]) : multicolore bitmap
+    /// du TED (Plus/4, C16), cellules de 4×8 pixels doubles, 2 couleurs
+    /// propres (matrices de couleur et de luminance) en plus de `$FF15` et
+    /// `$FF16`. Un pixel dont la couleur est celle d'un registre commun ne
+    /// compte pas, quelle que soit l'entrée qui le peint.
+    SharedColorsPerBlock {
+        /// Taille du bloc.
+        block: Size,
+        /// Entrées de tête de la palette qui sont des registres communs.
+        shared: u8,
+        /// Couleurs propres au bloc au plus.
+        max: u8,
+    },
     /// Haute résolution de l'Apple II (voir `profiles::apple2`) : les points
     /// colorés dont le point allumé tombe dans un même octet de 7 points de
     /// l'écran appartiennent au même groupe (violet/vert si bit 7 = 0,
@@ -1303,9 +1332,9 @@ impl ModeProfile {
     pub fn attribute_block(&self) -> Option<Size> {
         self.constraints.iter().find_map(|c| match c {
             Constraint::SpectrumAttributes => Some(Size::new(8, 8)),
-            Constraint::ColorsPerBlock { block, .. } | Constraint::BrightHalves { block } => {
-                Some(*block)
-            }
+            Constraint::ColorsPerBlock { block, .. }
+            | Constraint::BrightHalves { block }
+            | Constraint::SharedColorsPerBlock { block, .. } => Some(*block),
             Constraint::YjkGroups | Constraint::YjkPalette => Some(Size::new(4, 1)),
             Constraint::UniformBlockMask { block } => Some(*block),
             Constraint::ColorsPerSpriteLine { .. }

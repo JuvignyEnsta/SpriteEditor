@@ -294,7 +294,10 @@
   \item[Cellule] sur Oric, octet de l'écran HIRES et les 6 pixels
     horizontaux qu'il couvre ; deux couleurs au plus par cellule. En mode
     ATTRIBUTE de l'Enterprise, groupe de 8×1 points décrit par un octet de
-    motif et un octet d'attribut (voir \emph{ATTRIBUTE}).
+    motif et un octet d'attribut (voir \emph{ATTRIBUTE}). Sur Commodore
+    Plus/4, carré de 8×8 pixels (4×8 pixels doubles en multicolore) de
+    l'écran bitmap, dont les deux couleurs propres viennent d'un octet de
+    luminance et d'un octet de couleur (section~\ref{sec:plus4}).
   \item[CGA] (\emph{Color Graphics Adapter}) carte graphique couleur d'IBM
     pour le PC (1981) : 16 couleurs RGBI ; 320×200 en 4 couleurs (fond libre
     et un des six jeux), 640×200 en 2 ; le 160×100 en 16 couleurs est un
@@ -1330,6 +1333,11 @@
     définit (\id{msx2\_bmp\_buffer}, autant d'octets que la largeur du
     sprite en octets). Le programme de \id{msx-basic} lui réserve
     256~octets juste sous le bloc (figure~\ref{fig:basic-msx-bitmap}).
+  \item[TED] (\emph{Text Editing Device}, MOS 7360/8360) circuit vidéo,
+    son et minuterie des Commodore Plus/4, C16 et C116 : 121 couleurs
+    (16 teintes × 8 luminances, le noir étant le même à toutes les
+    luminances), modes texte et bitmap, aucun sprite matériel
+    (section~\ref{sec:plus4}).
   \item[TI] variable du BASIC V2 : horloge du système, augmentée de~1
     tous les soixantièmes de seconde ; les exemples des exports BASIC du
     C64 l'emploient pour cadencer l'animation.

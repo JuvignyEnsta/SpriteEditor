@@ -55,7 +55,8 @@
 //! - 6809 (vasm `vasm6809_oldstyle`) : [`thomson_draw_routine`] et
 //!   [`thomson_example_rom`] (MO5, TO7, TO8, TO9) ;
 //! - 6502 (vasm `vasm6502_oldstyle`) : [`ORIC_DRAW_MASKED`] et
-//!   [`oric_example_tap`] (Oric) ;
+//!   [`oric_example_tap`] (Oric) ; [`PLUS4_DRAW_MASKED`] et
+//!   [`plus4_example_prg`] (Commodore Plus/4, C16 et C116, TED) ;
 //! - Intel 8080 (sjasmplus `--i8080`), DAI : [`dai_draw_routine`] et
 //!   [`dai_example_bin`] (liste d'affichage du générateur graphique) ;
 //! - Z80 (sjasmplus), Enterprise : [`EP_DRAW_MASKED`] et [`ep_example_com`]
@@ -2303,6 +2304,276 @@ fin:
         name = e.name,
         fill = e.fill,
         routine = ORIC_DRAW_MASKED,
+        data = e.data,
+    )
+}
+
+/// Routine 6502 d'affichage masqué sur l'écran bitmap du TED (Commodore
+/// Plus/4, C16, C116), format `plus4-bitmap` (`.p4s`, voir
+/// `native::plus4`), haute résolution et multicolore.
+///
+/// - **CPU** : 6502 (7501/8501) ; **assembleur** : vasm
+///   `vasm6502_oldstyle` ;
+/// - **entrée** (page zéro) : `$D0/$D1` = données d'une frame, `$D2/$D3` =
+///   adresse bitmap de la cellule en haut à gauche (`base + 320 × ligne + 8
+///   × colonne`), `$D4/$D5` = adresse de luminance de cette cellule
+///   (`base + 40 × ligne + colonne`, la couleur est `+ $400`), `$D6` =
+///   largeur en cellules (1 à 40), `$D7` = hauteur en cellules (1 à 25) ;
+/// - **effet** : `écran = (écran AND masque) OR données` pour chaque octet
+///   du bitmap, puis `octet = (octet AND et) OR ou` pour la luminance et la
+///   couleur de chaque cellule ;
+/// - **détruit** : A, X, Y, `$D0`–`$DD` (pointeurs avancés) ; aucune
+///   interruption masquée par la routine ; pile : 2 octets (`JSR`) ;
+/// - **positionnement** : à la cellule près (8 pixels ou 4 pixels doubles,
+///   8 lignes) ; aucun découpage aux bords de l'écran.
+pub const PLUS4_DRAW_MASKED: &str = r#"; ---------------------------------------------------------------------------
+; plus4_draw_masked : sprite masqué sur l'écran bitmap du TED (format plus4-bitmap).
+;   CPU 6502 (7501/8501), vasm6502_oldstyle ; Commodore Plus/4, C16, C116.
+;   Entrée (page zéro) : $D0/$D1 = données d'une frame, $D2/$D3 = adresse
+;   bitmap de la cellule en haut à gauche (base + 320 × ligne + 8 × colonne),
+;   $D4/$D5 = adresse de luminance de cette cellule (base + 40 × ligne + colonne,
+;   couleur = luminance + $400), $D6 = largeur, $D7 = hauteur (en cellules).
+;   Bitmap : écran = (écran AND masque) OR données ; puis, par cellule,
+;   luminance et couleur = (octet AND et) OR ou. Détruit A, X, Y, $D0-$DD.
+; ---------------------------------------------------------------------------
+plus4_draw_masked:
+        lda $D7
+        sta $D8                 ; lignes de cellules restantes
+p4d_row:
+        lda $D2                 ; $DA/$DB = cellule courante de l'écran
+        sta $DA
+        lda $D3
+        sta $DB
+        ldx $D6                 ; cellules de la ligne
+p4d_cell:
+        clc                     ; $DC/$DD = données de la cellule (masque + 8)
+        lda $D0
+        adc #8
+        sta $DC
+        lda $D1
+        adc #0
+        sta $DD
+        ldy #7
+p4d_byte:
+        lda ($DA),y
+        and ($D0),y             ; masque
+        ora ($DC),y             ; données
+        sta ($DA),y
+        dey
+        bpl p4d_byte
+        clc                     ; cellule suivante des données : + 16
+        lda $D0
+        adc #16
+        sta $D0
+        lda $D1
+        adc #0
+        sta $D1
+        clc                     ; cellule suivante de l'écran : + 8
+        lda $DA
+        adc #8
+        sta $DA
+        lda $DB
+        adc #0
+        sta $DB
+        dex
+        bne p4d_cell
+        clc                     ; ligne de cellules suivante : + 320
+        lda $D2
+        adc #<320
+        sta $D2
+        lda $D3
+        adc #>320
+        sta $D3
+        dec $D8
+        bne p4d_row
+        lda $D7                 ; attributs : 4 octets par cellule
+        sta $D8
+p4d_arow:
+        lda $D4                 ; $DC/$DD = matrice de couleur (luminance + $400)
+        sta $DC
+        clc
+        lda $D5
+        adc #4
+        sta $DD
+        lda #0
+        sta $D9                 ; cellule dans la ligne
+p4d_acell:
+        ldy #3
+p4d_aload:
+        lda ($D0),y
+        sta p4d_attr,y
+        dey
+        bpl p4d_aload
+        clc                     ; attributs suivants : + 4
+        lda $D0
+        adc #4
+        sta $D0
+        lda $D1
+        adc #0
+        sta $D1
+        ldy $D9
+        lda ($D4),y             ; luminance
+        and p4d_attr
+        ora p4d_attr+1
+        sta ($D4),y
+        lda ($DC),y             ; couleur
+        and p4d_attr+2
+        ora p4d_attr+3
+        sta ($DC),y
+        iny
+        sty $D9
+        cpy $D6
+        bne p4d_acell
+        clc                     ; ligne de cellules suivante : + 40
+        lda $D4
+        adc #40
+        sta $D4
+        lda $D5
+        adc #0
+        sta $D5
+        dec $D8
+        bne p4d_arow
+        rts
+p4d_attr:
+        byte 0,0,0,0
+"#;
+
+/// Taille maximale d'une frame incluse dans le programme d'exemple Plus/4 :
+/// le programme (chargé en `$1001`) et ses données doivent tenir sous le
+/// bitmap (`$2000`) pour rester chargeables sur un C16 de 16 Ko ; le code
+/// occupe moins de 700 octets.
+pub const PLUS4_PRG_FRAME_MAX: usize = 3_300;
+
+/// Paramètres du programme d'exemple Plus/4.
+pub struct Plus4Example<'a> {
+    /// Fichier de données (une frame `plus4-bitmap`).
+    pub data: &'a str,
+    /// Multicolore (`$FF07` bit 4) ; sinon haute résolution.
+    pub multicolor: bool,
+    /// Registres `$FF15`, `$FF16` et `$FF19` (bordure).
+    pub ff15: u8,
+    /// Registre `$FF16`.
+    pub ff16: u8,
+    /// Registre `$FF19`.
+    pub border: u8,
+    /// Motif du fond : octets des lignes paires et impaires du bitmap.
+    pub pattern: [u8; 2],
+    /// Octets de luminance et de couleur de toutes les cellules du fond.
+    pub lum: u8,
+    /// Octet de couleur du fond.
+    pub col: u8,
+    /// Largeur et hauteur de la frame en cellules.
+    pub cells: (u8, u8),
+    /// Positions (colonne, ligne) en cellules.
+    pub positions: &'a [(u8, u8)],
+}
+
+/// Programme d'exemple Plus/4 / C16 / C116 : fichier `.prg` produit
+/// directement par vasm (adresse de chargement `$1001`, ligne BASIC
+/// `10 SYS4109`), puis : `SEI`, registres `$FF15`, `$FF16`, `$FF19`,
+/// bitmap `$2000`–`$3FFF` rempli du motif, matrices de luminance
+/// (`$0800`) et de couleur (`$0C00`) remplies, passage en mode bitmap
+/// (`$FF12` : bitmap en `$2000` lu en RAM ; `$FF14` = `$08` ; `$FF07` bit 4
+/// = multicolore ; `$FF06` bit 5 = bitmap), affichage de la frame aux
+/// positions, boucle infinie (le programme ne rend pas la main). Tout tient
+/// sous `$4000` : chargeable sur un C16 de 16 Ko.
+pub fn plus4_example_prg(e: &Plus4Example<'_>) -> String {
+    let mut calls = String::new();
+    for &(col, row) in e.positions {
+        let bmp = 0x2000u32 + 320 * u32::from(row) + 8 * u32::from(col);
+        let lum = 0x0800u32 + 40 * u32::from(row) + u32::from(col);
+        calls.push_str(&format!(
+            "        lda #<sprite            ; cellule ({col}, {row})\n        sta $D0\n        lda #>sprite\n        sta $D1\n        lda #${:02X}\n        sta $D2\n        lda #${:02X}\n        sta $D3\n        lda #${:02X}\n        sta $D4\n        lda #${:02X}\n        sta $D5\n        lda #{}\n        sta $D6\n        lda #{}\n        sta $D7\n        jsr plus4_draw_masked\n",
+            bmp & 0xFF,
+            bmp >> 8,
+            lum & 0xFF,
+            lum >> 8,
+            e.cells.0,
+            e.cells.1
+        ));
+    }
+    let mcm = if e.multicolor {
+        "ora #$10                ; bit 4 à 1 : multicolore"
+    } else {
+        "and #$EF                ; bit 4 à 0 : haute résolution"
+    };
+    format!(
+        r#"; Programme Plus/4, C16 et C116 d'exemple généré par l'éditeur de sprites rétro.
+; Assemblage : vasm6502_oldstyle -Fbin -o exemple.prg <ce fichier>.s
+; Fichier .prg : adresse de chargement $1001, ligne BASIC 10 SYS4109 (RUN).
+; Mémoire : programme sous $2000, bitmap $2000-$3F3F, luminance $0800,
+; couleur $0C00 : tout tient dans les 16 Ko du C16.
+        org $0FFF
+        byte $01,$10            ; adresse de chargement $1001
+        byte $0B,$10,$0A,$00,$9E,"4109",0,0,0
+start:  sei                     ; interruptions masquées (pas de retour au BASIC)
+        lda #${ff15:02X}
+        sta $FF15               ; couleur 0 (paire 00 en multicolore)
+        lda #${ff16:02X}
+        sta $FF16               ; couleur 1 (paire 11 en multicolore)
+        lda #${border:02X}
+        sta $FF19               ; bordure
+        lda #$00                ; bitmap $2000-$3FFF : motif de fond
+        sta $D0
+        lda #$20
+        sta $D1
+        lda #$20
+        sta $D3                 ; 32 pages
+        ldy #0
+p4e_fill:
+        tya
+        and #1
+        tax
+        lda p4e_pat,x
+        sta ($D0),y
+        iny
+        bne p4e_fill
+        inc $D1
+        dec $D3
+        bne p4e_fill
+        ldy #0                  ; matrices de luminance et de couleur du fond
+p4e_attr:
+        lda #${lum:02X}
+        sta $0800,y
+        sta $0900,y
+        sta $0A00,y
+        sta $0B00,y
+        lda #${col:02X}
+        sta $0C00,y
+        sta $0D00,y
+        sta $0E00,y
+        sta $0F00,y
+        iny
+        bne p4e_attr
+        lda $FF12
+        and #$C3                ; bitmap en $2000 (bits 5-3 = 001), lu en RAM (bit 2 = 0)
+        ora #$08
+        sta $FF12
+        lda #$08                ; luminance en $0800, couleur en $0C00
+        sta $FF14
+        lda $FF07
+        {mcm}
+        sta $FF07
+        lda $FF06
+        and #$9F
+        ora #$20                ; bit 5 : mode bitmap (bit 6 à 0)
+        sta $FF06
+{calls}p4e_hang:
+        jmp p4e_hang
+p4e_pat:
+        byte ${p0:02X},${p1:02X}
+{routine}sprite:
+        incbin "{data}"
+fin:
+"#,
+        ff15 = e.ff15,
+        ff16 = e.ff16,
+        border = e.border,
+        lum = e.lum,
+        col = e.col,
+        p0 = e.pattern[0],
+        p1 = e.pattern[1],
+        routine = PLUS4_DRAW_MASKED,
         data = e.data,
     )
 }

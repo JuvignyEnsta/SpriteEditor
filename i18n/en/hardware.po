@@ -2314,3 +2314,405 @@ msgstr "“{}”, tile ({col}, {row}): top line {top}, the Y byte of the attribu
 
 msgid "décaler le placement d'une ligne ; un programme doit écrire 217 (sprite caché, sous les 212 lignes) pour un sprite qui tombe sur 216"
 msgstr "move the placement by one line; a program must write 217 (hidden sprite, below the 212 lines) for a sprite that falls on 216"
+
+msgid "Commodore Plus/4, C16 et C116"
+msgstr "Commodore Plus/4, C16 and C116"
+
+msgid "Commodore Plus/4 (64 Ko)"
+msgstr "Commodore Plus/4 (64 KB)"
+
+msgid "Commodore 16 et 116 (16 Ko)"
+msgstr "Commodore 16 and 116 (16 KB)"
+
+msgid "Sprites logiciels uniquement (le TED n'a pas de sprite matériel) ; 121 couleurs (16 teintes × 8 luminances, noir unique)."
+msgstr "Software sprites only (the TED has no hardware sprites); 121 colours (16 hues × 8 luminances, a single black)."
+
+msgid "blanc, luminance 0"
+msgstr "white, luminance 0"
+
+msgid "rouge, luminance 0"
+msgstr "red, luminance 0"
+
+msgid "cyan, luminance 0"
+msgstr "cyan, luminance 0"
+
+msgid "violet, luminance 0"
+msgstr "purple, luminance 0"
+
+msgid "vert, luminance 0"
+msgstr "green, luminance 0"
+
+msgid "bleu, luminance 0"
+msgstr "blue, luminance 0"
+
+msgid "jaune, luminance 0"
+msgstr "yellow, luminance 0"
+
+msgid "orange, luminance 0"
+msgstr "orange, luminance 0"
+
+msgid "marron, luminance 0"
+msgstr "brown, luminance 0"
+
+msgid "vert-jaune, luminance 0"
+msgstr "yellow-green, luminance 0"
+
+msgid "rose, luminance 0"
+msgstr "pink, luminance 0"
+
+msgid "bleu-vert, luminance 0"
+msgstr "blue-green, luminance 0"
+
+msgid "bleu clair, luminance 0"
+msgstr "light blue, luminance 0"
+
+msgid "bleu foncé, luminance 0"
+msgstr "dark blue, luminance 0"
+
+msgid "vert clair, luminance 0"
+msgstr "light green, luminance 0"
+
+msgid "blanc, luminance 1"
+msgstr "white, luminance 1"
+
+msgid "rouge, luminance 1"
+msgstr "red, luminance 1"
+
+msgid "cyan, luminance 1"
+msgstr "cyan, luminance 1"
+
+msgid "violet, luminance 1"
+msgstr "purple, luminance 1"
+
+msgid "vert, luminance 1"
+msgstr "green, luminance 1"
+
+msgid "bleu, luminance 1"
+msgstr "blue, luminance 1"
+
+msgid "jaune, luminance 1"
+msgstr "yellow, luminance 1"
+
+msgid "orange, luminance 1"
+msgstr "orange, luminance 1"
+
+msgid "marron, luminance 1"
+msgstr "brown, luminance 1"
+
+msgid "vert-jaune, luminance 1"
+msgstr "yellow-green, luminance 1"
+
+msgid "rose, luminance 1"
+msgstr "pink, luminance 1"
+
+msgid "bleu-vert, luminance 1"
+msgstr "blue-green, luminance 1"
+
+msgid "bleu clair, luminance 1"
+msgstr "light blue, luminance 1"
+
+msgid "bleu foncé, luminance 1"
+msgstr "dark blue, luminance 1"
+
+msgid "vert clair, luminance 1"
+msgstr "light green, luminance 1"
+
+msgid "blanc, luminance 2"
+msgstr "white, luminance 2"
+
+msgid "rouge, luminance 2"
+msgstr "red, luminance 2"
+
+msgid "cyan, luminance 2"
+msgstr "cyan, luminance 2"
+
+msgid "violet, luminance 2"
+msgstr "purple, luminance 2"
+
+msgid "vert, luminance 2"
+msgstr "green, luminance 2"
+
+msgid "bleu, luminance 2"
+msgstr "blue, luminance 2"
+
+msgid "jaune, luminance 2"
+msgstr "yellow, luminance 2"
+
+msgid "orange, luminance 2"
+msgstr "orange, luminance 2"
+
+msgid "marron, luminance 2"
+msgstr "brown, luminance 2"
+
+msgid "vert-jaune, luminance 2"
+msgstr "yellow-green, luminance 2"
+
+msgid "rose, luminance 2"
+msgstr "pink, luminance 2"
+
+msgid "bleu-vert, luminance 2"
+msgstr "blue-green, luminance 2"
+
+msgid "bleu clair, luminance 2"
+msgstr "light blue, luminance 2"
+
+msgid "bleu foncé, luminance 2"
+msgstr "dark blue, luminance 2"
+
+msgid "vert clair, luminance 2"
+msgstr "light green, luminance 2"
+
+msgid "blanc, luminance 3"
+msgstr "white, luminance 3"
+
+msgid "rouge, luminance 3"
+msgstr "red, luminance 3"
+
+msgid "cyan, luminance 3"
+msgstr "cyan, luminance 3"
+
+msgid "violet, luminance 3"
+msgstr "purple, luminance 3"
+
+msgid "vert, luminance 3"
+msgstr "green, luminance 3"
+
+msgid "bleu, luminance 3"
+msgstr "blue, luminance 3"
+
+msgid "jaune, luminance 3"
+msgstr "yellow, luminance 3"
+
+msgid "orange, luminance 3"
+msgstr "orange, luminance 3"
+
+msgid "marron, luminance 3"
+msgstr "brown, luminance 3"
+
+msgid "vert-jaune, luminance 3"
+msgstr "yellow-green, luminance 3"
+
+msgid "rose, luminance 3"
+msgstr "pink, luminance 3"
+
+msgid "bleu-vert, luminance 3"
+msgstr "blue-green, luminance 3"
+
+msgid "bleu clair, luminance 3"
+msgstr "light blue, luminance 3"
+
+msgid "bleu foncé, luminance 3"
+msgstr "dark blue, luminance 3"
+
+msgid "vert clair, luminance 3"
+msgstr "light green, luminance 3"
+
+msgid "blanc, luminance 4"
+msgstr "white, luminance 4"
+
+msgid "rouge, luminance 4"
+msgstr "red, luminance 4"
+
+msgid "cyan, luminance 4"
+msgstr "cyan, luminance 4"
+
+msgid "violet, luminance 4"
+msgstr "purple, luminance 4"
+
+msgid "vert, luminance 4"
+msgstr "green, luminance 4"
+
+msgid "bleu, luminance 4"
+msgstr "blue, luminance 4"
+
+msgid "jaune, luminance 4"
+msgstr "yellow, luminance 4"
+
+msgid "orange, luminance 4"
+msgstr "orange, luminance 4"
+
+msgid "marron, luminance 4"
+msgstr "brown, luminance 4"
+
+msgid "vert-jaune, luminance 4"
+msgstr "yellow-green, luminance 4"
+
+msgid "rose, luminance 4"
+msgstr "pink, luminance 4"
+
+msgid "bleu-vert, luminance 4"
+msgstr "blue-green, luminance 4"
+
+msgid "bleu clair, luminance 4"
+msgstr "light blue, luminance 4"
+
+msgid "bleu foncé, luminance 4"
+msgstr "dark blue, luminance 4"
+
+msgid "vert clair, luminance 4"
+msgstr "light green, luminance 4"
+
+msgid "blanc, luminance 5"
+msgstr "white, luminance 5"
+
+msgid "rouge, luminance 5"
+msgstr "red, luminance 5"
+
+msgid "cyan, luminance 5"
+msgstr "cyan, luminance 5"
+
+msgid "violet, luminance 5"
+msgstr "purple, luminance 5"
+
+msgid "vert, luminance 5"
+msgstr "green, luminance 5"
+
+msgid "bleu, luminance 5"
+msgstr "blue, luminance 5"
+
+msgid "jaune, luminance 5"
+msgstr "yellow, luminance 5"
+
+msgid "orange, luminance 5"
+msgstr "orange, luminance 5"
+
+msgid "marron, luminance 5"
+msgstr "brown, luminance 5"
+
+msgid "vert-jaune, luminance 5"
+msgstr "yellow-green, luminance 5"
+
+msgid "rose, luminance 5"
+msgstr "pink, luminance 5"
+
+msgid "bleu-vert, luminance 5"
+msgstr "blue-green, luminance 5"
+
+msgid "bleu clair, luminance 5"
+msgstr "light blue, luminance 5"
+
+msgid "bleu foncé, luminance 5"
+msgstr "dark blue, luminance 5"
+
+msgid "vert clair, luminance 5"
+msgstr "light green, luminance 5"
+
+msgid "blanc, luminance 6"
+msgstr "white, luminance 6"
+
+msgid "rouge, luminance 6"
+msgstr "red, luminance 6"
+
+msgid "cyan, luminance 6"
+msgstr "cyan, luminance 6"
+
+msgid "violet, luminance 6"
+msgstr "purple, luminance 6"
+
+msgid "vert, luminance 6"
+msgstr "green, luminance 6"
+
+msgid "bleu, luminance 6"
+msgstr "blue, luminance 6"
+
+msgid "jaune, luminance 6"
+msgstr "yellow, luminance 6"
+
+msgid "orange, luminance 6"
+msgstr "orange, luminance 6"
+
+msgid "marron, luminance 6"
+msgstr "brown, luminance 6"
+
+msgid "vert-jaune, luminance 6"
+msgstr "yellow-green, luminance 6"
+
+msgid "rose, luminance 6"
+msgstr "pink, luminance 6"
+
+msgid "bleu-vert, luminance 6"
+msgstr "blue-green, luminance 6"
+
+msgid "bleu clair, luminance 6"
+msgstr "light blue, luminance 6"
+
+msgid "bleu foncé, luminance 6"
+msgstr "dark blue, luminance 6"
+
+msgid "vert clair, luminance 6"
+msgstr "light green, luminance 6"
+
+msgid "blanc, luminance 7"
+msgstr "white, luminance 7"
+
+msgid "rouge, luminance 7"
+msgstr "red, luminance 7"
+
+msgid "cyan, luminance 7"
+msgstr "cyan, luminance 7"
+
+msgid "violet, luminance 7"
+msgstr "purple, luminance 7"
+
+msgid "vert, luminance 7"
+msgstr "green, luminance 7"
+
+msgid "bleu, luminance 7"
+msgstr "blue, luminance 7"
+
+msgid "jaune, luminance 7"
+msgstr "yellow, luminance 7"
+
+msgid "orange, luminance 7"
+msgstr "orange, luminance 7"
+
+msgid "marron, luminance 7"
+msgstr "brown, luminance 7"
+
+msgid "vert-jaune, luminance 7"
+msgstr "yellow-green, luminance 7"
+
+msgid "rose, luminance 7"
+msgstr "pink, luminance 7"
+
+msgid "bleu-vert, luminance 7"
+msgstr "blue-green, luminance 7"
+
+msgid "bleu clair, luminance 7"
+msgstr "light blue, luminance 7"
+
+msgid "bleu foncé, luminance 7"
+msgstr "dark blue, luminance 7"
+
+msgid "vert clair, luminance 7"
+msgstr "light green, luminance 7"
+
+msgid "Logiciel, bitmap haute résolution 320×200, 2 couleurs par cellule 8×8"
+msgstr "Software, 320×200 high-resolution bitmap, 2 colours per 8×8 cell"
+
+msgid "Sprite affiché à une position multiple de 8 pixels (cellule) dans les deux sens. Couleurs vérifiées sur les pixels opaques ; une cellule entièrement transparente ne modifie ni la matrice de luminance ni celle de couleur. Le noir est le même à toutes les luminances : 121 couleurs distinctes."
+msgstr "Sprite drawn at a position that is a multiple of 8 pixels (one cell) in both directions. Colours are checked on opaque pixels; a fully transparent cell changes neither the luminance matrix nor the colour matrix. Black is the same at every luminance: 121 distinct colours."
+
+msgid "Logiciel, bitmap multicolore 160×200, 2 couleurs communes + 2 par cellule 4×8"
+msgstr "Software, 160×200 multicolour bitmap, 2 shared colours + 2 per 4×8 cell"
+
+msgid "Entrées 0 et 1 : couleurs des registres $FF15 (paire 00) et $FF16 (paire 11), communes à tout l'écran ; entrées suivantes : les 121 couleurs. Par cellule de 4×8 pixels doubles, au plus 2 couleurs en plus de celles de $FF15 et $FF16. Sprite affiché à une position multiple de 4 pixels doubles et de 8 lignes."
+msgstr "Entries 0 and 1: colours of registers $FF15 (pair 00) and $FF16 (pair 11), shared by the whole screen; following entries: the 121 colours. Per cell of 4×8 double pixels, at most 2 colours besides those of $FF15 and $FF16. Sprite drawn at a position that is a multiple of 4 double pixels and 8 lines."
+
+msgid "les palettes des sprites n'ont pas les mêmes couleurs communes (entrées 0 à {}) alors que l'écran n'a qu'un jeu de ces registres"
+msgstr "the sprites' palettes do not have the same shared colours (entries 0 to {}) although the screen has only one set of these registers"
+
+msgid "{} entrées : ce mode attend {shared} entrées libres (registres communs à l'écran) puis les {} couleurs imposées du matériel, dans l'ordre"
+msgstr "{} entries: this mode expects {shared} free entries (screen-wide registers) followed by the {} fixed hardware colours, in order"
+
+msgid "{} couleurs propres dans une cellule de {}×{} (maximum {max} en plus des couleurs communes à l'écran : {}) : {}"
+msgstr "{} own colours in a {}×{} cell (at most {max} besides the screen-wide colours: {}): {}"
+
+msgid "employer une seule palette, ou les mêmes couleurs dans ces entrées ; les exports écrivent les registres de la palette de chaque sprite, le programme d'exemple ceux du premier"
+msgstr "use a single palette, or the same colours in these entries; exports write the registers of each sprite's palette, the example program those of the first one"
+
+msgid "ne modifier que les entrées des registres communs, ou rétablir la palette par défaut"
+msgstr "only change the entries of the screen-wide registers, or restore the default palette"
+
+msgid "garder les deux couleurs propres majoritaires de la cellule, ou employer les couleurs communes (réparation assistée)"
+msgstr "keep the two most frequent own colours of the cell, or use the shared colours (assisted repair)"

@@ -28,6 +28,12 @@ fn colors(m: &ModeProfile) -> String {
                 PaletteRule::BackgroundAndSet(sets) => {
                     tr!("(fond libre + 1 des {} jeux fixes)", sets.len())
                 }
+                PaletteRule::SharedThenFixed { shared, fixed } => {
+                    tr!(
+                        "({shared} registres communs libres + {} fixes)",
+                        fixed.len()
+                    )
+                }
             };
             tr!("{max_entries} {kind} parmi {}", physical.len())
         }
@@ -81,6 +87,11 @@ fn constraints(m: &ModeProfile) -> String {
                 )
             }
             Constraint::ColorsPerSpriteLine { max } => tr!("{max} coul./ligne de sprite"),
+            Constraint::SharedColorsPerBlock { block, shared, max } => tr!(
+                "{max} coul./bloc {}×{} + {shared} communes",
+                block.width,
+                block.height
+            ),
             Constraint::AppleHgrGroups => {
                 tr!("un groupe de couleurs (violet/vert ou bleu/orange) par octet")
             }

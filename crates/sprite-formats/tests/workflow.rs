@@ -1,7 +1,7 @@
 //! Test d'intégration : créer → dessiner → animer → sauvegarder → recharger
 //! → exporter → vérifier les métadonnées, pour un profil PC moderne et un
-//! profil rétro contraint (ZX Spectrum), plus la non-régression d'une
-//! conversion de machine.
+//! profil rétro contraint (ZX Spectrum, Commodore Plus/4 multicolore), plus
+//! la non-régression d'une conversion de machine.
 
 // Fichier de test : les fonctions utilitaires (non marquées #[test]) peuvent
 // aussi utiliser unwrap (CLAUDE.md §4 autorise unwrap dans les tests).
@@ -128,6 +128,97 @@ fn spectrum_full_workflow() {
     )
     .unwrap();
     assert!(json.contains("\"fps\": 12.0"));
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+/// Commodore Plus/4 multicolore : registres communs choisis, dessin,
+/// deuxième frame, sauvegarde et rechargement sans perte, export natif
+/// relu par le modèle d'écran du TED, atlas PNG.
+#[test]
+fn plus4_multicolor_full_workflow() {
+    use sprite_formats::native::plus4::{Plus4Mode, Screen, cells, encoded_len};
+    let (_, mode) = find_mode("plus4", "sw-multicolor").unwrap();
+    let size = Size::new(8, 16);
+    let mut p = new_project("plus4", "sw-multicolor", size);
+    // $FF15 = rouge luminance 3, $FF16 = jaune luminance 6.
+    p.palettes[0].entries[0] = sprite_core::HwColor(0x32);
+    p.palettes[0].entries[1] = sprite_core::HwColor(0x67);
+    let idx = |p: &Project, code: u32| {
+        (p.palettes[0].entries[2..]
+            .iter()
+            .position(|c| c.0 == code)
+            .unwrap()
+            + 2) as u32
+    };
+    let (green, blue) = (idx(&p, 0x45), idx(&p, 0x56));
+    let fr0 = SpriteRef::new(0, 0).anim(0).frame(0);
+    {
+        let f = p.frame_mut(fr0).unwrap();
+        for pt in size.rect().points() {
+            let ink = match (pt.x + pt.y) % 5 {
+                0 => Ink::Erase,
+                1 => Ink::Color(0),
+                2 => Ink::Color(1),
+                3 => Ink::Color(green),
+                _ => Ink::Color(blue),
+            };
+            f.paint(pt, ink, mode.transparency);
+        }
+    }
+    let copy =
+        sprite_core::tools::transform::shift(p.frame(fr0).unwrap(), 4, 0, true, mode.transparency)
+            .unwrap();
+    let mut h = History::default();
+    h.execute(
+        &mut p,
+        Edit::InsertFrame {
+            anim: fr0.anim,
+            index: 1,
+            frame: Box::new(copy),
+        },
+    )
+    .unwrap();
+    let report = validate_project(&p);
+    assert!(!report.has_errors(), "{:?}", report.diagnostics);
+
+    let dir = temp_dir("plus4");
+    let path = dir.join("ted.rsprite");
+    save_project(&path, &p).unwrap();
+    let back = load_project(&path).unwrap();
+    assert_eq!(back, p);
+
+    let files = run_export(&back, "plus4-bitmap", &ExportScope::Project).unwrap();
+    let p4s = files.iter().find(|f| f.name.ends_with(".p4s")).unwrap();
+    let per_frame = encoded_len(Plus4Mode::Multicolor, size);
+    assert_eq!(p4s.bytes.len(), 2 * per_frame);
+    let manifest = files
+        .iter()
+        .find(|f| f.name.ends_with(".manifest.txt"))
+        .unwrap();
+    let text = String::from_utf8_lossy(&manifest.bytes);
+    assert!(
+        text.contains("$FF15 = $32 (paire 00), $FF16 = $67 (paire 11)"),
+        "{text}"
+    );
+    // Chaque frame, appliquée à un écran modèle, montre ses pixels opaques.
+    let ctx = ColorContext::for_sprite(mode, &back, &back.sheets[0].sprites[0]);
+    let (cw, ch) = cells(Plus4Mode::Multicolor, size);
+    for k in 0..2 {
+        let mut screen = Screen::filled([0; 8], 0x11, 0x11, 0x32, 0x67);
+        screen
+            .draw(&p4s.bytes[k * per_frame..], cw, ch, 0, 0)
+            .unwrap();
+        let f = back.frame(SpriteRef::new(0, 0).anim(0).frame(k)).unwrap();
+        for pt in size.rect().points() {
+            if f.is_opaque(pt, mode.transparency) {
+                let want = ctx.codes[f.pixels.get(pt).unwrap() as usize].0;
+                let got = screen.pixel(Plus4Mode::Multicolor, pt.x as u32, pt.y as u32);
+                assert_eq!(got, want, "frame {k} {pt:?}");
+            }
+        }
+    }
+    let files = run_export(&back, "png-atlas", &ExportScope::Project).unwrap();
+    assert!(files.iter().any(|f| f.name.ends_with(".png")));
     std::fs::remove_dir_all(dir).unwrap();
 }
 

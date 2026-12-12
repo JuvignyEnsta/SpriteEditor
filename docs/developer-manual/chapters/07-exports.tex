@@ -1992,6 +1992,80 @@ d'index~0), \fichier{demo.pal} (16~octets ci-dessus) et le manifeste
 (1\,497~octets). Routine et programme \code{.COM} :
 section~\ref{sec:asm-tandy}.
 
+\subsection{Commodore Plus/4, C16 et C116 : \code{.p4s} (ajout de l'utilisateur, 2026-12-12)}
+\label{sec:exp-plus4}
+
+Référence \code{[ted]} \cite{vice-ted,fpgated}. Module
+\fichier{native/plus4.rs}, exporteurs \code{plus4-bitmap} et
+\code{plus4-asm} (machine \code{plus4}, modes \code{sw-hires} et
+\code{sw-multicolor}, section~\ref{sec:mat-plus4}), statut
+\code{EmulatorVerified} ; \code{plus4-bitmap} est aussi la source de
+\code{code-c}, \code{code-rust} et \code{code-python}
+(\code{codegen::base\_exporter}).
+
+\begin{itemize}
+  \item \textbf{cellules} : \code{Plus4Mode::\{Hires, Multicolor\}}
+    (\code{from\_mode\_id}, \code{cell\_width} = 8 ou~4, \code{bits} = 1
+    ou~2) ; \code{cells(mode, size)} = $(\lceil w / c \rceil,
+    \lceil h / 8 \rceil)$, la dernière rangée complétée de lignes
+    transparentes ;
+  \item \textbf{frame} (\code{encode\_frame(mode, ctx, frame)}, fichier
+    \code{base\_<sprite>.p4s}, toutes les frames à la suite) : d'abord
+    le bitmap, cellule par cellule (rangées de haut en bas, cellules de
+    gauche à droite) : 8~octets de masque (lignes 0 à~7 ; bit ou paire
+    à~1 = transparent) puis 8~octets de données (bit~7 = pixel de gauche,
+    0 sous le masque) ; ensuite 4~octets par cellule, dans le même ordre :
+    \code{CellAttr \{lum\_and, lum\_or, col\_and, col\_or\}}. Longueur :
+    \code{encoded\_len} $= 20 \times C \times R$ (\code{CELL\_BYTES}) ;
+  \item \textbf{choix des quartets} (déterministe) : \code{ranked} trie
+    les couleurs d'une cellule par fréquence décroissante puis par code
+    croissant ; haute résolution, deux couleurs : la première sur les bits
+    à~0 (quartet bas, luminance bits 6--4), l'autre sur les bits à~1 ; une
+    couleur : bits à~1 seulement (\code{CellAttr::set(true, …)}, masques
+    \hex{F8} et \hex{0F}) ; multicolore : un pixel de la couleur de
+    l'entrée~0 donne \code{00}, de l'entrée~1 \code{11}, les couleurs
+    propres \code{01} puis \code{10} ; cellule vide : \code{CellAttr::KEEP}
+    = \hex{FF 00 FF 00}. Les codes sont normalisés (\code{normalize} : la
+    teinte~0 donne \hex{00}) ;
+  \item \textbf{refus} : plus de 2 couleurs (propres) dans une cellule,
+    index hors palette (\code{Unsupported}) ; \code{run\_export} refuse
+    d'abord tout projet non conforme (\code{NotCompliant}) ;
+  \item \textbf{modèle} : \code{Screen} (bitmap de 8000~octets, matrices
+    de 1000~octets, \hex{\$FF15}, \hex{\$FF16}) ; \code{Screen::draw}
+    applique une frame comme la routine, \code{Screen::pixel(mode, x, y)}
+    décode un pixel comme le TED (VICE \code{ted-draw.c}) ; employé par le
+    test \code{decoding\_through\_the\_screen\_model\_gives\_the\_sprite\_back}
+    et par \crate{sprite-verify plus4} ;
+  \item \textbf{manifeste} : cellules, longueur des parties, registres
+    communs en multicolore (\code{shared\_registers}), index des frames.
+\end{itemize}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Vecteurs Plus/4 (tests de \fichier{native/plus4.rs} et
+    \code{plus4\_bitmap\_reference\_vectors}).}
+  \label{tab:vec-plus4}
+  \small
+  \begin{tabularx}{\linewidth}{@{}Xl@{}}
+    \toprule
+    Entrée & Octets attendus (masque ; données ; attributs) \\
+    \midrule
+    haute résolution 8×8 : ligne~0 = 4 × \hex{32} puis 4 × \hex{56}, autres lignes \hex{56}, pixel (7,~7) transparent & \hex{00}×7 \hex{01} ; \hex{F0} \hex{00}×7 ; \hex{88 53 00 26} \\
+    multicolore 4×8 (\hex{\$FF15} = \hex{00}, \hex{\$FF16} = \hex{71}) : ligne~0 = entrée~0, entrée~1, \hex{67}, \hex{23} ; autres lignes \hex{67} ; pixel (0,~7) transparent & \hex{00}×7 \hex{C0} ; \hex{36} \hex{55}×6 \hex{15} ; \hex{88 26 00 73} \\
+    sprite 16×16 neuf (sortie réelle de \code{sprite-cli}) & par cellule \hex{00}×8, \hex{FF}×8 ; attributs \hex{F8 00 0F 00} \\
+    trois couleurs dans une cellule & refus \\
+    plein écran 320×200 & \code{exemple.s} omis (20\,000~octets) \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+Lecture du premier vecteur : \hex{56} (bleu, luminance~5) est majoritaire,
+donc sur les bits à~0 : luminance bits 6--4 = 5 et quartet bas = 6 ;
+\hex{32} (rouge, luminance~3) sur les bits à~1 : luminance bits 2--0 = 3 et
+quartet haut = 2, d'où \hex{53} et \hex{26} ; les deux couleurs étant
+présentes, les masques d'attributs valent \hex{88} et \hex{00} (bit~7 et
+bit~3 de luminance conservés).
+
 \subsection{Thomson TO9 : mode attributs (jalon~5)}
 \label{sec:exp-to9}
 
@@ -5836,6 +5910,55 @@ sortie réelle du 8~décembre 2026), \code{vasmx86\_std -Fbin} produit un
 \fichier{exemple.com} de 608~octets. La séquence vient de
 \fichier{TNDYV2.DRV} essayé dans 86Box \cite{oemdisplay-tandy} ; seule
 l'écriture du registre~3 est propre à l'éditeur (ADR-071).
+
+\subsection{Commodore Plus/4 : \code{plus4\_draw\_masked} et programme \code{.prg} (2026-12-12)}
+\label{sec:asm-plus4}
+
+Exporteur \code{plus4-asm} : \fichier{plus4\_draw.s}
+(\code{asm::PLUS4\_DRAW\_MASKED}), \code{base\_exemple.p4s} (première frame
+du premier sprite) et \fichier{exemple.s} (\code{asm::plus4\_example\_prg},
+paramètres \code{Plus4Example}). Assembleur : vasm \code{vasm6502\_oldstyle}
+\cite{vasm}, comme pour l'Oric ; commentaires traduits avec le
+délimiteur~\code{;}.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Contrat de \code{plus4\_draw\_masked} (commentaires d'en-tête de
+    \code{PLUS4\_DRAW\_MASKED}).}
+  \label{tab:asm-plus4}
+  \small
+  \begin{tabularx}{\linewidth}{@{}lX@{}}
+    \toprule
+    Élément & Valeur \\
+    \midrule
+    CPU, assembleur & 6502 (7501/8501) ; vasm \code{vasm6502\_oldstyle} \\
+    Entrée (page zéro) & \hex{\$D0/\$D1} = frame \code{.p4s} ; \hex{\$D2/\$D3} = bitmap de la cellule en haut à gauche (base + $320 \times$ rangée + $8 \times$ colonne) ; \hex{\$D4/\$D5} = luminance de cette cellule (base + $40 \times$ rangée + colonne ; couleur à \hex{+\$400}) ; \hex{\$D6}, \hex{\$D7} = largeur et hauteur en cellules \\
+    Effet & bitmap : \code{(écran AND masque) OR données}, 8~octets par cellule (\code{LDA (\$DA),Y / AND (\$D0),Y / ORA (\$DC),Y / STA (\$DA),Y}) ; puis, par cellule, \code{(octet AND et) OR ou} sur la luminance et la couleur (4~octets copiés dans \code{p4d\_attr}) \\
+    Détruit & A, X, Y, \hex{\$D0}--\hex{\$DD} ; interruptions non touchées \\
+    Granularité & une cellule (8~pixels ou 4~pixels doubles, 8~lignes) ; aucun découpage \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\fichier{exemple.s} : \code{org \$0FFF}, adresse de chargement
+\hex{01 10}, ligne BASIC \code{10 SYS4109} (\hex{0B 10 0A 00 9E}
+\code{"4109"} \hex{00 00 00}), puis \code{SEI} en \hex{\$100D} ;
+\hex{\$FF15}, \hex{\$FF16} (registres de l'entrée~0 et~1 du premier sprite
+en multicolore, 0 sinon), bordure \hex{\$FF19} = 0 ; bitmap
+\hex{\$2000}--\hex{\$3FFF} rempli de \code{PLUS4\_PATTERN} (octets pairs et
+impairs : \hex{AA 55} en haute résolution, \hex{1B E4} en multicolore) ;
+matrices \hex{\$0800} et \hex{\$0C00} remplies de \code{PLUS4\_BACKGROUND}
+(\hex{25} et \hex{16} : blanc luminance~5 sur les bits à~1, bleu
+luminance~2 sur les bits à~0) ; \hex{\$FF12} = (\hex{\$FF12} AND
+\hex{C3}) OR \hex{08} (bitmap en \hex{\$2000}, lu en RAM), \hex{\$FF14} =
+\hex{08}, \hex{\$FF07} bit~4 (multicolore) et \hex{\$FF06} bit~5 (bitmap),
+puis la frame en cellule (2,~2) et, si elle tient, une seconde fois
+(\code{plus4\_example\_positions}) ; boucle infinie. Tout reste sous
+\hex{\$4000} (programme et données sous \hex{\$2000}) : chargeable sur un
+C16 de 16~Ko ; au-delà de \code{PLUS4\_PRG\_FRAME\_MAX} = 3\,300~octets
+de frame, l'exemple est omis avec une ligne au manifeste. Test :
+\code{plus4\_example\_assembles\_into\_a\_c16\_prg} (en-tête exact, taille
+sous \hex{\$2000}, données en fin de programme).
 
 \subsection{Atari Falcon : \code{falcon\_draw\_masked} et \code{falcon\_tc\_draw} (jalon~5)}
 \label{sec:asm-falcon}

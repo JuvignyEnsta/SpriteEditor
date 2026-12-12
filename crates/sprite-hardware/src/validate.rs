@@ -312,6 +312,36 @@ pub fn validate_project(project: &Project) -> Report {
             ));
         }
     }
+    // Registres communs à l'écran (multicolore du TED : $FF15, $FF16) :
+    // un seul jeu pour tous les sprites affichés.
+    if let ColorModel::Indexed {
+        rule: PaletteRule::SharedThenFixed { shared, .. },
+        ..
+    } = mode.color
+    {
+        let mut used: Vec<usize> = project.sprites().map(|(_, s)| s.palette).collect();
+        used.sort_unstable();
+        used.dedup();
+        let heads: Vec<&[HwColor]> = used
+            .iter()
+            .filter_map(|&i| project.palettes.get(i))
+            .map(|p| &p.entries[..p.entries.len().min(usize::from(shared))])
+            .collect();
+        if heads.windows(2).any(|w| w[0] != w[1]) {
+            out.push(diag(
+                Severity::Warning,
+                "palette.shared-mismatch",
+                tr!(
+                    "les palettes des sprites n'ont pas les mêmes couleurs communes (entrées 0 à {}) alors que l'écran n'a qu'un jeu de ces registres",
+                    shared.saturating_sub(1)
+                ),
+                Some(t(
+                    "employer une seule palette, ou les mêmes couleurs dans ces entrées ; les exports écrivent les registres de la palette de chaque sprite, le programme d'exemple ceux du premier",
+                )),
+                Location::default(),
+            ));
+        }
+    }
     for i in 0..project.scenes.len() {
         out.extend(crate::scene::validate_scene(project, i));
     }
@@ -560,6 +590,28 @@ pub fn validate_palette(mode: &ModeProfile, palette: &Palette, index: usize) -> 
                     Some(t("choisir un jeu dans la liste « Palette du mode » du panneau des couleurs (le fond reste libre), ou rétablir la palette par défaut")),
                     Location {
                         palette_entry: Some(1),
+                        ..loc
+                    },
+                ));
+            }
+        }
+        PaletteRule::SharedThenFixed { shared, fixed } => {
+            let shared = usize::from(shared);
+            let codes: Vec<u32> = palette.entries.iter().map(|c| c.0).collect();
+            if codes.len() != shared + fixed.len() || codes[shared..] != *fixed {
+                out.push(diag(
+                    Severity::Error,
+                    "palette.shared-fixed",
+                    tr!(
+                        "{} entrées : ce mode attend {shared} entrées libres (registres communs à l'écran) puis les {} couleurs imposées du matériel, dans l'ordre",
+                        codes.len(),
+                        fixed.len()
+                    ),
+                    Some(t(
+                        "ne modifier que les entrées des registres communs, ou rétablir la palette par défaut",
+                    )),
+                    Location {
+                        palette_entry: Some(shared),
                         ..loc
                     },
                 ));
@@ -940,6 +992,38 @@ impl BlockIssue {
                 ),
                 t("garder deux index de la moitié la plus utilisée (réparation assistée)"),
             ),
+            BlockProblem::TooManyColors { max } if self.code == "ted.cell.colors" => {
+                let shared = ctx
+                    .mode
+                    .constraints
+                    .iter()
+                    .find_map(|c| match c {
+                        Constraint::SharedColorsPerBlock { shared, .. } => Some(*shared),
+                        _ => None,
+                    })
+                    .unwrap_or(0);
+                let local: Vec<String> = local_codes(ctx, &self.usage, shared)
+                    .into_iter()
+                    .map(|c| phys.describe(c))
+                    .collect();
+                let common: Vec<String> = shared_codes(ctx, shared)
+                    .into_iter()
+                    .map(|c| phys.describe(c))
+                    .collect();
+                (
+                    tr!(
+                        "{} couleurs propres dans une cellule de {}×{} (maximum {max} en plus des couleurs communes à l'écran : {}) : {}",
+                        local.len(),
+                        self.rect.width,
+                        self.rect.height,
+                        common.join(", "),
+                        local.join(", ")
+                    ),
+                    t(
+                        "garder les deux couleurs propres majoritaires de la cellule, ou employer les couleurs communes (réparation assistée)",
+                    ),
+                )
+            }
             BlockProblem::TooManyColors { max } => (
                 tr!(
                     "{} couleurs dans un bloc de {}×{} (maximum {max}) : {}",
@@ -1108,6 +1192,27 @@ fn distinct_codes(ctx: &ColorContext, usage: &[(Px, usize)]) -> Vec<HwColor> {
     codes
 }
 
+/// Codes des `shared` premières entrées de la palette (registres communs à
+/// l'écran, contrainte [`Constraint::SharedColorsPerBlock`]).
+pub fn shared_codes(ctx: &ColorContext, shared: u8) -> Vec<HwColor> {
+    ctx.codes
+        .iter()
+        .take(usize::from(shared))
+        .copied()
+        .collect()
+}
+
+/// Codes distincts de `usage` qui ne sont pas ceux d'un registre commun
+/// (couleurs **propres** au bloc, contrainte
+/// [`Constraint::SharedColorsPerBlock`]).
+pub fn local_codes(ctx: &ColorContext, usage: &[(Px, usize)], shared: u8) -> Vec<HwColor> {
+    let common = shared_codes(ctx, shared);
+    distinct_codes(ctx, usage)
+        .into_iter()
+        .filter(|c| !common.contains(c))
+        .collect()
+}
+
 /// Le noir brillant (code 8) est le même noir que le code 0 : on les fusionne
 /// pour le décompte des couleurs Spectrum.
 fn spectrum_normalize(ctx: &ColorContext, c: HwColor) -> HwColor {
@@ -1150,7 +1255,9 @@ pub fn block_issues(
     transparency: Transparency,
 ) -> Vec<BlockIssue> {
     let block = match constraint {
-        Constraint::ColorsPerBlock { block, .. } | Constraint::BrightHalves { block } => block,
+        Constraint::ColorsPerBlock { block, .. }
+        | Constraint::BrightHalves { block }
+        | Constraint::SharedColorsPerBlock { block, .. } => block,
         Constraint::YjkGroups | Constraint::YjkPalette => Size::new(4, 1),
         Constraint::UniformBlockMask { block } => block,
         Constraint::SpectrumAttributes => Size::new(8, 8),
@@ -1254,6 +1361,16 @@ pub fn block_issues(
                     if codes.len() > max as usize {
                         out.push(BlockIssue {
                             code: "block.colors",
+                            rect,
+                            problem: BlockProblem::TooManyColors { max },
+                            usage,
+                        });
+                    }
+                }
+                Constraint::SharedColorsPerBlock { shared, max, .. } => {
+                    if local_codes(ctx, &usage, shared).len() > usize::from(max) {
+                        out.push(BlockIssue {
+                            code: "ted.cell.colors",
                             rect,
                             problem: BlockProblem::TooManyColors { max },
                             usage,
@@ -1945,6 +2062,100 @@ mod tests {
         // Entrée 9 hors du bloc : refusée.
         p.palettes[0].entries[9] = HwColor(0xFF);
         assert!(has(&p));
+    }
+
+    fn plus4_project(mode_id: &str, size: Size) -> Project {
+        let (_, mode) = find_mode("plus4", mode_id).unwrap();
+        Project::new("t", "plus4", mode_id, default_palette(mode), size, 0).unwrap()
+    }
+
+    fn plus4_cells(p: &Project) -> Vec<Option<Rect>> {
+        validate_project(p)
+            .diagnostics
+            .into_iter()
+            .filter(|d| d.code == "block.colors" || d.code == "ted.cell.colors")
+            .map(|d| d.location.region)
+            .collect()
+    }
+
+    #[test]
+    fn plus4_hires_two_colours_per_8x8_cell() {
+        let mut p = plus4_project("sw-hires", Size::new(16, 8));
+        // Frame neuve : opaque, index 0 (noir). Cellule 0 : noir et index 7 ;
+        // cellule 1 : noir, 7, puis une troisième couleur.
+        for x in 0..8 {
+            paint(&mut p, x, 0, if x < 4 { 0 } else { 7 });
+        }
+        assert!(plus4_cells(&p).is_empty(), "{:?}", plus4_cells(&p));
+        assert!(!validate_project(&p).has_errors());
+        paint(&mut p, 9, 0, 7);
+        assert!(plus4_cells(&p).is_empty());
+        paint(&mut p, 10, 7, 20);
+        assert_eq!(plus4_cells(&p), vec![Some(Rect::new(8, 0, 8, 8))]);
+        assert!(validate_project(&p).has_errors());
+        // Réparation : 2 couleurs gardées, plus d'erreur.
+        let (_, mode) = find_mode("plus4", "sw-hires").unwrap();
+        let ctx = ColorContext::for_sprite(mode, &p, &p.sheets[0].sprites[0]);
+        let out = crate::repair::repair_frame(mode, &ctx, p.frame(fr()).unwrap()).unwrap();
+        *p.frame_mut(fr()).unwrap() = out.frame;
+        assert!(plus4_cells(&p).is_empty());
+    }
+
+    #[test]
+    fn plus4_multicolor_shared_registers_do_not_count_in_the_cell() {
+        let mut p = plus4_project("sw-multicolor", Size::new(8, 8));
+        // Cellule 0 (4×8) : $FF15 (0), $FF16 (1) et deux couleurs propres :
+        // conforme.
+        for (x, v) in [(0, 0), (1, 1), (2, 10), (3, 11)] {
+            paint(&mut p, x, 0, v);
+        }
+        assert!(plus4_cells(&p).is_empty(), "{:?}", plus4_cells(&p));
+        // Troisième couleur propre : refus de la seule cellule 0.
+        paint(&mut p, 0, 5, 12);
+        assert_eq!(plus4_cells(&p), vec![Some(Rect::new(0, 0, 4, 8))]);
+        let d = validate_project(&p)
+            .diagnostics
+            .into_iter()
+            .find(|d| d.code == "ted.cell.colors")
+            .unwrap();
+        assert_eq!(d.severity, Severity::Error);
+        // Réparation : les registres communs sont toujours gardés.
+        let (_, mode) = find_mode("plus4", "sw-multicolor").unwrap();
+        let ctx = ColorContext::for_sprite(mode, &p, &p.sheets[0].sprites[0]);
+        let out = crate::repair::repair_frame(mode, &ctx, p.frame(fr()).unwrap()).unwrap();
+        let f = &out.frame;
+        assert_eq!(f.pixels.get(Point::new(0, 0)), Some(0));
+        assert_eq!(f.pixels.get(Point::new(1, 0)), Some(1));
+        *p.frame_mut(fr()).unwrap() = out.frame;
+        assert!(plus4_cells(&p).is_empty());
+    }
+
+    #[test]
+    fn plus4_palette_rules() {
+        // Haute résolution : les 121 couleurs, figées.
+        let mut p = plus4_project("sw-hires", Size::new(8, 8));
+        assert_eq!(p.palettes[0].entries.len(), 121);
+        assert!(!validate_project(&p).has_errors());
+        p.palettes[0].entries[5] = sprite_core::HwColor(0x10);
+        assert!(
+            validate_project(&p).has_errors(),
+            "$10 = noir bis, hors palette"
+        );
+        // Multicolore : 2 registres libres puis les 121 couleurs.
+        let mut p = plus4_project("sw-multicolor", Size::new(8, 8));
+        assert_eq!(p.palettes[0].entries.len(), 123);
+        p.palettes[0].entries[0] = sprite_core::HwColor(0x32);
+        p.palettes[0].entries[1] = sprite_core::HwColor(0x32);
+        assert!(!validate_project(&p).has_errors());
+        p.palettes[0].entries[10] = sprite_core::HwColor(0x32);
+        assert!(
+            validate_project(&p)
+                .diagnostics
+                .iter()
+                .any(|d| d.code == "palette.shared-fixed")
+        );
+        p.palettes[0].entries.pop();
+        assert!(validate_project(&p).has_errors());
     }
 
     #[test]

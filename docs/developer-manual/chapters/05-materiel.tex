@@ -1313,6 +1313,86 @@ distingue pas un SL/TL/RL d'un EX/HX ; sur un EX/HX, le \code{.COM} du
 inchangés). Exports : section~\ref{sec:exp-tandy} ; vérification :
 section~\ref{sec:verif-tandy}.
 
+\subsection{Commodore Plus/4, C16 et C116 : TED (ajout de l'utilisateur, 2026-12-12)}
+\label{sec:mat-plus4}
+
+\fichier{profiles/plus4.rs} (référence \code{[ted]}
+\cite{vice-ted,fpgated,chacking12-ted,ted-datasheet}, ADR-076) décrit la
+machine \code{plus4}, placée juste après le Commodore~64 dans
+\code{IMPLEMENTED} : 34~machines et 140~modes au décompte de
+\code{sprite-cli profiles} du 12~décembre 2026. Le TED n'a aucun sprite
+matériel : les deux modes sont \code{SpriteKind::Software},
+\code{Transparency::Mask}, \code{SizeRule::Aligned} (8 en haute résolution,
+4 en multicolore, à la taille de l'écran), \code{limits: None}.
+
+\paragraph{Palette physique.} Code \code{luminance × 16 + teinte} sur
+7~bits ; la teinte~0 est noire à toutes les luminances, d'où
+\code{COLOR\_COUNT} = 121 entrées dans \code{PALETTE} (le noir en
+\hex{\$00}, puis les teintes 1 à~15 de chaque luminance) et \code{CODES},
+la liste des codes dans le même ordre. Les couleurs d'affichage sont
+calculées par \code{model\_rgb(hue, lum)} à partir des constantes
+\code{LUMINANCES}, \code{HUES}, \code{SATURATION} et \code{PHASE} du modèle
+de VICE (conversion YUV → RGB BT.601, arrondi, sans gamma) ; le test
+\code{palette\_follows\_the\_documented\_model} vérifie que la table est
+bien le résultat de la formule (choix motivé par la licence des fichiers
+\fichier{.vpl} de VICE, ADR-076). \code{split\_code} rend
+\code{(teinte, luminance)} et \code{register\_byte} l'octet à écrire dans
+\hex{\$FF15}--\hex{\$FF19}.
+
+\paragraph{\code{sw-hires}.} \code{PaletteRule::Fixed(\&CODES)} et
+\code{Constraint::ColorsPerBlock \{ block: 8×8, max: 2 \}} : la contrainte
+générique suffit, le choix des quartets étant fait par l'encodeur.
+
+\paragraph{\code{sw-multicolor} : \code{SharedThenFixed} et
+\code{SharedColorsPerBlock}.} Deux variantes nouvelles de
+\fichier{model.rs}, écrites pour toute machine dont l'écran a quelques
+couleurs communes en plus de couleurs locales imposées :
+\begin{itemize}
+  \item \code{PaletteRule::SharedThenFixed \{ shared, fixed \}} : les
+    \code{shared} premières entrées sont libres (registres communs, ici
+    \hex{\$FF15} et \hex{\$FF16}), les suivantes égales, dans l'ordre, à
+    \code{fixed} (les 121 couleurs) ; \fichier{validate.rs} émet
+    \code{palette.shared-fixed} sinon ; \fichier{palette\_tools.rs} rend
+    \code{EntryAccess::Fixed} au-delà de \code{shared} ;
+    \code{quantize::shared\_then\_fixed\_palette} choisit les registres
+    parmi les couleurs les plus fréquentes (conversion et import PNG) ;
+  \item \code{Constraint::SharedColorsPerBlock \{ block, shared, max \}} :
+    au plus \code{max} couleurs \emph{propres} par bloc, les couleurs des
+    entrées communes ne comptant pas (\code{validate::shared\_codes},
+    \code{local\_codes}, diagnostic \code{ted.cell.colors}) ;
+    \code{repair} garde toujours les entrées communes ;
+    \code{scene::composite\_clash} part des couleurs communes du premier
+    sprite placé ; un avertissement \code{palette.shared-mismatch} signale
+    des palettes de sprites aux entrées communes différentes.
+\end{itemize}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Modes du Commodore Plus/4 (\fichier{profiles/plus4.rs}).}
+  \label{tab:modes-plus4}
+  \begin{tabularx}{\linewidth}{@{}llllX@{}}
+    \toprule
+    Mode & Couleur & Transp. & Taille & Remarques \\
+    \midrule
+    \code{sw-hires} & 121 \code{Fixed} / 121 & \code{Mask} & \code{Aligned} 8, 320×200 & \code{ColorsPerBlock} 8×8, 2 ; grille 8×8 \\
+    \code{sw-multicolor} & 123 \code{SharedThenFixed} / 121 & \code{Mask} & \code{Aligned} 4, 160×200 & \code{SharedColorsPerBlock} 4×8, 2 + 2 communes ; pixel 2:1 ; grille 4×8 \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\paragraph{Mémoire et décodage.} Bitmap en \code{(\$FF12 \& \$38) << 10},
+8~octets consécutifs par cellule ; matrices de luminance en
+\code{(\$FF14 \& \$F8) << 8} et de couleur à \code{+\$400}. Haute
+résolution : bit~1 = quartet haut de la couleur + luminance bits 2--0,
+bit~0 = quartet bas + bits 6--4 ; multicolore : \code{00} = \hex{\$FF15},
+\code{01} = \enquote{bit~1}, \code{10} = \enquote{bit~0}, \code{11} =
+\hex{\$FF16} (VICE et FPGATED ; \emph{C= Hacking} n°~12 inverse \code{01}
+et \code{10}, désaccord tranché par l'émulateur et consigné dans
+\fichier{verification.md}). Le modèle de l'écran est
+\code{sprite\_formats::native::plus4::Screen}, partagé par les tests et
+par \code{sprite-verify}. Exports : section~\ref{sec:exp-plus4} ;
+vérification : section~\ref{sec:verif-plus4}.
+
 \subsection{Thomson TO9 : mode attributs (jalon~5)}
 \label{sec:mat-to9}
 

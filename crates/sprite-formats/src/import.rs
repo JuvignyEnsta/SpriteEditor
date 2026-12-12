@@ -324,6 +324,33 @@ pub fn import_image(
                 Palette::new(current.name.clone(), codes)
             }
         }
+        (
+            ColorModel::Indexed {
+                physical,
+                rule: PaletteRule::SharedThenFixed { shared, fixed },
+                ..
+            },
+            PaletteStrategy::Rebuild,
+        ) => {
+            // TED multicolore : registres communs = couleurs les plus
+            // fréquentes de l'image ; les 121 couleurs imposées suivent.
+            let uniq = unique_colors(
+                img.pixels
+                    .iter()
+                    .filter(|c| c.a >= opts.alpha_threshold)
+                    .copied(),
+            );
+            Palette::new(
+                current.name.clone(),
+                sprite_hardware::quantize::shared_then_fixed_palette(
+                    physical,
+                    shared,
+                    fixed,
+                    &current.entries,
+                    &uniq,
+                ),
+            )
+        }
         (ColorModel::Direct { .. }, PaletteStrategy::Rebuild) if mode.base_palette().is_some() => {
             // HAM : registres de base recalculés (median cut) ; SCREEN 10/11 :
             // 16 couleurs de palette (3 bits par composante). Les pixels non

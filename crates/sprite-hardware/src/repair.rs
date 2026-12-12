@@ -10,6 +10,10 @@
 //! - alpha partiel dans un mode sans alpha → masque binaire (seuil 50 %) ;
 //! - trop de couleurs par bloc → conservation des couleurs majoritaires du
 //!   bloc et remplacement des autres par la plus proche conservée ;
+//! - trop de couleurs propres dans une cellule multicolore du TED
+//!   (`SharedColorsPerBlock`) → les couleurs des registres communs restent
+//!   disponibles, plus les couleurs propres majoritaires de la cellule ; les
+//!   autres pixels prennent la plus proche de ces couleurs ;
 //! - mélange BRIGHT (Spectrum) → luminosité majoritaire du bloc ;
 //! - cellule SAM MODE 1/2 (`BrightHalves`) → moitié de CLUT la plus utilisée
 //!   (égalité : moitié 0–7), puis ses deux index les plus fréquents ;
@@ -576,6 +580,34 @@ fn repair_yjk(
 
 /// Choisit les index conservés dans un bloc.
 fn choose_kept(c: Constraint, ctx: &ColorContext, usage: &[(Px, usize)]) -> Vec<Px> {
+    if let Constraint::SharedColorsPerBlock { shared, max, .. } = c {
+        // TED multicolore : les registres communs (entrées 0 à shared − 1)
+        // restent toujours disponibles ; on garde en plus les `max`
+        // couleurs propres les plus fréquentes du bloc.
+        let common = crate::validate::shared_codes(ctx, shared);
+        let code_of = |i: Px| ctx.codes.get(i as usize).copied();
+        let mut by_code: BTreeMap<HwColor, usize> = BTreeMap::new();
+        for &(i, n) in usage {
+            if let Some(code) = code_of(i).filter(|c| !common.contains(c)) {
+                *by_code.entry(code).or_default() += n;
+            }
+        }
+        let mut local: Vec<(HwColor, usize)> = by_code.into_iter().collect();
+        local.sort_by_key(|&(code, n)| (std::cmp::Reverse(n), code));
+        local.truncate(usize::from(max));
+        let kept: Vec<HwColor> = local.into_iter().map(|(c, _)| c).collect();
+        let mut out: Vec<Px> = (0..Px::from(shared))
+            .filter(|&i| (i as usize) < ctx.codes.len())
+            .collect();
+        for &(i, _) in usage {
+            if !out.contains(&i)
+                && code_of(i).is_some_and(|c| kept.contains(&c) || common.contains(&c))
+            {
+                out.push(i);
+            }
+        }
+        return out;
+    }
     if let Constraint::BrightHalves { .. } = c {
         // SAM : on garde la moitié de palette la plus utilisée, puis ses deux
         // index les plus fréquents.
@@ -620,6 +652,8 @@ fn choose_kept(c: Constraint, ctx: &ColorContext, usage: &[(Px, usize)]) -> Vec<
             max as usize
         }
         Constraint::SpectrumAttributes | Constraint::BrightHalves { .. } => 2,
+        // Traitée au début de la fonction.
+        Constraint::SharedColorsPerBlock { max, .. } => usize::from(max),
         Constraint::YjkGroups => 4,
         // Traitées à part (repair_uniform_mask, repair_ham) : aucune
         // couleur à retirer.

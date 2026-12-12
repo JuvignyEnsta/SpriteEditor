@@ -1495,6 +1495,20 @@ fn build_palette(
                 }
                 Palette::new(name, codes)
             }
+            PaletteRule::SharedThenFixed { shared, fixed } => {
+                // TED multicolore : registres communs ($FF15, $FF16) = les
+                // couleurs les plus fréquentes du dessin ; la partie imposée
+                // suit.
+                let uniq = unique_colors(samples.iter().copied());
+                let defaults: Vec<HwColor> =
+                    mode.default_palette.iter().map(|&c| HwColor(c)).collect();
+                Palette::new(
+                    name,
+                    crate::quantize::shared_then_fixed_palette(
+                        physical, shared, fixed, &defaults, &uniq,
+                    ),
+                )
+            }
             PaletteRule::HalfBrite => {
                 // 32 registres libres, puis leurs demi-teintes (calculées
                 // par Denise). La conversion ne cherche pas à obtenir des
@@ -1836,6 +1850,80 @@ mod tests {
         f.pixels.set(Point::new(5, 3), Rgba8::TRANSPARENT.to_u32());
         *p.frame_mut(fr()).unwrap() = f;
         p
+    }
+
+    #[test]
+    fn conversion_to_plus4_modes_with_repair_is_compliant() {
+        for mode in ["sw-hires", "sw-multicolor"] {
+            // Sans réparation, le dégradé dépasse 2 couleurs par cellule.
+            let plain = convert_project(
+                &gradient_project(),
+                "plus4",
+                mode,
+                ConversionOptions::default(),
+            )
+            .unwrap();
+            assert!(plain.report.has_errors(), "{mode}");
+            let c = convert_project(
+                &gradient_project(),
+                "plus4",
+                mode,
+                ConversionOptions {
+                    repair_blocks: true,
+                },
+            )
+            .unwrap();
+            assert!(
+                !c.report.has_errors(),
+                "{mode} : {:?}",
+                c.report.diagnostics
+            );
+            let pal = &c.project.palettes[0];
+            if mode == "sw-multicolor" {
+                assert_eq!(pal.entries.len(), 123);
+                // Registres communs : couleurs du dessin, distinctes.
+                assert_ne!(pal.entries[0], pal.entries[1]);
+            } else {
+                assert_eq!(pal.entries.len(), 121);
+            }
+        }
+        // D'une machine rétro à l'autre : Spectrum (attributs 8×8) vers la
+        // haute résolution du TED, et retour vers le Spectrum.
+        let zx = convert_project(
+            &gradient_project(),
+            "zx-spectrum",
+            "sw-attr8x8",
+            ConversionOptions {
+                repair_blocks: true,
+            },
+        )
+        .unwrap();
+        let ted = convert_project(
+            &zx.project,
+            "plus4",
+            "sw-hires",
+            ConversionOptions::default(),
+        )
+        .unwrap();
+        assert!(!ted.report.has_errors(), "{:?}", ted.report.diagnostics);
+        let mc = convert_project(
+            &ted.project,
+            "plus4",
+            "sw-multicolor",
+            ConversionOptions {
+                repair_blocks: true,
+            },
+        )
+        .unwrap();
+        assert!(!mc.report.has_errors(), "{:?}", mc.report.diagnostics);
+        let back = convert_project(
+            &mc.project,
+            "c64",
+            "hw-multicolor",
+            ConversionOptions::default(),
+        )
+        .unwrap();
+        assert!(!back.report.has_errors(), "{:?}", back.report.diagnostics);
     }
 
     #[test]

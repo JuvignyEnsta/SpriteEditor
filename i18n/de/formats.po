@@ -5715,3 +5715,174 @@ msgstr "exemple.asm: {shown} zusammengesetzte(s) Objekt(e) als Raster × Ebenen 
 
 msgid "sprite {n} : « {} », grille × couches, {} sprite(s) matériel(s), motifs {} à {} : sprite r de la frame f = {} + {}·f + r ; décalages : {} (couleurs ligne par ligne dans C$(motif))"
 msgstr "Sprite {n}: „{}“, Raster × Ebenen, {} Hardware-Sprite(s), Muster {} bis {}: Sprite r des Frames f = {} + {}·f + r; Versätze: {} (Farben Zeile für Zeile in C$(Muster))"
+
+msgid "Programme Plus/4, C16 et C116 d'exemple généré par l'éditeur de sprites rétro."
+msgstr "Plus/4-, C16- und C116-Beispielprogramm, erzeugt vom Retro-Sprite-Editor."
+
+msgid "plus4_draw_masked : sprite masqué sur l'écran bitmap du TED (format plus4-bitmap)."
+msgstr "plus4_draw_masked: maskiertes Sprite auf dem TED-Bitmap-Bildschirm (Format plus4-bitmap)."
+
+msgid "CPU 6502 (7501/8501), vasm6502_oldstyle ; Commodore Plus/4, C16, C116."
+msgstr "CPU 6502 (7501/8501), vasm6502_oldstyle; Commodore Plus/4, C16, C116."
+
+msgid "Entrée (page zéro) : $D0/$D1 = données d'une frame, $D2/$D3 = adresse"
+msgstr "Eingabe (Zero Page): $D0/$D1 = Daten eines Frames, $D2/$D3 = Bitmap-"
+
+msgid "bitmap de la cellule en haut à gauche (base + 320 × ligne + 8 × colonne),"
+msgstr "Adresse der Zelle oben links (Basis + 320 × Zeile + 8 × Spalte),"
+
+msgid "$D4/$D5 = adresse de luminance de cette cellule (base + 40 × ligne + colonne,"
+msgstr "$D4/$D5 = Luminanzadresse dieser Zelle (Basis + 40 × Zeile + Spalte,"
+
+msgid "couleur = luminance + $400), $D6 = largeur, $D7 = hauteur (en cellules)."
+msgstr "Farbe = Luminanz + $400), $D6 = Breite, $D7 = Höhe (in Zellen)."
+
+msgid "Bitmap : écran = (écran AND masque) OR données ; puis, par cellule,"
+msgstr "Bitmap: Bildschirm = (Bildschirm AND Maske) OR Daten; dann pro Zelle"
+
+msgid "luminance et couleur = (octet AND et) OR ou. Détruit A, X, Y, $D0-$DD."
+msgstr "Luminanz und Farbe = (Byte AND und) OR oder. Zerstört A, X, Y, $D0-$DD."
+
+msgid "lignes de cellules restantes"
+msgstr "verbleibende Zellenzeilen"
+
+msgid "$DA/$DB = cellule courante de l'écran"
+msgstr "$DA/$DB = aktuelle Bildschirmzelle"
+
+msgid "cellules de la ligne"
+msgstr "Zellen der Zeile"
+
+msgid "$DC/$DD = données de la cellule (masque + 8)"
+msgstr "$DC/$DD = Zellendaten (Maske + 8)"
+
+msgid "cellule suivante des données : + 16"
+msgstr "nächste Datenzelle: + 16"
+
+msgid "cellule suivante de l'écran : + 8"
+msgstr "nächste Bildschirmzelle: + 8"
+
+msgid "ligne de cellules suivante : + 320"
+msgstr "nächste Zellenzeile: + 320"
+
+msgid "attributs : 4 octets par cellule"
+msgstr "Attribute: 4 Byte pro Zelle"
+
+msgid "$DC/$DD = matrice de couleur (luminance + $400)"
+msgstr "$DC/$DD = Farbmatrix (Luminanz + $400)"
+
+msgid "cellule dans la ligne"
+msgstr "Zelle in der Zeile"
+
+msgid "attributs suivants : + 4"
+msgstr "nächste Attribute: + 4"
+
+msgid "luminance"
+msgstr "Luminanz"
+
+msgid "couleur"
+msgstr "Farbe"
+
+msgid "ligne de cellules suivante : + 40"
+msgstr "nächste Zellenzeile: + 40"
+
+msgid "Assemblage : vasm6502_oldstyle -Fbin -o exemple.prg <ce fichier>.s"
+msgstr "Assemblieren: vasm6502_oldstyle -Fbin -o exemple.prg <diese Datei>.s"
+
+msgid "Fichier .prg : adresse de chargement $1001, ligne BASIC 10 SYS4109 (RUN)."
+msgstr ".prg-Datei: Ladeadresse $1001, BASIC-Zeile 10 SYS4109 (RUN)."
+
+msgid "Mémoire : programme sous $2000, bitmap $2000-$3F3F, luminance $0800,"
+msgstr "Speicher: Programm unter $2000, Bitmap $2000-$3F3F, Luminanz $0800,"
+
+msgid "couleur $0C00 : tout tient dans les 16 Ko du C16."
+msgstr "Farbe $0C00: alles passt in die 16 KB des C16."
+
+msgid "adresse de chargement $1001"
+msgstr "Ladeadresse $1001"
+
+msgid "interruptions masquées (pas de retour au BASIC)"
+msgstr "Interrupts gesperrt (keine Rückkehr zum BASIC)"
+
+msgid "couleur 0 (paire 00 en multicolore)"
+msgstr "Farbe 0 (Paar 00 im Mehrfarbmodus)"
+
+msgid "couleur 1 (paire 11 en multicolore)"
+msgstr "Farbe 1 (Paar 11 im Mehrfarbmodus)"
+
+msgid "bitmap $2000-$3FFF : motif de fond"
+msgstr "Bitmap $2000-$3FFF: Hintergrundmuster"
+
+msgid "32 pages"
+msgstr "32 Seiten"
+
+msgid "matrices de luminance et de couleur du fond"
+msgstr "Luminanz- und Farbmatrix des Hintergrunds"
+
+msgid "bitmap en $2000 (bits 5-3 = 001), lu en RAM (bit 2 = 0)"
+msgstr "Bitmap bei $2000 (Bits 5-3 = 001), aus dem RAM gelesen (Bit 2 = 0)"
+
+msgid "luminance en $0800, couleur en $0C00"
+msgstr "Luminanz bei $0800, Farbe bei $0C00"
+
+msgid "bit 5 : mode bitmap (bit 6 à 0)"
+msgstr "Bit 5: Bitmap-Modus (Bit 6 gelöscht)"
+
+msgid "cellule ({col}, {row})"
+msgstr "Zelle ({col}, {row})"
+
+msgid "bit 4 à 1 : multicolore"
+msgstr "Bit 4 gesetzt: Mehrfarbig"
+
+msgid "bit 4 à 0 : haute résolution"
+msgstr "Bit 4 gelöscht: hohe Auflösung"
+
+msgid "mode {} inconnu"
+msgstr "unbekannter Modus {}"
+
+msgid "{name} : « {} » {}×{}, {cw}×{ch} cellules, {} frame(s) de {len} octets (bitmap {} octets, puis attributs {} octets)"
+msgstr "{name}: „{}“ {}×{}, {cw}×{ch} Zellen, {} Frame(s) zu {len} Byte (Bitmap {} Byte, dann Attribute {} Byte)"
+
+msgid "  registres communs : $FF15 = ${ff15:02X} (paire 00), $FF16 = ${ff16:02X} (paire 11)"
+msgstr "  bildschirmweite Register: $FF15 = ${ff15:02X} (Paar 00), $FF16 = ${ff16:02X} (Paar 11)"
+
+msgid "plus4_draw.s : routine plus4_draw_masked."
+msgstr "plus4_draw.s: Routine plus4_draw_masked."
+
+msgid "Pas de programme d'exemple : la première frame ({} octets) ne tient pas sous le bitmap ($2000) avec le programme (au plus {} octets, pour rester chargeable sur un C16)."
+msgstr "Kein Beispielprogramm: Der erste Frame ({} Byte) passt mit dem Programm nicht unter die Bitmap ($2000) (höchstens {} Byte, damit es auf einem C16 ladbar bleibt)."
+
+msgid "cellule ({c}, {r})"
+msgstr "Zelle ({c}, {r})"
+
+msgid "exemple.s : « {} », frame {}, {cw}×{ch} cellules, en {} ; fond : motif ${:02X}/${:02X}, luminance ${:02X}, couleur ${:02X}, bordure $00{}."
+msgstr "exemple.s: „{}“, Frame {}, {cw}×{ch} Zellen, bei {}; Hintergrund: Muster ${:02X}/${:02X}, Luminanz ${:02X}, Farbe ${:02X}, Rahmen $00{}."
+
+msgid ", $FF15 = ${ff15:02X}, $FF16 = ${ff16:02X}"
+msgstr ", $FF15 = ${ff15:02X}, $FF16 = ${ff16:02X}"
+
+msgid "Plus/4 et C16 : sprite bitmap masqué + attributs de cellule (TED)"
+msgstr "Plus/4 und C16: maskiertes Bitmap-Sprite + Zellenattribute (TED)"
+
+msgid "Par frame, cellules de 8×8 pixels (haute résolution) ou de 4×8 pixels doubles (multicolore), ligne de cellules par ligne de cellules : pour chaque cellule, 8 octets de masque puis 8 octets de données (bit 7 = pixel de gauche ; masque 1 = pixel transparent ; écran = (écran AND masque) OR données, dans l'ordre du bitmap du TED : 8 octets consécutifs par cellule) ; puis 4 octets par cellule : luminance AND, luminance OR, couleur AND, couleur OR (matrice de luminance en base $FF14, matrice de couleur en base + $400). Haute résolution : bit 1 = quartet haut de la couleur et luminance bits 2–0, bit 0 = quartet bas et bits 6–4 (2 couleurs : la plus fréquente sur les bits à 0). Multicolore : 00 = $FF15, 01 = quartet haut / bits 2–0, 10 = quartet bas / bits 6–4, 11 = $FF16 ; les couleurs des entrées 0 et 1 de la palette sont codées 00 et 11. Une cellule sans pixel opaque garde ses attributs ; une couleur seule ne remplace que les quartets « bit à 1 ». 20 octets par cellule. Position : à la cellule près. Routine d'affichage : voir plus4-asm."
+msgstr "Pro Frame Zellen von 8×8 Pixeln (hohe Auflösung) oder 4×8 Doppelpixeln (mehrfarbig), Zellenzeile für Zellenzeile: für jede Zelle 8 Maskenbytes, dann 8 Datenbytes (Bit 7 = linkes Pixel; Maske 1 = transparentes Pixel; Bildschirm = (Bildschirm AND Maske) OR Daten, in der Reihenfolge der TED-Bitmap: 8 aufeinanderfolgende Byte pro Zelle); dann 4 Byte pro Zelle: Luminanz AND, Luminanz OR, Farbe AND, Farbe OR (Luminanzmatrix an der Basis aus $FF14, Farbmatrix bei Basis + $400). Hohe Auflösung: Bit 1 = oberes Nibble der Farbe und Luminanzbits 2–0, Bit 0 = unteres Nibble und Bits 6–4 (2 Farben: die häufigste auf den 0-Bits). Mehrfarbig: 00 = $FF15, 01 = oberes Nibble / Bits 2–0, 10 = unteres Nibble / Bits 6–4, 11 = $FF16; die Farben der Paletteneinträge 0 und 1 werden als 00 und 11 kodiert. Eine Zelle ohne deckende Pixel behält ihre Attribute; eine einzelne Farbe ersetzt nur die Nibbles für „Bit 1“. 20 Byte pro Zelle. Position: zellengenau. Zeichenroutine: siehe plus4-asm."
+
+msgid "Plus/4 et C16 : routine 6502 d'affichage masqué (vasm) + programme .prg d'exemple"
+msgstr "Plus/4 und C16: 6502-Routine zum maskierten Zeichnen (vasm) + .prg-Beispielprogramm"
+
+msgid "plus4_draw.s : routine plus4_draw_masked (6502, vasm6502_oldstyle) : page zéro $D0/$D1 = données plus4-bitmap d'une frame, $D2/$D3 = adresse bitmap de la cellule en haut à gauche (base + 320 × ligne + 8 × colonne), $D4/$D5 = adresse de luminance de cette cellule (base + 40 × ligne + colonne ; couleur = + $400), $D6 = largeur et $D7 = hauteur en cellules ; détruit A, X, Y, $D0–$DD. exemple.s : vasm6502_oldstyle -Fbin -o exemple.prg exemple.s produit un .prg chargé en $1001 (ligne BASIC 10 SYS4109, LOAD puis RUN) qui masque les interruptions, remplit le bitmap ($2000) et les matrices ($0800 luminance, $0C00 couleur), passe en mode bitmap ($FF06 bit 5, $FF07 bit 4 en multicolore, $FF12 : bitmap en $2000 lu en RAM, $FF14 = $08) et affiche la première frame ; le programme et ses données tiennent sous $2000, donc dans les 16 Ko d'un C16."
+msgstr "plus4_draw.s: Routine plus4_draw_masked (6502, vasm6502_oldstyle): Zero Page $D0/$D1 = plus4-bitmap-Daten eines Frames, $D2/$D3 = Bitmap-Adresse der Zelle oben links (Basis + 320 × Zeile + 8 × Spalte), $D4/$D5 = Luminanzadresse dieser Zelle (Basis + 40 × Zeile + Spalte; Farbe = + $400), $D6 = Breite und $D7 = Höhe in Zellen; zerstört A, X, Y, $D0–$DD. exemple.s: vasm6502_oldstyle -Fbin -o exemple.prg exemple.s erzeugt eine .prg-Datei mit Ladeadresse $1001 (BASIC-Zeile 10 SYS4109, LOAD und dann RUN), die die Interrupts sperrt, die Bitmap ($2000) und die Matrizen ($0800 Luminanz, $0C00 Farbe) füllt, in den Bitmap-Modus schaltet ($FF06 Bit 5, $FF07 Bit 4 im Mehrfarbmodus, $FF12: Bitmap bei $2000 aus dem RAM, $FF14 = $08) und den ersten Frame zeichnet; Programm und Daten liegen unter $2000, passen also in die 16 KB eines C16."
+
+msgid "({shared} registres communs libres + {} fixes)"
+msgstr "({shared} freie bildschirmweite Register + {} feste)"
+
+msgid "{max} coul./bloc {}×{} + {shared} communes"
+msgstr "{max} Farb./Block {}×{} + {shared} gemeinsame"
+
+msgid "pixel ({}, {}) : index hors palette"
+msgstr "Pixel ({}, {}): Index außerhalb der Palette"
+
+msgid "cellule ({c}, {r}) : {} couleurs à coder, 2 au plus"
+msgstr "Zelle ({c}, {r}): {} Farben zu kodieren, höchstens 2"
+
+msgid "frame Plus/4 tronquée : {} octets pour {n} cellules"
+msgstr "abgeschnittener Plus/4-Frame: {} Byte für {n} Zellen"

@@ -605,6 +605,8 @@ impl EditorApp {
                         PaletteRule::HalfBrite => t("libre (0–31) + demi-teintes (32–63)"),
                         PaletteRule::BackgroundAndSet(_) =>
                             t("fond libre (0) + jeu de couleurs fixes (1–3)"),
+                        PaletteRule::SharedThenFixed { .. } =>
+                            t("registres communs libres + couleurs imposées"),
                     },
                     shared_by
                 ));
@@ -699,7 +701,13 @@ impl EditorApp {
                             );
                             let resp = resp.on_hover_text(tip);
                             let shift = ui.input(|inp| inp.modifiers.shift);
-                            let fixed = matches!(rule, PaletteRule::Fixed(_));
+                            let fixed = match rule {
+                                PaletteRule::Fixed(_) => true,
+                                PaletteRule::SharedThenFixed { shared, .. } => {
+                                    i >= usize::from(shared)
+                                }
+                                _ => false,
+                            };
                             let derived = rule == PaletteRule::HalfBrite && i >= 32;
                             let set_member =
                                 matches!(rule, PaletteRule::BackgroundAndSet(_)) && i >= 1;

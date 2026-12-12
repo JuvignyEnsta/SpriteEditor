@@ -5,7 +5,8 @@
 
 L'\emph{Éditeur de sprites rétro} est une application de bureau écrite en
 Rust qui permet de dessiner, d'animer et d'exporter des sprites destinés à des
-machines anciennes (ZX Spectrum, ZX Spectrum Next, Commodore~64, Amstrad
+machines anciennes (ZX Spectrum, ZX Spectrum Next, Commodore~64,
+Commodore Plus/4, C16 et C116, Amstrad
 CPC et CPC Plus, MSX1, MSX2, MSX2+ et turbo~R, TI-99/4A, SAM Coupé, Amiga
 OCS/ECS et AGA, Atari ST, STE et Falcon 030, Acorn Archimedes, Oric-1 et
 Atmos, Thomson MO5, TO7, TO7/70, TO8 et TO9, PC CGA, PC EGA, Tandy 1000, PC MCGA/VGA, Enterprise
@@ -38,7 +39,7 @@ Concrètement, l'éditeur :
     (DAI),
     68000 (Atari ST, STE et Falcon, Amiga en bitplans), 68008 (Sinclair
     QL), 6809 (Thomson),
-    6502 (Oric, Apple~//e), 65816 (Apple IIGS), ARM2 (Archimedes) et x86 16~bits (PC CGA, EGA et VGA, Tandy 1000) accompagnées d'un
+    6502 (Oric, Apple~//e, Commodore Plus/4 et C16), 65816 (Apple IIGS), ARM2 (Archimedes) et x86 16~bits (PC CGA, EGA et VGA, Tandy 1000) accompagnées d'un
     programme d'exemple prêt à assembler, vers des cartouches ou programmes
     d'exemple (MSX1, MSX2, MSX2+, CPC Plus, Thomson, programme \fichier{.nex}
     du Spectrum Next, application EXOS de l'Enterprise, binaire brut du
@@ -74,10 +75,11 @@ Concrètement, l'éditeur :
 \begin{verif}[État de la version 0.2.4 (jalon 5 en cours)]
 \begin{itemize}[leftmargin=*]
   \item \textbf{Les vingt-deux familles de machines du cahier d'inception
-    sont éditables}, ainsi que quatre machines ajoutées à la demande de
+    sont éditables}, ainsi que huit machines ajoutées à la demande de
     l'utilisateur (Sinclair QL, Apple~//e, Apple IIGS, Picocomputer 6502,
-    PC CGA, PC EGA, Tandy 1000), soit 33 profils de machine et \textbf{138 modes} (décompte de
-    \lstinline{sprite-cli profiles} du 9 décembre 2026), tous au statut
+    PC CGA, PC EGA, Tandy 1000, Commodore Plus/4), soit 34 profils de
+    machine et \textbf{140 modes} (décompte de
+    \lstinline{sprite-cli profiles} du 12 décembre 2026), tous au statut
     \enquote{export natif testé} : PC moderne (4 modes), ZX Spectrum
     (1 mode), Commodore~64 (2 modes de sprites matériels), Amstrad CPC
     (modes 0, 1 et 2), MSX1 et TI-99/4A (sprites matériels), MSX2 (sprites
@@ -208,7 +210,16 @@ Concrètement, l'éditeur :
         \enquote{Video~II} 640×200 en 16~couleurs (SL/TL/RL seulement),
         que Tandy n'a pas documenté : règles relevées dans 86Box,
         contrôlées dans DOSBox-X sur une autre génération, donc seulement
-        \textbf{validées par tests} (section~\ref{sec:tandy}).
+        \textbf{validées par tests} (section~\ref{sec:tandy}) ;
+      \item \textbf{Commodore Plus/4, C16 et C116} (12 décembre 2026, hors
+        cahier, à la demande de l'utilisateur) : le TED n'a pas de sprite
+        matériel ; sprites logiciels masqués sur l'écran bitmap haute
+        résolution (320×200, 2 couleurs par cellule de 8×8) et multicolore
+        (160×200, 2 couleurs communes \texttt{\$FF15}/\texttt{\$FF16} et
+        2 couleurs par cellule de 4×8), parmi les 121 couleurs du TED ;
+        routine 6502 et programme \fichier{.prg} d'exemple chargeable sur
+        un C16, \textbf{validés par émulateur} dans VICE
+        (section~\ref{sec:plus4}).
     \end{itemize}
   \item \textbf{Sprites matériels plus grands qu'un sprite : grille ×
     couches} (10 décembre 2026, version 0.2.4) : les modes composés du
@@ -302,7 +313,8 @@ Concrètement, l'éditeur :
     turbo~R en Z80 et en R800),
     SAM Coupé
     (SimCoupe, MODE~1 à~4), Amiga OCS (FS-UAE, A500) et AGA (FS-UAE, A1200),
-    sprites comme bitplans, Atari ST, STE et Falcon (Hatari 2.4.1), Acorn
+    sprites comme bitplans, Commodore Plus/4 et C16 (VICE 3.7.1, ROM de
+    l'utilisateur), Atari ST, STE et Falcon (Hatari 2.4.1), Acorn
     Archimedes (MAME 0.264), Enterprise 128 (MAME 0.264), DAI (MAME 0.264),
     Sinclair QL (sQLux 1.1.2, ROM Minerva 1.98), Apple~//e et Apple IIGS
     (MAME 0.264 ; ROM~01 et ROM~03 pour le IIGS), PC CGA, PC EGA et PC VGA (DOSBox 0.74-3), Spectrum Next (CSpect

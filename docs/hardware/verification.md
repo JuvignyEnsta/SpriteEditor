@@ -2585,6 +2585,90 @@ machine `tandy-1000` est donc la seule qui le propose ; (3) DOSBox-X ne
 sert qu'à confirmer le 320×200 et le 640×200 ; le 160×200 n'est validé que
 par l'émulation d'origine de DOSBox.
 
+### [ted] Commodore Plus/4, C16 et C116 — TED 7360/8360, écran bitmap (demande de l'utilisateur, 2026-12-12, ADR-076)
+
+Demande de l'utilisateur (2026-12-12) : machine `plus4` (« Commodore
+Plus/4, C16 et C116 »), sprites **logiciels** seulement, modes `sw-hires`
+(bitmap 320×200) et `sw-multicolor` (bitmap 160×200). Le TED n'a aucun
+sprite matériel.
+
+**Sources** (lues le 2026-12-12) :
+
+- **VICE 3.7.1**, sources `src/plus4/` : `ted-draw.c` (`_draw_hires_bitmap`,
+  `_draw_mc_bitmap`), `ted-color.c` (modèle de couleur), `ted.c`
+  (`ted_update_memory_ptrs` : adresses et modes), `ted-mem.c` (registres) ;
+  l'émulateur lui-même (`xplus4`) a servi à la vérification ;
+- **FPGATED** (cœur TED en Verilog, dépôt C16 de MiSTer, `rtl/ted.v`) :
+  second modèle exécutable, indépendant de VICE ;
+- **Levente Hársfalvi, « Talking to TED »**, *C= Hacking* n° 12 (mars 1996) :
+  registres, couleurs (« 8 intensities for each of the 16 supported
+  colors »), modes ;
+- **TED 7360R0, fiche préliminaire** (Commodore, publiée sur pagetable.com) :
+  brochage et registres ;
+- *Commodore Plus/4 Programmer's Reference Guide* : référence générale
+  (carte mémoire, BASIC 3.5), sans détail sur le décodage des couleurs du
+  bitmap ;
+- encyclopédie plus4world (page des registres) : voir le désaccord
+  ci-dessous.
+
+| Point | Valeur retenue | Confiance |
+|---|---|---|
+| Code de couleur | 7 bits `luminance × 16 + teinte` (luminance bits 6–4, teinte bits 3–0) dans `$FF15`–`$FF19` (masqués à `$7F` à l'écriture, bit 7 lu à 1) et dans les matrices | haute (VICE `ted-mem.c`, *C= Hacking* n° 12, FPGATED) |
+| Noir | la teinte 0 est noire à **toutes** les luminances : 15 × 8 + 1 = **121 couleurs distinctes** ; l'éditeur n'expose le noir qu'en code `$00` (les codes `$10`…`$70` sont refusés par la validation) | haute (VICE `ted-color.c` : luminance 0 pour la couleur 0 ; *C= Hacking* n° 12) |
+| Couleurs d'affichage | **calculées** par le modèle publié dans VICE (`ted-color.c`, travaux de P. Timmermann « Pepto »/colodore et J. Selck) : luminances 32, 48, 64, 80, 120, 144, 192, 256 ; angle et sens PAL par teinte ; saturation 56 ; phase −9,5° ; YUV → RGB BT.601, arrondi, sans gamma ni filtre CRT (`profiles::plus4::model_rgb`) | moyenne (toute palette d'émulateur est une approximation du signal analogique) ; décision : formule plutôt que copie des `.vpl` de VICE (GPL, dépôt sous MIT/Apache-2.0) |
+| Mode | `$FF06` bit 5 = BMM (bitmap), bit 6 = ECM (à 0) ; `$FF07` bit 4 = MCM (multicolore) ; mode = `((FF06 & $60) | (FF07 & $10)) >> 4` : 2 = bitmap haute résolution, 3 = bitmap multicolore | haute (VICE `ted.c`, *C= Hacking* n° 12) |
+| Bitmap | adresse `($FF12 & $38) << 10` (bits 5–3, pas de 8 Ko) ; `$FF12` bit 2 à 0 pour lire la **RAM** (à 1 : ROM) ; 40 × 25 cellules, 8 octets consécutifs par cellule, octet de la ligne `y` d'une cellule de colonne `c` en `base + 320 × (y / 8) + 8 × c + y mod 8` ; bit 7 = pixel de gauche | haute (VICE `ted.c` : `bitmap_addr`, `video_romsel = $FF12 & 4`) |
+| Matrices | luminance (« attributs ») en `($FF14 & $F8) << 8` (pas de 2 Ko), couleur (« vidéo ») en `+ $400` ; un octet par cellule, décalage `40 × ligne + colonne` | haute (VICE `ted.c` : `color_addr`, `screen_addr` = `| $400`) |
+| Haute résolution | bit à 1 : teinte = quartet **haut** de l'octet de couleur, luminance = bits **2–0** de l'octet de luminance ; bit à 0 : quartet **bas** et bits **6–4** | haute (VICE `_draw_hires_bitmap` ; FPGATED `pixelcolor = {pixelattr[2:0], pixelchar[7:4]}` ; *C= Hacking* n° 12 concorde) |
+| Multicolore | paires de bits, bits 7–6 à gauche : `00` = `$FF15`, `01` = quartet haut + luminance bits 2–0, `10` = quartet bas + luminance bits 6–4, `11` = `$FF16` | haute (VICE `_draw_mc_bitmap` : `c[1] = (vbuf >> 4) + ((cbuf & 7) << 4)`, `c[2] = (vbuf & $0F) + (cbuf & $70)` ; FPGATED identique ; **confirmé par l'émulateur**, voir plus bas) |
+| C16 et C116 | 16 Ko de RAM, vus en miroir dans l'espace de 64 Ko (VICE masque l'adresse à `$3FFF`) : le programme d'exemple, ses données, le bitmap (`$2000`) et les matrices (`$0800`/`$0C00`) tiennent sous `$4000` | haute (VICE, `-ramsize 16`) |
+| ROM/RAM | `$FF3E`/`$FF3F` (ROM/RAM au-dessus de `$8000`) inutiles : rien n'est placé au-dessus de `$8000` ; `$FF13` bit 0 ne concerne que le processeur | haute (VICE `ted.c`) |
+| Transparence | aucun sprite matériel : masque logiciel 1 bit ; aucune couleur n'est transparente (ni la couleur 0, ni le noir) | décision (règle du dépôt) |
+
+**Désaccords consignés.**
+
+1. *C= Hacking* n° 12 attribue au multicolore `01` le quartet **bas** et à
+   `10` le quartet **haut**, l'inverse de VICE et de FPGATED. Décision : les
+   deux modèles exécutables ; `sprite-verify plus4` l'a confirmé dans VICE
+   (cellules à deux couleurs propres de nibbles différents, 0 écart). Aucun
+   relevé sur matériel : le risque résiduel est celui d'une erreur commune
+   aux deux modèles.
+2. La page des registres de plus4world situe la base du bitmap dans `$FF13`
+   ; VICE et *C= Hacking* n° 12 la placent dans `$FF12` bits 5–3 (`$FF13`
+   porte la base des caractères et la vitesse d'horloge). Décision :
+   `$FF12`, confirmée par l'émulateur.
+
+**Formats exportés** (décision, voir `sprite_formats::native::plus4`) :
+`plus4-bitmap` (`.p4s`) : par frame, cellules ligne par ligne, 8 octets de
+masque puis 8 octets de données par cellule, puis 4 octets d'attributs par
+cellule (`lum_and`, `lum_or`, `col_and`, `col_or`) ; `plus4-asm` : routine
+`plus4_draw_masked` (6502, vasm `vasm6502_oldstyle`) et `.prg` d'exemple
+chargé en `$1001` (`10 SYS4109`). Positionnement à la cellule.
+
+**Vérification en émulateur** (`sprite-verify plus4`, 2026-12-12) :
+VICE 3.7.1 (`xplus4`, `-autostartprgmode 1`, `-limitcycles 12000000`,
+`-exitscreenshot`, palette du profil passée en `.vpl` généré, filtre
+désactivé), ROM fournies par l'utilisateur : archive « [BIOS] Commodore
+Plus-4 (Europe) (R3).zip », **noyau PAL 318004-03** (révision -03, pas la
+-05 la plus courante), BASIC 318006-01, ROM de fonctions 317053-01 et
+317054-01 ; archive lue en place, extraite dans `target/verify/plus4/roms`
+et supprimée à la fin de l'exécution (aucune ROM dans le dépôt). Quatre cas,
+programme d'exemple de l'export assemblé par vasm : sprite de 3 × 2
+cellules (cellules à deux couleurs, une couleur avec trous, transparente,
+noir et blanc, registres communs seuls ou mêlés) affiché en (2, 2) et
+(7, 4) sur un fond rayé.
+
+| Modèle (`-model`) | Mode | Écran entier contre le modèle | Pixels opaques du sprite |
+|---|---|---|---|
+| `plus4pal` (64 Ko, ROM de fonctions) | haute résolution 24×16 | 0 écart sur 320×200 | 536 sur 536 |
+| `plus4pal` | multicolore 12×16, `$FF15` = `$3E`, `$FF16` = `$57` | 0 écart | 246 sur 246 |
+| `c16pal` (`-ramsize 16`) | haute résolution | 0 écart | 536 sur 536 |
+| `c16pal` | multicolore | 0 écart | 246 sur 246 |
+
+Statut des exports `plus4-bitmap` et `plus4-asm` : **validé par
+émulateur**. Non essayé sur matériel ; C116 non émulé séparément (même TED
+et même mémoire que le C16).
+
 ### [atari-st] Atari ST / STE — sprites logiciels en bitplans (jalon 4)
 
 | Point | Valeur retenue | Confiance |
@@ -2898,7 +2982,7 @@ positions de la routine `sam_draw_masked` sont des colonnes d'octets
 
 L'outil `sprite-verify` (`cargo run -p sprite-verify -- <cible>`, cibles
 `spectrum`, `c64`, `c64-composite`, `cpc`, `cpcplus`, `cpcplus-composite`, `cpcplus-basic`, `msx1`, `msx1-composite`, `msx2`, `msx2-or`, `msx2-composite`, `msx2plus`, `turbor`, `sam`,
-`amiga`, `amiga-composite`, `aga`, `aga-composite`, `amiga-sw`, `archimedes`, `atari`, `next`, `next-composite`, `oric`, `rp6502`, `rp6502-basic`, `rp6502-composite`, `thomson`, `cga`, `ega`, `gwbasic`, `tandy`, `vga` ou `all`) exécute les exports dans de vrais émulateurs et compare
+`amiga`, `amiga-composite`, `aga`, `aga-composite`, `amiga-sw`, `archimedes`, `atari`, `next`, `next-composite`, `oric`, `rp6502`, `rp6502-basic`, `rp6502-composite`, `thomson`, `cga`, `ega`, `gwbasic`, `tandy`, `vga`, `plus4` ou `all`) exécute les exports dans de vrais émulateurs et compare
 l'écran pixel par pixel (ou octet par octet) à un modèle indépendant de
 l'écran attendu. Chaque vérification contrôle aussi que les données
 exportées redonnent le dessin (« dessin ↔ données »). Fichiers, captures et
@@ -2908,6 +2992,7 @@ rapport : `target/verify/<cible>/`. Résultats du **2026-11-22** :
 |---|---|---|---|
 | `zx-linear` + routine `zx_draw_masked` (`zx-asm`) | Fuse 1.6.0 (`fuse-sdl`, machine 48K, ROM libre OpenSE) | programme Z80 assemblé par sjasmplus 1.21 en `.sna`, fond rayé, sprite 24×16 masqué en (ligne 16, colonne 2) et (ligne 101, colonne 20) ; capture de la fenêtre X11 ; comparaison des 256×192 pixels | **0 pixel différent** |
 | `c64-raw` (haute résolution et multicolore) | VICE 3.7.1 (`x64sc`, palette externe Pepto, filtre CRT désactivé) | `.prg` : `SYS 2061`, chargeur 6502 assemblé à la main, bloc en `$2000` ; `-autostartprgmode 1 -limitcycles -exitscreenshot` | **0 écart** dans les deux modes |
+| `plus4-bitmap` + `plus4-asm` (haute résolution et multicolore, `sprite-verify plus4`, 2026-12-12) | VICE 3.7.1 (`xplus4`, modèles `plus4pal` et `c16pal`, noyau PAL 318004-03 de l'utilisateur, palette du profil en `.vpl`, sans filtre) | `.prg` d'exemple de l'export assemblé par vasm (`10 SYS4109`, bitmap `$2000`, matrices `$0800`/`$0C00`) ; `-autostartprgmode 1 -limitcycles -exitscreenshot` ; écran entier comparé au modèle `native::plus4::Screen` | **0 écart** dans les quatre cas (voir `[ted]`) |
 | `c64-raw`, mode composé `hw-composite` (`sprite-verify c64-composite`, 2026-12-04) | VICE 3.7.1 (`x64sc`, palette Pepto) | `.prg` : chargeur 6502, trois blocs en `$2000`–`$20BF` (pointeurs 128–130), contour haute résolution devant, corps multicolore (`$D01C` = `%010`), couche haute résolution derrière, même X/Y ; X = 160 puis X = 161 | **0 écart** aux deux abscisses (point (a) du § 2.2 confirmé dans VICE) |
 | `a2-basic` (famille A) et `a2-basic-ext` (famille B), HGR, LGR, DLGR (2026-11-28) | MAME 0.264 (apple2e, slots 4 et 6 vides) | programme saisi touche par touche par le clavier naturel : chargement des `DATA`, `CALL 24576` ou `&`, fond, frames 0 et 1, appels hors écran (zones témoins), sauvegarde et restauration du fond ; capture 560×192 | **0 point différent** dans les six cas |
 | `thomson-basic` (famille A), MO5, TO8 (attributs, bitmap 4, bitmap 16), TO9 (2026-11-28) | dcmoto 2026.01.14 (wine, Xephyr) | programme tapé par la simulation du clavier (presse-papiers) : chargement des `DATA`, `EXEC`, fond plein écran, frames 0 et 1, appels hors écran et hors table, sauvegarde et restauration du fond ; capture comparée au modèle | **0 pixel différent** dans les six cas ; TO7/70 non vérifié |

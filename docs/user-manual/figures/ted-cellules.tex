@@ -1,0 +1,61 @@
+% Commodore Plus/4 (TED) : couleurs d'une cellule de l'écran bitmap.
+% Règles : crates/sprite-hardware/src/profiles/plus4.rs et
+% crates/sprite-formats/src/native/plus4.rs (VICE ted-draw.c, FPGATED ted.v).
+% Couleurs d'affichage du profil : $32 rouge lum. 3, $56 bleu lum. 5,
+% $67 jaune lum. 6, $23 cyan lum. 2, $3E bleu foncé lum. 3, $57 jaune lum. 5.
+\definecolor{tedrouge}{HTML}{8E3536}
+\definecolor{tedbleu}{HTML}{857FFF}
+\definecolor{tedjaune}{HTML}{CBD150}
+\definecolor{tedcyan}{HTML}{025B5A}
+\definecolor{tedfoncé}{HTML}{5E33BF}
+\definecolor{tedjauneb}{HTML}{9BA120}
+\begin{tikzpicture}[font=\footnotesize\sffamily,x=0.55cm,y=0.6cm]
+  % (a) Haute résolution : une ligne de 8 pixels, 1 bit par pixel.
+  \node[anchor=west,font=\small\bfseries\sffamily] at (-0.2,2.2) {(a) haute résolution : 8×8 pixels, 2 couleurs};
+  \foreach \b [count=\i from 0] in {1,1,0,1,0,0,1,0} {
+    \ifnum\b=1 \fill[tedrouge] (\i,0) rectangle ++(1,1);
+    \else \fill[tedbleu] (\i,0) rectangle ++(1,1); \fi
+    \draw (\i,0) rectangle ++(1,1);
+    \node[font=\scriptsize\ttfamily] at (\i+0.5,1.35) {\b};
+  }
+  \node[anchor=east] at (-0.2,0.5) {bits};
+  % Octets d'attributs de la cellule (bits 7 à 0, de gauche à droite).
+  \foreach \x/\w/\v/\c in {7/1/0/white,8/3/101/tedbleu!40,11/1/0/white,12/3/011/tedrouge!40} {
+    \fill[\c] (\x,-2) rectangle ++(\w,0.8);
+    \draw (\x,-2) rectangle ++(\w,0.8);
+    \node[font=\scriptsize\ttfamily] at (\x+\w/2,-1.6) {\v};
+  }
+  \node[font=\scriptsize] at (9.5,-0.9) {bits 6--4};
+  \node[font=\scriptsize] at (13.5,-0.9) {bits 2--0};
+  \node[anchor=east] at (6.8,-1.6) {luminance (base \texttt{\$FF14})};
+  \foreach \x/\v/\c in {7/0010/tedrouge!40,11/0110/tedbleu!40} {
+    \fill[\c] (\x,-3.4) rectangle ++(4,0.8);
+    \draw (\x,-3.4) rectangle ++(4,0.8);
+    \node[font=\scriptsize\ttfamily] at (\x+2,-3) {\v};
+  }
+  \node[anchor=east] at (6.8,-3) {couleur (base \texttt{+\$400})};
+  \node[font=\scriptsize] at (9,-3.75) {quartet haut};
+  \node[font=\scriptsize] at (13,-3.75) {quartet bas};
+  \node[anchor=west,align=left] at (0,-5) {bit \texttt{1} : quartet haut + luminance bits 2--0 = \texttt{\$32} (rouge, lum.~3)\\
+    bit \texttt{0} : quartet bas + luminance bits 6--4 = \texttt{\$56} (bleu, lum.~5)};
+  % (b) Multicolore : 4 pixels doubles, 2 bits par pixel.
+  \begin{scope}[shift={(0,-9)}]
+    \node[anchor=west,font=\small\bfseries\sffamily] at (-0.2,2.2) {(b) multicolore : 4×8 pixels doubles, 2 communes + 2 propres};
+    \foreach \p/\c [count=\i from 0] in {00/tedfoncé,01/tedjaune,10/tedcyan,11/tedjauneb} {
+      \fill[\c] (\i*2,0) rectangle ++(2,1);
+      \draw (\i*2,0) rectangle ++(2,1);
+      \node[font=\scriptsize\ttfamily] at (\i*2+1,1.35) {\p};
+    }
+    \node[anchor=east] at (-0.2,0.5) {paires};
+    \foreach \y/\pair/\col/\txt in {
+        0.5/00/tedfoncé/{registre \texttt{\$FF15} --- commun à tout l'écran (entrée 0)},
+        -0.5/01/tedjaune/{quartet haut de la couleur + luminance bits 2--0 --- propre à la cellule},
+        -1.5/10/tedcyan/{quartet bas de la couleur + luminance bits 6--4 --- propre à la cellule},
+        -2.5/11/tedjauneb/{registre \texttt{\$FF16} --- commun à tout l'écran (entrée 1)}} {
+      \node[font=\ttfamily] at (10,\y) {\pair};
+      \fill[\col] (11,\y-0.35) rectangle ++(1,0.7);
+      \draw (11,\y-0.35) rectangle ++(1,0.7);
+      \node[anchor=west] at (12.3,\y) {\txt};
+    }
+  \end{scope}
+\end{tikzpicture}

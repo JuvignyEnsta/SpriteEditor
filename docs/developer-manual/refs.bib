@@ -996,3 +996,37 @@
   urldate = {2026-12-08},
   note    = {Version 2024.03.01 SDL2 (paquet Ubuntu) utilisée par \texttt{sprite-verify tandy}, machine \texttt{tandy} (génération EX/HX) : second modèle du mode Video~II 640×200 en 16 couleurs, qui n'émule ni le SL, ni le TL, ni le RL (ADR-071)}
 }
+
+@online{vice-ted,
+  author  = {{The VICE Team}},
+  title   = {VICE 3.7.1 : sources de l'émulation du TED (src/plus4/ted.c, ted-draw.c, ted-color.c, ted-mem.c)},
+  url     = {https://sourceforge.net/p/vice-emu/code/HEAD/tree/trunk/vice/src/plus4/},
+  urldate = {2026-12-12},
+  note    = {Adresses du bitmap (\texttt{\$FF12} bits 5--3) et des matrices (\texttt{\$FF14}), décodage des modes bitmap haute résolution et multicolore, modèle de couleur (luminances, angles, saturation, phase) ; \texttt{xplus4} utilisé par \texttt{sprite-verify plus4}}
+}
+
+@online{fpgated,
+  author  = {István Hegedűs},
+  title   = {FPGATED : TED 7360/8360 en Verilog (cœur C16 de MiSTer, rtl/ted.v)},
+  url     = {https://github.com/MiSTer-devel/C16_MiSTer},
+  urldate = {2026-12-12},
+  note    = {Second modèle exécutable du TED : couleurs des pixels en haute résolution et en multicolore (paires 01 et 10)}
+}
+
+@article{chacking12-ted,
+  author  = {Levente Hársfalvi},
+  title   = {Talking to TED : the {MOS} 7360/8360 text display {ICs}},
+  journal = {C= Hacking},
+  number  = {12},
+  year    = {1996},
+  url     = {http://www.ffd2.com/fridge/chacking/c=hacking12.txt},
+  note    = {Registres du TED, 16 teintes × 8 luminances, modes ; inverse les paires multicolores 01 et 10 par rapport à VICE et FPGATED (désaccord consigné)}
+}
+
+@manual{ted-datasheet,
+  organization = {Commodore Semiconductor Group},
+  title        = {7360 Text Editing Device (TED), fiche préliminaire},
+  url          = {https://www.pagetable.com/},
+  urldate      = {2026-12-12},
+  note         = {Brochage et registres du TED 7360R0}
+}

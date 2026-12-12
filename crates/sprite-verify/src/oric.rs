@@ -47,7 +47,7 @@ pub(crate) fn find_oricutron() -> Option<PathBuf> {
 }
 
 /// vasm 6502 (syntaxe « oldstyle »).
-fn find_vasm6502() -> Option<String> {
+pub(crate) fn find_vasm6502() -> Option<String> {
     if let Ok(p) = std::env::var("VASM6502") {
         return Some(p);
     }

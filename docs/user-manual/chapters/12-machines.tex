@@ -344,6 +344,72 @@ palette physique de 16 couleurs (valeurs d'affichage \enquote{Pepto}).
   \item Prévu : sprites logiciels en modes bitmap/caractères.
 \end{itemize}
 
+\subsection{Commodore Plus/4, C16 et C116 (\id{plus4}) --- TED 7360/8360}
+\label{sec:plus4}
+
+Ajoutée à la demande de l'utilisateur (12~décembre 2026). Le circuit vidéo
+TED n'a \textbf{aucun sprite matériel} : comme sur le Spectrum, les sprites
+sont \textbf{logiciels}, dessinés dans la mémoire de l'écran bitmap
+\cite{vice-ted,fpgated,chacking12-ted,ted-datasheet}.
+\begin{itemize}
+  \item \textbf{Couleurs} : 16 teintes × 8 luminances, code
+    \texttt{luminance × 16 + teinte} (\texttt{\$00} à \texttt{\$7F}). La
+    teinte~0 est noire à \textbf{toutes} les luminances : le TED affiche
+    \textbf{121 couleurs distinctes}, et l'éditeur n'en montre le noir
+    qu'une fois (code \texttt{\$00}). Les valeurs RGB d'affichage sont
+    calculées par le modèle de couleur publié dans VICE (luminances, angles
+    de teinte, saturation) : une approximation documentée, sans effet sur
+    les fichiers exportés, qui contiennent les codes.
+  \item \id{sw-hires} : \textbf{bitmap haute résolution 320×200}, 1 bit
+    par pixel, \textbf{2 couleurs par cellule de 8×8} choisies librement
+    parmi les 121 (figure~\ref{fig:ted-cellules}~a). Palette imposée (les
+    121 couleurs) ; pixels carrés ; grille 8×8 ; 16×16 par défaut.
+  \item \id{sw-multicolor} : \textbf{bitmap multicolore 160×200}, pixels
+    deux fois plus larges, 2 bits par pixel
+    (figure~\ref{fig:ted-cellules}~b). Les entrées~0 et~1 de la palette
+    sont les registres \texttt{\$FF15} et \texttt{\$FF16},
+    \textbf{communs à tout l'écran} et choisis par Maj+clic ; les entrées
+    suivantes sont les 121 couleurs. Chaque \textbf{cellule de 4×8} pixels
+    doubles peut employer, en plus de ces deux couleurs communes,
+    \textbf{2 couleurs propres}. Grille 4×8 ; 8×16 par défaut. Deux sprites
+    dont les palettes n'ont pas les mêmes entrées~0 et~1 provoquent un
+    avertissement : l'écran n'a qu'un jeu de ces registres.
+  \item Contraintes vérifiées à l'édition sur les pixels opaques : en mode
+    strict, un trait qui met une troisième couleur dans une cellule est
+    refusé ; en mode assisté, il est gardé et signalé, et la réparation
+    (\ui{Diagnostics > Réparer}, annulable) garde les deux couleurs
+    majoritaires de la cellule, et en multicolore toujours les couleurs
+    communes (section~\ref{sec:strict-assiste}). Le mode attributs du
+    Spectrum n'est pas proposé.
+  \item Transparence par \textbf{masque} logiciel : aucune couleur n'est
+    transparente, ni le noir ni l'entrée~0. Une cellule entièrement
+    transparente ne change pas les couleurs de l'écran ; sinon, les pixels
+    de l'écran conservés dans une cellule que le sprite colore peuvent
+    changer de couleur (\emph{color clash}, comme sur le Spectrum).
+  \item Position : à la \textbf{cellule} près (8~pixels ou 4~pixels
+    doubles, 8~lignes) ; pas de décalage au pixel.
+  \item C16 et C116 : 16~Ko de mémoire ; le programme d'exemple tient
+    sous \texttt{\$4000} et fonctionne donc aussi sur ces machines.
+  \item Exports : \id{png-atlas}, \id{plus4-bitmap} et \id{plus4-asm}
+    (routine 6502 et programme \fichier{.prg} d'exemple),
+    \textbf{validés par émulateur} (VICE 3.7.1, Plus/4 et C16 ; ROM de
+    l'utilisateur), générateurs de code (section~\ref{sec:sauv-plus4}).
+  \item Non fait : modes texte et caractères multicolores, décalage au
+    pixel, export BASIC, essai sur matériel.
+\end{itemize}
+
+\begin{figure}[htbp]
+  \centering
+  \resizebox{\linewidth}{!}{\input{figures/ted-cellules}}
+  \caption[Commodore Plus/4 : couleurs d'une cellule]{Commodore Plus/4
+    (TED) : (a) en haute résolution, chaque bit choisit l'une des deux
+    couleurs de la cellule, lues dans les octets de luminance et de
+    couleur ; (b) en multicolore, chaque paire de bits choisit l'un des
+    deux registres communs ou l'une des deux couleurs propres de la
+    cellule.}
+  \label{fig:ted-cellules}
+\end{figure}
+
 \subsection{Amstrad CPC (\id{cpc}) --- CPC 464, 664, 6128}
 
 Sprites \textbf{logiciels} sur l'écran du Gate Array

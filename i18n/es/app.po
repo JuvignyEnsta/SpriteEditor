@@ -1760,3 +1760,12 @@ msgstr "Cuadrícula de {cols}×{rows} teselas de {}×{}: cada tesela ocupada de 
 
 msgid "plan {} col. {c}"
 msgstr "plano {} col. {c}"
+
+msgid "{max} couleurs propres par bloc {}×{} en plus des {shared} couleurs communes à l'écran (entrées 0 à {})"
+msgstr "{max} colores propios por bloque de {}×{} además de los {shared} colores comunes a la pantalla (entradas 0 a {})"
+
+msgid "Plus/4 multicolore : les entrées 0 et 1 sont les registres communs $FF15 et $FF16 (Maj+clic pour les choisir) ; les entrées suivantes sont les 121 couleurs du TED."
+msgstr "Plus/4 multicolor: las entradas 0 y 1 son los registros comunes $FF15 y $FF16 (Mayús+clic para elegirlos); las entradas siguientes son los 121 colores del TED."
+
+msgid "registres communs libres + couleurs imposées"
+msgstr "registros comunes libres + colores impuestos"

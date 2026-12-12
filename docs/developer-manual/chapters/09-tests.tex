@@ -1657,6 +1657,7 @@ cargo run -p sprite-verify -- ega        # DOSBox (machine=ega), 0Dh (BIOS, rema
 cargo run -p sprite-verify -- gwbasic    # GW-BASIC 3.23 dans DOSBox (cga, ega), pc-gwbasic, 12 cas (ADR-070)
 cargo run -p sprite-verify -- tandy      # DOSBox-X (machine=tandy), Video II 640x200x16, second modèle (ADR-071)
 cargo run -p sprite-verify -- vga        # DOSBox, mode 13h
+cargo run -p sprite-verify -- plus4      # VICE (xplus4), Plus/4 et C16, bitmap haute résolution et multicolore (ADR-076)
 # les cibles à fenêtre tournent dans un serveur Xephyr commun (capture::display)
 cargo run -p sprite-verify               # « all » par défaut
 # résultats : target/verify/<cible>/ (sources, binaires, captures, rapport.txt)
@@ -1667,7 +1668,7 @@ cargo run -p sprite-verify               # « all » par défaut
 amiga-sw, msx2plus, turbor, msx2-or, sam, amiga, aga, archimedes, atari,
 next, sam-basic, oric-basic, oric, rp6502, rp6502-basic, ep-basic,
 dai-basic, thomson-basic, thomson, apple2, apple2gs, ql, cga, ega, gwbasic, tandy, vga, c64,
-c64-composite, msx1-composite (quarante-six cibles ; \code{cga} et \code{ega}, entre \code{ql} et \code{vga},
+plus4, c64-composite, msx1-composite (quarante-sept cibles ; \code{plus4}, juste après \code{c64}, depuis le 12~décembre 2026 ; \code{cga} et \code{ega}, entre \code{ql} et \code{vga},
 depuis le 8~décembre 2026, suivies de \code{gwbasic} puis de \code{tandy} le même jour ; les deux dernières depuis le 4~décembre 2026 ; \code{cpcplus-basic}, ajoutée le même jour,
 s'exécute entre \code{a2-basic} et \code{cpc-basic} ; \code{amos},
 ajoutée le 6~décembre 2026, s'exécute après les autres, suivie
@@ -1713,7 +1714,8 @@ quarante cibles et \code{all}, \code{msx2-sw}, \code{dai},
 \code{a2-basic}, \code{oric-basic}, \code{sam-basic},
 \code{thomson-basic}, \code{dai-basic}, \code{ep-basic},
 \code{rp6502}, \code{rp6502-basic}, \code{cpcplus-basic}, \code{amos},
-\code{amos-tokens}, \code{gwbasic} et \code{tandy} compris).
+\code{amos-tokens}, \code{gwbasic}, \code{tandy} et \code{plus4} compris).
+La cible \code{plus4} exige \code{xplus4} (VICE), \code{vasm6502\_oldstyle}, \code{unzip} pour une archive, et les ROM de l'utilisateur (section~\ref{sec:verif-plus4}).
 La cible \code{tandy} exige DOSBox-X (\code{dosbox-x} dans le \code{PATH}).
 La cible \code{gwbasic} exige la disquette de GW-BASIC~3.23 de
 l'utilisateur (\code{GWBASIC\_DISK}, sinon
@@ -3638,6 +3640,65 @@ pas été confronté à un BIOS de SL ; aucun processus DOSBox, DOSBox-X ou
 Xephyr ne reste après la cible (vérifié par \code{ps}). La variable
 \code{TANDY\_PROBE=<source.s>} lance un source quelconque à la place des
 cas (capture dans \fichier{sonde.png}).
+
+\subsection{Commodore Plus/4 et C16 dans VICE (12~décembre 2026)}
+\label{sec:verif-plus4}
+
+\fichier{plus4.rs} vérifie \code{plus4-bitmap} et \code{plus4-asm} dans
+VICE~3.7.1 (\code{xplus4}) \cite{vice-ted}, lancé dans l'affichage Xephyr
+de \code{capture::on\_display} comme les cibles du C64 :
+\code{-default -model <modèle> -warp -sounddev dummy -autostartprgmode 1
+-TEDextpal -TEDpalette <ted-profil.vpl> -TEDfilter 0 -kernal … -basic …}
+(et \code{-functionlo}/\code{-functionhi} pour le Plus/4,
+\code{-ramsize 16} pour le C16), \code{-limitcycles 12000000
+-exitscreenshot capture-vice.png -autostart exemple.prg}.
+
+\paragraph{ROM.} Aucune ROM n'est dans le dépôt. \code{find\_roms} cherche
+dans l'ordre : la variable \code{PLUS4\_ROMS} (répertoire ou archive
+\fichier{.zip}), \fichier{\textasciitilde/.local/share/vice/PLUS4}, puis
+les archives de \fichier{\textasciitilde/Emulations/commodore} dont le nom
+contient \enquote{BIOS} et \enquote{Plus-4} (aucun autre fichier du
+répertoire n'est ouvert). Les fichiers sont reconnus à leur numéro de
+pièce (noyau 318004 ou 318005, BASIC 318006, fonctions 317053 et 317054)
+ou aux noms de VICE ; une archive est extraite par \code{unzip -j} dans
+\fichier{target/verify/plus4/roms}, supprimé par le \code{Drop} de
+\code{Roms} à la fin de l'exécution, même en cas d'échec (test
+\code{rom\_names\_are\_recognised\_by\_part\_number}). Sans ROM, la cible
+échoue proprement avec le message des emplacements cherchés.
+
+\paragraph{Palette.} \code{write\_vpl} écrit les 128 entrées
+\code{luminance × 16 + teinte} calculées par \code{model\_rgb} (noir pour
+la teinte~0 à toutes les luminances, test
+\code{vpl\_has\_128\_entries\_and\_black\_for\_hue\_0}) : VICE affiche alors
+exactement les couleurs du profil et \code{classify} retrouve le code
+TED de chaque pixel de la capture parmi les 121.
+
+\paragraph{Cas.} \code{test\_project} construit un sprite de 3×2
+cellules (24×16 en haute résolution, 12×16 en multicolore,
+\code{\$FF15} = \hex{3E}, \code{\$FF16} = \hex{57}) : cellule à deux
+couleurs, à une couleur avec trous, transparente, noir et blanc, à deux
+couleurs opaques, et en multicolore registres communs seuls ou mêlés aux
+couleurs propres. L'export \code{plus4-asm} est écrit dans le
+répertoire du cas et \fichier{exemple.s} est assemblé par vasm : c'est
+le programme fourni à l'utilisateur. Quatre cas : \code{plus4pal} et
+\code{c16pal}, chacun en haute résolution et en multicolore.
+
+\paragraph{Comparaison.} L'écran est repéré par la boîte des pixels non
+noirs (bordure noire ; fond, registres communs et motif jamais noirs) et
+doit mesurer 320×200. L'écran attendu est calculé par
+\code{native::plus4::Screen} : fond rempli comme le programme
+(\code{PLUS4\_PATTERN}, \code{PLUS4\_BACKGROUND}), puis la frame
+exportée appliquée aux positions de \code{plus4\_example\_positions}. Les
+64\,000 pixels de l'écran sont comparés, puis chaque pixel opaque du
+sprite est comparé directement à sa couleur dans le projet.
+
+\paragraph{Résultat (12~décembre 2026).} Noyau PAL \textbf{318004-03},
+BASIC 318006-01, fonctions 317053-01/317054-01 (archive de l'utilisateur) ;
+capture 384×288, écran en (32,~40)--(351,~239) ; \textbf{0~écart} sur
+l'écran entier dans les quatre cas, 536 pixels opaques sur 536 en haute
+résolution et 246 sur 246 en multicolore ; la copie des ROM est supprimée.
+Aucun processus \code{xplus4} ni \code{Xephyr} ne reste après
+l'exécution (contrôle par \code{ps}).
 
 \subsection{Programmes GW-BASIC dans DOSBox (8~décembre 2026)}
 \label{sec:verif-gwbasic}

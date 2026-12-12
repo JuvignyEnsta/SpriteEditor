@@ -1059,6 +1059,14 @@ commandes du tableau.
     640×200×16, palette, fond noir, première frame en (256, 80) ; attente
     d'une touche, retour au mode texte (section~\ref{sec:sauv-tandy}).
     Contrôlé dans DOSBox-X (validé par tests). \\
+  \id{plus4-asm} (Commodore Plus/4, C16, C116) & \fichier{plus4\_draw.s},
+    \fichier{<nom>\_exemple.p4s} (première frame), \fichier{exemple.s} →
+    \fichier{exemple.prg} (omis si la frame dépasse 3\,300~octets) &
+    \fichier{.prg} chargé en \texttt{\$1001} (\texttt{10 SYS4109}), bitmap
+    \texttt{\$2000}, matrices \texttt{\$0800}/\texttt{\$0C00}, mode
+    bitmap haute résolution ou multicolore, première frame en cellule
+    (2,~2) ; ne rend pas la main (section~\ref{sec:sauv-plus4}). Vérifié
+    dans VICE 3.7.1 (Plus/4 et C16). \\
   \id{falcon-asm} (Atari Falcon) & \fichier{falcon\_draw.s},
     \fichier{<nom>.fp8} ou \fichier{.ftc} (première frame),
     \fichier{<nom>.pal} (256 couleurs), \fichier{exemple.s} →
@@ -1594,6 +1602,88 @@ l'image affichée est fausse. Au-delà de 60\,000~octets de frame,
 \fichier{exemple.s} est omis. Assemblage, sortie réelle pour un sprite
 16×16 (608~octets) :
 \lstinline{vasmx86_std -Fbin -o exemple.com exemple.s}.
+
+\subsection{Commodore Plus/4, C16 et C116 (\id{plus4-bitmap}, \id{plus4-asm})}
+\label{sec:sauv-plus4}
+
+Les deux exporteurs des modes \id{plus4/sw-hires} et \id{sw-multicolor}
+(section~\ref{sec:plus4}) sont \enquote{validés par émulateur} :
+\id{sprite-verify plus4} assemble le programme d'exemple, l'exécute dans
+VICE 3.7.1 \cite{vice-ted} sur un Plus/4 et sur un C16, dans les deux
+modes, et compare tout l'écran 320×200 à l'écran attendu : 0~écart
+(section~\ref{sec:verif-emulateur}). Les ROM du Plus/4 ne sont pas
+fournies : la vérification lit celles de l'utilisateur (variable
+\texttt{PLUS4\_ROMS}, répertoire de VICE ou archive) sans les copier dans
+le dépôt.
+
+\paragraph{\ui{Plus/4 et C16 : sprite bitmap masqué + attributs de cellule
+(TED)} (\id{plus4-bitmap}).} Un fichier \fichier{<nom>\_<sprite>.p4s} par
+sprite, toutes ses frames à la suite. Une frame est découpée en cellules de
+8×8 pixels (haute résolution) ou de 4×8 pixels doubles (multicolore),
+depuis son coin supérieur gauche ; la dernière rangée est complétée par des
+lignes transparentes.
+\begin{itemize}
+  \item \textbf{bitmap} : pour chaque cellule, rangée par rangée et de
+    gauche à droite, \textbf{8 octets de masque} (un par ligne ; bit ou
+    paire à~1 = pixel transparent) puis \textbf{8 octets de données}
+    (bit~7 = pixel de gauche ; 0 sous le masque) ; c'est l'ordre du bitmap
+    du TED, qui range les 8 lignes d'une cellule dans 8 octets consécutifs ;
+  \item \textbf{attributs} : puis, pour chaque cellule dans le même ordre,
+    4 octets : luminance~ET, luminance~OU, couleur~ET, couleur~OU. Une
+    cellule sans pixel opaque vaut \texttt{FF 00 FF 00} (couleurs de
+    l'écran inchangées) ; une cellule d'une seule couleur ne remplace que
+    les quartets du \enquote{bit à 1} ;
+  \item choix des couleurs : en haute résolution, la couleur la plus
+    fréquente de la cellule prend les bits à~0 ; en multicolore, les
+    couleurs des entrées~0 et~1 sont codées \texttt{00} et \texttt{11}, les
+    couleurs propres \texttt{01} puis \texttt{10} par fréquence
+    décroissante ; le manifeste rappelle \texttt{\$FF15} et
+    \texttt{\$FF16} ;
+  \item 20~octets par cellule ; le manifeste.
+\end{itemize}
+Affichage : \texttt{écran = (écran AND masque) OR données} pour le bitmap,
+\texttt{octet = (octet AND et) OR ou} pour les deux matrices. Exemple réel :
+un sprite 16×16 neuf (noir, entrée~0) donne 2×2~cellules, 80~octets par
+frame ; chaque cellule commence par \texttt{00}×8 puis \texttt{FF}×8, et ses
+attributs valent \texttt{F8 00 0F 00} (luminance bits 2--0 et quartet haut
+mis à~0 : le noir, sur les bits à~1). Une cellule à trois couleurs (ou à
+trois couleurs propres en multicolore) fait \textbf{refuser} l'export.
+
+\paragraph{\ui{Plus/4 et C16 : routine 6502 d'affichage masqué (vasm) +
+programme .prg d'exemple} (\id{plus4-asm}).} L'export produit
+\fichier{plus4\_draw.s} (routine \id{plus4\_draw\_masked}),
+\fichier{<nom>\_exemple.p4s} (la \textbf{première frame du premier
+sprite}) et \fichier{exemple.s}, pour l'assembleur
+\texttt{vasm6502\_oldstyle} \cite{vasm}.
+\begin{center}
+\begin{tabular}{@{}lp{11.5cm}@{}}
+  \toprule
+  Page zéro & Rôle \\
+  \midrule
+  \texttt{\$D0/\$D1} & adresse des données d'une frame \\
+  \texttt{\$D2/\$D3} & adresse bitmap de la cellule en haut à gauche :
+    base + 320 × rangée + 8 × colonne \\
+  \texttt{\$D4/\$D5} & adresse de luminance de cette cellule : base + 40 ×
+    rangée + colonne (la couleur est à \texttt{+\$400}) \\
+  \texttt{\$D6}, \texttt{\$D7} & largeur et hauteur en cellules \\
+  \midrule
+  Détruits & A, X, Y, \texttt{\$D0}--\texttt{\$DD} \\
+  Position & à la cellule près (8~pixels ou 4~pixels doubles, 8~lignes) ;
+    aucun découpage aux bords \\
+  \bottomrule
+\end{tabular}
+\end{center}
+\fichier{exemple.s} produit directement un \fichier{.prg} :
+\lstinline{vasm6502_oldstyle -Fbin -o exemple.prg exemple.s} (sortie réelle
+pour le sprite 16×16 ci-dessus : 462~octets). Chargé en \texttt{\$1001}
+(\texttt{LOAD} puis \texttt{RUN} : ligne BASIC \texttt{10 SYS4109}), il
+masque les interruptions, remplit le bitmap (\texttt{\$2000}) d'un motif et
+les matrices (\texttt{\$0800} luminance, \texttt{\$0C00} couleur), passe en
+mode bitmap haute résolution ou multicolore, puis affiche la frame en
+cellule (2,~2) et, si elle tient à l'écran, une seconde fois plus loin. Il
+ne rend pas la main. Programme et données restent sous \texttt{\$2000} :
+il fonctionne sur un C16 de 16~Ko ; une frame de plus de 3\,300~octets
+n'est pas incluse (le manifeste le dit).
 
 \subsection{Atari Falcon 030 (\id{falcon-sprite}, \id{falcon-asm})}
 \label{sec:sauv-falcon}
@@ -4922,6 +5012,7 @@ Du moins au plus sûr :
   \id{png-atlas} & générique & toutes machines \\
   \id{zx-linear}, \id{zx-asm} & validé par émulateur & Fuse 1.6.0 (48K, ROM libre OpenSE), via la routine \id{zx\_draw\_masked} \\
   \id{c64-raw} & validé par émulateur & VICE 3.7.1, haute résolution, multicolore et sprites composés (\id{hw-composite}) \\
+  \id{plus4-bitmap}, \id{plus4-asm} & validé par émulateur & VICE 3.7.1 \cite{vice-ted} (\texttt{xplus4}, modèles Plus/4 et C16, noyau PAL 318004-03 de l'utilisateur, 12 décembre 2026), haute résolution et multicolore, programme d'exemple assemblé par vasm, sprite masqué en deux positions ; écran entier 320×200 comparé à l'écran attendu, 0~écart (section~\ref{sec:sauv-plus4}) \\
   \id{cpc-linear}, \id{cpc-asm} & validé par émulateur & cpcec 20241224, modes 0, 1 et 2, via la routine \id{cpc\_draw\_masked} ; sur CPC Plus (cpcec \texttt{-m3}, 23 novembre 2026), modes logiciels 0, 1 et 2 avec des encres de 12~bits hors des 27 couleurs du CPC, cartouche \fichier{exemple.cpr} \\
   \id{cpc-basic}, \id{cpc-basic-ext} & validé par émulateur & cpcec 20241224 (28 novembre 2026), modes 0, 1 et 2, familles A (\texttt{CALL}) et B (RSX \texttt{|SPRITE}) : programme exporté placé sur une disquette \fichier{.dsk} lancée par cpcec, frames 0 et 1 en deux positions sur un fond à motif et appel hors de l'écran ; 0 pixel différent dans les six cas (chapitre~\ref{chap:basic}) \\
   \id{zx-basic}, \id{zx-boriel} & validé par émulateur & ZXSEC 20241224 avec la ROM 48K de Sinclair (28 novembre 2026), familles A (\texttt{RANDOMIZE USR}) et C (Boriel ZX Basic 1.18.7) : cassette \fichier{.tap} lancée seule, frames 0 et 1 en deux positions sur un fond à motif et appel hors de l'écran ; 0 point différent dans les deux cas (section~\ref{sec:basic-zx}) \\

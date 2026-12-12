@@ -1760,3 +1760,12 @@ msgstr "Grid of {cols}×{rows} tiles of {}×{}: each occupied tile of a plane wi
 
 msgid "plan {} col. {c}"
 msgstr "plane {} col. {c}"
+
+msgid "{max} couleurs propres par bloc {}×{} en plus des {shared} couleurs communes à l'écran (entrées 0 à {})"
+msgstr "{max} own colours per {}×{} block in addition to the {shared} screen-wide colours (entries 0 to {})"
+
+msgid "Plus/4 multicolore : les entrées 0 et 1 sont les registres communs $FF15 et $FF16 (Maj+clic pour les choisir) ; les entrées suivantes sont les 121 couleurs du TED."
+msgstr "Plus/4 multicolour: entries 0 and 1 are the screen-wide registers $FF15 and $FF16 (Shift+click to choose them); the following entries are the 121 TED colours."
+
+msgid "registres communs libres + couleurs imposées"
+msgstr "free screen-wide registers + fixed colours"

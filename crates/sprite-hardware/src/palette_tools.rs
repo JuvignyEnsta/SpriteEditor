@@ -35,6 +35,9 @@
 //! - [`PaletteRule::BackgroundAndSet`] (CGA 320×200) : l'entrée 0 (fond)
 //!   seulement ; les entrées suivantes forment l'un des jeux imposés, qui se
 //!   choisit d'un bloc par [`PaletteScope::choose_set`] ;
+//! - [`PaletteRule::SharedThenFixed`] (TED multicolore) : les entrées des
+//!   registres communs (`$FF15`, `$FF16`) seulement ; les suivantes sont
+//!   imposées ;
 //! - [`PaletteRule::Roles`] : entrées partagées et registres propres au
 //!   sprite (modifiés dans `Sprite::own_colors` du sprite courant), jamais
 //!   l'entrée transparente ;
@@ -310,6 +313,9 @@ impl PaletteScope {
             }
             Some(PaletteRule::NickFixBias) if index >= 8 => EntryAccess::FixBiasBlock,
             Some(PaletteRule::BackgroundAndSet(_)) if index >= 1 => EntryAccess::SetMember,
+            Some(PaletteRule::SharedThenFixed { shared, .. }) if index >= usize::from(shared) => {
+                EntryAccess::Fixed
+            }
             Some(_) if transparent => EntryAccess::Transparent,
             Some(_) => EntryAccess::Shared,
         }

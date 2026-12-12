@@ -1044,7 +1044,8 @@ fn import_body(app: &mut EditorApp, ui: &mut egui::Ui, st: &mut ImportState) -> 
                     | PaletteRule::Roles(_)
                     | PaletteRule::NickFixBias
                     | PaletteRule::HalfBrite
-                    | PaletteRule::BackgroundAndSet(_),
+                    | PaletteRule::BackgroundAndSet(_)
+                    | PaletteRule::SharedThenFixed { .. },
                 ..
             }
         ) || m.base_palette().is_some()
@@ -1436,6 +1437,12 @@ fn mode_info(app: &EditorApp, ui: &mut egui::Ui) {
                     Constraint::ColorsPerSpriteLine { max } => {
                         tr!("{max} couleur(s) par ligne de sprite")
                     }
+                    Constraint::SharedColorsPerBlock { block, shared, max } => tr!(
+                        "{max} couleurs propres par bloc {}×{} en plus des {shared} couleurs communes à l'écran (entrées 0 à {})",
+                        block.width,
+                        block.height,
+                        shared.saturating_sub(1)
+                    ),
                     Constraint::AppleHgrGroups => {
                         t("un groupe de couleurs (violet/vert ou bleu/orange) par octet de 7 points")
                             .to_owned()
