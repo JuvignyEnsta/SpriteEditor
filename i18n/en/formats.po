@@ -5886,3 +5886,105 @@ msgstr "cell ({c}, {r}): {} colours to encode, at most 2"
 
 msgid "frame Plus/4 tronquée : {} octets pour {n} cellules"
 msgstr "truncated Plus/4 frame: {} bytes for {n} cells"
+
+msgid "option memoire : « {v} » (auto, 16 ou 64 attendu)"
+msgstr "memoire option: “{v}” (auto, 16 or 64 expected)"
+
+msgid "sprite {n} ({cw}×{ch} cellules) : hors de l'écran de 40×25 cellules"
+msgstr "sprite {n} ({cw}×{ch} cells): larger than the 40×25-cell screen"
+
+msgid "sprite {n} : frame tronquée ({} octets attendus)"
+msgstr "sprite {n}: truncated frame ({} bytes expected)"
+
+msgid "{} octets de données et de tampons : au-delà des {} octets de l'écran texte ($0800–$0FFF) ; réduire les frames (--opt frames=a-b), les sprites, leur taille ou les tampons (--opt fonds), ou viser le Plus/4 (--opt memoire=64)"
+msgstr "{} bytes of data and buffers: more than the {} bytes of the text screen ($0800–$0FFF); reduce the frames (--opt frames=a-b), the sprites, their size or the buffers (--opt fonds), or target the Plus/4 (--opt memoire=64)"
+
+msgid "programme de {} octets (texte {}, variables et tableaux {}, marge {}) : au-delà des {} octets du BASIC d'un C16 après GRAPHIC ; réduire les frames (--opt frames=a-b), les sprites, leur taille ou les tampons (--opt fonds), ou viser le Plus/4 (--opt memoire=64)"
+msgstr "program of {} bytes (text {}, variables and arrays {}, margin {}): more than the {} bytes of BASIC memory of a C16 after GRAPHIC; reduce the frames (--opt frames=a-b), the sprites, their size or the buffers (--opt fonds), or target the Plus/4 (--opt memoire=64)"
+
+msgid "programme de {} octets et table de {} octets : au-delà des {} octets du BASIC d'un Plus/4 après GRAPHIC ; réduire les frames (--opt frames=a-b), les sprites, leur taille ou les tampons (--opt fonds)"
+msgstr "program of {} bytes and table of {} bytes: more than the {} bytes of BASIC memory of a Plus/4 after GRAPHIC; reduce the frames (--opt frames=a-b), the sprites, their size or the buffers (--opt fonds)"
+
+msgid "{}, {ns} sprite(s), {frames} frame(s), {target}"
+msgstr "{}, {ns} sprite(s), {frames} frame(s), {target}"
+
+msgid "fin du basic abaissee : table en ${:04x}"
+msgstr "basic top lowered: table at ${:04x}"
+
+msgid "tableaux du programme inattendus (erreur interne) : {:?}"
+msgstr "unexpected program arrays (internal error): {:?}"
+
+msgid "haute resolution 320x200"
+msgstr "hires 320x200"
+
+msgid "multicolore 160x200"
+msgstr "multicolor 160x200"
+
+msgid "c16, c116 et plus/4"
+msgstr "c16, c116 and plus/4"
+
+msgid "plus/4 (64 ko)"
+msgstr "plus/4 (64 kb)"
+
+msgid "restaurer le fond"
+msgstr "restore background"
+
+msgid "exemple"
+msgstr "example"
+
+msgid "sprite « {} » : couleurs communes $FF15 = ${:02X}, $FF16 = ${:02X}, différentes de celles du premier sprite (${:02X}, ${:02X}) ; un écran multicolore n'en a qu'une paire"
+msgstr "sprite “{}”: shared colours $FF15 = ${:02X}, $FF16 = ${:02X}, different from those of the first sprite (${:02X}, ${:02X}); a multicolour screen has only one pair"
+
+msgid "sprite {n} : « {} », {}×{}, {}×{} cellules, {} frame(s) de {} octets dans la table"
+msgstr "sprite {n}: “{}”, {}×{}, {}×{} cells, {} frame(s) of {} bytes in the table"
+
+msgid "{}.bas, {}.prg : BASIC 3.5, {} ; {} ; programme {} octets, variables et tableaux {}, marge {} : {} octets sur {} ; table de {} octets en ${:04X}."
+msgstr "{}.bas, {}.prg: BASIC 3.5, {}; {}; program {} bytes, variables and arrays {}, margin {}: {} bytes of {}; table of {} bytes at ${:04X}."
+
+msgid "couleurs communes : COLOR 0 → $FF15 = ${ff15:02X} (paire 00), COLOR 3 → $FF16 = ${ff16:02X} (paire 11)"
+msgstr "shared colours: COLOR 0 → $FF15 = ${ff15:02X} (pair 00), COLOR 3 → $FF16 = ${ff16:02X} (pair 11)"
+
+msgid "afficher : s=sprite:f=frame:c=colonne:r=ligne{}:GOSUB {} (cellule de {}×8 pixels ; sprite entier à l'écran, sinon rien n'est dessiné)."
+msgstr "show: s=sprite:f=frame:c=column:r=row{}:GOSUB {} ({}×8-pixel cell; the whole sprite must be on screen, otherwise nothing is drawn)."
+
+msgid "fonds : {slots} tampon(s) de {} octets en ${:04X} ; t=tampon:GOSUB {l} restaure ce qu'un affichage avec ce tampon a recouvert (t hors de 0–{} : aucune sauvegarde)."
+msgstr "backgrounds: {slots} buffer(s) of {} bytes at ${:04X}; t=buffer:GOSUB {l} restores what a display with this buffer covered (t outside 0–{}: nothing saved)."
+
+msgid "exemple à partir de la ligne {l} : premier sprite au centre sur une bande pleine, frames enchaînées{} ; une touche rend le mode texte."
+msgstr "example from line {l}: first sprite in the centre over a solid band, frames in sequence{}; a key returns to text mode."
+
+msgid "chargement : LOAD \"{}\",8 (ou le .prg dans l'émulateur), puis RUN ; le .bas se convertit par petcat -w3 -o {}.prg -- {}.bas."
+msgstr "loading: LOAD \"{}\",8 (or the .prg in the emulator), then RUN; the .bas converts with petcat -w3 -o {}.prg -- {}.bas."
+
+msgid "machine visée : 16 (C16, C116 et Plus/4 ; 2 047 octets de BASIC après GRAPHIC), 64 (Plus/4 seulement) ou auto (16 si le programme y tient)"
+msgstr "target machine: 16 (C16, C116 and Plus/4; 2,047 bytes of BASIC after GRAPHIC), 64 (Plus/4 only) or auto (16 if the program fits)"
+
+msgid "Plus/4 et C16 : programme BASIC 3.5 sans code machine (GRAPHIC, POKE masqués)"
+msgstr "Plus/4 and C16: BASIC 3.5 program without machine code (GRAPHIC, masked POKEs)"
+
+msgid "Programme BASIC 3.5 (.bas au format petcat, en minuscules) et .prg tokenisé (chargé en $1001, LOAD puis RUN). GRAPHIC 1 (haute résolution) ou GRAPHIC 3 (multicolore ; COLOR 0 = $FF15, COLOR 3 = $FF16) ; les cellules plus4-bitmap (20 octets : masque, données, luminance AND/OR, couleur AND/OR) sont décodées de DATA à somme de contrôle (g = $00, h = $FF, sinon deux chiffres hexadécimaux) dans une table en $0800 (écran texte, non affiché ; memoire=16, C16 et Plus/4) ou sous $FD00 (memoire=64, Plus/4). Sous-programme d'affichage : s = sprite, f = frame, c = colonne 0–39, r = ligne 0–24 de cellule, t = tampon de fond, puis GOSUB ; écran = (écran AND masque) OR données, attributs compris ; appel hors de l'écran ignoré. Restaurer : t, puis GOSUB. Vérifié dans VICE (xplus4, Plus/4 et C16) : sprite-verify plus4-basic."
+msgstr "BASIC 3.5 program (.bas in petcat format, lower case) and tokenised .prg (loaded at $1001, LOAD then RUN). GRAPHIC 1 (hires) or GRAPHIC 3 (multicolour; COLOR 0 = $FF15, COLOR 3 = $FF16); the plus4-bitmap cells (20 bytes: mask, data, luminance AND/OR, colour AND/OR) are decoded from checksummed DATA (g = $00, h = $FF, otherwise two hexadecimal digits) into a table at $0800 (text screen, not displayed; memoire=16, C16 and Plus/4) or below $FD00 (memoire=64, Plus/4). Display subroutine: s = sprite, f = frame, c = cell column 0–39, r = cell row 0–24, t = background buffer, then GOSUB; screen = (screen AND mask) OR data, attributes included; a call outside the screen is ignored. Restore: t, then GOSUB. Verified in VICE (xplus4, Plus/4 and C16): sprite-verify plus4-basic."
+
+msgid "GRAPHIC 1 (haute résolution)"
+msgstr "GRAPHIC 1 (hires)"
+
+msgid "GRAPHIC 3 (multicolore)"
+msgstr "GRAPHIC 3 (multicolour)"
+
+msgid "C16, C116 et Plus/4 (table dans l'écran texte)"
+msgstr "C16, C116 and Plus/4 (table in the text screen)"
+
+msgid "Plus/4 seulement (64 Ko, fin du BASIC abaissée)"
+msgstr "Plus/4 only (64 KB, BASIC top lowered)"
+
+msgid ", déplacé d'une cellule par frame, le tampon 0 restaurant le fond"
+msgstr ", moved by one cell per frame, buffer 0 restoring the background"
+
+msgid "ligne {number} : le BASIC 3.5 s'arrête à 63 999"
+msgstr "line {number}: BASIC 3.5 stops at 63999"
+
+msgid "programme trop long pour la mémoire du Plus/4"
+msgstr "program too long for the Plus/4 memory"
+
+msgid ":t=tampon"
+msgstr ":t=buffer"

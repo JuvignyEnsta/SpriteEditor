@@ -17124,6 +17124,246 @@ l'interpréteur même, le format des tableaux de \code{GET} et les
 restrictions de syntaxe (ici, pas d'indice), puis de vérifier
 l'affichage à des abscisses non alignées.
 
+\subsection{Commodore Plus/4 et C16 : BASIC~3.5 (famille~D)}
+\label{sec:basic-plus4-dev}
+% Sources : ADR-077, [ted-basic] de verification.md, sorties réelles de
+% sprite-cli et rapport de sprite-verify plus4-basic du 12 décembre 2026.
+
+L'export \code{plus4-basic} (12~décembre 2026, ADR-077, F61, section
+\code{[ted-basic]} de \fichier{verification.md}) produit un programme
+\textbf{BASIC~3.5} pour les deux modes de la machine \code{plus4}
+(section~\ref{sec:mat-plus4}), \code{sw-hires} et \code{sw-multicolor},
+sur le Plus/4 \emph{et} le C16. C'est un export de la \textbf{famille~D},
+sans code machine, livré en texte (convention petcat, minuscules, LF) et
+en \fichier{.prg} tokenisé chargé en \hex{\$1001}.
+
+\paragraph{Faits relevés avant d'écrire le générateur.} Le manuel du
+BASIC~3.5 n'a pas servi de source : chaque règle employée a été
+\textbf{mesurée dans VICE~3.7.1} \cite{vice} avec les ROM de
+l'utilisateur, par des sondes lancées par \code{sprite-verify
+plus4-basic} (\code{PLUS4\_BASIC\_PROBE=<programme.bas>},
+\code{PLUS4\_BASIC\_MODEL}, \code{PLUS4\_BASIC\_CYCLES}), qui affichent
+leurs mesures (\code{PEEK}, \code{FRE}, \code{TI}) à l'écran :
+\begin{itemize}
+  \item \textbf{mémoire après \code{GRAPHIC 1}/\code{3}} : luminance en
+    \hex{\$1800}, couleur en \hex{\$1C00}, bitmap en \hex{\$2000}
+    (\code{\$FF14} $=$ \hex{18}, \code{\$FF12} $=$ \hex{C8}). Sur le
+    \textbf{C16}, le texte reste en \hex{\$1001} et la fin du BASIC
+    (\code{\$37/\$38}) descend de \hex{\$3FF6} à \hex{\$1800} :
+    \textbf{2\,047~octets} pour texte, variables, tableaux et chaînes
+    (\code{C16\_LIMIT}). Sur le \textbf{Plus/4}, le texte est
+    \emph{déplacé} en \hex{\$4001} et le programme continue ; fin du
+    BASIC \hex{\$FD00} ;
+  \item \textbf{\code{COLOR n,c,l}} écrit $16l + c - 1$ : le code du
+    profil se traduit par \code{color\_args} ; \code{COLOR 0} $\to$
+    \code{\$FF15}, \code{COLOR 3} $\to$ \code{\$FF16}, \code{COLOR 4}
+    $\to$ bordure ; \code{COLOR 1} et \code{2} ne sont que des couleurs de
+    tracé ; \code{GRAPHIC n,1} remplit chaque cellule de la luminance et
+    de la couleur des couleurs de tracé (\code{\$51}, \code{\$26} $\to$
+    \hex{25}, \hex{16} : \code{CLEAR\_COLORS}) ;
+  \item \textbf{mots-clés} : 126 dans la ROM BASIC 318006-01, jetons
+    \hex{80}--\hex{FD}, ceux du BASIC~V2 suivis de \code{RGR} \ldots{}
+    \code{WHILE} ; identiques à \code{petcat -w3} \cite{vice-petcat} ;
+  \item \textbf{\code{SSHAPE}/\code{GSHAPE}} exacts au pixel, mais
+    \code{GSHAPE} réécrit les attributs des cellules touchées ;
+  \item \textbf{vitesse} (\code{TI}, 16~cellules tracées 10~fois) :
+    \code{GSHAPE} et attributs sauvés 1\,617~jiffies, \code{POKE} depuis
+    des chaînes 2\,741, table en RAM 202 pour 16~cellules
+    ($\approx 0{,}2$~s par cellule) ;
+  \item \textbf{place} : variable simple 7~octets, tableau
+    $5 + 2d$ octets d'en-tête puis 5 par nombre, chaîne $+2$ octets.
+\end{itemize}
+
+\paragraph{Technique retenue.} Une \textbf{table} hors de la mémoire des
+variables reçoit, au lancement, les cellules des sprites décodées des
+\code{DATA} ; le sous-programme \emph{afficher} applique ensuite à
+l'écran exactement \code{native::plus4::Screen::draw}
+(figure~\ref{fig:basic-plus4-table}). Les formes en chaînes de
+\code{SSHAPE} existeraient deux fois en mémoire (texte des \code{DATA} et
+chaînes), ce que le C16 ne permet pas. La table est en \hex{\$0800},
+l'écran texte non affiché (\code{memoire=16}, \code{TEXT\_TABLE},
+2\,048~octets au plus), ou sous \hex{\$FD00} (\code{memoire=64},
+\code{POKE 55,0:POKE 56,page:CLR} juste après \code{GRAPHIC}) ;
+\code{memoire=auto} essaie 16 puis 64 (\code{program\_auto}).
+
+\begin{figure}[htbp]
+  \centering
+  \begin{tikzpicture}[
+      font=\footnotesize,
+      cell/.style={draw, minimum height=6mm, inner sep=1pt, anchor=west},
+      >=Stealth]
+    \node[cell, minimum width=32mm, fill=blue!10] (m) at (0,0) {8 octets de masque};
+    \node[cell, minimum width=32mm, fill=green!10] (d) at (m.east) {8 octets de données};
+    \node[cell, minimum width=12mm, fill=orange!15] (l) at (d.east) {lum ET/OU};
+    \node[cell, minimum width=12mm, fill=red!10] (c) at (l.east) {coul ET/OU};
+    \node[above=1mm of m.north west, anchor=south west] {cellule de la table (20~octets), comme \code{plus4-bitmap}};
+    \node[draw, rounded corners, below=12mm of m.south west, anchor=north west, align=left, text width=40mm] (bm)
+      {bitmap \hex{\$2000} $+ 320r + 8c$\\$\mathit{o} \leftarrow (\mathit{o} \wedge \mathit{m}_k) \vee \mathit{d}_k$, $k = 0..7$};
+    \node[draw, rounded corners, right=6mm of bm, align=left, text width=48mm] (at)
+      {luminance \hex{\$1800} $+ 40r + c$\\couleur \hex{\$1C00} $+ 40r + c$\\même combinaison ET/OU};
+    \draw[->] (m.south) -- (bm.north -| m.south);
+    \draw[->] (d.south) -- ++(0,-6mm) -| ([xshift=8mm]bm.north);
+    \draw[->] (l.south) -- (at.north -| l.south);
+    \draw[->] (c.south) -- (at.north -| c.south);
+  \end{tikzpicture}
+  \caption[Plus/4 : table et affichage de \code{plus4-basic}]{Une cellule
+    de la table de \code{plus4-basic} et son application à l'écran du TED
+    par \code{POKE}/\code{PEEK} ; cellule (\code{c}, \code{r}).}
+  \label{fig:basic-plus4-table}
+\end{figure}
+
+\paragraph{Programme engendré.} \code{basic::plus4::program} prend des
+\code{Params} (mode, registres communs, \code{SpriteData} déjà découpées
+par \code{table\_bytes} depuis le format \code{plus4-bitmap}, tampons,
+mémoire, numérotation, exemple, titre) et rend un \code{Generated}
+(texte, \fichier{.prg}, lignes des sous-programmes, adresses de la table
+et des tampons, \code{MemoryUse}). Ordre des lignes : commentaires,
+saut, \emph{afficher}, \emph{restaurer} (si tampons), couleurs et
+\code{GRAPHIC}, réservation (\code{memoire=64}), tableaux \code{w()},
+\code{h()}, \code{e()}, \code{b()} (et \code{o()}, \code{x()}, \code{y()}
+des tampons), mise à zéro des tampons, chargeur, exemple ou
+\code{END}, puis les \code{DATA}. Chaque cellule est une ligne
+\code{data "\ldots",somme} : \code{cell\_payload} code \hex{00} par
+\code{g}, \hex{FF} par \code{h}, le reste en deux chiffres hexadécimaux
+décodés par \code{DEC}. Les tampons sont au format d'une cellule de
+sprite à masque et ET nuls : pendant l'affichage avec \code{t}, l'octet
+d'écran est copié en \code{g+k+8} avant d'être modifié, et
+\emph{restaurer} relance la boucle d'affichage sur le tampon (\code{g=0}).
+
+\begin{lstlisting}[language=Rust, caption={Doc-test de \code{basic::plus4::program}.}, label={lst:basic-plus4-doctest}]
+use sprite_formats::basic::plus4::{Memory, Params, SpriteData, program};
+use sprite_formats::native::plus4::Plus4Mode;
+// Une cellule opaque de 8×8 : masque nul, données, attributs.
+let mut frame = vec![0u8; 8];
+frame.extend([0xFF, 0x81, 0x81, 0x81, 0x81, 0x81, 0x81, 0xFF]);
+frame.extend([0x88, 0x51, 0x00, 0x26]);
+let sprites = [SpriteData { cells: (1, 1), frames: vec![frame] }];
+let g = program(&Params {
+    mode: Plus4Mode::Hires, shared: (0, 0), sprites: &sprites, slots: 1,
+    memory: Memory::C16, start: 10, step: 10, example: None, title: "demo",
+})?;
+assert!(g.text.contains("graphic 1,1"));
+assert!(g.text.lines().all(|l| l.len() <= 80));
+assert!(g.memory.total() <= g.memory.limit);
+assert_eq!(g.table, 0x0800);
+\end{lstlisting}
+
+\paragraph{Mémoire.} \code{memory\_use} additionne le texte tokenisé,
+7~octets par variable simple (\code{variables} relit les jetons du
+\fichier{.prg} : noms hors chaînes, \code{REM} et \code{DATA}), les
+tableaux et une marge de 128~octets (\code{H\$} lu dans les \code{DATA},
+temporaires de \code{MID\$}, variables de l'utilisateur, pile). Au-delà
+de la limite, l'export est refusé en nommant les options à réduire
+(\code{frames}, \code{fonds}, \code{memoire=64}). Le plus long programme
+accepté sur le C16 (2\,044~octets estimés sur 2\,047) a tourné dans
+l'émulateur.
+
+\paragraph{Tokenisation.} \code{native::plus4\_prg::tokenize} réutilise
+le tokeniseur du C64 (\code{c64\_prg::crunch\_with}, plus long mot-clé
+d'abord, rien après \code{REM} et dans les chaînes ou \code{DATA})
+avec la table \code{keywords\_v35} (V2 puis \code{KEYWORDS\_V35\_EXTRA}),
+liens de lignes recalculés depuis \hex{\$1001}.
+
+\paragraph{Exporteur.} \code{export::Plus4Basic} (\code{plus4-basic},
+statut \code{EmulatorVerified}) accepte les modes de
+\code{Plus4Bitmap}, refuse en multicolore les sprites dont
+\code{\$FF15}/\code{\$FF16} diffèrent de ceux du premier, et écrit
+\fichier{<base>.bas}, \fichier{<base>.prg} et le manifeste (mémoire
+estimée, table, tampons, appel, exemple, chargement). Options :
+\code{ligne}, \code{pas}, \code{exemple}, \code{frames}, \code{fonds}
+(0--16, 1 par défaut), \code{memoire} (\code{16}, \code{64},
+\code{auto}).
+
+\subsection{Vérification du Plus/4 et du C16 dans VICE (BASIC~3.5)}
+\label{sec:basic-plus4-verif-dev}
+
+La cible \code{plus4-basic} de \crate{sprite-verify}
+(\fichier{plus4\_basic.rs}) reprend le lancement de la cible \code{plus4}
+(\code{plus4::launch}, ROM trouvées par \code{find\_roms} et extraites
+dans \fichier{target/verify/plus4-basic/roms}, supprimé à la fin,
+palette \code{write\_vpl}, Xephyr) et procède ainsi :
+\begin{enumerate}
+  \item \code{check\_keywords} relit la table des mots-clés dans la ROM
+    BASIC et la compare à \code{keywords\_v35} ;
+  \item cinq cas pilotés (tableau~\ref{tab:basic-plus4-verif}) : le
+    programme est exporté \emph{sans} exemple ; \code{driven\_program}
+    retire les lignes de pur commentaire (place sur le C16) et remplace
+    la ligne \code{END} par \code{goto 60000}, où une bande de motif
+    (\code{PLUS4\_PATTERN}) et d'attributs est posée aux lignes de
+    cellules 2 à~5, puis les neuf appels de \code{CALLS} sont lus en
+    \code{DATA} (\code{s=9} : restaurer) ;
+  \item l'écran entier (320×200) est comparé au modèle
+    \code{native::plus4::Screen} (fond \code{PLUS4\_BACKGROUND}, bande,
+    appels) ;
+  \item l'exemple livré est lancé avec son attente de touche remplacée
+    par un compteur de tours (\code{stopped\_example}) ;
+    \code{example\_place} calcule la frame et la cellule attendues, la
+    frame y est comparée au projet ;
+  \item le \fichier{.prg} exporté est comparé au \fichier{.bas} tokenisé.
+\end{enumerate}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Cas de la cible \code{plus4-basic} et résultat (12~décembre
+    2026, VICE~3.7.1, ROM BASIC 318006-01).}
+  \label{tab:basic-plus4-verif}
+  \begin{tabularx}{\linewidth}{@{}p{3.4cm}Xr@{}}
+    \toprule
+    Cas & Contenu & Écarts \\
+    \midrule
+    \code{c16pal} haute rés. & \code{memoire=16}, 1~frame, 1~tampon ; 1\,892~octets estimés sur 2\,047 & 0 \\
+    \code{c16pal} multicolore & idem, \code{\$FF15} = \hex{3E}, \code{\$FF16} = \hex{57} ; 1\,899~octets & 0 \\
+    \code{plus4pal} haute rés. & \code{memoire=64}, 2~frames, 2~tampons, table en \hex{\$FB00} & 0 \\
+    \code{plus4pal} multicolore & \code{memoire=64}, 2~frames, 2~tampons & 0 \\
+    \code{plus4pal} multicolore 16 & \code{memoire=16} sur Plus/4, table en \hex{\$0800} & 0 \\
+    exemple \code{c16pal} & 12~frames d'une cellule (2\,044~octets) ; 5~tours : frame~4 en (19,~12) & 0 \\
+    exemple \code{plus4pal} & multicolore, options par défaut (\code{auto} $\to$ 64) ; 3~tours : frame~0 en (20,~11) & 0 \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\noindent Les neuf appels : sprite~0 frame~0 en (2,~2) avec le
+tampon~0, frame~1 en (10,~3) avec le tampon~1, frame~0 en (11,~4) posé
+sur le précédent, restauration du tampon~0, frame~1 en (37,~23) contre
+le coin, en (20,~5) à cheval sur la bande, puis trois appels qui ne
+doivent rien dessiner (colonne~38 avec un sprite de trois cellules,
+frame~2 et sprite~1 inexistants). Durée : une dizaine de secondes ;
+aucun \code{xplus4} ni \code{Xephyr} ne reste (contrôle par \code{ps}).
+Non vérifiés : le matériel, le C116, la saisie au clavier, le chargement
+depuis une disquette.
+
+\subsection{Tests de la tranche BASIC~3.5}
+\label{sec:basic-plus4-tests}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Tests ajoutés avec l'export BASIC~3.5.}
+  \label{tab:basic-plus4-tests}
+  \begin{tabularx}{\linewidth}{@{}p{5.6cm}X@{}}
+    \toprule
+    Test (fichier) & Vérifie \\
+    \midrule
+    \code{native::plus4\_prg::}\allowbreak\code{tests::}\allowbreak\code{matches\_petcat\_reference} & vecteur relevé avec \code{petcat -w3} (mots-clés du BASIC~3.5) \\
+    \code{\dots::}\allowbreak\code{v2\_subset\_is\_unchanged}, \code{matches\_petcat\_tool} & sous-ensemble V2 identique au C64 ; comparaison à l'outil petcat s'il est installé \\
+    \code{basic::plus4::}\allowbreak\code{tests::}\allowbreak\code{table\_reproduces\_the\_screen\_model} & la table appliquée par l'opération du sous-programme (ET masque, OU donnée, bitmap et attributs) donne l'écran de \code{Screen::draw}, dans les deux modes \\
+    \code{\dots::}\allowbreak\code{program\_lines\_tokens\_and\_memory} & lignes $\leq 80$, numéros, jetons, estimation de mémoire, \code{auto} \\
+    \code{\dots::}\allowbreak\code{default\_project\_memory\_choice} & projet par défaut : C16 sans exemple, Plus/4 avec exemple et tampon \\
+    \code{\dots::}\allowbreak\code{variables\_are\_read\_from\_the\_tokens} & variables relevées hors chaînes, \code{REM}, \code{DATA} \\
+    \code{\dots::}\allowbreak\code{colours\_follow\_the\_basic\_35\_convention} & \code{COLOR} des deux modes \\
+    \code{\dots::}\allowbreak\code{refusals} & aucun sprite, 17~tampons, numéros de ligne, mémoire du C16 (accepté en 64), option \code{memoire}, frame tronquée \\
+    \code{\dots::}\allowbreak\code{reference\_program} & vecteur de référence du programme complet \\
+    doc-test de \code{basic::plus4::program} & listing~\ref{lst:basic-plus4-doctest} \\
+    \code{export::tests::}\allowbreak\code{plus4\_basic\_program\_vectors\_and\_refusals} & charge utile d'une cellule, couleurs, \code{memoire=64}, option invalide, registres communs différents \\
+    \code{sprite-cli/tests/plus4.rs} \code{plus4\_basic\_export\_from\_the\_cli} & export par la CLI, manifeste, refus de \code{memoire=32} \\
+    \code{plus4\_basic::tests::*} (\crate{sprite-verify}) & table des mots-clés de la ROM, cas pilotés, exemple arrêté, plus long programme du C16 \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\noindent \fichier{tests/i18n\_exports.rs} couvre l'exporteur (limite de
+ligne de 80~caractères pour \code{c64} et \code{plus4}) dans les quatre
+langues.
+
 \subsection{Suite}
 \label{sec:basic-next}
 

@@ -14,8 +14,8 @@ mémoire de son circuit vidéo) : on peut le
 charger tel quel dans un émulateur ou sur la machine, le recopier au
 clavier, ou y ajouter son propre programme.
 
-\begin{verif}[État au 8 décembre 2026]
-Dix-sept machines sont traitées pour l'instant, avec vingt-cinq exporteurs
+\begin{verif}[État au 12 décembre 2026]
+Dix-huit machines sont traitées pour l'instant, avec vingt-six exporteurs
 \textbf{validés par émulateur} (l'un d'eux restant \enquote{expérimental}
 sur le TO7/70 ; section~\ref{sec:basic-verif}) :
 \begin{itemize}
@@ -115,7 +115,12 @@ sur le TO7/70 ; section~\ref{sec:basic-verif}) :
     programme texte qui affiche les sprites par \texttt{PUT} masqué
     (modes graphiques) ou par \texttt{PEEK} et \texttt{POKE} (160×100),
     sans code machine (famille~D) ; DOSBox, programme lancé par
-    \texttt{GWBASIC PROG.BAS} ; section~\ref{sec:basic-gwbasic}.
+    \texttt{GWBASIC PROG.BAS} ; section~\ref{sec:basic-gwbasic} ;
+  \item le \textbf{Commodore Plus/4}, le \textbf{C16} et le \textbf{C116}
+    (bitmap haute résolution et multicolore), en \textbf{BASIC~3.5}
+    (12~décembre 2026) : \id{plus4-basic}, programme qui pose les sprites
+    par \texttt{PEEK} et \texttt{POKE} masqués, sans code machine
+    (famille~D) ; VICE, C16 et Plus/4 ; section~\ref{sec:basic-plus4}.
 \end{itemize}
 Depuis la \textbf{seconde tranche} (même date), les exporteurs de sprites
 logiciels (CPC, Spectrum, modes bitmap du MSX, QL, Apple~//e)
@@ -174,13 +179,14 @@ de quatre façons, appelées \emph{familles} dans la suite
       du VIC-II par \texttt{POKE}, CPC Plus : registres de l'ASIC par
       \texttt{POKE}, Picocomputer 6502 : XRAM et
       \texttt{xreg} par \texttt{POKE}\ldots), ou poser un rectangle
-      masqué (GW-BASIC : \texttt{PUT}) & MSX :
+      masqué (GW-BASIC : \texttt{PUT}), ou écrire l'écran bitmap par
+      \texttt{POKE} masqués (Plus/4 : \texttt{GRAPHIC}) & MSX :
       \id{msx-basic-sprites} ; C64 : \id{c64-basic-sprites} ;
       CPC Plus : \id{cpcplus-basic} ;
       Picocomputer 6502 : \id{rp6502-basic} ;
       Amiga : \id{amiga-amos}, \id{amiga-}\allowbreak\id{amospro} ; Atari ST :
-      \id{atari-stos} ; PC : \id{pc-gwbasic} ; validés
-      par émulateur ; TI-99/4A prévu \\
+      \id{atari-stos} ; PC : \id{pc-gwbasic} ; Plus/4 et C16 :
+      \id{plus4-basic} ; validés par émulateur ; TI-99/4A prévu \\
     \bottomrule
   \end{tabularx}
 \end{table}
@@ -195,7 +201,8 @@ famille~D seulement (son Microsoft BASIC n'a ni \texttt{USR} ni
 l'ASIC sont des registres en mémoire, qu'un \texttt{POKE} suffit à
 écrire). Le PC CGA et le PC EGA sont en famille~D aussi : GW-BASIC
 n'a besoin d'aucun code machine pour un sprite masqué
-(section~\ref{sec:basic-gwbasic}). Les autres machines de l'éditeur sont
+(section~\ref{sec:basic-gwbasic}), tout comme le BASIC~3.5 du Plus/4 et
+du C16 (section~\ref{sec:basic-plus4}). Les autres machines de l'éditeur sont
 envisagées plus tard ; rien de cela n'est disponible dans cette
 version.
 
@@ -5371,6 +5378,324 @@ dans les deux formes, les blocs et la couleur propre de chaque sprite, les
 couleurs partagées (en multicolore), le chargement du \fichier{.prg} et
 la première ligne de l'exemple. L'en-tête indique le statut
 \enquote{validé par émulateur} et, s'il y en a, les options.
+
+\section{Commodore Plus/4 et C16 : BASIC 3.5, \id{plus4-basic}}
+\label{sec:basic-plus4}
+
+Le TED du Plus/4, du C16 et du C116 n'a \textbf{aucun sprite matériel}
+(section~\ref{sec:plus4}) : un sprite est dessiné dans la mémoire de
+l'écran bitmap. L'exporteur \id{plus4-basic} produit un programme en
+\textbf{BASIC 3.5}, le BASIC de ces machines, qui le fait \textbf{sans
+code machine} : l'instruction \texttt{GRAPHIC} passe en mode bitmap,
+\texttt{COLOR} règle les couleurs, et le sous-programme d'affichage
+combine les octets du sprite à ceux de l'écran par \texttt{PEEK} et
+\texttt{POKE}, exactement comme la routine de \id{plus4-asm} :
+\[
+  \text{écran} \leftarrow (\text{écran} \;\mathtt{AND}\; \text{masque})
+  \;\mathtt{OR}\; \text{données},
+\]
+pour les 8~octets du bitmap de chaque cellule, puis pour son octet de
+luminance et son octet de couleur (format \id{plus4-bitmap},
+section~\ref{sec:sauv-plus4}). L'exporteur est proposé pour les deux
+modes, \id{sw-hires} et \id{sw-multicolor}, dans la fenêtre d'export et
+dans \id{sprite-cli} ; un projet non conforme est refusé. Le choix de
+cette technique, plutôt que les instructions \texttt{SSHAPE} et
+\texttt{GSHAPE} du BASIC 3.5, est expliqué dans le manuel du développeur
+(ADR-077) : les formes en chaînes occuperaient deux fois la mémoire, très
+comptée sur le C16, et \texttt{GSHAPE} réécrit les couleurs des cellules
+qu'il touche.
+
+\paragraph{La mémoire, le point délicat.} Ce qui suit a été relevé dans
+l'émulateur VICE \cite{vice} avec les ROM d'origine. Après
+\texttt{GRAPHIC~1} ou \texttt{GRAPHIC~3}, le bitmap occupe
+\texttt{\$2000}--\texttt{\$3FFF} et les couleurs \texttt{\$1800}--\texttt{\$1FFF}.
+Sur le \textbf{C16} et le \textbf{C116} (16~Ko), le programme reste en
+\texttt{\$1001} et il ne lui reste que \textbf{2\,047~octets} pour son
+texte, ses variables et ses chaînes. Sur le \textbf{Plus/4} (64~Ko), le
+BASIC déplace le programme en \texttt{\$4001} et garde plus de 47\,000~octets.
+D'où l'option \id{memoire} :
+\begin{description}
+  \item[\texttt{memoire=16}] programme pour le C16, le C116 \textbf{et} le
+    Plus/4 : les données des sprites sont rangées dans
+    \texttt{\$0800}--\texttt{\$0FFF}, la mémoire de l'écran texte, qui
+    n'est pas affichée en mode bitmap (2\,048~octets au plus) ;
+  \item[\texttt{memoire=64}] programme pour le Plus/4 seulement : les
+    données sont rangées sous \texttt{\$FD00}, et la fin du BASIC est
+    abaissée en conséquence ;
+  \item[\texttt{memoire=auto}] (par défaut) \texttt{16} si le programme y
+    tient, sinon \texttt{64}. Le manifeste et la deuxième ligne du
+    programme disent ce qui a été retenu.
+\end{description}
+
+\subsection{Pas à pas}
+\label{sec:basic-plus4-pas}
+
+L'exemple part du sprite du tutoriel du C64,
+\fichier{examples/c64-multicolore.rsprite}, converti pour le Plus/4 en
+multicolore avec réparation (chapitre~\ref{chap:conversion}) ; toutes les
+sorties sont réelles.
+
+\paragraph{1. Convertir le projet.}
+\begin{lstlisting}
+$ sprite-cli convert c64-multicolore.rsprite plus4-mc.rsprite --machine plus4 --mode sw-multicolor --repair
+perte : 112 pixel(s) ont changé de couleur (couleur cible la plus proche)
+projet converti : plus4-mc.rsprite
+$ sprite-cli validate plus4-mc.rsprite
+0 erreur(s), 0 avertissement(s)
+\end{lstlisting}
+
+\paragraph{2. Choisir l'exporteur.}
+\begin{lstlisting}
+$ sprite-cli exporters plus4-mc.rsprite
+png-atlas      Planche PNG + métadonnées TXT/JSON                           générique
+plus4-bitmap   Plus/4 et C16 : sprite bitmap masqué + attributs de cellule (TED) validé par émulateur
+plus4-asm      Plus/4 et C16 : routine 6502 d'affichage masqué (vasm) + programme .prg d'exemple validé par émulateur
+plus4-basic    Plus/4 et C16 : programme BASIC 3.5 sans code machine (GRAPHIC, POKE masqués) validé par émulateur
+code-c         Code C/C++ : données natives + fonction d'accès (en-tête .h) validé par tests (vecteurs)
+code-rust      Code Rust : données natives + fonction d'accès (module .rs)  validé par tests (vecteurs)
+code-python    Code Python : données natives + fonction d'accès (module .py) validé par tests (vecteurs)
+\end{lstlisting}
+
+\paragraph{3. Exporter.} Avec les options par défaut, le programme
+d'exemple et un tampon de fond ne tiennent pas dans les 2\,047~octets du
+C16 : \texttt{auto} choisit le Plus/4. Pour viser le C16, on renonce ici
+au tampon (\texttt{fonds=0}) :
+\begin{lstlisting}
+$ sprite-cli export plus4-mc.rsprite --format plus4-basic --out c16 --opt fonds=0
+c16/c64.bas (1735 octets)
+c16/c64.prg (1486 octets)
+c16/c64.manifest.txt (2298 octets)
+\end{lstlisting}
+Demander le C16 avec le tampon donne un refus explicite :
+\begin{lstlisting}
+$ sprite-cli export plus4-mc.rsprite --format plus4-basic --out x --opt memoire=16
+erreur : export non pris en charge : programme de 2218 octets (texte 1852, variables et tableaux 238, marge 128) : au-delà des 2047 octets du BASIC d'un C16 après GRAPHIC ; réduire les frames (--opt frames=a-b), les sprites, leur taille ou les tampons (--opt fonds), ou viser le Plus/4 (--opt memoire=64)
+\end{lstlisting}
+\begin{description}
+  \item[\fichier{c64.bas}] le programme en texte, au format de
+    \textbf{petcat} (outil de VICE) : en \textbf{minuscules}, qui
+    s'affichent en majuscules sur la machine ;
+  \item[\fichier{c64.prg}] le même programme \textbf{tokenisé} (mots-clés
+    du BASIC 3.5 en un octet), précédé de son adresse de chargement
+    \texttt{\$1001} ; identique, octet pour octet, à celui que donne
+    \lstinline{petcat -w3 -o c64.prg -- c64.bas} ;
+  \item[\fichier{c64.manifest.txt}] le manifeste
+    (section~\ref{sec:basic-plus4-manifeste}).
+\end{description}
+
+\paragraph{4. Lancer.} Dans VICE, sur un C16 :
+\begin{lstlisting}
+xplus4 -model c16pal -autostart c64.prg
+\end{lstlisting}
+(sans \texttt{-model c16pal} pour un Plus/4). Le programme charge ses
+\texttt{DATA} (quelques secondes), passe en multicolore, trace une bande
+grise et affiche le sprite au centre, par-dessus : les pixels transparents
+laissent voir la bande (figure~\ref{fig:basic-plus4-capture}). Une touche
+rend le mode texte.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.75\textwidth]{figures/captures/plus4-basic-c16.png}
+  \caption[Plus/4 : programme \id{plus4-basic} sur un C16]{Le programme
+    \fichier{c64.prg} de l'étape~3 exécuté par VICE~3.7.1 en C16
+    (\texttt{-model c16pal}, ROM d'origine) : capture réelle, prise par
+    \id{sprite-verify}. Le fond est la couleur commune \texttt{\$FF15}
+    (\texttt{COLOR 0}), la bande est tracée par \texttt{BOX}, le sprite
+    est posé par le sous-programme d'affichage.}
+  \label{fig:basic-plus4-capture}
+\end{figure}
+
+\subsection{Le programme produit}
+\label{sec:basic-plus4-programme}
+
+Voici \fichier{c64.bas} en entier :
+\begin{lstlisting}
+10 rem c64 - commodore plus/4
+20 rem multicolore 160x200, 1 sprite(s), 1 frame(s), c16, c116 et plus/4
+30 rem afficher : s=..:f=..:c=0-39:r=0-24:gosub 50
+40 goto 140
+50 if s<0 or s>=ns or f<0 or c<0 or r<0 then return
+60 if f>=e(s) or c+w(s)>40 or r+h(s)>25 then return
+70 u=w(s):v=h(s):a=8192+320*r+8*c:q=6144+40*r+c
+80 m=b(s)+20*u*v*f
+90 for i=1 to v:for j=1 to u:for k=0 to 7
+100 poke a+k,(peek(a+k)and peek(m+k))or peek(m+k+8):next
+110 poke q,(peek(q)and peek(m+16))or peek(m+17)
+120 poke q+1024,(peek(q+1024)and peek(m+18))or peek(m+19)
+130 m=m+20:a=a+8:q=q+1:next:a=a+320-8*u:q=q+40-u:next:return
+140 color 4,1,0:color 1,2,5:color 2,7,2:color 0,8,6:color 3,14,1:graphic 3,1
+150 ns=1:nt=0:dim w(0),h(0),e(0),b(0)
+160 a=2048:for s=0 to ns-1:read w(s),h(s),e(s):b(s)=a
+170 a=a+20*w(s)*h(s)*e(s):next
+180 a=2048:for u=1 to 9:read h$,p:z=0:i=1:for k=0 to 19
+190 v$=mid$(h$,i,1):i=i+1:v=-(v$="h")*255
+200 if v$<"g" then v=dec(v$+mid$(h$,i,1)):i=i+1
+210 poke a+k,v:z=z+v:next:a=a+20:if z<>p then 230
+220 next:goto 240
+230 graphic 0:scnclr:print "erreur data ligne";320+(u-1)*10:end
+240 s=0:f=0:c=18:r=11:d=0:rem exemple
+250 box 1,0,98,159,101,0,1
+260 gosub 50:f=f+1:if f>=e(0) then f=0
+270 z=ti:c=c+d:if c<0 or c+w(0)>40 then d=-d:c=c+2*d
+280 if ti-z<8 then 280
+290 get k$:if k$="" then 260
+300 graphic 0:scnclr:end
+310 data 3,3,1
+320 data "hfcf0f0f0f0fchgggggggghghg",2484
+330 data "ggggggggggc3c3g55ggf8020f20",772
+340 data "h3f0f0f0f0f3fhgggggggghghg",1206
+350 data "hfcf0c3c3c3hhg030f3c3cggghghg",2490
+360 data "c3gggggg3cghhhhh5541f8020f20",1977
+370 data "h3f0fc3c3c3hhgc0f03c3cggghghg",2490
+380 data "hhfcf0hhhhgg0105ggggf8020f20",2325
+390 data "3c3c3c3chhhh41414141ggggf8020f20",1817
+400 data "hh3f0fhhhhgg4050ggggf8020f20",2049
+\end{lstlisting}
+Il se lit ainsi :
+\begin{description}
+  \item[Lignes 10 à 30] commentaires : titre, mode, nombre de sprites et
+    de frames, machines visées, forme de l'appel et numéro de la ligne du
+    sous-programme ; la ligne~40 saute par-dessus les sous-programmes.
+  \item[Lignes 50 à 130] le sous-programme \emph{afficher}
+    (section~\ref{sec:basic-plus4-appel}).
+  \item[Ligne 140] les couleurs, puis le mode. \texttt{COLOR n,c,l} écrit
+    la couleur \texttt{c} (1 à 16, c'est-à-dire la teinte $c-1$) de
+    luminance \texttt{l} (0 à 7) : le code TED vaut $16l + c - 1$.
+    \texttt{COLOR 4} est la bordure (noire) ; \texttt{COLOR 1} et
+    \texttt{COLOR 2} sont les couleurs de tracé, qui donnent aussi aux
+    cellules de l'écran effacé leur luminance (\texttt{\$25}) et leur
+    couleur (\texttt{\$16}) ; en multicolore, \texttt{COLOR 0} et
+    \texttt{COLOR 3} règlent les registres communs \texttt{\$FF15} (ici
+    \texttt{\$67}) et \texttt{\$FF16} (\texttt{\$1D}), entrées~0 et~1 de la
+    palette du projet. \texttt{GRAPHIC 3,1} passe en multicolore (1 :
+    haute résolution) et efface l'écran.
+  \item[Lignes 150 à 170] le nombre de sprites \texttt{ns} et de tampons
+    \texttt{nt} ; pour chaque sprite, sa largeur et sa hauteur en cellules
+    \texttt{w()}, \texttt{h()}, son nombre de frames \texttt{e()} et
+    l'adresse de sa frame~0 dans la table, \texttt{b()} (ligne
+    \texttt{data 3,3,1} : 3×3 cellules, 1 frame).
+  \item[Lignes 180 à 230] le chargeur : une ligne \texttt{DATA} par
+    cellule, 20~octets (8 de masque, 8 de données, puis luminance ET/OU et
+    couleur ET/OU) écrits en \texttt{\$0800} et suivants. Dans la chaîne,
+    \texttt{g} vaut \texttt{\$00} et \texttt{h} vaut \texttt{\$FF} (les
+    octets les plus fréquents d'un masque) ; les autres octets sont en
+    deux chiffres hexadécimaux. Le nombre qui suit est la somme des
+    20~octets : une faute de frappe arrête le programme en nommant la
+    ligne fautive.
+  \item[Lignes 240 à 300] le programme d'exemple : sprite~0 au centre
+    (cellule 18, 11), bande pleine tracée par \texttt{BOX} à mi-hauteur,
+    frames enchaînées au rythme du projet (\texttt{TI} avance de 60 par
+    seconde), jusqu'à une touche. Sans tampon, le sprite reste en place
+    (\texttt{d=0}) ; avec un tampon, il se déplace d'une cellule par
+    frame et le fond est restauré derrière lui.
+  \item[Lignes 310 à 400] les \texttt{DATA}.
+\end{description}
+
+\subsection{Afficher et restaurer : les sous-programmes}
+\label{sec:basic-plus4-appel}
+
+Pour afficher la frame \texttt{f} du sprite \texttt{s} à la cellule
+(\texttt{c}, \texttt{r}) --- colonne 0 à 39, ligne 0 à 24 ; une cellule
+fait 8×8~pixels en haute résolution, 4×8 pixels doubles en multicolore :
+\begin{lstlisting}
+s=0:f=0:c=5:r=3:gosub 50
+\end{lstlisting}
+Le sprite doit tenir \textbf{entier} dans l'écran
+($\mathtt{c}+\text{largeur} \le 40$, $\mathtt{r}+\text{hauteur} \le 25$) :
+sinon, comme pour un numéro de sprite ou de frame inexistant, rien n'est
+dessiné. Le positionnement se fait à la \textbf{cellule} : un décalage au
+pixel changerait les couleurs de la cellule voisine.
+
+Avec des tampons de fond (option \id{fonds}, 1 par défaut ; ici le
+programme par défaut, pour le Plus/4), l'appel prend aussi
+\texttt{t}, le tampon où sauver ce que le sprite va recouvrir ; un
+second sous-programme le remet :
+\begin{lstlisting}
+80 u=w(s):v=h(s):a=8192+320*r+8*c:q=6144+40*r+c:g=0
+90 if t>=0 and t<nt then o(t)=s+1:x(t)=c:y(t)=r:g=64436+180*t
+110 for i=1 to v:for j=1 to u:for k=0 to 7:if g then poke g+k+8,peek(a+k)
+130 if g then poke g+17,peek(q):poke g+19,peek(q+1024):g=g+20
+170 if t<0 or t>=nt then return
+180 if o(t)=0 then return
+190 g=o(t)-1:o(t)=0:m=64436+180*t:u=w(g):v=h(g):g=0
+200 a=8192+320*y(t)+8*x(t):q=6144+40*y(t)+x(t):goto 110
+240 for a=64436 to 64615:poke a,0:next
+\end{lstlisting}
+\texttt{t=0:gosub 60} sauve et affiche ; plus tard, \texttt{t=0:gosub
+170} restaure le fond (le sprite disparaît). Un \texttt{t} hors de
+0~à~\texttt{nt}$-1$ (par exemple $-1$) affiche sans rien sauver. Chaque
+tampon a la taille du plus grand sprite (20~octets par cellule), au format
+d'une cellule de sprite au masque nul, mis à zéro au lancement (ligne
+240) : la restauration emploie la même boucle que l'affichage.
+
+Le sous-programme modifie les variables \texttt{a}, \texttt{g},
+\texttt{i}, \texttt{j}, \texttt{k}, \texttt{m}, \texttt{q}, \texttt{u} et
+\texttt{v} ; il compte environ \textbf{0,2~seconde par cellule}
+(mesuré dans VICE) : le BASIC 3.5 est lent, et un sprite de 3×3~cellules
+met près de deux secondes à s'afficher.
+
+\subsection{Ajouter son propre programme}
+
+Le plus simple est de remplacer les lignes de l'exemple (option
+\texttt{exemple=non} : la ligne \texttt{end} suit alors le chargeur) et
+d'appeler les sous-programmes. Attention :
+\begin{itemize}
+  \item sur le C16, la place est comptée : le manifeste donne la mémoire
+    estimée (programme, variables, marge de 128~octets) ; chaque ligne
+    ajoutée la réduit ;
+  \item en \texttt{memoire=16}, les données des sprites sont dans
+    l'écran texte : un message d'erreur, un \texttt{PRINT} ou le retour au
+    mode texte (\texttt{GRAPHIC 0}) les effacent. Un nouveau \texttt{RUN}
+    les recharge ;
+  \item ne changez pas les registres communs (\texttt{COLOR 0} et
+    \texttt{COLOR 3} en multicolore) : les couleurs des sprites en
+    dépendent.
+\end{itemize}
+
+\subsection{Options de \id{plus4-basic}}
+\label{sec:basic-plus4-options}
+
+\begin{center}
+\begin{tabular}{@{}lp{0.62\linewidth}l@{}}
+  \toprule
+  Option & Rôle & Défaut \\
+  \midrule
+  \id{ligne} & premier numéro de ligne & 10 \\
+  \id{pas} & pas de numérotation (numéros jusqu'à 63\,999) & 10 \\
+  \id{exemple} & ajouter le programme d'exemple (\texttt{oui}/\texttt{non}) & oui \\
+  \id{frames} & frames exportées de chaque sprite, \enquote{a-b} & toutes \\
+  \id{fonds} & tampons de fond, 0 à 16 & 1 \\
+  \id{memoire} & \texttt{16} (C16, C116 et Plus/4), \texttt{64} (Plus/4), \texttt{auto} & auto \\
+  \bottomrule
+\end{tabular}
+\end{center}
+Toutes les lignes tiennent en 80~caractères (deux lignes de l'écran) et
+peuvent être retapées. En multicolore, tous les sprites exportés ensemble
+doivent avoir les mêmes registres communs (entrées~0 et~1 de leurs
+palettes) : sinon l'export est refusé, puisque l'écran n'en a qu'une paire.
+
+\subsection{Le manifeste}
+\label{sec:basic-plus4-manifeste}
+
+Partie \texttt{Contenu} du manifeste de l'export par défaut (Plus/4,
+sortie réelle) :
+\begin{lstlisting}
+## Contenu
+c64.bas, c64.prg : BASIC 3.5, GRAPHIC 3 (multicolore) ; Plus/4 seulement (64 Ko, fin du BASIC abaissée) ; programme 1916 octets, variables et tableaux 238, marge 128 : 2282 octets sur 47871 ; table de 360 octets en $FB00.
+sprite 0 : « c64 », 12×21, 3×3 cellules, 1 frame(s) de 180 octets dans la table
+couleurs communes : COLOR 0 → $FF15 = $67 (paire 00), COLOR 3 → $FF16 = $1D (paire 11)
+afficher : s=sprite:f=frame:c=colonne:r=ligne:t=tampon:GOSUB 60 (cellule de 4×8 pixels ; sprite entier à l'écran, sinon rien n'est dessiné).
+fonds : 1 tampon(s) de 180 octets en $FBB4 ; t=tampon:GOSUB 170 restaure ce qu'un affichage avec ce tampon a recouvert (t hors de 0–0 : aucune sauvegarde).
+exemple à partir de la ligne 330 : premier sprite au centre sur une bande pleine, frames enchaînées, déplacé d'une cellule par frame, le tampon 0 restaurant le fond ; une touche rend le mode texte.
+chargement : LOAD "c64",8 (ou le .prg dans l'émulateur), puis RUN ; le .bas se convertit par petcat -w3 -o c64.prg -- c64.bas.
+\end{lstlisting}
+
+\paragraph{Vérification.} \id{sprite-verify plus4-basic} lance les
+programmes exportés dans VICE~3.7.1 sur un C16 et un Plus/4, en haute
+résolution et en multicolore, et compare tout l'écran au modèle de
+l'éditeur : 0~écart dans les cinq cas (affichages, restaurations, bords,
+appels ignorés), exemples exacts (12~décembre 2026). Statut :
+\textbf{validé par émulateur} ; non essayé sur matériel.
 
 \section{Sinclair QL : \id{ql-basic} et \id{ql-basic-ext}}
 \label{sec:basic-ql}
@@ -11144,11 +11469,34 @@ une clé USB, les grands programmes, le matériel réel (RP6502-PICO ou
 RP6502-FPGA) et sa limite de temps par ligne.
 \end{verif}
 
+\begin{verif}
+\id{plus4-basic} est \textbf{validé par émulateur} (12~décembre 2026,
+VICE~3.7.1 \texttt{xplus4} sans fenêtre, ROM d'origine fournies par
+l'utilisateur, BASIC 318006-01). La commande
+\lstinline{cargo run -p sprite-verify -- plus4-basic} relit d'abord la
+table des mots-clés dans la ROM BASIC (126~mots, identiques à ceux du
+tokeniseur de l'éditeur), puis lance cinq programmes exportés sans
+exemple, sur un C16 (\texttt{-model c16pal}, 16~Ko) et un Plus/4, en
+haute résolution et en multicolore, avec \texttt{memoire=16} et
+\texttt{memoire=64}. La ligne \texttt{END} y saute vers des lignes
+ajoutées : une bande de motif et de couleurs, puis neuf appels (deux
+affichages avec tampon, un sprite posé sur un autre, une restauration,
+les bords droit et bas, un sprite à cheval sur la bande, et trois appels
+qui ne doivent rien dessiner). L'\textbf{écran entier} (320×200) est
+comparé au modèle de l'éditeur : \textbf{0~écart dans les cinq cas}. Le
+programme d'exemple livré est lancé aussi, sur le C16 (12~frames, le
+plus long programme accepté) et sur le Plus/4 ; son attente de touche est
+remplacée par un compteur de tours, et la frame attendue est retrouvée
+exacte, à la cellule attendue. Ne sont pas exercés : le C116 (même
+mémoire que le C16, non émulé séparément), la saisie au clavier, le
+chargement depuis une disquette et le matériel réel.
+\end{verif}
+
 \section{Limites}
 \label{sec:basic-limites}
 
 \begin{itemize}
-  \item \textbf{Douze machines} : Amstrad CPC 464/664/6128, modes 0,
+  \item \textbf{Dix-sept machines} : Amstrad CPC 464/664/6128, modes 0,
     1 et~2, ZX Spectrum 48K (128K en mode~48), MSX (sprites matériels
     du MSX1, du MSX2, du MSX2+ et du turbo~R ; modes bitmap SCREEN~5 à~8,
     10 et~12 du MSX2, du MSX2+ et du turbo~R), Commodore~64 (sprites
@@ -11157,15 +11505,18 @@ RP6502-FPGA) et sa limite de temps par ligne.
     Atmos (HIRES), SAM Coupé (MODE~1 à~4), Thomson (MO5, TO8 en
     attributs, bitmap~4 et~16, TO9 en attributs ; TO7/70 expérimental),
     DAI (352, 176 et 88~points, 16 et 4~couleurs), Enterprise (PIXEL
-    et LPIXEL, 2, 4, 16 et 256~couleurs) et Picocomputer 6502 (modes~4
-    et~5 du VGA, sprites matériels).
-    Le \textbf{CPC Plus}
-    n'est pas proposé : ses encres sont celles de l'ASIC, que \texttt{INK}
-    ne sait pas programmer ; la double haute résolution de l'Apple~//e non
-    plus (page auxiliaire trop longue à effacer en BASIC, aucune
+    et LPIXEL, 2, 4, 16 et 256~couleurs), Picocomputer 6502 (modes~4
+    et~5 du VGA, sprites matériels), Amstrad CPC Plus (sprites de l'ASIC
+    seulement, famille~D ; ses modes logiciels ne sont pas proposés :
+    leurs encres sont celles de l'ASIC, que \texttt{INK} ne sait pas
+    programmer), Amiga OCS (AMOS et AMOS Professional), Atari ST et STE
+    (STOS), PC CGA et EGA (GW-BASIC) et Commodore Plus/4, C16 et C116
+    (BASIC~3.5). La double haute résolution de l'Apple~//e n'est pas
+    proposée (page auxiliaire trop longue à effacer en BASIC, aucune
     instruction de tracé). Famille~B hors CPC, QL, Apple~//e, Atmos et SAM
     Coupé,
-    famille~C hors Spectrum, famille~D hors MSX, C64 et Picocomputer 6502, et autres
+    famille~C hors Spectrum, famille~D hors MSX, C64, Picocomputer 6502,
+    CPC Plus, Amiga, Atari ST, PC et Plus/4, et autres
     machines : prévus.
   \item \textbf{STOS Basic} (\id{atari-stos}, Atari ST et STE) : basse et
     moyenne résolution seulement (la haute résolution n'est pas un mode
@@ -11181,6 +11532,13 @@ RP6502-FPGA) et sa limite de temps par ligne.
     cellule, écran fragile (\texttt{PRINT}, \texttt{CLS}, invite) et
     neige non évitée sur la carte IBM ; pas de \texttt{SCREEN 9} avec
     une carte EGA de 64~Ko (section~\ref{sec:basic-gwbasic-limites}).
+  \item \textbf{BASIC~3.5} (\id{plus4-basic}, Plus/4, C16 et C116) :
+    positionnement à la cellule ; environ 0,2~seconde par cellule
+    affichée ; sur le C16, programme, variables et données limités à
+    2\,047~octets, et données des sprites (2\,048~octets au plus) dans
+    l'écran texte, effacées par un retour au mode texte ; une seule paire
+    de couleurs communes en multicolore
+    (section~\ref{sec:basic-plus4}).
   \item \textbf{Pas de découpage} aux bords de l'écran : un sprite qui
     dépasserait n'est pas dessiné du tout (sauf les sprites matériels du
     Picocomputer 6502, que le VGA découpe lui-même).

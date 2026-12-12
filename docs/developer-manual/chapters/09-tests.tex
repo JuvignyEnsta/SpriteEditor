@@ -1658,6 +1658,7 @@ cargo run -p sprite-verify -- gwbasic    # GW-BASIC 3.23 dans DOSBox (cga, ega),
 cargo run -p sprite-verify -- tandy      # DOSBox-X (machine=tandy), Video II 640x200x16, second modèle (ADR-071)
 cargo run -p sprite-verify -- vga        # DOSBox, mode 13h
 cargo run -p sprite-verify -- plus4      # VICE (xplus4), Plus/4 et C16, bitmap haute résolution et multicolore (ADR-076)
+cargo run -p sprite-verify -- plus4-basic # VICE (xplus4), programmes BASIC 3.5 sur C16 et Plus/4 (ADR-077)
 # les cibles à fenêtre tournent dans un serveur Xephyr commun (capture::display)
 cargo run -p sprite-verify               # « all » par défaut
 # résultats : target/verify/<cible>/ (sources, binaires, captures, rapport.txt)
@@ -1668,7 +1669,7 @@ cargo run -p sprite-verify               # « all » par défaut
 amiga-sw, msx2plus, turbor, msx2-or, sam, amiga, aga, archimedes, atari,
 next, sam-basic, oric-basic, oric, rp6502, rp6502-basic, ep-basic,
 dai-basic, thomson-basic, thomson, apple2, apple2gs, ql, cga, ega, gwbasic, tandy, vga, c64,
-plus4, c64-composite, msx1-composite (quarante-sept cibles ; \code{plus4}, juste après \code{c64}, depuis le 12~décembre 2026 ; \code{cga} et \code{ega}, entre \code{ql} et \code{vga},
+plus4, plus4-basic, c64-composite, msx1-composite (quarante-huit cibles ; \code{plus4}, juste après \code{c64}, depuis le 12~décembre 2026, suivie de \code{plus4-basic} le même jour ; \code{cga} et \code{ega}, entre \code{ql} et \code{vga},
 depuis le 8~décembre 2026, suivies de \code{gwbasic} puis de \code{tandy} le même jour ; les deux dernières depuis le 4~décembre 2026 ; \code{cpcplus-basic}, ajoutée le même jour,
 s'exécute entre \code{a2-basic} et \code{cpc-basic} ; \code{amos},
 ajoutée le 6~décembre 2026, s'exécute après les autres, suivie
@@ -1714,8 +1715,8 @@ quarante cibles et \code{all}, \code{msx2-sw}, \code{dai},
 \code{a2-basic}, \code{oric-basic}, \code{sam-basic},
 \code{thomson-basic}, \code{dai-basic}, \code{ep-basic},
 \code{rp6502}, \code{rp6502-basic}, \code{cpcplus-basic}, \code{amos},
-\code{amos-tokens}, \code{gwbasic}, \code{tandy} et \code{plus4} compris).
-La cible \code{plus4} exige \code{xplus4} (VICE), \code{vasm6502\_oldstyle}, \code{unzip} pour une archive, et les ROM de l'utilisateur (section~\ref{sec:verif-plus4}).
+\code{amos-tokens}, \code{gwbasic}, \code{tandy}, \code{plus4} et \code{plus4-basic} compris).
+La cible \code{plus4} exige \code{xplus4} (VICE), \code{vasm6502\_oldstyle}, \code{unzip} pour une archive, et les ROM de l'utilisateur (section~\ref{sec:verif-plus4}) ; \code{plus4-basic} les mêmes, sans vasm (section~\ref{sec:verif-plus4-basic}).
 La cible \code{tandy} exige DOSBox-X (\code{dosbox-x} dans le \code{PATH}).
 La cible \code{gwbasic} exige la disquette de GW-BASIC~3.23 de
 l'utilisateur (\code{GWBASIC\_DISK}, sinon
@@ -3699,6 +3700,33 @@ l'écran entier dans les quatre cas, 536 pixels opaques sur 536 en haute
 résolution et 246 sur 246 en multicolore ; la copie des ROM est supprimée.
 Aucun processus \code{xplus4} ni \code{Xephyr} ne reste après
 l'exécution (contrôle par \code{ps}).
+
+\subsection{Programmes BASIC~3.5 du Plus/4 et du C16 dans VICE (12~décembre 2026)}
+\label{sec:verif-plus4-basic}
+
+\fichier{plus4\_basic.rs} (cible \code{plus4-basic}) exécute les
+programmes de \code{plus4-basic} dans le vrai BASIC~3.5 (ROM 318006-01 de
+l'utilisateur) sous VICE~3.7.1 \code{xplus4}, par le lancement de la
+cible \code{plus4} (\code{plus4::launch} : mêmes options, mêmes ROM
+extraites, ici dans \fichier{target/verify/plus4-basic/roms}, supprimé à
+la fin ; \code{-limitcycles 150000000}). Le \fichier{.prg} lancé est le
+\fichier{.bas} exporté, complété puis tokenisé par l'éditeur ; aucun
+outil de construction n'intervient. La table des mots-clés de la ROM
+est d'abord relue et comparée à celle du tokeniseur (\textbf{126 = 126}).
+Cinq cas pilotés et deux exemples, \textbf{0~écart} sur l'écran entier
+dans chacun (tableau~\ref{tab:basic-plus4-verif}, procédure
+section~\ref{sec:basic-plus4-verif-dev}) ; le \fichier{.prg} exporté est
+identique au \fichier{.bas} tokenisé. \code{PLUS4\_BASIC\_PROBE=<fichier.bas>}
+lance un programme sonde quelconque (modèle \code{PLUS4\_BASIC\_MODEL},
+\code{c16pal} par défaut ; durée \code{PLUS4\_BASIC\_CYCLES}) et écrit
+\fichier{sonde.png} : c'est ainsi que les faits de la section
+\code{[ted-basic]} de \fichier{verification.md} ont été relevés. Tests
+unitaires de la cible : \code{rom\_keyword\_table\_is\_parsed},
+\code{driven\_cases\_export\_and\_keep\_their\_subroutines},
+\code{example\_is\_stopped\_and\_its\_place\_computed},
+\code{largest\_c16\_program\_is\_just\_under\_the\_limit}. Aucun processus
+\code{xplus4} ni \code{Xephyr} ne reste après l'exécution (contrôle par
+\code{ps}).
 
 \subsection{Programmes GW-BASIC dans DOSBox (8~décembre 2026)}
 \label{sec:verif-gwbasic}

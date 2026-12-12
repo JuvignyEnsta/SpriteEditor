@@ -24,7 +24,7 @@ use sprite_i18n::tr;
 
 /// Mots-clés du BASIC V2, jetons `&80` à `&CB`, dans l'ordre de la table
 /// de la ROM (l'ordre décide : `input#` avant `input`, `goto` avant `go`).
-const KEYWORDS: [&str; 76] = [
+pub(crate) const KEYWORDS: [&str; 76] = [
     "end", "for", "next", "data", "input#", "input", "dim", "read", "let", "goto", "run", "if",
     "restore", "gosub", "return", "rem", "stop", "on", "wait", "load", "save", "verify", "def",
     "poke", "print#", "print", "cont", "list", "clr", "cmd", "sys", "open", "close", "get", "new",
@@ -41,7 +41,7 @@ const REM: u8 = 0x8F;
 pub const BASIC_START: u16 = 0x0801;
 
 /// Caractère ASCII → PETSCII (convention petcat).
-fn petscii(c: char) -> Result<u8, FormatError> {
+pub(crate) fn petscii(c: char) -> Result<u8, FormatError> {
     match c {
         'a'..='z' => Ok(c as u8 - 32),
         'A'..='Z' => Ok(c as u8 + 0x80),
@@ -54,6 +54,14 @@ fn petscii(c: char) -> Result<u8, FormatError> {
 
 /// Tokenise le texte d'une ligne (sans son numéro).
 fn crunch(text: &str) -> Result<Vec<u8>, FormatError> {
+    crunch_with(text, &KEYWORDS)
+}
+
+/// Tokenise le texte d'une ligne (sans son numéro) avec la table de
+/// mots-clés `keywords` (jeton `&80` + rang ; les 76 premiers mots-clés,
+/// `DATA` en `&83` et `REM` en `&8F` compris, sont ceux du BASIC V2, que le
+/// BASIC 3.5 du Plus/4 prolonge : voir [`super::plus4_prg`]).
+pub(crate) fn crunch_with(text: &str, keywords: &[&str]) -> Result<Vec<u8>, FormatError> {
     let chars: Vec<char> = text.chars().collect();
     let mut out = Vec::new();
     let mut i = 0;
@@ -71,7 +79,7 @@ fn crunch(text: &str) -> Result<Vec<u8>, FormatError> {
         }
         data = false;
         let rest: String = chars[i..].iter().collect();
-        if let Some((n, k)) = KEYWORDS
+        if let Some((n, k)) = keywords
             .iter()
             .enumerate()
             .find(|(_, k)| rest.starts_with(*k))

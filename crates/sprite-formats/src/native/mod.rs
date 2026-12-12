@@ -42,6 +42,7 @@ pub mod oric;
 pub mod oric_tap;
 pub mod pc;
 pub mod plus4;
+pub mod plus4_prg;
 pub mod ql;
 pub mod rp6502;
 pub mod sam;

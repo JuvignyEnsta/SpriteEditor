@@ -358,6 +358,7 @@ static EXPORTERS: &[&dyn Exporter] = &[
     &OricBasicExt,
     &Plus4Bitmap,
     &Plus4Asm,
+    &Plus4Basic,
     &VgaLinear,
     &VgaAsm,
     &CgaLinear,
@@ -5638,6 +5639,250 @@ impl Exporter for Plus4Asm {
         });
         Ok(ExportOutput {
             files,
+            manifest,
+            records: Vec::new(),
+        })
+    }
+}
+
+/// Options de l'export BASIC 3.5 (Plus/4, C16, C116).
+const PLUS4_BASIC_OPTIONS: &[ExportOption] = &[
+    ExportOption {
+        name: "ligne",
+        description: ts!("premier numéro de ligne"),
+        default: "10",
+    },
+    ExportOption {
+        name: "pas",
+        description: ts!("pas de numérotation"),
+        default: "10",
+    },
+    ExportOption {
+        name: "exemple",
+        description: ts!("ajouter le programme d'exemple (oui/non)"),
+        default: ts!("oui"),
+    },
+    ExportOption {
+        name: "frames",
+        description: ts!("frames exportées de chaque sprite, « a-b » (numéros à partir de 0)"),
+        default: ts!("toutes"),
+    },
+    ExportOption {
+        name: "fonds",
+        description: ts!(
+            "tampons de fond (0 à 16) : sauvegarde de ce que recouvre un affichage, pour l'effacer"
+        ),
+        default: "1",
+    },
+    ExportOption {
+        name: "memoire",
+        description: ts!(
+            "machine visée : 16 (C16, C116 et Plus/4 ; 2 047 octets de BASIC après GRAPHIC), 64 (Plus/4 seulement) ou auto (16 si le programme y tient)"
+        ),
+        default: "auto",
+    },
+];
+
+/// Statut de `plus4-basic` : vecteur de référence du programme, tokenisation
+/// comparée à petcat, et `sprite-verify plus4-basic` (VICE 3.7.1 `xplus4`,
+/// modèles Plus/4 et C16, haute résolution et multicolore : écran entier
+/// identique au modèle, le 12/12/2026).
+const PLUS4_BASIC_STATUS: ExportStatus = ExportStatus::EmulatorVerified;
+
+/// Programme BASIC 3.5 (Plus/4, C16, C116) : table en RAM et `POKE`
+/// masqués, sans code machine (ADR-077).
+pub struct Plus4Basic;
+
+impl Exporter for Plus4Basic {
+    fn is_basic_program(&self) -> bool {
+        true
+    }
+    fn id(&self) -> &'static str {
+        "plus4-basic"
+    }
+    fn name(&self) -> &'static str {
+        t("Plus/4 et C16 : programme BASIC 3.5 sans code machine (GRAPHIC, POKE masqués)")
+    }
+    fn status(&self) -> ExportStatus {
+        PLUS4_BASIC_STATUS
+    }
+    fn description(&self) -> &'static str {
+        t(
+            "Programme BASIC 3.5 (.bas au format petcat, en minuscules) et .prg tokenisé (chargé en $1001, \
+         LOAD puis RUN). GRAPHIC 1 (haute résolution) ou GRAPHIC 3 (multicolore ; COLOR 0 = $FF15, COLOR 3 \
+         = $FF16) ; les cellules plus4-bitmap (20 octets : masque, données, luminance AND/OR, couleur \
+         AND/OR) sont décodées de DATA à somme de contrôle (g = $00, h = $FF, sinon deux chiffres \
+         hexadécimaux) dans une table en $0800 (écran texte, non affiché ; memoire=16, C16 et Plus/4) ou \
+         sous $FD00 (memoire=64, Plus/4). Sous-programme d'affichage : s = sprite, f = frame, c = colonne \
+         0–39, r = ligne 0–24 de cellule, t = tampon de fond, puis GOSUB ; écran = (écran AND masque) OR \
+         données, attributs compris ; appel hors de l'écran ignoré. Restaurer : t, puis GOSUB. Vérifié \
+         dans VICE (xplus4, Plus/4 et C16) : sprite-verify plus4-basic.",
+        )
+    }
+    fn supports(&self, machine: &str, mode: &str) -> bool {
+        Plus4Bitmap.supports(machine, mode)
+    }
+    fn options(&self) -> &'static [ExportOption] {
+        PLUS4_BASIC_OPTIONS
+    }
+    fn export(&self, ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatError> {
+        use crate::basic::plus4::{Example, Memory, Params, SpriteData, program_auto};
+        let mode = plus4_mode(ctx)?;
+        let range = frame_range(ctx.options)?;
+        let memory = Memory::from_option(ctx.options.get("memoire"))?;
+        let mut sprites = Vec::new();
+        let mut manifest = Vec::new();
+        let mut shared: Option<(u8, u8)> = None;
+        for (n, &sref) in ctx.sprites.iter().enumerate() {
+            let sprite = ctx.project.sprite(sref)?;
+            let cc = ColorContext::for_sprite(ctx.mode, ctx.project, sprite);
+            if mode == plus4::Plus4Mode::Multicolor {
+                let regs = plus4::shared_registers(&cc.codes);
+                match shared {
+                    Some(first) if first != regs => {
+                        return Err(FormatError::Unsupported(tr!(
+                            "sprite « {} » : couleurs communes $FF15 = ${:02X}, $FF16 = ${:02X}, différentes de celles du premier sprite (${:02X}, ${:02X}) ; un écran multicolore n'en a qu'une paire",
+                            sprite.name,
+                            regs.0,
+                            regs.1,
+                            first.0,
+                            first.1
+                        )));
+                    }
+                    _ => shared = Some(regs),
+                }
+            }
+            let frames: Vec<_> = scoped_frames(ctx.project, &[sref])
+                .into_iter()
+                .enumerate()
+                .filter(|(i, _)| range.is_none_or(|(a, b)| (a..=b).contains(i)))
+                .map(|(_, f)| f)
+                .collect();
+            if frames.is_empty() {
+                return Err(FormatError::Unsupported(tr!(
+                    "sprite « {} » : aucune frame dans l'intervalle demandé",
+                    sprite.name
+                )));
+            }
+            let encoded = frames
+                .iter()
+                .map(|f| plus4::encode_frame(mode, &cc, f.frame))
+                .collect::<Result<Vec<_>, _>>()?;
+            let cells = plus4::cells(mode, sprite.size);
+            manifest.push(tr!(
+                "sprite {n} : « {} », {}×{}, {}×{} cellules, {} frame(s) de {} octets dans la table",
+                sprite.name,
+                sprite.size.width,
+                sprite.size.height,
+                cells.0,
+                cells.1,
+                encoded.len(),
+                plus4::CELL_BYTES * (cells.0 * cells.1) as usize
+            ));
+            sprites.push(SpriteData {
+                cells,
+                frames: encoded,
+            });
+        }
+        let first = ctx
+            .sprites
+            .first()
+            .map(|r| ctx.project.sprite(*r))
+            .transpose()?
+            .ok_or_else(|| FormatError::Unsupported(tr!("aucun sprite")))?;
+        let (start, step) =
+            crate::basic::numbering(ctx.options, crate::native::plus4_prg::MAX_LINE)?;
+        let title = format!(
+            "{} - commodore plus/4",
+            crate::basic::ascii_text(&ctx.project.name)
+        );
+        let slots = crate::basic::slots(ctx.options)?;
+        let g = program_auto(
+            &Params {
+                mode,
+                shared: shared.unwrap_or((0, 0)),
+                sprites: &sprites,
+                slots,
+                memory: Memory::C16,
+                start,
+                step,
+                example: ctx.options.flag("exemple", true)?.then(|| Example {
+                    fps: first.animations.first().map_or(8.0, |a| a.fps),
+                }),
+                title: &title,
+            },
+            memory,
+        )?;
+        let m = g.memory;
+        manifest.insert(
+            0,
+            tr!(
+                "{}.bas, {}.prg : BASIC 3.5, {} ; {} ; programme {} octets, variables et tableaux {}, marge {} : {} octets sur {} ; table de {} octets en ${:04X}.",
+                ctx.base,
+                ctx.base,
+                match mode {
+                    plus4::Plus4Mode::Hires => t("GRAPHIC 1 (haute résolution)"),
+                    plus4::Plus4Mode::Multicolor => t("GRAPHIC 3 (multicolore)"),
+                },
+                match g.target {
+                    Memory::C16 => t("C16, C116 et Plus/4 (table dans l'écran texte)"),
+                    Memory::Plus4 => t("Plus/4 seulement (64 Ko, fin du BASIC abaissée)"),
+                },
+                m.program,
+                m.variables + m.arrays,
+                m.margin,
+                m.total(),
+                m.limit,
+                m.table,
+                g.table
+            ),
+        );
+        if let Some((ff15, ff16)) = shared {
+            manifest.push(tr!(
+                "couleurs communes : COLOR 0 → $FF15 = ${ff15:02X} (paire 00), COLOR 3 → $FF16 = ${ff16:02X} (paire 11)"
+            ));
+        }
+        manifest.push(tr!(
+            "afficher : s=sprite:f=frame:c=colonne:r=ligne{}:GOSUB {} (cellule de {}×8 pixels ; sprite entier à l'écran, sinon rien n'est dessiné).",
+            if slots > 0 { t(":t=tampon") } else { "" },
+            g.show_line,
+            mode.cell_width()
+        ));
+        if let Some(l) = g.restore_line {
+            manifest.push(tr!(
+                "fonds : {slots} tampon(s) de {} octets en ${:04X} ; t=tampon:GOSUB {l} restaure ce qu'un affichage avec ce tampon a recouvert (t hors de 0–{} : aucune sauvegarde).",
+                g.slot_bytes,
+                g.slots_address,
+                slots - 1
+            ));
+        }
+        if let Some(l) = g.example_line {
+            manifest.push(tr!(
+                "exemple à partir de la ligne {l} : premier sprite au centre sur une bande pleine, frames enchaînées{} ; une touche rend le mode texte.",
+                if slots > 0 {
+                    t(", déplacé d'une cellule par frame, le tampon 0 restaurant le fond")
+                } else {
+                    ""
+                }
+            ));
+        }
+        manifest.push(tr!(
+            "chargement : LOAD \"{}\",8 (ou le .prg dans l'émulateur), puis RUN ; le .bas se convertit par petcat -w3 -o {}.prg -- {}.bas.",
+            ctx.base,
+            ctx.base,
+            ctx.base
+        ));
+        Ok(ExportOutput {
+            files: vec![
+                OutputFile {
+                    name: format!("{}.bas", ctx.base),
+                    bytes: g.text.into_bytes(),
+                },
+                OutputFile {
+                    name: format!("{}.prg", ctx.base),
+                    bytes: g.prg,
+                },
+            ],
             manifest,
             records: Vec::new(),
         })
@@ -15580,6 +15825,76 @@ mod tests {
             f.paint(pt, Ink::Color(v), Transparency::Mask);
         }
         p
+    }
+
+    #[test]
+    fn plus4_basic_program_vectors_and_refusals() {
+        let opts = |items: &[&str]| ExportOptions::parse(items.iter().copied()).unwrap();
+        let text_of = |files: &[OutputFile], ext: &str| {
+            let f = files.iter().find(|f| f.name.ends_with(ext)).unwrap();
+            String::from_utf8_lossy(&f.bytes).into_owned()
+        };
+        // Haute résolution : cellule de plus4_bitmap_reference_vectors.
+        let p = plus4_cell_project("sw-hires");
+        let files = run_export_with(
+            &p,
+            "plus4-basic",
+            &ExportScope::Project,
+            &opts(&["exemple=non", "fonds=0"]),
+        )
+        .unwrap();
+        let bas = text_of(&files, ".bas");
+        // 8 × $00 (masque), $F0, 7 × $00, puis $88 $53 $00 $26 ;
+        // somme = 240 + 136 + 83 + 38 = 497.
+        assert!(
+            bas.contains(" data \"ggggggggf0ggggggg8853g26\",497\n"),
+            "{bas}"
+        );
+        assert!(bas.contains(" data 1,1,1\n"));
+        assert!(bas.contains("graphic 1,1"));
+        assert!(bas.lines().all(|l| l.len() <= 80));
+        let prg = files.iter().find(|f| f.name.ends_with(".prg")).unwrap();
+        assert_eq!(prg.bytes, crate::native::plus4_prg::tokenize(&bas).unwrap());
+        assert_eq!(&prg.bytes[..2], &[0x01, 0x10]);
+        let manifest = text_of(&files, ".manifest.txt");
+        assert!(manifest.contains("C16, C116 et Plus/4"), "{manifest}");
+        assert!(manifest.contains("en $0800"), "{manifest}");
+        // Multicolore : $FF15 = $00 → COLOR 0,1,0 ; $FF16 = $71 → COLOR 3,2,7.
+        let p = plus4_cell_project("sw-multicolor");
+        let files = run_export(&p, "plus4-basic", &ExportScope::Project).unwrap();
+        let bas = text_of(&files, ".bas");
+        assert!(
+            bas.contains("color 2,7,2:color 0,1,0:color 3,2,7:graphic 3,1"),
+            "{bas}"
+        );
+        // Mémoire 64 Ko demandée : table sous $FD00, fin du BASIC abaissée.
+        let files = run_export_with(
+            &p,
+            "plus4-basic",
+            &ExportScope::Project,
+            &opts(&["memoire=64"]),
+        )
+        .unwrap();
+        assert!(text_of(&files, ".bas").contains("poke 55,0:poke 56,252:clr"));
+        // Refus : option invalide, couleurs communes différentes.
+        assert!(
+            run_export_with(
+                &p,
+                "plus4-basic",
+                &ExportScope::Project,
+                &opts(&["memoire=32"])
+            )
+            .is_err()
+        );
+        let mut two = p.clone();
+        let mut pal = two.palettes[0].clone();
+        pal.entries.swap(0, 1);
+        two.palettes.push(pal);
+        let mut second = two.sheets[0].sprites[0].clone();
+        second.palette = 1;
+        two.sheets[0].sprites.push(second);
+        let e = run_export(&two, "plus4-basic", &ExportScope::Project).unwrap_err();
+        assert!(e.to_string().contains("$FF15"), "{e}");
     }
 
     #[test]

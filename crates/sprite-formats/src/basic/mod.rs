@@ -28,6 +28,7 @@ pub mod gwbasic;
 pub mod msx;
 pub mod msx_bmp;
 pub mod oric;
+pub mod plus4;
 pub mod ql;
 pub mod rp6502;
 pub mod sam;

@@ -1,6 +1,7 @@
 //! `sprite-cli` sur le Commodore Plus/4 (TED, ADR-076) : création d'un projet
 //! dans les deux modes bitmap, validation, export `plus4-bitmap` (taille et
-//! manifeste) et `plus4-asm`, conversion réparée depuis le Spectrum.
+//! manifeste), `plus4-asm` et `plus4-basic` (ADR-077), conversion réparée
+//! depuis le Spectrum.
 //!
 //! Le binaire est lancé avec `--lang fr` et un `XDG_CONFIG_HOME` propre au
 //! test (la configuration de l'utilisateur n'est jamais lue).
@@ -119,4 +120,69 @@ fn plus4_conversion_from_the_spectrum_is_repaired() {
         let o = run(&dir, &["validate", &out]);
         assert!(o.status.success(), "{mode} : {o:?}");
     }
+}
+
+#[test]
+fn plus4_basic_export_from_the_cli() {
+    let dir = work("basic");
+    let o = run(
+        &dir,
+        &[
+            "new",
+            "--machine",
+            "plus4",
+            "--mode",
+            "sw-hires",
+            "--size",
+            "16x16",
+            "p.rsprite",
+        ],
+    );
+    assert!(o.status.success(), "{o:?}");
+    let o = run(&dir, &["exporters", "p.rsprite"]);
+    assert!(stdout(&o).contains("plus4-basic"), "{o:?}");
+    // C16 : sans exemple ni tampon, le programme tient dans 16 Ko.
+    let o = run(
+        &dir,
+        &[
+            "export",
+            "p.rsprite",
+            "--format",
+            "plus4-basic",
+            "--out",
+            "c16",
+            "--opt",
+            "memoire=16",
+            "--opt",
+            "exemple=non",
+            "--opt",
+            "fonds=0",
+        ],
+    );
+    assert!(o.status.success(), "{o:?}");
+    let bas = std::fs::read_to_string(dir.join("c16/Nouveau_projet.bas")).unwrap();
+    let prg = std::fs::read(dir.join("c16/Nouveau_projet.prg")).unwrap();
+    assert!(bas.contains("graphic 1,1"), "{bas}");
+    assert_eq!(&prg[..2], &[0x01, 0x10]);
+    let manifest = std::fs::read_to_string(dir.join("c16/Nouveau_projet.manifest.txt")).unwrap();
+    assert!(manifest.contains("C16, C116 et Plus/4"), "{manifest}");
+    // Valeur d'option refusée proprement.
+    let o = run(
+        &dir,
+        &[
+            "export",
+            "p.rsprite",
+            "--format",
+            "plus4-basic",
+            "--out",
+            "bad",
+            "--opt",
+            "memoire=32",
+        ],
+    );
+    assert!(!o.status.success(), "{o:?}");
+    assert!(
+        String::from_utf8_lossy(&o.stderr).contains("memoire"),
+        "{o:?}"
+    );
 }

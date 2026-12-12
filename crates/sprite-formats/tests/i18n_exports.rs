@@ -130,12 +130,12 @@ fn kind(name: &str, basic_exporter: bool) -> Kind {
 }
 
 /// Longueur maximale d'une ligne BASIC selon l'exporteur : éditeur d'écran
-/// du C64 (80), tampon de saisie de l'Oric (78), lignes générées du DAI, de
+/// du C64 et du Plus/4 (80), tampon de saisie de l'Oric (78), lignes générées du DAI, de
 /// l'Enterprise et du Picocomputer (100), Applesoft (239 exclus), tampon de
 /// saisie de 255 caractères ailleurs.
 fn line_limit(exporter: &str) -> usize {
     match exporter.split('-').next().unwrap_or("") {
-        "c64" => 80,
+        "c64" | "plus4" => 80,
         "oric" => 78,
         "dai" | "ep" | "rp6502" => 100,
         "a2" => 238,

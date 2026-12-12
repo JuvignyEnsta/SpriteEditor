@@ -10,6 +10,9 @@
 //! - `plus4` : `plus4-bitmap` + `plus4-asm` (programme `.prg` assemblé par
 //!   vasm), haute résolution et multicolore, Plus/4 et C16, VICE (`xplus4`,
 //!   ROM de l'utilisateur, voir [`plus4`]) ;
+//! - `plus4-basic` : programme BASIC 3.5 `plus4-basic` (sans code machine),
+//!   tokenisé par l'éditeur, sur le C16 et le Plus/4, haute résolution et
+//!   multicolore, écran entier contre le modèle (voir [`plus4_basic`]) ;
 //! - `c64-composite` : `c64-raw` en mode composé (contour haute résolution
 //!   devant, corps multicolore, couche derrière ; X pair et impair), VICE ;
 //! - `cpc`, `cpcplus` : `cpc-linear`/`cpc-asm`, `cpcplus-asic`/`cpcplus-cpr`,
@@ -165,6 +168,7 @@ mod next_composite;
 mod oric;
 mod oric_basic;
 mod plus4;
+mod plus4_basic;
 mod ql;
 mod ql_basic;
 mod rp6502;
@@ -598,6 +602,13 @@ fn main() -> ExitCode {
             details: vec![format!("erreur : {e}")],
         }));
     }
+    if what == "plus4-basic" || what == "all" {
+        results.push(plus4_basic::run().unwrap_or_else(|e| Outcome {
+            name: "plus4-basic",
+            ok: false,
+            details: vec![format!("erreur : {e}")],
+        }));
+    }
     if what == "c64-composite" || what == "all" {
         results.push(c64_composite::run().unwrap_or_else(|e| Outcome {
             name: "c64-composite",
@@ -664,7 +675,7 @@ fn main() -> ExitCode {
     capture::shutdown();
     if results.is_empty() {
         eprintln!(
-            "usage : sprite-verify [spectrum|zx-basic|zx-boriel|c64|c64-composite|c64-basic|c64-basic-composite|plus4|cpc|cpc-basic|cpcplus|cpcplus-composite|cpcplus-basic|msx1|msx1-composite|msx-basic|msx-basic-bitmap|msx-basic-composite|msx2|msx2-or|msx2-composite|msx2-sw|msx2plus|turbor|sam|sam-basic|amiga|amiga-composite|aga|aga-composite|amiga-sw|amos|amos-tokens|amospro|amospro-tokens|stos|stos-tokens|apple2|a2-basic|apple2gs|archimedes|dai|dai-basic|enterprise|ep-basic|rp6502|rp6502-basic|rp6502-composite|atari|next|next-composite|oric|oric-basic|ql|ql-basic|thomson|thomson-basic|cga|ega|gwbasic|tandy|vga|all]"
+            "usage : sprite-verify [spectrum|zx-basic|zx-boriel|c64|c64-composite|c64-basic|c64-basic-composite|plus4|plus4-basic|cpc|cpc-basic|cpcplus|cpcplus-composite|cpcplus-basic|msx1|msx1-composite|msx-basic|msx-basic-bitmap|msx-basic-composite|msx2|msx2-or|msx2-composite|msx2-sw|msx2plus|turbor|sam|sam-basic|amiga|amiga-composite|aga|aga-composite|amiga-sw|amos|amos-tokens|amospro|amospro-tokens|stos|stos-tokens|apple2|a2-basic|apple2gs|archimedes|dai|dai-basic|enterprise|ep-basic|rp6502|rp6502-basic|rp6502-composite|atari|next|next-composite|oric|oric-basic|ql|ql-basic|thomson|thomson-basic|cga|ega|gwbasic|tandy|vga|all]"
         );
         return ExitCode::from(2);
     }

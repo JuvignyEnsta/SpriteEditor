@@ -22,8 +22,9 @@
 //! numéro de pièce : noyau 318004 (PAL) ou 318005 (NTSC), BASIC 318006,
 //! ROM de fonctions 317053 (basse) et 317054 (haute) ; noms de VICE
 //! `kernal`, `basic`, `3plus1lo`, `3plus1hi` acceptés aussi. Une archive est
-//! extraite par `unzip` dans `target/verify/plus4/roms`, supprimé à la fin de
-//! chaque exécution, réussie ou non. Le C16 n'emploie que le noyau et le
+//! extraite par `unzip` dans `target/verify/plus4/roms` (ou
+//! `target/verify/plus4-basic/roms` pour [`crate::plus4_basic`], qui partage
+//! ce mécanisme), supprimé à la fin de chaque exécution, réussie ou non. Le C16 n'emploie que le noyau et le
 //! BASIC (`-model c16pal`, 16 Ko).
 
 use crate::{Outcome, has, work_dir};
@@ -123,11 +124,11 @@ pub fn test_project(mode: Plus4Mode) -> Result<Project, String> {
 
 /// ROM trouvées : noyau, BASIC, fonctions basse et haute (absentes : C16
 /// seulement), origine, répertoire temporaire à supprimer.
-struct Roms {
-    kernal: PathBuf,
-    basic: PathBuf,
-    function: Option<(PathBuf, PathBuf)>,
-    origin: String,
+pub(crate) struct Roms {
+    pub(crate) kernal: PathBuf,
+    pub(crate) basic: PathBuf,
+    pub(crate) function: Option<(PathBuf, PathBuf)>,
+    pub(crate) origin: String,
     temp: Option<PathBuf>,
 }
 
@@ -219,7 +220,7 @@ fn roms_from_zip(zip: &Path, work: &Path) -> Option<Roms> {
 }
 
 /// Recherche des ROM (voir le module).
-fn find_roms(work: &Path) -> Result<Roms, String> {
+pub(crate) fn find_roms(work: &Path) -> Result<Roms, String> {
     let from = |p: &Path| -> Option<Roms> {
         if p.is_dir() {
             roms_in(p, p.display().to_string(), None)
@@ -266,7 +267,7 @@ fn find_roms(work: &Path) -> Result<Roms, String> {
 }
 
 /// Palette VICE (`.vpl`) du profil : 128 entrées `luminance × 16 + teinte`.
-fn write_vpl(path: &Path) -> Result<(), String> {
+pub(crate) fn write_vpl(path: &Path) -> Result<(), String> {
     let mut s = String::from(
         "# Palette TED du profil plus4 de l'éditeur de sprites rétro (modèle calculé)\n",
     );
@@ -280,7 +281,7 @@ fn write_vpl(path: &Path) -> Result<(), String> {
 }
 
 /// Code TED le plus proche d'une couleur de la capture.
-fn classify(c: Rgba8) -> u32 {
+pub(crate) fn classify(c: Rgba8) -> u32 {
     PALETTE
         .iter()
         .min_by_key(|p| p.rgb.distance2(c))
@@ -356,6 +357,62 @@ pub fn run() -> Result<Outcome, String> {
     })
 }
 
+/// Lance `xplus4` (modèle `model` : `plus4pal` ou `c16pal`, ROM de
+/// l'utilisateur, palette `vpl`) sur le `.prg` `prg` en démarrage
+/// automatique (injection en mémoire puis `RUN`), mode rapide ; VICE
+/// s'arrête au bout de `cycles` cycles et écrit sa capture dans `cap`.
+///
+/// # Erreurs
+/// Affichage isolé indisponible, VICE impossible à lancer.
+pub(crate) fn launch(
+    roms: &Roms,
+    vpl: &Path,
+    model: &str,
+    prg: &Path,
+    cap: &Path,
+    cycles: u64,
+) -> Result<(), String> {
+    let mut cmd = crate::capture::on_display("xplus4")?;
+    cmd.args([
+        "-default",
+        "-model",
+        model,
+        "-warp",
+        "-sounddev",
+        "dummy",
+        "-autostartprgmode",
+        "1",
+        "-TEDextpal",
+        "-TEDpalette",
+    ])
+    .arg(vpl)
+    .args(["-TEDfilter", "0", "-kernal"])
+    .arg(&roms.kernal)
+    .arg("-basic")
+    .arg(&roms.basic);
+    if model.starts_with("plus4")
+        && let Some((lo, hi)) = &roms.function
+    {
+        cmd.arg("-functionlo").arg(lo).arg("-functionhi").arg(hi);
+    }
+    if model.starts_with("c16") {
+        cmd.args(["-ramsize", "16"]);
+    }
+    let status = cmd
+        .args(["-limitcycles", &cycles.to_string(), "-exitscreenshot"])
+        .arg(cap)
+        .arg("-autostart")
+        .arg(prg)
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status()
+        .map_err(|e| e.to_string())?;
+    // VICE quitte avec un code non nul quand -limitcycles est atteint : on
+    // juge sur la capture.
+    let _ = status;
+    Ok(())
+}
+
 fn run_case(
     dir: &Path,
     vasm: &str,
@@ -389,44 +446,7 @@ fn run_case(
     }
     let prg = case.join("exemple.prg");
     let cap = case.join("capture-vice.png");
-    let mut cmd = crate::capture::on_display("xplus4")?;
-    cmd.args([
-        "-default",
-        "-model",
-        model,
-        "-warp",
-        "-sounddev",
-        "dummy",
-        "-autostartprgmode",
-        "1",
-        "-TEDextpal",
-        "-TEDpalette",
-    ])
-    .arg(vpl)
-    .args(["-TEDfilter", "0", "-kernal"])
-    .arg(&roms.kernal)
-    .arg("-basic")
-    .arg(&roms.basic);
-    if model.starts_with("plus4")
-        && let Some((lo, hi)) = &roms.function
-    {
-        cmd.arg("-functionlo").arg(lo).arg("-functionhi").arg(hi);
-    }
-    if model.starts_with("c16") {
-        cmd.args(["-ramsize", "16"]);
-    }
-    let status = cmd
-        .args(["-limitcycles", "12000000", "-exitscreenshot"])
-        .arg(&cap)
-        .arg("-autostart")
-        .arg(&prg)
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .status()
-        .map_err(|e| e.to_string())?;
-    // VICE quitte avec un code non nul quand -limitcycles est atteint : on
-    // juge sur la capture.
-    let _ = status;
+    launch(roms, vpl, model, &prg, &cap, 12_000_000)?;
     let img =
         decode_png(&std::fs::read(&cap).map_err(|e| format!("{tag} : capture absente : {e}"))?)
             .map_err(|e| e.to_string())?;

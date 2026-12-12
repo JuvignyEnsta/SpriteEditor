@@ -2669,6 +2669,60 @@ Statut des exports `plus4-bitmap` et `plus4-asm` : **validé par
 émulateur**. Non essayé sur matériel ; C116 non émulé séparément (même TED
 et même mémoire que le C16).
 
+### [ted-basic] Commodore Plus/4, C16 et C116 — BASIC 3.5 (`plus4-basic`, demande de l'utilisateur, 2026-12-12, ADR-077)
+
+Demande de l'utilisateur (2026-12-12) : programme BASIC 3.5 affichant les
+sprites des deux modes `plus4` sur le Plus/4 et le C16, technique choisie
+après vérification dans l'émulateur. Toutes les valeurs ci-dessous ont été
+**relevées le 2026-12-12** dans VICE 3.7.1 (`xplus4`, modèles `c16pal` avec
+`-ramsize 16` et `plus4pal`), ROM de l'utilisateur (noyau PAL 318004-03,
+BASIC **318006-01**, fonctions 317053-01/317054-01), par des programmes de
+sonde lancés par `sprite-verify plus4-basic` (variable
+`PLUS4_BASIC_PROBE`) qui affichent leurs mesures (`PEEK`, `FRE`, `TI`) à
+l'écran ; seconde source pour les mots-clés : l'outil `petcat` de VICE
+(`-w3`). Le manuel du BASIC 3.5 n'a pas été relu pendant cette passe : les
+règles retenues sont celles que l'émulateur (ROM d'origine) a exécutées.
+
+| Point | Valeur relevée | Confiance |
+|---|---|---|
+| Mots-clés | 126 mots dans la ROM BASIC 318006-01 (table de `END` à `WHILE`, dernier caractère au bit 7) : jetons `$80`–`$CB` du BASIC V2, puis `$CC` `RGR` … `$FD` `WHILE` ; identiques à `petcat -w3` | haute (ROM lue par `sprite-verify plus4-basic` à chaque exécution ; `petcat` dans les tests) |
+| `GRAPHIC 1`/`3` sur le C16 | `$FF12` = `$C8` (bitmap `$2000` en RAM), `$FF14` = `$18` (luminance `$1800`, couleur `$1C00`), `$FF06` = 59 (BMM), `$FF07` = 8 ; début du programme (`$2B/$2C`) inchangé en `$1001` ; fin du BASIC (`$37/$38`) de `$3FF6` (12 277 octets libres) à **`$1800`** : 2 047 octets pour programme, variables, tableaux et chaînes | haute |
+| `GRAPHIC 1`/`3` sur le Plus/4 | mêmes registres ; le texte du programme est **déplacé** en `$4001` et le programme en cours continue ; fin du BASIC `$FD00` | haute |
+| `GRAPHIC n,1` | efface le bitmap ; chaque cellule reçoit luminance et couleur des couleurs de tracé (`COLOR 1` = `$51`, `COLOR 0` ou `2` = `$26` → luminance `$25`, couleur `$16`, en haute résolution comme en multicolore) | haute (écran entier comparé au modèle dans les cas pilotés) |
+| `COLOR n,c,l` | écrit `16 × l + c − 1` (couleur 1–16 = teinte 0–15, luminance 0–7) ; `COLOR 0` → `$FF15`, `COLOR 3` → `$FF16`, `COLOR 4` → `$FF19` (bordure) ; `COLOR 1` et `2` : couleurs de tracé seulement (« bit à 1 » / paire `01`, paire `10`) | haute |
+| `SSHAPE`/`GSHAPE` | chaîne = octets de chaque ligne (⌈largeur/8⌉ octets cadrés à gauche), puis 4 octets : largeur (`x2 − x1`, doublée en multicolore) et hauteur − 1 ; `GSHAPE` modes 0 copie, 1 inversion, 2 OU, 3 ET, 4 OU exclusif, exact au pixel, mais **réécrit les attributs** de chaque cellule touchée | haute (relevé ; non retenu, voir ADR-077) |
+| Vitesse | 16 cellules masquées par `POKE (PEEK AND m) OR d` (8 octets de bitmap, 2 attributs) : 202 jiffies (≈ 0,2 s par cellule) ; `GSHAPE` + sauvegarde des attributs : ≈ 10 jiffies par cellule | moyenne (mesure `TI`, 60 par seconde) |
+| Mémoire | variable simple 7 octets ; tableau 5 + 2 × dimensions octets d'en-tête, 5 octets par nombre ; chaîne : longueur + 2 octets (une chaîne littérale affectée est copiée) | haute |
+| `PEEK`/`POKE` | atteignent la RAM au-delà de `$8000` sur le Plus/4 (écrit puis relu en 40 000 et 64 000) | haute |
+| Divers | `DEC("0a")` = 10 ; `ASC(CHR$(0))` = 0 ; `"" > ""` faux | haute |
+
+**Désaccord consigné** : aucun avec `inception.md` (qui ne traite pas du
+BASIC 3.5).
+
+**Vérification** (`sprite-verify plus4-basic`, 2026-12-12) : programme
+exporté, `.bas` tokenisé par l'éditeur, lancé par `-autostart` ; la ligne
+`END` saute vers des lignes ajoutées (bande de motif et d'attributs aux
+lignes de cellules 2–5, puis 9 appels lus en `DATA` : deux affichages avec
+tampon, un sprite posé sur un autre, restauration, bords droit et bas, sprite
+à cheval sur la bande, colonne 38, frame 2 et sprite 1 ignorés) ; les lignes
+`REM` sont retirées pour laisser la place sur le C16. Écran entier 320×200
+comparé au modèle `native::plus4::Screen`.
+
+| Cas | Programme | Résultat |
+|---|---|---|
+| `c16pal`, haute résolution 24×16, `memoire=16`, 1 frame, 1 tampon | 1 892 octets estimés sur 2 047, table de 240 octets en `$0800` | **0 écart** |
+| `c16pal`, multicolore 12×16, `$FF15` = `$3E`, `$FF16` = `$57` | 1 899 octets sur 2 047 | **0 écart** |
+| `plus4pal`, haute résolution, `memoire=64`, 2 frames, 2 tampons | table de 480 octets en `$FB00` | **0 écart** |
+| `plus4pal`, multicolore, `memoire=64`, 2 frames, 2 tampons | table en `$FB00` | **0 écart** |
+| `plus4pal`, multicolore, `memoire=16` | table en `$0800` | **0 écart** |
+| `c16pal`, exemple livré, 12 frames d'une cellule (plus long programme accepté : 2 044 octets estimés) | attente de touche remplacée par un compteur (5 tours) | frame 4 exacte en (19, 12) |
+| `plus4pal`, exemple livré, multicolore, options par défaut (`auto` → 64 Ko, un tampon) | 3 tours, sprite déplacé | frame 0 exacte en (20, 11) |
+
+Les `.prg` livrés sont identiques au `.bas` tokenisé, et `petcat -w3`
+donne les mêmes octets pour les programmes des projets d'essai. Statut de
+`plus4-basic` : **validé par émulateur**. Non essayé sur matériel ; C116
+non émulé séparément.
+
 ### [atari-st] Atari ST / STE — sprites logiciels en bitplans (jalon 4)
 
 | Point | Valeur retenue | Confiance |
@@ -2982,7 +3036,7 @@ positions de la routine `sam_draw_masked` sont des colonnes d'octets
 
 L'outil `sprite-verify` (`cargo run -p sprite-verify -- <cible>`, cibles
 `spectrum`, `c64`, `c64-composite`, `cpc`, `cpcplus`, `cpcplus-composite`, `cpcplus-basic`, `msx1`, `msx1-composite`, `msx2`, `msx2-or`, `msx2-composite`, `msx2plus`, `turbor`, `sam`,
-`amiga`, `amiga-composite`, `aga`, `aga-composite`, `amiga-sw`, `archimedes`, `atari`, `next`, `next-composite`, `oric`, `rp6502`, `rp6502-basic`, `rp6502-composite`, `thomson`, `cga`, `ega`, `gwbasic`, `tandy`, `vga`, `plus4` ou `all`) exécute les exports dans de vrais émulateurs et compare
+`amiga`, `amiga-composite`, `aga`, `aga-composite`, `amiga-sw`, `archimedes`, `atari`, `next`, `next-composite`, `oric`, `rp6502`, `rp6502-basic`, `rp6502-composite`, `thomson`, `cga`, `ega`, `gwbasic`, `tandy`, `vga`, `plus4`, `plus4-basic` ou `all`) exécute les exports dans de vrais émulateurs et compare
 l'écran pixel par pixel (ou octet par octet) à un modèle indépendant de
 l'écran attendu. Chaque vérification contrôle aussi que les données
 exportées redonnent le dessin (« dessin ↔ données »). Fichiers, captures et
@@ -2993,6 +3047,7 @@ rapport : `target/verify/<cible>/`. Résultats du **2026-11-22** :
 | `zx-linear` + routine `zx_draw_masked` (`zx-asm`) | Fuse 1.6.0 (`fuse-sdl`, machine 48K, ROM libre OpenSE) | programme Z80 assemblé par sjasmplus 1.21 en `.sna`, fond rayé, sprite 24×16 masqué en (ligne 16, colonne 2) et (ligne 101, colonne 20) ; capture de la fenêtre X11 ; comparaison des 256×192 pixels | **0 pixel différent** |
 | `c64-raw` (haute résolution et multicolore) | VICE 3.7.1 (`x64sc`, palette externe Pepto, filtre CRT désactivé) | `.prg` : `SYS 2061`, chargeur 6502 assemblé à la main, bloc en `$2000` ; `-autostartprgmode 1 -limitcycles -exitscreenshot` | **0 écart** dans les deux modes |
 | `plus4-bitmap` + `plus4-asm` (haute résolution et multicolore, `sprite-verify plus4`, 2026-12-12) | VICE 3.7.1 (`xplus4`, modèles `plus4pal` et `c16pal`, noyau PAL 318004-03 de l'utilisateur, palette du profil en `.vpl`, sans filtre) | `.prg` d'exemple de l'export assemblé par vasm (`10 SYS4109`, bitmap `$2000`, matrices `$0800`/`$0C00`) ; `-autostartprgmode 1 -limitcycles -exitscreenshot` ; écran entier comparé au modèle `native::plus4::Screen` | **0 écart** dans les quatre cas (voir `[ted]`) |
+| `plus4-basic` (BASIC 3.5, haute résolution et multicolore, `sprite-verify plus4-basic`, 2026-12-12) | VICE 3.7.1 (`xplus4`, `plus4pal` et `c16pal`, ROM de l'utilisateur) | `.bas` exporté, tokenisé par l'éditeur, lignes d'appel ajoutées après le chargement ; exemple livré arrêté après quelques tours ; écran entier comparé au modèle `native::plus4::Screen` | **0 écart** dans les cinq cas pilotés, exemples exacts (voir `[ted-basic]`) |
 | `c64-raw`, mode composé `hw-composite` (`sprite-verify c64-composite`, 2026-12-04) | VICE 3.7.1 (`x64sc`, palette Pepto) | `.prg` : chargeur 6502, trois blocs en `$2000`–`$20BF` (pointeurs 128–130), contour haute résolution devant, corps multicolore (`$D01C` = `%010`), couche haute résolution derrière, même X/Y ; X = 160 puis X = 161 | **0 écart** aux deux abscisses (point (a) du § 2.2 confirmé dans VICE) |
 | `a2-basic` (famille A) et `a2-basic-ext` (famille B), HGR, LGR, DLGR (2026-11-28) | MAME 0.264 (apple2e, slots 4 et 6 vides) | programme saisi touche par touche par le clavier naturel : chargement des `DATA`, `CALL 24576` ou `&`, fond, frames 0 et 1, appels hors écran (zones témoins), sauvegarde et restauration du fond ; capture 560×192 | **0 point différent** dans les six cas |
 | `thomson-basic` (famille A), MO5, TO8 (attributs, bitmap 4, bitmap 16), TO9 (2026-11-28) | dcmoto 2026.01.14 (wine, Xephyr) | programme tapé par la simulation du clavier (presse-papiers) : chargement des `DATA`, `EXEC`, fond plein écran, frames 0 et 1, appels hors écran et hors table, sauvegarde et restauration du fond ; capture comparée au modèle | **0 pixel différent** dans les six cas ; TO7/70 non vérifié |

@@ -1685,6 +1685,10 @@ ne rend pas la main. Programme et données restent sous \texttt{\$2000} :
 il fonctionne sur un C16 de 16~Ko ; une frame de plus de 3\,300~octets
 n'est pas incluse (le manifeste le dit).
 
+Pour afficher les sprites depuis le BASIC~3.5, sans code machine,
+l'exporteur \id{plus4-basic} produit un programme complet
+(section~\ref{sec:basic-plus4}).
+
 \subsection{Atari Falcon 030 (\id{falcon-sprite}, \id{falcon-asm})}
 \label{sec:sauv-falcon}
 
@@ -5013,6 +5017,7 @@ Du moins au plus sûr :
   \id{zx-linear}, \id{zx-asm} & validé par émulateur & Fuse 1.6.0 (48K, ROM libre OpenSE), via la routine \id{zx\_draw\_masked} \\
   \id{c64-raw} & validé par émulateur & VICE 3.7.1, haute résolution, multicolore et sprites composés (\id{hw-composite}) \\
   \id{plus4-bitmap}, \id{plus4-asm} & validé par émulateur & VICE 3.7.1 \cite{vice-ted} (\texttt{xplus4}, modèles Plus/4 et C16, noyau PAL 318004-03 de l'utilisateur, 12 décembre 2026), haute résolution et multicolore, programme d'exemple assemblé par vasm, sprite masqué en deux positions ; écran entier 320×200 comparé à l'écran attendu, 0~écart (section~\ref{sec:sauv-plus4}) \\
+  \id{plus4-basic} & validé par émulateur & VICE 3.7.1 (\texttt{xplus4}, C16 et Plus/4, ROM BASIC~3.5 318006-01 de l'utilisateur, 12 décembre 2026) : programme exporté complété d'une bande de motif et de neuf appels (affichages avec tampon, restauration, bords, appels ignorés), haute résolution et multicolore, \texttt{memoire=16} et \texttt{64} ; écran entier comparé, 0~écart dans les cinq cas ; exemples livrés exacts sur C16 et Plus/4 (section~\ref{sec:basic-plus4}) \\
   \id{cpc-linear}, \id{cpc-asm} & validé par émulateur & cpcec 20241224, modes 0, 1 et 2, via la routine \id{cpc\_draw\_masked} ; sur CPC Plus (cpcec \texttt{-m3}, 23 novembre 2026), modes logiciels 0, 1 et 2 avec des encres de 12~bits hors des 27 couleurs du CPC, cartouche \fichier{exemple.cpr} \\
   \id{cpc-basic}, \id{cpc-basic-ext} & validé par émulateur & cpcec 20241224 (28 novembre 2026), modes 0, 1 et 2, familles A (\texttt{CALL}) et B (RSX \texttt{|SPRITE}) : programme exporté placé sur une disquette \fichier{.dsk} lancée par cpcec, frames 0 et 1 en deux positions sur un fond à motif et appel hors de l'écran ; 0 pixel différent dans les six cas (chapitre~\ref{chap:basic}) \\
   \id{zx-basic}, \id{zx-boriel} & validé par émulateur & ZXSEC 20241224 avec la ROM 48K de Sinclair (28 novembre 2026), familles A (\texttt{RANDOMIZE USR}) et C (Boriel ZX Basic 1.18.7) : cassette \fichier{.tap} lancée seule, frames 0 et 1 en deux positions sur un fond à motif et appel hors de l'écran ; 0 point différent dans les deux cas (section~\ref{sec:basic-zx}) \\

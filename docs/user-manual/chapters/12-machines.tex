@@ -394,8 +394,14 @@ sont \textbf{logiciels}, dessinés dans la mémoire de l'écran bitmap
     (routine 6502 et programme \fichier{.prg} d'exemple),
     \textbf{validés par émulateur} (VICE 3.7.1, Plus/4 et C16 ; ROM de
     l'utilisateur), générateurs de code (section~\ref{sec:sauv-plus4}).
+  \item Programme BASIC 3.5 \id{plus4-basic} (sans code machine :
+    \texttt{GRAPHIC}, \texttt{COLOR}, affichage masqué par \texttt{PEEK} et
+    \texttt{POKE}, tampons de fond), pour le C16, le C116 et le Plus/4
+    (\texttt{memoire=16}, 2\,047~octets de BASIC) ou le Plus/4 seul
+    (\texttt{memoire=64}), validé par émulateur (VICE 3.7.1, 12~décembre
+    2026 ; section~\ref{sec:basic-plus4}).
   \item Non fait : modes texte et caractères multicolores, décalage au
-    pixel, export BASIC, essai sur matériel.
+    pixel, essai sur matériel.
 \end{itemize}
 
 \begin{figure}[htbp]
