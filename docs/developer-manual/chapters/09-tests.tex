@@ -1661,6 +1661,7 @@ cargo run -p sprite-verify -- plus4      # VICE (xplus4), Plus/4 et C16, bitmap 
 cargo run -p sprite-verify -- plus4-basic # VICE (xplus4), programmes BASIC 3.5 sur C16 et Plus/4 (ADR-077)
 cargo run -p sprite-verify -- adam-smartbasic # MAME (adam), programmes SmartBASIC v1.0, disquette EOS et clavier (ADR-080)
 cargo run -p sprite-verify -- hector     # MAME (hec2hrx, hec2mx40, hec2mx80, hec2mdhrx), cassette .k7 (ADR-081)
+cargo run -p sprite-verify -- hector-forth # MAME (hec2hrx, hec2mx40, hec2mx80), programmes Forth, cassette .for et clavier (ADR-082)
 # les cibles à fenêtre tournent dans un serveur Xephyr commun (capture::display)
 cargo run -p sprite-verify               # « all » par défaut
 # résultats : target/verify/<cible>/ (sources, binaires, captures, rapport.txt)
@@ -1717,8 +1718,8 @@ quarante cibles et \code{all}, \code{msx2-sw}, \code{dai},
 \code{a2-basic}, \code{oric-basic}, \code{sam-basic},
 \code{thomson-basic}, \code{dai-basic}, \code{ep-basic},
 \code{rp6502}, \code{rp6502-basic}, \code{cpcplus-basic}, \code{amos},
-\code{amos-tokens}, \code{gwbasic}, \code{tandy}, \code{plus4}, \code{plus4-basic}, \code{adam-smartbasic} et \code{hector} compris ; \code{adam-smartbasic}, ajoutée le 12~décembre 2026, s'exécute juste après \code{adam}, avant \code{colecovision} ; \code{hector}, ajoutée le même jour, juste avant \code{adam}).
-La cible \code{hector} exige \code{mame} (0.264), \code{sjasmplus} et \fichier{hec2hrp.zip} de l'utilisateur (section~\ref{sec:verif-hector}).
+\code{amos-tokens}, \code{gwbasic}, \code{tandy}, \code{plus4}, \code{plus4-basic}, \code{adam-smartbasic}, \code{hector} et \code{hector-forth} compris ; \code{adam-smartbasic}, ajoutée le 12~décembre 2026, s'exécute juste après \code{adam}, avant \code{colecovision} ; \code{hector}, ajoutée le même jour, juste avant \code{adam}, suivie de \code{hector-forth}).
+La cible \code{hector} exige \code{mame} (0.264), \code{sjasmplus} et \fichier{hec2hrp.zip} de l'utilisateur (section~\ref{sec:verif-hector}). La cible \code{hector-forth} exige \code{mame} et \fichier{hec2hrp.zip}, sans assembleur (section~\ref{sec:verif-hector-forth}).
 La cible \code{plus4} exige \code{xplus4} (VICE), \code{vasm6502\_oldstyle}, \code{unzip} pour une archive, et les ROM de l'utilisateur (section~\ref{sec:verif-plus4}) ; \code{plus4-basic} les mêmes, sans vasm (section~\ref{sec:verif-plus4-basic}).
 La cible \code{tandy} exige DOSBox-X (\code{dosbox-x} dans le \code{PATH}).
 La cible \code{gwbasic} exige la disquette de GW-BASIC~3.23 de
@@ -3911,6 +3912,68 @@ conversions avec \code{-{}-repair}).
 sur les 244×228 pixels dans les quatre cas et sur les quatre pilotes
 lancés (environ 5~s au total). Aucun processus \code{mame} ni
 \code{Xephyr} ne reste après l'exécution (contrôle par \code{ps}).
+
+\subsection{Programmes Forth de l'Hector dans MAME (12~décembre 2026)}
+\label{sec:verif-hector-forth}
+
+\fichier{hector\_forth.rs} (cible \code{hector-forth}, ADR-082) exécute
+les programmes de \code{hector-forth} dans le Forth en ROM : MAME~0.264
+sans fenêtre (\code{crate::headless}, \code{-video none}), ROM lues dans
+\fichier{hec2hrp.zip} sur place (\code{hector::rom\_dir}), rien
+d'extrait ni copié. Un script Lua (\code{RUN\_LUA}, paramétré par des
+variables \code{HF\_*}) choisit \enquote{1 FORTH} au menu, puis :
+\begin{itemize}
+  \item \textbf{cassette} : monte le \fichier{.for} exporté, tape
+    \texttt{1 LOAD} et relance la lecture chaque fois que la ROM coupe le
+    moteur (bit~6 de \hex{\$1000}, observé par une écoute d'écriture) :
+    MAME arrête la cassette après chaque écran et ne la relance pas ;
+  \item \textbf{clavier} : tape le \fichier{.fth} ligne par ligne par
+    \code{natkeyboard}, en n'envoyant la ligne suivante que lorsque le
+    PC est revenu dans la boucle d'attente de touche de la ROM ;
+  \item puis tape \texttt{HERE 20482 !} (fin du dictionnaire relue),
+    compile \texttt{: ESSAI COULEURS FOND} \emph{appels}
+    \texttt{77 20480 C! BEGIN 0 UNTIL ;} et lance \texttt{ESSAI} (ou
+    \texttt{DEMO}) : l'écho de la saisie et \texttt{OUI} s'écrivent dans
+    l'écran graphique, d'où un seul mot tapé ; l'octet témoin~77 dit que
+    les appels sont finis ;
+  \item enfin écrit \fichier{video.bin} (les 16~Ko de la banque vidéo),
+    une capture 244×228, les dernières valeurs de \hex{\$1000} et
+    \hex{\$1800} et le dictionnaire (noms et adresses des mots) ; pour
+    \texttt{DEMO}, qui ne rend pas la main, après stabilité de la somme
+    des 228×64~octets affichés (au-delà, la ROM garde des variables dont
+    l'horloge).
+\end{itemize}
+\paragraph{Cas.} (1)~deux sprites dont un de trois frames, aux quatre
+décalages, deux tampons restaurés, bords acceptés et sept appels refusés,
+cassette sur \code{hec2hrx}, \code{hec2mx40} et \code{hec2mx80} ;
+(2)~demi-teinte sur le registre~2, tapé au clavier sur \code{hec2hrx} et
+en cassette sur \code{hec2mx40} ; (3)~\texttt{DEMO} (exemple exporté,
+animation comprise) sur \code{hec2hrx} et \code{hec2mx80} ; (4)~le plus
+grand programme accepté, cherché par \code{largest} (frames de 64×60 puis
+8×8 jusqu'au refus), données au-delà de \hex{\$C000} ; (5)~le projet
+du manuel utilisateur (\fichier{examples/spectrum-perso.rsprite} converti
+avec réparation). Attendu : \code{forth::hector::Model} sur le motif
+\hex{E4 1B} ; comparaison de \emph{chaque} octet de la mémoire vidéo et de
+chaque pixel de la capture (couleurs exactes de
+\code{profiles::hector::PALETTE}), registres, \texttt{HERE} = fin
+calculée, mots de la ROM employés présents dans le dictionnaire relu. Un
+contrôle préalable refuse un cas dont l'attendu égale le fond.
+
+\paragraph{Sonde.} \code{HECTOR\_FORTH\_PROBE=<texte>} (avec
+\code{\_DRIVER}, \code{\_CASS}, \code{\_MARK}, \code{\_AFTER},
+\code{\_LIMIT}, \code{\_CR}, \code{\_KEY}, \code{\_MOTOR},
+\code{\_STABLE}) tape un texte libre et rend les mêmes fichiers : elle a
+servi aux relevés de \code{[hector-forth]} (dialecte, \texttt{VC@},
+banques, mémoire) et à l'essai de l'exemple \texttt{BOUGE} du manuel
+utilisateur.
+
+\paragraph{Résultat (12~décembre 2026).} \textbf{0~octet et 0~pixel
+différent} dans les neuf chargements ; \texttt{HERE} égal au calcul
+(\hex{\$6AF0}, \hex{\$67EE}, \hex{\$6967}, \hex{\$DD00} à 60~octets
+de la limite, \hex{\$6E28}) ; environ 45~s réelles pour plus de
+40~minutes émulées (MAME sans limite de vitesse, \code{-nothrottle} ;
+le plus long : 15~minutes émulées pour le plus grand programme). Aucun processus \code{mame} ni
+\code{Xephyr} ne reste (\code{ps}).
 
 \subsection{MSX1 : Graphic~II (\fichier{msx1\_g2.rs}, ADR-079)}
 \label{sec:verif-msx1-g2}

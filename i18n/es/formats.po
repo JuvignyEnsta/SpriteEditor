@@ -6576,3 +6576,60 @@ msgstr "ejecución en $6000, pila en $C000"
 
 msgid "position ({x}, {y})"
 msgstr "posición ({x}, {y})"
+
+msgid "sprite « {} » : registres $1000 = ${:02X}, $1800 = ${:02X}, différents de ceux du premier sprite (${:02X}, ${:02X}) ; l'écran de l'Hector n'a qu'un jeu de quatre registres"
+msgstr "sprite «{}»: registros $1000 = ${:02X}, $1800 = ${:02X}, distintos de los del primer sprite (${:02X}, ${:02X}); la pantalla del Hector solo tiene un juego de cuatro registros"
+
+msgid "sprite {n} : « {} », {}×{}, {} frame(s) de {} octets"
+msgstr "sprite {n}: «{}», {}×{}, {} frame(s) de {} bytes"
+
+msgid "{}.fth (texte à taper), {}.for (cassette, {} écran(s) de 822 octets) : Forth Pampuk du HRX, du MX40c et du MX80c, sans code machine ; dictionnaire de $6000 à ${:04X} ({} octets : données {}, tampons {}, mots {}) sur {} disponibles (fin admise ${:04X})."
+msgstr "{}.fth (texto para teclear), {}.for (cinta, {} pantalla(s) de 822 bytes): Forth Pampuk del HRX, del MX40c y del MX80c, sin código máquina; diccionario de $6000 a ${:04X} ({} bytes: datos {}, búferes {}, palabras {}) de {} disponibles (final admitido ${:04X})."
+
+msgid "couleurs : COULEURS écrit $1000 = ${r1000:02X} et $1800 = ${r1800:02X} (COLOR {} {} {} {}, {} BRIGHT)."
+msgstr "colores: COULEURS escribe $1000 = ${r1000:02X} y $1800 = ${r1800:02X} (COLOR {} {} {} {}, {} BRIGHT)."
+
+msgid "afficher : X Y S F T AFFICHE (pixel X 0–255, ligne Y 0–227, sprite S, frame F à partir de 0, tampon T ; T = 255 : aucune sauvegarde) ; rien n'est dessiné si X + W > 256, Y + H > 228 ou si le sprite ou la frame n'existe pas."
+msgstr "dibujar: X Y S F T AFFICHE (píxel X 0–255, línea Y 0–227, sprite S, frame F desde 0, búfer T; T = 255: sin copia); no se dibuja nada si X + W > 256, Y + H > 228 o si el sprite o el frame no existe."
+
+msgid "fonds : {slots} tampon(s) de {} octets ; T RESTAURE remet ce que le dernier AFFICHE avec ce tampon a recouvert (à restaurer dans l'ordre inverse des affichages)."
+msgstr "fondos: {slots} búfer(es) de {} bytes; T RESTAURE repone lo que cubrió el último AFFICHE con ese búfer (restaurar en el orden inverso al del dibujo)."
+
+msgid "exemple : DEMO remplit l'écran (FOND), affiche la frame 0 du sprite 0 en {}{} ; une touche rend la main."
+msgstr "ejemplo: DEMO llena la pantalla (FOND), dibuja el frame 0 del sprite 0 en {}{}; una tecla devuelve el control."
+
+msgid ", puis anime ses frames de x = {} à {} sur la ligne {} (tampon 0)"
+msgstr ", luego anima sus frames de x = {} a {} en la línea {} (búfer 0)"
+
+msgid "Hector HRX et MX : programme Forth (Forth Pampuk en ROM) sans code machine, cassette d'écrans .for"
+msgstr "Hector HRX y MX: programa Forth (Forth Pampuk en ROM) sin código máquina, cinta de pantallas .for"
+
+msgid "Programme pour le Forth Pampuk de la ROM (fig-FORTH) du HRX, du MX40c et du MX80c : .fth (texte à taper, majuscules, lignes de 37 caractères au plus) et .for (cassette d'écrans de 822 octets : nom de 24 caractères, 21 lignes de 38 ; chaque écran sauf le dernier finit par -->). Menu « 1 FORTH », puis 1 LOAD et lecture de la cassette. Les frames hector-hr (4 décalages précalculés) sont compilées par H, (chaîne hexadécimale) dans le dictionnaire ($6000–$DDBC). X Y S F T AFFICHE : frame F du sprite S au pixel (X, Y) ; écran = (écran AND masque) OR données, octet par octet par VC@ et VC! (accès de la ROM à la mémoire vidéo) ; tampon T (0 à NB − 1) : fond sauvé ; rien n'est dessiné hors de l'écran (X + W > 256, Y + H > 228) ou pour un sprite ou une frame inexistant. T RESTAURE remet le fond. COULEURS : COLOR et BRIGHT (0 BRIGHT = demi-teinte de la couleur 2). Vérifié dans MAME (hec2hrx, hec2mx40, hec2mx80) : sprite-verify hector-forth."
+msgstr "Programa para el Forth Pampuk de la ROM (fig-FORTH) del HRX, del MX40c y del MX80c: .fth (texto para teclear, mayúsculas, líneas de 37 caracteres como máximo) y .for (cinta de pantallas de 822 bytes: nombre de 24 caracteres, 21 líneas de 38; cada pantalla salvo la última termina con -->). Menú «1 FORTH», luego 1 LOAD y lectura de la cinta. Los frames hector-hr (4 desplazamientos precalculados) se compilan con H, (cadena hexadecimal) en el diccionario ($6000–$DDBC). X Y S F T AFFICHE: frame F del sprite S en el píxel (X, Y); pantalla = (pantalla AND máscara) OR datos, byte a byte con VC@ y VC! (acceso de la ROM a la memoria de vídeo); búfer T (0 a NB − 1): fondo guardado; no se dibuja nada fuera de la pantalla (X + W > 256, Y + H > 228) ni para un sprite o frame inexistente. T RESTAURE repone el fondo. COULEURS: COLOR y BRIGHT (0 BRIGHT = media tinta del color 2). Verificado en MAME (hec2hrx, hec2mx40, hec2mx80): sprite-verify hector-forth."
+
+msgid "aucun sprite ou frame à exporter"
+msgstr "ningún sprite ni frame que exportar"
+
+msgid "programme Forth trop grand : {} octets de dictionnaire (données {data}, tampons {buffers}, mots {}) ; le Forth de l'Hector en offre {} de $6000 à $DDBC (marge de {MARGIN} comprise) ; réduire les frames (--opt frames=a-b), les sprites, leur taille ou les tampons (--opt fonds), ou retirer l'exemple (--opt exemple=non)"
+msgstr "programa Forth demasiado grande: {} bytes de diccionario (datos {data}, búferes {buffers}, palabras {}); el Forth del Hector ofrece {} de $6000 a $DDBC (margen de {MARGIN} incluido); reducir los frames (--opt frames=a-b), los sprites, su tamaño o los búferes (--opt fonds), o quitar el ejemplo (--opt exemple=non)"
+
+msgid "mot Forth « {w} » hors du sous-ensemble calculé"
+msgstr "palabra Forth «{w}» fuera del subconjunto calculado"
+
+msgid "écran Forth {} : {what}"
+msgstr "pantalla Forth {}: {what}"
+
+msgid "nom « {} » (24 caractères ASCII au plus)"
+msgstr "nombre «{}» (24 caracteres ASCII como máximo)"
+
+msgid "{} lignes (21 au plus)"
+msgstr "{} líneas (21 como máximo)"
+
+msgid "ligne « {l} » (38 caractères ASCII au plus)"
+msgstr "línea «{l}» (38 caracteres ASCII como máximo)"
+
+msgid "cassette Forth de {} octets : multiple de 822 attendu"
+msgstr "cinta Forth de {} bytes: se esperaba un múltiplo de 822"
+
+msgid "chargement : menu « 1 FORTH », 1 LOAD, puis lecture de la cassette {}.for ; MAME arrête la cassette après chaque écran (moteur coupé par la ROM) : la relancer à chaque écran (menu des cassettes). Ou taper {}.fth ligne par ligne, en majuscules ou en minuscules. Le Forth écrit l'écho de la saisie et « OUI » dans l'écran graphique : appeler AFFICHE depuis un mot (comme DEMO) plutôt qu'au clavier. FAST accélère l'affichage d'environ 3 fois sur le HRX (le MX démarre en FAST)."
+msgstr "carga: menú «1 FORTH», 1 LOAD, luego lectura de la cinta {}.for; MAME detiene la cinta tras cada pantalla (motor apagado por la ROM): reanudarla en cada pantalla (menú de cintas). O teclear {}.fth línea a línea, en mayúsculas o minúsculas. El Forth escribe el eco de lo tecleado y «OUI» en la pantalla gráfica: llamar a AFFICHE desde una palabra (como DEMO) en vez de desde el teclado. FAST acelera el dibujo unas 3 veces en el HRX (el MX arranca en FAST)."

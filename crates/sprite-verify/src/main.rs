@@ -29,6 +29,11 @@
 //!   ROM (« 2 CASSETTE ») ; couleurs, demi-teinte, quatre décalages, bords
 //!   et positions refusées, sprite 96×64 ; MAME (ROM de l'utilisateur lues
 //!   en place, sans fenêtre ; voir [`hector`]) ;
+//! - `hector-forth` : programmes `hector-forth` pour le Forth en ROM de
+//!   l'Hector (HRX, MX40c, MX80c), cassette `.for` chargée par `1 LOAD` ou
+//!   texte `.fth` tapé au clavier ; mémoire vidéo, capture, registres de
+//!   couleur et fin du dictionnaire comparés au modèle ; MAME (voir
+//!   [`hector_forth`]) ;
 //! - `adam` : `coleco-rom` (Coleco ADAM, TMS9928A) : sprites matériels
 //!   simples, composés et en grille × couches, Graphic II logiciel masqué sur
 //!   fond rayé ; MAME (pilote `adam`, ROM de l'utilisateur lues en place,
@@ -175,6 +180,7 @@ mod enterprise;
 mod ep_basic;
 mod gwbasic;
 mod hector;
+mod hector_forth;
 mod msx;
 mod msx1_composite;
 mod msx1_g2;
@@ -284,6 +290,13 @@ fn main() -> ExitCode {
     if what == "hector" || what == "all" {
         results.push(hector::run().unwrap_or_else(|e| Outcome {
             name: "hector",
+            ok: false,
+            details: vec![format!("erreur : {e}")],
+        }));
+    }
+    if what == "hector-forth" || what == "all" {
+        results.push(hector_forth::run().unwrap_or_else(|e| Outcome {
+            name: "hector-forth",
             ok: false,
             details: vec![format!("erreur : {e}")],
         }));
@@ -725,7 +738,7 @@ fn main() -> ExitCode {
     capture::shutdown();
     if results.is_empty() {
         eprintln!(
-            "usage : sprite-verify [spectrum|zx-basic|zx-boriel|c64|c64-composite|c64-basic|c64-basic-composite|plus4|plus4-basic|hector|cpc|cpc-basic|cpcplus|cpcplus-composite|cpcplus-basic|adam|adam-smartbasic|colecovision|msx1|msx1-composite|msx-basic|msx-basic-bitmap|msx-basic-composite|msx2|msx2-or|msx2-composite|msx2-sw|msx2plus|turbor|sam|sam-basic|amiga|amiga-composite|aga|aga-composite|amiga-sw|amos|amos-tokens|amospro|amospro-tokens|stos|stos-tokens|apple2|a2-basic|apple2gs|archimedes|dai|dai-basic|enterprise|ep-basic|rp6502|rp6502-basic|rp6502-composite|atari|next|next-composite|oric|oric-basic|ql|ql-basic|thomson|thomson-basic|cga|ega|gwbasic|tandy|vga|all]"
+            "usage : sprite-verify [spectrum|zx-basic|zx-boriel|c64|c64-composite|c64-basic|c64-basic-composite|plus4|plus4-basic|hector|hector-forth|cpc|cpc-basic|cpcplus|cpcplus-composite|cpcplus-basic|adam|adam-smartbasic|colecovision|msx1|msx1-composite|msx-basic|msx-basic-bitmap|msx-basic-composite|msx2|msx2-or|msx2-composite|msx2-sw|msx2plus|turbor|sam|sam-basic|amiga|amiga-composite|aga|aga-composite|amiga-sw|amos|amos-tokens|amospro|amospro-tokens|stos|stos-tokens|apple2|a2-basic|apple2gs|archimedes|dai|dai-basic|enterprise|ep-basic|rp6502|rp6502-basic|rp6502-composite|atari|next|next-composite|oric|oric-basic|ql|ql-basic|thomson|thomson-basic|cga|ega|gwbasic|tandy|vga|all]"
         );
         return ExitCode::from(2);
     }

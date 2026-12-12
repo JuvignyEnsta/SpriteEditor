@@ -1,0 +1,44 @@
+% Micronique Hector : programme hector-forth dans le dictionnaire du Forth
+% Pampuk et déroulement de AFFICHE.
+% Sources : crates/sprite-formats/src/forth/hector.rs (program,
+% dictionary_bytes, Model), [hector-forth] de verification.md (HERE =
+% $6000 au départ, FIRST = $DDBC, TIB = $FE00 ; $FE00 - $DDBC = 10 × 826,
+% tampons de bloc de 822 + 4 octets ; RST $18 de VC@/VC!).
+\begin{tikzpicture}[
+    mem/.style={draw, minimum width=3.4cm, anchor=south west, font=\scriptsize, inner sep=1pt, align=center},
+    adr/.style={font=\tiny\ttfamily, anchor=east},
+    ttl/.style={font=\footnotesize\bfseries, anchor=west},
+    box/.style={draw, rounded corners=2pt, font=\scriptsize, align=center, minimum width=3.6cm, minimum height=0.55cm},
+    arr/.style={-{Stealth[length=2mm]}}]
+  % --- Dictionnaire -------------------------------------------------------
+  \node[ttl] at (-1.2,8.4) {RAM de programme (HRX, MX)};
+  \node[mem, minimum height=0.5cm, fill=gray!15] at (0,0.5) {en-têtes, \texttt{HX}, \texttt{H,}};
+  \node[mem, minimum height=2.0cm, fill=green!12] at (0,1.0) {frames \texttt{hector-hr}\\(\texttt{FD} : \texttt{H,} chaîne hexa)};
+  \node[mem, minimum height=0.5cm, fill=green!25] at (0,3.0) {\texttt{FO} \texttt{S1} \texttt{SN} \texttt{NS}};
+  \node[mem, minimum height=0.6cm, fill=orange!20] at (0,3.5) {tampons \texttt{BF} (\texttt{NB} × \texttt{BS})};
+  \node[mem, minimum height=0.9cm, fill=blue!10] at (0,4.1) {\texttt{FA PB AFFICHE}\\\texttt{RESTAURE COULEURS}\\\texttt{FOND DEMO}};
+  \node[mem, minimum height=0.9cm, fill=white] at (0,5.0) {libre (\texttt{HERE} \ldots)};
+  \node[mem, minimum height=0.4cm, fill=red!10] at (0,5.9) {marge 128 o};
+  \node[mem, minimum height=1.0cm, fill=gray!25] at (0,6.3) {tampons d'écran\\(10 × 826 o)};
+  \node[mem, minimum height=0.5cm, fill=gray!35] at (0,7.3) {\texttt{TIB}, variables};
+  \foreach \y/\a in {0.5/6000,5.9/DD3C,6.3/DDBC,7.3/FE00,7.8/FFFF}
+    \node[adr] at (-0.05,\y) {\$\a};
+  \draw[decorate, decoration={brace, amplitude=4pt}] (3.5,5.9) -- (3.5,0.5)
+    node[midway, right=4pt, font=\scriptsize, align=left] {dictionnaire\\32\,060 o admis\\(calcul exact :\\\texttt{dictionary\_bytes})};
+  \node[font=\tiny, align=left, anchor=north west] at (0,-0.1) {\$C000--\$FFFF : RAM de programme ;\\la mémoire vidéo n'y est visible\\que pendant \texttt{VC@}/\texttt{VC!} (\texttt{RST \$18})};
+  % --- AFFICHE -------------------------------------------------------------
+  \begin{scope}[shift={(8.2,0)}]
+    \node[ttl] at (-2.2,8.4) {\texttt{x y s f t AFFICHE}};
+    \node[box] (a) at (0,7.2) {\texttt{FA} : frame \texttt{f} du sprite \texttt{s}\\(\texttt{SN}, \texttt{S1}, \texttt{FO}, \texttt{FD})};
+    \node[box] (b) at (0,6.0) {en-tête : $h$, puis décalage $x \bmod 4$ :\\largeur $L$ et position du bloc};
+    \node[box] (c) at (0,4.8) {refus si $x<0$, $y<0$,\\$y > 228-h$, $\lfloor x/4\rfloor + L > 64$};
+    \node[box] (d) at (0,3.6) {si $t <$ \texttt{NB} : en-tête du tampon\\(adresse vidéo, $L$, $h$)};
+    \node[box] (e) at (0,2.2) {pour chaque octet (\texttt{PB}) :\\\texttt{VC@} (sauvé dans le tampon)\\\texttt{AND} masque \texttt{OR} données, \texttt{VC!}};
+    \node[box] (f) at (0,0.9) {ligne suivante : $+64 - L$};
+    \draw[arr] (a) -- (b); \draw[arr] (b) -- (c); \draw[arr] (c) -- (d);
+    \draw[arr] (d) -- (e); \draw[arr] (e) -- (f);
+    \draw[arr] (f.east) -- ++(0.5,0) |- (e.east);
+    \draw[arr] (c.east) -- ++(0.5,0) node[right, font=\scriptsize] {rien d'écrit};
+    \node[font=\tiny, align=left, anchor=north] at (0,0.4) {\texttt{t RESTAURE} : remet les octets du tampon\\par \texttt{VC!} et vide le tampon ($h$ = 0)};
+  \end{scope}
+\end{tikzpicture}

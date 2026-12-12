@@ -3052,6 +3052,83 @@ leur ROM charge la cassette sans l'exécuter) ; ratio des pixels ; couleurs
 du signal réel ; mode BR (Hector 1) et mode 80 colonnes du MX80c (non
 proposés).
 
+### [hector-forth] Micronique Hector HRX, MX40c, MX80c — programme pour le Forth en ROM (demande de l'utilisateur, 2026-12-12, ADR-082)
+
+Export `hector-forth` : programme pour le Forth en ROM du HRX et du MX qui
+affiche les sprites du mode `sw-hr` (section `[hector]`), sans code
+machine. Tous les faits ci-dessous ont été relevés le 2026-12-12 dans
+MAME 0.264 par le mode sonde de `sprite-verify hector-forth` (saisie au
+clavier par `natkeyboard`, relecture de la mémoire et des écritures de
+registres par Lua), ROM de l'utilisateur lues en place, ou relus dans le
+désassemblage puis confirmés dans l'émulateur.
+
+**Sources** :
+
+- **ROM de l'utilisateur** (`hec2hrp.zip`, lu en place, rien extrait dans
+  le dépôt) : `hec2hrx/hector2hrx.rom` SHA-1
+  `744336b2acc76acd7c245b562bdc96dca155b066` (Forth en `$2000`–`$3FFF`) ;
+  `hec2mx40/mx40c_page1.rom` SHA-1 `062aa6df0b554b85774d4b5edeea8496a4baca35`
+  (Forth dans la page 1, `$2000`–`$3FFF`, 73 octets différents de celui du
+  HRX : octets de remplissage et `COLD`, qui passe en mode rapide `FAST` sur
+  le MX et en mode lent `SLOW` sur le HRX) ; `hec2mx80/mx80c_page1.rom`
+  SHA-1 `5de291bf3ae0320915133b99f1a088cb56c41658` ;
+- **D. Contant, *Désassemblage du Forth Hector*** (v1.2, 2021, DCHector) :
+  structure des mots, variables système (table copiée par `COLD` de `$2F38`
+  en `$FF42`), `R/W` en `$3361`, `?STACK`, `RST $18`, `WORD`, `QUERY`
+  (`TIB` = `$FE00`) ; relu contre la ROM du HRX ;
+- **MAME 0.264**, `src/lib/formats/hect_tap.cpp` (fichier `.for` = suite
+  d'enregistrements de 822 octets, chacun précédé de 768 périodes de
+  synchronisation ; bits de 27 ou 50 échantillons à 44 100 Hz) ;
+  `src/mame/hec2hrp/hec2hrp_m.cpp` (`color_a_w` : bit 6 de `$1000` à 0 →
+  cassette arrêtée ; à 1 → seulement « moteur permis », la lecture n'est pas
+  relancée) ; `hec2hrp.cpp` (RAM de programme `$C000`–`$FFFF` hors des
+  zones partagées, mémoire vidéo = zone `:hector_videoram`).
+
+**Relevés** :
+
+| Point | Valeur | Méthode | Confiance |
+|---|---|---|---|
+| Dialecte | « Forth Pampuk » (bannière), **fig-FORTH** : en-tête compte\|`$80` + nom (dernier caractère \|`$80`), lien, code ; `n VARIABLE nom` avec valeur initiale (`1 VARIABLE XX XX @ .` affiche 1) ; `<BUILDS DOES>`, `ENDIF`, `MINUS`, `-DUP`, `S->D`, `WORD ( c -- )` (mot rangé en `HERE`), `DIGIT ( c base -- n vrai \| faux )` ; en plus `EXIT`, `PICK`, `ROLL`, `2DUP`, `2SWAP`, `NOT`, `J`, `CASE`…`ENDCASE` ; invite « OUI », erreurs en français (« N'EXISTE PAS », « LA PILE EST VIDE », « DICTIONNAIRE PLEIN ») | dictionnaire relu en mémoire, essais tapés | haute |
+| Dictionnaire | 307 mots dans `FORTH`, **mêmes noms et mêmes adresses** sur `hec2hrx`, `hec2mx40`, `hec2mx80` ; `0BRANCH` s'appelle `OBRANCH` ; `-->` **non immédiat** (une définition ne peut pas franchir un écran) ; mots de l'éditeur (`H L P M`…) dans le vocabulaire `EDITOR` | parcours des liens depuis `CONTEXT` (`$FF6E`) | haute |
+| Mots de l'Hector | `COLOR ( c0 c1 c2 c3 -- )` → `$FE64`–`$FE67` puis `$1000` = c0 \| c2 << 3, `$1800` = c1 \| c3 << 3 \| demi-teinte << 6 ; `0 BRIGHT` → demi-teinte de la couleur 2 (`4 0 5 6 COLOR` : `$1000` = `$2C`, `$1800` = `$30`, puis `$70` après `0 BRIGHT`) ; `VC@ ( a -- c )`, `VC! ( c a -- )`, `VFILL ( a n c -- )` (`-16384 64 228 VFILL` remplit la première ligne de `$E4`) ; `FAST`, `SLOW` | écritures de registres relevées, mémoire vidéo relue | haute |
+| Banque vidéo | `VC@`, `VC!`, `VFILL`, `VCMOVE` passent par `RST $18` : écriture en `$0800`, appel, écriture en `$0808`. Variables du Forth (`$FF42`–`$FFB6`), pile de retour (`R0` = `$FF42`), tampon d'entrée (`$FE00`) et tampons d'écran : RAM de programme. Essai `: BK 0 2048 C! 85 -16384 C! 0 2056 C! ;` : en mode lent (HRX au démarrage) l'octet va dans la **RAM** (`?STACK`, exécuté à chaque primitive, écrit `$0808`) ; en mode rapide il va dans la mémoire vidéo (mais les interruptions de la ROM finissent par `$0808`). `: BK2 0 2048 C! ;` puis `FAST` : la machine se **bloque** (`;S` lit la pile de retour dans la mémoire vidéo). Décision : `VC@`/`VC!` seulement | essais tapés, mémoire relue | haute |
+| Mémoire libre | après `COLD` : `HERE` = `$6000` (24 576), `FIRST` = `$DDBC` (56 764), `LIMIT` = `$FE00` (65 024 ; 10 tampons de 826 octets) ; `?STACK` : « DICTIONNAIRE PLEIN » si `HERE` > `FIRST` → **32 188 octets** ; pile de données sous `S0` = `$5FF0` ; `$4000`–`$5FB5` jamais écrit (`$5000` sert de témoin au test) | `HERE U. FIRST U. LIMIT U.`, désassemblage | haute |
+| Écrans et cassette | `B/BUF` = 798 (21 lignes de `C/L` = 38), `C/NAME` = 24 : `R/W` lit ou écrit **822 octets** d'un seul tenant après au moins 512 périodes de synchronisation ; `BLOCK` lit l'enregistrement suivant **quel que soit son nom** (si la dernière touche n'est pas « O » ; sinon « LECTURE PRETE » et choix O/N/R/P) ; `-->` = `0 IN ! 1 BLK +!` | désassemblage, essais | haute |
+| Fichier `.for` de MAME | se charge correctement par `1 LOAD` (essai : deux écrans lus, même résultat qu'un son WAV produit indépendamment) | essai | haute |
+| Moteur | la ROM coupe le moteur (bit 6 de `$1000` à 0) après chaque écran ; MAME arrête alors la cassette et ne la relance pas : l'utilisateur la relance à chaque écran ; `sprite-verify` la relance quand le bit revient à 1. Lancée avant `1 LOAD`, le premier enregistrement passe sans être lu | essais | haute |
+| Casse | les majuscules envoyées par le clavier naturel de MAME arrivent en **minuscules** (`: ZQ …` tapé avec Maj : `: zq …` dans le tampon `$FE00`) ; le Forth accepte les noms dans les deux casses (rangés en majuscules) mais `DIGIT` refuse `a`–`f` : `HX` les ramène en majuscules | tampon d'entrée et en-tête relus | haute |
+| Écho | l'écho de la saisie et « OUI » sont écrits dans l'**écran graphique** : un dessin doit être fait par un mot (comme `DEMO`) et non ligne par ligne au clavier | captures | haute |
+| Vitesse | 10 000 tours de `-16000 VC@ -16000 VC!` : HRX (lent) ≈ 5,7 s, HRX après `FAST` ≈ 1,84 s, MX (rapide au démarrage) ≈ 1,84 s, temps émulé | chronométrage par Lua | moyenne (émulateur) |
+
+**Vérification** (`sprite-verify hector-forth`, 2026-12-12, MAME 0.264,
+ROM de l'utilisateur lues en place dans `~/Emulations/Hector`, sans
+fenêtre) : programmes exportés par `hector-forth`, chargés par la cassette
+`.for` (`1 LOAD`) ou tapés (`.fth`) ; un mot de test (`COULEURS FOND`, puis
+les appels du cas, témoin en `$5000`) ou `DEMO`. Comparés au modèle
+`forth::hector::Model` : mémoire vidéo entière (228 × 64 octets) et
+capture 244×228 ; dernières écritures de `$1000`/`$1800` ; `HERE` après
+chargement = fin calculée par `dictionary_bytes` ; mots de la ROM employés
+présents dans le dictionnaire relu.
+
+| Cas | Contenu | Chargement, pilotes | Résultat |
+|---|---|---|---|
+| 1 | 16×16 (2 frames) et 13×9, palette par défaut ; quatre décalages ; 2 tampons (`AFFICHE` superposés, `RESTAURE`) ; (240, 212) et (0, 219) acceptés ; 7 appels refusés (x + w > 256, y + h > 228, x ou y négatif, sprite 2, frame 1 du sprite 1, frame 2) | cassette (8 écrans), `hec2hrx`, `hec2mx40`, `hec2mx80` | **0 octet, 0 pixel différent** ; `HERE` = `$6AF0` = calcul |
+| 2 | 13×9 (3 frames), palette bleu, noir, magenta demi-teinte, cyan (`$1000` = `$2C`, `$1800` = `$70`), tampon, bords (231, 219), (243, 30), (244, 30) refusé | **texte tapé** (118 lignes), `hec2hrx` ; cassette, `hec2mx40` | **0 octet, 0 pixel différent** ; `HERE` = `$67EE` = calcul |
+| 3 | `DEMO` : 4 copies, animation de 2 frames avec le tampon 0 | cassette, `hec2hrx`, `hec2mx80` | **0 octet, 0 pixel différent** |
+| 4 | plus grand programme admis : 3 frames 64×60 et 30 frames 8×8, données de `$6072` à `$D4F7` (au-delà de `$C000`), 93 écrans ; dernières frames affichées | cassette, `hec2hrx` | **0 octet, 0 pixel différent** ; `HERE` = `$DD00` = calcul (60 octets sous la fin admise `$DD3C`) |
+| 5 | projet du manuel : `examples/spectrum-perso.rsprite` converti (réparé), options par défaut, `DEMO` | cassette (10 écrans), `hec2hrx` | **0 octet, 0 pixel différent** (capture du manuel) |
+
+Essai complémentaire par la sonde (`HECTOR_FORTH_PROBE`, 2026-12-12,
+`hec2hrx`) : après le chargement du programme du cas 5, l'exemple `BOUGE`
+du manuel utilisateur (`: BOUGE COULEURS FOND 150 50 DO I 120 0 0 0
+AFFICHE 0 RESTAURE LOOP 150 120 0 0 0 AFFICHE ;` puis `BOUGE`) laisse le
+sprite en (150, 120) sur le motif ; capture examinée visuellement, non
+comparée au pixel (l'écho de la saisie s'y écrit).
+
+**Non vérifié** : matériel réel ; HRX à mini-disque (`hec2mdhrx`) ; un
+programme au-delà de `FIRST` (refusé par l'exporteur avant ; message de la
+ROM lu dans le désassemblage) ; lecture depuis disquette.
+
 ### [atari-st] Atari ST / STE — sprites logiciels en bitplans (jalon 4)
 
 | Point | Valeur retenue | Confiance |
@@ -3379,6 +3456,7 @@ rapport : `target/verify/<cible>/`. Résultats du **2026-11-22** :
 | `plus4-basic` (BASIC 3.5, haute résolution et multicolore, `sprite-verify plus4-basic`, 2026-12-12) | VICE 3.7.1 (`xplus4`, `plus4pal` et `c16pal`, ROM de l'utilisateur) | `.bas` exporté, tokenisé par l'éditeur, lignes d'appel ajoutées après le chargement ; exemple livré arrêté après quelques tours ; écran entier comparé au modèle `native::plus4::Screen` | **0 écart** dans les cinq cas pilotés, exemples exacts (voir `[ted-basic]`) |
 | `coleco-rom` + `tms-graphic2` + `msx1-patterns` (Coleco ADAM, `hw-sprite`, `hw-composite`, `sw-graphic2`, `sprite-verify adam`, 2026-12-12) | MAME 0.264 (pilote `adam`, ROM de l'utilisateur lues en place, sans fenêtre) | cartouche `.rom` d'exemple assemblée par sjasmplus (en-tête `$55 $AA`), `-cart1`, capture après 3 s émulées ; 280×216 avec la bordure comparés au modèle (`tms_graphic2::Screen`, sprites du TMS9918A) | **0 pixel différent** dans les cinq cas (voir `[adam]`) ; ColecoVision non émulé (BIOS absent) |
 | `hector-asm` + `hector-hr` (Micronique Hector, `sw-hr`, `sprite-verify hector`, 2026-12-12) | MAME 0.264 (pilotes `hec2hrx`, `hec2mx40`, `hec2mx80`, `hec2mdhrx`, ROM de l'utilisateur lues en place, sans fenêtre) | cassette `.k7` d'exemple assemblée par sjasmplus, chargée par le menu « 2 CASSETTE » de la ROM et exécutée (bloc `$FD`) ; capture 244×228 comparée au modèle `native::hector::Screen` | **0 pixel différent** dans les quatre cas (voir `[hector]`) ; 2HR+ non exécuté |
+| `hector-forth` (Micronique Hector, Forth en ROM, `sw-hr`, `sprite-verify hector-forth`, 2026-12-12) | MAME 0.264 (pilotes `hec2hrx`, `hec2mx40`, `hec2mx80`, ROM de l'utilisateur lues en place, sans fenêtre) | cassette `.for` exportée chargée par « 1 FORTH » et `1 LOAD` (relancée à chaque écran) ou `.fth` tapé au clavier ; mot de test ou `DEMO` ; mémoire vidéo et capture 244×228 comparées au modèle `forth::hector::Model`, registres, `HERE` | **0 octet et 0 pixel différent** dans les 9 chargements (voir `[hector-forth]`) |
 | `adam-smartbasic` (Coleco ADAM, SmartBASIC v1.0, `hw-sprite`, `hw-composite`, `sw-graphic2`, `sprite-verify adam-smartbasic`, 2026-12-12) | MAME 0.264 (pilote `adam`, ROM de l'utilisateur, SmartBASIC v1.0 TOSEC extrait dans un répertoire temporaire, sans fenêtre) | programme exporté chargé par `RUN NOM,D6` depuis une disquette EOS ou tapé au clavier, lignes d'appel ajoutées ; disquettes exportées telles quelles (exemples) ; 280×216 avec la bordure comparés au modèle | **0 pixel différent** dans les neuf cas (voir `[adam-smartbasic]`) |
 | `c64-raw`, mode composé `hw-composite` (`sprite-verify c64-composite`, 2026-12-04) | VICE 3.7.1 (`x64sc`, palette Pepto) | `.prg` : chargeur 6502, trois blocs en `$2000`–`$20BF` (pointeurs 128–130), contour haute résolution devant, corps multicolore (`$D01C` = `%010`), couche haute résolution derrière, même X/Y ; X = 160 puis X = 161 | **0 écart** aux deux abscisses (point (a) du § 2.2 confirmé dans VICE) |
 | `a2-basic` (famille A) et `a2-basic-ext` (famille B), HGR, LGR, DLGR (2026-11-28) | MAME 0.264 (apple2e, slots 4 et 6 vides) | programme saisi touche par touche par le clavier naturel : chargement des `DATA`, `CALL 24576` ou `&`, fond, frames 0 et 1, appels hors écran (zones témoins), sauvegarde et restauration du fond ; capture 560×192 | **0 point différent** dans les six cas |

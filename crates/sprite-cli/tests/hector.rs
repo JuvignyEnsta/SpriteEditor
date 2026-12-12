@@ -1,5 +1,6 @@
 //! `sprite-cli` sur le Micronique Hector (ADR-081) : profil listé, création,
-//! validation, exports `hector-hr` et `hector-asm`, conversions réparées
+//! validation, exports `hector-hr`, `hector-asm` et `hector-forth`
+//! (ADR-082), conversions réparées
 //! depuis et vers d'autres machines avec pertes signalées.
 //!
 //! Le binaire est lancé avec `--lang fr` et un `XDG_CONFIG_HOME` propre au
@@ -100,6 +101,82 @@ fn hector_profile_new_validate_and_export() {
     ] {
         assert!(dir.join("asm").join(f).exists(), "{f}");
     }
+}
+
+#[test]
+fn hector_forth_export_and_refusals() {
+    let dir = work("forth");
+    let o = run(
+        &dir,
+        &[
+            "new",
+            "--machine",
+            "hector",
+            "--mode",
+            "sw-hr",
+            "--size",
+            "13x9",
+            "h.rsprite",
+        ],
+    );
+    assert!(o.status.success(), "{o:?}");
+    let o = run(
+        &dir,
+        &[
+            "export",
+            "h.rsprite",
+            "--format",
+            "hector-forth",
+            "--out",
+            "forth",
+            "--opt",
+            "fonds=2",
+        ],
+    );
+    assert!(o.status.success(), "{o:?}");
+    let fth = std::fs::read_to_string(dir.join("forth/Nouveau_projet.fth")).unwrap();
+    assert!(fth.starts_with("( NOUVEAU PROJET )\nDECIMAL\n"), "{fth}");
+    assert!(fth.contains("2 CONSTANT NB"), "{fth}");
+    assert!(fth.lines().all(|l| l.len() <= 37));
+    let tape = std::fs::read(dir.join("forth/Nouveau_projet.for")).unwrap();
+    assert_eq!(tape.len() % 822, 0);
+    assert!(tape.starts_with(b"NOUVEAU PROJET 1/"));
+    let manifest = std::fs::read_to_string(dir.join("forth/Nouveau_projet.manifest.txt")).unwrap();
+    assert!(manifest.contains("1 LOAD"), "{manifest}");
+    assert!(manifest.contains("validé par émulateur"), "{manifest}");
+    // Option hors bornes : refus propre.
+    let o = run(
+        &dir,
+        &[
+            "export",
+            "h.rsprite",
+            "--format",
+            "hector-forth",
+            "--out",
+            "bad",
+            "--opt",
+            "fonds=17",
+        ],
+    );
+    assert!(!o.status.success(), "{o:?}");
+    assert!(
+        String::from_utf8_lossy(&o.stderr).contains("fonds"),
+        "{o:?}"
+    );
+    // Autre machine : exporteur refusé.
+    save_project(&dir.join("cpc.rsprite"), &cpc_project()).unwrap();
+    let o = run(
+        &dir,
+        &[
+            "export",
+            "cpc.rsprite",
+            "--format",
+            "hector-forth",
+            "--out",
+            "cpc",
+        ],
+    );
+    assert!(!o.status.success(), "{o:?}");
 }
 
 /// Projet CPC mode 0 de 16×4 : une colonne par encre (16 couleurs).

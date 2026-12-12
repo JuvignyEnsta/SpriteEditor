@@ -17,6 +17,7 @@ pub mod basic;
 pub mod codegen;
 pub mod error;
 pub mod export;
+pub mod forth;
 pub mod import;
 pub mod matrix;
 pub mod native;

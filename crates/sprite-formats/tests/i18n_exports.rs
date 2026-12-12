@@ -226,6 +226,26 @@ fn residual_french(lang: Lang, text: &str) -> Option<String> {
         .map(|w| (*w).to_owned())
 }
 
+/// Noms des mots du programme `hector-forth`, cités en majuscules dans son
+/// manifeste : ce sont des identifiants du programme (identiques dans les
+/// quatre langues, comme le programme lui-même), pas du texte à traduire.
+const FORTH_WORDS: &[&str] = &["AFFICHE", "RESTAURE", "COULEURS", "FOND"];
+
+/// Retire de `line` les mots de [`FORTH_WORDS`] (en majuscules seulement :
+/// « fond » en minuscules reste un mot français à signaler).
+fn without_forth_words(exporter: &str, line: &str) -> String {
+    if exporter != "hector-forth" {
+        return line.to_owned();
+    }
+    line.split(' ')
+        .map(|w| {
+            let core = w.trim_matches(|c: char| !c.is_ascii_alphanumeric());
+            if FORTH_WORDS.contains(&core) { "" } else { w }
+        })
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
 /// Parties « humaines » d'un fichier texte, où une traduction est attendue.
 fn human_parts(kind: Kind, exporter: &str, text: &str) -> Vec<String> {
     match kind {
@@ -256,7 +276,7 @@ fn human_parts(kind: Kind, exporter: &str, text: &str) -> Vec<String> {
             .lines()
             .filter(|l| !l.trim_start().starts_with("0x"))
             .filter(|l| !l.starts_with("# sprite\tanimation\t"))
-            .map(str::to_owned)
+            .map(|l| without_forth_words(exporter, l))
             .collect(),
     }
 }

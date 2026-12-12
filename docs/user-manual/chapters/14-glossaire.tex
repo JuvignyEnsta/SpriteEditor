@@ -276,6 +276,10 @@
     cartouche Thomson MEMO5/MEMO7 (\fichier{exemple.rom}) produite par vasm
     à partir de l'\fichier{exemple.s} de \id{thomson-asm}
     (section~\ref{sec:exemples}).
+  \item[Cassette \fichier{.for}] fichier de cassette d'écrans du Forth
+    de l'Hector (format lu par MAME) : suite d'écrans de 822~octets, un nom
+    de 24~caractères puis 21~lignes de 38 ; \texttt{1 LOAD} lit le
+    premier, \texttt{-->} le suivant (section~\ref{sec:basic-hector-forth}).
   \item[Cassette \fichier{.k7}] fichier de cassette de l'Hector (format
     lu par MAME) : suite de blocs, chacun précédé de sa longueur (0 =
     256~octets) ; un en-tête de 5~octets donne l'adresse, la longueur et le
@@ -553,6 +557,11 @@
     \id{palette.fixbias}).
   \item[FMODE] registre de l'Amiga AGA (\texttt{\$DFF1FC}) dont les bits
     3--2 fixent la largeur de \emph{tous} les sprites : 16, 32 ou 64 pixels.
+  \item[Forth] langage à pile, compilé mot par mot dans un
+    \emph{dictionnaire} ; celui de l'Hector HRX et MX, le \enquote{Forth
+    Pampuk}, est en ROM et dérive du fig-FORTH ; l'export
+    \id{hector-forth} produit un programme pour lui
+    (section~\ref{sec:basic-hector-forth}).
   \item[Frange (de couleur)] sur l'Apple~//e, teinte parasite qu'affiche
     un moniteur couleur aux transitions entre couleurs (ou autour d'un
     point isolé), parce que la couleur d'un point naît du signal NTSC et

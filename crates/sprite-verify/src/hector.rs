@@ -77,7 +77,7 @@ end)
 "#;
 
 /// Répertoire des ROM (lues en place) qui contient `hec2hrp.zip`.
-fn rom_dir() -> Result<PathBuf, String> {
+pub(crate) fn rom_dir() -> Result<PathBuf, String> {
     let home = PathBuf::from(std::env::var("HOME").map_err(|e| e.to_string())?);
     let mut dirs: Vec<PathBuf> = std::env::var("HECTOR_ROMPATH")
         .map(|p| vec![PathBuf::from(p)])
@@ -321,7 +321,7 @@ fn build_custom(dir: &Path, p: &Project, positions: &[(u8, u8)]) -> Result<(), S
 }
 
 /// Sprite 16×16 : bandes des quatre registres, cadre du registre 3, trous.
-fn case1(x: i32, y: i32) -> Option<u32> {
+pub(crate) fn case1(x: i32, y: i32) -> Option<u32> {
     if (x - 8).abs() + (y - 8).abs() <= 2 || (x + y) % 7 == 3 {
         None
     } else if x == 0 || y == 0 || x == 15 || y == 15 {
@@ -332,7 +332,7 @@ fn case1(x: i32, y: i32) -> Option<u32> {
 }
 
 /// Sprite 13×9 : diagonales des quatre registres, coins transparents.
-fn case2(x: i32, y: i32) -> Option<u32> {
+pub(crate) fn case2(x: i32, y: i32) -> Option<u32> {
     if (x == 0 || x == 12) && (y == 0 || y == 8) || (x * 5 + y * 3) % 11 == 0 {
         None
     } else {

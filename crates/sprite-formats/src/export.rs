@@ -363,6 +363,7 @@ static EXPORTERS: &[&dyn Exporter] = &[
     &Plus4Basic,
     &HectorHr,
     &HectorAsm,
+    &HectorForth,
     &VgaLinear,
     &VgaAsm,
     &CgaLinear,
@@ -6758,6 +6759,220 @@ impl Exporter for HectorAsm {
         });
         Ok(ExportOutput {
             files,
+            manifest,
+            records: Vec::new(),
+        })
+    }
+}
+
+const HECTOR_FORTH_OPTIONS: &[ExportOption] = &[
+    ExportOption {
+        name: "exemple",
+        description: ts!("ajouter le programme d'exemple (oui/non)"),
+        default: ts!("oui"),
+    },
+    ExportOption {
+        name: "frames",
+        description: ts!("frames exportées de chaque sprite, « a-b » (numéros à partir de 0)"),
+        default: ts!("toutes"),
+    },
+    ExportOption {
+        name: "fonds",
+        description: ts!(
+            "tampons de fond (0 à 16) : sauvegarde de ce que recouvre un affichage, pour l'effacer"
+        ),
+        default: "1",
+    },
+];
+
+/// Statut de `hector-forth` : programme, cassette et calcul du dictionnaire
+/// testés, et `sprite-verify hector-forth` (MAME 0.264, Forth Pampuk en ROM
+/// du HRX, du MX40c et du MX80c : cassette `.for` chargée par `1 LOAD` ou
+/// texte tapé, écran entier identique au modèle).
+const HECTOR_FORTH_STATUS: ExportStatus = ExportStatus::EmulatorVerified;
+
+/// Programme pour le Forth en ROM de l'Hector HRX et MX, sans code machine
+/// (ADR-082).
+pub struct HectorForth;
+
+impl Exporter for HectorForth {
+    fn is_basic_program(&self) -> bool {
+        // Programme (texte et cassette), pas des données brutes.
+        true
+    }
+    fn id(&self) -> &'static str {
+        "hector-forth"
+    }
+    fn name(&self) -> &'static str {
+        t(
+            "Hector HRX et MX : programme Forth (Forth Pampuk en ROM) sans code machine, cassette d'écrans .for",
+        )
+    }
+    fn status(&self) -> ExportStatus {
+        HECTOR_FORTH_STATUS
+    }
+    fn description(&self) -> &'static str {
+        t(
+            "Programme pour le Forth Pampuk de la ROM (fig-FORTH) du HRX, du MX40c et du MX80c : .fth \
+         (texte à taper, majuscules, lignes de 37 caractères au plus) et .for (cassette d'écrans de 822 \
+         octets : nom de 24 caractères, 21 lignes de 38 ; chaque écran sauf le dernier finit par -->). \
+         Menu « 1 FORTH », puis 1 LOAD et lecture de la cassette. Les frames hector-hr (4 décalages \
+         précalculés) sont compilées par H, (chaîne hexadécimale) dans le dictionnaire ($6000–$DDBC). \
+         X Y S F T AFFICHE : frame F du sprite S au pixel (X, Y) ; écran = (écran AND masque) OR \
+         données, octet par octet par VC@ et VC! (accès de la ROM à la mémoire vidéo) ; tampon T (0 à \
+         NB − 1) : fond sauvé ; rien n'est dessiné hors de l'écran (X + W > 256, Y + H > 228) ou pour \
+         un sprite ou une frame inexistant. T RESTAURE remet le fond. COULEURS : COLOR et BRIGHT (0 \
+         BRIGHT = demi-teinte de la couleur 2). Vérifié dans MAME (hec2hrx, hec2mx40, hec2mx80) : \
+         sprite-verify hector-forth.",
+        )
+    }
+    fn supports(&self, machine: &str, mode: &str) -> bool {
+        HectorHr.supports(machine, mode)
+    }
+    fn options(&self) -> &'static [ExportOption] {
+        HECTOR_FORTH_OPTIONS
+    }
+    fn export(&self, ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatError> {
+        use crate::forth::hector::{Params, SpriteData, example_plan, program};
+        let range = frame_range(ctx.options)?;
+        let slots = crate::basic::slots(ctx.options)?;
+        let mut sprites = Vec::new();
+        let mut manifest = Vec::new();
+        let mut shared: Option<((u8, u8), [u32; 4])> = None;
+        for (n, &sref) in ctx.sprites.iter().enumerate() {
+            let sprite = ctx.project.sprite(sref)?;
+            let cc = ColorContext::for_sprite(ctx.mode, ctx.project, sprite);
+            let regs = sprite_hardware::profiles::hector::registers(&cc.codes);
+            match shared {
+                Some((first, _)) if first != regs => {
+                    return Err(FormatError::Unsupported(tr!(
+                        "sprite « {} » : registres $1000 = ${:02X}, $1800 = ${:02X}, différents de ceux du premier sprite (${:02X}, ${:02X}) ; l'écran de l'Hector n'a qu'un jeu de quatre registres",
+                        sprite.name,
+                        regs.0,
+                        regs.1,
+                        first.0,
+                        first.1
+                    )));
+                }
+                Some(_) => {}
+                None => {
+                    let code = |i: usize| cc.codes.get(i).map_or(0, |c| c.0);
+                    shared = Some((regs, [code(0), code(1), code(2), code(3)]));
+                }
+            }
+            let frames: Vec<_> = scoped_frames(ctx.project, &[sref])
+                .into_iter()
+                .enumerate()
+                .filter(|(i, _)| range.is_none_or(|(a, b)| (a..=b).contains(i)))
+                .map(|(_, f)| f)
+                .collect();
+            if frames.is_empty() {
+                return Err(FormatError::Unsupported(tr!(
+                    "sprite « {} » : aucune frame dans l'intervalle demandé",
+                    sprite.name
+                )));
+            }
+            let encoded = frames
+                .iter()
+                .map(|f| hector::encode_frame(&cc, f.frame))
+                .collect::<Result<Vec<_>, _>>()?;
+            manifest.push(tr!(
+                "sprite {n} : « {} », {}×{}, {} frame(s) de {} octets",
+                sprite.name,
+                sprite.size.width,
+                sprite.size.height,
+                encoded.len(),
+                hector::encoded_len(sprite.size)
+            ));
+            sprites.push(SpriteData {
+                size: sprite.size,
+                frames: encoded,
+            });
+        }
+        let ((r1000, r1800), codes) =
+            shared.ok_or_else(|| FormatError::Unsupported(tr!("aucun sprite")))?;
+        let first = &sprites[0];
+        let example = ctx
+            .options
+            .flag("exemple", true)?
+            .then(|| example_plan(first.size.width, first.size.height, slots));
+        let g = program(&Params {
+            title: &ctx.project.name,
+            sprites: &sprites,
+            codes,
+            slots,
+            example: example.clone(),
+        })?;
+        let m = g.memory;
+        manifest.insert(
+            0,
+            tr!(
+                "{}.fth (texte à taper), {}.for (cassette, {} écran(s) de 822 octets) : Forth Pampuk du HRX, du MX40c et du MX80c, sans code machine ; dictionnaire de $6000 à ${:04X} ({} octets : données {}, tampons {}, mots {}) sur {} disponibles (fin admise ${:04X}).",
+                ctx.base,
+                ctx.base,
+                g.screens.len(),
+                m.end,
+                m.end - crate::forth::hector::DICT_START,
+                m.data,
+                m.buffers,
+                m.code,
+                m.limit - crate::forth::hector::DICT_START,
+                m.limit
+            ),
+        );
+        manifest.push(tr!(
+            "couleurs : COULEURS écrit $1000 = ${r1000:02X} et $1800 = ${r1800:02X} (COLOR {} {} {} {}, {} BRIGHT).",
+            codes[0] & 7,
+            codes[1] & 7,
+            codes[2] & 7,
+            codes[3] & 7,
+            if codes[2] & 8 != 0 { 0 } else { 1 }
+        ));
+        manifest.push(tr!(
+            "afficher : X Y S F T AFFICHE (pixel X 0–255, ligne Y 0–227, sprite S, frame F à partir de 0, tampon T ; T = 255 : aucune sauvegarde) ; rien n'est dessiné si X + W > 256, Y + H > 228 ou si le sprite ou la frame n'existe pas."
+        ));
+        if slots > 0 {
+            manifest.push(tr!(
+                "fonds : {slots} tampon(s) de {} octets ; T RESTAURE remet ce que le dernier AFFICHE avec ce tampon a recouvert (à restaurer dans l'ordre inverse des affichages).",
+                g.buffer_bytes
+            ));
+        }
+        if let Some(ex) = &example {
+            let places: Vec<String> = ex
+                .statics
+                .iter()
+                .map(|(x, y)| format!("({x}, {y})"))
+                .collect();
+            manifest.push(tr!(
+                "exemple : DEMO remplit l'écran (FOND), affiche la frame 0 du sprite 0 en {}{} ; une touche rend la main.",
+                places.join(", "),
+                match ex.animation.filter(|_| slots > 0) {
+                    Some(a) => tr!(
+                        ", puis anime ses frames de x = {} à {} sur la ligne {} (tampon 0)",
+                        a.xs,
+                        a.xe - 1,
+                        a.y
+                    ),
+                    None => String::new(),
+                }
+            ));
+        }
+        manifest.push(tr!(
+            "chargement : menu « 1 FORTH », 1 LOAD, puis lecture de la cassette {}.for ; MAME arrête la cassette après chaque écran (moteur coupé par la ROM) : la relancer à chaque écran (menu des cassettes). Ou taper {}.fth ligne par ligne, en majuscules ou en minuscules. Le Forth écrit l'écho de la saisie et « OUI » dans l'écran graphique : appeler AFFICHE depuis un mot (comme DEMO) plutôt qu'au clavier. FAST accélère l'affichage d'environ 3 fois sur le HRX (le MX démarre en FAST).",
+            ctx.base,
+            ctx.base
+        ));
+        Ok(ExportOutput {
+            files: vec![
+                OutputFile {
+                    name: format!("{}.fth", ctx.base),
+                    bytes: g.text.into_bytes(),
+                },
+                OutputFile {
+                    name: format!("{}.for", ctx.base),
+                    bytes: g.tape,
+                },
+            ],
             manifest,
             records: Vec::new(),
         })
@@ -20672,6 +20887,215 @@ mod tests {
         assert_eq!(big, vec![(4, 6), (105, 6), (6, 74), (111, 74)]);
         assert_eq!(hector_example_positions(244, 228), vec![(0, 0)]);
         assert_eq!(hector_example_positions(240, 10), vec![(4, 6)]);
+    }
+
+    /// Programme `hector-forth` du sprite 3×2 de [`hector_project`] sans
+    /// exemple ni tampon : texte complet (vecteur de référence).
+    const HECTOR_FORTH_REFERENCE: &str = "( DEMO )
+DECIMAL
+: HX DUP 96 > IF 32 - ENDIF 16 DIGIT
+ DROP ;
+: H, BL WORD HERE COUNT 2 / DUP >R 0
+ DO DUP I 2 * + DUP C@ HX 16 * SWAP
+ 1+ C@ HX + HERE I + C! LOOP DROP R>
+ ALLOT ;
+HERE
+H, 02010D00011100021500021D00C039CC30
+H, 03E433C00F90FC03CF00FC033F40F00E3F
+H, 00F30C
+CONSTANT FD
+HERE
+0 ,
+CONSTANT FO
+HERE
+0 ,
+CONSTANT S1
+HERE
+1 ,
+CONSTANT SN
+1 CONSTANT NS
+0 CONSTANT NB 0 CONSTANT BS
+0 CONSTANT BF
+0 VARIABLE SX 0 VARIABLE SY
+ 0 VARIABLE SH 0 VARIABLE SL
+ 0 VARIABLE SB
+: FA ( S F -- A ) OVER NS U< IF OVER
+ 2 * SN + @ OVER SWAP U< IF SWAP 2 *
+ S1 + @ + 2 * FO + @ FD + EXIT ENDIF
+ ENDIF 2DROP 0 ;
+: PB ( B V -- B+2 V+1 ) DUP VC@ SB @
+ IF DUP SB @ C! 1 SB +! ENDIF ROT DUP
+ C@ ROT AND OVER 1+ C@ OR ROT DUP >R
+ VC! 2+ R> 1+ ;
+: AFFICHE ( X Y S F T -- ) >R FA DUP
+ 0= IF 2DROP DROP R> DROP EXIT ENDIF
+ >R SY ! SX ! R> DUP C@ SH ! SX @ 3
+ AND 3 * 1+ OVER + DUP C@ SL ! 1+ @ +
+ SX @ 0< SY @ 0< OR SY @ 228 SH @ - >
+ OR SX @ 4 / SL @ + 64 > OR IF DROP
+ R> DROP EXIT ENDIF SY @ 64 * SX @ 4
+ / + -16384 + R> DUP NB U< IF BS * BF
+ + OVER OVER ! SL @ OVER 2+ ! SH @
+ OVER 4 + ! 6 + ELSE DROP 0 ENDIF SB
+ ! SH @ 0 DO SL @ 0 DO PB LOOP 64 SL
+ @ - + LOOP 2DROP ;
+: RESTAURE ( T -- ) DUP NB U< 0= IF
+ DROP EXIT ENDIF BS * BF + DUP 4 + @
+ 0= IF DROP EXIT ENDIF DUP 2+ @ SL !
+ DUP 4 + @ SH ! 0 OVER 4 + ! DUP @
+ SWAP 6 + SWAP SH @ 0 DO SL @ 0 DO
+ OVER C@ OVER VC! SWAP 1+ SWAP 1+
+ LOOP 64 SL @ - + LOOP 2DROP ;
+: COULEURS 0 1 7 3 COLOR 1 BRIGHT ;
+";
+
+    #[test]
+    fn hector_forth_reference_program() {
+        let p = hector_project();
+        let opts = ExportOptions::parse(["exemple=non", "fonds=0"]).unwrap();
+        let files = run_export_with(&p, "hector-forth", &ExportScope::Project, &opts).unwrap();
+        let names: Vec<&str> = files.iter().map(|f| f.name.as_str()).collect();
+        assert_eq!(names, ["Demo.fth", "Demo.for", "Demo.manifest.txt"]);
+        // Les octets de `H,` sont ceux de `hector-hr`.
+        let hhr = run_export(&p, "hector-hr", &ExportScope::Project).unwrap();
+        let data = &hhr.iter().find(|f| f.name.ends_with(".hhr")).unwrap().bytes;
+        let hex: String = data.iter().map(|b| format!("{b:02X}")).collect();
+        assert!(HECTOR_FORTH_REFERENCE.contains(&hex[..34]));
+        assert_eq!(
+            String::from_utf8_lossy(&files[0].bytes),
+            HECTOR_FORTH_REFERENCE
+        );
+        // Cassette : trois écrans de 822 octets, nom puis 21 lignes de 38.
+        let tape = &files[1].bytes;
+        assert_eq!(tape.len(), 3 * 822);
+        assert_eq!(&tape[..24], b"DEMO 1/3                ");
+        assert_eq!(&tape[24..24 + 38], format!("{:<38}", "( DEMO )").as_bytes());
+        let screens = crate::native::hector_for::read(tape).unwrap();
+        assert_eq!(screens[0].lines.last().unwrap(), "-->");
+        assert_eq!(screens[1].lines.last().unwrap(), "-->");
+        assert_eq!(
+            screens[2].lines.last().unwrap(),
+            ": COULEURS 0 1 7 3 COLOR 1 BRIGHT ;"
+        );
+        let manifest = String::from_utf8_lossy(&files[2].bytes);
+        for want in [
+            "dictionnaire de $6000 à $6386 (902 octets : données 37, tampons 0, mots 865)",
+            "$1000 = $38 et $1800 = $19 (COLOR 0 1 7 3, 1 BRIGHT)",
+            "1 LOAD",
+        ] {
+            assert!(manifest.contains(want), "{want} : {manifest}");
+        }
+        let e = find_exporter("hector-forth").unwrap();
+        assert_eq!(e.status(), ExportStatus::EmulatorVerified);
+        assert!(e.is_basic_program());
+        let ids: Vec<&str> = exporters_for(&p).iter().map(|e| e.id()).collect();
+        assert!(ids.contains(&"hector-forth"));
+    }
+
+    #[test]
+    fn hector_forth_example_frames_and_half_tone() {
+        let mut p = hector_project();
+        p.palettes[0].entries = vec![HwColor(4), HwColor(0), HwColor(13), HwColor(6)];
+        let s = SpriteRef::new(0, 0).anim(0);
+        let f0 = p.frame(s.frame(0)).unwrap().clone();
+        let a = p.animation_mut(s).unwrap();
+        a.frames.push(f0.clone());
+        a.frames.push(f0);
+        let files = run_export(&p, "hector-forth", &ExportScope::Project).unwrap();
+        let text = String::from_utf8_lossy(&files[0].bytes).into_owned();
+        assert!(
+            text.contains(": COULEURS 4 0 5 6 COLOR 0 BRIGHT ;"),
+            "{text}"
+        );
+        assert!(text.contains("1 CONSTANT NB 10 CONSTANT BS"), "{text}");
+        assert!(
+            text.contains(": DEMO COULEURS FOND\n 4 6 0 0 255 AFFICHE"),
+            "{text}"
+        );
+        assert!(text.contains("I 4 - 3 MOD 0"), "{text}");
+        assert!(
+            text.contains("HERE\n0 , 37 , 74 ,\nCONSTANT FO\n"),
+            "{text}"
+        );
+        let manifest = String::from_utf8_lossy(&files[2].bytes);
+        assert!(manifest.contains("$1800 = $70"), "{manifest}");
+        assert!(manifest.contains("3 frame(s) de 37 octets"), "{manifest}");
+        // Une seule frame (option frames) : une seule ligne de données.
+        let opts = ExportOptions::parse(["frames=1-1"]).unwrap();
+        let one = run_export_with(&p, "hector-forth", &ExportScope::Project, &opts).unwrap();
+        let t1 = String::from_utf8_lossy(&one[0].bytes).into_owned();
+        assert!(t1.contains("HERE\n0 ,\nCONSTANT FO\n"), "{t1}");
+        assert!(t1.contains("I 4 - 1 MOD 0"), "{t1}");
+    }
+
+    #[test]
+    fn hector_forth_refusals() {
+        // Profil non conforme.
+        let mut p = hector_project();
+        p.palettes[0].entries[0] = HwColor(9);
+        assert!(matches!(
+            run_export(&p, "hector-forth", &ExportScope::Project),
+            Err(FormatError::NotCompliant { .. })
+        ));
+        // Mode non pris en charge.
+        let (_, m) = find_mode("cpc-plus", "sw-mode0").unwrap();
+        let other = Project::new(
+            "x",
+            "cpc-plus",
+            "sw-mode0",
+            default_palette(m),
+            sprite_core::Size::new(8, 8),
+            0,
+        )
+        .unwrap();
+        let e = run_export(&other, "hector-forth", &ExportScope::Project).unwrap_err();
+        assert!(e.to_string().contains("ne prend pas en charge"), "{e}");
+        // Options hors bornes.
+        let p = hector_project();
+        for bad in [["fonds=17"], ["frames=3-4"], ["exemple=peut-être"]] {
+            let opts = ExportOptions::parse(bad).unwrap();
+            assert!(
+                run_export_with(&p, "hector-forth", &ExportScope::Project, &opts).is_err(),
+                "{bad:?}"
+            );
+        }
+        // Registres différents entre deux sprites (deuxième palette).
+        let mut q = hector_project();
+        let mut second = q.palettes[0].clone();
+        second.entries[3] = HwColor(5);
+        q.palettes.push(second);
+        let mut s = q.sheets[0].sprites[0].clone();
+        s.id = q.next_sprite_id();
+        s.name = "bleu".into();
+        s.palette = 1;
+        q.sheets[0].sprites.push(s);
+        assert!(!sprite_hardware::validate::validate_project(&q).has_errors());
+        let e = run_export(&q, "hector-forth", &ExportScope::Project).unwrap_err();
+        assert!(e.to_string().contains("« bleu »"), "{e}");
+    }
+
+    #[test]
+    fn hector_forth_refuses_a_program_too_large_for_the_dictionary() {
+        let (_, m) = find_mode("hector", "sw-hr").unwrap();
+        let mut p = Project::new(
+            "Grand",
+            "hector",
+            "sw-hr",
+            default_palette(m),
+            sprite_core::Size::new(96, 64),
+            1,
+        )
+        .unwrap();
+        // Une frame de 96×64 fait 13 + 64 × 2 × (24 + 25 + 25 + 25) = 12 685
+        // octets : deux tiennent dans les 32 060 octets, trois non.
+        let s = SpriteRef::new(0, 0).anim(0);
+        let f0 = p.frame(s.frame(0)).unwrap().clone();
+        p.animation_mut(s).unwrap().frames.push(f0.clone());
+        assert!(run_export(&p, "hector-forth", &ExportScope::Project).is_ok());
+        p.animation_mut(s).unwrap().frames.push(f0);
+        let e = run_export(&p, "hector-forth", &ExportScope::Project).unwrap_err();
+        assert!(e.to_string().contains("trop grand"), "{e}");
+        assert!(e.to_string().contains("$DDBC"), "{e}");
     }
 
     /// Blocs d'un fichier `.k7` : [longueur][octets], longueur 0 = 256.

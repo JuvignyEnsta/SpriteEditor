@@ -17620,6 +17620,128 @@ vérifiés : le matériel, les autres versions de SmartBASIC.
   \end{tabularx}
 \end{table}
 
+\subsection{Micronique Hector : programme Forth (\code{hector-forth})}
+\label{sec:forth-hector-dev}
+% Sources : ADR-082, [hector-forth] de verification.md,
+% crates/sprite-formats/src/forth/hector.rs, native/hector_for.rs,
+% export.rs (HectorForth), sprite-verify/src/hector_forth.rs ; rapport de
+% sprite-verify hector-forth du 12 décembre 2026 ; sortie réelle de
+% sprite-cli (examples/spectrum-perso.rsprite converti).
+
+L'export \code{hector-forth} (12~décembre 2026, ADR-082, F66, section
+\code{[hector-forth]} de \fichier{verification.md}) produit un programme
+pour le \textbf{Forth Pampuk} en ROM du HRX, du MX40c et du MX80c
+(fig-FORTH ; section~\ref{sec:mat-hector} pour le mode \code{sw-hr}) :
+ce n'est pas un BASIC, mais il en suit la structure (options, manifeste,
+texte lisible et fichier chargeable, vérification dans l'émulateur) et
+la famille~D (aucun code machine). Modules :
+\begin{description}[style=nextline]
+  \item[\code{forth::hector}] \code{program(\&Params) -> Generated}
+    (texte \code{.fth}, écrans, cassette, \code{MemoryUse}),
+    \code{example\_plan}, \code{buffer\_bytes},
+    \code{dictionary\_bytes} (calcul exact de la place dans le
+    dictionnaire) et \code{Model} (sémantique de \texttt{AFFICHE} et
+    \texttt{RESTAURE} sur \code{native::hector::Screen}, entiers de
+    16~bits compris), utilisé par les tests et \crate{sprite-verify} ;
+  \item[\code{native::hector\_for}] \code{build}/\code{read} des écrans
+    de cassette : 24~caractères de nom puis 21~lignes de 38
+    (\code{SCREEN\_BYTES} = 822, ce que lit \texttt{R/W} de la ROM et ce
+    qu'attend le format \code{.for} de MAME \cite{mame-hector-k7}) ;
+  \item[\code{export::HectorForth}] options \code{frames}, \code{fonds}
+    (0--16, \code{basic::slots}), \code{exemple} ; registres de tous les
+    sprites identiques (\code{profiles::hector::registers}), sinon refus
+    nommant le sprite ; \code{is\_basic\_program} vrai (programme, pas
+    données brutes).
+\end{description}
+
+\paragraph{Technique.} Faits relevés dans MAME (sonde de la cible
+\code{hector-forth}, \code{HECTOR\_FORTH\_PROBE=<texte>}) et dans le
+désassemblage de D.~Contant \cite{contant-forth-hector} : la mémoire
+vidéo n'est accessible au Forth que par \texttt{VC@}, \texttt{VC!},
+\texttt{VFILL} et \texttt{VCMOVE}, qui l'encadrent par \texttt{RST \$18}
+(\hex{\$0800}, appel, \hex{\$0808}). Un \texttt{C!} précédé d'une écriture
+en \hex{\$0800} écrit la RAM en mode lent (\texttt{?STACK} rétablit
+\hex{\$0808} à chaque primitive) et bloque la machine en mode rapide
+(\texttt{;S} lit la pile de retour dans la mémoire vidéo) : rejeté. Les
+frames restent au format \code{hector-hr} (quatre décalages précalculés,
+section~\ref{sec:exp-hector}) : \texttt{AFFICHE} n'a ni décalage de bits
+ni cas particulier, et le modèle \code{Model} applique exactement
+\code{Screen::draw} (figure~\ref{fig:hector-forth}).
+
+\begin{figure}[htbp]
+  \centering
+  \resizebox{\linewidth}{!}{\input{figures/fig-hector-forth.tex}}
+  \caption[Hector : programme \code{hector-forth}]{Programme
+    \code{hector-forth} dans le dictionnaire du Forth de l'Hector (gauche)
+    et déroulement de \texttt{AFFICHE} (droite). Adresses relevées dans
+    MAME ; la fin du programme (\texttt{HERE}) relue après chargement est
+    celle que calcule \code{dictionary\_bytes} dans les neuf chargements
+    de \crate{sprite-verify hector-forth}.}
+  \label{fig:hector-forth}
+\end{figure}
+
+\paragraph{Texte et écrans.} Majuscules ASCII, lignes de 37~caractères
+au plus : un écran du Forth est interprété comme 798~caractères à la
+suite, et l'espace final de chaque ligne sépare ses mots de ceux de la
+suivante. Les commentaires \texttt{( \ldots{} )}, les groupes
+\texttt{0 VARIABLE SX} et les copies \texttt{x y 0 0 255 AFFICHE} de
+\texttt{DEMO} ne sont jamais coupés ; une \emph{unité} (définition,
+ligne de données, ligne de table) n'est jamais partagée entre deux écrans,
+car \texttt{-->} n'est pas immédiat dans ce Forth : on ne peut pas
+changer d'écran au milieu d'une définition. Chaque écran sauf le dernier
+se termine par \texttt{-->} ; le \code{.fth} est la suite des lignes sans
+ces \texttt{-->}. \texttt{HX} ramène \texttt{a}--\texttt{f} en majuscules :
+le Forth accepte les mots en minuscules (le clavier naturel de MAME envoie
+d'ailleurs les majuscules avec \textsc{Maj}, qui donne des minuscules sur
+l'Hector), mais \texttt{DIGIT} non. Aucun commentaire n'est traduit : les
+fichiers sont identiques dans les quatre langues.
+
+\paragraph{Mémoire.} \code{dictionary\_bytes} interprète le sous-ensemble
+produit : en-tête d'une définition $1 + n + 4$ octets (compte, nom, lien,
+code), 2~octets par mot compilé, 4 par littéral sauf \texttt{0 1 2 3}
+(constantes du dictionnaire), 4 pour \texttt{IF}, \texttt{ELSE},
+\texttt{UNTIL}, \texttt{LOOP} (mot et déplacement), 0 pour
+\texttt{ENDIF} et \texttt{BEGIN} ; \texttt{CONSTANT} et
+\texttt{VARIABLE} : en-tête + 2 ; \texttt{,} : 2 ; \texttt{ALLOT} : la
+valeur, calculée sur une petite pile (\texttt{HERE}, \texttt{DUP},
+\texttt{*}, constantes) ; \texttt{H,} : moitié des chiffres. Un mot hors
+du sous-ensemble est une erreur, pas une estimation. Refus au-delà de
+\hex{\$DD3C} (\code{FIRST} − \code{MARGIN}) avec les chiffres et les
+remèdes.
+
+\paragraph{Vérification.} \fichier{sprite-verify/src/hector\_forth.rs}
+(section~\ref{sec:verif-hector-forth}) charge le programme exporté
+(cassette, moteur suivi, ou texte tapé quand la ROM attend une touche),
+compile un mot de test (l'écho de la saisie s'écrit dans l'écran
+graphique), puis compare mémoire vidéo entière, capture, registres,
+\texttt{HERE} et dictionnaire relu.
+
+\subsection{Tests de la tranche Forth}
+\label{sec:forth-hector-tests}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Tests ajoutés avec l'export Forth de l'Hector.}
+  \label{tab:forth-hector-tests}
+  \begin{tabularx}{\linewidth}{@{}p{5.6cm}X@{}}
+    \toprule
+    Test (fichier) & Vérifie \\
+    \midrule
+    \code{forth::hector::}\allowbreak\code{tests::}\allowbreak\code{program\_text\_shape} & lignes, majuscules, tables, écrans de 21~lignes, \texttt{-->}, définitions entières, \code{.fth} = écrans sans \texttt{-->} \\
+    \code{\dots::}\allowbreak\code{dictionary\_size\_is\_counted\_exactly} & tailles d'en-têtes, littéraux, branchements, données, tampons \\
+    \code{\dots::}\allowbreak\code{too\_large\_programs\_are\_refused} & refus à une frame près de la limite \\
+    \code{\dots::}\allowbreak\code{model\_draws\_saves\_and\_restores}, \code{example\_plan\_fits\_the\_screen} & modèle (refus, bords, tampons empilés, transparence), plan de \texttt{DEMO} \\
+    doc-test de \code{forth::hector::program} & point de 1×1 : texte, données, cassette \\
+    \code{native::hector\_for::tests::*} et doc-test & disposition de deux écrans, relecture, refus \\
+    \code{export::tests::}\allowbreak\code{hector\_forth\_reference\_program} & texte complet (vecteur), cassette, manifeste, statut \\
+    \code{\dots::}\allowbreak\code{hector\_forth\_example\_frames\_and\_half\_tone}, \code{hector\_forth\_refusals}, \code{hector\_forth\_refuses\_a\_program\_too\_large\_for\_the\_dictionary} & demi-teinte, frames, option \code{frames} ; mode, options, registres différents, mémoire \\
+    \code{workflow.rs} \code{hector\_full\_workflow} & données \texttt{H,} = octets \code{hector-hr}, cassette = texte, modèle \\
+    \code{sprite-cli/tests/hector.rs} \code{hector\_forth\_export\_and\_refusals} & export par la CLI, refus \\
+    \fichier{tests/i18n\_exports.rs} & fichiers identiques dans les quatre langues \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
 \subsection{Suite}
 \label{sec:basic-next}
 
@@ -17706,6 +17828,8 @@ L'Atari ST et le STE ont suivi le même jour en STOS Basic
 (section~\ref{sec:basic-stos-dev}), puis, le 8~décembre 2026, le PC CGA
 et le PC EGA en GW-BASIC~3.23 (famille~D, \code{PUT} masqué ou
 \code{POKE}, sans code machine ; section~\ref{sec:basic-gwbasic-dev}).
+Le Forth en ROM du Micronique Hector a suivi le 12~décembre 2026
+(\code{hector-forth}, sans code machine ; section~\ref{sec:forth-hector-dev}).
 Restent les machines que la proposition ne retient qu'à la demande de
 l'utilisateur (Archimedes, PC VGA, Next\dots) ; la double haute résolution de l'Apple //e viendra plus tard
 (section~\ref{sec:basic-a2-tests}). Le défaut $x \geq 896$ du

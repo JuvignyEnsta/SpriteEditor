@@ -1,4 +1,4 @@
-\chapter{Exporter un programme BASIC}
+\chapter{Exporter un programme BASIC ou Forth}
 \label{chap:basic}
 
 Les exports \enquote{assembleur} du chapitre~\ref{chap:export} supposent
@@ -12,10 +12,12 @@ affiche par les instructions de son BASIC ou en écrivant dans les
 registres de son processeur vidéo, ou, sur le Picocomputer 6502, dans la
 mémoire de son circuit vidéo) : on peut le
 charger tel quel dans un émulateur ou sur la machine, le recopier au
-clavier, ou y ajouter son propre programme.
+clavier, ou y ajouter son propre programme. Le Micronique Hector HRX et
+MX, dont le langage en ROM est un \textbf{Forth}, a de même un export de
+programme Forth (section~\ref{sec:basic-hector-forth}).
 
 \begin{verif}[État au 12 décembre 2026]
-Dix-huit machines sont traitées pour l'instant, avec vingt-sept exporteurs
+Dix-neuf machines sont traitées pour l'instant, avec vingt-huit exporteurs
 \textbf{validés par émulateur} (l'un d'eux restant \enquote{expérimental}
 sur le TO7/70 ; section~\ref{sec:basic-verif}) :
 \begin{itemize}
@@ -127,7 +129,14 @@ sur le TO7/70 ; section~\ref{sec:basic-verif}) :
     fonctions vidéo du système EOS, appelée par \texttt{CALL}
     (famille~A), programme texte et disquette EOS ; MAME, programme
     chargé depuis la disquette ou tapé au clavier ;
-    section~\ref{sec:basic-adam}.
+    section~\ref{sec:basic-adam} ;
+  \item le \textbf{Micronique Hector} HRX, MX40c et MX80c (haute
+    résolution), en \textbf{Forth} (le Forth en ROM, 12~décembre 2026) :
+    \id{hector-forth}, programme sans code machine qui pose les sprites
+    au pixel près par les mots \texttt{VC@} et \texttt{VC!} de la ROM,
+    texte \fichier{.fth} et cassette d'écrans \fichier{.for} ; MAME,
+    programme chargé depuis la cassette ou tapé au clavier ;
+    section~\ref{sec:basic-hector-forth}.
 \end{itemize}
 Depuis la \textbf{seconde tranche} (même date), les exporteurs de sprites
 logiciels (CPC, Spectrum, modes bitmap du MSX, QL, Apple~//e)
@@ -194,7 +203,9 @@ de quatre façons, appelées \emph{familles} dans la suite
       Picocomputer 6502 : \id{rp6502-basic} ;
       Amiga : \id{amiga-amos}, \id{amiga-}\allowbreak\id{amospro} ; Atari ST :
       \id{atari-stos} ; PC : \id{pc-gwbasic} ; Plus/4 et C16 :
-      \id{plus4-basic} ; validés par émulateur ; TI-99/4A prévu \\
+      \id{plus4-basic} ; Hector (Forth, \texttt{VC@} et \texttt{VC!}
+      de la ROM) : \id{hector-forth} ; validés par émulateur ;
+      TI-99/4A prévu \\
     \bottomrule
   \end{tabularx}
 \end{table}
@@ -212,7 +223,8 @@ l'ASIC sont des registres en mémoire, qu'un \texttt{POKE} suffit à
 écrire). Le PC CGA et le PC EGA sont en famille~D aussi : GW-BASIC
 n'a besoin d'aucun code machine pour un sprite masqué
 (section~\ref{sec:basic-gwbasic}), tout comme le BASIC~3.5 du Plus/4 et
-du C16 (section~\ref{sec:basic-plus4}). Les autres machines de l'éditeur sont
+du C16 (section~\ref{sec:basic-plus4}) et le Forth de l'Hector
+(section~\ref{sec:basic-hector-forth}). Les autres machines de l'éditeur sont
 envisagées plus tard ; rien de cela n'est disponible dans cette
 version.
 
@@ -6043,6 +6055,321 @@ plus long programme accepté, et trois disquettes exportées telles
 quelles, dont celle de ce pas à pas ; 12~décembre 2026). Statut :
 \textbf{validé par émulateur} ; non essayé sur matériel.
 
+\section{Micronique Hector : Forth en ROM, \id{hector-forth}}
+\label{sec:basic-hector-forth}
+
+Le HRX, le MX40c et le MX80c n'ont pas de BASIC au démarrage, mais un
+\textbf{Forth en ROM} (option \enquote{1 FORTH} du menu) : le
+\enquote{Forth Pampuk}, un fig-FORTH complété de mots propres à l'Hector.
+L'exporteur \id{hector-forth} produit un programme pour ce Forth qui
+affiche les sprites du mode \id{sw-hr} (section~\ref{sec:hector}),
+\textbf{sans code machine}. Ce n'est pas du BASIC, mais le principe est
+celui de la famille~D : les mots de la ROM suffisent. Le Forth lit et
+écrit la mémoire vidéo par ses mots \texttt{VC@} et \texttt{VC!} (la ROM
+place la mémoire vidéo en \texttt{\$C000} le temps de l'accès), et règle
+les couleurs par \texttt{COLOR} et \texttt{BRIGHT}. Le programme combine
+les octets du sprite à ceux de l'écran exactement comme la routine de
+\id{hector-asm} (format \id{hector-hr}, quatre décalages précalculés,
+section~\ref{sec:sauv-hector}) :
+\[
+  \text{écran} \leftarrow (\text{écran} \;\mathtt{AND}\; \text{masque})
+  \;\mathtt{OR}\; \text{données},
+\]
+octet par octet ; le sprite se pose donc \textbf{au pixel près} et ses
+pixels transparents laissent voir le fond. Pourquoi pas un simple
+\texttt{C!} après avoir basculé la mémoire vidéo ? Parce que le Forth
+garde ses variables, sa pile de retour et son tampon de saisie dans la
+mémoire que la bascule masque : essayé dans l'émulateur, l'octet arrive
+dans la mauvaise mémoire, ou la machine se bloque (manuel du
+développeur, ADR-082).
+
+\paragraph{La mémoire.} Après le démarrage du Forth, le dictionnaire
+commence en \texttt{\$6000} et peut grandir jusqu'au premier tampon
+d'écran, en \texttt{\$DDBC} : \textbf{32\,188~octets} (relevés dans
+l'émulateur ; au-delà, le Forth répond \enquote{DICTIONNAIRE PLEIN}).
+Les frames y sont compilées au format \id{hector-hr} : environ quatre
+fois la taille d'une image non décalée, en échange de la vitesse.
+L'exporteur calcule \textbf{exactement} la place que prendra le
+programme (le manifeste la donne, et l'émulateur l'a confirmée à l'octet
+près) et refuse un programme qui dépasse \texttt{\$DD3C}, en laissant
+128~octets au Forth.
+
+\subsection{Pas à pas}
+\label{sec:basic-hector-forth-pas}
+
+L'exemple part du personnage du tutoriel du Spectrum,
+\fichier{examples/spectrum-perso.rsprite}, converti pour l'Hector avec
+réparation (chapitre~\ref{chap:conversion}) ; toutes les sorties sont
+réelles.
+
+\paragraph{1. Convertir le projet.}
+\begin{lstlisting}
+$ sprite-cli convert spectrum-perso.rsprite perso-hector.rsprite --machine hector --mode sw-hr --repair
+perte : 236 pixel(s) ont changé de couleur (couleur cible la plus proche)
+projet converti : perso-hector.rsprite
+$ sprite-cli validate perso-hector.rsprite
+0 erreur(s), 0 avertissement(s)
+\end{lstlisting}
+
+\paragraph{2. Choisir l'exporteur.}
+\begin{lstlisting}
+$ sprite-cli exporters perso-hector.rsprite
+png-atlas      Planche PNG + métadonnées TXT/JSON                           générique
+hector-hr      Hector HRX et MX : sprite masqué au pixel près (4 décalages précalculés) validé par émulateur
+hector-asm     Hector HRX et MX : routine Z80 d'affichage masqué (sjasmplus) + cassette .k7 d'exemple validé par émulateur
+hector-forth   Hector HRX et MX : programme Forth (Forth Pampuk en ROM) sans code machine, cassette d'écrans .for validé par émulateur
+code-c         Code C/C++ : données natives + fonction d'accès (en-tête .h) validé par tests (vecteurs)
+code-rust      Code Rust : données natives + fonction d'accès (module .rs)  validé par tests (vecteurs)
+code-python    Code Python : données natives + fonction d'accès (module .py) validé par tests (vecteurs)
+\end{lstlisting}
+
+\paragraph{3. Exporter.}
+\begin{lstlisting}
+$ sprite-cli export perso-hector.rsprite --format hector-forth --out forth
+forth/perso.fth (6702 octets)
+forth/perso.for (8220 octets)
+forth/perso.manifest.txt (3290 octets)
+\end{lstlisting}
+Un sprite trop grand pour le dictionnaire est refusé, avec les chiffres :
+\begin{lstlisting}
+$ sprite-cli new --machine hector --mode sw-hr --size 128x128 grand.rsprite
+$ sprite-cli export grand.rsprite --format hector-forth --out x
+erreur : export non pris en charge : programme Forth trop grand : 38748 octets de dictionnaire (données 33549, tampons 4230, mots 969) ; le Forth de l'Hector en offre 32060 de $6000 à $DDBC (marge de 128 comprise) ; réduire les frames (--opt frames=a-b), les sprites, leur taille ou les tampons (--opt fonds), ou retirer l'exemple (--opt exemple=non)
+\end{lstlisting}
+\begin{description}
+  \item[\fichier{perso.fth}] le programme en texte, à lire ou à taper :
+    majuscules ASCII, lignes de 37~caractères au plus ;
+  \item[\fichier{perso.for}] le même programme en \textbf{écrans} du
+    Forth sur cassette, au format \fichier{.for} que MAME sait lire : dix
+    écrans de 822~octets (un nom de 24~caractères, \enquote{PERSO 1/10}
+    à \enquote{PERSO 10/10}, puis 21~lignes de 38~caractères). Chaque
+    écran sauf le dernier se termine par \texttt{-->}, qui fait lire le
+    suivant ; une définition n'est jamais coupée entre deux écrans ;
+  \item[\fichier{perso.manifest.txt}] le manifeste
+    (section~\ref{sec:basic-hector-forth-manifeste}).
+\end{description}
+
+\paragraph{4. Lancer.} Dans MAME, avec les ROM de l'Hector :
+\begin{lstlisting}
+mame hec2hrx -cass perso.for
+\end{lstlisting}
+(\texttt{hec2mx40} ou \texttt{hec2mx80} pour un MX). Taper
+\texttt{1} au menu, puis, sous la bannière \enquote{FORTH PAMPUK} :
+\begin{lstlisting}
+1 LOAD
+\end{lstlisting}
+et lancer la lecture de la cassette (menu de MAME, \ui{Tape Control},
+\ui{Play}). Le Forth lit un écran, l'interprète, coupe le moteur du
+magnétophone et demande l'écran suivant : \textbf{MAME arrête alors la
+cassette} et ne la relance pas seul ; il faut appuyer sur \ui{Play} à
+chaque écran (dix fois ici ; sur la machine réelle, la ROM commande le
+relais du moteur, ce qui n'a pas été essayé). À la fin, l'invite \texttt{OUI} revient ; il
+reste à taper :
+\begin{lstlisting}
+DEMO
+\end{lstlisting}
+\texttt{DEMO} remplit l'écran d'un motif des quatre couleurs, pose le
+personnage à quatre abscisses qui couvrent les quatre décalages, puis le
+fait avancer d'un pixel à la fois sur une autre ligne, en restaurant le
+fond à chaque pas (figure~\ref{fig:basic-hector-forth-capture}). Une
+touche rend la main. Sur le HRX, taper d'abord \texttt{FAST} accélère
+l'affichage d'environ trois fois (le Forth du HRX démarre en mode lent,
+qui vérifie la pile et le clavier à chaque mot ; celui du
+MX démarre en mode rapide).
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.75\textwidth]{figures/captures/hector-forth-demo.png}
+  \caption[Hector : programme \id{hector-forth} dans MAME]{La cassette
+    \fichier{perso.for} de l'étape~3 chargée par \texttt{1 LOAD} dans
+    MAME~0.264 (pilote \texttt{hec2hrx}, ROM d'origine), puis
+    \texttt{DEMO} : capture réelle, prise par \id{sprite-verify}
+    (244×228~pixels affichés). Quatre copies en $x$ = 4, 41, 82 et 123
+    (décalages 0 à~3), et la dernière position de l'animation, en
+    $x$ = 67 sur la ligne~42 ; le fond est le motif de \texttt{FOND}.}
+  \label{fig:basic-hector-forth-capture}
+\end{figure}
+
+\subsection{Le programme produit}
+\label{sec:basic-hector-forth-programme}
+
+Début de \fichier{perso.fth} (les lignes \texttt{H,} suivantes sont
+coupées ici) :
+\begin{lstlisting}
+( PERSO )
+DECIMAL
+: HX DUP 96 > IF 32 - ENDIF 16 DIGIT
+ DROP ;
+: H, BL WORD HERE COUNT 2 / DUP >R 0
+ DO DUP I 2 * + DUP C@ HX 16 * SWAP
+ 1+ C@ HX + HERE I + C! LOOP DROP R>
+ ALLOT ;
+HERE
+H, 20080D00090D02094D04098D06FF00FF00
+H, FF00FF00FF00FF00FF00FF00FF00FF00FF
+[...]
+\end{lstlisting}
+\texttt{H,} lit le mot suivant (une chaîne hexadécimale) et range ses
+octets dans le dictionnaire : ce sont, octet pour octet, ceux du format
+\id{hector-hr} (ici l'en-tête : hauteur~32, puis largeur et position des
+quatre blocs décalés). La suite, en entier :
+\begin{lstlisting}
+CONSTANT FD
+HERE
+0 ,
+CONSTANT FO
+HERE
+0 ,
+CONSTANT S1
+HERE
+1 ,
+CONSTANT SN
+1 CONSTANT NS
+1 CONSTANT NB 294 CONSTANT BS
+HERE DUP NB BS * DUP ALLOT ERASE
+CONSTANT BF
+0 VARIABLE SX 0 VARIABLE SY
+ 0 VARIABLE SH 0 VARIABLE SL
+ 0 VARIABLE SB
+: FA ( S F -- A ) OVER NS U< IF OVER
+ 2 * SN + @ OVER SWAP U< IF SWAP 2 *
+ S1 + @ + 2 * FO + @ FD + EXIT ENDIF
+ ENDIF 2DROP 0 ;
+: PB ( B V -- B+2 V+1 ) DUP VC@ SB @
+ IF DUP SB @ C! 1 SB +! ENDIF ROT DUP
+ C@ ROT AND OVER 1+ C@ OR ROT DUP >R
+ VC! 2+ R> 1+ ;
+: AFFICHE ( X Y S F T -- ) >R FA DUP
+ 0= IF 2DROP DROP R> DROP EXIT ENDIF
+ >R SY ! SX ! R> DUP C@ SH ! SX @ 3
+ AND 3 * 1+ OVER + DUP C@ SL ! 1+ @ +
+ SX @ 0< SY @ 0< OR SY @ 228 SH @ - >
+ OR SX @ 4 / SL @ + 64 > OR IF DROP
+ R> DROP EXIT ENDIF SY @ 64 * SX @ 4
+ / + -16384 + R> DUP NB U< IF BS * BF
+ + OVER OVER ! SL @ OVER 2+ ! SH @
+ OVER 4 + ! 6 + ELSE DROP 0 ENDIF SB
+ ! SH @ 0 DO SL @ 0 DO PB LOOP 64 SL
+ @ - + LOOP 2DROP ;
+: RESTAURE ( T -- ) DUP NB U< 0= IF
+ DROP EXIT ENDIF BS * BF + DUP 4 + @
+ 0= IF DROP EXIT ENDIF DUP 2+ @ SL !
+ DUP 4 + @ SH ! 0 OVER 4 + ! DUP @
+ SWAP 6 + SWAP SH @ 0 DO SL @ 0 DO
+ OVER C@ OVER VC! SWAP 1+ SWAP 1+
+ LOOP 64 SL @ - + LOOP 2DROP ;
+: COULEURS 0 1 4 3 COLOR 1 BRIGHT ;
+: FOND 228 0 DO I 64 * -16384 + 64 I
+ 1 AND IF 27 ELSE 228 ENDIF VFILL
+ LOOP ;
+: DEMO COULEURS FOND
+ 4 6 0 0 255 AFFICHE
+ 41 6 0 0 255 AFFICHE
+ 82 6 0 0 255 AFFICHE
+ 123 6 0 0 255 AFFICHE 0 BF 4 + ! 68
+ 4 DO 0 RESTAURE I 42 0 I 4 - 1 MOD 0
+ AFFICHE LOOP BEGIN ?TERMINAL UNTIL ;
+\end{lstlisting}
+\begin{description}
+  \item[\texttt{FD}, \texttt{FO}, \texttt{S1}, \texttt{SN}, \texttt{NS}]
+    adresse des données, position de chaque frame, première frame et
+    nombre de frames de chaque sprite, nombre de sprites ;
+  \item[\texttt{NB}, \texttt{BS}, \texttt{BF}] nombre de tampons de
+    fond, taille d'un tampon (en-tête de 6~octets et plus grand bloc d'un
+    sprite), adresse des tampons, mis à zéro au chargement ;
+  \item[\texttt{FA}] adresse d'une frame (0 si le sprite ou la frame
+    n'existe pas) ;
+  \item[\texttt{PB}] un octet : sauvegarde éventuelle, puis
+    \texttt{VC@}, \texttt{AND} masque, \texttt{OR} données,
+    \texttt{VC!} ;
+  \item[\texttt{AFFICHE}, \texttt{RESTAURE}] voir ci-dessous ;
+  \item[\texttt{COULEURS}] \texttt{COLOR} avec les quatre registres de la
+    palette (ici noir, rouge, bleu, jaune), puis \texttt{BRIGHT} :
+    \texttt{0 BRIGHT} si le registre~2 est en demi-teinte, \texttt{1
+    BRIGHT} sinon ;
+  \item[\texttt{FOND}, \texttt{DEMO}] l'exemple (option
+    \id{exemple}).
+\end{description}
+
+\subsection{Afficher un sprite : \texttt{AFFICHE} et \texttt{RESTAURE}}
+\label{sec:basic-hector-forth-appel}
+
+\begin{description}
+  \item[\texttt{x y s f t AFFICHE}] pose la frame \texttt{f} du sprite
+    \texttt{s} (numérotés à partir de~0) avec son coin haut gauche au
+    pixel \texttt{x} (0 à~255 ; l'écran en montre 244) de la ligne
+    \texttt{y} (0 à~227). Si \texttt{t} est un numéro de tampon (0 à
+    \texttt{NB}~−~1), les octets recouverts y sont d'abord sauvés ; avec
+    \texttt{t} = 255 (ou tout autre nombre), rien n'est sauvé.
+    \textbf{Rien n'est dessiné} si \texttt{x} ou \texttt{y} est négatif,
+    si le sprite dépasse la ligne en mémoire ($x + w > 256$) ou le bas
+    de l'écran ($y + h > 228$), ou si le sprite ou la frame n'existe
+    pas ;
+  \item[\texttt{t RESTAURE}] remet ce que le dernier \texttt{AFFICHE}
+    avec le tampon \texttt{t} a recouvert, puis vide le tampon (un
+    second \texttt{RESTAURE} ne fait rien). Plusieurs sprites qui se
+    chevauchent se restaurent dans l'ordre inverse de leur affichage.
+\end{description}
+Le Forth écrit l'écho de ce qu'on tape, et son \texttt{OUI}, \textbf{dans
+l'écran graphique} : un dessin tapé ligne par ligne se fait donc
+recouvrir. Mieux vaut définir un mot, comme \texttt{DEMO}. Par exemple,
+pour faire traverser l'écran au personnage et le laisser en
+$(150, 120)$ :
+\begin{lstlisting}
+: BOUGE COULEURS FOND 150 50 DO
+ I 120 0 0 0 AFFICHE 0 RESTAURE LOOP
+ 150 120 0 0 0 AFFICHE ;
+BOUGE
+\end{lstlisting}
+(essayé dans MAME après le chargement de \fichier{perso.for} ; au retour,
+le Forth écrit \texttt{OUI} sur le dessin). Les mots du programme se
+tapent en majuscules ou en minuscules : le Forth accepte les deux, et
+\texttt{HX} aussi pour les chiffres hexadécimaux.
+
+\subsection{Options de \id{hector-forth}}
+\label{sec:basic-hector-forth-options}
+
+\begin{description}
+  \item[\texttt{frames=a-b}] frames exportées de chaque sprite (par
+    défaut toutes) ; un sprite sans frame dans l'intervalle est refusé ;
+  \item[\texttt{fonds=n}] nombre de tampons de fond, de 0 à~16 (par
+    défaut~1) ; chacun prend \texttt{BS} octets ;
+  \item[\texttt{exemple=oui|non}] mots \texttt{FOND} et \texttt{DEMO}
+    (par défaut \texttt{oui}) ; l'animation de \texttt{DEMO} demande au
+    moins un tampon et la place sous les copies fixes.
+\end{description}
+Tous les sprites exportés doivent avoir les \textbf{mêmes quatre
+registres} de couleur (l'écran n'en a qu'un jeu) : sinon, l'export est
+refusé en nommant le sprite.
+
+\subsection{Charger le programme}
+\label{sec:basic-hector-forth-charger}
+
+\begin{itemize}
+  \item \textbf{Cassette} (\fichier{.for}) : \texttt{1 LOAD} lit l'écran
+    suivant de la cassette, \textbf{quel que soit son nom} : rembobiner
+    au début avant \texttt{1 LOAD}, et ne lancer la lecture qu'après
+    l'avoir tapé (sinon le premier écran passe sans être lu). Dans MAME,
+    relancer la lecture à chaque écran.
+  \item \textbf{Clavier} (\fichier{.fth}) : taper les lignes une à une,
+    en attendant \texttt{OUI} ; c'est long (ici 197~lignes), mais
+    possible sans magnétophone. Une ligne commencée par une espace
+    continue la précédente : c'est sans importance pour le Forth.
+  \item Sur une machine réelle, le fichier \fichier{.for} doit être
+    transformé en son pour le magnétophone par un autre outil : ni ce
+    son ni le matériel réel n'ont été essayés.
+\end{itemize}
+
+\subsection{Le manifeste}
+\label{sec:basic-hector-forth-manifeste}
+
+Le manifeste rappelle la place prise dans le dictionnaire (ici
+\enquote{dictionnaire de \$6000 à \$6E28 (3624 octets : données 2253,
+tampons 294, mots 1077) sur 32060 disponibles}), les valeurs écrites dans
+les registres (\enquote{COULEURS écrit \$1000 = \$20 et \$1800 =
+\$19}), l'usage de \texttt{AFFICHE} et de \texttt{RESTAURE}, les
+positions de l'exemple et la façon de charger le programme.
+
 \section{Sinclair QL : \id{ql-basic} et \id{ql-basic-ext}}
 \label{sec:basic-ql}
 
@@ -11862,11 +12189,35 @@ cas. Ne sont pas exercés : les autres versions de SmartBASIC et le
 matériel réel.
 \end{verif}
 
+\begin{verif}
+\id{hector-forth} est \textbf{validé par émulateur} (12~décembre 2026,
+MAME~0.264, pilotes \texttt{hec2hrx}, \texttt{hec2mx40} et
+\texttt{hec2mx80}, ROM de l'utilisateur lues en place). La commande
+\lstinline{cargo run -p sprite-verify -- hector-forth} choisit
+\enquote{1 FORTH}, charge le programme exporté par \texttt{1 LOAD} depuis
+la cassette \fichier{.for} (relancée à chaque écran) ou le
+\textbf{tape au clavier} ligne par ligne, puis tape un mot de test
+(\texttt{COULEURS FOND}, les appels du cas, un octet témoin) ou
+\texttt{DEMO}. La mémoire vidéo entière et la capture (244×228) sont
+comparées au modèle de l'éditeur : \textbf{0~octet et 0~pixel différent
+dans les neuf chargements} : deux sprites et plusieurs frames aux quatre
+décalages, deux tampons et leurs restaurations, bords acceptés et sept
+appels refusés, demi-teinte, l'exemple \texttt{DEMO}, le plus grand
+programme accepté (93~écrans, données au-delà de \texttt{\$C000}, fin à
+60~octets de la limite) et le programme de ce chapitre. Les registres de
+couleur écrits par \texttt{COULEURS} et la fin du dictionnaire
+(\texttt{HERE}) sont ceux que prévoit l'éditeur, et tous les mots de la
+ROM employés figurent dans le dictionnaire relu en mémoire (identique sur
+les trois machines). Ne sont pas exercés : le HRX à mini-disque, la
+lecture d'un son de cassette produit par un autre outil et le matériel
+réel.
+\end{verif}
+
 \section{Limites}
 \label{sec:basic-limites}
 
 \begin{itemize}
-  \item \textbf{Dix-huit machines} : Amstrad CPC 464/664/6128, modes 0,
+  \item \textbf{Dix-neuf machines} : Amstrad CPC 464/664/6128, modes 0,
     1 et~2, ZX Spectrum 48K (128K en mode~48), MSX (sprites matériels
     du MSX1, du MSX2, du MSX2+ et du turbo~R ; modes bitmap SCREEN~5 à~8,
     10 et~12 du MSX2, du MSX2+ et du turbo~R), Commodore~64 (sprites
@@ -11881,13 +12232,14 @@ matériel réel.
     leurs encres sont celles de l'ASIC, que \texttt{INK} ne sait pas
     programmer), Amiga OCS (AMOS et AMOS Professional), Atari ST et STE
     (STOS), PC CGA et EGA (GW-BASIC), Commodore Plus/4, C16 et C116
-    (BASIC~3.5) et Coleco ADAM (SmartBASIC v1.0 ; sprites matériels,
-    composés et Graphic~II). La double haute résolution de l'Apple~//e n'est pas
+    (BASIC~3.5), Coleco ADAM (SmartBASIC v1.0 ; sprites matériels,
+    composés et Graphic~II) et Micronique Hector HRX, MX40c et MX80c
+    (Forth en ROM, haute résolution). La double haute résolution de l'Apple~//e n'est pas
     proposée (page auxiliaire trop longue à effacer en BASIC, aucune
     instruction de tracé). Famille~B hors CPC, QL, Apple~//e, Atmos et SAM
     Coupé,
     famille~C hors Spectrum, famille~D hors MSX, C64, Picocomputer 6502,
-    CPC Plus, Amiga, Atari ST, PC et Plus/4, et autres
+    CPC Plus, Amiga, Atari ST, PC, Plus/4 et Hector, et autres
     machines : prévus.
   \item \textbf{STOS Basic} (\id{atari-stos}, Atari ST et STE) : basse et
     moyenne résolution seulement (la haute résolution n'est pas un mode

@@ -226,7 +226,8 @@ fn plus4_multicolor_full_workflow() {
 /// Micronique Hector HR : demi-teinte sur le registre 2, dessin, deuxième
 /// frame décalée, sauvegarde et rechargement sans perte, export natif relu
 /// par le modèle de la mémoire vidéo à une colonne non multiple de 4,
-/// programme d'exemple.
+/// programme d'exemple, programme Forth (données, cassette, modèle de
+/// `AFFICHE` et `RESTAURE`).
 #[test]
 fn hector_full_workflow() {
     use sprite_formats::native::hector::{Screen, encoded_len};
@@ -298,6 +299,58 @@ fn hector_full_workflow() {
     }
     let files = run_export(&back, "hector-asm", &ExportScope::Project).unwrap();
     assert!(files.iter().any(|f| f.name == "exemple.asm"));
+    // Programme Forth (ADR-082) : données `H,` = octets `hector-hr`,
+    // cassette = texte, et l'affichage du modèle du programme garde le fond.
+    let files = run_export(&back, "hector-forth", &ExportScope::Project).unwrap();
+    let fth = files.iter().find(|f| f.name.ends_with(".fth")).unwrap();
+    let text = String::from_utf8(fth.bytes.clone()).unwrap();
+    let hex: String = text.lines().filter_map(|l| l.strip_prefix("H, ")).collect();
+    let bytes: Vec<u8> = (0..hex.len())
+        .step_by(2)
+        .map(|i| u8::from_str_radix(&hex[i..i + 2], 16).unwrap())
+        .collect();
+    assert_eq!(bytes, hhr.bytes);
+    let tape = files.iter().find(|f| f.name.ends_with(".for")).unwrap();
+    let screens = sprite_formats::native::hector_for::read(&tape.bytes).unwrap();
+    let lines: Vec<&str> = screens
+        .iter()
+        .flat_map(|s| s.lines.iter().map(String::as_str))
+        .filter(|l| *l != "-->")
+        .collect();
+    assert_eq!(lines.join("\n") + "\n", text);
+    assert!(
+        text.contains(": COULEURS 4 0 2 7 COLOR 0 BRIGHT ;"),
+        "{text}"
+    );
+    let manifest = files
+        .iter()
+        .find(|f| f.name.ends_with(".manifest.txt"))
+        .unwrap();
+    let m = String::from_utf8_lossy(&manifest.bytes);
+    assert!(m.contains("$1000 = $14 et $1800 = $78"), "{m}");
+    use sprite_formats::forth::hector::{Model, SpriteData};
+    let data = [SpriteData {
+        size,
+        frames: vec![
+            hhr.bytes[..per_frame].to_vec(),
+            hhr.bytes[per_frame..].to_vec(),
+        ],
+    }];
+    let mut model = Model::new(&data, 1);
+    let bg = model.screen.clone();
+    assert!(model.affiche(37, 101, 0, 1, 0));
+    let f1 = back.frame(SpriteRef::new(0, 0).anim(0).frame(1)).unwrap();
+    for pt in size.rect().points() {
+        let got = model.screen.value(37 + pt.x as u32, 101 + pt.y as u32);
+        let want = if f1.is_opaque(pt, mode.transparency) {
+            f1.pixels.get(pt).unwrap() as u8
+        } else {
+            bg.value(37 + pt.x as u32, 101 + pt.y as u32)
+        };
+        assert_eq!(got, want, "{pt:?}");
+    }
+    model.restaure(0);
+    assert_eq!(model.screen, bg);
     std::fs::remove_dir_all(dir).unwrap();
 }
 
