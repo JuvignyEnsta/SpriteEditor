@@ -471,7 +471,9 @@ Un mode, \id{hw-sprite} : sprite \textbf{matériel} monochrome
     (\texttt{SPRITE\$}, \texttt{PUT SPRITE}, disquette \fichier{.dsk}),
     validé par émulateur (msxec avec les ROM de Microsoft,
     section~\ref{sec:basic-msx}).
-  \item Prévu : mode logiciel SCREEN~2 (256×192, 2 couleurs par segment 8×1).
+  \item Prévu : mode logiciel SCREEN~2 (256×192, 2 couleurs par segment
+    8×1), déjà modélisé pour le Coleco ADAM (Graphic~II,
+    section~\ref{sec:adam}) et réutilisable sans changement.
 \end{itemize}
 
 \subsection{TI-99/4A (\id{ti99}) --- VDP TMS9918A/9929A}
@@ -488,6 +490,74 @@ section~\ref{sec:tms-compose}) est lui aussi commun avec le MSX1, grille
 × couches comprise (section~\ref{sec:tms-grille}) ;
 \id{msx1-patterns} y est \enquote{validé par tests (vecteurs)}. Les autres
 modes du TI-99/4A ne sont pas proposés.
+
+\subsection{Coleco ADAM (\id{coleco-adam}) --- VDP TMS9928A ; ColecoVision}
+\label{sec:adam}
+
+Ajouté à la demande de l'utilisateur (12~décembre 2026). Le VDP de l'ADAM
+est un \textbf{TMS9928A} : c'est le TMS9918A du MSX1 et du TI-99/4A, dont
+seule la sortie vidéo change (signaux Y, R−Y, B−Y au lieu du composite).
+Mémoire vidéo, registres, sprites et palette sont donc ceux du MSX1
+\cite{mame-tms9928a,mame-adam,coleco-coding-guide}. Le ColecoVision a le
+même VDP, le même système OS7 et les mêmes ports : les cartouches d'exemple
+lui conviennent aussi, mais il n'a pas pu être émulé (voir plus bas).
+\begin{itemize}
+  \item \id{hw-sprite} et \id{hw-composite} : \textbf{les modes du MSX1},
+    sans aucune différence (section~\ref{sec:tms-compose} pour les sprites
+    composés et la grille × couches). Un projet MSX1 ou TI-99/4A converti
+    vers l'ADAM, et inversement, ne perd rien.
+  \item \id{sw-graphic2} : sprites \textbf{logiciels} sur l'écran
+    \textbf{Graphic~II} de 256×192 pixels. Le VDP affiche
+    \enquote{16 couleurs}, mais au sens suivant
+    (figure~\ref{fig:tms-segments}) : 15 couleurs réelles (codes 1 à 15)
+    plus un code~0 \enquote{transparent} qui montre la couleur de fond, et
+    surtout \textbf{2 couleurs au plus par segment de 8×1 pixels}, car
+    chaque groupe de 8 pixels d'une ligne n'a qu'un octet de motif (un bit
+    par pixel) et un octet de couleur (quartet haut pour les bits à~1,
+    quartet bas pour les bits à~0). Ce n'est pas le bloc 8×8 du Spectrum :
+    deux lignes voisines peuvent avoir des couleurs différentes.
+  \item Palette imposée : les 15 couleurs du VDP, dans l'ordre des codes
+    (index 0 = code~1, noir). Le code~0 n'est pas proposé : sa couleur
+    dépend du registre~7 de l'écran. La transparence du sprite est un
+    \textbf{masque} (outil gomme), jamais une couleur.
+  \item La contrainte est vérifiée à l'édition sur les pixels opaques, avec
+    la grille de 8×1 : en mode strict, un trait qui met une troisième
+    couleur dans un segment est refusé ; en mode assisté, il est gardé,
+    le segment est encadré et la réparation (\ui{Diagnostics > Réparer},
+    annulable) garde ses deux couleurs majoritaires
+    (section~\ref{sec:strict-assiste}). La conversion depuis une autre
+    machine propose la même réparation.
+  \item Taille : largeur multiple de 8 (le sprite est posé à une
+    colonne de 8~pixels près), hauteur libre (posé à la ligne près),
+    256×192 au plus ; 16×16 par défaut.
+  \item \emph{Color clash} : dans un segment que le sprite ne couvre qu'en
+    partie, les pixels conservés de l'écran qui employaient le quartet
+    remplacé prennent la couleur du sprite
+    (figure~\ref{fig:tms-segments}~b).
+  \item Exports : \id{msx1-patterns} (sprites matériels, comme le MSX1),
+    \id{tms-graphic2} (Graphic~II masqué) et \id{coleco-rom} (cartouche
+    d'exemple pour les trois modes), \textbf{validés par émulateur} (MAME
+    0.264, pilote \texttt{adam}) ; \id{png-atlas} et générateurs de code
+    (section~\ref{sec:sauv-adam}). Pas d'export BASIC.
+  \item ColecoVision : non émulé, faute de sa ROM (\fichier{coleco.zip}
+    absent) ; la cartouche n'emploie que ce que les deux machines ont en
+    commun (VDP, OS7, son coupé, 1~Ko de RAM en \texttt{\$7000}).
+  \item Non fait : Graphic~II pour le MSX1 et le TI-99/4A, sprites
+    matériels et Graphic~II dans le même projet, décalage horizontal au
+    pixel, SmartBASIC, essai sur matériel.
+\end{itemize}
+
+\begin{figure}[htbp]
+  \centering
+  \resizebox{\linewidth}{!}{\input{figures/tms-segments}}
+  \caption[Coleco ADAM : segments du Graphic~II]{TMS9928A (Coleco ADAM),
+    Graphic~II : (a) un segment de 8×1 pixels a un octet de motif et un
+    octet de couleur, d'où 2 couleurs au plus ; (b) un sprite masqué
+    (format \id{tms-graphic2}) ne change que le quartet qu'il emploie, ce
+    qui recolore les pixels conservés de l'écran qui l'employaient
+    aussi. Octets réels de l'export.}
+  \label{fig:tms-segments}
+\end{figure}
 
 \subsection{MSX2 (\id{msx2}) --- VDP V9938}
 \label{sec:msx2}

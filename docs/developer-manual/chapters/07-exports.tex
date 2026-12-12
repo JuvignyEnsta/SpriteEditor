@@ -75,7 +75,8 @@ section~\ref{sec:sprite-verify}) :
     (cible \code{msx2-composite} : msxec et openMSX sur MSX2, openMSX sur
     MSX2+ et turbo~R, Panasonic FS-A1GT ; grille × couches et octet Y 216
     le 10~décembre 2026) ; le TI-99/4A, qui partage l'exporteur
-    \code{msx1-patterns}, n'a pas été émulé ; depuis le 26~novembre 2026,
+    \code{msx1-patterns}, n'a pas été émulé ; le Coleco ADAM, qui le
+    partage aussi, l'a été (ci-dessous) ; depuis le 26~novembre 2026,
     \code{msx2-sprites} et \code{msx2-rom} sont aussi exécutés sur MSX2+
     (openMSX, C-BIOS MSX2+) et sur turbo~R (openMSX, Panasonic FS-A1GT),
     sprites et combinaison OU (ADR-045) ;
@@ -441,8 +442,10 @@ compatible (section~\ref{sec:codegen}).
   \code{tandy-linear} & \code{tandy-1000/sw-160x200}, \code{sw-320x200} (9~décembre 2026), \code{sw-640x200} (8~décembre 2026) & \code{base\_<sprite>.tdy} par sprite (masque puis donnée par octet d'écran de 2~pixels ; entrelacement selon le mode : 2~banques de 8~Ko en 08h, 4~banques en 09h, linéaire en 640×200), \code{base.pal} (codes RGBI des registres \hex{10h}--\hex{1Fh}, premier sprite) ; \code{EmulatorVerified} pour 08h et 09h, \code{TestedByVectors} pour 640×200 (section~\ref{sec:exp-tandy}) \\
   \code{tandy-asm} & idem & \code{tandy\_draw.s} (routine x86 paramétrée par \code{LAYOUT\_\{160,320,640\}}), \code{base.tdy} (première frame), \code{base.pal}, \code{exemple.s} (→ \code{exemple.com} ; le 08h et le 09h passent par \code{INT 10h}, le 640×200 règle lui-même les registres sans pilote résident ; omis au-delà de 60\,000~octets de frame) ; statut par mode comme \code{tandy-linear} (section~\ref{sec:asm-tandy}) \\
   \code{pc-gwbasic} & \code{pc-cga/sw-160x100}, \code{sw-320x200}, \code{pc-ega/sw-mode0dh}, \code{sw-mode10h} (8~décembre 2026) & \code{base.bas} (GW-BASIC~3.23 en texte, CR LF, lignes de 255~caractères au plus : modes graphiques, deux tableaux au format de \code{GET} par frame et \code{PUT \ldots,AND}/\code{OR} ; 160×100, 6845 reprogrammé et attributs par \code{PEEK}/\code{POKE} ; tampons de fond, exemple) ; options \code{ligne}, \code{pas}, \code{exemple}, \code{data}, \code{frames}, \code{fonds} ; refus au-delà de la mémoire de GW-BASIC ; \code{EmulatorVerified} (ADR-070, section~\ref{sec:basic-gwbasic-dev}) \\
-  \code{msx1-patterns} & \code{msx1/hw-sprite}, \code{hw-composite}, \code{ti99/hw-sprite}, \code{hw-composite} & \code{base.pat} (mode composé : un motif par plan, section~\ref{sec:compose-tms} ; par tuile occupée en grille × couches, section~\ref{sec:export-tms-grille}) ; \code{EmulatorVerified} (MSX1), \code{TestedByVectors} pour \code{ti99} (\code{status\_for}) \\
+  \code{msx1-patterns} & \code{msx1/hw-sprite}, \code{hw-composite}, \code{ti99/hw-sprite}, \code{hw-composite}, \code{coleco-adam/hw-sprite}, \code{hw-composite} (\code{is\_tms\_vdp\_machine}) & \code{base.pat} (mode composé : un motif par plan, section~\ref{sec:compose-tms} ; par tuile occupée en grille × couches, section~\ref{sec:export-tms-grille}) ; \code{EmulatorVerified} (MSX1, Coleco ADAM), \code{TestedByVectors} pour \code{ti99} (\code{status\_for}) \\
   \code{msx1-rom} & \code{msx1/hw-sprite}, \code{hw-composite} & \code{base.pat}, \code{exemple.asm} (→ \code{exemple.rom}, 16~Ko ; mode composé : plans superposés, \code{composite\_rom\_layout} ; grille × couches : tuiles aux décalages, \code{grid\_rom\_layout}) ; \code{EmulatorVerified} (jalon~3) \\
+  \code{tms-graphic2} & \code{coleco-adam/sw-graphic2} (12~décembre 2026, ADR-078) & \code{base\_<sprite>.g2s} par sprite (4~octets par segment de 8×1 : masque, données, couleur AND, couleur OR ; section~\ref{sec:exp-adam}) ; \code{EmulatorVerified} \\
+  \code{coleco-rom} & \code{coleco-adam/hw-sprite}, \code{hw-composite}, \code{sw-graphic2} & sprites : \code{base.pat}, \code{exemple.asm} (disposition de \code{msx1-rom}, \code{tms\_rom\_sprites}) ; Graphic~II : \code{tms\_g2\_draw.asm}, \code{base\_exemple.g2s}, \code{exemple.asm} ; → \code{exemple.rom} (8 à 32~Ko en \hex{\$8000}, en-tête \hex{\$55 \$AA}, section~\ref{sec:asm-adam}) ; \code{EmulatorVerified} \\
   \code{msx2-sprites} & \code{msx2/hw-sprite-m2}, \code{hw-composite} ; mêmes modes sur \code{msx2plus} et \code{msx-turbo-r} (ADR-045) & \code{base.pat} (motifs), \code{base.col} (16 octets par frame ; mode composé : par plan, bit CC posé, section~\ref{sec:compose-v9938}), \code{base.pal} (2 octets par entrée de la palette du premier sprite, au plus 32), \code{base-scene<k>.col} (table de couleurs d'une scène à OU ou à sprites composés) ; grille × couches : un motif et une table par tuile occupée, case par case (section~\ref{sec:export-v9938-grille}) ; mêmes octets sur les trois machines ; \code{EmulatorVerified} (MSX2, MSX2+ et turbo~R, modes simple et composé) \\
   \code{msx2-rom} & idem & \code{base.pat}, \code{base.col}, \code{base.pal}, \code{exemple.asm} (→ \code{exemple.rom} ; mode composé : plans superposés, 8 par rangée ; grille × couches : tuiles décalées, \code{grid\_rom\_layout} à 8 par ligne, R1 = \hex{40} en tuiles 8×8) ; \code{EmulatorVerified} (jalon~3 ; MSX2+ et turbo~R le 26~novembre 2026 ; mode composé le 4~décembre ; grille le 10~décembre) \\
   \code{msx-basic-}\allowbreak\code{sprites} & \code{msx1/hw-sprite} ; \code{hw-sprite-m2} du MSX2, du MSX2+ et du turbo~R (28~novembre 2026) & \code{base.bas} (MSX-BASIC : \code{SCREEN m,t}, chargeur des \code{DATA} vers \code{SPRITE\$(motif)} et, en mode~2, \code{C\$(motif)} ; palette par \code{COLOR=} ; exemple), \code{base.dsk} (720~Ko FAT12 : \code{AUTOEXEC.BAS}, \code{SPRITES.BAS}) ; options (tableau~\ref{tab:msx-basic-options}) ; \code{EmulatorVerified} (section~\ref{sec:basic-msx-archi}) \\
@@ -2065,6 +2068,71 @@ donc sur les bits à~0 : luminance bits 6--4 = 5 et quartet bas = 6 ;
 quartet haut = 2, d'où \hex{53} et \hex{26} ; les deux couleurs étant
 présentes, les masques d'attributs valent \hex{88} et \hex{00} (bit~7 et
 bit~3 de luminance conservés).
+
+\subsection{Coleco ADAM : Graphic~II, \code{.g2s} (ajout de l'utilisateur, 2026-12-12)}
+\label{sec:exp-adam}
+
+Référence \code{[tms9918-graphic2]} \cite{mame-tms9928a,coleco-coding-guide}.
+Module \fichier{native/tms\_graphic2.rs}, exporteur \code{tms-graphic2}
+(\code{export::TmsGraphic2} ; machine \code{coleco-adam}, mode
+\code{sw-graphic2}, section~\ref{sec:mat-adam}), statut
+\code{EmulatorVerified} ; il est aussi la source de \code{code-c},
+\code{code-rust} et \code{code-python} (\code{codegen::base\_exporter} :
+\code{TmsGraphic2} est enregistré avant \code{ColecoRom}). Le module ne
+dépend que du VDP : il servira tel quel au MSX1 et au TI-99/4A
+(\code{is\_tms\_vdp\_machine}).
+
+\begin{itemize}
+  \item \textbf{frame} (\code{encode\_frame(ctx, frame)}, fichier
+    \code{base\_<sprite>.g2s}, frames à la suite) : pour chaque ligne, de
+    haut en bas, et chaque segment de 8~pixels, de gauche à droite,
+    \code{encode\_segment} rend 4~octets (\code{SEGMENT\_BYTES}) :
+    masque (bit à~1 = transparent, bit~7 = pixel de gauche), données
+    (bit à~1 = couleur du quartet haut), \code{couleur\_and},
+    \code{couleur\_or}. Longueur : \code{encoded\_len(size)} $= 4 \cdot
+    (w/8) \cdot h$ ;
+  \item \textbf{choix des quartets} (déterministe) : aucune couleur :
+    \code{KEEP} = \hex{FF 00 FF 00} ; une couleur : bits à~1, quartet haut
+    seul (\code{and} = \hex{0F}, \code{or} = code $\ll 4$) ; deux couleurs :
+    la plus fréquente (à égalité, le plus petit code) sur les bits à~0
+    (quartet bas), l'autre sur les bits à~1, \code{and} = \hex{00} ;
+  \item \textbf{refus} : largeur non multiple de~8, plus de 2 couleurs
+    dans un segment (message avec \code{segment (colonne c, ligne y)}),
+    index hors des codes 1 à~15 ; \code{run\_export} refuse d'abord tout
+    projet non conforme (\code{NotCompliant}) ;
+  \item \textbf{modèle} : \code{Screen} (tables des motifs et des couleurs
+    de 6\,144~octets, couleur de fond), \code{Screen::filled},
+    \code{Screen::draw(data, colonnes, hauteur, colonne, ligne)} (applique
+    une frame comme la routine, ignore ce qui sort de l'écran) et
+    \code{code\_at(x, y)} (décodage de MAME : quartet haut ou bas, 0 →
+    fond) ; employé par les tests, par
+    \code{adam\_graphic2\_full\_workflow} et par \crate{sprite-verify adam} ;
+  \item \textbf{adresses} : \code{profiles::tms9918::segment\_offset(c, l)}
+    $= 256 \lfloor l/8 \rfloor + 8c + (l \bmod 8)$, valable quand la table
+    des noms contient 0 à~255 dans chaque tiers ; \code{colour\_byte} et
+    \code{pixel\_code} (mêmes règles que \code{Screen}).
+\end{itemize}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Vecteurs Graphic~II (tests de \fichier{native/tms\_graphic2.rs}
+    et \code{tms\_graphic2\_reference\_vector\_and\_refusal}).}
+  \label{tab:vec-adam}
+  \small
+  \begin{tabularx}{\linewidth}{@{}Xl@{}}
+    \toprule
+    Entrée (codes de couleur ; \code{-} = transparent) & Octets (masque, données, AND, OR) \\
+    \midrule
+    \code{6 6 6 15 15 15 15 15} & \hex{00 E0 00 6F} \\
+    \code{1 - - - - - - -} & \hex{7F 80 0F 10} \\
+    \code{6 - - - - - - 6} & \hex{7E 81 0F 60} \\
+    \code{15 15 4 15 15 4 15 4} & \hex{00 25 00 4F} \\
+    \code{2 2 2 2 9 9 9 9} (égalité : 2 sur les bits à~0) & \hex{00 0F 00 92} \\
+    sprite 16×16 neuf, noir (sortie réelle de \code{sprite-cli}) & \hex{00 FF 0F 10} × 32 \\
+    trois couleurs dans un segment & refus \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
 
 \subsection{Thomson TO9 : mode attributs (jalon~5)}
 \label{sec:exp-to9}
@@ -5959,6 +6027,63 @@ C16 de 16~Ko ; au-delà de \code{PLUS4\_PRG\_FRAME\_MAX} = 3\,300~octets
 de frame, l'exemple est omis avec une ligne au manifeste. Test :
 \code{plus4\_example\_assembles\_into\_a\_c16\_prg} (en-tête exact, taille
 sous \hex{\$2000}, données en fin de programme).
+
+\subsection{Coleco ADAM et ColecoVision : \code{tms\_g2\_draw} et cartouche \code{.rom} (2026-12-12)}
+\label{sec:asm-adam}
+
+Exporteur \code{coleco-rom} (\code{export::ColecoRom}, ADR-078) ;
+générateur \code{asm::coleco\_example\_rom(\&ColecoExample \{ rom,
+backdrop, content \})}, où \code{content} vaut
+\code{ColecoContent::Sprites \{ patterns, size16, sprites \}} (sprites
+matériels, disposition commune avec \code{msx1-rom} calculée par
+\code{tms\_rom\_sprites} : mêmes \code{.pat} et mêmes positions, octet
+pour octet, test \code{adam\_hardware\_sprites\_reuse\_the\_msx1\_exports})
+ou \code{ColecoContent::Graphic2 \{ data, background, colour, columns,
+height, positions \}} (\code{TMS\_G2\_BACKGROUND} = \hex{AA 55},
+\code{TMS\_G2\_BACKGROUND\_COLOUR} = \hex{4E},
+\code{tms\_g2\_example\_positions}). Assembleur : sjasmplus
+\cite{sjasmplus}, comme pour le MSX.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Contrat de \code{tms\_g2\_draw} (commentaires d'en-tête de
+    \code{asm::TMS\_G2\_DRAW}).}
+  \label{tab:asm-adam}
+  \small
+  \begin{tabularx}{\linewidth}{@{}lX@{}}
+    \toprule
+    Élément & Valeur \\
+    \midrule
+    CPU, assembleur & Z80 ; sjasmplus \\
+    Constantes de l'appelant & \code{VDP\_DATA}, \code{VDP\_CTRL} (\hex{\$BE}/\hex{\$BF} sur l'ADAM et le ColecoVision, \hex{\$98}/\hex{\$99} sur MSX), \code{G2\_PATTERNS}, \code{G2\_COLOURS} (multiples de 256) ; table des noms 0 à~255 par tiers \\
+    Entrée & HL = frame \code{.g2s} ; B = hauteur en lignes ; C = largeur en segments ; D = ligne (0--191) ; E = colonne (0--31) \\
+    Effet & par segment, \code{g2d\_rmw} lit l'octet de motif (adresse de lecture : bits 7--6 = \code{00}), applique \code{AND (HL) / OR (HL+1)} et le réécrit (bit~6 = 1), puis de même pour l'octet de couleur ; adresse = table + $256 \lfloor D/8 \rfloor + 8E + (D \bmod 8)$ \\
+    Détruit & AF, AF', BC, DE, HL ; 6~octets de pile \\
+    Conditions & sprite entièrement à l'écran ; aucune interruption ne touche le VDP pendant l'appel ; écran éteint ou appel dans les 4,3~ms qui suivent l'interruption de trame (2~µs entre accès ; jusqu'à 8~µs écran allumé, \cite{coleco-coding-guide}) \\
+    Granularité & 8~pixels en $x$, une ligne en $y$ ; aucun découpage \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\fichier{exemple.asm} : \code{OUTPUT "exemple.rom"}, \code{ORG \$8000} ;
+en-tête \hex{55 AA} (OS7 saute à \code{START\_GAME} sans écran titre),
+quatre mots nuls, \code{START\_GAME} = \code{debut} en \hex{\$800A},
+\code{RST 08h}--\code{30h} et IRQ réduits à \code{RET}, \code{RETN} en
+\hex{\$8021} (NMI) ; \code{debut} (\hex{\$8024}) : \code{DI}, pile en
+\hex{\$7400}, SN76489 muet (\hex{9F BF DF FF} sur le port \hex{\$FF}),
+lecture de l'état du VDP, registres R0--R7 = \hex{02}, \hex{80} (ou
+\hex{82} en 16×16), \hex{06}, \hex{FF}, \hex{03}, \hex{36}, \hex{07},
+fond (\hex{01}) ; VRAM effacée (16~Ko), table des noms \hex{\$1800} = 0 à
+255 par tiers ; puis le contenu : sprites (motifs en \hex{\$3800},
+attributs en \hex{\$1B00} avec $y - 1$ et \hex{D0} final) ou Graphic~II
+(motifs rayés, couleurs \hex{4E}, puis \code{call tms\_g2\_draw} par
+position) ; enfin R1 bit~6 (écran allumé), boucle infinie. Fin :
+\code{ASSERT fin <= 0x10000} et remplissage à \hex{FF} jusqu'au multiple
+de 8~Ko suivant (taille 8, 16, 24 ou 32~Ko ; \code{COLECO\_ROM\_MAX}).
+Tests : \code{coleco\_example\_cartridges\_assemble} (trois modes et une
+frame de l'écran entier : en-tête, \code{START\_GAME} = \hex{\$8024},
+\code{RETN}, \code{DI}, taille, données incluses ; la routine seule
+assemblée avec les ports du MSX contient \code{OUT (\$99),A}).
 
 \subsection{Atari Falcon : \code{falcon\_draw\_masked} et \code{falcon\_tc\_draw} (jalon~5)}
 \label{sec:asm-falcon}

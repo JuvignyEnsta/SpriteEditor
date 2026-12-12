@@ -3,6 +3,7 @@
 //! Chaque sous-module documente ses sources ; les références complètes et
 //! les arbitrages sont consignés dans `docs/hardware/verification.md`.
 
+pub mod adam;
 pub mod amiga;
 pub mod apple2;
 pub mod apple2gs;
@@ -30,4 +31,5 @@ pub mod spectrum;
 pub mod tandy;
 pub mod thomson;
 pub mod ti99;
+pub mod tms9918;
 pub mod vga;

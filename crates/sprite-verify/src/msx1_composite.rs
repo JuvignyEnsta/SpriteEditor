@@ -338,7 +338,7 @@ fn example_rom(dir: &Path, emus: &[MsxEmu], details: &mut Vec<String>) -> Result
 /// Écran attendu des images composées éditées de `project` (frame 0), le
 /// haut de chaque objet à la position donnée, sur le fond `backdrop` ;
 /// renvoie aussi les couleurs employées.
-fn composed_screen(
+pub(crate) fn composed_screen(
     project: &Project,
     positions: &[(u8, u8)],
     backdrop: u32,

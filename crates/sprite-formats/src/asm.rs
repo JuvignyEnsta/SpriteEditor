@@ -33,7 +33,9 @@
 //!
 //! - Z80 (sjasmplus) : [`CPC_DRAW_MASKED`] et [`cpc_example_program`] (CPC),
 //!   [`cpcplus_example_cpr`] (CPC Plus), [`msx1_example_rom`],
-//!   [`msx2_example_rom`], [`MSX2_BMP_DRAW`] et [`msx2_bmp_example_rom`]
+//!   [`msx2_example_rom`], [`TMS_G2_DRAW`] et [`coleco_example_rom`]
+//!   (Coleco ADAM et ColecoVision, sprites matériels et Graphic II),
+//!   [`MSX2_BMP_DRAW`] et [`msx2_bmp_example_rom`]
 //!   (MSX2, SCREEN 5 à 8), [`YJK_DRAW`] et [`yjk_example_rom`] (MSX2+ et
 //!   turbo R, SCREEN 12), [`SAM_DRAW_MASKED`] et [`sam_example_sbt`] (SAM
 //!   MODE 4), [`SAM_MODE2_DRAW`] et [`sam_mode_example_sbt`] (SAM MODE 1 à
@@ -688,6 +690,334 @@ motifs:
 motifs_fin:
         BLOCK 0x8000-$, 0
 "#
+    )
+}
+
+/// Routine Z80 d'affichage masqué en **Graphic II** (TMS9918A/9928A,
+/// format `tms-graphic2`, sjasmplus).
+///
+/// Les ports et les adresses des tables sont des constantes que le programme
+/// appelant définit (`VDP_DATA`, `VDP_CTRL`, `G2_PATTERNS`, `G2_COLOURS`) :
+/// `$BE`/`$BF` sur le Coleco ADAM et le ColecoVision, `$98`/`$99` sur MSX.
+/// Voir l'en-tête de la routine pour la convention d'appel.
+pub const TMS_G2_DRAW: &str = r#"; ---------------------------------------------------------------------------
+; tms_g2_draw : sprite masqué dans l'écran Graphic II (format tms-graphic2).
+;   CPU Z80, assembleur sjasmplus. VDP TMS9918A/TMS9928A/TMS9929A.
+;   Constantes à définir par l'appelant : VDP_DATA, VDP_CTRL (ports du VDP :
+;   $BE/$BF sur Coleco ADAM et ColecoVision, $98/$99 sur MSX), G2_PATTERNS et
+;   G2_COLOURS (adresses VRAM des tables des motifs et des couleurs, multiples
+;   de 256). Table des noms : 0 à 255 dans chacun des trois tiers de l'écran.
+;   Entrée : HL = données d'une frame, B = hauteur en lignes, C = largeur en
+;            segments (largeur / 8), D = ligne écran 0-191 (au pixel près),
+;            E = colonne 0-31 (au segment près, soit 8 pixels).
+;   Effet : pour chaque segment de 8×1, motif = (motif AND masque) OR données,
+;           couleur = (couleur AND couleur_and) OR couleur_or, à l'adresse
+;           table + 256 × (ligne / 8) + 8 × colonne + (ligne AND 7).
+;   Détruit : AF, AF', BC, DE, HL (en fin de données). Pile : 6 octets.
+;   Hypothèses : le sprite tient entièrement à l'écran ; le VDP ne doit pas
+;   être touché par une interruption pendant l'appel (bit 5 du registre 1 à 0,
+;   ou interruption masquée) ; écran éteint (registre 1, bit 6 à 0) ou appel
+;   dans les 4,3 ms qui suivent l'interruption de trame : 2 µs suffisent alors
+;   entre deux accès à la VRAM, contre 8 µs écran allumé en Graphic II.
+; ---------------------------------------------------------------------------
+tms_g2_draw:
+g2d_ligne:
+        push bc
+        push de
+        ld b, c                 ; segments de la ligne
+g2d_segment:
+        ld a, d
+        and 7
+        ld c, a
+        ld a, e
+        add a, a
+        add a, a
+        add a, a
+        or c
+        ld c, a                 ; C = 8 × colonne + (ligne AND 7)
+        ld a, d
+        rrca
+        rrca
+        rrca
+        and 0x1F                ; A = ligne / 8
+        push af
+        add a, G2_PATTERNS >> 8
+        call g2d_rmw            ; motif : masque, données
+        pop af
+        add a, G2_COLOURS >> 8
+        call g2d_rmw            ; couleur : AND, OR
+        inc e
+        djnz g2d_segment
+        pop de
+        pop bc
+        inc d                   ; ligne suivante
+        djnz g2d_ligne
+        ret
+
+; g2d_rmw : octet VRAM d'adresse A (poids fort, < $40) et C (poids faible)
+; remplacé par (octet AND (HL)) OR (HL + 1) ; HL += 2. Détruit AF, AF'.
+g2d_rmw:
+        push af
+        ld a, c
+        out (VDP_CTRL), a       ; adresse, poids faible
+        pop af
+        push af
+        out (VDP_CTRL), a       ; poids fort, bits 7-6 = 00 : lecture
+        in a, (VDP_DATA)
+        and (hl)
+        inc hl
+        or (hl)
+        inc hl
+        ex af, af'              ; octet modifié dans A'
+        ld a, c
+        out (VDP_CTRL), a
+        pop af
+        or 0x40                 ; bit 6 : écriture
+        out (VDP_CTRL), a
+        ex af, af'
+        out (VDP_DATA), a
+        ret
+"#;
+
+/// Contenu affiché par la cartouche d'exemple ColecoVision / Coleco ADAM.
+pub enum ColecoContent<'a> {
+    /// Sprites matériels (modes `hw-sprite` et `hw-composite`) : motifs
+    /// `msx1-patterns` copiés en `$3800`, table d'attributs en `$1B00`.
+    Sprites {
+        /// Fichier des motifs.
+        patterns: &'a str,
+        /// Sprites de 16×16 (bit SI du registre 1).
+        size16: bool,
+        /// Sprites placés (x, y écran, numéro de motif, couleur 1–15).
+        sprites: &'a [MsxSprite],
+    },
+    /// Sprite logiciel Graphic II (`sw-graphic2`) : une frame `tms-graphic2`
+    /// affichée par [`TMS_G2_DRAW`] sur un fond rayé.
+    Graphic2 {
+        /// Fichier de données (une frame `tms-graphic2`).
+        data: &'a str,
+        /// Motifs du fond : octets des lignes paires et impaires.
+        background: [u8; 2],
+        /// Octet de couleur du fond (quartet haut : bits à 1).
+        colour: u8,
+        /// Largeur de la frame en segments.
+        columns: u8,
+        /// Hauteur de la frame en lignes.
+        height: u8,
+        /// Positions (colonne 0–31, ligne 0–191).
+        positions: &'a [(u8, u8)],
+    },
+}
+
+/// Paramètres de la cartouche d'exemple ColecoVision / Coleco ADAM.
+pub struct ColecoExample<'a> {
+    /// Nom de la cartouche produite par sjasmplus (`OUTPUT`).
+    pub rom: &'a str,
+    /// Couleur de fond et de bordure (quartet bas du registre 7, 1–15).
+    pub backdrop: u8,
+    /// Contenu affiché.
+    pub content: ColecoContent<'a>,
+}
+
+/// Taille maximale d'une cartouche ColecoVision (`$8000`–`$FFFF`).
+pub const COLECO_ROM_MAX: usize = 0x8000;
+
+/// Cartouche d'exemple ColecoVision / Coleco ADAM (sjasmplus, Z80) : en-tête
+/// `$55, $AA` en `$8000` (OS7 saute à `START_GAME`, `$800A`, sans écran
+/// titre), vecteurs RST/IRQ/NMI de `$800C` à `$8023` réduits à des retours,
+/// puis : interruptions masquées, pile en `$7400` (1 Ko de RAM du
+/// ColecoVision, `$7000`–`$73FF`, RAM interne de l'ADAM), son coupé
+/// (SN76489, port `$FF`), VDP en **Graphic II** écran éteint (R0 = `$02`,
+/// R1 = `$80` + bit SI, R2 = `$06` : noms en `$1800`, R3 = `$FF` : couleurs
+/// en `$2000`, R4 = `$03` : motifs en `$0000`, R5 = `$36` : attributs des
+/// sprites en `$1B00`, R6 = `$07` : motifs des sprites en `$3800`, R7 =
+/// fond), VRAM effacée, table des noms remplie de 0 à 255 par tiers, puis le
+/// contenu ([`ColecoContent`]), écran allumé (R1 bit 6) et boucle infinie.
+/// L'interruption du VDP (NMI) reste coupée (R1 bit 5 = 0). Ports du VDP
+/// `$BE` (données) et `$BF` (contrôle). Le fichier est complété à un
+/// multiple de 8 Ko par `$FF`.
+pub fn coleco_example_rom(e: &ColecoExample<'_>) -> String {
+    let (size_bit, content, tail) = match &e.content {
+        ColecoContent::Sprites {
+            patterns,
+            size16,
+            sprites,
+        } => {
+            let mut attrs = String::new();
+            for &(x, y, pat, col) in *sprites {
+                attrs.push_str(&format!(
+                    "        db {}, {x}, {pat}, {}\n",
+                    y.wrapping_sub(1),
+                    col & 0x0F
+                ));
+            }
+            (
+                if *size16 { 0x02 } else { 0x00 },
+                "        ld de, 0x3800           ; générateur de motifs de sprites
+        call vram_ecriture
+        ld hl, motifs
+        ld bc, motifs_fin - motifs
+        call vram_copie
+        ld de, 0x1B00           ; table d'attributs des sprites (Y écrit = ligne - 1)
+        call vram_ecriture
+        ld hl, attributs
+        ld bc, attributs_fin - attributs
+        call vram_copie
+"
+                .to_owned(),
+                format!(
+                    "attributs:\n{attrs}        db 0xD0                 ; fin de la table\nattributs_fin:\nmotifs:\n        INCBIN \"{patterns}\"\nmotifs_fin:\n"
+                ),
+            )
+        }
+        ColecoContent::Graphic2 {
+            data,
+            background,
+            colour,
+            columns,
+            height,
+            positions,
+        } => {
+            let mut calls = format!(
+                "        ld de, G2_PATTERNS      ; fond : motifs rayés (lignes paires, impaires)
+        call vram_ecriture
+        ld bc, 3072
+.fond:  ld a, 0x{p0:02X}
+        out (VDP_DATA), a
+        ld a, 0x{p1:02X}
+        out (VDP_DATA), a
+        dec bc
+        ld a, b
+        or c
+        jr nz, .fond
+        ld de, G2_COLOURS       ; fond : une paire de couleurs
+        call vram_ecriture
+        ld bc, 6144
+.couleur:
+        ld a, 0x{colour:02X}
+        out (VDP_DATA), a
+        dec bc
+        ld a, b
+        or c
+        jr nz, .couleur
+",
+                p0 = background[0],
+                p1 = background[1],
+            );
+            for &(col, line) in *positions {
+                calls.push_str(&format!(
+                    "        ld hl, sprite           ; colonne {col}, ligne {line}\n        ld bc, 0x{height:02X}{columns:02X}\n        ld de, 0x{line:02X}{col:02X}\n        call tms_g2_draw\n"
+                ));
+            }
+            (
+                0x00,
+                calls,
+                format!("{TMS_G2_DRAW}sprite:\n        INCBIN \"{data}\"\n"),
+            )
+        }
+    };
+    let r1 = 0x80 | size_bit;
+    format!(
+        r#"; Cartouche ColecoVision / Coleco ADAM d'exemple générée par l'éditeur de sprites rétro.
+; CPU Z80, assembleur sjasmplus ; VDP TMS9928A (ports $BE données, $BF contrôle).
+; Assemblage : sjasmplus <ce fichier>.asm  -> {rom}
+; Sur l'ADAM, une cartouche présente au démarrage est lancée par OS7 comme
+; sur le ColecoVision ; l'en-tête $55 $AA saute l'écran titre d'OS7.
+VDP_DATA    EQU 0xBE
+VDP_CTRL    EQU 0xBF
+G2_PATTERNS EQU 0x0000
+G2_COLOURS  EQU 0x2000
+        OUTPUT "{rom}"
+        ORG 0x8000
+        db 0x55, 0xAA           ; cartouche sans écran titre (OS7 : START_GAME)
+        dw 0, 0, 0, 0           ; tables d'OS7 inutilisées
+        dw debut                ; $800A : START_GAME
+        REPT 7                  ; $800C-$8020 : RST 08h à 30h et IRQ
+        ret
+        nop
+        nop
+        ENDR
+        retn                    ; $8021 : NMI (interruption du VDP, coupée)
+        nop
+debut:
+        di
+        ld sp, 0x7400
+        ld a, 0x9F              ; SN76489 : les quatre voix muettes
+        out (0xFF), a
+        ld a, 0xBF
+        out (0xFF), a
+        ld a, 0xDF
+        out (0xFF), a
+        ld a, 0xFF
+        out (0xFF), a
+        in a, (VDP_CTRL)        ; lecture de l'état : bascule d'écriture remise à zéro
+        ld hl, registres
+        ld b, 8
+        ld c, 0x80
+.reg:   ld a, (hl)              ; valeur, puis &80 + numéro de registre
+        out (VDP_CTRL), a
+        ld a, c
+        out (VDP_CTRL), a
+        inc hl
+        inc c
+        djnz .reg
+        ld de, 0x0000           ; VRAM entièrement à 0 (motifs et couleurs : fond R7)
+        call vram_ecriture
+        ld bc, 0x4000
+.efface:
+        xor a
+        out (VDP_DATA), a
+        dec bc
+        ld a, b
+        or c
+        jr nz, .efface
+        ld de, 0x1800           ; table des noms : 0 à 255 dans chaque tiers
+        call vram_ecriture
+        ld b, 3
+.tiers: xor a
+.nom:   out (VDP_DATA), a
+        inc a
+        jr nz, .nom
+        djnz .tiers
+{content}        ld a, 0x{r1_on:02X}              ; écran allumé (R1 bit 6), NMI coupée
+        out (VDP_CTRL), a
+        ld a, 0x81
+        out (VDP_CTRL), a
+.boucle:
+        jr .boucle
+
+; vram_ecriture : adresse d'écriture VRAM = DE (14 bits). Détruit AF.
+vram_ecriture:
+        ld a, e
+        out (VDP_CTRL), a
+        ld a, d
+        and 0x3F
+        or 0x40
+        out (VDP_CTRL), a
+        ret
+
+; vram_copie : copie BC octets depuis HL vers le port de données. Détruit AF, BC, HL.
+vram_copie:
+        ld a, (hl)
+        out (VDP_DATA), a
+        inc hl
+        dec bc
+        ld a, b
+        or c
+        jr nz, vram_copie
+        ret
+
+registres:
+        db 0x02, 0x{r1:02X}, 0x06, 0xFF, 0x03, 0x36, 0x07, 0x{backdrop:02X}
+{tail}fin:
+        ASSERT fin <= 0x10000, "cartouche de plus de 32 Ko"
+        IF (fin & 0x1FFF) != 0
+        BLOCK 0x2000 - (fin & 0x1FFF), 0xFF
+        ENDIF
+"#,
+        rom = e.rom,
+        r1_on = r1 | 0x40,
+        backdrop = e.backdrop & 0x0F,
     )
 }
 

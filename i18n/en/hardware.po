@@ -2716,3 +2716,18 @@ msgstr "only change the entries of the screen-wide registers, or restore the def
 
 msgid "garder les deux couleurs propres majoritaires de la cellule, ou employer les couleurs communes (réparation assistée)"
 msgstr "keep the two most frequent own colours of the cell, or use the shared colours (assisted repair)"
+
+msgid "Coleco ADAM (VDP TMS9928A, 16 Ko de VRAM)"
+msgstr "Coleco ADAM (TMS9928A VDP, 16 KB of VRAM)"
+
+msgid "ColecoVision (même VDP et même OS7 : cartouches d'exemple compatibles)"
+msgstr "ColecoVision (same VDP and same OS7: compatible example cartridges)"
+
+msgid "Même VDP que le MSX1 (sortie Y, R−Y, B−Y du TMS9928A) ; ports $BE (données) et $BF (contrôle)."
+msgstr "Same VDP as the MSX1 (Y, R−Y, B−Y output of the TMS9928A); ports $BE (data) and $BF (control)."
+
+msgid "Logiciel, Graphic II 256×192 (16 codes de couleur, 2 par segment de 8×1)"
+msgstr "Software, Graphic II 256×192 (16 colour codes, 2 per 8×1 segment)"
+
+msgid "Codes 1 à 15 : couleurs du VDP ; le code 0 (transparent) montre la couleur de fond du registre 7 et n'est pas proposé : la transparence du sprite est un masque. Au plus 2 couleurs par segment de 8×1 pixels (un octet de la table des motifs, un de la table des couleurs : quartet haut = bits à 1, quartet bas = bits à 0), vérifiées sur les pixels opaques. Sprite affiché à une position multiple de 8 pixels horizontalement, à la ligne près verticalement. Dans un segment recouvert en partie, les pixels conservés de l'écran prennent la couleur du sprite s'ils emploient le quartet qu'il remplace (color clash)."
+msgstr "Codes 1 to 15: VDP colours; code 0 (transparent) shows the backdrop colour of register 7 and is not offered: sprite transparency is a mask. At most 2 colours per 8×1-pixel segment (one byte of the pattern table, one of the colour table: high nibble = 1 bits, low nibble = 0 bits), checked on opaque pixels. Sprite drawn at a horizontal position that is a multiple of 8 pixels, to the line vertically. In a partly covered segment, the kept screen pixels take the sprite's colour if they use the nibble it replaces (colour clash)."

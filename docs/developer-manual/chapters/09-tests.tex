@@ -3728,6 +3728,76 @@ unitaires de la cible : \code{rom\_keyword\_table\_is\_parsed},
 \code{xplus4} ni \code{Xephyr} ne reste après l'exécution (contrôle par
 \code{ps}).
 
+\subsection{Coleco ADAM dans MAME (12~décembre 2026)}
+\label{sec:verif-adam}
+
+\fichier{adam.rs} (cible \code{adam}) vérifie \code{coleco-rom}, donc
+\code{msx1-patterns} et \code{tms-graphic2} pour l'ADAM, dans MAME~0.264
+\cite{mame-adam}, pilote \code{adam}, sans fenêtre
+(\code{crate::headless}, \code{-video none -sound none}, répertoires
+\code{-cfg\_directory}, \code{-nvram\_directory},
+\code{-snapshot\_directory} et \code{-homepath} propres au cas,
+\code{-noreadconfig}, \code{timeout -k 5 120}) : \code{-cart1
+exemple.rom -autoboot\_script run.lua}. Le script Lua prend une capture
+(\code{video:snapshot()}) dès 3~s de temps émulé puis quitte.
+
+\paragraph{ROM.} Aucune ROM n'est dans le dépôt ni copiée : \code{rom\_dir}
+cherche \fichier{adam.zip} dans \code{ADAM\_ROMPATH},
+\fichier{\textasciitilde/Emulations/Coleco}, \fichier{\textasciitilde/.mame/roms},
+\fichier{\textasciitilde/mame/roms} puis
+\fichier{/media/<utilisateur>/SHARE/bios/mame}, et passe ce répertoire à
+\code{-rompath} (aucun autre fichier n'y est ouvert). Si
+\fichier{coleco.zip} s'y trouve, chaque cartouche est aussi lancée par le
+pilote \code{coleco} (ColecoVision) ; sinon une ligne du rapport le dit.
+\code{mame -verifyroms adam} signale comme \enquote{mauvaises} des ROM
+facultatives de variantes du contrôleur de disquette
+(\fichier{adam\_fdc.zip}) ; l'ADAM démarre normalement.
+
+\paragraph{Cas.} Chaque cas valide le projet, exporte \code{coleco-rom}
+(la cartouche livrée à l'utilisateur) et l'assemble avec sjasmplus :
+(1)~\code{hw-sprite}, cinq sprites 16×16 de couleurs 15, 8, 3, 7 et 11,
+4~par rangée ; (2)~\code{hw-composite}, projet du cas~1 de
+\code{msx1-composite} converti du MSX1 vers l'ADAM (objets de trois et
+deux plans, \code{composite\_rom\_layout}) ; (3)~grille × couches
+(\code{grid\_project}, \code{grid\_rom\_layout}) ; (4)~\code{sw-graphic2},
+sprite 24×16 (segments à deux couleurs, d'une couleur troués,
+transparents) ; (5)~sprite 8×56 qui franchit la limite des deux premiers
+tiers (ligne~64). Modèle : sprites du TMS9918A
+(\code{composed\_screen} de \fichier{msx1\_composite.rs}) ou écran
+\code{tms\_graphic2::Screen} rempli comme la cartouche
+(\code{TMS\_G2\_BACKGROUND}, \code{TMS\_G2\_BACKGROUND\_COLOUR}) puis frame
+appliquée aux positions de \code{tms\_g2\_example\_positions}.
+
+\paragraph{Comparaison.} La capture native mesure 280×216 : écran actif
+256×192 en (12,~12), bordure de 12~pixels à la couleur de fond (MAME,
+\code{set\_raw} de \fichier{tms9928a.cpp}). Chaque pixel de la capture,
+bordure comprise, doit être \emph{exactement} la couleur de
+\code{msx1::PALETTE} attendue (la table du profil est celle de MAME). En
+Graphic~II, chaque pixel opaque de la seconde copie est en outre comparé à
+la couleur dessinée dans le projet. Tests sans émulateur :
+\code{test\_projects\_are\_compliant},
+\code{graphic2\_model\_shows\_the\_edited\_colours}.
+
+\paragraph{Tests automatisés (sans émulateur).}
+\fichier{sprite-hardware/tests/adam.rs} (segment de 8×1 positif et
+négatif, pixels transparents, code~0 et largeur refusés, réparation
+proposée sans modifier la frame, conversions réparées depuis le PC, le MO5,
+le Spectrum, le MSX1 et le mode composé, conversions sans perte MSX1 ↔
+ADAM ↔ TI-99/4A), \code{profiles::tms9918::tests},
+\code{native::tms\_graphic2::tests} (vecteurs, décodage par
+\code{Screen}), \code{export::tests::\{tms\_graphic2\_reference\_vector\_and\_refusal,
+adam\_hardware\_sprites\_reuse\_the\_msx1\_exports,
+coleco\_example\_cartridges\_assemble\}} (sjasmplus s'il est installé),
+\code{adam\_graphic2\_full\_workflow} (\fichier{sprite-formats/tests/workflow.rs})
+et \fichier{sprite-cli/tests/adam.rs}.
+
+\paragraph{Résultat (12~décembre 2026).} ROM de l'utilisateur lues dans
+\fichier{\textasciitilde/Emulations/Coleco} ; \textbf{0~pixel différent}
+sur les 280×216 pixels dans les cinq cas ; 269 pixels opaques sur 269
+(24×16) et 374 sur 374 (8×56) aux couleurs dessinées. \fichier{coleco.zip}
+absent : ColecoVision non émulé. Aucun processus \code{mame} ni
+\code{Xephyr} ne reste après l'exécution (contrôle par \code{ps}).
+
 \subsection{Programmes GW-BASIC dans DOSBox (8~décembre 2026)}
 \label{sec:verif-gwbasic}
 

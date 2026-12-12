@@ -1,0 +1,81 @@
+% TMS9918A/9928A (Coleco ADAM), Graphic II : un segment de 8×1 pixels et
+% l'affichage d'un sprite masqué au format tms-graphic2.
+% Règles : crates/sprite-hardware/src/profiles/tms9918.rs et
+% crates/sprite-formats/src/native/tms_graphic2.rs (MAME tms9928a.cpp,
+% référence [tms9918-graphic2] de docs/hardware/verification.md).
+% Octets réels de l'export (test tms_graphic2_reference_vector_and_refusal) :
+%   ligne 0 : 00 E0 00 6F ; ligne 1 : 7F 80 0F 10.
+% Couleurs d'affichage du profil (palette du TMS9928A de MAME) : code 1 noir,
+% 4 bleu foncé 5455ED, 6 rouge foncé D4524D, 14 gris CCCCCC, 15 blanc.
+\definecolor{tmsnoir}{HTML}{000000}
+\definecolor{tmsbleu}{HTML}{5455ED}
+\definecolor{tmsrouge}{HTML}{D4524D}
+\definecolor{tmsgris}{HTML}{CCCCCC}
+\begin{tikzpicture}[font=\footnotesize\sffamily,x=0.55cm,y=0.55cm]
+  % Une rangée de 8 pixels : 0 = transparent, sinon le code de couleur.
+  \newcommand{\rangee}[2]{% #1 y, #2 liste de codes
+    \foreach \v [count=\i from 0] in {#2} {
+      \ifnum\v=0
+        \fill[gray!12] (\i,#1) rectangle ++(1,1);
+        \fill[gray!35] (\i,#1) rectangle ++(0.5,0.5);
+        \fill[gray!35] (\i+0.5,#1+0.5) rectangle ++(0.5,0.5);
+      \else\ifnum\v=1 \fill[tmsnoir] (\i,#1) rectangle ++(1,1);
+      \else\ifnum\v=4 \fill[tmsbleu] (\i,#1) rectangle ++(1,1);
+      \else\ifnum\v=6 \fill[tmsrouge] (\i,#1) rectangle ++(1,1);
+      \else\ifnum\v=14 \fill[tmsgris] (\i,#1) rectangle ++(1,1);
+      \else \fill[white] (\i,#1) rectangle ++(1,1);
+      \fi\fi\fi\fi\fi
+      \draw[gray] (\i,#1) rectangle ++(1,1);
+    }
+  }
+  % Un octet affiché bit à bit (bit 7 à gauche).
+  \newcommand{\octet}[2]{% #1 y, #2 bits
+    \foreach \b [count=\i from 0] in {#2} {
+      \draw (\i,#1) rectangle ++(1,0.8);
+      \node[font=\scriptsize\ttfamily] at (\i+0.5,#1+0.4) {\b};
+    }
+  }
+
+  % (a) Un segment de 8×1 : un octet de motif, un octet de couleur.
+  \node[anchor=west,font=\small\bfseries\sffamily] at (-0.2,12.4)
+    {(a) un segment de 8×1 pixels : 2 couleurs au plus};
+  \rangee{10.6}{6,6,6,15,15,15,15,15}
+  \node[anchor=east] at (-0.2,11.1) {pixels};
+  \octet{9.2}{1,1,1,0,0,0,0,0}
+  \node[anchor=east] at (-0.2,9.6) {motif};
+  \node[anchor=west] at (8.3,9.6) {\texttt{\$E0} (bit 7 = pixel de gauche)};
+  \fill[tmsrouge!40] (0,7.6) rectangle ++(4,0.8);
+  \draw (0,7.6) rectangle ++(4,0.8);
+  \node[font=\scriptsize\ttfamily] at (2,8) {0110};
+  \draw (4,7.6) rectangle ++(4,0.8);
+  \node[font=\scriptsize\ttfamily] at (6,8) {1111};
+  \node[anchor=east] at (-0.2,8) {couleur};
+  \node[anchor=west] at (8.3,8) {\texttt{\$6F}};
+  \node[anchor=west,align=left] at (0,6.4)
+    {quartet haut : couleur des bits à \texttt{1} (code 6, rouge foncé)\\
+     quartet bas : couleur des bits à \texttt{0} (code 15, blanc)\\
+     quartet \texttt{0} : transparent, montre la couleur de fond (registre 7)};
+
+  % (b) Sprite masqué : seul le quartet employé change.
+  \begin{scope}[shift={(0,-10.2)}]
+    \node[anchor=west,font=\small\bfseries\sffamily] at (-0.2,13.4)
+      {(b) sprite masqué sur un segment de l'écran};
+    \rangee{11.6}{4,14,4,14,4,14,4,14}
+    \node[anchor=east] at (-0.2,12.1) {écran avant};
+    \node[anchor=west] at (8.3,12.1) {motif \texttt{\$AA}, couleur \texttt{\$4E}};
+    \rangee{10}{1,0,0,0,0,0,0,0}
+    \node[anchor=east] at (-0.2,10.5) {sprite};
+    \node[anchor=west] at (8.3,10.5)
+      {masque \texttt{\$7F}, données \texttt{\$80}, couleur AND \texttt{\$0F}, OR \texttt{\$10}};
+    \rangee{8.4}{1,14,1,14,1,14,1,14}
+    \foreach \x in {2,4,6} { \draw[red,very thick] (\x,8.4) rectangle ++(1,1); }
+    \node[anchor=east] at (-0.2,8.9) {écran après};
+    \node[anchor=west] at (8.3,8.9) {motif \texttt{\$AA}, couleur \texttt{\$1E}};
+    \node[anchor=west,align=left] at (0,6.9)
+      {motif = (motif AND masque) OR données ;
+       couleur = (couleur AND couleur\_and) OR couleur\_or\\
+       les pixels de l'écran encadrés en rouge, conservés par le masque,
+       prennent le noir du sprite :\\
+       ils employaient le quartet haut qu'il remplace (\emph{color clash})};
+  \end{scope}
+\end{tikzpicture}

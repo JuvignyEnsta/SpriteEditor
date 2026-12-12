@@ -2716,3 +2716,18 @@ msgstr "nur die Einträge der bildschirmweiten Register ändern oder die Standar
 
 msgid "garder les deux couleurs propres majoritaires de la cellule, ou employer les couleurs communes (réparation assistée)"
 msgstr "die beiden häufigsten eigenen Farben der Zelle behalten oder die gemeinsamen Farben verwenden (unterstützte Reparatur)"
+
+msgid "Coleco ADAM (VDP TMS9928A, 16 Ko de VRAM)"
+msgstr "Coleco ADAM (VDP TMS9928A, 16 KB VRAM)"
+
+msgid "ColecoVision (même VDP et même OS7 : cartouches d'exemple compatibles)"
+msgstr "ColecoVision (gleicher VDP und gleiches OS7: Beispielmodule kompatibel)"
+
+msgid "Même VDP que le MSX1 (sortie Y, R−Y, B−Y du TMS9928A) ; ports $BE (données) et $BF (contrôle)."
+msgstr "Gleicher VDP wie beim MSX1 (Y-, R−Y-, B−Y-Ausgang des TMS9928A); Ports $BE (Daten) und $BF (Steuerung)."
+
+msgid "Logiciel, Graphic II 256×192 (16 codes de couleur, 2 par segment de 8×1)"
+msgstr "Software, Graphic II 256×192 (16 Farbcodes, 2 je 8×1-Segment)"
+
+msgid "Codes 1 à 15 : couleurs du VDP ; le code 0 (transparent) montre la couleur de fond du registre 7 et n'est pas proposé : la transparence du sprite est un masque. Au plus 2 couleurs par segment de 8×1 pixels (un octet de la table des motifs, un de la table des couleurs : quartet haut = bits à 1, quartet bas = bits à 0), vérifiées sur les pixels opaques. Sprite affiché à une position multiple de 8 pixels horizontalement, à la ligne près verticalement. Dans un segment recouvert en partie, les pixels conservés de l'écran prennent la couleur du sprite s'ils emploient le quartet qu'il remplace (color clash)."
+msgstr "Codes 1 bis 15: Farben des VDP; Code 0 (transparent) zeigt die Hintergrundfarbe aus Register 7 und wird nicht angeboten: Die Transparenz des Sprites ist eine Maske. Höchstens 2 Farben je Segment von 8×1 Pixeln (ein Byte der Mustertabelle, eines der Farbtabelle: oberes Nibble = 1-Bits, unteres Nibble = 0-Bits), geprüft an den deckenden Pixeln. Sprite horizontal an einer Position, die ein Vielfaches von 8 Pixeln ist, vertikal zeilengenau. In einem teilweise überdeckten Segment nehmen die erhaltenen Bildschirmpixel die Farbe des Sprites an, wenn sie das ersetzte Nibble verwenden (Color Clash)."

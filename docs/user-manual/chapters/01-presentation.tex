@@ -7,7 +7,7 @@ L'\emph{Éditeur de sprites rétro} est une application de bureau écrite en
 Rust qui permet de dessiner, d'animer et d'exporter des sprites destinés à des
 machines anciennes (ZX Spectrum, ZX Spectrum Next, Commodore~64,
 Commodore Plus/4, C16 et C116, Amstrad
-CPC et CPC Plus, MSX1, MSX2, MSX2+ et turbo~R, TI-99/4A, SAM Coupé, Amiga
+CPC et CPC Plus, MSX1, MSX2, MSX2+ et turbo~R, TI-99/4A, Coleco ADAM, SAM Coupé, Amiga
 OCS/ECS et AGA, Atari ST, STE et Falcon 030, Acorn Archimedes, Oric-1 et
 Atmos, Thomson MO5, TO7, TO7/70, TO8 et TO9, PC CGA, PC EGA, Tandy 1000, PC MCGA/VGA, Enterprise
 64/128, DAI, Sinclair QL, Apple~//e, Apple IIGS, et une machine
@@ -35,7 +35,7 @@ Concrètement, l'éditeur :
   \item \textbf{exporte} vers une planche PNG accompagnée de métadonnées TXT et
     JSON (export générique), vers des formats binaires natifs documentés,
     vers des routines d'affichage Z80 (Spectrum, CPC et CPC Plus, SAM
-    Coupé, MSX2 en SCREEN~5 à~8, MSX2+, Enterprise 64/128), Intel 8080
+    Coupé, MSX2 en SCREEN~5 à~8, MSX2+, Enterprise 64/128, Coleco ADAM), Intel 8080
     (DAI),
     68000 (Atari ST, STE et Falcon, Amiga en bitplans), 68008 (Sinclair
     QL), 6809 (Thomson),
@@ -75,10 +75,10 @@ Concrètement, l'éditeur :
 \begin{verif}[État de la version 0.2.4 (jalon 5 en cours)]
 \begin{itemize}[leftmargin=*]
   \item \textbf{Les vingt-deux familles de machines du cahier d'inception
-    sont éditables}, ainsi que huit machines ajoutées à la demande de
+    sont éditables}, ainsi que neuf machines ajoutées à la demande de
     l'utilisateur (Sinclair QL, Apple~//e, Apple IIGS, Picocomputer 6502,
-    PC CGA, PC EGA, Tandy 1000, Commodore Plus/4), soit 34 profils de
-    machine et \textbf{140 modes} (décompte de
+    PC CGA, PC EGA, Tandy 1000, Commodore Plus/4, Coleco ADAM), soit 35
+    profils de machine et \textbf{143 modes} (décompte de
     \lstinline{sprite-cli profiles} du 12 décembre 2026), tous au statut
     \enquote{export natif testé} : PC moderne (4 modes), ZX Spectrum
     (1 mode), Commodore~64 (2 modes de sprites matériels), Amstrad CPC
@@ -219,7 +219,14 @@ Concrètement, l'éditeur :
         2 couleurs par cellule de 4×8), parmi les 121 couleurs du TED ;
         routine 6502 et programme \fichier{.prg} d'exemple chargeable sur
         un C16, \textbf{validés par émulateur} dans VICE
-        (section~\ref{sec:plus4}).
+        (section~\ref{sec:plus4}) ;
+      \item \textbf{Coleco ADAM} (12 décembre 2026, hors cahier, à la
+        demande de l'utilisateur ; VDP TMS9928A) : les sprites matériels
+        du MSX1, et des sprites logiciels masqués en Graphic~II (256×192,
+        2 couleurs par segment de 8×1 parmi 15) ; cartouche d'exemple
+        (\texttt{\$55 \$AA}) pour les trois modes, aussi valable pour le
+        ColecoVision, \textbf{validée par émulateur} dans MAME
+        (section~\ref{sec:adam}).
     \end{itemize}
   \item \textbf{Sprites matériels plus grands qu'un sprite : grille ×
     couches} (10 décembre 2026, version 0.2.4) : les modes composés du
@@ -314,7 +321,7 @@ Concrètement, l'éditeur :
     SAM Coupé
     (SimCoupe, MODE~1 à~4), Amiga OCS (FS-UAE, A500) et AGA (FS-UAE, A1200),
     sprites comme bitplans, Commodore Plus/4 et C16 (VICE 3.7.1, ROM de
-    l'utilisateur), Atari ST, STE et Falcon (Hatari 2.4.1), Acorn
+    l'utilisateur), Coleco ADAM (MAME 0.264, ROM de l'utilisateur), Atari ST, STE et Falcon (Hatari 2.4.1), Acorn
     Archimedes (MAME 0.264), Enterprise 128 (MAME 0.264), DAI (MAME 0.264),
     Sinclair QL (sQLux 1.1.2, ROM Minerva 1.98), Apple~//e et Apple IIGS
     (MAME 0.264 ; ROM~01 et ROM~03 pour le IIGS), PC CGA, PC EGA et PC VGA (DOSBox 0.74-3), Spectrum Next (CSpect

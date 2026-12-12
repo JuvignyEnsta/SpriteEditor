@@ -153,7 +153,7 @@
 
 use crate::catalog::find_mode;
 use crate::context::ColorContext;
-use crate::model::{ColorModel, ModeProfile, PaletteRule, SizeRule, default_palette};
+use crate::model::{ColorModel, ModeProfile, PaletteRule, SizeRule, SpriteKind, default_palette};
 use crate::quantize::{median_cut, unique_colors};
 use crate::repair::repair_frame;
 use crate::validate::{Report, validate_project};
@@ -903,12 +903,13 @@ fn effective_slots(rule: crate::model::CompositionRule, sprite: &sprite_core::Sp
         .collect()
 }
 
-/// Vrai pour les machines dotées du VDP TMS9918A (mêmes modes).
+/// Vrai pour les machines dotées du VDP TMS9918A/9928A (mêmes modes de
+/// sprites matériels).
 fn is_tms_machine(machine: &str) -> bool {
-    matches!(machine, "msx1" | "ti99")
+    matches!(machine, "msx1" | "ti99" | "coleco-adam")
 }
 
-/// Conversions entre modes du TMS9918A (MSX1, TI-99/4A) qui touchent le mode
+/// Conversions entre modes du TMS9918A (MSX1, TI-99/4A, Coleco ADAM) qui touchent le mode
 /// composé (voir la documentation du module) ; `None` pour les autres
 /// conversions.
 fn convert_tms_layers(
@@ -918,8 +919,12 @@ fn convert_tms_layers(
     dst_mode: &'static ModeProfile,
 ) -> Result<Option<Conversion>, ConvertError> {
     use std::collections::BTreeMap;
+    // Seuls les modes de sprites matériels sont concernés : le Graphic II
+    // logiciel (Coleco ADAM) suit la conversion générale.
     if !is_tms_machine(&src.machine)
         || !is_tms_machine(machine)
+        || src_mode.kind != SpriteKind::Hardware
+        || dst_mode.kind != SpriteKind::Hardware
         || (src_mode.composition.is_none() && dst_mode.composition.is_none())
     {
         return Ok(None);

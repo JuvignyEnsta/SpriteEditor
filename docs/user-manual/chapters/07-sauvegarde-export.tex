@@ -397,17 +397,21 @@ sections~\ref{sec:sauv-vga} à~\ref{sec:sauv-to9}.
     \texttt{RRRRBBBB}, \texttt{0000GGGG} par encre, à copier en
     \texttt{\&6400}) et \fichier{<nom>\_palette.txt} (codes et octets),
     section~\ref{sec:sauv-cpcplus}. \\
-  \id{msx1-patterns} & MSX1 &
+  \id{msx1-patterns} & MSX1, TI-99/4A, Coleco ADAM &
     \fichier{<nom>.pat} : motifs concaténés de 8 octets (8×8) ou 32 octets
     (16×16 : blocs haut-gauche, bas-gauche, haut-droit, bas-droit) ; bit 7 =
     pixel gauche, 1 = couleur du sprite. À copier dans la table des
     générateurs de sprites en VRAM ; le numéro de motif d'un sprite 16×16 est
     multiple de 4. La couleur de chaque motif est listée dans le manifeste.
-    Sert au MSX1 \emph{et} au TI-99/4A (même VDP). Sprite composé
+    Sert au MSX1, au TI-99/4A \emph{et} au Coleco ADAM (même VDP). Sprite composé
     (\id{hw-composite}) : un motif par plan et par frame, de l'avant vers
     l'arrière, et la table d'attributs décrite dans le manifeste
     (section~\ref{sec:tms-compose}) ; en grille × couches, un motif par
     tuile occupée, avec son décalage (section~\ref{sec:tms-grille}). \\
+  \id{tms-graphic2} & Coleco ADAM (Graphic~II) &
+    \fichier{<nom>\_<sprite>.g2s} : par ligne et par segment de 8×1,
+    masque, données, couleur ET, couleur OU (4~octets) ; motifs et couleurs
+    des tables du Graphic~II (section~\ref{sec:sauv-adam}). \\
   \id{msx2-sprites} & MSX2, MSX2+, MSX turbo~R (sprites matériels) &
     \fichier{<nom>.pat} : motifs au format TMS9918 ; \fichier{<nom>.col} :
     16 octets par frame, un par ligne (bits 3–0 = index de couleur, EC, CC, IC
@@ -887,6 +891,15 @@ commandes du tableau.
     programme directement le VDP en Graphic~1, copie motifs et attributs et
     affiche chaque frame (32 au plus, 4 par rangée). Vérifié dans msxec et
     openMSX 19.1 (C-BIOS). \\
+  \id{coleco-rom} (Coleco ADAM, ColecoVision) & sprites matériels :
+    \fichier{<nom>.pat}, \fichier{exemple.asm} ; Graphic~II :
+    \fichier{tms\_g2\_draw.asm}, \fichier{<nom>\_exemple.g2s} (première
+    frame), \fichier{exemple.asm} → \fichier{exemple.rom} (cartouche de 8
+    à 32~Ko en \texttt{\$8000}, en-tête \texttt{\$55 \$AA}) &
+    programme le VDP en Graphic~II écran éteint, puis affiche les sprites
+    comme \id{msx1-rom}, ou un fond rayé et la première frame deux fois ;
+    ne rend pas la main (section~\ref{sec:sauv-adam}). Vérifié dans MAME
+    0.264 (pilote \texttt{adam}). \\
   \id{msx2-rom} (MSX2, MSX2+, turbo~R) & \fichier{<nom>.pat}, \fichier{.col},
     \fichier{.pal}, \fichier{exemple.asm} → \fichier{exemple.rom} &
     Graphic~4 (SCREEN~5), palette du V9938, motifs, couleurs par ligne et
@@ -1688,6 +1701,101 @@ n'est pas incluse (le manifeste le dit).
 Pour afficher les sprites depuis le BASIC~3.5, sans code machine,
 l'exporteur \id{plus4-basic} produit un programme complet
 (section~\ref{sec:basic-plus4}).
+
+\subsection{Coleco ADAM et ColecoVision (\id{tms-graphic2}, \id{coleco-rom})}
+\label{sec:sauv-adam}
+
+Les trois modes du Coleco ADAM (section~\ref{sec:adam}) ont des exports
+\enquote{validés par émulateur} : \id{sprite-verify adam} assemble la
+cartouche d'exemple, la lance dans MAME~0.264 (pilote \texttt{adam}) et
+compare toute l'image, bordure comprise (280×216), à l'image attendue :
+0~pixel différent dans les cinq cas, dont deux en Graphic~II
+(section~\ref{sec:verif-emulateur}). Les ROM de l'ADAM ne sont pas
+fournies : la vérification lit celles de l'utilisateur sur place (variable
+\texttt{ADAM\_ROMPATH} ou répertoire \fichier{\textasciitilde/Emulations/Coleco}),
+sans les copier.
+
+\paragraph{Sprites matériels (\id{msx1-patterns}).} Les modes
+\id{hw-sprite} et \id{hw-composite} sont ceux du MSX1 : le même exporteur
+\id{msx1-patterns} produit les mêmes octets (tableau~\ref{tab:exporteurs}).
+Seul le programme d'exemple change (ports du VDP, en-tête de cartouche).
+
+\paragraph{\ui{TMS9928A (Coleco ADAM) : sprite Graphic~II masqué, motifs
+et couleurs par segment de 8×1} (\id{tms-graphic2}).} Un fichier
+\fichier{<nom>\_<sprite>.g2s} par sprite, toutes ses frames à la suite.
+Pour chaque ligne du sprite, de haut en bas, et chaque segment de
+8~pixels, de gauche à droite, \textbf{4~octets} :
+\begin{itemize}
+  \item \textbf{masque} : bit à~1 = pixel transparent (l'écran est
+    conservé) ; bit~7 = pixel de gauche ;
+  \item \textbf{données} : bit à~1 = pixel de la couleur du quartet haut ;
+    0 sous un pixel transparent ;
+  \item \textbf{couleur ET} et \textbf{couleur OU} : appliqués à l'octet de
+    couleur du segment. Deux couleurs : la plus fréquente prend les bits
+    à~0 (quartet bas), l'autre les bits à~1 (à égalité, le plus petit code
+    va aux bits à~0) ; une seule couleur : seul le quartet haut est
+    remplacé (ET \texttt{\$0F}) ; segment transparent : \texttt{FF 00 FF
+    00} (rien ne change).
+\end{itemize}
+Affichage : \texttt{motif = (motif AND masque) OR données} dans la table
+des motifs, \texttt{couleur = (couleur AND et) OR ou} dans la table des
+couleurs, à l'offset $256 \times \lfloor l/8 \rfloor + 8c + (l \bmod 8)$
+pour la ligne $l$ (0--191) et la colonne $c$ (0--31) de l'écran, quand la
+table des noms contient 0 à 255 dans chaque tiers (c'est ce que fait la
+cartouche). Exemple réel : un sprite 16×16 neuf (entièrement noir, code~1)
+donne 2~segments × 16~lignes × 4 = 128~octets, tous égaux à
+\texttt{00 FF 0F 10} (aucun pixel transparent, tous les bits à~1, noir dans
+le quartet haut). Les octets de la figure~\ref{fig:tms-segments} sont ceux
+d'un sprite de 8×2 : \texttt{00 E0 00 6F} puis \texttt{7F 80 0F 10}. Un
+segment à trois couleurs, ou une largeur qui n'est pas multiple de~8, fait
+\textbf{refuser} l'export.
+
+\paragraph{\ui{Coleco ADAM / ColecoVision : cartouche d'exemple (.rom,
+sjasmplus) affichant les sprites} (\id{coleco-rom}).} Pour les trois
+modes, \fichier{exemple.asm} s'assemble avec sjasmplus \cite{sjasmplus} :
+\lstinline{sjasmplus --nologo exemple.asm} produit
+\fichier{exemple.rom} (sortie réelle pour le sprite 16×16 ci-dessus :
+8\,192~octets, 0~erreur). La cartouche, en \texttt{\$8000}, commence par
+\texttt{\$55 \$AA} : OS7 la lance directement, sans son écran titre, sur
+l'ADAM comme sur le ColecoVision. Elle coupe le son, passe le VDP en
+Graphic~II \textbf{écran éteint} (noms en \texttt{\$1800} remplis de 0 à
+255 par tiers, motifs en \texttt{\$0000}, couleurs en \texttt{\$2000},
+fond = registre~7 à \texttt{\$01}), puis :
+\begin{itemize}
+  \item sprites matériels : motifs en \texttt{\$3800}, attributs en
+    \texttt{\$1B00}, chaque frame (32 au plus, 4 par rangée ; plans et
+    tuiles des sprites composés comme \id{msx1-rom}) ;
+  \item Graphic~II : fond rayé (motifs \texttt{\$AA}/\texttt{\$55},
+    couleur \texttt{\$4E}, bleu foncé et gris), puis la première frame du
+    premier sprite en (colonne~2, ligne~16) et, si elle tient, une
+    seconde fois à sa droite (2~colonnes d'écart) et 5~lignes plus bas
+    (ligne~21), par la
+    routine \id{tms\_g2\_draw} ; une frame de tout l'écran (24\,576~octets)
+    tient dans la cartouche de 32~Ko.
+\end{itemize}
+Elle allume ensuite l'écran et ne rend pas la main.
+
+\begin{center}
+\begin{tabular}{@{}lp{11.5cm}@{}}
+  \toprule
+  \id{tms\_g2\_draw} & Rôle \\
+  \midrule
+  HL & adresse des données d'une frame \fichier{.g2s} \\
+  B, C & hauteur en lignes, largeur en segments (largeur / 8) \\
+  D, E & ligne de l'écran (0--191, au pixel près), colonne (0--31, à
+    8~pixels près) \\
+  Constantes & \texttt{VDP\_DATA}, \texttt{VDP\_CTRL} (\texttt{\$BE},
+    \texttt{\$BF} sur l'ADAM ; \texttt{\$98}, \texttt{\$99} sur MSX),
+    \texttt{G2\_PATTERNS}, \texttt{G2\_COLOURS} (adresses des tables) \\
+  \midrule
+  Détruits & AF, AF', BC, DE, HL ; 6~octets de pile \\
+  Conditions & le sprite tient entièrement à l'écran ; aucune interruption
+    ne touche le VDP pendant l'appel ; écran éteint, ou appel dans les
+    4,3~ms qui suivent l'interruption de trame (accès à la VRAM espacés
+    de 2~µs seulement) \\
+  \bottomrule
+\end{tabular}
+\end{center}
 
 \subsection{Atari Falcon 030 (\id{falcon-sprite}, \id{falcon-asm})}
 \label{sec:sauv-falcon}
@@ -5018,6 +5126,7 @@ Du moins au plus sûr :
   \id{c64-raw} & validé par émulateur & VICE 3.7.1, haute résolution, multicolore et sprites composés (\id{hw-composite}) \\
   \id{plus4-bitmap}, \id{plus4-asm} & validé par émulateur & VICE 3.7.1 \cite{vice-ted} (\texttt{xplus4}, modèles Plus/4 et C16, noyau PAL 318004-03 de l'utilisateur, 12 décembre 2026), haute résolution et multicolore, programme d'exemple assemblé par vasm, sprite masqué en deux positions ; écran entier 320×200 comparé à l'écran attendu, 0~écart (section~\ref{sec:sauv-plus4}) \\
   \id{plus4-basic} & validé par émulateur & VICE 3.7.1 (\texttt{xplus4}, C16 et Plus/4, ROM BASIC~3.5 318006-01 de l'utilisateur, 12 décembre 2026) : programme exporté complété d'une bande de motif et de neuf appels (affichages avec tampon, restauration, bords, appels ignorés), haute résolution et multicolore, \texttt{memoire=16} et \texttt{64} ; écran entier comparé, 0~écart dans les cinq cas ; exemples livrés exacts sur C16 et Plus/4 (section~\ref{sec:basic-plus4}) \\
+  \id{tms-graphic2}, \id{coleco-rom}, \id{msx1-patterns} (Coleco ADAM) & validé par émulateur & MAME 0.264 \cite{mame-adam} (pilote \texttt{adam}, ROM de l'utilisateur lues sur place, 12 décembre 2026), cartouche d'exemple assemblée par sjasmplus : sprites simples, plans superposés et grille × couches, puis deux sprites Graphic~II masqués sur fond rayé, dont un à cheval sur deux tiers de l'écran ; image entière 280×216 comparée, 0~pixel différent dans les cinq cas (section~\ref{sec:sauv-adam}) ; ColecoVision non émulé (ROM absente) \\
   \id{cpc-linear}, \id{cpc-asm} & validé par émulateur & cpcec 20241224, modes 0, 1 et 2, via la routine \id{cpc\_draw\_masked} ; sur CPC Plus (cpcec \texttt{-m3}, 23 novembre 2026), modes logiciels 0, 1 et 2 avec des encres de 12~bits hors des 27 couleurs du CPC, cartouche \fichier{exemple.cpr} \\
   \id{cpc-basic}, \id{cpc-basic-ext} & validé par émulateur & cpcec 20241224 (28 novembre 2026), modes 0, 1 et 2, familles A (\texttt{CALL}) et B (RSX \texttt{|SPRITE}) : programme exporté placé sur une disquette \fichier{.dsk} lancée par cpcec, frames 0 et 1 en deux positions sur un fond à motif et appel hors de l'écran ; 0 pixel différent dans les six cas (chapitre~\ref{chap:basic}) \\
   \id{zx-basic}, \id{zx-boriel} & validé par émulateur & ZXSEC 20241224 avec la ROM 48K de Sinclair (28 novembre 2026), familles A (\texttt{RANDOMIZE USR}) et C (Boriel ZX Basic 1.18.7) : cassette \fichier{.tap} lancée seule, frames 0 et 1 en deux positions sur un fond à motif et appel hors de l'écran ; 0 point différent dans les deux cas (section~\ref{sec:basic-zx}) \\
@@ -5139,6 +5248,8 @@ cargo run -p sprite-verify -- stos       # atari-stos dans STOS Basic 2.6 et 2.5
 cargo run -p sprite-verify -- msx1       # msx1-patterns + msx1-rom dans msxec et openMSX
 cargo run -p sprite-verify -- msx1-composite # sprites composés de plans et limite de 4 par ligne,
                                          # dans msxec et openMSX
+cargo run -p sprite-verify -- adam       # coleco-rom (msx1-patterns, tms-graphic2) dans MAME (adam) :
+                                         # sprites matériels et Graphic II
 cargo run -p sprite-verify -- msx2       # msx2-sprites + msx2-rom dans msxec et openMSX
 cargo run -p sprite-verify -- msx2-or    # combinaison OU (bit CC) d'une scène MSX2
 cargo run -p sprite-verify -- msx2-composite # sprites composés (OU à 4 et 3 plans,

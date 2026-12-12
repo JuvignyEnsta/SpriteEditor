@@ -2716,3 +2716,18 @@ msgstr "modificar solo las entradas de los registros comunes, o restablecer la p
 
 msgid "garder les deux couleurs propres majoritaires de la cellule, ou employer les couleurs communes (réparation assistée)"
 msgstr "conservar los dos colores propios mayoritarios de la celda, o usar los colores comunes (reparación asistida)"
+
+msgid "Coleco ADAM (VDP TMS9928A, 16 Ko de VRAM)"
+msgstr "Coleco ADAM (VDP TMS9928A, 16 KB de VRAM)"
+
+msgid "ColecoVision (même VDP et même OS7 : cartouches d'exemple compatibles)"
+msgstr "ColecoVision (mismo VDP y mismo OS7: cartuchos de ejemplo compatibles)"
+
+msgid "Même VDP que le MSX1 (sortie Y, R−Y, B−Y du TMS9928A) ; ports $BE (données) et $BF (contrôle)."
+msgstr "Mismo VDP que el MSX1 (salida Y, R−Y, B−Y del TMS9928A); puertos $BE (datos) y $BF (control)."
+
+msgid "Logiciel, Graphic II 256×192 (16 codes de couleur, 2 par segment de 8×1)"
+msgstr "Software, Graphic II 256×192 (16 códigos de color, 2 por segmento de 8×1)"
+
+msgid "Codes 1 à 15 : couleurs du VDP ; le code 0 (transparent) montre la couleur de fond du registre 7 et n'est pas proposé : la transparence du sprite est un masque. Au plus 2 couleurs par segment de 8×1 pixels (un octet de la table des motifs, un de la table des couleurs : quartet haut = bits à 1, quartet bas = bits à 0), vérifiées sur les pixels opaques. Sprite affiché à une position multiple de 8 pixels horizontalement, à la ligne près verticalement. Dans un segment recouvert en partie, les pixels conservés de l'écran prennent la couleur du sprite s'ils emploient le quartet qu'il remplace (color clash)."
+msgstr "Códigos 1 a 15: colores del VDP; el código 0 (transparente) muestra el color de fondo del registro 7 y no se ofrece: la transparencia del sprite es una máscara. Como máximo 2 colores por segmento de 8×1 píxeles (un byte de la tabla de patrones, uno de la tabla de colores: nibble alto = bits a 1, nibble bajo = bits a 0), comprobados en los píxeles opacos. Sprite mostrado en una posición horizontal múltiplo de 8 píxeles, a la línea en vertical. En un segmento cubierto en parte, los píxeles conservados de la pantalla toman el color del sprite si usan el nibble que este sustituye (color clash)."

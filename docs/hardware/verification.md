@@ -206,8 +206,12 @@ associe une paire de couleurs à des **groupes de 8 codes de caractères**. On
 peut imiter le Spectrum en SCREEN 2 en donnant les mêmes couleurs aux 8 lignes
 d'une tuile.
 
-Palette d'affichage : valeurs approchées couramment publiées pour le
-TMS9918A (variantes selon la source vidéo).
+Palette d'affichage : table de R. Nabet reprise par MAME
+(`tms9928a.cpp`, `set_palette`), calculée à partir des tensions Y, R−Y, B−Y
+de la fiche technique du TMS9928A (Y = 0,299 R + 0,587 G + 0,114 B, zéro à
+0,47 V) : modèle des signaux, non mesuré sur un moniteur ; valeurs
+inchangées, source précisée le 2026-12-12 (ADR-078). Le mode SCREEN 2
+(Graphic II) est modélisé sous `[tms9918-graphic2]` (Coleco ADAM).
 
 ### [tms9918] TI-99/4A — sprites matériels (jalon 2)
 
@@ -2723,6 +2727,96 @@ donne les mêmes octets pour les programmes des projets d'essai. Statut de
 `plus4-basic` : **validé par émulateur**. Non essayé sur matériel ; C116
 non émulé séparément.
 
+### [tms9918-graphic2] TMS9918A/9928A/9929A — Graphic II (mode 2), sprites logiciels (2026-12-12, ADR-078)
+
+Mode défini hors de toute machine (`profiles::tms9918::GRAPHIC2`, id
+`sw-graphic2`) ; employé par le Coleco ADAM, réutilisable par le MSX1
+(SCREEN 2) et le TI-99/4A (bitmap) sans changement.
+
+**Sources** (lues le 2026-12-12) :
+
+- **MAME 0.264**, `src/devices/video/tms9928a.cpp` : tracé du mode 2
+  (Graphic II) ligne par ligne ; un seul composant pour les TMS9918A,
+  9928A et 9929A (mêmes registres, même mémoire) ;
+- ***ColecoVision Coding Guide*** (Daniel Bienvenu, 2005), chapitre VDP :
+  « Mode 2 - Graphics II », registres 3 et 4 (masques des tables),
+  registre 7, tableau des délais d'accès à la VRAM ;
+- la fiche technique de TI (*TMS9918A/TMS9928A/TMS9929A Video Display
+  Processors Data Manual*) **n'a pas pu être lue directement** (copies en
+  ligne inaccessibles le 2026-12-12 : délai dépassé ou accès refusé) ; ses
+  tensions de sortie sont citées par MAME (palette, ci-dessous).
+
+| Point | Valeur retenue | Source | Confiance |
+|---|---|---|---|
+| Écran | 256×192, 32×24 cases, trois tiers de 64 lignes | MAME, *Coding Guide* | haute |
+| Tables | motifs 6 144 octets et couleurs 6 144 octets (R4 = `$03` → `$0000`, R3 = `$FF` → `$2000`), noms 768 octets | idem | haute |
+| Case affichée | `nom + 256 × (ligne / 64)` ; motif et couleur à `8 × case + (ligne mod 8)` | MAME (`charcode = name + ((y >> 6) << 8)`) | haute |
+| Segment | 8×1 pixels : un octet de motif (bit 7 à gauche), un octet de couleur | idem | haute |
+| Couleurs | quartet haut = bits à 1, quartet bas = bits à 0 ; quartet 0 = transparent → couleur de fond (R7, quartet bas) | MAME (`fg = colour >> 4`, `bg = colour & 15`, 0 → `BackColour`) | haute |
+| Palette | 15 couleurs + transparent ; table de R. Nabet dans MAME, calculée à partir des tensions Y, R−Y, B−Y du TMS9928A (fiche TI) | MAME `set_palette` | haute (modèle des signaux, non mesuré sur un moniteur) |
+| Accès VRAM | 2 µs entre accès écran éteint ou dans les 4,3 ms qui suivent l'interruption de trame ; jusqu'à 7,95 µs en Graphic I/II écran allumé | *Coding Guide* (d'après le manuel technique de l'ADAM) | moyenne (non modélisé par MAME) |
+
+**Modèle retenu** : codes 1 à 15 seulement (le code 0 n'a pas de couleur
+propre : il dépend de R7) ; transparence par masque binaire ; au plus 2
+couleurs opaques par segment de 8×1 (`Constraint::ColorsPerBlock`, comme les
+attributs 8×1 des Thomson) ; largeur multiple de 8. « 16 couleurs » du mode
+= 16 codes dont le transparent, 2 par segment.
+
+**Correction du cahier** (déjà notée sous `[tms9918]`) : le mode bitmap du
+TMS9918A n'impose pas des attributs 8×8 « comme le Spectrum » mais 2
+couleurs par segment **8×1**.
+
+### [adam] Coleco ADAM (et ColecoVision) — TMS9928A (demande de l'utilisateur, 2026-12-12, ADR-078)
+
+**Sources** (lues le 2026-12-12) :
+
+- **MAME 0.264**, `src/mame/coleco/adam.cpp` : ports `$A0`–`$BF` = VDP
+  (bit 0 = registre), `TMS9928A` avec 16 Ko de VRAM ; à la remise à zéro
+  avec une cartouche, carte mémoire OS7 + cartouche
+  (`m_mioc = (HI_CARTRIDGE_ROM << 2) | LO_OS7_ROM_INTERNAL_RAM`) ; média
+  `cartridge1` (`-cart1`, `.rom`, `.col`, `.bin`) ;
+- ***ColecoVision Coding Guide*** (D. Bienvenu, 2005) : en-tête de
+  cartouche (`$8000`–`$8024`, « AAh 55h to display OS logo screen, 55h AAh
+  to not display »), `START_GAME` en `$800A`, vecteurs RST et NMI
+  (`$8021`), RAM `$7000`–`$73FF`, ports `$BE` (données) et `$BF`
+  (registres), SN76489 en `$FF` ;
+- **ROM OS7 de l'utilisateur** (`os7.u2` de `adam.zip`, lue en place, CRC
+  `3aa93ef3`) : remise à zéro `31 B9 73 C3 6E 00` ; `POWER_UP` en `$006E` :
+  `2A 00 80 7D FE 55 C2 81 00 7C FE AA C2 81 00 2A 0A 80 E9` (compare
+  `$8000`/`$8001` à `$55`/`$AA` et saute à `(START_GAME)`) ; NMI `$0066` =
+  `JP $8021`.
+
+| Point | Valeur retenue | Source | Confiance |
+|---|---|---|---|
+| VDP | TMS9928A = TMS9918A + sortie Y/R−Y/B−Y ; sprites et modes du MSX1 | MAME `tms9928a.cpp`, `adam.cpp` | haute |
+| Palette | identique à celle du MSX1 (`msx1::PALETTE` = table de MAME) | MAME | haute |
+| Ports | `$BE` données, `$BF` contrôle (MSX : `$98`/`$99`) | MAME `adam.cpp`, *Coding Guide* | haute |
+| Cartouche | `$8000`, 8 à 32 Ko ; `$55, $AA` = lancement direct, `$AA, $55` = écran titre d'abord | *Coding Guide*, OS7 désassemblé | haute |
+| ColecoVision | même VDP, même OS7 (CRC identique à `313_10031-4005_73108a.u2` du pilote `coleco`), mêmes ports | MAME, *Coding Guide* | haute pour les faits ; **non émulé** |
+
+**Vérification** (`sprite-verify adam`, 2026-12-12, MAME 0.264 pilote
+`adam`, ROM de l'utilisateur lues en place dans
+`~/Emulations/Coleco` par `-rompath`, sans fenêtre ; cartouches de
+`coleco-rom` assemblées par sjasmplus 1.21 ; capture après 3 s émulées,
+280×216 avec la bordure, comparée exactement au modèle avec la palette du
+profil) :
+
+| Cas | Mode | Contenu | Résultat |
+|---|---|---|---|
+| 1 | `hw-sprite` | 5 sprites 16×16 (couleurs 15, 8, 3, 7, 11), 4 par ligne | **0 pixel différent** |
+| 2 | `hw-composite` | projet MSX1 converti, objets de 3 et 2 plans en (8, 8) et (8, 32) | **0 pixel différent** |
+| 3 | `hw-composite` | grille × couches : carré 32×32, bande 64×16, objet de trois plans (4 sprites matériels chacun) en (8, 8), (8, 48), (8, 72) | **0 pixel différent** |
+| 4 | `sw-graphic2` | sprite 24×16 sur fond rayé, en (colonne 2, ligne 16) et (7, 21) | **0 pixel différent** ; 269/269 pixels opaques aux couleurs dessinées |
+| 5 | `sw-graphic2` | sprite 8×56 à cheval sur deux tiers, en (2, 16) et (5, 21) | **0 pixel différent** ; 374/374 pixels opaques |
+
+Le pilote `coleco` (ColecoVision) n'a pas été lancé : `coleco.zip` est
+absent des ROM de l'utilisateur ; aucune ROM n'a été copiée.
+`sprite-verify adam` le lance automatiquement si l'archive apparaît.
+
+**Non vérifié** : matériel réel ; ColecoVision ; respect des délais d'accès
+à la VRAM écran allumé (MAME ne les modélise pas : l'exemple écrit écran
+éteint, et la routine laisse cette condition à l'appelant).
+
 ### [atari-st] Atari ST / STE — sprites logiciels en bitplans (jalon 4)
 
 | Point | Valeur retenue | Confiance |
@@ -3036,7 +3130,7 @@ positions de la routine `sam_draw_masked` sont des colonnes d'octets
 
 L'outil `sprite-verify` (`cargo run -p sprite-verify -- <cible>`, cibles
 `spectrum`, `c64`, `c64-composite`, `cpc`, `cpcplus`, `cpcplus-composite`, `cpcplus-basic`, `msx1`, `msx1-composite`, `msx2`, `msx2-or`, `msx2-composite`, `msx2plus`, `turbor`, `sam`,
-`amiga`, `amiga-composite`, `aga`, `aga-composite`, `amiga-sw`, `archimedes`, `atari`, `next`, `next-composite`, `oric`, `rp6502`, `rp6502-basic`, `rp6502-composite`, `thomson`, `cga`, `ega`, `gwbasic`, `tandy`, `vga`, `plus4`, `plus4-basic` ou `all`) exécute les exports dans de vrais émulateurs et compare
+`amiga`, `amiga-composite`, `aga`, `aga-composite`, `amiga-sw`, `archimedes`, `atari`, `next`, `next-composite`, `oric`, `rp6502`, `rp6502-basic`, `rp6502-composite`, `thomson`, `cga`, `ega`, `gwbasic`, `tandy`, `vga`, `plus4`, `plus4-basic`, `adam` ou `all`) exécute les exports dans de vrais émulateurs et compare
 l'écran pixel par pixel (ou octet par octet) à un modèle indépendant de
 l'écran attendu. Chaque vérification contrôle aussi que les données
 exportées redonnent le dessin (« dessin ↔ données »). Fichiers, captures et
@@ -3048,6 +3142,7 @@ rapport : `target/verify/<cible>/`. Résultats du **2026-11-22** :
 | `c64-raw` (haute résolution et multicolore) | VICE 3.7.1 (`x64sc`, palette externe Pepto, filtre CRT désactivé) | `.prg` : `SYS 2061`, chargeur 6502 assemblé à la main, bloc en `$2000` ; `-autostartprgmode 1 -limitcycles -exitscreenshot` | **0 écart** dans les deux modes |
 | `plus4-bitmap` + `plus4-asm` (haute résolution et multicolore, `sprite-verify plus4`, 2026-12-12) | VICE 3.7.1 (`xplus4`, modèles `plus4pal` et `c16pal`, noyau PAL 318004-03 de l'utilisateur, palette du profil en `.vpl`, sans filtre) | `.prg` d'exemple de l'export assemblé par vasm (`10 SYS4109`, bitmap `$2000`, matrices `$0800`/`$0C00`) ; `-autostartprgmode 1 -limitcycles -exitscreenshot` ; écran entier comparé au modèle `native::plus4::Screen` | **0 écart** dans les quatre cas (voir `[ted]`) |
 | `plus4-basic` (BASIC 3.5, haute résolution et multicolore, `sprite-verify plus4-basic`, 2026-12-12) | VICE 3.7.1 (`xplus4`, `plus4pal` et `c16pal`, ROM de l'utilisateur) | `.bas` exporté, tokenisé par l'éditeur, lignes d'appel ajoutées après le chargement ; exemple livré arrêté après quelques tours ; écran entier comparé au modèle `native::plus4::Screen` | **0 écart** dans les cinq cas pilotés, exemples exacts (voir `[ted-basic]`) |
+| `coleco-rom` + `tms-graphic2` + `msx1-patterns` (Coleco ADAM, `hw-sprite`, `hw-composite`, `sw-graphic2`, `sprite-verify adam`, 2026-12-12) | MAME 0.264 (pilote `adam`, ROM de l'utilisateur lues en place, sans fenêtre) | cartouche `.rom` d'exemple assemblée par sjasmplus (en-tête `$55 $AA`), `-cart1`, capture après 3 s émulées ; 280×216 avec la bordure comparés au modèle (`tms_graphic2::Screen`, sprites du TMS9918A) | **0 pixel différent** dans les cinq cas (voir `[adam]`) ; ColecoVision non émulé (BIOS absent) |
 | `c64-raw`, mode composé `hw-composite` (`sprite-verify c64-composite`, 2026-12-04) | VICE 3.7.1 (`x64sc`, palette Pepto) | `.prg` : chargeur 6502, trois blocs en `$2000`–`$20BF` (pointeurs 128–130), contour haute résolution devant, corps multicolore (`$D01C` = `%010`), couche haute résolution derrière, même X/Y ; X = 160 puis X = 161 | **0 écart** aux deux abscisses (point (a) du § 2.2 confirmé dans VICE) |
 | `a2-basic` (famille A) et `a2-basic-ext` (famille B), HGR, LGR, DLGR (2026-11-28) | MAME 0.264 (apple2e, slots 4 et 6 vides) | programme saisi touche par touche par le clavier naturel : chargement des `DATA`, `CALL 24576` ou `&`, fond, frames 0 et 1, appels hors écran (zones témoins), sauvegarde et restauration du fond ; capture 560×192 | **0 point différent** dans les six cas |
 | `thomson-basic` (famille A), MO5, TO8 (attributs, bitmap 4, bitmap 16), TO9 (2026-11-28) | dcmoto 2026.01.14 (wine, Xephyr) | programme tapé par la simulation du clavier (presse-papiers) : chargement des `DATA`, `EXEC`, fond plein écran, frames 0 et 1, appels hors écran et hors table, sauvegarde et restauration du fond ; capture comparée au modèle | **0 pixel différent** dans les six cas ; TO7/70 non vérifié |

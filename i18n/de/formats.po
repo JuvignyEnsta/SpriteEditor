@@ -5988,3 +5988,183 @@ msgstr "Programm zu lang für den Speicher des Plus/4"
 
 msgid ":t=tampon"
 msgstr ":t=Puffer"
+
+msgid "{name} : « {} » {}×{}, {} segment(s) par ligne, {} frame(s) de {len} octets"
+msgstr "{name}: „{}“ {}×{}, {} Segment(e) je Zeile, {} Frame(s) zu {len} Bytes"
+
+msgid "tms_g2_draw.asm : routine tms_g2_draw."
+msgstr "tms_g2_draw.asm: Routine tms_g2_draw."
+
+msgid "colonne {c}, ligne {l}"
+msgstr "Spalte {c}, Zeile {l}"
+
+msgid "exemple.asm : « {} », frame {}, {columns} segment(s) × {height} ligne(s), en {} ; fond : motifs ${:02X}/${:02X}, couleur ${:02X}, registre 7 = $01."
+msgstr "exemple.asm: „{}“, Frame {}, {columns} Segment(e) × {height} Zeile(n), bei {}; Hintergrund: Muster ${:02X}/${:02X}, Farbe ${:02X}, Register 7 = $01."
+
+msgid "TMS9928A (Coleco ADAM) : sprite Graphic II masqué, motifs et couleurs par segment de 8×1"
+msgstr "TMS9928A (Coleco ADAM): maskiertes Graphic-II-Sprite, Muster und Farben je 8×1-Segment"
+
+msgid "Par frame, pour chaque ligne du sprite (de haut en bas) et chaque segment de 8×1 pixels (de gauche à droite), 4 octets : masque (bit à 1 = pixel transparent), données (bit 7 = pixel de gauche, 0 sous un pixel transparent), couleur AND, couleur OR. Affichage : motif = (motif AND masque) OR données dans la table des motifs, couleur = (couleur AND couleur_and) OR couleur_or dans la table des couleurs, à l'offset 256 × (ligne / 8) + 8 × colonne + (ligne mod 8) quand la table des noms contient 0 à 255 dans chaque tiers. Octet de couleur : quartet haut = bits à 1, quartet bas = bits à 0 ; 2 couleurs : la plus fréquente sur les bits à 0 ; une seule : quartet haut seulement ; segment transparent : $FF, $00, $FF, $00. Codes 1 à 15 (jamais 0, transparent). 4 octets par segment. Position : colonne au segment près (8 pixels), ligne au pixel près. Routine d'affichage et cartouche d'exemple : voir coleco-rom."
+msgstr "Je Frame, für jede Zeile des Sprites (von oben nach unten) und jedes Segment von 8×1 Pixeln (von links nach rechts) 4 Bytes: Maske (Bit 1 = transparentes Pixel), Daten (Bit 7 = linkes Pixel, 0 unter einem transparenten Pixel), Farbe AND, Farbe OR. Anzeige: Muster = (Muster AND Maske) OR Daten in der Mustertabelle, Farbe = (Farbe AND farbe_and) OR farbe_or in der Farbtabelle, am Offset 256 × (Zeile / 8) + 8 × Spalte + (Zeile mod 8), wenn die Namenstabelle in jedem Drittel 0 bis 255 enthält. Farbbyte: oberes Nibble = 1-Bits, unteres Nibble = 0-Bits; 2 Farben: die häufigste auf den 0-Bits; nur eine: nur oberes Nibble; transparentes Segment: $FF, $00, $FF, $00. Codes 1 bis 15 (nie 0, transparent). 4 Bytes je Segment. Position: Spalte segmentgenau (8 Pixel), Zeile pixelgenau. Anzeigeroutine und Beispielmodul: siehe coleco-rom."
+
+msgid "Coleco ADAM / ColecoVision : cartouche d'exemple (.rom, sjasmplus) affichant les sprites"
+msgstr "Coleco ADAM / ColecoVision: Beispielmodul (.rom, sjasmplus), das die Sprites anzeigt"
+
+msgid "exemple.asm (sjasmplus → exemple.rom, cartouche de 8 à 32 Ko en $8000, en-tête $55 $AA : OS7 la lance sans écran titre, sur l'ADAM comme sur le ColecoVision) : programme le VDP TMS9928A en Graphic II (ports $BE données, $BF contrôle ; noms $1800, couleurs $2000, motifs $0000, attributs des sprites $1B00, motifs des sprites $3800), écran éteint pendant les écritures, puis : sprites matériels (motifs msx1-patterns, 4 par ligne, 32 au plus ; plans et tuiles des sprites composés comme msx1-rom) ou, en Graphic II, fond rayé et première frame tms-graphic2 affichée deux fois par la routine tms_g2_draw (fournie aussi seule dans tms_g2_draw.asm : Z80, ports et tables en constantes, donc réutilisable sur MSX). Interruption du VDP coupée. Vérifié dans MAME (pilote adam) : sprite-verify adam."
+msgstr "exemple.asm (sjasmplus → exemple.rom, Modul von 8 bis 32 KB ab $8000, Kopf $55 $AA: OS7 startet es ohne Titelbild, auf dem ADAM wie auf dem ColecoVision): setzt den VDP TMS9928A in Graphic II (Ports $BE Daten, $BF Steuerung; Namen $1800, Farben $2000, Muster $0000, Sprite-Attribute $1B00, Sprite-Muster $3800), Bildschirm während der Schreibzugriffe aus, dann: Hardware-Sprites (Muster von msx1-patterns, 4 je Zeile, höchstens 32; Ebenen und Kacheln zusammengesetzter Sprites wie bei msx1-rom) oder, in Graphic II, gestreifter Hintergrund und erstes tms-graphic2-Frame, zweimal von der Routine tms_g2_draw gezeichnet (auch einzeln in tms_g2_draw.asm: Z80, Ports und Tabellen als Konstanten, also auf dem MSX wiederverwendbar). VDP-Interrupt abgeschaltet. In MAME geprüft (Treiber adam): sprite-verify adam."
+
+msgid "pixel ({}, {}) : index {v} hors des codes 1 à 15 du VDP"
+msgstr "Pixel ({}, {}): Index {v} außerhalb der VDP-Codes 1 bis 15"
+
+msgid "{where_} : {} couleurs dans un segment de 8×1, 2 au plus"
+msgstr "{where_}: {} Farben in einem 8×1-Segment, höchstens 2"
+
+msgid "largeur {} : le Graphic II demande un multiple de 8"
+msgstr "Breite {}: Graphic II verlangt ein Vielfaches von 8"
+
+msgid "segment (colonne {c}, ligne {y})"
+msgstr "Segment (Spalte {c}, Zeile {y})"
+
+msgid "tms_g2_draw : sprite masqué dans l'écran Graphic II (format tms-graphic2)."
+msgstr "tms_g2_draw: maskiertes Sprite im Graphic-II-Bildschirm (Format tms-graphic2)."
+
+msgid "CPU Z80, assembleur sjasmplus. VDP TMS9918A/TMS9928A/TMS9929A."
+msgstr "CPU Z80, Assembler sjasmplus. VDP TMS9918A/TMS9928A/TMS9929A."
+
+msgid "Constantes à définir par l'appelant : VDP_DATA, VDP_CTRL (ports du VDP :"
+msgstr "Vom Aufrufer zu definierende Konstanten: VDP_DATA, VDP_CTRL (VDP-Ports:"
+
+msgid "$BE/$BF sur Coleco ADAM et ColecoVision, $98/$99 sur MSX), G2_PATTERNS et"
+msgstr "$BE/$BF auf Coleco ADAM und ColecoVision, $98/$99 auf MSX), G2_PATTERNS und"
+
+msgid "G2_COLOURS (adresses VRAM des tables des motifs et des couleurs, multiples"
+msgstr "G2_COLOURS (VRAM-Adressen der Muster- und Farbtabelle, Vielfache"
+
+msgid "de 256). Table des noms : 0 à 255 dans chacun des trois tiers de l'écran."
+msgstr "von 256). Namenstabelle: 0 bis 255 in jedem der drei Bildschirmdrittel."
+
+msgid "Entrée : HL = données d'une frame, B = hauteur en lignes, C = largeur en"
+msgstr "Eingabe: HL = Daten eines Frames, B = Höhe in Zeilen, C = Breite in"
+
+msgid "segments (largeur / 8), D = ligne écran 0-191 (au pixel près),"
+msgstr "Segmenten (Breite / 8), D = Bildschirmzeile 0-191 (pixelgenau),"
+
+msgid "E = colonne 0-31 (au segment près, soit 8 pixels)."
+msgstr "E = Spalte 0-31 (segmentgenau, also 8 Pixel)."
+
+msgid "Effet : pour chaque segment de 8×1, motif = (motif AND masque) OR données,"
+msgstr "Wirkung: für jedes 8×1-Segment Muster = (Muster AND Maske) OR Daten,"
+
+msgid "couleur = (couleur AND couleur_and) OR couleur_or, à l'adresse"
+msgstr "Farbe = (Farbe AND farbe_and) OR farbe_or, an der Adresse"
+
+msgid "table + 256 × (ligne / 8) + 8 × colonne + (ligne AND 7)."
+msgstr "Tabelle + 256 × (Zeile / 8) + 8 × Spalte + (Zeile AND 7)."
+
+msgid "Détruit : AF, AF', BC, DE, HL (en fin de données). Pile : 6 octets."
+msgstr "Zerstört: AF, AF', BC, DE, HL (am Ende der Daten). Stapel: 6 Bytes."
+
+msgid "Hypothèses : le sprite tient entièrement à l'écran ; le VDP ne doit pas"
+msgstr "Annahmen: Das Sprite liegt vollständig im Bildschirm; der VDP darf nicht"
+
+msgid "être touché par une interruption pendant l'appel (bit 5 du registre 1 à 0,"
+msgstr "während des Aufrufs von einem Interrupt angesprochen werden (Bit 5 von Register 1 auf 0,"
+
+msgid "ou interruption masquée) ; écran éteint (registre 1, bit 6 à 0) ou appel"
+msgstr "oder Interrupt maskiert); Bildschirm aus (Register 1, Bit 6 auf 0) oder Aufruf"
+
+msgid "dans les 4,3 ms qui suivent l'interruption de trame : 2 µs suffisent alors"
+msgstr "innerhalb von 4,3 ms nach dem Bildinterrupt: dann genügen 2 µs"
+
+msgid "entre deux accès à la VRAM, contre 8 µs écran allumé en Graphic II."
+msgstr "zwischen zwei VRAM-Zugriffen, gegenüber 8 µs bei eingeschaltetem Bildschirm in Graphic II."
+
+msgid "segments de la ligne"
+msgstr "Segmente der Zeile"
+
+msgid "C = 8 × colonne + (ligne AND 7)"
+msgstr "C = 8 × Spalte + (Zeile AND 7)"
+
+msgid "A = ligne / 8"
+msgstr "A = Zeile / 8"
+
+msgid "motif : masque, données"
+msgstr "Muster: Maske, Daten"
+
+msgid "couleur : AND, OR"
+msgstr "Farbe: AND, OR"
+
+msgid "g2d_rmw : octet VRAM d'adresse A (poids fort, < $40) et C (poids faible)"
+msgstr "g2d_rmw: VRAM-Byte an Adresse A (höherwertig, < $40) und C (niederwertig)"
+
+msgid "remplacé par (octet AND (HL)) OR (HL + 1) ; HL += 2. Détruit AF, AF'."
+msgstr "ersetzt durch (Byte AND (HL)) OR (HL + 1); HL += 2. Zerstört AF, AF'."
+
+msgid "adresse, poids faible"
+msgstr "Adresse, niederwertiges Byte"
+
+msgid "poids fort, bits 7-6 = 00 : lecture"
+msgstr "höherwertiges Byte, Bits 7-6 = 00: Lesen"
+
+msgid "octet modifié dans A'"
+msgstr "geändertes Byte in A'"
+
+msgid "bit 6 : écriture"
+msgstr "Bit 6: Schreiben"
+
+msgid "table d'attributs des sprites (Y écrit = ligne - 1)"
+msgstr "Sprite-Attributtabelle (geschriebenes Y = Zeile - 1)"
+
+msgid "fin de la table"
+msgstr "Ende der Tabelle"
+
+msgid "fond : motifs rayés (lignes paires, impaires)"
+msgstr "Hintergrund: gestreifte Muster (gerade, ungerade Zeilen)"
+
+msgid "fond : une paire de couleurs"
+msgstr "Hintergrund: ein Farbpaar"
+
+msgid "colonne {col}, ligne {line}"
+msgstr "Spalte {col}, Zeile {line}"
+
+msgid "Cartouche ColecoVision / Coleco ADAM d'exemple générée par l'éditeur de sprites rétro."
+msgstr "Beispielmodul für ColecoVision / Coleco ADAM, erzeugt vom Retro-Sprite-Editor."
+
+msgid "CPU Z80, assembleur sjasmplus ; VDP TMS9928A (ports $BE données, $BF contrôle)."
+msgstr "CPU Z80, Assembler sjasmplus; VDP TMS9928A (Ports $BE Daten, $BF Steuerung)."
+
+msgid "Sur l'ADAM, une cartouche présente au démarrage est lancée par OS7 comme"
+msgstr "Auf dem ADAM wird ein beim Einschalten eingestecktes Modul von OS7 gestartet wie"
+
+msgid "sur le ColecoVision ; l'en-tête $55 $AA saute l'écran titre d'OS7."
+msgstr "auf dem ColecoVision; der Kopf $55 $AA überspringt das Titelbild von OS7."
+
+msgid "cartouche sans écran titre (OS7 : START_GAME)"
+msgstr "Modul ohne Titelbild (OS7: START_GAME)"
+
+msgid "tables d'OS7 inutilisées"
+msgstr "unbenutzte OS7-Tabellen"
+
+msgid "$800A : START_GAME"
+msgstr "$800A: START_GAME"
+
+msgid "$800C-$8020 : RST 08h à 30h et IRQ"
+msgstr "$800C-$8020: RST 08h bis 30h und IRQ"
+
+msgid "$8021 : NMI (interruption du VDP, coupée)"
+msgstr "$8021: NMI (VDP-Interrupt, abgeschaltet)"
+
+msgid "SN76489 : les quatre voix muettes"
+msgstr "SN76489: alle vier Stimmen stumm"
+
+msgid "lecture de l'état : bascule d'écriture remise à zéro"
+msgstr "Statuslesen: Schreib-Flipflop zurückgesetzt"
+
+msgid "VRAM entièrement à 0 (motifs et couleurs : fond R7)"
+msgstr "gesamter VRAM auf 0 (Muster und Farben: Hintergrund R7)"
+
+msgid "table des noms : 0 à 255 dans chaque tiers"
+msgstr "Namenstabelle: 0 bis 255 in jedem Drittel"
+
+msgid "écran allumé (R1 bit 6), NMI coupée"
+msgstr "Bildschirm an (R1 Bit 6), NMI abgeschaltet"

@@ -7,7 +7,7 @@
 //! décodeur inverse testé en aller-retour (Spectrum, C64, MSX1, MSX2, CPC Plus,
 //! Amiga OCS et AGA en sprites et en bitplans, Atari ST, Next, SAM MODE 4,
 //! PC VGA, PC CGA (160×100 et 320×200), PC EGA (modes 0Dh et 10h), Tandy 1000 (Video II 640×200), Commodore Plus/4 (modèle d'écran du TED,
-//! `plus4::Screen`), MSX2 en mode bitmap, Enterprise (mode PIXEL), DAI, octet CPC ; Thomson et Oric sont vérifiés par un modèle de l'écran
+//! `plus4::Screen`), Graphic II du TMS9918A/9928A (`tms_graphic2::Screen`), MSX2 en mode bitmap, Enterprise (mode PIXEL), DAI, octet CPC ; Thomson et Oric sont vérifiés par un modèle de l'écran
 //! dans `sprite-verify`). Les octets YJK du MSX2+ se relisent avec
 //! `sprite_hardware::yjk::decode` (test `known_groups`).
 //! L'export PC (copie directe des composantes), l'Archimedes, le Falcon
@@ -50,6 +50,7 @@ pub mod sam_basic;
 pub mod spectrum;
 pub mod tandy;
 pub mod thomson;
+pub mod tms_graphic2;
 pub mod vga;
 pub mod zx_tap;
 

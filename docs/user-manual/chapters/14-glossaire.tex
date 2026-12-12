@@ -568,6 +568,10 @@
   \item[Graphic 4 à 7] noms des modes bitmap du V9938 dans sa
     documentation, appelés SCREEN~5 à~8 en BASIC MSX ; voir \emph{SCREEN~5
     à~8}.
+  \item[Graphic~II] mode bitmap du TMS9918A et du TMS9928A (SCREEN~2 du
+    MSX1, écran du Coleco ADAM) : 256×192 pixels, un octet de motif et un
+    octet de couleur par \emph{segment} de 8×1, donc 2 couleurs au plus
+    par segment (section~\ref{sec:adam}).
   \item[GRAPHICS (IS-BASIC)] instruction de l'IS-BASIC de l'Enterprise :
     \texttt{GRAPHICS HIRES n} ouvre une page graphique en mode PIXEL,
     \texttt{GRAPHICS LORES n} en mode LPIXEL, en $n$ = 2, 4, 16 ou
@@ -906,6 +910,10 @@
     totale : la frame $i$ occupe les octets \texttt{OFFSETS[i]} à
     \texttt{OFFSETS[i+1]} exclus.
   \item[Origine] point d'ancrage d'un sprite, exporté dans les métadonnées.
+  \item[OS7] système en ROM du ColecoVision, repris par le Coleco ADAM : il
+    lance la cartouche, directement si elle commence par \texttt{\$55 \$AA},
+    après son écran titre si elle commence par \texttt{\$AA \$55}
+    (section~\ref{sec:sauv-adam}).
   \item[OSPRM, ESPRM] champs du registre \texttt{BPLCON4} de l'Amiga AGA
     (bits 3--0 et 7--4) qui choisissent la banque de 16 registres de
     couleur des sprites impairs (et de \emph{toutes} les paires attachées)
@@ -1224,6 +1232,11 @@
     \id{msx2-rom}, \id{msx2-bitmap-asm}, \id{msx2plus-rom}, \id{cpcplus-cpr},
     \id{ep-asm}, \id{next-nex} (option \texttt{-{}-zxnext}) et \id{dai-asm}
     (option \texttt{-{}-i8080} : jeu d'instructions du 8080 seulement).
+  \item[Segment (Graphic~II)] groupe de 8 pixels consécutifs d'une ligne
+    de l'écran Graphic~II, décrit par un octet de motif et un octet de
+    couleur (quartet haut : bits à~1, quartet bas : bits à~0) ; unité de la
+    contrainte \enquote{2 couleurs par segment de 8×1}
+    (figure~\ref{fig:tms-segments}).
   \item[Somme de contrôle] valeur calculée à partir des données et écrite à
     côté d'elles pour détecter une erreur. Dans les exports BASIC, chaque
     ligne \texttt{DATA} se termine par la somme de ses octets ; le chargeur

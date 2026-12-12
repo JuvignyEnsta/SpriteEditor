@@ -22,6 +22,10 @@
 //!   de X, 16 sprites sur les mêmes lignes), cpcec ;
 //! - `msx1`, `msx2`, `msx2-or` : exports MSX dans msxec **et** openMSX
 //!   (voir [`msxemu`]) ; `msx2-or` vérifie la combinaison OU (bit CC) ;
+//! - `adam` : `coleco-rom` (Coleco ADAM, TMS9928A) : sprites matériels
+//!   simples, composés et en grille × couches, Graphic II logiciel masqué sur
+//!   fond rayé ; MAME (pilote `adam`, ROM de l'utilisateur lues en place,
+//!   sans fenêtre ; pilote `coleco` aussi si `coleco.zip` est présent) ;
 //! - `msx1-composite` : sprites composés du TMS9918A (plans superposés,
 //!   cartouche `msx1-rom` composée et limite de 4 sprites par ligne, motif
 //!   vide compris), msxec et openMSX ;
@@ -118,7 +122,7 @@
 //!
 //! Tous les émulateurs à fenêtre tournent dans un serveur Xephyr dédié
 //! ([`capture::display`]) : rien n'apparaît ni n'est capturé sur le bureau
-//! de l'utilisateur ; les cibles `dai` et `enterprise` n'ouvrent aucune fenêtre (MAME
+//! de l'utilisateur ; les cibles `dai`, `enterprise` et `adam` n'ouvrent aucune fenêtre (MAME
 //! `-video none`, capture par `video:snapshot()`). Prérequis : Xephyr, ImageMagick (`import`),
 //! `xwininfo`, `xkill`, Python 3 (XTest), sjasmplus et les émulateurs des
 //! cibles demandées. Usage : `cargo run -p sprite-verify -- [cible|all]`. Les
@@ -127,6 +131,7 @@
 //! demandées réussissent.
 
 mod a2_basic;
+mod adam;
 mod aga;
 mod aga_composite;
 mod amiga;
@@ -255,6 +260,13 @@ fn main() -> ExitCode {
     if what == "cpcplus-composite" || what == "all" {
         results.push(cpcplus_composite::run().unwrap_or_else(|e| Outcome {
             name: "cpcplus-composite",
+            ok: false,
+            details: vec![format!("erreur : {e}")],
+        }));
+    }
+    if what == "adam" || what == "all" {
+        results.push(adam::run().unwrap_or_else(|e| Outcome {
+            name: "adam",
             ok: false,
             details: vec![format!("erreur : {e}")],
         }));

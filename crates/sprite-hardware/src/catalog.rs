@@ -5,9 +5,9 @@
 
 use crate::model::{MachineProfile, ModeProfile};
 use crate::profiles::{
-    amiga, apple2, apple2gs, archimedes, atari, c64, cga, cpc, cpcplus, dai, ega, enterprise, msx1,
-    msx2, msx2plus, next, oric, pc, planned, plus4, ql, rp6502, sam, spectrum, tandy, thomson,
-    ti99, vga,
+    adam, amiga, apple2, apple2gs, archimedes, atari, c64, cga, cpc, cpcplus, dai, ega, enterprise,
+    msx1, msx2, msx2plus, next, oric, pc, planned, plus4, ql, rp6502, sam, spectrum, tandy,
+    thomson, ti99, vga,
 };
 use sprite_i18n::ts;
 use std::sync::OnceLock;
@@ -207,6 +207,20 @@ const IMPLEMENTED: &[MachineProfile] = &[
         modes: ti99::MODES,
         planned: &[],
         notes: ts!("Même VDP que le MSX1."),
+    },
+    MachineProfile {
+        id: "coleco-adam",
+        name: "Coleco ADAM",
+        family: "Coleco",
+        models: &[
+            ts!("Coleco ADAM (VDP TMS9928A, 16 Ko de VRAM)"),
+            ts!("ColecoVision (même VDP et même OS7 : cartouches d'exemple compatibles)"),
+        ],
+        modes: adam::MODES,
+        planned: &[],
+        notes: ts!(
+            "Même VDP que le MSX1 (sortie Y, R−Y, B−Y du TMS9928A) ; ports $BE (données) et $BF (contrôle)."
+        ),
     },
     MachineProfile {
         id: "msx2",

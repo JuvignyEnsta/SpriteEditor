@@ -21,7 +21,7 @@
 //! `msx2-bitmap` et `msx2-bitmap-asm` (openMSX 19.1, C-BIOS MSX2, SCREEN 5
 //! à 8, jalon 5), `msx1-patterns` et `msx1-rom` (msxec 20241224, MSX de
 //! 1983 ; le TI-99/4A,
-//! même VDP, n'a pas été émulé), `msx2-sprites` et `msx2-rom` (msxec, MSX2),
+//! même VDP, n'a pas été émulé ; le Coleco ADAM, oui : ci-dessous), `msx2-sprites` et `msx2-rom` (msxec, MSX2),
 //! tous les exports MSX également dans openMSX 19.1 (C-BIOS), y compris la
 //! combinaison OU (bit CC) ; `sam-linear` et `sam-asm` (SimCoupe 1.2.15,
 //! comparaison octet par octet de l'écran MODE 4 et de la CLUT) ;
@@ -37,7 +37,9 @@
 //! les six palettes du 320×200) ; `ega-planar` et `ega-asm` (DOSBox
 //! 0.74-3, `machine=ega`, modes 0Dh et 10h) ;
 //! `falcon-sprite` et `falcon-asm` (Hatari 2.4.1, Falcon) ;
-//! `archimedes-sprite` et `archimedes-asm` (MAME 0.264, aa310). Relancer `cargo run -p sprite-verify` après toute
+//! `archimedes-sprite` et `archimedes-asm` (MAME 0.264, aa310) ;
+//! `tms-graphic2`, `coleco-rom` et `msx1-patterns` pour le Coleco ADAM
+//! (MAME 0.264, pilote `adam`, 2026-12-12, ADR-078). Relancer `cargo run -p sprite-verify` après toute
 //! modification de ces encodeurs.
 
 use crate::atlas::{self, AtlasOptions};
@@ -45,7 +47,7 @@ use crate::error::FormatError;
 use crate::native::{
     ScopedFrame, amiga, amiga_planar, apple2, apple2gs, archimedes, atari, c64, cga, cpc, cpcplus,
     dai, ega, enterprise, hex, msx1, msx2, msx2_bitmap, msx2plus, next, oric, pc, plus4, ql,
-    rp6502, sam, sanitize, scoped_frames, spectrum, tandy, thomson, vga,
+    rp6502, sam, sanitize, scoped_frames, spectrum, tandy, thomson, tms_graphic2, vga,
 };
 use crate::png_io::encode_png;
 use sprite_core::{HwColor, Project, SpriteRef, Transparency};
@@ -370,6 +372,8 @@ static EXPORTERS: &[&dyn Exporter] = &[
     &TandyAsm,
     &Msx1Patterns,
     &MSX1_ROM,
+    &TmsGraphic2,
+    &ColecoRom,
     &Msx2Sprites,
     &MSX2_ROM,
     &MsxBasicSprites,
@@ -1409,7 +1413,8 @@ impl Exporter for Msx1Patterns {
         )
     }
     fn status_for(&self, machine: &str, _mode: &str) -> ExportStatus {
-        // Même VDP, mais seul le MSX1 a été exécuté en émulateur.
+        // Même VDP ; MSX1 et Coleco ADAM exécutés en émulateur (msxec,
+        // openMSX ; MAME : sprite-verify adam), pas le TI-99/4A.
         if machine == "ti99" {
             ExportStatus::TestedByVectors
         } else {
@@ -1417,7 +1422,7 @@ impl Exporter for Msx1Patterns {
         }
     }
     fn supports(&self, machine: &str, mode: &str) -> bool {
-        (machine == "msx1" || machine == "ti99") && matches!(mode, "hw-sprite" | "hw-composite")
+        is_tms_vdp_machine(machine) && matches!(mode, "hw-sprite" | "hw-composite")
     }
     fn export(&self, ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatError> {
         if ctx.mode.composition.is_some() {
@@ -4903,34 +4908,42 @@ impl Exporter for MsxRom {
         }
     }
     fn export(&self, ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatError> {
+        if !self.0 {
+            let s = tms_rom_sprites(ctx)?;
+            let pn = format!("{}.pat", ctx.base);
+            let program = crate::asm::msx1_example_rom(&pn, "exemple.rom", s.size16, 1, &s.placed);
+            return Ok(ExportOutput {
+                files: vec![
+                    OutputFile {
+                        name: pn,
+                        bytes: s.patterns,
+                    },
+                    OutputFile {
+                        name: "exemple.asm".into(),
+                        bytes: program.into_bytes(),
+                    },
+                ],
+                manifest: vec![s.manifest],
+                records: Vec::new(),
+            });
+        }
         if ctx.mode.composition.is_some() {
-            return if self.0 {
-                msx2_composite_rom(ctx)
-            } else {
-                msx1_composite_rom(ctx)
-            };
+            return msx2_composite_rom(ctx);
         }
         let frames = scoped_frames(ctx.project, &ctx.sprites);
-        let per_line = if self.0 { 8 } else { 4 };
+        let per_line = 8;
         let mut pat = Vec::new();
         let mut col = Vec::new();
-        let mut placed1 = Vec::new();
         let mut placed2 = Vec::new();
         for (i, f) in frames.iter().take(32).enumerate() {
             let size = f.frame.size().width as u8;
             let x = 8 + (i % per_line) as u8 * (size + 8);
             let y = 8 + (i / per_line) as u8 * (size + 8);
             let patn = (pat.len() / 8) as u8;
-            if self.0 {
-                pat.extend(msx2::encode_pattern(f.frame)?);
-                let cc = ColorContext::for_sprite(ctx.mode, ctx.project, f.sprite);
-                col.extend(msx2::encode_colors(f.frame, &cc.codes)?);
-                placed2.push((x, y, patn));
-            } else {
-                pat.extend(msx1::encode_pattern(f.frame)?);
-                let cc = ColorContext::for_sprite(ctx.mode, ctx.project, f.sprite);
-                placed1.push((x, y, patn, cc.codes.get(1).map_or(15, |c| c.0) as u8));
-            }
+            pat.extend(msx2::encode_pattern(f.frame)?);
+            let cc = ColorContext::for_sprite(ctx.mode, ctx.project, f.sprite);
+            col.extend(msx2::encode_colors(f.frame, &cc.codes)?);
+            placed2.push((x, y, patn));
         }
         let size16 = frames.first().is_some_and(|f| f.frame.size().width == 16);
         let pn = format!("{}.pat", ctx.base);
@@ -4938,7 +4951,7 @@ impl Exporter for MsxRom {
             name: pn.clone(),
             bytes: pat,
         }];
-        let program = if self.0 {
+        let program = {
             let cn = format!("{}.col", ctx.base);
             let paln = format!("{}.pal", ctx.base);
             let cc = frames
@@ -4956,8 +4969,6 @@ impl Exporter for MsxRom {
             // Taille des sprites globale au VDP (R1, bit SI) : celle du projet
             // (taille uniforme), 8×8 comprise.
             crate::asm::msx2_example_rom_sized(&pn, &cn, &paln, "exemple.rom", 1, size16, &placed2)
-        } else {
-            crate::asm::msx1_example_rom(&pn, "exemple.rom", size16, 1, &placed1)
         };
         files.push(OutputFile {
             name: "exemple.asm".into(),
@@ -5004,11 +5015,54 @@ pub fn composite_rom_layout(planes: &[usize], size: u32, per_line: usize) -> Vec
     out
 }
 
+/// Sprites matériels d'une cartouche d'exemple TMS9918A/9928A (`msx1-rom`,
+/// `coleco-rom`) : mêmes motifs (`msx1-patterns`) et mêmes positions sur les
+/// deux machines ; seuls le programme et les ports du VDP diffèrent.
+struct TmsRomSprites {
+    /// Motifs concaténés (table des générateurs de sprites).
+    patterns: Vec<u8>,
+    /// Sprites placés : (x, y, numéro de motif, couleur).
+    placed: Vec<crate::asm::MsxSprite>,
+    /// Sprites de 16×16 (bit SI du registre 1).
+    size16: bool,
+    /// Ligne du manifeste décrivant ce qui est affiché.
+    manifest: String,
+}
+
+/// Sprites simples (4 par ligne, 32 au plus) ou composés (voir
+/// [`msx1_composite_rom`]) d'une cartouche d'exemple TMS9918A.
+fn tms_rom_sprites(ctx: &ExportContext<'_>) -> Result<TmsRomSprites, FormatError> {
+    if ctx.mode.composition.is_some() {
+        return msx1_composite_rom(ctx);
+    }
+    let frames = scoped_frames(ctx.project, &ctx.sprites);
+    let per_line = 4;
+    let mut patterns = Vec::new();
+    let mut placed = Vec::new();
+    for (i, f) in frames.iter().take(32).enumerate() {
+        let size = f.frame.size().width as u8;
+        let x = 8 + (i % per_line) as u8 * (size + 8);
+        let y = 8 + (i / per_line) as u8 * (size + 8);
+        let patn = (patterns.len() / 8) as u8;
+        patterns.extend(msx1::encode_pattern(f.frame)?);
+        let cc = ColorContext::for_sprite(ctx.mode, ctx.project, f.sprite);
+        placed.push((x, y, patn, cc.codes.get(1).map_or(15, |c| c.0) as u8));
+    }
+    let size16 = frames.first().is_some_and(|f| f.frame.size().width == 16);
+    let shown = frames.len().min(32);
+    Ok(TmsRomSprites {
+        patterns,
+        placed,
+        size16,
+        manifest: tr!("exemple.asm : {shown} frame(s) affichée(s) ({per_line} par ligne)."),
+    })
+}
+
 /// `msx1-rom` en mode composé : les plans de chaque frame sont placés à la
 /// même position, plan de devant d'abord (numéros consécutifs), en rangées
 /// d'au plus 4 plans ([`composite_rom_layout`]) pour respecter la limite de
 /// 4 sprites par ligne. Données identiques à `msx1-patterns`.
-fn msx1_composite_rom(ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatError> {
+fn msx1_composite_rom(ctx: &ExportContext<'_>) -> Result<TmsRomSprites, FormatError> {
     let frames = scoped_frames(ctx.project, &ctx.sprites);
     let mut decomposed = Vec::with_capacity(frames.len());
     for f in &frames {
@@ -5033,25 +5087,16 @@ fn msx1_composite_rom(ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatErr
             placed.push((x, y, patn, colour));
         }
     }
-    let pn = format!("{}.pat", ctx.base);
-    let program = crate::asm::msx1_example_rom(&pn, "exemple.rom", size == 16, 1, &placed);
     let shown = layout.len();
-    Ok(ExportOutput {
-        files: vec![
-            OutputFile {
-                name: pn,
-                bytes: pat,
-            },
-            OutputFile {
-                name: "exemple.asm".into(),
-                bytes: program.into_bytes(),
-            },
-        ],
-        manifest: vec![tr!(
-            "exemple.asm : {shown} objet(s) composé(s) affiché(s), {} plan(s) ; plans d'un objet à la même position (plan de devant d'abord), au plus 4 plans par rangée (4 sprites par ligne).",
-            placed.len()
-        )],
-        records: Vec::new(),
+    let manifest = tr!(
+        "exemple.asm : {shown} objet(s) composé(s) affiché(s), {} plan(s) ; plans d'un objet à la même position (plan de devant d'abord), au plus 4 plans par rangée (4 sprites par ligne).",
+        placed.len()
+    );
+    Ok(TmsRomSprites {
+        patterns: pat,
+        placed,
+        size16: size == 16,
+        manifest,
     })
 }
 
@@ -5116,7 +5161,7 @@ fn msx1_grid_rom(
     ctx: &ExportContext<'_>,
     frames: &[ScopedFrame<'_>],
     decomposed: &[Vec<sprite_hardware::compose::LayerFrame>],
-) -> Result<ExportOutput, FormatError> {
+) -> Result<TmsRomSprites, FormatError> {
     let tile = frames.first().map_or(sprite_core::Size::new(16, 16), |f| {
         sprite_hardware::validate::hardware_sprite_size(ctx.mode, f.sprite.size)
     });
@@ -5151,28 +5196,254 @@ fn msx1_grid_rom(
             ));
         }
     }
-    let pn = format!("{}.pat", ctx.base);
-    let program = crate::asm::msx1_example_rom(&pn, "exemple.rom", tile.width == 16, 1, &placed);
     let shown = layout.len();
-    Ok(ExportOutput {
-        files: vec![
-            OutputFile {
-                name: pn,
-                bytes: pat,
-            },
-            OutputFile {
-                name: "exemple.asm".into(),
-                bytes: program.into_bytes(),
-            },
-        ],
-        manifest: vec![tr!(
-            "exemple.asm : {shown} objet(s) composé(s) affiché(s) en grille × couches, {} sprite(s) matériel(s) (tuiles de {}×{}) ; chaque tuile à la position de l'objet + son décalage, au plus 4 sprites par ligne et 32 en tout.",
-            placed.len(),
-            tile.width,
-            tile.height
-        )],
-        records: Vec::new(),
+    let manifest = tr!(
+        "exemple.asm : {shown} objet(s) composé(s) affiché(s) en grille × couches, {} sprite(s) matériel(s) (tuiles de {}×{}) ; chaque tuile à la position de l'objet + son décalage, au plus 4 sprites par ligne et 32 en tout.",
+        placed.len(),
+        tile.width,
+        tile.height
+    );
+    Ok(TmsRomSprites {
+        patterns: pat,
+        placed,
+        size16: tile.width == 16,
+        manifest,
     })
+}
+
+// ---------------------------------------------------------------------------
+// TMS9918A/9928A : Graphic II logiciel et cartouche Coleco ADAM/ColecoVision
+// ---------------------------------------------------------------------------
+
+/// Machines dotées du VDP TMS9918A/9928A/9929A (même mémoire vidéo).
+fn is_tms_vdp_machine(machine: &str) -> bool {
+    matches!(machine, "msx1" | "ti99" | "coleco-adam")
+}
+
+/// Statut de `tms-graphic2` et de `coleco-rom` : vecteurs de référence,
+/// décodage par le modèle d'écran, assemblage par sjasmplus et
+/// `sprite-verify adam` (MAME 0.264, pilote `adam`, ROM de l'utilisateur).
+const COLECO_STATUS: ExportStatus = ExportStatus::EmulatorVerified;
+
+/// Motifs du fond du programme d'exemple Graphic II (lignes paires,
+/// impaires).
+pub const TMS_G2_BACKGROUND: [u8; 2] = [0xAA, 0x55];
+
+/// Octet de couleur du fond du programme d'exemple Graphic II : bits à 1 en
+/// bleu foncé (code 4), bits à 0 en gris (code 14).
+pub const TMS_G2_BACKGROUND_COLOUR: u8 = 0x4E;
+
+/// Positions (colonne de segments, ligne) d'une frame de `columns` segments
+/// sur `height` lignes dans le programme d'exemple Graphic II : (2, 16),
+/// puis une seconde copie décalée de `columns + 2` colonnes et de 5 lignes
+/// (ligne non multiple de 8 : segments à cheval sur deux cellules) si elle
+/// tient à l'écran (32 colonnes, 192 lignes).
+///
+/// ```
+/// use sprite_formats::export::tms_g2_example_positions;
+/// assert_eq!(tms_g2_example_positions(2, 16), vec![(2, 16), (6, 21)]);
+/// assert_eq!(tms_g2_example_positions(32, 192), vec![(0, 0)]);
+/// ```
+pub fn tms_g2_example_positions(columns: u32, height: u32) -> Vec<(u8, u8)> {
+    let first = if columns + 2 <= 32 && height + 16 <= 192 {
+        (2, 16)
+    } else {
+        (0, 0)
+    };
+    let mut out = vec![first];
+    let second = (first.0 + columns + 2, first.1 + 5);
+    if second.0 + columns <= 32 && second.1 + height <= 192 {
+        out.push(second);
+    }
+    out.into_iter().map(|(c, l)| (c as u8, l as u8)).collect()
+}
+
+/// TMS9918A/9928A Graphic II : sprite logiciel masqué (`tms-graphic2`).
+pub struct TmsGraphic2;
+
+impl Exporter for TmsGraphic2 {
+    fn id(&self) -> &'static str {
+        "tms-graphic2"
+    }
+    fn name(&self) -> &'static str {
+        t(
+            "TMS9928A (Coleco ADAM) : sprite Graphic II masqué, motifs et couleurs par segment de 8×1",
+        )
+    }
+    fn status(&self) -> ExportStatus {
+        COLECO_STATUS
+    }
+    fn description(&self) -> &'static str {
+        t(
+            "Par frame, pour chaque ligne du sprite (de haut en bas) et chaque segment de 8×1 pixels (de \
+         gauche à droite), 4 octets : masque (bit à 1 = pixel transparent), données (bit 7 = pixel de \
+         gauche, 0 sous un pixel transparent), couleur AND, couleur OR. Affichage : motif = (motif AND \
+         masque) OR données dans la table des motifs, couleur = (couleur AND couleur_and) OR couleur_or \
+         dans la table des couleurs, à l'offset 256 × (ligne / 8) + 8 × colonne + (ligne mod 8) quand la \
+         table des noms contient 0 à 255 dans chaque tiers. Octet de couleur : quartet haut = bits à 1, \
+         quartet bas = bits à 0 ; 2 couleurs : la plus fréquente sur les bits à 0 ; une seule : quartet \
+         haut seulement ; segment transparent : $FF, $00, $FF, $00. Codes 1 à 15 (jamais 0, transparent). \
+         4 octets par segment. Position : colonne au segment près (8 pixels), ligne au pixel près. Routine \
+         d'affichage et cartouche d'exemple : voir coleco-rom.",
+        )
+    }
+    fn supports(&self, machine: &str, mode: &str) -> bool {
+        is_tms_vdp_machine(machine) && mode == "sw-graphic2"
+    }
+    fn export(&self, ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatError> {
+        let mut files = Vec::new();
+        let mut manifest = Vec::new();
+        let mut records = Vec::new();
+        for &sref in &ctx.sprites {
+            let sprite = ctx.project.sprite(sref)?;
+            let cc = ColorContext::for_sprite(ctx.mode, ctx.project, sprite);
+            let frames = scoped_frames(ctx.project, &[sref]);
+            let len = tms_graphic2::encoded_len(sprite.size);
+            let mut bytes = Vec::new();
+            for f in &frames {
+                bytes.extend(tms_graphic2::encode_frame(&cc, f.frame)?);
+            }
+            let name = format!("{}_{}.g2s", ctx.base, sanitize(&sprite.name));
+            manifest.push(tr!(
+                "{name} : « {} » {}×{}, {} segment(s) par ligne, {} frame(s) de {len} octets",
+                sprite.name,
+                sprite.size.width,
+                sprite.size.height,
+                sprite.size.width / 8,
+                frames.len()
+            ));
+            manifest.extend(frame_index_lines(&frames, |_| len));
+            if let Some(first) = bytes.get(..bytes.len().min(16)) {
+                manifest.push(tr!("  premiers octets : {}", hex(first)));
+            }
+            records.push((name.clone(), offsets(frames.iter().map(|_| len))));
+            files.push(OutputFile { name, bytes });
+        }
+        Ok(ExportOutput {
+            files,
+            manifest,
+            records,
+        })
+    }
+}
+
+/// Cartouche d'exemple ColecoVision / Coleco ADAM (sjasmplus) : sprites
+/// matériels ou Graphic II.
+pub struct ColecoRom;
+
+impl Exporter for ColecoRom {
+    fn id(&self) -> &'static str {
+        "coleco-rom"
+    }
+    fn name(&self) -> &'static str {
+        t(
+            "Coleco ADAM / ColecoVision : cartouche d'exemple (.rom, sjasmplus) affichant les sprites",
+        )
+    }
+    fn status(&self) -> ExportStatus {
+        COLECO_STATUS
+    }
+    fn description(&self) -> &'static str {
+        t(
+            "exemple.asm (sjasmplus → exemple.rom, cartouche de 8 à 32 Ko en $8000, en-tête $55 $AA : OS7 la \
+         lance sans écran titre, sur l'ADAM comme sur le ColecoVision) : programme le VDP TMS9928A en \
+         Graphic II (ports $BE données, $BF contrôle ; noms $1800, couleurs $2000, motifs $0000, attributs \
+         des sprites $1B00, motifs des sprites $3800), écran éteint pendant les écritures, puis : sprites \
+         matériels (motifs msx1-patterns, 4 par ligne, 32 au plus ; plans et tuiles des sprites composés \
+         comme msx1-rom) ou, en Graphic II, fond rayé et première frame tms-graphic2 affichée deux fois \
+         par la routine tms_g2_draw (fournie aussi seule dans tms_g2_draw.asm : Z80, ports et tables en \
+         constantes, donc réutilisable sur MSX). Interruption du VDP coupée. Vérifié dans MAME (pilote \
+         adam) : sprite-verify adam.",
+        )
+    }
+    fn supports(&self, machine: &str, mode: &str) -> bool {
+        machine == "coleco-adam" && matches!(mode, "hw-sprite" | "hw-composite" | "sw-graphic2")
+    }
+    fn export(&self, ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatError> {
+        if ctx.mode.kind == sprite_hardware::model::SpriteKind::Hardware {
+            let s = tms_rom_sprites(ctx)?;
+            let pn = format!("{}.pat", ctx.base);
+            let program = crate::asm::coleco_example_rom(&crate::asm::ColecoExample {
+                rom: "exemple.rom",
+                backdrop: 1,
+                content: crate::asm::ColecoContent::Sprites {
+                    patterns: &pn,
+                    size16: s.size16,
+                    sprites: &s.placed,
+                },
+            });
+            return Ok(ExportOutput {
+                files: vec![
+                    OutputFile {
+                        name: pn,
+                        bytes: s.patterns,
+                    },
+                    OutputFile {
+                        name: "exemple.asm".into(),
+                        bytes: program.into_bytes(),
+                    },
+                ],
+                manifest: vec![s.manifest],
+                records: Vec::new(),
+            });
+        }
+        let f = scoped_frames(ctx.project, &ctx.sprites)
+            .into_iter()
+            .next()
+            .ok_or_else(|| FormatError::Unsupported(tr!("aucun sprite")))?;
+        let cc = ColorContext::for_sprite(ctx.mode, ctx.project, f.sprite);
+        let data = tms_graphic2::encode_frame(&cc, f.frame)?;
+        let size = f.frame.size();
+        let (columns, height) = (size.width / 8, size.height);
+        let mut files = vec![OutputFile {
+            name: "tms_g2_draw.asm".into(),
+            bytes: crate::asm::TMS_G2_DRAW.as_bytes().to_vec(),
+        }];
+        let mut manifest = vec![tr!("tms_g2_draw.asm : routine tms_g2_draw.")];
+        // Une frame de l'écran entier (256×192) fait 24 576 octets : elle
+        // tient toujours dans la cartouche de 32 Ko avec le programme
+        // (l'assembleur le vérifie : ASSERT de fin de cartouche).
+        let positions = tms_g2_example_positions(columns, height);
+        let dn = format!("{}_exemple.g2s", ctx.base);
+        let program = crate::asm::coleco_example_rom(&crate::asm::ColecoExample {
+            rom: "exemple.rom",
+            backdrop: 1,
+            content: crate::asm::ColecoContent::Graphic2 {
+                data: &dn,
+                background: TMS_G2_BACKGROUND,
+                colour: TMS_G2_BACKGROUND_COLOUR,
+                columns: columns as u8,
+                height: height as u8,
+                positions: &positions,
+            },
+        });
+        let places: Vec<String> = positions
+            .iter()
+            .map(|(c, l)| tr!("colonne {c}, ligne {l}"))
+            .collect();
+        manifest.push(tr!(
+            "exemple.asm : « {} », frame {}, {columns} segment(s) × {height} ligne(s), en {} ; fond : motifs ${:02X}/${:02X}, couleur ${:02X}, registre 7 = $01.",
+            f.sprite.name,
+            f.frame_index,
+            places.join(" ; "),
+            TMS_G2_BACKGROUND[0],
+            TMS_G2_BACKGROUND[1],
+            TMS_G2_BACKGROUND_COLOUR
+        ));
+        files.push(OutputFile {
+            name: dn,
+            bytes: data,
+        });
+        files.push(OutputFile {
+            name: "exemple.asm".into(),
+            bytes: program.into_bytes(),
+        });
+        Ok(ExportOutput {
+            files,
+            manifest,
+            records: Vec::new(),
+        })
+    }
 }
 
 /// Cartouche MSX1.
@@ -19237,5 +19508,208 @@ mod tests {
         let b = run_export(&h, "msx-basic-sprites", &ExportScope::Project).unwrap();
         assert_eq!(a[0].bytes, b[0].bytes);
         assert!(String::from_utf8_lossy(&a[0].bytes).contains("COLOR SPRITE$"));
+    }
+
+    // -----------------------------------------------------------------------
+    // Coleco ADAM (TMS9928A) : Graphic II et cartouche d'exemple (ADR-078)
+    // -----------------------------------------------------------------------
+
+    /// Projet Graphic II de 8×2 : ligne 0 = 3 rouges foncés (code 6) puis
+    /// 5 blancs (code 15) ; ligne 1 = un pixel noir (code 1) à gauche, le
+    /// reste transparent.
+    fn adam_g2_project() -> Project {
+        let (_, m) = find_mode("coleco-adam", "sw-graphic2").unwrap();
+        let size = sprite_core::Size::new(8, 2);
+        let mut p = Project::new(
+            "Démo",
+            "coleco-adam",
+            "sw-graphic2",
+            default_palette(m),
+            size,
+            0,
+        )
+        .unwrap();
+        let f = p
+            .frame_mut(sprite_core::SpriteRef::new(0, 0).anim(0).frame(0))
+            .unwrap();
+        for pt in size.rect().points() {
+            // Palette imposée : index = code − 1.
+            let ink = match (pt.y, pt.x) {
+                (0, x) if x < 3 => Ink::Color(5),
+                (0, _) => Ink::Color(14),
+                (_, 0) => Ink::Color(0),
+                _ => Ink::Erase,
+            };
+            f.paint(pt, ink, Transparency::Mask);
+        }
+        p
+    }
+
+    #[test]
+    fn tms_graphic2_reference_vector_and_refusal() {
+        let p = adam_g2_project();
+        let files = run_export(&p, "tms-graphic2", &ExportScope::Project).unwrap();
+        let data = files.iter().find(|f| f.name.ends_with(".g2s")).unwrap();
+        assert_eq!(
+            data.bytes,
+            vec![0x00, 0xE0, 0x00, 0x6F, 0x7F, 0x80, 0x0F, 0x10],
+            "masque, données, couleur AND, couleur OR par segment"
+        );
+        let text = files
+            .iter()
+            .find(|f| f.name.ends_with(".manifest.txt"))
+            .map(|f| String::from_utf8_lossy(&f.bytes).into_owned())
+            .unwrap();
+        assert!(
+            text.contains("1 segment(s) par ligne, 1 frame(s) de 8 octets"),
+            "{text}"
+        );
+        // Code C : mêmes octets que l'export natif (exporteur de base).
+        let c = run_export(&p, "code-c", &ExportScope::Project).unwrap();
+        assert!(String::from_utf8_lossy(&c[0].bytes).contains("0x00, 0xE0, 0x00, 0x6F"));
+        // Troisième couleur dans le segment de la ligne 0 : refusé.
+        let mut bad = p.clone();
+        bad.frame_mut(sprite_core::SpriteRef::new(0, 0).anim(0).frame(0))
+            .unwrap()
+            .paint(
+                sprite_core::Point::new(7, 0),
+                Ink::Color(1),
+                Transparency::Mask,
+            );
+        let e = run_export(&bad, "tms-graphic2", &ExportScope::Project).unwrap_err();
+        assert!(matches!(e, FormatError::NotCompliant { .. }), "{e}");
+        assert!(run_export(&bad, "coleco-rom", &ExportScope::Project).is_err());
+    }
+
+    /// Les sprites matériels de l'ADAM sont ceux du MSX1 : mêmes motifs,
+    /// même statut, même cartouche (aux ports et à l'en-tête près).
+    #[test]
+    fn adam_hardware_sprites_reuse_the_msx1_exports() {
+        for mode in ["hw-sprite", "hw-composite"] {
+            let msx = project("msx1", mode);
+            let adam = sprite_hardware::convert::convert_project(
+                &msx,
+                "coleco-adam",
+                mode,
+                sprite_hardware::convert::ConversionOptions::default(),
+            )
+            .unwrap()
+            .project;
+            let bytes = |p: &Project, id: &str| {
+                run_export(p, id, &ExportScope::Project)
+                    .unwrap()
+                    .into_iter()
+                    .filter(|f| f.name.ends_with(".pat"))
+                    .map(|f| f.bytes)
+                    .collect::<Vec<_>>()
+            };
+            assert_eq!(bytes(&msx, "msx1-patterns"), bytes(&adam, "msx1-patterns"));
+            assert_eq!(
+                bytes(&msx, "msx1-rom"),
+                bytes(&adam, "coleco-rom"),
+                "{mode}"
+            );
+            let e = find_exporter("msx1-patterns").unwrap();
+            assert_eq!(
+                e.status_for("coleco-adam", mode),
+                ExportStatus::EmulatorVerified
+            );
+            assert!(
+                !find_exporter("msx1-rom")
+                    .unwrap()
+                    .supports("coleco-adam", mode)
+            );
+            let asm = run_export(&adam, "coleco-rom", &ExportScope::Project)
+                .unwrap()
+                .into_iter()
+                .find(|f| f.name == "exemple.asm")
+                .unwrap();
+            let text = String::from_utf8_lossy(&asm.bytes);
+            assert!(text.contains("VDP_DATA    EQU 0xBE"), "{text}");
+            assert!(text.contains("db 0x55, 0xAA"));
+            assert!(!text.contains("0x98"), "pas de port MSX");
+        }
+        assert_eq!(
+            crate::codegen::base_exporter("coleco-adam", "sw-graphic2").map(|e| e.id()),
+            Some("tms-graphic2")
+        );
+        assert_eq!(
+            crate::codegen::base_exporter("coleco-adam", "hw-sprite").map(|e| e.id()),
+            Some("msx1-patterns")
+        );
+    }
+
+    #[test]
+    fn coleco_example_cartridges_assemble() {
+        if std::process::Command::new("sjasmplus")
+            .arg("--version")
+            .output()
+            .is_err()
+        {
+            eprintln!("sjasmplus absent : assemblage non vérifié");
+            return;
+        }
+        let (_, g2) = find_mode("coleco-adam", "sw-graphic2").unwrap();
+        let full = Project::new(
+            "Plein",
+            "coleco-adam",
+            "sw-graphic2",
+            default_palette(g2),
+            sprite_core::Size::new(256, 192),
+            0,
+        )
+        .unwrap();
+        let cases = [
+            ("hw-sprite", project("coleco-adam", "hw-sprite")),
+            ("hw-composite", project("coleco-adam", "hw-composite")),
+            ("sw-graphic2", adam_g2_project()),
+            ("sw-graphic2-plein", full),
+        ];
+        for (tag, p) in cases {
+            let files = run_export(&p, "coleco-rom", &ExportScope::Project).unwrap();
+            let dir = std::env::temp_dir().join(format!("ex-coleco-{tag}-{}", std::process::id()));
+            write_outputs(&dir, &files).unwrap();
+            let r = std::process::Command::new("sjasmplus")
+                .args(["--nologo", "exemple.asm"])
+                .current_dir(&dir)
+                .output()
+                .unwrap();
+            assert!(
+                r.status.success(),
+                "{tag}: {}",
+                String::from_utf8_lossy(&r.stdout)
+            );
+            let rom = std::fs::read(dir.join("exemple.rom")).unwrap();
+            // En-tête $55 $AA (OS7 : pas d'écran titre), START_GAME = $8024,
+            // NMI ($8021) = RETN.
+            assert_eq!(&rom[..2], &[0x55, 0xAA], "{tag}");
+            assert_eq!(&rom[0x0A..0x0C], &[0x24, 0x80], "{tag}");
+            assert_eq!(&rom[0x21..0x23], &[0xED, 0x45], "{tag}");
+            assert_eq!(rom[0x24], 0xF3, "{tag} : DI");
+            assert_eq!(rom.len() % 0x2000, 0, "{tag}");
+            assert!(rom.len() <= crate::asm::COLECO_ROM_MAX, "{tag}");
+            if tag.starts_with("sw") {
+                let data = files.iter().find(|f| f.name.ends_with(".g2s")).unwrap();
+                assert!(
+                    rom.windows(data.bytes.len()).any(|w| w == data.bytes),
+                    "{tag} : données incluses"
+                );
+                // Routine seule, ports du MSX : assemblable telle quelle.
+                let msx = "VDP_DATA EQU 0x98\nVDP_CTRL EQU 0x99\nG2_PATTERNS EQU 0x0000\n\
+                           G2_COLOURS EQU 0x2000\n        OUTPUT \"routine.bin\"\n\
+                           \x20       ORG 0x4000\n        INCLUDE \"tms_g2_draw.asm\"\n";
+                std::fs::write(dir.join("msx.asm"), msx).unwrap();
+                let r = std::process::Command::new("sjasmplus")
+                    .args(["--nologo", "msx.asm"])
+                    .current_dir(&dir)
+                    .output()
+                    .unwrap();
+                assert!(r.status.success(), "{}", String::from_utf8_lossy(&r.stdout));
+                let bin = std::fs::read(dir.join("routine.bin")).unwrap();
+                assert!(bin.windows(2).any(|w| w == [0xD3, 0x99]), "OUT (&99),A");
+            }
+            std::fs::remove_dir_all(&dir).unwrap();
+        }
+        assert_eq!(tms_g2_example_positions(32, 192), vec![(0, 0)]);
     }
 }

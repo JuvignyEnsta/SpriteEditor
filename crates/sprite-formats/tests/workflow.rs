@@ -1,7 +1,7 @@
 //! Test d'intégration : créer → dessiner → animer → sauvegarder → recharger
 //! → exporter → vérifier les métadonnées, pour un profil PC moderne et un
-//! profil rétro contraint (ZX Spectrum, Commodore Plus/4 multicolore), plus
-//! la non-régression d'une conversion de machine.
+//! profil rétro contraint (ZX Spectrum, Commodore Plus/4 multicolore, Coleco
+//! ADAM en Graphic II), plus la non-régression d'une conversion de machine.
 
 // Fichier de test : les fonctions utilitaires (non marquées #[test]) peuvent
 // aussi utiliser unwrap (CLAUDE.md §4 autorise unwrap dans les tests).
@@ -219,6 +219,95 @@ fn plus4_multicolor_full_workflow() {
     }
     let files = run_export(&back, "png-atlas", &ExportScope::Project).unwrap();
     assert!(files.iter().any(|f| f.name.ends_with(".png")));
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+/// Coleco ADAM, Graphic II : dessin conforme (2 couleurs par segment de
+/// 8×1), deuxième frame, annulation, sauvegarde et rechargement sans perte,
+/// export natif relu par le modèle d'écran du VDP, cartouche d'exemple.
+#[test]
+fn adam_graphic2_full_workflow() {
+    use sprite_formats::native::tms_graphic2::{Screen, encoded_len};
+    let (_, mode) = find_mode("coleco-adam", "sw-graphic2").unwrap();
+    let size = Size::new(16, 8);
+    let mut p = new_project("coleco-adam", "sw-graphic2", size);
+    let fr0 = SpriteRef::new(0, 0).anim(0).frame(0);
+    {
+        let f = p.frame_mut(fr0).unwrap();
+        for pt in size.rect().points() {
+            // Segment de gauche : blanc (index 14) et magenta (index 12) ;
+            // segment de droite : cyan (index 6) troué.
+            let ink = match (pt.x / 8, (pt.x + pt.y) % 4) {
+                (0, 0) => Ink::Color(12),
+                (0, _) => Ink::Color(14),
+                (_, 0) => Ink::Erase,
+                _ => Ink::Color(6),
+            };
+            f.paint(pt, ink, mode.transparency);
+        }
+    }
+    let mut h = History::default();
+    let copy = p.frame(fr0).unwrap().clone();
+    h.execute(
+        &mut p,
+        Edit::InsertFrame {
+            anim: fr0.anim,
+            index: 1,
+            frame: Box::new(copy),
+        },
+    )
+    .unwrap();
+    assert!(!validate_project(&p).has_errors());
+    // Troisième couleur dans un segment : refusée, puis annulée.
+    let fr1 = SpriteRef::new(0, 0).anim(0).frame(1);
+    let before = p.frame(fr1).unwrap().clone();
+    let mut after = before.clone();
+    after.paint(Point::new(1, 0), Ink::Color(2), mode.transparency);
+    h.execute(
+        &mut p,
+        Edit::Frame {
+            at: fr1,
+            delta: sprite_core::FrameDelta::between(&before, &after).unwrap(),
+        },
+    )
+    .unwrap();
+    assert!(
+        validate_project(&p)
+            .diagnostics
+            .iter()
+            .any(|d| d.code == "block.colors")
+    );
+    h.undo(&mut p).unwrap();
+    assert!(!validate_project(&p).has_errors());
+
+    let dir = temp_dir("adam");
+    let path = dir.join("adam.rsprite");
+    save_project(&path, &p).unwrap();
+    let back = load_project(&path).unwrap();
+    assert_eq!(back, p);
+
+    let files = run_export(&back, "tms-graphic2", &ExportScope::Project).unwrap();
+    let g2s = files.iter().find(|f| f.name.ends_with(".g2s")).unwrap();
+    let per_frame = encoded_len(size);
+    assert_eq!(g2s.bytes.len(), 2 * per_frame);
+    let ctx = ColorContext::for_sprite(mode, &back, &back.sheets[0].sprites[0]);
+    for k in 0..2 {
+        let mut screen = Screen::filled([0x0F, 0xF0], 0x23, 1);
+        screen.draw(&g2s.bytes[k * per_frame..], 2, 8, 3, 13);
+        let f = back.frame(SpriteRef::new(0, 0).anim(0).frame(k)).unwrap();
+        for pt in size.rect().points() {
+            if f.is_opaque(pt, mode.transparency) {
+                let want = ctx.codes[f.pixels.get(pt).unwrap() as usize].0 as u8;
+                let got = screen.code_at(24 + pt.x as u32, 13 + pt.y as u32);
+                assert_eq!(got, want, "frame {k} {pt:?}");
+            }
+        }
+    }
+    let rom = run_export(&back, "coleco-rom", &ExportScope::Project).unwrap();
+    assert!(rom.iter().any(|f| f.name == "exemple.asm"));
+    assert!(rom.iter().any(|f| f.name == "tms_g2_draw.asm"));
+    let atlas = run_export(&back, "png-atlas", &ExportScope::Project).unwrap();
+    assert!(atlas.iter().any(|f| f.name.ends_with(".png")));
     std::fs::remove_dir_all(dir).unwrap();
 }
 

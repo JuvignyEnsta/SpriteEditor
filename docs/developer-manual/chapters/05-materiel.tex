@@ -377,7 +377,10 @@ tableau compte désormais \textbf{30~machines (les 22~familles du cahier,
 plus le Sinclair QL, l'Apple //e, l'Apple IIGS et le Picocomputer 6502) et
 112~modes} (31~machines et 133~modes au décompte de \code{sprite-cli
 profiles} du 8~décembre 2026 avec le PC CGA, 131 au commit \code{f7ae4c8}
-qui le précède ; 32~machines et 135~modes le même jour avec le PC EGA ; 112 au décompte de \code{cargo run -q -p sprite-cli -{}-
+qui le précède ; 32~machines et 135~modes le même jour avec le PC EGA ;
+35~machines et 143~modes le 12~décembre 2026 avec le Commodore Plus/4 puis
+le Coleco ADAM \code{coleco-adam}, inséré après le TI-99/4A
+(section~\ref{sec:mat-adam}) ; 112 au décompte de \code{cargo run -q -p sprite-cli -{}-
 profiles} du 29~novembre 2026, soit les 103 ci-dessous et les neuf modes
 du Picocomputer ; 71 au décompte de \code{sprite-cli profiles} du 23~novembre
 2026, après l'ajout des six modes graphiques du DAI ; puis \code{sw-ehb} et
@@ -1392,6 +1395,75 @@ et \code{10}, désaccord tranché par l'émulateur et consigné dans
 \code{sprite\_formats::native::plus4::Screen}, partagé par les tests et
 par \code{sprite-verify}. Exports : section~\ref{sec:exp-plus4} ;
 vérification : section~\ref{sec:verif-plus4}.
+
+\subsection{Coleco ADAM (TMS9928A) : modes du MSX1 et Graphic~II (ajout de l'utilisateur, 2026-12-12)}
+\label{sec:mat-adam}
+
+\fichier{profiles/adam.rs} (références \code{[adam]} et
+\code{[tms9918-graphic2]}
+\cite{mame-tms9928a,mame-adam,coleco-coding-guide}, ADR-078) décrit la
+machine \code{coleco-adam}, placée après le TI-99/4A dans
+\code{IMPLEMENTED} : 35~machines et 143~modes au décompte de
+\code{sprite-cli profiles} du 12~décembre 2026. Le TMS9928A n'étant qu'un
+TMS9918A à sortie Y/R−Y/B−Y, rien n'est redéfini :
+
+\begin{itemize}
+  \item \fichier{profiles/msx1.rs} expose ses deux modes en constantes
+    publiques, \code{HW\_SPRITE} et \code{HW\_COMPOSITE}, et
+    \code{MODES = \&[HW\_SPRITE, HW\_COMPOSITE]} ; \code{adam::MODES}
+    reprend ces constantes, suivies de \code{tms9918::GRAPHIC2}. Le test
+    \code{hardware\_modes\_are\_those\_of\_the\_msx1} vérifie l'égalité.
+    La règle de scène de l'octet Y 208 (\code{references} contenant
+    \code{tms9918}) et la composition (ADR-056, ADR-074) suivent donc
+    sans code supplémentaire ;
+  \item la palette est celle du MSX1 (\code{msx1::PALETTE}), identique à
+    la table de MAME, calculée à partir des tensions de sortie du
+    TMS9928A : sa source est désormais citée dans la documentation du
+    module (valeurs inchangées) ;
+  \item \code{VDP\_DATA\_PORT} = \hex{\$BE}, \code{VDP\_CONTROL\_PORT} =
+    \hex{\$BF}, \code{CARTRIDGE\_DIRECT\_HEADER} = \hex{55 AA} : constantes
+    documentées, reprises par le générateur de cartouche ;
+  \item \fichier{convert.rs} : \code{is\_tms\_machine} reconnaît
+    \code{msx1}, \code{ti99} et \code{coleco-adam} (conversion sans perte
+    entre les trois) ; \code{convert\_tms\_layers} ne s'applique plus
+    qu'entre deux modes \code{SpriteKind::Hardware}, sans quoi un projet
+    \code{hw-composite} converti vers \code{sw-graphic2} aurait été
+    aplati comme pour \code{hw-sprite}.
+\end{itemize}
+
+\paragraph{Graphic~II (\fichier{profiles/tms9918.rs}).} Mode défini hors
+de toute machine pour être repris par le MSX1 et le TI-99/4A :
+\code{GRAPHIC2} (id \code{sw-graphic2}), \code{SpriteKind::Software},
+\code{ColorModel::Indexed} sur \code{OPAQUE\_PALETTE} (codes 1 à~15 de
+\code{msx1::PALETTE}, le code~0 exclu), \code{PaletteRule::Fixed(\&OPAQUE\_CODES)},
+\code{Transparency::Mask}, \code{SizeRule::Aligned \{ 8, 256×192 \}}
+(largeur multiple de~8, hauteur libre), grille 8×1 et
+\code{Constraint::ColorsPerBlock \{ block: 8×1, max: 2 \}}. Cette dernière
+est la contrainte des attributs Thomson : validation
+(\code{block.colors}), mode strict, réparation assistée, conversion avec
+réparation et rendu des diagnostics existent déjà et n'ont reçu aucune
+ligne de code. Fonctions utilitaires, testées : \code{segment\_offset(c,
+l)} (offset d'un segment dans les tables, chaque offset de 0 à 6\,143
+atteint une seule fois), \code{colour\_byte(fg, bg)} et
+\code{pixel\_code(motif, couleur, bit, fond)} (quartet~0 → fond).
+
+\begin{table}[htbp]
+  \centering
+  \caption{Modes du Coleco ADAM (\fichier{profiles/adam.rs}).}
+  \label{tab:modes-adam}
+  \begin{tabularx}{\linewidth}{@{}llllX@{}}
+    \toprule
+    Mode & Couleur & Transp. & Taille & Remarques \\
+    \midrule
+    \code{hw-sprite} & \multicolumn{3}{l}{\code{msx1::HW\_SPRITE}} & identique au MSX1 \\
+    \code{hw-composite} & \multicolumn{3}{l}{\code{msx1::HW\_COMPOSITE}} & identique au MSX1 (plans, grille × couches) \\
+    \code{sw-graphic2} & 15 \code{Fixed} / 15 & \code{Mask} & \code{Aligned} 8, 256×192 & \code{ColorsPerBlock} 8×1, 2 ; grille 8×1 ; 16×16 par défaut \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+Exports : sections~\ref{sec:exp-adam} et~\ref{sec:asm-adam} ;
+vérification : section~\ref{sec:verif-adam}.
 
 \subsection{Thomson TO9 : mode attributs (jalon~5)}
 \label{sec:mat-to9}

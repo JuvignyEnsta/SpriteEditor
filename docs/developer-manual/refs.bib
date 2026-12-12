@@ -1030,3 +1030,28 @@
   urldate      = {2026-12-12},
   note         = {Brochage et registres du TED 7360R0}
 }
+
+@online{mame-tms9928a,
+  author  = {{MAMEdev}},
+  title   = {{MAME} 0.264 : émulation des VDP TMS9918A, TMS9928A et TMS9929A (src/devices/video/tms9928a.cpp)},
+  url     = {https://github.com/mamedev/mame/blob/mame0264/src/devices/video/tms9928a.cpp},
+  urldate = {2026-12-12},
+  note    = {Tracé du mode Graphic~II (tables, tiers, quartets de couleur, couleur de fond du registre~7), palette de R.~Nabet calculée à partir des tensions Y, R−Y, B−Y de la fiche TI ; références \texttt{[tms9918]}, \texttt{[tms9918-graphic2]}}
+}
+
+@online{mame-adam,
+  author  = {{MAMEdev}},
+  title   = {{MAME} 0.264 : pilote du Coleco ADAM (src/mame/coleco/adam.cpp)},
+  url     = {https://github.com/mamedev/mame/blob/mame0264/src/mame/coleco/adam.cpp},
+  urldate = {2026-12-12},
+  note    = {VDP TMS9928A sur les ports \texttt{\$A0}--\texttt{\$BF} (16~Ko de VRAM), démarrage d'OS7 et de la cartouche ; pilote \texttt{adam} utilisé par \texttt{sprite-verify adam} ; référence \texttt{[adam]}}
+}
+
+@manual{coleco-coding-guide,
+  author  = {Daniel Bienvenu},
+  title   = {ColecoVision Coding Guide, with the absolute Coleco BIOS listing},
+  year    = {2005},
+  url     = {https://cdn.hackaday.io/files/1959548383695936/COLECOVISION%20CODING%20GUIDE.pdf},
+  urldate = {2026-12-12},
+  note    = {En-tête de cartouche (\texttt{\$55 \$AA} sans écran titre), ports \texttt{\$BE}/\texttt{\$BF}, carte mémoire, mode Graphics~II, délais d'accès à la VRAM (d'après le manuel technique de l'ADAM) ; référence \texttt{[adam]}}
+}
