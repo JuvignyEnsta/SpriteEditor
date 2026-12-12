@@ -1769,3 +1769,12 @@ msgstr "Plus/4 Mehrfarbig: Die Einträge 0 und 1 sind die bildschirmweiten Regis
 
 msgid "registres communs libres + couleurs imposées"
 msgstr "freie bildschirmweite Register + feste Farben"
+
+msgid "Registre commun à l'écran : seules les couleurs qu'il admet sont proposées."
+msgstr "Bildschirmweites Register: nur die zulässigen Farben werden angeboten."
+
+msgid "Hector : les 4 entrées sont les registres de couleur communs à tout l'écran ; seule l'entrée 2 admet une demi-teinte (Maj+clic pour choisir)."
+msgstr "Hector: die 4 Einträge sind die Farbregister des ganzen Bildschirms; nur Eintrag 2 erlaubt einen Halbton (Umschalt+Klick zum Auswählen)."
+
+msgid "registres communs à l'écran, couleurs admises propres à chacun"
+msgstr "bildschirmweite Register, jedes mit eigenen zulässigen Farben"

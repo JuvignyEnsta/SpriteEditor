@@ -412,6 +412,11 @@ sections~\ref{sec:sauv-vga} à~\ref{sec:sauv-to9}.
     \fichier{<nom>\_<sprite>.g2s} : par ligne et par segment de 8×1,
     masque, données, couleur ET, couleur OU (4~octets) ; motifs et couleurs
     des tables du Graphic~II (section~\ref{sec:sauv-adam}). \\
+  \id{hector-hr} & Micronique Hector HRX, MX40c, MX80c &
+    \fichier{<nom>\_<sprite>.hhr} : par frame, en-tête de 13~octets puis
+    quatre blocs décalés ($x \bmod 4$ = 0 à~3) de paires (masque, données),
+    4~pixels de 2~bits par octet, pixel de gauche dans les bits 1--0
+    (section~\ref{sec:sauv-hector}). \\
   \id{msx2-sprites} & MSX2, MSX2+, MSX turbo~R (sprites matériels) &
     \fichier{<nom>.pat} : motifs au format TMS9918 ; \fichier{<nom>.col} :
     16 octets par frame, un par ligne (bits 3–0 = index de couleur, EC, CC, IC
@@ -908,6 +913,14 @@ commandes du tableau.
     \texttt{\&98}/\texttt{\&99} (SCREEN~2) ; ne rend pas la main
     (section~\ref{sec:sauv-adam}). Vérifié dans msxec et openMSX 19.1
     (C-BIOS MSX1). \\
+  \id{hector-asm} (Micronique Hector) & \fichier{hector\_draw.asm},
+    \fichier{<nom>\_exemple.hhr} (première frame), \fichier{exemple.asm}
+    → \fichier{exemple.k7} (cassette produite par sjasmplus, programme en
+    \texttt{\$6000}) &
+    menu de la ROM \enquote{2 CASSETTE} : écrit les registres de couleur,
+    remplit l'écran d'un motif et affiche la frame aux quatre décalages ;
+    ne rend pas la main (section~\ref{sec:sauv-hector}). Vérifié dans MAME
+    0.264 (HRX, MX40c, MX80c). \\
   \id{msx2-rom} (MSX2, MSX2+, turbo~R) & \fichier{<nom>.pat}, \fichier{.col},
     \fichier{.pal}, \fichier{exemple.asm} → \fichier{exemple.rom} &
     Graphic~4 (SCREEN~5), palette du V9938, motifs, couleurs par ligne et
@@ -1838,6 +1851,115 @@ tiers de l'écran.
   \bottomrule
 \end{tabular}
 \end{center}
+
+\subsection{Micronique Hector (\id{hector-hr}, \id{hector-asm})}
+\label{sec:sauv-hector}
+
+Les deux exports du mode \id{sw-hr} (section~\ref{sec:hector}) sont
+\enquote{validés par émulateur} : \id{sprite-verify hector} assemble la
+cassette d'exemple, la fait charger par la ROM dans MAME~0.264 (HRX,
+MX40c, MX80c, HRX à mini-disque) et compare l'écran entier (244×228) à
+l'écran attendu : 0~pixel différent dans les quatre cas (couleurs et
+trous aux quatre décalages, demi-teinte, bords de l'écran et positions
+refusées, sprite de 96×64 ; section~\ref{sec:verif-emulateur}). Les ROM
+ne sont pas fournies : la vérification lit \fichier{hec2hrp.zip} sur place
+(variable \texttt{HECTOR\_ROMPATH} ou répertoire
+\fichier{\textasciitilde/Emulations/Hector}), sans le copier.
+
+\paragraph{\ui{Hector HRX et MX : sprite masqué au pixel près (4 décalages
+précalculés)} (\id{hector-hr}).} Un fichier
+\fichier{<nom>\_<sprite>.hhr} par sprite, toutes ses frames à la suite, de
+même taille. Un sprite posé en colonne $x$ commence au pixel $s = x \bmod 4$
+de son premier octet ; pour que la routine n'ait jamais à décaler de bits,
+chaque frame contient ses \textbf{quatre versions décalées} ($s$ = 0 à~3) :
+\begin{itemize}
+  \item un en-tête de \textbf{13~octets} : la hauteur $h$, puis, pour
+    chaque $s$, la largeur du bloc en octets $L_s = \lceil (w + s)/4
+    \rceil$ et la position du bloc dans la frame (2~octets, poids faible
+    d'abord) ;
+  \item les quatre blocs : ligne par ligne, $L_s$ \textbf{paires (masque,
+    données)}, dans l'ordre de la mémoire vidéo (pixel de gauche dans les
+    bits 1--0). Masque : \texttt{11} = pixel transparent, l'écran est
+    conservé ; \texttt{00} = pixel du sprite. Données : numéro du registre
+    de couleur (index de la palette, 0 à~3).
+\end{itemize}
+Affichage : \texttt{écran = (écran AND masque) OR données}, à l'adresse
+$\texttt{\$C000} + 64y + \lfloor x/4 \rfloor$. Taille d'une frame :
+$13 + 2h(L_0 + L_1 + L_2 + L_3)$ octets, environ quatre fois celle d'un
+format sans décalage (65\,535 au plus, sinon refus). Exemple réel : le
+sprite de 3×2 de la figure~\ref{fig:hector-octet} (ligne~0 : registres 1,
+2,~3 ; ligne~1 : 0, transparent,~3) donne 37~octets, dont l'en-tête
+\texttt{02 01 0D 00 01 11 00 02 15 00 02 1D 00} et, pour $s = 1$, la ligne
+\texttt{03 E4}. Les registres ne sont pas dans le fichier (ils sont
+communs à l'écran) : le manifeste donne les octets à écrire, par exemple
+\texttt{\$1000 = \$38, \$1800 = \$19} pour la palette par défaut, à écrire
+dans cet ordre (\texttt{\$1000} d'abord).
+
+\paragraph{\ui{Hector HRX et MX : routine Z80 d'affichage masqué
+(sjasmplus) + cassette .k7 d'exemple} (\id{hector-asm}).} Trois fichiers :
+\begin{itemize}
+  \item \fichier{hector\_draw.asm} : la routine \texttt{hector\_draw}
+    (Z80A, sjasmplus \cite{sjasmplus}). Entrée : \texttt{HL} = adresse de
+    la frame, \texttt{B} = colonne $x$ en pixels (0--255), \texttt{C} =
+    ligne $y$ (0--227). Sortie : retenue à~0 si le sprite est dessiné ;
+    retenue à~1 et \textbf{rien d'écrit} s'il dépasse la ligne en mémoire
+    ($x + w > 256$) ou le bas de l'écran ($y + h > 228$). Détruit AF, AF',
+    BC, DE, HL. L'appelant doit rendre la mémoire vidéo visible en
+    \texttt{\$C000} (sur le HRX et le MX : écrire n'importe quoi en
+    \texttt{\$0800} ; \texttt{\$0808} rend la RAM de programme) et garder
+    la pile hors de \texttt{\$C000}--\texttt{\$FFFF} pendant l'appel ;
+  \item \fichier{<nom>\_exemple.hhr} : la première frame du premier
+    sprite ;
+  \item \fichier{exemple.asm} : \lstinline{sjasmplus --nologo exemple.asm}
+    produit \textbf{directement la cassette} \fichier{exemple.k7}
+    (l'assembleur relit le programme assemblé et l'écrit en blocs de
+    256~octets, avec l'en-tête de chargement et le bloc d'exécution de la
+    ROM \cite{mame-hector-k7}). Le programme, chargé en \texttt{\$6000},
+    masque les interruptions, place la pile en \texttt{\$C000}, rend la
+    mémoire vidéo visible, écrit les registres de couleur, remplit l'écran
+    d'un motif à quatre couleurs (octets \texttt{\$E4}/\texttt{\$1B} une
+    ligne sur deux) et affiche la frame jusqu'à quatre fois, aux quatre
+    décalages (par exemple en $x$ = 4, 25, 50 et~75 pour un sprite de
+    16~pixels de large) ; il ne rend pas la main. Une frame de plus de
+    24\,000~octets n'est pas incluse (le manifeste le dit).
+\end{itemize}
+
+\paragraph{Essai dans MAME (tutoriel).}
+\begin{enumerate}
+  \item Créer un projet \ui{Micronique Hector HRX, MX40c et MX80c}, mode
+    \id{sw-hr}, dessiner un sprite (les pixels gommés seront
+    transparents) ; ou, en ligne de commande :
+\begin{lstlisting}
+sprite-cli new --machine hector --mode sw-hr --size 16x16 hector.rsprite
+\end{lstlisting}
+  \item Exporter avec \id{hector-asm}, puis assembler :
+\begin{lstlisting}
+sprite-cli export hector.rsprite --format hector-asm --out k7
+cd k7 && sjasmplus --nologo exemple.asm
+\end{lstlisting}
+  \item Lancer MAME avec la ROM du HRX (ou du MX40c, \texttt{hec2mx40}) et
+    la cassette : \lstinline{mame hec2hrx -cass exemple.k7}. Au menu de la
+    ROM, taper \texttt{2} (\enquote{CASSETTE}) ; la ROM arrête le moteur
+    de la cassette au démarrage : la relancer par le menu de MAME
+    (touche \ui{Tab}, menu \enquote{Tape Control}, \enquote{Play}). Le programme
+    se charge en quelques secondes et démarre seul
+    (figure~\ref{fig:hector-capture}).
+\end{enumerate}
+Sur un 2HR ou un 2HR+, la ROM charge la cassette mais revient au menu sans
+la lancer : la routine reste utilisable depuis un autre programme.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.75\textwidth]{figures/captures/hector-k7.png}
+  \caption[Hector : cassette d'exemple \id{hector-asm} dans MAME]{Cassette
+    \fichier{exemple.k7} d'un sprite de 16×16 (quatre registres, trous
+    transparents) exécutée par MAME~0.264 en HRX (\texttt{hec2hrx}, ROM
+    d'origine) : capture réelle de 244×228 pixels, prise par
+    \id{sprite-verify hector} (cas~1). Le sprite est posé en $x$ = 4, 25,
+    50 et~75 (les quatre décalages) sur le motif de fond ; les pixels
+    transparents laissent voir le fond.}
+  \label{fig:hector-capture}
+\end{figure}
 
 \subsection{Atari Falcon 030 (\id{falcon-sprite}, \id{falcon-asm})}
 \label{sec:sauv-falcon}
@@ -5169,6 +5291,7 @@ Du moins au plus sûr :
   \id{plus4-bitmap}, \id{plus4-asm} & validé par émulateur & VICE 3.7.1 \cite{vice-ted} (\texttt{xplus4}, modèles Plus/4 et C16, noyau PAL 318004-03 de l'utilisateur, 12 décembre 2026), haute résolution et multicolore, programme d'exemple assemblé par vasm, sprite masqué en deux positions ; écran entier 320×200 comparé à l'écran attendu, 0~écart (section~\ref{sec:sauv-plus4}) \\
   \id{plus4-basic} & validé par émulateur & VICE 3.7.1 (\texttt{xplus4}, C16 et Plus/4, ROM BASIC~3.5 318006-01 de l'utilisateur, 12 décembre 2026) : programme exporté complété d'une bande de motif et de neuf appels (affichages avec tampon, restauration, bords, appels ignorés), haute résolution et multicolore, \texttt{memoire=16} et \texttt{64} ; écran entier comparé, 0~écart dans les cinq cas ; exemples livrés exacts sur C16 et Plus/4 (section~\ref{sec:basic-plus4}) \\
   \id{tms-graphic2}, \id{coleco-rom}, \id{msx1-patterns} (Coleco ADAM) & validé par émulateur & MAME 0.264 \cite{mame-adam} (pilote \texttt{adam}, ROM de l'utilisateur lues sur place, 12 décembre 2026), cartouche d'exemple assemblée par sjasmplus : sprites simples, plans superposés et grille × couches, puis deux sprites Graphic~II masqués sur fond rayé, dont un à cheval sur deux tiers de l'écran ; image entière 280×216 comparée, 0~pixel différent dans les cinq cas (section~\ref{sec:sauv-adam}) ; ColecoVision : mêmes cinq cas dans le pilote \texttt{coleco} (BIOS de l'utilisateur, 12 décembre 2026), 0~pixel différent \\
+  \id{hector-hr}, \id{hector-asm} & validé par émulateur & MAME 0.264 \cite{mame-hector} (pilotes \texttt{hec2hrx}, \texttt{hec2mx40}, \texttt{hec2mx80}, \texttt{hec2mdhrx}, ROM de l'utilisateur lues sur place, 12 décembre 2026), cassette \fichier{.k7} d'exemple assemblée par sjasmplus, chargée par le menu de la ROM : couleurs et trous aux quatre décalages, demi-teinte, bords et positions refusées, sprite de 96×64 ; écran entier 244×228 comparé, 0~pixel différent dans les quatre cas (section~\ref{sec:sauv-hector}) ; 2HR et 2HR+ non exécutés \\
   \id{tms-graphic2}, \id{msx1-g2-rom} (MSX1, Graphic~II) & validé par émulateur & msxec 20241224 \emph{et} openMSX 19.1 (C-BIOS MSX1), 12 décembre 2026 : cartouche d'exemple assemblée, sprite 24×16 et sprite 8×56 à cheval sur deux tiers, chacun deux fois sur un fond rayé ; 0~pixel différent, à une permutation de palette près (les deux émulateurs n'ont pas la palette de MAME) ; TI-99/4A : même format, non émulé, validé par tests \\
   \id{cpc-linear}, \id{cpc-asm} & validé par émulateur & cpcec 20241224, modes 0, 1 et 2, via la routine \id{cpc\_draw\_masked} ; sur CPC Plus (cpcec \texttt{-m3}, 23 novembre 2026), modes logiciels 0, 1 et 2 avec des encres de 12~bits hors des 27 couleurs du CPC, cartouche \fichier{exemple.cpr} \\
   \id{cpc-basic}, \id{cpc-basic-ext} & validé par émulateur & cpcec 20241224 (28 novembre 2026), modes 0, 1 et 2, familles A (\texttt{CALL}) et B (RSX \texttt{|SPRITE}) : programme exporté placé sur une disquette \fichier{.dsk} lancée par cpcec, frames 0 et 1 en deux positions sur un fond à motif et appel hors de l'écran ; 0 pixel différent dans les six cas (chapitre~\ref{chap:basic}) \\

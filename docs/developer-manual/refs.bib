@@ -1079,3 +1079,52 @@
   urldate = {2026-12-12},
   note    = {relevés de \texttt{sprite-verify adam-smartbasic} : registres de \texttt{HGR2}, \texttt{LOMEM}, \texttt{FRE(0)}, lecteurs \texttt{D5}/\texttt{D6} ; référence \texttt{[adam-smartbasic]}}
 }
+
+@online{mame-hector,
+  author  = {{MAMEdev}},
+  title   = {{MAME} 0.264 : pilotes Micronique Hector (src/mame/hec2hrp/hec2hrp.cpp, hec2hrp\_v.cpp, hec2hrp\_m.cpp)},
+  url     = {https://github.com/mamedev/mame/tree/mame0264/src/mame/hec2hrp},
+  urldate = {2026-12-12},
+  note    = {Écran haute résolution (228 lignes de 64 octets, pixel de gauche dans les bits 1--0, 244 colonnes affichées), registres de couleur \texttt{\$1000} et \texttt{\$1800}, banque vidéo \texttt{\$0800}/\texttt{\$0808}, pilotes \texttt{hec2hrx}, \texttt{hec2mx40}, \texttt{hec2mx80}, \texttt{hec2mdhrx} utilisés par \texttt{sprite-verify hector} ; référence \texttt{[hector]}}
+}
+
+@online{mame-hector-k7,
+  author  = {{MAMEdev}},
+  title   = {{MAME} 0.264 : format de cassette Hector (src/lib/formats/hect\_tap.cpp)},
+  url     = {https://github.com/mamedev/mame/blob/mame0264/src/lib/formats/hect_tap.cpp},
+  urldate = {2026-12-12},
+  note    = {Fichier \texttt{.k7} : blocs [longueur][octets], longueur 0 = 256 ; référence \texttt{[hector]}}
+}
+
+@manual{micronique-hrx,
+  author       = {{Micronique}},
+  title        = {Auto-formation sur Hector HRX},
+  organization = {Micronique},
+  note         = {Manuel de l'utilisateur, scan publié par le site DCHector (\url{https://dchector.pages-perso.free.fr/}), lu le 2026-12-12 : instructions COLOR (4 couleurs parmi 8) et BRIGHT (« n'est active que sur la couleur numéro 2 »), pages 19--20 ; référence \texttt{[hector]}}
+}
+
+@online{contant-forth-hector,
+  author  = {Dominique Contant},
+  title   = {Désassemblage du Forth Hector},
+  version = {1.2},
+  year    = {2021},
+  url     = {https://dchector.pages-perso.free.fr/},
+  urldate = {2026-12-12},
+  note    = {Mots COLOR (ROM \texttt{\$0BC9}) et BRIGHT (\texttt{\$0BE4}) du HRX ; référence \texttt{[hector]}}
+}
+
+@online{wiki-hector,
+  author  = {{Wikipedia}},
+  title   = {Hector (microcomputer)},
+  url     = {https://en.wikipedia.org/wiki/Hector_(microcomputer)},
+  urldate = {2026-12-12},
+  note    = {Modèles 2HR, 2HR+, HRX, MX ; « 243 × 231 in 4 colours » (désaccord avec MAME consigné) ; référence \texttt{[hector]}}
+}
+
+@online{conte-cthulhu,
+  author  = {Thomas Conte},
+  title   = {Don't Wake Cthulhu : jeu pour Hector HRX},
+  url     = {https://github.com/tomconte/dontwakecthulhu},
+  urldate = {2026-12-12},
+  note    = {Jeu amateur (GPL-3.0, lu sans copie) : ordre des pixels, registres de couleur et en-têtes \texttt{.k7} \texttt{\$FF}/\texttt{\$FD} concordants ; référence \texttt{[hector]}}
+}

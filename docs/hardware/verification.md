@@ -2955,6 +2955,103 @@ la routine).
 Statut de `adam-smartbasic` : **validé par émulateur**. Non essayé sur
 matériel ; SmartBASIC v1.0 seulement.
 
+### [hector] Micronique Hector HRX, MX40c, MX80c (et 2HR, 2HR+) — écran haute résolution (demande de l'utilisateur, 2026-12-12, ADR-081)
+
+Machine absente du cahier d'inception : ajout demandé par l'utilisateur.
+L'Hector n'a **aucun sprite matériel** ; le profil ne propose que des
+sprites logiciels dessinés dans la mémoire vidéo.
+
+**Sources** (lues le 2026-12-12) :
+
+- **MAME 0.264**, `src/mame/hec2hrp/` : `hec2hrp_v.cpp` (`hector_hr` :
+  228 lignes de 64 octets, 4 pixels de 2 bits par octet, pixel de gauche
+  dans les bits 1–0 ; `set_visible_area(0, 243, 0, 227)` ; mode BR 32
+  octets par ligne pour la compatibilité Hector 1 ; mode 80 colonnes 1 bit
+  du MX80c), `hec2hrp_m.cpp` (`color_a_w` en `$1000` : couleur 0 = bits
+  2–0, couleur 2 = bits 5–3, bits 6–7 = moteur et écriture de la cassette ;
+  `color_b_w` en `$1800` : couleur 1 = bits 2–0, couleur 3 = bits 5–3,
+  **bit 6 = demi-teinte de la couleur 2 seulement**, bit 7 = son ;
+  `switch_bank_w` : sur le HRX et le MX, écrire en `$0800` place la
+  mémoire vidéo en `$C000`–`$FFFF`, en `$0808` la RAM de programme ;
+  `init_palette` : stylos 0–7 à 255, 8–15 à 128 ; couleurs initiales noir,
+  rouge, blanc, jaune), `hec2hrp.cpp` (pilotes `hec2hr`, `hec2hrp`,
+  `hec2hrx`, `hec2mdhrx`, `hec2mx40`, `hec2mx80`), `formats/hect_tap.cpp`
+  (fichier `.k7` = suite de blocs `[longueur][octets]`, longueur 0 = 256) ;
+- **ROM du HRX de l'utilisateur** (`hec2hrx` de `hec2hrp.zip`, SHA-1
+  `744336b2acc76acd7c245b562bdc96dca155b066`, extraite temporairement sous
+  `target/verify/hector-dasm` pour le désassemblage par `z88dk-dis`, puis
+  supprimée) : effacement de l'écran en `$1548` (`LD HL,$C000`, `LDIR` de
+  `$3900` octets : 228 lignes) ; `COLOR` en `$0BC9` (codes en
+  `$FE64`–`$FE67`), écriture des registres en `$19E1`/`$065E`
+  (`$1000` = c0 | c2 << 3, `$1800` = c1 | c3 << 3 | demi-teinte << 6,
+  bits de cassette et de son conservés) ; `BRIGHT` en `$0BE4` ; chargeur
+  de cassette en `$021C` : en-tête de 5 octets (adresse, longueur, type),
+  type `$FF` = données, `$FD` = **exécution** (BC = adresse, la
+  « longueur » non nulle devient SP, saut par `RET`, interruptions
+  masquées), `$FE` = remplissage, `$FC` = saut ; la ROM du 2HR+ (même
+  archive) efface `$39C0` octets (231 lignes) et rend la main au menu sur
+  le type `$FD` ;
+- **Micronique, *Auto-formation sur Hector HRX*** (manuel, scan DjVu du
+  site DCHector, pages 19–20, lues par OCR) : `COLOR` choisit « parmi les 8
+  couleurs de base » les 4 de l'écran (0 noir, 1 rouge, 2 vert, 3 jaune, 4
+  bleu, 5 magenta, 6 cyan, 7 blanc) ; `BRIGHT` « n'est active que sur la
+  couleur numéro 2 » ;
+- **D. Contant, *Désassemblage du Forth Hector*** (v1.2, 2021, site
+  DCHector) : mots `COLOR` → `$0BC9`, `BRIGHT` → `$0BE4` (concorde avec la
+  ROM) ;
+- **Wikipedia (en), *Hector (microcomputer)*** : 2HR, 2HR+, HRX, MX,
+  « 243 × 231 in 4 colours », Z80A, HRX 64 Ko et Forth en ROM, MX : BASIC
+  3X, Forth, Logo, assembleur ;
+- **T. Conte, *Don't Wake Cthulhu*** (jeu amateur pour HRX, GPL-3.0, lu sans
+  copie) : même ordre des pixels, mêmes registres, en-têtes `.k7` `$FF` et
+  `$FD` : corrobore les points ci-dessus.
+
+| Point | Valeur retenue | Source | Confiance |
+|---|---|---|---|
+| Sprites | aucun sprite matériel : logiciel seulement | MAME, manuel | haute |
+| Mémoire vidéo | `$C000`, 64 octets par ligne, lignes consécutives ; HRX/MX : banque (`$0800` vidéo, `$0808` programme) ; 2HR/2HR+ : fixe | MAME, ROM du HRX | haute |
+| Pixels | 2 bits, pixel de gauche dans les bits 1–0 | MAME, jeu amateur ; **validé par émulateur** | haute |
+| Lignes, colonnes | 228 lignes ; 256 pixels en mémoire, 244 affichés par MAME | MAME ; ROM du HRX (228 lignes effacées) | haute (lignes), moyenne (244 colonnes : MAME seul) |
+| Couleurs | 4 registres communs à l'écran parmi 8 (bit 0 rouge, bit 1 vert, bit 2 bleu) ; demi-teinte du registre 2 seulement → 15 couleurs distinctes, 4 à la fois | MAME, ROM, manuel Micronique | haute |
+| Couleurs d'affichage | celles de MAME (255 et 128 par composante) ; signal réel non mesuré | MAME | moyenne |
+| Écriture des registres | `$1000` avant `$1800` (MAME : `color_a_w` efface la demi-teinte) ; bits de cassette et de son à 0 | MAME | haute |
+| Ratio des pixels | **non mesuré** (affiché carré dans l'éditeur) | — | faible |
+| Modèles | HRX, MX40c, MX80c, HRX à mini-disque : même mode, **validés par émulateur** ; 2HR, 2HR+ : même mode d'après MAME, non lancés (leur ROM n'exécute pas la cassette) | MAME | haute (HRX, MX), moyenne (2HR, 2HR+) |
+
+**Désaccords** : Micronique et Wikipedia annoncent 243×231 ; MAME affiche
+244×228 et la ROM du HRX efface 228 lignes, celle du 2HR+ 231. Décision :
+228 lignes et 244 colonnes affichées (ce que montre l'émulateur de
+vérification) ; la routine accepte toute position dont le sprite tient dans
+la mémoire de la ligne (`x + w ≤ 256`) et de l'écran (`y + h ≤ 228`).
+
+**Mesure en émulateur (sonde, 2026-12-12)** : une cassette d'essai
+(registres `$1000` = `$08`, `$1800` = `$3A`, mémoire vidéo remplie de
+`$E4`) donne, de gauche à droite, noir, vert, rouge, blanc : registre 0 =
+bits 1–0, ordre des registres et couleurs confirmés. Démarrage : menu
+« 1 FORTH 2 CASSETTE 3 CARTOUCHE 4 DISQUETTE 5 HECTOR 1 » (HRX ; MX : plus
+« 6 ASSEMBLEX 7 BASIC 3X 8 MONITRIX ») ; la ROM coupe le moteur de la
+cassette au démarrage, ce qui arrête la cassette de MAME : la lecture se
+relance par Lua (`cassettes[":cassette"]:play()`), comme l'utilisateur la
+relance par le menu des images de MAME.
+
+**Vérification** (`sprite-verify hector`, 2026-12-12, MAME 0.264, ROM de
+l'utilisateur lues en place dans `~/Emulations/Hector` par `-rompath`,
+sans fenêtre ; cassettes de `hector-asm` assemblées par sjasmplus 1.21.0 ;
+capture 244×228 comparée exactement au modèle, lui-même vérifié contre une
+peinture directe de l'image éditée) :
+
+| Cas | Contenu | Pilotes | Résultat |
+|---|---|---|---|
+| 1 | 16×16, palette noir, rouge, blanc, jaune, trous ; 4 copies en x = 4, 25, 50, 75 (décalages 0 à 3) | `hec2hrx`, `hec2mx40`, `hec2mx80`, `hec2mdhrx` | **0 pixel différent** |
+| 2 | 13×9, palette bleu, noir, magenta demi-teinte, cyan (`$1800` = `$70`) | les quatre | **0 pixel différent** |
+| 3 | 13×9 en (0, 0), (231, 0), (0, 219), (231, 219), (243, 100) ; positions refusées (250, 40) et (100, 220) | `hec2hrx` | **0 pixel différent** (rien de dessiné aux positions refusées) |
+| 4 | 96×64, cassette de 53 blocs (12 861 octets de programme et de données), 4 copies sur deux rangées | `hec2hrx` | **0 pixel différent** |
+
+**Non vérifié** : matériel réel ; 2HR et 2HR+ (même mode d'après MAME, mais
+leur ROM charge la cassette sans l'exécuter) ; ratio des pixels ; couleurs
+du signal réel ; mode BR (Hector 1) et mode 80 colonnes du MX80c (non
+proposés).
+
 ### [atari-st] Atari ST / STE — sprites logiciels en bitplans (jalon 4)
 
 | Point | Valeur retenue | Confiance |
@@ -3268,7 +3365,7 @@ positions de la routine `sam_draw_masked` sont des colonnes d'octets
 
 L'outil `sprite-verify` (`cargo run -p sprite-verify -- <cible>`, cibles
 `spectrum`, `c64`, `c64-composite`, `cpc`, `cpcplus`, `cpcplus-composite`, `cpcplus-basic`, `msx1`, `msx1-composite`, `msx2`, `msx2-or`, `msx2-composite`, `msx2plus`, `turbor`, `sam`,
-`amiga`, `amiga-composite`, `aga`, `aga-composite`, `amiga-sw`, `archimedes`, `atari`, `next`, `next-composite`, `oric`, `rp6502`, `rp6502-basic`, `rp6502-composite`, `thomson`, `cga`, `ega`, `gwbasic`, `tandy`, `vga`, `plus4`, `plus4-basic`, `adam` ou `all`) exécute les exports dans de vrais émulateurs et compare
+`amiga`, `amiga-composite`, `aga`, `aga-composite`, `amiga-sw`, `archimedes`, `atari`, `next`, `next-composite`, `oric`, `rp6502`, `rp6502-basic`, `rp6502-composite`, `thomson`, `cga`, `ega`, `gwbasic`, `tandy`, `vga`, `plus4`, `plus4-basic`, `adam`, `hector` ou `all`) exécute les exports dans de vrais émulateurs et compare
 l'écran pixel par pixel (ou octet par octet) à un modèle indépendant de
 l'écran attendu. Chaque vérification contrôle aussi que les données
 exportées redonnent le dessin (« dessin ↔ données »). Fichiers, captures et
@@ -3281,6 +3378,7 @@ rapport : `target/verify/<cible>/`. Résultats du **2026-11-22** :
 | `plus4-bitmap` + `plus4-asm` (haute résolution et multicolore, `sprite-verify plus4`, 2026-12-12) | VICE 3.7.1 (`xplus4`, modèles `plus4pal` et `c16pal`, noyau PAL 318004-03 de l'utilisateur, palette du profil en `.vpl`, sans filtre) | `.prg` d'exemple de l'export assemblé par vasm (`10 SYS4109`, bitmap `$2000`, matrices `$0800`/`$0C00`) ; `-autostartprgmode 1 -limitcycles -exitscreenshot` ; écran entier comparé au modèle `native::plus4::Screen` | **0 écart** dans les quatre cas (voir `[ted]`) |
 | `plus4-basic` (BASIC 3.5, haute résolution et multicolore, `sprite-verify plus4-basic`, 2026-12-12) | VICE 3.7.1 (`xplus4`, `plus4pal` et `c16pal`, ROM de l'utilisateur) | `.bas` exporté, tokenisé par l'éditeur, lignes d'appel ajoutées après le chargement ; exemple livré arrêté après quelques tours ; écran entier comparé au modèle `native::plus4::Screen` | **0 écart** dans les cinq cas pilotés, exemples exacts (voir `[ted-basic]`) |
 | `coleco-rom` + `tms-graphic2` + `msx1-patterns` (Coleco ADAM, `hw-sprite`, `hw-composite`, `sw-graphic2`, `sprite-verify adam`, 2026-12-12) | MAME 0.264 (pilote `adam`, ROM de l'utilisateur lues en place, sans fenêtre) | cartouche `.rom` d'exemple assemblée par sjasmplus (en-tête `$55 $AA`), `-cart1`, capture après 3 s émulées ; 280×216 avec la bordure comparés au modèle (`tms_graphic2::Screen`, sprites du TMS9918A) | **0 pixel différent** dans les cinq cas (voir `[adam]`) ; ColecoVision non émulé (BIOS absent) |
+| `hector-asm` + `hector-hr` (Micronique Hector, `sw-hr`, `sprite-verify hector`, 2026-12-12) | MAME 0.264 (pilotes `hec2hrx`, `hec2mx40`, `hec2mx80`, `hec2mdhrx`, ROM de l'utilisateur lues en place, sans fenêtre) | cassette `.k7` d'exemple assemblée par sjasmplus, chargée par le menu « 2 CASSETTE » de la ROM et exécutée (bloc `$FD`) ; capture 244×228 comparée au modèle `native::hector::Screen` | **0 pixel différent** dans les quatre cas (voir `[hector]`) ; 2HR+ non exécuté |
 | `adam-smartbasic` (Coleco ADAM, SmartBASIC v1.0, `hw-sprite`, `hw-composite`, `sw-graphic2`, `sprite-verify adam-smartbasic`, 2026-12-12) | MAME 0.264 (pilote `adam`, ROM de l'utilisateur, SmartBASIC v1.0 TOSEC extrait dans un répertoire temporaire, sans fenêtre) | programme exporté chargé par `RUN NOM,D6` depuis une disquette EOS ou tapé au clavier, lignes d'appel ajoutées ; disquettes exportées telles quelles (exemples) ; 280×216 avec la bordure comparés au modèle | **0 pixel différent** dans les neuf cas (voir `[adam-smartbasic]`) |
 | `c64-raw`, mode composé `hw-composite` (`sprite-verify c64-composite`, 2026-12-04) | VICE 3.7.1 (`x64sc`, palette Pepto) | `.prg` : chargeur 6502, trois blocs en `$2000`–`$20BF` (pointeurs 128–130), contour haute résolution devant, corps multicolore (`$D01C` = `%010`), couche haute résolution derrière, même X/Y ; X = 160 puis X = 161 | **0 écart** aux deux abscisses (point (a) du § 2.2 confirmé dans VICE) |
 | `a2-basic` (famille A) et `a2-basic-ext` (famille B), HGR, LGR, DLGR (2026-11-28) | MAME 0.264 (apple2e, slots 4 et 6 vides) | programme saisi touche par touche par le clavier naturel : chargement des `DATA`, `CALL 24576` ou `&`, fond, frames 0 et 1, appels hors écran (zones témoins), sauvegarde et restauration du fond ; capture 560×192 | **0 point différent** dans les six cas |

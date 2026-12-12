@@ -1,7 +1,8 @@
 //! Test d'intégration : créer → dessiner → animer → sauvegarder → recharger
 //! → exporter → vérifier les métadonnées, pour un profil PC moderne et un
 //! profil rétro contraint (ZX Spectrum, Commodore Plus/4 multicolore, Coleco
-//! ADAM en Graphic II), plus la non-régression d'une conversion de machine.
+//! ADAM en Graphic II, Micronique Hector), plus la non-régression d'une
+//! conversion de machine.
 
 // Fichier de test : les fonctions utilitaires (non marquées #[test]) peuvent
 // aussi utiliser unwrap (CLAUDE.md §4 autorise unwrap dans les tests).
@@ -219,6 +220,84 @@ fn plus4_multicolor_full_workflow() {
     }
     let files = run_export(&back, "png-atlas", &ExportScope::Project).unwrap();
     assert!(files.iter().any(|f| f.name.ends_with(".png")));
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+/// Micronique Hector HR : demi-teinte sur le registre 2, dessin, deuxième
+/// frame décalée, sauvegarde et rechargement sans perte, export natif relu
+/// par le modèle de la mémoire vidéo à une colonne non multiple de 4,
+/// programme d'exemple.
+#[test]
+fn hector_full_workflow() {
+    use sprite_formats::native::hector::{Screen, encoded_len};
+    let (_, mode) = find_mode("hector", "sw-hr").unwrap();
+    let size = Size::new(10, 7);
+    let mut p = new_project("hector", "sw-hr", size);
+    // Registres : bleu, noir, vert demi-teinte, blanc.
+    p.palettes[0].entries = [4, 0, 10, 7].map(sprite_core::HwColor).to_vec();
+    let fr0 = SpriteRef::new(0, 0).anim(0).frame(0);
+    {
+        let f = p.frame_mut(fr0).unwrap();
+        for pt in size.rect().points() {
+            let ink = match (pt.x * 2 + pt.y) % 5 {
+                0 => Ink::Erase,
+                v => Ink::Color((v - 1) as u32),
+            };
+            f.paint(pt, ink, mode.transparency);
+        }
+    }
+    let copy =
+        sprite_core::tools::transform::shift(p.frame(fr0).unwrap(), 3, 0, true, mode.transparency)
+            .unwrap();
+    let mut h = History::default();
+    h.execute(
+        &mut p,
+        Edit::InsertFrame {
+            anim: fr0.anim,
+            index: 1,
+            frame: Box::new(copy),
+        },
+    )
+    .unwrap();
+    let report = validate_project(&p);
+    assert!(!report.has_errors(), "{:?}", report.diagnostics);
+
+    let dir = temp_dir("hector");
+    let path = dir.join("hector.rsprite");
+    save_project(&path, &p).unwrap();
+    let back = load_project(&path).unwrap();
+    assert_eq!(back, p);
+
+    let files = run_export(&back, "hector-hr", &ExportScope::Project).unwrap();
+    let hhr = files.iter().find(|f| f.name.ends_with(".hhr")).unwrap();
+    let per_frame = encoded_len(size);
+    assert_eq!(hhr.bytes.len(), 2 * per_frame);
+    let manifest = files
+        .iter()
+        .find(|f| f.name.ends_with(".manifest.txt"))
+        .unwrap();
+    let text = String::from_utf8_lossy(&manifest.bytes);
+    // $1000 = 4 | 2 << 3 ; $1800 = 0 | 7 << 3 | demi-teinte << 6.
+    assert!(text.contains("$1000 = $14, $1800 = $78"), "{text}");
+    let ctx = ColorContext::for_sprite(mode, &back, &back.sheets[0].sprites[0]);
+    for k in 0..2 {
+        let mut screen = Screen::filled(&[0xFF]);
+        let (x0, y0) = (37, 101);
+        assert!(screen.draw(&hhr.bytes[k * per_frame..], x0, y0).unwrap());
+        let f = back.frame(SpriteRef::new(0, 0).anim(0).frame(k)).unwrap();
+        for pt in size.rect().points() {
+            let got = screen.value(x0 + pt.x as u32, y0 + pt.y as u32);
+            if f.is_opaque(pt, mode.transparency) {
+                let v = f.pixels.get(pt).unwrap();
+                assert_eq!(u32::from(got), v, "frame {k} {pt:?}");
+                assert!(ctx.codes.get(v as usize).is_some());
+            } else {
+                assert_eq!(got, 3, "fond conservé, frame {k} {pt:?}");
+            }
+        }
+    }
+    let files = run_export(&back, "hector-asm", &ExportScope::Project).unwrap();
+    assert!(files.iter().any(|f| f.name == "exemple.asm"));
     std::fs::remove_dir_all(dir).unwrap();
 }
 

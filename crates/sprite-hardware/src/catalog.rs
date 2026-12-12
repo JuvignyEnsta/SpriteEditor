@@ -6,7 +6,7 @@
 use crate::model::{MachineProfile, ModeProfile};
 use crate::profiles::{
     adam, amiga, apple2, apple2gs, archimedes, atari, c64, cga, cpc, cpcplus, dai, ega, enterprise,
-    msx1, msx2, msx2plus, next, oric, pc, planned, plus4, ql, rp6502, sam, spectrum, tandy,
+    hector, msx1, msx2, msx2plus, next, oric, pc, planned, plus4, ql, rp6502, sam, spectrum, tandy,
     thomson, ti99, vga,
 };
 use sprite_i18n::ts;
@@ -295,6 +295,23 @@ const IMPLEMENTED: &[MachineProfile] = &[
         ),
     },
     MachineProfile {
+        id: "hector",
+        name: ts!("Micronique Hector HRX, MX40c et MX80c"),
+        family: "Micronique",
+        models: &[
+            ts!("Hector HRX (64 Ko de RAM, Forth en ROM ; avec Disc II ou mini-disque)"),
+            ts!("Hector MX40c et MX80c (même mode haute résolution)"),
+            ts!(
+                "Hector 2HR et 2HR+ : même mode d'après MAME, mémoire vidéo sans banque ; leur ROM charge la cassette d'exemple sans la lancer"
+            ),
+        ],
+        modes: hector::MODES,
+        planned: &[],
+        notes: ts!(
+            "Sprites logiciels uniquement (aucun sprite matériel) ; 4 couleurs communes à l'écran parmi 8, demi-teinte possible sur la couleur 2."
+        ),
+    },
+    MachineProfile {
         id: "enterprise",
         name: "Enterprise 64/128",
         family: "Enterprise / Elan",
@@ -518,6 +535,13 @@ mod tests {
                         PaletteRule::SharedThenFixed { shared, fixed } => {
                             let d = mode.default_palette;
                             assert_eq!(&d[usize::from(shared)..], fixed, "{}/{}", m.id, mode.id);
+                        }
+                        PaletteRule::Slots(slots) => {
+                            let d = mode.default_palette;
+                            assert_eq!(d.len(), slots.len(), "{}/{}", m.id, mode.id);
+                            for (c, s) in d.iter().zip(slots) {
+                                assert!(s.contains(c), "{}/{} code {c}", m.id, mode.id);
+                            }
                         }
                         PaletteRule::HalfBrite => {
                             let d = mode.default_palette;

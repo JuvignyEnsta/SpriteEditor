@@ -605,6 +605,77 @@ lui conviennent aussi, et elles y ont été vérifiées (voir plus bas).
   \label{fig:tms-segments}
 \end{figure}
 
+\subsection{Micronique Hector (\id{hector}) --- HRX, MX40c, MX80c ; 2HR, 2HR+}
+\label{sec:hector}
+
+Ajouté à la demande de l'utilisateur (12~décembre 2026) ; machine absente
+du cahier d'inception. L'Hector n'a \textbf{aucun sprite matériel} : les
+sprites sont dessinés par un programme dans la mémoire vidéo (sprites
+\textbf{logiciels}) \cite{mame-hector,micronique-hrx}. Un seul mode,
+\id{sw-hr}, l'écran \textbf{haute résolution} commun au HRX, au MX40c et
+au MX80c (et, d'après MAME, au 2HR et au 2HR+) :
+\begin{itemize}
+  \item Écran de 228~lignes. Chaque ligne occupe 64~octets, soit 256~pixels
+    en mémoire, dont \textbf{244} sont affichés par MAME ; Micronique
+    annonçait 243×231 \cite{wiki-hector} (désaccord consigné dans
+    \fichier{docs/hardware/verification.md}). Un octet contient 4~pixels
+    de 2~bits, le pixel de \textbf{gauche dans les bits 1--0}
+    (figure~\ref{fig:hector-octet}~a).
+  \item \textbf{Quatre couleurs à la fois, communes à tout l'écran} : la
+    valeur d'un pixel (0 à 3) désigne l'un des quatre \textbf{registres de
+    couleur}, chacun choisi parmi les 8 couleurs de base (noir, rouge,
+    vert, jaune, bleu, magenta, cyan, blanc). Le registre~2 peut en plus
+    être en \textbf{demi-teinte} (instruction BRIGHT : \enquote{n'est
+    active que sur la couleur numéro~2} \cite{micronique-hrx}), d'où
+    15~couleurs différentes, dont 4 à l'écran (figure~\ref{fig:hector-octet}~b).
+  \item Dans l'éditeur, la palette d'un sprite a donc \textbf{exactement
+    4~entrées}, les quatre registres. Les entrées 0, 1 et 3 n'acceptent
+    que les 8 couleurs pleines ; l'entrée~2 accepte aussi les
+    7~demi-teintes (la demi-teinte du noir est le noir). Le sélecteur de
+    couleur (Maj+clic sur une entrée) ne propose que les couleurs
+    admises ; une palette non conforme (demi-teinte ailleurs que dans
+    l'entrée~2, nombre d'entrées différent de~4) est signalée et refuse
+    l'export. Palette par défaut : noir, rouge, blanc, jaune (couleurs du
+    menu de démarrage du HRX).
+  \item Les registres étant communs à l'écran, des sprites dont les
+    palettes diffèrent ne peuvent pas être affichés ensemble avec leurs
+    couleurs : le diagnostic l'indique par un avertissement.
+  \item Transparence : \textbf{masque} (outil gomme) ; aucune couleur
+    n'est transparente, la couleur~0 est une vraie couleur.
+  \item Taille libre jusqu'à 244×228, grille de 4×4 ; le sprite est posé
+    \textbf{au pixel près} (l'export contient ses quatre décalages).
+    Le rapport largeur/hauteur des pixels n'a pas été mesuré : ils sont
+    affichés carrés.
+  \item Conversion depuis une autre machine : l'éditeur choisit les quatre
+    registres qui représentent le mieux les couleurs du sprite (en
+    plaçant au besoin une couleur sombre en demi-teinte dans l'entrée~2) ;
+    les couleurs sans registre exact sont signalées comme pertes et
+    remplacées par la plus proche (chapitre~\ref{chap:conversion}).
+  \item Exports : \id{hector-hr} (données) et \id{hector-asm} (routine Z80
+    et cassette \fichier{.k7} d'exemple), \textbf{validés par émulateur}
+    (MAME 0.264 : HRX, MX40c, MX80c et HRX à mini-disque, ROM de
+    l'utilisateur ; section~\ref{sec:sauv-hector}) ; \id{png-atlas} et
+    générateurs de code.
+  \item 2HR et 2HR+ : même écran d'après MAME, mais leur ROM charge la
+    cassette d'exemple sans la lancer ; non vérifiés.
+  \item Non fait : mode basse résolution (Hector~1), mode 80~colonnes du
+    MX80c, export BASIC ou Forth, découpage d'un sprite au bord de
+    l'écran, essai sur matériel.
+\end{itemize}
+
+\begin{figure}[htbp]
+  \centering
+  \resizebox{\linewidth}{!}{\input{figures/hector-octet}}
+  \caption[Écran haute résolution de l'Hector]{Micronique Hector, écran
+    haute résolution : (a) un octet contient 4~pixels de 2~bits, le pixel
+    de gauche dans les bits 1--0 ; (b) la valeur d'un pixel désigne l'un
+    des quatre registres de couleur, communs à tout l'écran ; seule la
+    couleur~2 peut être en demi-teinte ; (c) un sprite masqué
+    (format \id{hector-hr}) ne change que ses propres pixels. Octets réels
+    de l'export.}
+  \label{fig:hector-octet}
+\end{figure}
+
 \subsection{MSX2 (\id{msx2}) --- VDP V9938}
 \label{sec:msx2}
 
@@ -3006,7 +3077,9 @@ et le 640×350 en 16 couleurs parmi 64 exige 128~Ko de mémoire vidéo. Le
 Tandy 1000 SL/TL/RL (section~\ref{sec:tandy}), ajouté le même jour, est
 aussi hors cahier : son mode 640×200 en 16 couleurs n'est pas documenté par
 Tandy, n'a pas de numéro de mode BIOS et emprunte 48~Ko de mémoire DOS ;
-les règles viennent d'un émulateur. Les
+les règles viennent d'un émulateur. Le Micronique Hector
+(section~\ref{sec:hector}), ajouté le 12~décembre 2026, est aussi hors
+cahier et n'a aucun mode prévu. Les
 informations recueillies pour les préparer, et les corrections apportées au
 cahier (tableau~\ref{tab:corrections}), sont consignées dans
 \fichier{docs/hardware/verification.md}.

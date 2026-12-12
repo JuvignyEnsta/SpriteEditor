@@ -6402,3 +6402,177 @@ msgstr "Ein VRAM-Byte an Adresse DE; Modus 0: gelesen, gesichert falls v_save <>
 
 msgid "Mode 0 : (octet AND (v_src)) OR (v_src + 1), v_src += 2 ; mode 1 : octet sauvé."
 msgstr "Modus 0: (Byte AND (v_src)) OR (v_src + 1), v_src += 2; Modus 1: gesichertes Byte."
+
+msgid "{name} : « {} » {}×{}, {} frame(s) de {len} octets (4 décalages : {} octets par ligne)"
+msgstr "{name}: „{}“ {}×{}, {} Frame(s) zu {len} Bytes (4 Verschiebungen: {} Bytes pro Zeile)"
+
+msgid "  registres de couleur : $1000 = ${r1000:02X}, $1800 = ${r1800:02X} (écrire $1000 d'abord)"
+msgstr "  Farbregister: $1000 = ${r1000:02X}, $1800 = ${r1800:02X} ($1000 zuerst schreiben)"
+
+msgid "hector_draw.asm : routine hector_draw."
+msgstr "hector_draw.asm: Routine hector_draw."
+
+msgid "Pas de programme d'exemple : la première frame ({} octets) ne tient pas entre $6000 et la pile en $C000 avec le programme (au plus {} octets)."
+msgstr "Kein Beispielprogramm: das erste Frame ({} Bytes) passt mit dem Programm nicht zwischen $6000 und den Stapel bei $C000 (höchstens {} Bytes)."
+
+msgid "exemple.asm : « {} », frame {}, aux positions {} ; fond : motif ${:02X}/${:02X} ; $1000 = ${:02X}, $1800 = ${:02X}. sjasmplus exemple.asm produit exemple.k7."
+msgstr "exemple.asm: „{}“, Frame {}, an den Positionen {}; Hintergrund: Muster ${:02X}/${:02X}; $1000 = ${:02X}, $1800 = ${:02X}. sjasmplus exemple.asm erzeugt exemple.k7."
+
+msgid "Hector HRX et MX : sprite masqué au pixel près (4 décalages précalculés)"
+msgstr "Hector HRX und MX: pixelgenaues maskiertes Sprite (4 vorberechnete Verschiebungen)"
+
+msgid "Par frame : en-tête de 13 octets (hauteur h, puis pour chaque décalage s = 0 à 3 : largeur en octets L = (w + s + 3) / 4 et position du bloc, 2 octets poids faible d'abord), puis les quatre blocs : ligne par ligne, L paires (masque, données). 4 pixels de 2 bits par octet, pixel de gauche dans les bits 1–0 (comme la mémoire vidéo en $C000, 64 octets par ligne) ; pixel p du sprite dans l'octet (p + s) / 4 ; masque 11 = pixel transparent (écran conservé), 00 = pixel du sprite ; données = numéro du registre de couleur (index de palette 0–3). Écran = (écran AND masque) OR données. Les registres $1000 et $1800 (communs à l'écran) sont donnés dans le manifeste. Position au pixel près ; routine d'affichage : voir hector-asm."
+msgstr "Pro Frame: 13-Byte-Kopf (Höhe h, dann für jede Verschiebung s = 0 bis 3: Breite in Bytes L = (w + s + 3) / 4 und Blockposition, 2 Bytes, niederwertiges Byte zuerst), dann die vier Blöcke: Zeile für Zeile, L Paare (Maske, Daten). 4 Pixel zu 2 Bit pro Byte, linkes Pixel in den Bits 1–0 (wie der Videospeicher bei $C000, 64 Bytes pro Zeile); Sprite-Pixel p im Byte (p + s) / 4; Maske 11 = transparentes Pixel (Bildschirm bleibt), 00 = Sprite-Pixel; Daten = Nummer des Farbregisters (Palettenindex 0–3). Bildschirm = (Bildschirm AND Maske) OR Daten. Die Register $1000 und $1800 (für den ganzen Bildschirm) stehen im Manifest. Pixelgenaue Position; Anzeigeroutine: siehe hector-asm."
+
+msgid "Hector HRX et MX : routine Z80 d'affichage masqué (sjasmplus) + cassette .k7 d'exemple"
+msgstr "Hector HRX und MX: Z80-Routine für maskierte Anzeige (sjasmplus) + Beispielkassette .k7"
+
+msgid "hector_draw.asm : routine hector_draw (Z80A, sjasmplus) : HL = frame hector-hr, B = colonne x en pixels (0–255), C = ligne y (0–227) ; Cy = 1 et rien d'écrit si x + w > 256 ou y + h > 228 ; détruit AF, AF', BC, DE, HL ; mémoire vidéo visible en $C000 (HRX, MX : écrire en $0800), pile hors de $C000–$FFFF. exemple.asm : sjasmplus exemple.asm produit exemple.k7 (programme en $6000, bloc d'exécution $FD) ; menu de la ROM « 2 CASSETTE » sur le HRX, le MX40c et le MX80c, puis lecture de la cassette : le programme écrit les registres de couleur, remplit l'écran d'un motif à 4 couleurs et affiche la première frame à quatre positions (les quatre décalages). La ROM du 2HR+ charge le fichier sans le lancer."
+msgstr "hector_draw.asm: Routine hector_draw (Z80A, sjasmplus): HL = hector-hr-Frame, B = Spalte x in Pixeln (0–255), C = Zeile y (0–227); Cy = 1 und nichts geschrieben, wenn x + w > 256 oder y + h > 228; zerstört AF, AF', BC, DE, HL; Videospeicher bei $C000 sichtbar (HRX, MX: nach $0800 schreiben), Stapel außerhalb $C000–$FFFF. exemple.asm: sjasmplus exemple.asm erzeugt exemple.k7 (Programm bei $6000, Ausführungsblock $FD); ROM-Menü „2 CASSETTE“ auf HRX, MX40c und MX80c, dann Kassette abspielen: das Programm schreibt die Farbregister, füllt den Bildschirm mit einem 4-Farben-Muster und zeigt das erste Frame an vier Positionen (die vier Verschiebungen). Das ROM des 2HR+ lädt die Datei, ohne sie zu starten."
+
+msgid "{} couleurs réduites à {} registres communs à l'écran"
+msgstr "{} Farben auf {} bildschirmweite Register reduziert"
+
+msgid "(registres communs, couleurs admises propres à chacun)"
+msgstr "(gemeinsame Register, jedes mit eigenen zulässigen Farben)"
+
+msgid "pixel ({}, {}) : valeur hors des 4 registres de couleur"
+msgstr "Pixel ({}, {}): Wert außerhalb der 4 Farbregister"
+
+msgid "hauteur {} : l'écran de l'Hector compte {LINES} lignes"
+msgstr "Höhe {}: der Bildschirm des Hector hat {LINES} Zeilen"
+
+msgid "frame {}×{} : {len} octets avec ses quatre décalages, plus que les 65 535 adressables par le Z80"
+msgstr "Frame {}×{}: {len} Bytes mit seinen vier Verschiebungen, mehr als die 65 535, die der Z80 adressieren kann"
+
+msgid "frame Hector tronquée ou incohérente"
+msgstr "abgeschnittenes oder inkonsistentes Hector-Frame"
+
+msgid "hector_draw : sprite masqué sur l'écran haute résolution de l'Hector (format hector-hr)."
+msgstr "hector_draw: maskiertes Sprite auf dem hochauflösenden Bildschirm des Hector (Format hector-hr)."
+
+msgid "CPU Z80A, sjasmplus ; Hector HRX, MX40c, MX80c (2HR, 2HR+ : même écran)."
+msgstr "CPU Z80A, sjasmplus; Hector HRX, MX40c, MX80c (2HR, 2HR+: gleicher Bildschirm)."
+
+msgid "Entrée : HL = frame hector-hr, B = colonne x (pixels, 0-255), C = ligne y (0-227)."
+msgstr "Eingabe: HL = hector-hr-Frame, B = Spalte x (Pixel, 0-255), C = Zeile y (0-227)."
+
+msgid "Écran : (écran AND masque) OR données, bloc du décalage x mod 4."
+msgstr "Bildschirm: (Bildschirm AND Maske) OR Daten, Block der Verschiebung x mod 4."
+
+msgid "Sortie : Cy = 0 si dessiné ; Cy = 1 et rien d'écrit si x + w > 256 ou y + h > 228."
+msgstr "Ausgabe: Cy = 0, wenn gezeichnet; Cy = 1 und nichts geschrieben, wenn x + w > 256 oder y + h > 228."
+
+msgid "Détruit : AF, AF', BC, DE, HL. Mémoire vidéo visible en HEC_VRAM, pile hors de $C000-$FFFF."
+msgstr "Zerstört: AF, AF', BC, DE, HL. Videospeicher bei HEC_VRAM sichtbar, Stapel außerhalb $C000-$FFFF."
+
+msgid "hauteur h"
+msgstr "Höhe h"
+
+msgid "h = 0 : rien à dessiner (Cy = 0)"
+msgstr "h = 0: nichts zu zeichnen (Cy = 0)"
+
+msgid "y + h"
+msgstr "y + h"
+
+msgid "A' = lignes restantes"
+msgstr "A' = verbleibende Zeilen"
+
+msgid "décalage s = x mod 4"
+msgstr "Verschiebung s = x mod 4"
+
+msgid "entrée de l'en-tête : 1 + 3 × s"
+msgstr "Kopfeintrag: 1 + 3 × s"
+
+msgid "début de la frame"
+msgstr "Anfang des Frames"
+
+msgid "E = largeur du bloc en octets"
+msgstr "E = Blockbreite in Bytes"
+
+msgid "HL = décalage du bloc dans la frame"
+msgstr "HL = Blockversatz im Frame"
+
+msgid "D = x / 4"
+msgstr "D = x / 4"
+
+msgid "x / 4 + largeur <= 64"
+msgstr "x / 4 + Breite <= 64"
+
+msgid "DE = décalage, H = x / 4, L = largeur"
+msgstr "DE = Versatz, H = x / 4, L = Breite"
+
+msgid "HL = début de la frame"
+msgstr "HL = Anfang des Frames"
+
+msgid "HL = bloc"
+msgstr "HL = Block"
+
+msgid "D = x / 4, E = largeur"
+msgstr "D = x / 4, E = Breite"
+
+msgid "adresse écran = HEC_VRAM + 64 × y + x / 4"
+msgstr "Bildschirmadresse = HEC_VRAM + 64 × y + x / 4"
+
+msgid "C = largeur"
+msgstr "C = Breite"
+
+msgid "HL = bloc (masque, données), DE = écran"
+msgstr "HL = Block (Maske, Daten), DE = Bildschirm"
+
+msgid "masque : 11 = conserver l'écran"
+msgstr "Maske: 11 = Bildschirm beibehalten"
+
+msgid "ligne suivante : + 64"
+msgstr "nächste Zeile: + 64"
+
+msgid "Cy = 0 : dessiné"
+msgstr "Cy = 0: gezeichnet"
+
+msgid "Cy = 1 : hors de l'écran, rien d'écrit"
+msgstr "Cy = 1: außerhalb des Bildschirms, nichts geschrieben"
+
+msgid "Programme Hector HRX / MX d'exemple généré par l'éditeur de sprites rétro."
+msgstr "Hector-HRX/MX-Beispielprogramm, erzeugt vom Retro-Sprite-Editor."
+
+msgid "CPU Z80A, assembleur sjasmplus ; écran haute résolution (mémoire vidéo $C000)."
+msgstr "CPU Z80A, Assembler sjasmplus; hochauflösender Bildschirm (Videospeicher $C000)."
+
+msgid "Assemblage : sjasmplus <ce fichier>.asm  -> {k7}"
+msgstr "Assemblieren: sjasmplus <diese Datei>.asm  -> {k7}"
+
+msgid "Chargement : menu de la ROM, « 2 CASSETTE » (HRX, MX40c, MX80c), puis lecture"
+msgstr "Laden: ROM-Menü, „2 CASSETTE“ (HRX, MX40c, MX80c), dann"
+
+msgid "de la cassette ; le programme démarre seul en $6000."
+msgstr "die Kassette abspielen; das Programm startet selbst bei $6000."
+
+msgid "HRX, MX : mémoire vidéo en $C000 (sans effet sur le 2HR+)"
+msgstr "HRX, MX: Videospeicher bei $C000 (ohne Wirkung auf dem 2HR+)"
+
+msgid "couleurs 0 (bits 2-0) et 2 (bits 5-3), cassette arrêtée"
+msgstr "Farben 0 (Bits 2-0) und 2 (Bits 5-3), Kassette angehalten"
+
+msgid "couleurs 1 et 3, bit 6 : demi-teinte de la couleur 2"
+msgstr "Farben 1 und 3, Bit 6: Halbton von Farbe 2"
+
+msgid "fond : lignes alternées"
+msgstr "Hintergrund: abwechselnde Zeilen"
+
+msgid "Fichier .k7 : blocs [longueur][octets] (longueur 0 = 256) lus par la ROM."
+msgstr ".k7-Datei: Blöcke [Länge][Bytes] (Länge 0 = 256), vom ROM gelesen."
+
+msgid "en-tête : données"
+msgstr "Kopf: Daten"
+
+msgid "bloc de 256 octets"
+msgstr "Block von 256 Bytes"
+
+msgid "dernier bloc"
+msgstr "letzter Block"
+
+msgid "exécution en $6000, pile en $C000"
+msgstr "Ausführung bei $6000, Stapel bei $C000"
+
+msgid "position ({x}, {y})"
+msgstr "Position ({x}, {y})"

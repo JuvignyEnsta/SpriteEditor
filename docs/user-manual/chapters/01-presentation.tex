@@ -7,7 +7,7 @@ L'\emph{Éditeur de sprites rétro} est une application de bureau écrite en
 Rust qui permet de dessiner, d'animer et d'exporter des sprites destinés à des
 machines anciennes (ZX Spectrum, ZX Spectrum Next, Commodore~64,
 Commodore Plus/4, C16 et C116, Amstrad
-CPC et CPC Plus, MSX1, MSX2, MSX2+ et turbo~R, TI-99/4A, Coleco ADAM, SAM Coupé, Amiga
+CPC et CPC Plus, MSX1, MSX2, MSX2+ et turbo~R, TI-99/4A, Coleco ADAM, Micronique Hector, SAM Coupé, Amiga
 OCS/ECS et AGA, Atari ST, STE et Falcon 030, Acorn Archimedes, Oric-1 et
 Atmos, Thomson MO5, TO7, TO7/70, TO8 et TO9, PC CGA, PC EGA, Tandy 1000, PC MCGA/VGA, Enterprise
 64/128, DAI, Sinclair QL, Apple~//e, Apple IIGS, et une machine
@@ -36,7 +36,7 @@ Concrètement, l'éditeur :
     JSON (export générique), vers des formats binaires natifs documentés,
     vers des routines d'affichage Z80 (Spectrum, CPC et CPC Plus, SAM
     Coupé, MSX1 en SCREEN~2, MSX2 en SCREEN~5 à~8, MSX2+, Enterprise 64/128,
-    Coleco ADAM et ColecoVision), Intel 8080
+    Coleco ADAM et ColecoVision, Micronique Hector), Intel 8080
     (DAI),
     68000 (Atari ST, STE et Falcon, Amiga en bitplans), 68008 (Sinclair
     QL), 6809 (Thomson),
@@ -76,10 +76,10 @@ Concrètement, l'éditeur :
 \begin{verif}[État de la version 0.2.4 (jalon 5 en cours)]
 \begin{itemize}[leftmargin=*]
   \item \textbf{Les vingt-deux familles de machines du cahier d'inception
-    sont éditables}, ainsi que neuf machines ajoutées à la demande de
+    sont éditables}, ainsi que dix machines ajoutées à la demande de
     l'utilisateur (Sinclair QL, Apple~//e, Apple IIGS, Picocomputer 6502,
-    PC CGA, PC EGA, Tandy 1000, Commodore Plus/4, Coleco ADAM), soit 35
-    profils de machine et \textbf{145 modes} (décompte de
+    PC CGA, PC EGA, Tandy 1000, Commodore Plus/4, Coleco ADAM, Micronique
+    Hector), soit 36 profils de machine et \textbf{146 modes} (décompte de
     \lstinline{sprite-cli profiles} du 12 décembre 2026), tous au statut
     \enquote{export natif testé} : PC moderne (4 modes), ZX Spectrum
     (1 mode), Commodore~64 (2 modes de sprites matériels), Amstrad CPC
@@ -229,6 +229,14 @@ Concrètement, l'éditeur :
         (\texttt{\$55 \$AA}) pour les trois modes, aussi valable pour le
         ColecoVision, \textbf{validée par émulateur} dans MAME, sur
         l'ADAM puis sur le ColecoVision (section~\ref{sec:adam}) ;
+      \item \textbf{Micronique Hector HRX, MX40c et MX80c} (12 décembre
+        2026, hors cahier, à la demande de l'utilisateur) : aucun sprite
+        matériel ; sprites logiciels masqués sur l'écran haute résolution
+        (244×228, 4 couleurs communes à l'écran parmi 8, demi-teinte
+        possible sur la couleur~2), posés au pixel près ; routine Z80 et
+        cassette \fichier{.k7} d'exemple produite par l'assembleur,
+        \textbf{validées par émulateur} dans MAME sur le HRX, le MX40c, le
+        MX80c et le HRX à mini-disque (section~\ref{sec:hector}) ;
       \item \textbf{Graphic~II sur le MSX1 et le TI-99/4A} (12 décembre
         2026) : le mode logiciel de l'ADAM, SCREEN~2 du MSX, devient
         aussi un mode de ces deux machines (même VDP) ; cartouche
@@ -329,7 +337,7 @@ Concrètement, l'éditeur :
     SAM Coupé
     (SimCoupe, MODE~1 à~4), Amiga OCS (FS-UAE, A500) et AGA (FS-UAE, A1200),
     sprites comme bitplans, Commodore Plus/4 et C16 (VICE 3.7.1, ROM de
-    l'utilisateur), Coleco ADAM et ColecoVision (MAME 0.264, ROM de l'utilisateur), Atari ST, STE et Falcon (Hatari 2.4.1), Acorn
+    l'utilisateur), Coleco ADAM et ColecoVision (MAME 0.264, ROM de l'utilisateur), Micronique Hector HRX, MX40c et MX80c (MAME 0.264, ROM de l'utilisateur), Atari ST, STE et Falcon (Hatari 2.4.1), Acorn
     Archimedes (MAME 0.264), Enterprise 128 (MAME 0.264), DAI (MAME 0.264),
     Sinclair QL (sQLux 1.1.2, ROM Minerva 1.98), Apple~//e et Apple IIGS
     (MAME 0.264 ; ROM~01 et ROM~03 pour le IIGS), PC CGA, PC EGA et PC VGA (DOSBox 0.74-3), Spectrum Next (CSpect

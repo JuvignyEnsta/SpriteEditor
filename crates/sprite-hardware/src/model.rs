@@ -332,6 +332,14 @@ pub enum PaletteRule {
         /// Codes imposés des entrées `shared` et suivantes.
         fixed: &'static [u32],
     },
+    /// Une entrée par **registre de couleur commun à tout l'écran**, chacun
+    /// avec ses propres couleurs possibles : l'entrée `n` prend un code de
+    /// `slots[n]`, et la palette compte exactement `slots.len()` entrées
+    /// (Hector HR : quatre registres choisis parmi 8 couleurs, la
+    /// demi-teinte n'existant que pour le registre 2 ; voir
+    /// `profiles::hector`). Tous les sprites de l'écran partagent ces
+    /// registres.
+    Slots(&'static [&'static [u32]]),
 }
 
 /// Jeu de couleurs imposé d'une règle [`PaletteRule::BackgroundAndSet`].

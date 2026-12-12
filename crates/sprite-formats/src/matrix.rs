@@ -34,6 +34,9 @@ fn colors(m: &ModeProfile) -> String {
                         fixed.len()
                     )
                 }
+                PaletteRule::Slots(_) => {
+                    t("(registres communs, couleurs admises propres à chacun)").to_owned()
+                }
             };
             tr!("{max_entries} {kind} parmi {}", physical.len())
         }

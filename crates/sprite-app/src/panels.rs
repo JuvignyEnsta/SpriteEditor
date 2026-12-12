@@ -607,6 +607,8 @@ impl EditorApp {
                             t("fond libre (0) + jeu de couleurs fixes (1–3)"),
                         PaletteRule::SharedThenFixed { .. } =>
                             t("registres communs libres + couleurs imposées"),
+                        PaletteRule::Slots(_) =>
+                            t("registres communs à l'écran, couleurs admises propres à chacun"),
                     },
                     shared_by
                 ));

@@ -1769,3 +1769,12 @@ msgstr "Plus/4 multicolor: las entradas 0 y 1 son los registros comunes $FF15 y 
 
 msgid "registres communs libres + couleurs imposées"
 msgstr "registros comunes libres + colores impuestos"
+
+msgid "Registre commun à l'écran : seules les couleurs qu'il admet sont proposées."
+msgstr "Registro común a la pantalla: solo se ofrecen los colores que admite."
+
+msgid "Hector : les 4 entrées sont les registres de couleur communs à tout l'écran ; seule l'entrée 2 admet une demi-teinte (Maj+clic pour choisir)."
+msgstr "Hector: las 4 entradas son los registros de color comunes a toda la pantalla; solo la entrada 2 admite un medio tono (Mayús+clic para elegir)."
+
+msgid "registres communs à l'écran, couleurs admises propres à chacun"
+msgstr "registros comunes a la pantalla, cada uno con sus colores admitidos"

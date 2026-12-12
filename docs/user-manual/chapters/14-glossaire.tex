@@ -276,6 +276,11 @@
     cartouche Thomson MEMO5/MEMO7 (\fichier{exemple.rom}) produite par vasm
     à partir de l'\fichier{exemple.s} de \id{thomson-asm}
     (section~\ref{sec:exemples}).
+  \item[Cassette \fichier{.k7}] fichier de cassette de l'Hector (format
+    lu par MAME) : suite de blocs, chacun précédé de sa longueur (0 =
+    256~octets) ; un en-tête de 5~octets donne l'adresse, la longueur et le
+    type (\texttt{\$FF} : données ; \texttt{\$FD} : lancer le programme)
+    (section~\ref{sec:sauv-hector}).
   \item[Cassette \fichier{.tap}] deux formats distincts portent ce nom.
     Sur Oric : en-tête
     (synchronisation \texttt{\$16}, \texttt{\$24}, type, démarrage
@@ -431,6 +436,8 @@
     trois composantes : il ajoute un demi-niveau au rouge, au vert et au bleu.
     (2) En Extra Half-Brite sur Amiga, couleur des index 32 à 63 : celle du
     registre $n - 32$ dont chaque composante est divisée par deux.
+    (3) Sur l'Hector, bit~6 de \texttt{\$1800} : la couleur~2 (et elle
+    seule) est affichée à mi-intensité (section~\ref{sec:hector}).
   \item[DHGR] double haute résolution de l'Apple~//e : 560 points de
     l'écran par ligne (140 points logiques de 4 points, 16 couleurs), une
     colonne d'octets montrant 7 points de la mémoire auxiliaire puis 7 de
@@ -1074,6 +1081,11 @@
     couleur (parmi 16) aux index 0 à 3 des modes 4 couleurs du DAI ; chargés
     par les octets de contrôle de couleur, un par ligne, et communs à tout
     l'écran dans l'éditeur (section~\ref{sec:dai-liste}).
+  \item[Registre de couleur (Hector)] l'un des 4 registres
+    (\texttt{\$1000} : couleurs 0 et~2 ; \texttt{\$1800} : couleurs 1
+    et~3) qui donnent leur couleur, parmi 8, aux valeurs 0 à 3 des pixels
+    de l'écran haute résolution ; communs à tout l'écran, ce sont les
+    4~entrées de la palette du sprite (section~\ref{sec:hector}).
   \item[Registre de base (HAM)] l'un des 16 registres \texttt{COLOR00} à
     \texttt{COLOR15} d'un mode HAM6, ou des 64 registres \texttt{COLOR00}
     à \texttt{COLOR63} d'un mode HAM8 ; seule couleur permise en début de

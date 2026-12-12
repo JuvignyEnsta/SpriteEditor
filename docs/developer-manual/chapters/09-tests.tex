@@ -1660,6 +1660,7 @@ cargo run -p sprite-verify -- vga        # DOSBox, mode 13h
 cargo run -p sprite-verify -- plus4      # VICE (xplus4), Plus/4 et C16, bitmap haute résolution et multicolore (ADR-076)
 cargo run -p sprite-verify -- plus4-basic # VICE (xplus4), programmes BASIC 3.5 sur C16 et Plus/4 (ADR-077)
 cargo run -p sprite-verify -- adam-smartbasic # MAME (adam), programmes SmartBASIC v1.0, disquette EOS et clavier (ADR-080)
+cargo run -p sprite-verify -- hector     # MAME (hec2hrx, hec2mx40, hec2mx80, hec2mdhrx), cassette .k7 (ADR-081)
 # les cibles à fenêtre tournent dans un serveur Xephyr commun (capture::display)
 cargo run -p sprite-verify               # « all » par défaut
 # résultats : target/verify/<cible>/ (sources, binaires, captures, rapport.txt)
@@ -1716,7 +1717,8 @@ quarante cibles et \code{all}, \code{msx2-sw}, \code{dai},
 \code{a2-basic}, \code{oric-basic}, \code{sam-basic},
 \code{thomson-basic}, \code{dai-basic}, \code{ep-basic},
 \code{rp6502}, \code{rp6502-basic}, \code{cpcplus-basic}, \code{amos},
-\code{amos-tokens}, \code{gwbasic}, \code{tandy}, \code{plus4}, \code{plus4-basic} et \code{adam-smartbasic} compris ; \code{adam-smartbasic}, ajoutée le 12~décembre 2026, s'exécute juste après \code{adam}, avant \code{colecovision}).
+\code{amos-tokens}, \code{gwbasic}, \code{tandy}, \code{plus4}, \code{plus4-basic}, \code{adam-smartbasic} et \code{hector} compris ; \code{adam-smartbasic}, ajoutée le 12~décembre 2026, s'exécute juste après \code{adam}, avant \code{colecovision} ; \code{hector}, ajoutée le même jour, juste avant \code{adam}).
+La cible \code{hector} exige \code{mame} (0.264), \code{sjasmplus} et \fichier{hec2hrp.zip} de l'utilisateur (section~\ref{sec:verif-hector}).
 La cible \code{plus4} exige \code{xplus4} (VICE), \code{vasm6502\_oldstyle}, \code{unzip} pour une archive, et les ROM de l'utilisateur (section~\ref{sec:verif-plus4}) ; \code{plus4-basic} les mêmes, sans vasm (section~\ref{sec:verif-plus4-basic}).
 La cible \code{tandy} exige DOSBox-X (\code{dosbox-x} dans le \code{PATH}).
 La cible \code{gwbasic} exige la disquette de GW-BASIC~3.23 de
@@ -3833,6 +3835,82 @@ place. \code{sprite-verify adam} : cinq cas, pilotes \code{adam}
 de 280×216 : le pilote \code{coleco} emploie le même \code{set\_raw}) ;
 \code{sprite-verify colecovision} : les cinq cas dans \code{coleco} seul,
 \textbf{0~pixel différent}. Aucun processus restant (\code{ps}).
+
+\subsection{Micronique Hector dans MAME (12~décembre 2026)}
+\label{sec:verif-hector}
+
+\fichier{hector.rs} (cible \code{hector}, ADR-081) vérifie
+\code{hector-asm}, donc \code{hector-hr} et la routine
+\code{hector\_draw}, dans MAME~0.264 \cite{mame-hector}, sans fenêtre
+(\code{crate::headless}, \code{-video none -sound none}, répertoires
+\code{-cfg\_directory}, \code{-nvram\_directory},
+\code{-snapshot\_directory} et \code{-homepath} propres au cas,
+\code{-noreadconfig}, \code{-nothrottle}, \code{timeout -k 5 600}) :
+\code{-cass exemple.k7 -autoboot\_script run.lua}. Le script Lua
+(\code{RUN\_LUA}) tape \texttt{2} (option \enquote{CASSETTE} du menu) à
+2~s de temps émulé par le clavier naturel, lance la lecture
+(\code{cassettes[":cassette"]:play()} : la ROM coupe le moteur au
+démarrage, ce qui arrête la cassette de MAME) à 2,5~s, puis attend que le
+compteur ordinal reste 10~images sur la boucle finale du programme
+(octets \hex{18 FE} dans \hex{\$6000}--\hex{\$BFFF}) avant
+\code{video:snapshot()} et la sortie.
+
+\paragraph{ROM.} Aucune ROM n'est dans le dépôt ni copiée :
+\code{rom\_dir} cherche \fichier{hec2hrp.zip} (ensemble fusionné de MAME)
+dans \code{HECTOR\_ROMPATH}, \fichier{\textasciitilde/Emulations/Hector},
+\fichier{\textasciitilde/.mame/roms} puis \fichier{\textasciitilde/mame/roms}
+et passe ce répertoire à \code{-rompath} ; rien n'est extrait.
+
+\paragraph{Cas.} Chaque cas valide le projet, exporte \code{hector-asm}
+(cas 1, 2 et~4 : l'export livré à l'utilisateur) ou produit la même
+cassette avec des positions choisies (cas~3, \code{build\_custom}), puis
+l'assemble avec sjasmplus : (1)~16×16, palette par défaut, quatre couleurs
+et trous, quatre copies aux quatre décalages ; (2)~13×9 (largeur impaire),
+palette bleu, noir, magenta demi-teinte, cyan (\hex{\$1000} = \hex{\$2C},
+\hex{\$1800} = \hex{\$70}) ; (3)~le sprite du cas~2 aux quatre coins de la
+zone affichée, en $x = 243$ (dernier octet de la ligne en mémoire, en
+partie hors de l'image) et à deux positions refusées ($x + w > 256$,
+$y + h > 228$, \code{edge\_positions}) qui ne doivent rien dessiner ;
+(4)~96×64 (\hex{\$1000} = \hex{\$18}, \hex{\$1800} = \hex{\$7A}),
+cassette de 53~blocs, deux rangées. Pilotes : \code{hec2hrx} pour tous
+les cas, \code{hec2mx40}, \code{hec2mx80} et \code{hec2mdhrx} pour les
+cas 1 et~2. Le 2HR+ (\code{hec2hrp}) n'est pas lancé : sa ROM charge la
+cassette mais revient au menu sur le bloc \hex{\$FD}.
+
+\paragraph{Comparaison.} La capture fait 244×228 pixels
+(\code{set\_visible\_area(0, 243, 0, 227)} de \fichier{hec2hrp\_v.cpp}).
+L'écran attendu est calculé deux fois et les deux calculs doivent
+concorder (\code{expected}) : par \code{native::hector::Screen} rempli du
+motif \code{HECTOR\_PATTERN} auquel on applique les octets exportés, et
+par peinture directe de l'image éditée aux positions acceptées. Chaque
+pixel de la capture doit être \emph{exactement} la couleur de
+\code{profiles::hector::PALETTE} du registre désigné (la table du profil
+est celle de MAME). Test sans émulateur :
+\code{test\_projects\_are\_compliant\_and\_models\_agree} (projets
+conformes, accord des deux modèles, positions refusées sans effet).
+
+\paragraph{Tests automatisés (sans émulateur).}
+\fichier{sprite-hardware/tests/hector.rs} (profil, registres et
+demi-teinte, nombre d'entrées, valeur de pixel, avertissement de registres
+différents, tailles, conversions depuis le CPC et le Plus/4 avec pertes,
+vers le CPC, le Spectrum, le Plus/4, le PC moderne et aller-retour,
+édition de palette ramenée à une couleur admise),
+\code{profiles::hector::tests}, \code{quantize} (\code{slots\_palette}),
+\code{native::hector::tests} (vecteur du tableau~\ref{tab:vec-hector},
+décodage par \code{Screen} à sept colonnes, bornes, refus),
+\code{export::tests::\{hector\_hr\_reference\_vector\_and\_manifest,
+hector\_export\_refuses\_a\_non\_compliant\_project,
+hector\_example\_positions\_show\_the\_four\_shifts,
+hector\_example\_k7\_assembles\}} (sjasmplus s'il est installé),
+\code{hector\_full\_workflow} (\fichier{sprite-formats/tests/workflow.rs})
+et \fichier{sprite-cli/tests/hector.rs} (création, validation, export,
+conversions avec \code{-{}-repair}).
+
+\paragraph{Résultat (12~décembre 2026).} ROM de l'utilisateur lues dans
+\fichier{\textasciitilde/Emulations/Hector} ; \textbf{0~pixel différent}
+sur les 244×228 pixels dans les quatre cas et sur les quatre pilotes
+lancés (environ 5~s au total). Aucun processus \code{mame} ni
+\code{Xephyr} ne reste après l'exécution (contrôle par \code{ps}).
 
 \subsection{MSX1 : Graphic~II (\fichier{msx1\_g2.rs}, ADR-079)}
 \label{sec:verif-msx1-g2}

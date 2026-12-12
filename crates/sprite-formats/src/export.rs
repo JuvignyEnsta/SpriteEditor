@@ -46,8 +46,8 @@ use crate::atlas::{self, AtlasOptions};
 use crate::error::FormatError;
 use crate::native::{
     ScopedFrame, amiga, amiga_planar, apple2, apple2gs, archimedes, atari, c64, cga, cpc, cpcplus,
-    dai, ega, enterprise, hex, msx1, msx2, msx2_bitmap, msx2plus, next, oric, pc, plus4, ql,
-    rp6502, sam, sanitize, scoped_frames, spectrum, tandy, thomson, tms_graphic2, vga,
+    dai, ega, enterprise, hector, hex, msx1, msx2, msx2_bitmap, msx2plus, next, oric, pc, plus4,
+    ql, rp6502, sam, sanitize, scoped_frames, spectrum, tandy, thomson, tms_graphic2, vga,
 };
 use crate::png_io::encode_png;
 use sprite_core::{HwColor, Project, SpriteRef, Transparency};
@@ -361,6 +361,8 @@ static EXPORTERS: &[&dyn Exporter] = &[
     &Plus4Bitmap,
     &Plus4Asm,
     &Plus4Basic,
+    &HectorHr,
+    &HectorAsm,
     &VgaLinear,
     &VgaAsm,
     &CgaLinear,
@@ -6584,6 +6586,217 @@ pub fn plus4_example_positions(cw: u32, ch: u32) -> Vec<(u8, u8)> {
         out.push(second);
     }
     out.into_iter().map(|(c, r)| (c as u8, r as u8)).collect()
+}
+
+// ---------------------------------------------------------------------------
+// Micronique Hector HRX, MX40c, MX80c (écran haute résolution)
+// ---------------------------------------------------------------------------
+
+/// Statut des exports Hector : vecteur de référence, modèle de l'écran,
+/// programme assemblé, et `sprite-verify hector` (MAME 0.264, pilotes
+/// `hec2hrx`, `hec2mx40`, `hec2mx80` et `hec2mdhrx` : écran entier identique
+/// au modèle).
+const HECTOR_STATUS: ExportStatus = ExportStatus::EmulatorVerified;
+
+/// Sprite logiciel masqué de l'Hector, quatre décalages précalculés.
+pub struct HectorHr;
+
+impl Exporter for HectorHr {
+    fn id(&self) -> &'static str {
+        "hector-hr"
+    }
+    fn name(&self) -> &'static str {
+        t("Hector HRX et MX : sprite masqué au pixel près (4 décalages précalculés)")
+    }
+    fn status(&self) -> ExportStatus {
+        HECTOR_STATUS
+    }
+    fn description(&self) -> &'static str {
+        t(
+            "Par frame : en-tête de 13 octets (hauteur h, puis pour chaque décalage s = 0 à 3 : largeur en \
+         octets L = (w + s + 3) / 4 et position du bloc, 2 octets poids faible d'abord), puis les quatre \
+         blocs : ligne par ligne, L paires (masque, données). 4 pixels de 2 bits par octet, pixel de gauche \
+         dans les bits 1–0 (comme la mémoire vidéo en $C000, 64 octets par ligne) ; pixel p du sprite dans \
+         l'octet (p + s) / 4 ; masque 11 = pixel transparent (écran conservé), 00 = pixel du sprite ; \
+         données = numéro du registre de couleur (index de palette 0–3). Écran = (écran AND masque) OR \
+         données. Les registres $1000 et $1800 (communs à l'écran) sont donnés dans le manifeste. Position \
+         au pixel près ; routine d'affichage : voir hector-asm.",
+        )
+    }
+    fn supports(&self, machine: &str, mode: &str) -> bool {
+        machine == "hector" && mode == "sw-hr"
+    }
+    fn export(&self, ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatError> {
+        let mut files = Vec::new();
+        let mut manifest = Vec::new();
+        let mut records = Vec::new();
+        for &sref in &ctx.sprites {
+            let sprite = ctx.project.sprite(sref)?;
+            let cc = ColorContext::for_sprite(ctx.mode, ctx.project, sprite);
+            let frames = scoped_frames(ctx.project, &[sref]);
+            let len = hector::encoded_len(sprite.size);
+            let mut bytes = Vec::new();
+            for f in &frames {
+                bytes.extend(hector::encode_frame(&cc, f.frame)?);
+            }
+            let (r1000, r1800) = sprite_hardware::profiles::hector::registers(&cc.codes);
+            let name = format!("{}_{}.hhr", ctx.base, sanitize(&sprite.name));
+            manifest.push(tr!(
+                "{name} : « {} » {}×{}, {} frame(s) de {len} octets (4 décalages : {} octets par ligne)",
+                sprite.name,
+                sprite.size.width,
+                sprite.size.height,
+                frames.len(),
+                (0..4)
+                    .map(|s| hector::block_width(sprite.size.width, s).to_string())
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            ));
+            manifest.push(tr!(
+                "  registres de couleur : $1000 = ${r1000:02X}, $1800 = ${r1800:02X} (écrire $1000 d'abord)"
+            ));
+            manifest.extend(frame_index_lines(&frames, |_| len));
+            if let Some(first) = bytes.get(..bytes.len().min(16)) {
+                manifest.push(tr!("  premiers octets : {}", hex(first)));
+            }
+            records.push((name.clone(), offsets(frames.iter().map(|_| len))));
+            files.push(OutputFile { name, bytes });
+        }
+        Ok(ExportOutput {
+            files,
+            manifest,
+            records,
+        })
+    }
+}
+
+/// Routine Z80 d'affichage masqué Hector + programme d'exemple (cassette
+/// `.k7` produite par sjasmplus).
+pub struct HectorAsm;
+
+impl Exporter for HectorAsm {
+    fn id(&self) -> &'static str {
+        "hector-asm"
+    }
+    fn name(&self) -> &'static str {
+        t("Hector HRX et MX : routine Z80 d'affichage masqué (sjasmplus) + cassette .k7 d'exemple")
+    }
+    fn status(&self) -> ExportStatus {
+        HECTOR_STATUS
+    }
+    fn description(&self) -> &'static str {
+        t(
+            "hector_draw.asm : routine hector_draw (Z80A, sjasmplus) : HL = frame hector-hr, B = colonne x en \
+         pixels (0–255), C = ligne y (0–227) ; Cy = 1 et rien d'écrit si x + w > 256 ou y + h > 228 ; détruit \
+         AF, AF', BC, DE, HL ; mémoire vidéo visible en $C000 (HRX, MX : écrire en $0800), pile hors de \
+         $C000–$FFFF. exemple.asm : sjasmplus exemple.asm produit exemple.k7 (programme en $6000, bloc \
+         d'exécution $FD) ; menu de la ROM « 2 CASSETTE » sur le HRX, le MX40c et le MX80c, puis lecture de \
+         la cassette : le programme écrit les registres de couleur, remplit l'écran d'un motif à 4 couleurs \
+         et affiche la première frame à quatre positions (les quatre décalages). La ROM du 2HR+ charge le \
+         fichier sans le lancer.",
+        )
+    }
+    fn supports(&self, machine: &str, mode: &str) -> bool {
+        HectorHr.supports(machine, mode)
+    }
+    fn export(&self, ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatError> {
+        let f = scoped_frames(ctx.project, &ctx.sprites)
+            .into_iter()
+            .next()
+            .ok_or_else(|| FormatError::Unsupported(tr!("aucun sprite")))?;
+        let cc = ColorContext::for_sprite(ctx.mode, ctx.project, f.sprite);
+        let data = hector::encode_frame(&cc, f.frame)?;
+        let mut files = vec![OutputFile {
+            name: "hector_draw.asm".into(),
+            bytes: crate::asm::HECTOR_DRAW.as_bytes().to_vec(),
+        }];
+        let mut manifest = vec![tr!("hector_draw.asm : routine hector_draw.")];
+        if data.len() > crate::asm::HECTOR_K7_FRAME_MAX {
+            manifest.push(tr!(
+                "Pas de programme d'exemple : la première frame ({} octets) ne tient pas entre $6000 et la pile en $C000 avec le programme (au plus {} octets).",
+                data.len(),
+                crate::asm::HECTOR_K7_FRAME_MAX
+            ));
+            return Ok(ExportOutput {
+                files,
+                manifest,
+                records: Vec::new(),
+            });
+        }
+        let size = f.frame.size();
+        let positions = hector_example_positions(size.width, size.height);
+        let registers = sprite_hardware::profiles::hector::registers(&cc.codes);
+        let dn = format!("{}_exemple.hhr", ctx.base);
+        let program = crate::asm::hector_example_k7(&crate::asm::HectorExample {
+            k7: "exemple.k7",
+            data: &dn,
+            registers,
+            pattern: HECTOR_PATTERN,
+            positions: &positions,
+        });
+        let places: Vec<String> = positions
+            .iter()
+            .map(|(x, y)| format!("({x}, {y})"))
+            .collect();
+        manifest.push(tr!(
+            "exemple.asm : « {} », frame {}, aux positions {} ; fond : motif ${:02X}/${:02X} ; $1000 = ${:02X}, $1800 = ${:02X}. sjasmplus exemple.asm produit exemple.k7.",
+            f.sprite.name,
+            f.frame_index,
+            places.join(", "),
+            HECTOR_PATTERN[0],
+            HECTOR_PATTERN[1],
+            registers.0,
+            registers.1
+        ));
+        files.push(OutputFile {
+            name: dn,
+            bytes: data,
+        });
+        files.push(OutputFile {
+            name: "exemple.asm".into(),
+            bytes: program.into_bytes(),
+        });
+        Ok(ExportOutput {
+            files,
+            manifest,
+            records: Vec::new(),
+        })
+    }
+}
+
+/// Motif du fond du programme d'exemple Hector (octets des lignes paires et
+/// impaires) : les quatre registres `0 1 2 3` puis `3 2 1 0` (pixel de
+/// gauche dans les bits 1–0).
+pub const HECTOR_PATTERN: [u8; 2] = [0xE4, 0x1B];
+
+/// Positions (x, y) en pixels de la frame dans le programme d'exemple
+/// Hector : jusqu'à quatre copies, la copie `k` en colonne `x ≡ k (mod 4)`
+/// pour montrer les quatre décalages, de gauche à droite à partir de
+/// (4, 6), en passant à la rangée suivante quand la copie dépasse les 244
+/// colonnes affichées ; au moins (0, 0).
+pub fn hector_example_positions(w: u32, h: u32) -> Vec<(u8, u8)> {
+    let (sw, sh) = (
+        sprite_hardware::profiles::hector::VISIBLE_WIDTH,
+        hector::LINES,
+    );
+    let mut out = Vec::new();
+    let (mut cx, mut y) = (4u32, 6u32);
+    for k in 0..4u32 {
+        let mut x = cx.next_multiple_of(4) + k;
+        if x + w > sw {
+            y += h + 4;
+            x = 4 + k;
+        }
+        if y + h > sh || x + w > sw {
+            break;
+        }
+        out.push((x as u8, y as u8));
+        cx = x + w + 4;
+    }
+    if out.is_empty() {
+        out.push((0, 0));
+    }
+    out
 }
 
 /// Vrai pour le 160×100 de la CGA (sinon 320×200).
@@ -20368,6 +20581,181 @@ mod tests {
                 rom.windows(data.bytes.len()).any(|w| w == data.bytes),
                 "{tag} : données incluses"
             );
+            std::fs::remove_dir_all(&dir).unwrap();
+        }
+    }
+
+    // -----------------------------------------------------------------------
+    // Micronique Hector HRX / MX (ADR-081)
+    // -----------------------------------------------------------------------
+
+    /// 3×2 : ligne 0 = registres 1, 2, 3 ; ligne 1 = 0, transparent, 3
+    /// (vecteur de `native::hector::tests::reference_vector`).
+    fn hector_project() -> Project {
+        let (_, m) = find_mode("hector", "sw-hr").unwrap();
+        let mut p = Project::new(
+            "Démo",
+            "hector",
+            "sw-hr",
+            default_palette(m),
+            sprite_core::Size::new(3, 2),
+            0,
+        )
+        .unwrap();
+        let f = p.frame_mut(SpriteRef::new(0, 0).anim(0).frame(0)).unwrap();
+        for (x, y, v) in [(0, 0, 1), (1, 0, 2), (2, 0, 3), (0, 1, 0), (2, 1, 3)] {
+            f.paint(
+                sprite_core::Point::new(x, y),
+                sprite_core::Ink::Color(v),
+                Transparency::Mask,
+            );
+        }
+        f.paint(
+            sprite_core::Point::new(1, 1),
+            sprite_core::Ink::Erase,
+            Transparency::Mask,
+        );
+        p
+    }
+
+    #[test]
+    fn hector_hr_reference_vector_and_manifest() {
+        let p = hector_project();
+        let files = run_export(&p, "hector-hr", &ExportScope::Project).unwrap();
+        let data = files.iter().find(|f| f.name.ends_with(".hhr")).unwrap();
+        #[rustfmt::skip]
+        let want: &[u8] = &[
+            2, 1, 13, 0, 1, 17, 0, 2, 21, 0, 2, 29, 0,
+            0xC0, 0x39, 0xCC, 0x30,
+            0x03, 0xE4, 0x33, 0xC0,
+            0x0F, 0x90, 0xFC, 0x03, 0xCF, 0x00, 0xFC, 0x03,
+            0x3F, 0x40, 0xF0, 0x0E, 0x3F, 0x00, 0xF3, 0x0C,
+        ];
+        assert_eq!(data.bytes, want);
+        let manifest = files
+            .iter()
+            .find(|f| f.name.ends_with(".manifest.txt"))
+            .unwrap();
+        let text = String::from_utf8_lossy(&manifest.bytes);
+        assert!(text.contains("$1000 = $38, $1800 = $19"), "{text}");
+        assert!(text.contains("1, 1, 2, 2"), "{text}");
+        assert_eq!(
+            find_exporter("hector-hr").unwrap().status(),
+            ExportStatus::EmulatorVerified
+        );
+        let ids: Vec<&str> = exporters_for(&p).iter().map(|e| e.id()).collect();
+        assert!(ids.contains(&"hector-hr") && ids.contains(&"hector-asm"));
+    }
+
+    #[test]
+    fn hector_export_refuses_a_non_compliant_project() {
+        let mut p = hector_project();
+        p.palettes[0].entries[0] = HwColor(9); // demi-teinte hors du registre 2
+        assert!(matches!(
+            run_export(&p, "hector-hr", &ExportScope::Project),
+            Err(FormatError::NotCompliant { .. })
+        ));
+        let mut q = hector_project();
+        q.palettes[0].entries.pop();
+        assert!(run_export(&q, "hector-asm", &ExportScope::Project).is_err());
+    }
+
+    #[test]
+    fn hector_example_positions_show_the_four_shifts() {
+        let pos = hector_example_positions(16, 16);
+        assert_eq!(pos, vec![(4, 6), (25, 6), (50, 6), (75, 6)]);
+        for (k, (x, _)) in pos.iter().enumerate() {
+            assert_eq!(usize::from(*x) % 4, k);
+        }
+        // Trop large pour quatre copies par rangée : rangée suivante.
+        let big = hector_example_positions(96, 64);
+        assert_eq!(big, vec![(4, 6), (105, 6), (6, 74), (111, 74)]);
+        assert_eq!(hector_example_positions(244, 228), vec![(0, 0)]);
+        assert_eq!(hector_example_positions(240, 10), vec![(4, 6)]);
+    }
+
+    /// Blocs d'un fichier `.k7` : [longueur][octets], longueur 0 = 256.
+    fn k7_blocks(k7: &[u8]) -> Vec<&[u8]> {
+        let mut out = Vec::new();
+        let mut i = 0;
+        while i < k7.len() {
+            let n = if k7[i] == 0 { 256 } else { usize::from(k7[i]) };
+            out.push(&k7[i + 1..i + 1 + n]);
+            i += 1 + n;
+        }
+        out
+    }
+
+    #[test]
+    fn hector_example_k7_assembles() {
+        if std::process::Command::new("sjasmplus")
+            .arg("--version")
+            .output()
+            .is_err()
+        {
+            eprintln!("sjasmplus absent : assemblage non vérifié");
+            return;
+        }
+        let (_, m) = find_mode("hector", "sw-hr").unwrap();
+        let big = Project::new(
+            "Grand",
+            "hector",
+            "sw-hr",
+            default_palette(m),
+            sprite_core::Size::new(96, 64),
+            1,
+        )
+        .unwrap();
+        for (tag, p) in [("petit", hector_project()), ("grand", big)] {
+            let files = run_export(&p, "hector-asm", &ExportScope::Project).unwrap();
+            let dir = std::env::temp_dir().join(format!("ex-hector-{tag}-{}", std::process::id()));
+            write_outputs(&dir, &files).unwrap();
+            let r = std::process::Command::new("sjasmplus")
+                .args(["--nologo", "exemple.asm"])
+                .current_dir(&dir)
+                .output()
+                .unwrap();
+            assert!(
+                r.status.success(),
+                "{tag}: {}",
+                String::from_utf8_lossy(&r.stdout)
+            );
+            let k7 = std::fs::read(dir.join("exemple.k7")).unwrap();
+            let blocks = k7_blocks(&k7);
+            // En-tête : $6000, longueur, type $FF ; exécution : $6000, pile
+            // $C000, type $FD.
+            let head = blocks[0];
+            assert_eq!(head.len(), 5);
+            assert_eq!(&head[..2], &[0x00, 0x60], "{tag}");
+            assert_eq!(head[4], 0xFF);
+            let len = usize::from(u16::from_le_bytes([head[2], head[3]]));
+            assert_eq!(*blocks.last().unwrap(), &[0x00, 0x60, 0x00, 0xC0, 0xFD]);
+            let body: Vec<u8> = blocks[1..blocks.len() - 1].concat();
+            assert_eq!(body.len(), len, "{tag}");
+            assert!(blocks[1..blocks.len() - 2].iter().all(|b| b.len() == 256));
+            // DI ; LD SP,$C000 ; LD ($0800),A ; LD A,$38 ; LD ($1000),A ;
+            // LD A,$19 ; LD ($1800),A.
+            assert_eq!(
+                &body[..16],
+                &[
+                    0xF3, 0x31, 0x00, 0xC0, 0x32, 0x00, 0x08, 0x3E, 0x38, 0x32, 0x00, 0x10, 0x3E,
+                    0x19, 0x32, 0x00
+                ],
+                "{tag}"
+            );
+            let data = files.iter().find(|f| f.name.ends_with(".hhr")).unwrap();
+            assert!(body.ends_with(&data.bytes), "{tag} : données à la fin");
+            assert!(0x6000 + len <= 0xBF00);
+            // Routine seule : assemblable avec les deux constantes.
+            let alone = "HEC_VRAM EQU 0xC000\nHEC_LINES EQU 228\n        OUTPUT \"r.bin\"\n\
+                         \x20       ORG 0x8000\n        INCLUDE \"hector_draw.asm\"\n";
+            std::fs::write(dir.join("seule.asm"), alone).unwrap();
+            let r = std::process::Command::new("sjasmplus")
+                .args(["--nologo", "seule.asm"])
+                .current_dir(&dir)
+                .output()
+                .unwrap();
+            assert!(r.status.success(), "{}", String::from_utf8_lossy(&r.stdout));
             std::fs::remove_dir_all(&dir).unwrap();
         }
     }

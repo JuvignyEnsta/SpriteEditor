@@ -1,0 +1,90 @@
+% Micronique Hector (HRX, MX), écran haute résolution : un octet de la
+% mémoire vidéo, les registres de couleur et l'affichage d'un sprite masqué.
+% Règles : crates/sprite-hardware/src/profiles/hector.rs et
+% crates/sprite-formats/src/native/hector.rs (MAME 0.264 hec2hrp_v.cpp,
+% hec2hrp_m.cpp ; référence [hector] de docs/hardware/verification.md).
+% Octets réels de l'export (test hector_hr_reference_vector_and_manifest,
+% sprite 3×2, ligne 0 = registres 1, 2, 3, décalage s = 1) : masque $03,
+% données $E4. Palette par défaut : registre 0 noir, 1 rouge, 2 blanc,
+% 3 jaune ($1000 = $38, $1800 = $19). Couleurs d'affichage : celles de MAME.
+\definecolor{hecnoir}{HTML}{000000}
+\definecolor{hecrouge}{HTML}{FF0000}
+\definecolor{hecblanc}{HTML}{FFFFFF}
+\definecolor{hecjaune}{HTML}{FFFF00}
+\begin{tikzpicture}[font=\footnotesize\sffamily,x=0.55cm,y=0.55cm]
+  % Quatre pixels (valeurs 0 à 3, dans l'ordre d'affichage) ; t = transparent.
+  \newcommand{\pixels}[2]{% #1 y, #2 valeurs
+    \foreach \v [count=\i from 0] in {#2} {
+      \if t\v
+        \fill[gray!12] (2*\i,#1) rectangle ++(2,1);
+        \fill[gray!35] (2*\i,#1) rectangle ++(1,0.5);
+        \fill[gray!35] (2*\i+1,#1+0.5) rectangle ++(1,0.5);
+      \else\ifnum\v=0 \fill[hecnoir] (2*\i,#1) rectangle ++(2,1);
+      \else\ifnum\v=1 \fill[hecrouge] (2*\i,#1) rectangle ++(2,1);
+      \else\ifnum\v=2 \fill[hecblanc] (2*\i,#1) rectangle ++(2,1);
+      \else \fill[hecjaune] (2*\i,#1) rectangle ++(2,1);
+      \fi\fi\fi\fi
+      \draw[gray] (2*\i,#1) rectangle ++(2,1);
+    }
+  }
+  % Un octet (bits 7 à 0 de gauche à droite), paires séparées.
+  \newcommand{\octet}[2]{% #1 y, #2 bits
+    \foreach \b [count=\i from 0] in {#2} {
+      \draw (\i,#1) rectangle ++(1,0.8);
+      \node[font=\scriptsize\ttfamily] at (\i+0.5,#1+0.4) {\b};
+    }
+    \foreach \p in {2,4,6} \draw[very thick] (\p,#1) -- ++(0,0.8);
+  }
+
+  % (a) Un octet = 4 pixels de 2 bits, pixel de gauche dans les bits 1–0.
+  \node[anchor=west,font=\small\bfseries\sffamily] at (-0.2,12.6)
+    {(a) un octet de la mémoire vidéo : 4 pixels de 2 bits};
+  \octet{10.4}{1,1,1,0,0,1,0,0}
+  \node[anchor=east] at (-0.2,10.8) {\texttt{\$E4}};
+  \foreach \x/\l in {1/pixel 3,3/pixel 2,5/pixel 1,7/pixel 0}
+    \node[font=\scriptsize] at (\x,11.6) {\l};
+  \pixels{8.2}{0,1,2,3}
+  \node[anchor=east] at (-0.2,8.7) {écran};
+  \foreach \x/\l in {1/0,3/1,5/2,7/3}
+    \node[font=\scriptsize] at (\x,7.7) {reg.~\l};
+  \draw[->,gray] (7,10.4) .. controls (7,9.6) and (1,9.9) .. (1,9.2);
+  \node[anchor=west,align=left] at (8.6,9.6)
+    {bits 1--0 = pixel de gauche\\ valeur = numéro du registre de couleur};
+
+  % (b) Les quatre registres, communs à tout l'écran.
+  \begin{scope}[shift={(0,-0.6)}]
+    \node[anchor=west,font=\small\bfseries\sffamily] at (-0.2,6.4)
+      {(b) registres de couleur (communs à tout l'écran)};
+    \foreach \x/\w/\t/\c in {0/2/cassette/white,2/3/couleur 2/gray!20,5/3/couleur 0/gray!20} {
+      \fill[\c] (\x,4.4) rectangle ++(\w,0.8);
+      \draw (\x,4.4) rectangle ++(\w,0.8);
+      \node[font=\scriptsize] at (\x+\w/2,4.8) {\t};
+    }
+    \node[anchor=east] at (-0.2,4.8) {\texttt{\$1000}};
+    \foreach \x/\w/\t/\c in {0/1/son/white,1/1/\textonehalf/hecrouge!30,2/3/couleur 3/gray!20,5/3/couleur 1/gray!20} {
+      \fill[\c] (\x,3.2) rectangle ++(\w,0.8);
+      \draw (\x,3.2) rectangle ++(\w,0.8);
+      \node[font=\scriptsize] at (\x+\w/2,3.6) {\t};
+    }
+    \node[anchor=east] at (-0.2,3.6) {\texttt{\$1800}};
+    \node[anchor=west,align=left] at (8.6,4.2)
+      {couleur sur 3 bits : bit 0 rouge, bit 1 vert, bit 2 bleu\\
+       bit 6 de \texttt{\$1800} (\textonehalf) : demi-teinte de la couleur 2 seulement\\
+       palette par défaut : \texttt{\$1000} = \texttt{\$38}, \texttt{\$1800} = \texttt{\$19}};
+  \end{scope}
+
+  % (c) Sprite masqué au décalage 1 : écran = (écran AND masque) OR données.
+  \begin{scope}[shift={(0,-11.4)}]
+    \node[anchor=west,font=\small\bfseries\sffamily] at (-0.2,12.2)
+      {(c) sprite masqué en $x \equiv 1 \pmod 4$ (format \texttt{hector-hr})};
+    \pixels{10.4}{3,2,1,0}
+    \node[anchor=east] at (-0.2,10.9) {écran avant};
+    \node[anchor=west] at (8.3,10.9) {\texttt{\$1B}};
+    \pixels{8.8}{t,1,2,3}
+    \node[anchor=east] at (-0.2,9.3) {sprite};
+    \node[anchor=west] at (8.3,9.3) {masque \texttt{\$03}, données \texttt{\$E4}};
+    \pixels{7.2}{3,1,2,3}
+    \node[anchor=east] at (-0.2,7.7) {écran après};
+    \node[anchor=west] at (8.3,7.7) {\texttt{\$E7} : le pixel 0 de l'écran est conservé};
+  \end{scope}
+\end{tikzpicture}

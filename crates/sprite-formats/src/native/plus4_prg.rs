@@ -25,7 +25,7 @@
 //!
 //! Références : table relue dans la ROM BASIC **318006-01** de l'utilisateur
 //! par `sprite-verify plus4-basic` (comparaison mot à mot avec
-//! [`KEYWORDS_V35`]) ; contrôle des octets avec `petcat -w3` (VICE 3.7.1,
+//! [`KEYWORDS_V35_EXTRA`]) ; contrôle des octets avec `petcat -w3` (VICE 3.7.1,
 //! tests) ; *Commodore Plus/4 User's Guide*, chapitre BASIC 3.5.
 
 use super::c64_prg::{KEYWORDS, crunch_with};

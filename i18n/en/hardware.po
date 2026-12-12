@@ -2731,3 +2731,60 @@ msgstr "Software, Graphic II 256×192 (16 colour codes, 2 per 8×1 segment)"
 
 msgid "Codes 1 à 15 : couleurs du VDP ; le code 0 (transparent) montre la couleur de fond du registre 7 et n'est pas proposé : la transparence du sprite est un masque. Au plus 2 couleurs par segment de 8×1 pixels (un octet de la table des motifs, un de la table des couleurs : quartet haut = bits à 1, quartet bas = bits à 0), vérifiées sur les pixels opaques. Sprite affiché à une position multiple de 8 pixels horizontalement, à la ligne près verticalement. Dans un segment recouvert en partie, les pixels conservés de l'écran prennent la couleur du sprite s'ils emploient le quartet qu'il remplace (color clash)."
 msgstr "Codes 1 to 15: VDP colours; code 0 (transparent) shows the backdrop colour of register 7 and is not offered: sprite transparency is a mask. At most 2 colours per 8×1-pixel segment (one byte of the pattern table, one of the colour table: high nibble = 1 bits, low nibble = 0 bits), checked on opaque pixels. Sprite drawn at a horizontal position that is a multiple of 8 pixels, to the line vertically. In a partly covered segment, the kept screen pixels take the sprite's colour if they use the nibble it replaces (colour clash)."
+
+msgid "Micronique Hector HRX, MX40c et MX80c"
+msgstr "Micronique Hector HRX, MX40c and MX80c"
+
+msgid "Hector HRX (64 Ko de RAM, Forth en ROM ; avec Disc II ou mini-disque)"
+msgstr "Hector HRX (64 KB RAM, Forth in ROM; with Disc II or mini-disc)"
+
+msgid "Hector MX40c et MX80c (même mode haute résolution)"
+msgstr "Hector MX40c and MX80c (same high-resolution mode)"
+
+msgid "Hector 2HR et 2HR+ : même mode d'après MAME, mémoire vidéo sans banque ; leur ROM charge la cassette d'exemple sans la lancer"
+msgstr "Hector 2HR and 2HR+: same mode according to MAME, video memory without banking; their ROM loads the example tape without running it"
+
+msgid "Sprites logiciels uniquement (aucun sprite matériel) ; 4 couleurs communes à l'écran parmi 8, demi-teinte possible sur la couleur 2."
+msgstr "Software sprites only (no hardware sprites); 4 screen-wide colors out of 8, half tone possible on color 2."
+
+msgid "palette « {name} » : {} couleurs pour {} registres communs à l'écran (demi-teinte sur le registre 2 seulement) ; {missing} couleur(s) remplacée(s) par la plus proche"
+msgstr "palette \"{name}\": {} colors for {} screen-wide registers (half tone on register 2 only); {missing} color(s) replaced by the nearest"
+
+msgid "rouge demi-teinte"
+msgstr "half-tone red"
+
+msgid "vert demi-teinte"
+msgstr "half-tone green"
+
+msgid "jaune demi-teinte"
+msgstr "half-tone yellow"
+
+msgid "bleu demi-teinte"
+msgstr "half-tone blue"
+
+msgid "magenta demi-teinte"
+msgstr "half-tone magenta"
+
+msgid "cyan demi-teinte"
+msgstr "half-tone cyan"
+
+msgid "blanc demi-teinte"
+msgstr "half-tone white"
+
+msgid "Logiciel, haute résolution 244×228, 4 couleurs communes parmi 8"
+msgstr "Software, high resolution 244×228, 4 shared colors out of 8"
+
+msgid "Quatre registres de couleur communs à tout l'écran ($1000 : couleurs 0 et 2 ; $1800 : couleurs 1 et 3, bit 6 = demi-teinte de la couleur 2) : la palette compte exactement 4 entrées, l'entrée 2 seule peut être une demi-teinte. 256 pixels par ligne en mémoire, 244 affichés par MAME. Position au pixel près (4 décalages précalculés). Ratio de pixel non mesuré (affiché carré)."
+msgstr "Four color registers shared by the whole screen ($1000: colors 0 and 2; $1800: colors 1 and 3, bit 6 = half tone of color 2): the palette has exactly 4 entries, only entry 2 may be a half tone. 256 pixels per line in memory, 244 displayed by MAME. Pixel-accurate positioning (4 precomputed shifts). Pixel aspect ratio not measured (shown square)."
+
+msgid "{} entrées : ce mode attend exactement {} entrées, une par registre de couleur commun à l'écran"
+msgstr "{} entries: this mode expects exactly {} entries, one per screen-wide color register"
+
+msgid "l'entrée {e} ({}) ne peut pas prendre cette couleur : ce registre n'admet que {}"
+msgstr "entry {e} ({}) cannot take this color: this register only accepts {}"
+
+msgid "rétablir la palette par défaut du mode, puis choisir la couleur de chaque registre"
+msgstr "restore the mode's default palette, then choose the color of each register"
+
+msgid "choisir une couleur admise par ce registre (sur l'Hector, la demi-teinte n'existe que pour l'entrée 2)"
+msgstr "choose a color accepted by this register (on the Hector, half tones exist only for entry 2)"

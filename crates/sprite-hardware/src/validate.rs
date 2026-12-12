@@ -312,13 +312,21 @@ pub fn validate_project(project: &Project) -> Report {
             ));
         }
     }
-    // Registres communs à l'écran (multicolore du TED : $FF15, $FF16) :
-    // un seul jeu pour tous les sprites affichés.
-    if let ColorModel::Indexed {
-        rule: PaletteRule::SharedThenFixed { shared, .. },
-        ..
-    } = mode.color
-    {
+    // Registres communs à l'écran (multicolore du TED : $FF15, $FF16 ;
+    // Hector HR : les quatre registres) : un seul jeu pour tous les sprites
+    // affichés.
+    let shared_registers = match mode.color {
+        ColorModel::Indexed {
+            rule: PaletteRule::SharedThenFixed { shared, .. },
+            ..
+        } => Some(shared),
+        ColorModel::Indexed {
+            rule: PaletteRule::Slots(slots),
+            ..
+        } => Some(slots.len() as u8),
+        _ => None,
+    };
+    if let Some(shared) = shared_registers {
         let mut used: Vec<usize> = project.sprites().map(|(_, s)| s.palette).collect();
         used.sort_unstable();
         used.dedup();
@@ -615,6 +623,43 @@ pub fn validate_palette(mode: &ModeProfile, palette: &Palette, index: usize) -> 
                         ..loc
                     },
                 ));
+            }
+        }
+        PaletteRule::Slots(slots) => {
+            if palette.len() != slots.len() {
+                out.push(diag(
+                    Severity::Error,
+                    "palette.slots",
+                    tr!(
+                        "{} entrées : ce mode attend exactement {} entrées, une par registre de couleur commun à l'écran",
+                        palette.len(),
+                        slots.len()
+                    ),
+                    Some(t("rétablir la palette par défaut du mode, puis choisir la couleur de chaque registre")),
+                    loc,
+                ));
+            }
+            for (e, (&c, allowed)) in palette.entries.iter().zip(slots.iter()).enumerate() {
+                if physical.contains(c) && !allowed.contains(&c.0) {
+                    out.push(diag(
+                        Severity::Error,
+                        "palette.slot-colour",
+                        tr!(
+                            "l'entrée {e} ({}) ne peut pas prendre cette couleur : ce registre n'admet que {}",
+                            physical.describe(c),
+                            allowed
+                                .iter()
+                                .map(|&k| physical.describe(HwColor(k)))
+                                .collect::<Vec<_>>()
+                                .join(", ")
+                        ),
+                        Some(t("choisir une couleur admise par ce registre (sur l'Hector, la demi-teinte n'existe que pour l'entrée 2)")),
+                        Location {
+                            palette_entry: Some(e),
+                            ..loc
+                        },
+                    ));
+                }
             }
         }
         PaletteRule::Free => {}

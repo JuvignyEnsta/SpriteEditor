@@ -64,6 +64,8 @@
 //!   [`dai_example_bin`] (liste d'affichage du générateur graphique) ;
 //! - Z80 (sjasmplus), Enterprise : [`EP_DRAW_MASKED`] et [`ep_example_com`]
 //!   (application EXOS de type 5, mode PIXEL de Nick) ;
+//! - Z80 (sjasmplus), Micronique Hector : [`HECTOR_DRAW`] et
+//!   [`hector_example_k7`] (cassette `.k7` produite par l'assembleur) ;
 //! - 8086 (vasm `vasmx86_std`) : [`VGA_DRAW_MASKED`] et [`vga_example_com`]
 //!   (PC MCGA/VGA, mode 13h) ; [`CGA_DRAW_MASKED`], [`CGA_TEXT_DRAW_MASKED`]
 //!   et [`cga_example_com`] (PC CGA, 320×200 et 160×100) ;
@@ -3036,6 +3038,234 @@ fin:
         p0 = e.pattern[0],
         p1 = e.pattern[1],
         routine = PLUS4_DRAW_MASKED,
+        data = e.data,
+    )
+}
+
+/// Routine Z80 d'affichage masqué sur l'écran haute résolution de l'Hector
+/// (HRX, MX40c, MX80c ; 2HR et 2HR+), format `hector-hr` (`.hhr`, voir
+/// `native::hector`), au pixel près.
+///
+/// - **CPU** : Z80A ; **assembleur** : sjasmplus (testé en 1.21.0) ;
+/// - **entrée** : `HL` = adresse d'une frame `hector-hr`, `B` = colonne `x`
+///   en pixels (0 à 255), `C` = ligne `y` (0 à 227) ;
+/// - **effet** : avec le bloc du décalage `x mod 4`, pour chaque octet
+///   `écran = (écran AND masque) OR données`, à partir de
+///   `$C000 + 64 × y + x / 4` ;
+/// - **sortie** : `Cy` = 0 si la frame est dessinée ; `Cy` = 1 et **rien**
+///   n'est écrit si elle dépasse la ligne en mémoire (`x / 4 + L > 64`,
+///   soit `x + w > 256`) ou l'écran (`y + h > 228`) : aucun découpage ;
+/// - **détruit** : AF, AF', BC, DE, HL ; pile : 4 octets en plus de
+///   l'adresse de retour ; interruptions non modifiées ;
+/// - **prérequis** : la mémoire vidéo est visible en `$C000` (HRX, MX :
+///   écrire en `$0800` ; 2HR, 2HR+ : toujours) et la pile est hors de
+///   `$C000`–`$FFFF` pendant l'appel (sur le HRX et le MX, la banque de
+///   programme y est masquée) ; `HEC_VRAM` (`$C000`) et `HEC_LINES` (228)
+///   sont définis par l'appelant.
+pub const HECTOR_DRAW: &str = r#"; ---------------------------------------------------------------------------
+; hector_draw : sprite masqué sur l'écran haute résolution de l'Hector (format hector-hr).
+;   CPU Z80A, sjasmplus ; Hector HRX, MX40c, MX80c (2HR, 2HR+ : même écran).
+;   Entrée : HL = frame hector-hr, B = colonne x (pixels, 0-255), C = ligne y (0-227).
+;   Écran : (écran AND masque) OR données, bloc du décalage x mod 4.
+;   Sortie : Cy = 0 si dessiné ; Cy = 1 et rien d'écrit si x + w > 256 ou y + h > 228.
+;   Détruit : AF, AF', BC, DE, HL. Mémoire vidéo visible en HEC_VRAM, pile hors de $C000-$FFFF.
+; ---------------------------------------------------------------------------
+hector_draw:
+        ld a, (hl)              ; hauteur h
+        or a
+        ret z                   ; h = 0 : rien à dessiner (Cy = 0)
+        ld e, a
+        add a, c                ; y + h
+        jr c, .hors
+        cp HEC_LINES + 1
+        jr nc, .hors
+        ld a, e
+        ex af, af'              ; A' = lignes restantes
+        ld a, b
+        and 3                   ; décalage s = x mod 4
+        ld e, a
+        add a, a
+        add a, e
+        inc a                   ; entrée de l'en-tête : 1 + 3 × s
+        ld e, a
+        ld d, 0
+        push hl                 ; début de la frame
+        add hl, de
+        ld e, (hl)              ; E = largeur du bloc en octets
+        inc hl
+        ld a, (hl)
+        inc hl
+        ld h, (hl)
+        ld l, a                 ; HL = décalage du bloc dans la frame
+        ld a, b
+        srl a
+        srl a
+        ld d, a                 ; D = x / 4
+        add a, e
+        cp 65                   ; x / 4 + largeur <= 64
+        jr nc, .hors_pile
+        ex de, hl               ; DE = décalage, H = x / 4, L = largeur
+        ex (sp), hl             ; HL = début de la frame
+        add hl, de              ; HL = bloc
+        pop de                  ; D = x / 4, E = largeur
+        push hl
+        ld a, c                 ; adresse écran = HEC_VRAM + 64 × y + x / 4
+        rrca
+        rrca
+        ld l, a
+        and 0x3F
+        add a, HIGH HEC_VRAM
+        ld h, a
+        ld a, l
+        and 0xC0
+        add a, d
+        ld l, a
+        ld c, e                 ; C = largeur
+        pop de
+        ex de, hl               ; HL = bloc (masque, données), DE = écran
+.ligne: push de
+        ld b, c
+.octet: ld a, (de)
+        and (hl)                ; masque : 11 = conserver l'écran
+        inc hl
+        or (hl)                 ; données
+        inc hl
+        ld (de), a
+        inc de
+        djnz .octet
+        pop de
+        ld a, e                 ; ligne suivante : + 64
+        add a, 64
+        ld e, a
+        jr nc, .suite
+        inc d
+.suite: ex af, af'
+        dec a
+        jr z, .fini
+        ex af, af'
+        jr .ligne
+.fini:  or a                    ; Cy = 0 : dessiné
+        ret
+.hors_pile:
+        pop hl
+.hors:  scf                     ; Cy = 1 : hors de l'écran, rien d'écrit
+        ret
+"#;
+
+/// Adresse de chargement du programme d'exemple Hector.
+pub const HECTOR_ORG: u32 = 0x6000;
+
+/// Taille maximale d'une frame incluse dans le programme d'exemple Hector :
+/// programme et données de `$6000` à `$BEFF` (la pile descend de `$C000`),
+/// le code occupant moins de 300 octets.
+pub const HECTOR_K7_FRAME_MAX: usize = 24_000;
+
+/// Paramètres du programme d'exemple Hector.
+pub struct HectorExample<'a> {
+    /// Fichier `.k7` produit par sjasmplus (`OUTPUT`).
+    pub k7: &'a str,
+    /// Fichier de données (une frame `hector-hr`).
+    pub data: &'a str,
+    /// Octets des registres de couleur `$1000` et `$1800`.
+    pub registers: (u8, u8),
+    /// Motif du fond : octets des lignes paires et impaires.
+    pub pattern: [u8; 2],
+    /// Positions (x, y) en pixels de la frame.
+    pub positions: &'a [(u8, u8)],
+}
+
+/// Programme d'exemple Hector HRX / MX (sjasmplus, Z80) qui produit
+/// **directement la cassette `.k7`** chargeable par l'option « CASSETTE »
+/// du menu de la ROM : programme assemblé en `$6000`, puis, par `OUTPUT`,
+/// le fichier `.k7` relu dans la mémoire de l'assembleur (`DEVICE
+/// NOSLOT64K`, `{b adresse}`) : bloc d'en-tête de 5 octets (adresse, longueur
+/// poids faible d'abord, type `$FF` = données), blocs de 256 octets (octet de
+/// longueur 0), dernier bloc partiel, puis en-tête d'exécution (type `$FD`,
+/// adresse `$6000`, « longueur » `$C000` = pile) : la ROM du HRX y place la
+/// pile et saute au programme, interruptions masquées (chargeur relu dans la
+/// ROM en `$021C` ; format des blocs : MAME `hect_tap.cpp`). Le programme
+/// place la mémoire vidéo en `$C000` (écriture en `$0800`), écrit les
+/// registres de couleur (`$1000` d'abord, puis `$1800` : MAME `color_a_w`
+/// efface la demi-teinte), remplit les 228 lignes du motif, dessine la frame
+/// aux positions et boucle (`JR $`). La ROM du 2HR+ charge ce fichier mais ne
+/// l'exécute pas (le type `$FD` y rend la main au menu).
+pub fn hector_example_k7(e: &HectorExample<'_>) -> String {
+    let mut calls = String::new();
+    for &(x, y) in e.positions {
+        calls.push_str(&format!(
+            "        ld hl, sprite           ; position ({x}, {y})\n        ld b, {x}\n        ld c, {y}\n        call hector_draw\n"
+        ));
+    }
+    format!(
+        r#"; Programme Hector HRX / MX d'exemple généré par l'éditeur de sprites rétro.
+; CPU Z80A, assembleur sjasmplus ; écran haute résolution (mémoire vidéo $C000).
+; Assemblage : sjasmplus <ce fichier>.asm  -> {k7}
+; Chargement : menu de la ROM, « 2 CASSETTE » (HRX, MX40c, MX80c), puis lecture
+; de la cassette ; le programme démarre seul en $6000.
+HEC_VRAM    EQU 0xC000
+HEC_LINES   EQU 228
+        DEVICE NOSLOT64K
+        ORG 0x{org:04X}
+debut:
+        di
+        ld sp, 0xC000
+        ld (0x0800), a          ; HRX, MX : mémoire vidéo en $C000 (sans effet sur le 2HR+)
+        ld a, 0x{r1000:02X}
+        ld (0x1000), a          ; couleurs 0 (bits 2-0) et 2 (bits 5-3), cassette arrêtée
+        ld a, 0x{r1800:02X}
+        ld (0x1800), a          ; couleurs 1 et 3, bit 6 : demi-teinte de la couleur 2
+        ld hl, HEC_VRAM         ; fond : lignes alternées
+        ld c, HEC_LINES / 2
+.fond:  ld b, 64
+.paire: ld (hl), 0x{p0:02X}
+        inc hl
+        djnz .paire
+        ld b, 64
+.impaire:
+        ld (hl), 0x{p1:02X}
+        inc hl
+        djnz .impaire
+        dec c
+        jr nz, .fond
+{calls}fin_boucle:
+        jr fin_boucle
+{routine}sprite:
+        INCBIN "{data}"
+fin:
+        ASSERT fin <= 0xBF00, "programme et données au-delà de $BEFF (pile en $C000)"
+LONGUEUR = fin - debut
+
+; Fichier .k7 : blocs [longueur][octets] (longueur 0 = 256) lus par la ROM.
+        OUTPUT "{k7}"
+        ORG 0x0000
+        db 5, LOW debut, HIGH debut, LOW LONGUEUR, HIGH LONGUEUR, 0xFF  ; en-tête : données
+pointeur = debut
+        IF LONGUEUR / 256
+        DUP LONGUEUR / 256
+        db 0                    ; bloc de 256 octets
+        DUP 256
+        db {{b pointeur}}
+pointeur = pointeur + 1
+        EDUP
+        EDUP
+        ENDIF
+        IF LONGUEUR % 256
+        db LONGUEUR % 256       ; dernier bloc
+        DUP LONGUEUR % 256
+        db {{b pointeur}}
+pointeur = pointeur + 1
+        EDUP
+        ENDIF
+        db 5, LOW debut, HIGH debut, 0x00, 0xC0, 0xFD  ; exécution en $6000, pile en $C000
+        OUTEND
+"#,
+        org = HECTOR_ORG,
+        k7 = e.k7,
+        r1000 = e.registers.0,
+        r1800 = e.registers.1,
+        p0 = e.pattern[0],
+        p1 = e.pattern[1],
+        routine = HECTOR_DRAW,
         data = e.data,
     )
 }

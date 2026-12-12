@@ -1045,7 +1045,8 @@ fn import_body(app: &mut EditorApp, ui: &mut egui::Ui, st: &mut ImportState) -> 
                     | PaletteRule::NickFixBias
                     | PaletteRule::HalfBrite
                     | PaletteRule::BackgroundAndSet(_)
-                    | PaletteRule::SharedThenFixed { .. },
+                    | PaletteRule::SharedThenFixed { .. }
+                    | PaletteRule::Slots(_),
                 ..
             }
         ) || m.base_palette().is_some()
@@ -1208,7 +1209,17 @@ fn palette_entry_body(
             color_wheel::physical_wheel(ui, &physical, current, color_wheel::DIALOG_WHEEL_SIZE)
         }
         PickerView::List => match physical.enumerate(4096) {
-            Some(list) => physical_color_grid(ui, &physical, &list, current, page),
+            Some(mut list) => {
+                // Registres aux couleurs propres (Hector : demi-teinte sur
+                // l'entrée 2 seulement) : seules les couleurs admises.
+                if let Some(allowed) = slot_colours(mode, index) {
+                    list.retain(|(c, _)| allowed.contains(&c.0));
+                    ui.label(t(
+                        "Registre commun à l'écran : seules les couleurs qu'il admet sont proposées.",
+                    ));
+                }
+                physical_color_grid(ui, &physical, &list, current, page)
+            }
             None => nearest_color_picker(ui, &physical, current),
         },
     };
@@ -1254,6 +1265,18 @@ fn palette_entry_body(
         }
     });
     close
+}
+
+/// Couleurs admises par l'entrée `index` d'un mode à registres aux couleurs
+/// propres ([`PaletteRule::Slots`]) ; `None` pour les autres règles.
+fn slot_colours(mode: &sprite_hardware::ModeProfile, index: usize) -> Option<&'static [u32]> {
+    match mode.color {
+        ColorModel::Indexed {
+            rule: PaletteRule::Slots(slots),
+            ..
+        } => slots.get(index).copied(),
+        _ => None,
+    }
 }
 
 /// Nombre de couleurs physiques affichées par page dans le sélecteur.

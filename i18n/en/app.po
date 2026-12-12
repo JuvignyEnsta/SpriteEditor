@@ -1769,3 +1769,12 @@ msgstr "Plus/4 multicolour: entries 0 and 1 are the screen-wide registers $FF15 
 
 msgid "registres communs libres + couleurs imposées"
 msgstr "free screen-wide registers + fixed colours"
+
+msgid "Registre commun à l'écran : seules les couleurs qu'il admet sont proposées."
+msgstr "Screen-wide register: only the colors it accepts are offered."
+
+msgid "Hector : les 4 entrées sont les registres de couleur communs à tout l'écran ; seule l'entrée 2 admet une demi-teinte (Maj+clic pour choisir)."
+msgstr "Hector: the 4 entries are the color registers shared by the whole screen; only entry 2 accepts a half tone (Shift+click to choose)."
+
+msgid "registres communs à l'écran, couleurs admises propres à chacun"
+msgstr "screen-wide registers, each with its own allowed colors"

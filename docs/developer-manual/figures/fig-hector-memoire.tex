@@ -1,0 +1,70 @@
+% Micronique Hector (HRX, MX) : mémoire vidéo haute résolution, registres
+% de couleur, banque vidéo et format hector-hr.
+% Sources : crates/sprite-hardware/src/profiles/hector.rs (registers),
+% crates/sprite-formats/src/native/hector.rs (encode_frame, Screen,
+% vecteur reference_vector : sprite 3×2, lignes 1 2 3 / 0 T 3 →
+% en-tête 02 01 0D 00 01 11 00 02 15 00 02 1D 00), asm.rs (HECTOR_DRAW,
+% hector_example_k7) ; MAME 0.264 hec2hrp_v.cpp, hec2hrp_m.cpp,
+% hect_tap.cpp ; ROM du HRX (chargeur $021C).
+\begin{tikzpicture}[
+    mem/.style={draw, minimum width=3.2cm, anchor=south west, font=\scriptsize, inner sep=1pt},
+    adr/.style={font=\tiny\ttfamily, anchor=east},
+    byte/.style={draw, minimum width=0.85cm, minimum height=0.45cm, font=\scriptsize\ttfamily, inner sep=0pt},
+    ttl/.style={font=\footnotesize\bfseries, anchor=west},
+    txt/.style={font=\scriptsize, anchor=west, align=left}]
+  % --- Carte mémoire (HRX, MX) ------------------------------------------------
+  \node[ttl] at (-1.2,7.6) {carte mémoire (HRX, MX)};
+  \node[mem, minimum height=0.8cm, fill=gray!15] at (0,0) {ROM, ports};
+  \node[mem, minimum height=0.5cm, fill=white] at (0,0.8) {};
+  \node[mem, minimum height=2.4cm, fill=green!12] at (0,1.3) {programme \texttt{\$6000}};
+  \node[mem, minimum height=0.3cm, fill=yellow!25] at (0,3.7) {pile};
+  \node[mem, minimum height=3.2cm, fill=blue!10] at (0,4.0) {};
+  \node[font=\scriptsize, align=center] at (1.6,5.6) {banque :\\ vidéo (\texttt{\$0800})\\ ou programme (\texttt{\$0808})};
+  \foreach \y/\a in {0/0000,0.8/4000,1.3/6000,3.7/BF00,4.0/C000,7.2/FFFF}
+    \node[adr] at (-0.05,\y) {\$\a};
+  \node[txt] at (0,-0.45) {\texttt{\$0800}/\texttt{\$0808} : banque ; \texttt{\$1000}, \texttt{\$1800} : couleurs};
+  % --- Mémoire vidéo --------------------------------------------------------------
+  \begin{scope}[shift={(5,0)}]
+    \node[ttl] at (-0.2,7.6) {mémoire vidéo haute résolution};
+    \foreach \l/\a [count=\i from 0] in {0/C000,1/C040,2/C080} {
+      \node[adr] at (-0.05,6.7-\i*0.6) {\$\a};
+      \foreach \k in {0,1,2,3} \node[byte] at (0.45+\k*0.85,6.7-\i*0.6) {};
+      \node[font=\scriptsize] at (4.2,6.7-\i*0.6) {\dots};
+      \node[byte] at (5.0,6.7-\i*0.6) {};
+      \node[font=\tiny] at (6.1,6.7-\i*0.6) {ligne \l};
+    }
+    \node[font=\scriptsize] at (2.5,4.95) {\vdots};
+    \node[adr] at (-0.05,4.4) {\$F8C0};
+    \foreach \k in {0,1,2,3} \node[byte] at (0.45+\k*0.85,4.4) {};
+    \node[font=\scriptsize] at (4.2,4.4) {\dots};
+    \node[byte] at (5.0,4.4) {};
+    \node[font=\tiny] at (6.1,4.4) {ligne 227};
+    \node[font=\tiny] at (0.45,7.15) {octet 0};
+    \node[font=\tiny] at (5.0,7.15) {octet 63};
+    \node[txt] at (-0.2,3.6) {adresse du pixel $(x, y)$ : \texttt{\$C000} + $64y + \lfloor x/4 \rfloor$ ;\\
+      4 pixels de 2 bits par octet : pixel $x$ dans les bits $2(x \bmod 4)+1$, $2(x \bmod 4)$\\
+      (pixel de gauche dans les bits 1--0) ; colonnes 244 à 255 non affichées par MAME};
+    % Octet détaillé.
+    \foreach \b/\p [count=\i from 0] in {7-6/3,5-4/2,3-2/1,1-0/0} {
+      \node[byte, minimum width=1.3cm] at (0.65+\i*1.3,2.2) {b\b};
+      \node[font=\tiny] at (0.65+\i*1.3,1.75) {pixel \p};
+    }
+    \node[txt] at (5.4,2.2) {valeur = registre 0--3};
+    \node[txt] at (-0.2,1.0) {\texttt{\$1000} : bits 2--0 couleur 0, bits 5--3 couleur 2 (bits 7--6 : cassette) ;\\
+      \texttt{\$1800} : bits 2--0 couleur 1, bits 5--3 couleur 3, bit 6 demi-teinte de la couleur 2 ;\\
+      écrire \texttt{\$1000} puis \texttt{\$1800}};
+  \end{scope}
+  % --- Format hector-hr ---------------------------------------------------------------
+  \begin{scope}[shift={(0,-2.2)}]
+    \node[ttl] at (-1.2,0.6) {frame \texttt{hector-hr} (sprite 3×2 du vecteur de référence)};
+    \foreach \v/\c [count=\i from 0] in {02/gray!25,01/red!12,0D/red!12,00/red!12,01/green!12,11/green!12,00/green!12,02/blue!12,15/blue!12,00/blue!12,02/yellow!25,1D/yellow!25,00/yellow!25}
+      \node[byte] at (\i*0.85,0) {\v};
+    \node[txt] at (-0.45,-0.55) {$h$\quad puis, pour $s$ = 0 à 3 : $L_s = \lceil (w+s)/4 \rceil$ et position du bloc (poids faible d'abord)};
+    \foreach \s/\n/\c/\x in {0/4/red!12/-0.42,1/4/green!12/2.0,2/8/blue!12/4.42,3/8/yellow!25/9.04}
+      \node[draw, fill=\c, minimum height=0.45cm, minimum width=\n*0.55cm, font=\scriptsize, anchor=west]
+        at (\x,-1.25) {bloc $s$=\s : \n\ o};
+    \node[txt] at (-0.45,-2.25) {bloc : $h$ lignes de $L_s$ paires (masque, données) ; masque \texttt{11} = écran conservé, \texttt{00} = pixel ;\\
+      \texttt{écran = (écran AND masque) OR données} ; la routine \texttt{hector\_draw} prend le bloc $x \bmod 4$\\
+      et refuse (Cy = 1) $x + w > 256$ ou $y + h > 228$};
+  \end{scope}
+\end{tikzpicture}

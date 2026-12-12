@@ -1492,6 +1492,87 @@ conversions sans perte entre les trois machines, \code{hw-sprite} ↔
 couleurs perdues vers \code{hw-sprite}, conversions réparées depuis
 d'autres machines).
 
+\subsection{Micronique Hector HRX, MX40c et MX80c (ajout de l'utilisateur, 2026-12-12)}
+\label{sec:mat-hector}
+
+\fichier{profiles/hector.rs} (référence \code{[hector]}
+\cite{mame-hector,micronique-hrx,contant-forth-hector,wiki-hector},
+ADR-081) décrit la machine \code{hector}, placée entre le DAI et
+l'Enterprise dans \code{IMPLEMENTED} : 36~machines et 146~modes au décompte
+de \code{sprite-cli profiles} du 12~décembre 2026. L'Hector n'a aucun
+sprite matériel : un seul mode, \code{sw-hr}, \code{SpriteKind::Software},
+\code{Transparency::Mask}, \code{SizeRule::Any} jusqu'à 244×228,
+\code{constraints: \&[]}, \code{limits: None}, \code{PixelAspect::SQUARE}
+(rapport non mesuré, écrit dans les notes du mode).
+
+\paragraph{Palette physique.} \code{PALETTE} : 15 couleurs, codes =
+stylos de MAME (\code{init\_palette}) : 0 à~7 = couleur RGB sur 3~bits
+(bit~0 rouge, bit~1 vert, bit~2 bleu) à 255, 9 à~15 = les mêmes à 128
+(demi-teintes) ; le code~8 (\enquote{noir demi-teinte}) est exclu, le noir
+n'existant qu'une fois. \code{FULL} et \code{WITH\_HALF} listent les codes
+pleins et tous les codes ; \code{registers(codes)} rend les octets de
+\hex{\$1000} (\code{c0 | c2 << 3}) et \hex{\$1800} (\code{c1 | c3 << 3 |
+demi-teinte << 6}), bits de cassette et de son à~0.
+
+\paragraph{\code{PaletteRule::Slots}.} Nouvelle variante de
+\fichier{model.rs} pour un écran à registres de couleur communs dont
+chacun a ses propres couleurs admises : \code{Slots(\&[\&[u32]])}, la
+palette compte exactement \code{slots.len()} entrées, l'entrée $n$ prend
+un code de \code{slots[n]} ; pour l'Hector \code{SLOTS = [FULL, FULL,
+WITH\_HALF, FULL]}. Elle est traitée partout où les règles le sont :
+\begin{itemize}
+  \item \fichier{validate.rs} : \code{palette.slots} (nombre d'entrées) et
+    \code{palette.slot-colour} (entrée localisée par
+    \code{palette\_entry}), plus l'avertissement
+    \code{palette.shared-mismatch}, désormais calculé pour
+    \code{SharedThenFixed} \emph{et} \code{Slots} (palettes de sprites aux
+    registres communs différents) ;
+  \item \fichier{quantize.rs} : \code{slots\_palette(physical, slots,
+    default, colors)} essaie toutes les combinaisons (7\,680 pour
+    l'Hector), garde celle de plus petite somme pondérée des distances,
+    puis celle qui s'écarte le moins de \code{default} ; repli glouton
+    au-delà de $2^{20}$ combinaisons. Employée par \fichier{convert.rs}
+    (pertes : couleurs sans registre exact) et \fichier{import.rs}
+    (stratégie \code{Rebuild}) ;
+  \item \fichier{palette\_tools.rs} : \code{EntryAccess::Shared} pour
+    toutes les entrées, mais \code{edit} ramène une couleur non admise à
+    la plus proche du registre (\code{slot\_code}) ;
+  \item interface : libellé de la règle, note de palette, sélecteur de
+    couleur filtré (\code{slot\_colours} dans \fichier{dialogs.rs}),
+    import ; \fichier{matrix.rs} : libellé de la matrice de support.
+\end{itemize}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Mode de l'Hector (\fichier{profiles/hector.rs}).}
+  \label{tab:modes-hector}
+  \begin{tabularx}{\linewidth}{@{}llllX@{}}
+    \toprule
+    Mode & Couleur & Transp. & Taille & Remarques \\
+    \midrule
+    \code{sw-hr} & 4 \code{Slots} / 15 & \code{Mask} & \code{Any}, 244×228 & registres \hex{\$1000}/\hex{\$1800} ; demi-teinte sur l'entrée 2 ; grille 4×4 ; 16×16 par défaut ; palette par défaut 0, 1, 7, 3 \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\paragraph{Mémoire.} 228 lignes de 64~octets en \hex{\$C000}, 4~pixels de
+2~bits par octet, pixel de gauche dans les bits 1--0 ; sur le HRX et le
+MX, \hex{\$C000}--\hex{\$FFFF} est une banque (écriture en \hex{\$0800} :
+vidéo, en \hex{\$0808} : programme) ; registres en écriture seule
+(figure~\ref{fig:hector-memoire}). Le modèle de la mémoire vidéo est
+\code{sprite\_formats::native::hector::Screen}, partagé par les tests et
+par \code{sprite-verify}. Exports : section~\ref{sec:exp-hector} ;
+vérification : section~\ref{sec:verif-hector}.
+
+\begin{figure}[htbp]
+  \centering
+  \resizebox{\linewidth}{!}{\input{figures/fig-hector-memoire.tex}}
+  \caption{Micronique Hector : carte mémoire du HRX et du MX, mémoire
+    vidéo haute résolution, registres de couleur et frame
+    \code{hector-hr} (octets réels du vecteur de référence).}
+  \label{fig:hector-memoire}
+\end{figure}
+
 \subsection{Thomson TO9 : mode attributs (jalon~5)}
 \label{sec:mat-to9}
 

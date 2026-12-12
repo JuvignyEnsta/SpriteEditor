@@ -16,6 +16,7 @@ pub mod cpcplus;
 pub mod dai;
 pub mod ega;
 pub mod enterprise;
+pub mod hector;
 pub mod msx1;
 pub mod msx2;
 pub mod msx2plus;

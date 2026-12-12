@@ -118,6 +118,111 @@ pub fn shared_then_fixed_palette(
     out
 }
 
+/// Palette d'une règle [`PaletteRule::Slots`](crate::model::PaletteRule::Slots)
+/// (registres communs aux couleurs possibles propres, Hector HR) la plus
+/// proche de couleurs pondérées : parmi toutes les combinaisons d'un code
+/// par registre, celle qui minimise la somme pondérée des distances (au
+/// carré) de chaque couleur à l'entrée la plus proche ; à égalité, celle
+/// qui diffère de `default` sur le moins de registres, puis la première
+/// dans l'ordre des listes. Au-delà de 2²⁰ combinaisons, choix glouton
+/// registre par registre (même critère). Sans couleur, `default` est rendue
+/// telle quelle si elle respecte les listes.
+///
+/// ```
+/// use sprite_core::{HwColor, Rgba8};
+/// use sprite_hardware::profiles::hector::{PHYSICAL, SLOTS};
+/// use sprite_hardware::quantize::slots_palette;
+/// let d = [HwColor(0), HwColor(1), HwColor(7), HwColor(3)];
+/// // Bleu sombre : seule l'entrée 2 peut le prendre (demi-teinte).
+/// let colours = [(Rgba8::rgb(0, 0, 128), 5), (Rgba8::rgb(0, 255, 0), 3)];
+/// let p = slots_palette(PHYSICAL, SLOTS, &d, &colours);
+/// assert_eq!(p[2], HwColor(12));
+/// assert!(p.contains(&HwColor(2)));
+/// ```
+pub fn slots_palette(
+    physical: PhysicalPalette,
+    slots: &[&[u32]],
+    default: &[HwColor],
+    colors: &[(Rgba8, usize)],
+) -> Vec<HwColor> {
+    let rgb = |c: u32| physical.to_rgba(HwColor(c)).unwrap_or(Rgba8::BLACK);
+    let fallback = |i: usize, s: &[u32]| {
+        default
+            .get(i)
+            .map(|c| c.0)
+            .filter(|c| s.contains(c))
+            .or_else(|| s.first().copied())
+            .unwrap_or(0)
+    };
+    let cost = |codes: &[u32]| -> u64 {
+        colors
+            .iter()
+            .map(|&(c, n)| {
+                let d = codes
+                    .iter()
+                    .map(|&k| u64::from(rgb(k).distance2(c)))
+                    .min()
+                    .unwrap_or(0);
+                d * n as u64
+            })
+            .sum()
+    };
+    let changes = |codes: &[u32]| {
+        codes
+            .iter()
+            .enumerate()
+            .filter(|&(i, c)| default.get(i).is_none_or(|d| d.0 != *c))
+            .count()
+    };
+    let combos: u64 = slots.iter().map(|s| s.len().max(1) as u64).product();
+    let mut best: Vec<u32> = slots
+        .iter()
+        .enumerate()
+        .map(|(i, s)| fallback(i, s))
+        .collect();
+    if colors.is_empty() || slots.iter().any(|s| s.is_empty()) {
+        return best.into_iter().map(HwColor).collect();
+    }
+    if combos <= 1 << 20 {
+        let mut idx = vec![0usize; slots.len()];
+        let mut key = (cost(&best), changes(&best));
+        loop {
+            let codes: Vec<u32> = idx.iter().zip(slots).map(|(&i, s)| s[i]).collect();
+            let k = (cost(&codes), changes(&codes));
+            if k < key {
+                key = k;
+                best = codes;
+            }
+            // Combinaison suivante (dernier registre le plus rapide).
+            let mut pos = slots.len();
+            loop {
+                if pos == 0 {
+                    return best.into_iter().map(HwColor).collect();
+                }
+                pos -= 1;
+                idx[pos] += 1;
+                if idx[pos] < slots[pos].len() {
+                    break;
+                }
+                idx[pos] = 0;
+            }
+        }
+    }
+    for (i, s) in slots.iter().enumerate() {
+        let mut key = (cost(&best), changes(&best));
+        for &c in *s {
+            let mut trial = best.clone();
+            trial[i] = c;
+            let k = (cost(&trial), changes(&trial));
+            if k < key {
+                key = k;
+                best = trial;
+            }
+        }
+    }
+    best.into_iter().map(HwColor).collect()
+}
+
 /// Palette Extra Half-Brite de l'Amiga (64 entrées) : 32 registres choisis
 /// comme une palette libre ([`free_palette`] sur la palette 12 bits), complétés
 /// par du noir s'il y a moins de 32 couleurs, puis leurs 32 demi-teintes

@@ -1514,6 +1514,35 @@ fn build_palette(
                     ),
                 )
             }
+            PaletteRule::Slots(slots) => {
+                // Registres communs aux couleurs possibles propres (Hector
+                // HR) : meilleure combinaison d'un code par registre.
+                let uniq = unique_colors(samples.iter().copied());
+                let distinct = unique_colors(
+                    samples
+                        .iter()
+                        .map(|&c| physical.to_rgba(physical.nearest(c)).unwrap_or(c)),
+                );
+                let defaults: Vec<HwColor> =
+                    mode.default_palette.iter().map(|&c| HwColor(c)).collect();
+                let codes = crate::quantize::slots_palette(physical, slots, &defaults, &uniq);
+                // Couleurs (ramenées à la palette physique) sans registre
+                // exact : trop de couleurs, ou deux demi-teintes.
+                let kept: Vec<Option<sprite_core::Rgba8>> =
+                    codes.iter().map(|&c| physical.to_rgba(c)).collect();
+                let missing = distinct
+                    .iter()
+                    .filter(|(c, _)| !kept.contains(&Some(*c)))
+                    .count();
+                if missing > 0 {
+                    losses.push(tr!(
+                        "palette « {name} » : {} couleurs pour {} registres communs à l'écran (demi-teinte sur le registre 2 seulement) ; {missing} couleur(s) remplacée(s) par la plus proche",
+                        distinct.len(),
+                        slots.len()
+                    ));
+                }
+                Palette::new(name, codes)
+            }
             PaletteRule::HalfBrite => {
                 // 32 registres libres, puis leurs demi-teintes (calculées
                 // par Denise). La conversion ne cherche pas à obtenir des

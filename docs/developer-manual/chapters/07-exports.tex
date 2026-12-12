@@ -446,6 +446,8 @@ compatible (section~\ref{sec:codegen}).
   \code{msx1-rom} & \code{msx1/hw-sprite}, \code{hw-composite} & \code{base.pat}, \code{exemple.asm} (→ \code{exemple.rom}, 16~Ko ; mode composé : plans superposés, \code{composite\_rom\_layout} ; grille × couches : tuiles aux décalages, \code{grid\_rom\_layout}) ; \code{EmulatorVerified} (jalon~3) \\
   \code{tms-graphic2} & \code{coleco-adam/sw-graphic2} (12~décembre 2026, ADR-078) & \code{base\_<sprite>.g2s} par sprite (4~octets par segment de 8×1 : masque, données, couleur AND, couleur OR ; section~\ref{sec:exp-adam}) ; \code{EmulatorVerified} \\
   \code{coleco-rom} & \code{coleco-adam/hw-sprite}, \code{hw-composite}, \code{sw-graphic2} & sprites : \code{base.pat}, \code{exemple.asm} (disposition de \code{msx1-rom}, \code{tms\_rom\_sprites}) ; Graphic~II : \code{tms\_g2\_draw.asm}, \code{base\_exemple.g2s}, \code{exemple.asm} ; → \code{exemple.rom} (8 à 32~Ko en \hex{\$8000}, en-tête \hex{\$55 \$AA}, section~\ref{sec:asm-adam}) ; \code{EmulatorVerified} \\
+  \code{hector-hr} & \code{hector/sw-hr} (12~décembre 2026, ADR-081) & \code{base\_<sprite>.hhr} par sprite (en-tête de 13~octets, quatre blocs décalés de paires masque/données ; section~\ref{sec:exp-hector}) ; manifeste : registres \hex{\$1000}/\hex{\$1800} ; \code{EmulatorVerified} \\
+  \code{hector-asm} & idem & \code{hector\_draw.asm} (routine Z80), \code{base\_exemple.hhr} (première frame), \code{exemple.asm} (→ \code{exemple.k7}, cassette écrite par sjasmplus, programme en \hex{\$6000} ; omis au-delà de 24\,000~octets de frame ; section~\ref{sec:asm-hector}) ; \code{EmulatorVerified} \\
   \code{msx2-sprites} & \code{msx2/hw-sprite-m2}, \code{hw-composite} ; mêmes modes sur \code{msx2plus} et \code{msx-turbo-r} (ADR-045) & \code{base.pat} (motifs), \code{base.col} (16 octets par frame ; mode composé : par plan, bit CC posé, section~\ref{sec:compose-v9938}), \code{base.pal} (2 octets par entrée de la palette du premier sprite, au plus 32), \code{base-scene<k>.col} (table de couleurs d'une scène à OU ou à sprites composés) ; grille × couches : un motif et une table par tuile occupée, case par case (section~\ref{sec:export-v9938-grille}) ; mêmes octets sur les trois machines ; \code{EmulatorVerified} (MSX2, MSX2+ et turbo~R, modes simple et composé) \\
   \code{msx2-rom} & idem & \code{base.pat}, \code{base.col}, \code{base.pal}, \code{exemple.asm} (→ \code{exemple.rom} ; mode composé : plans superposés, 8 par rangée ; grille × couches : tuiles décalées, \code{grid\_rom\_layout} à 8 par ligne, R1 = \hex{40} en tuiles 8×8) ; \code{EmulatorVerified} (jalon~3 ; MSX2+ et turbo~R le 26~novembre 2026 ; mode composé le 4~décembre ; grille le 10~décembre) \\
   \code{msx-basic-}\allowbreak\code{sprites} & \code{msx1/hw-sprite} ; \code{hw-sprite-m2} du MSX2, du MSX2+ et du turbo~R (28~novembre 2026) & \code{base.bas} (MSX-BASIC : \code{SCREEN m,t}, chargeur des \code{DATA} vers \code{SPRITE\$(motif)} et, en mode~2, \code{C\$(motif)} ; palette par \code{COLOR=} ; exemple), \code{base.dsk} (720~Ko FAT12 : \code{AUTOEXEC.BAS}, \code{SPRITES.BAS}) ; options (tableau~\ref{tab:msx-basic-options}) ; \code{EmulatorVerified} (section~\ref{sec:basic-msx-archi}) \\
@@ -2068,6 +2070,75 @@ donc sur les bits à~0 : luminance bits 6--4 = 5 et quartet bas = 6 ;
 quartet haut = 2, d'où \hex{53} et \hex{26} ; les deux couleurs étant
 présentes, les masques d'attributs valent \hex{88} et \hex{00} (bit~7 et
 bit~3 de luminance conservés).
+
+\subsection{Micronique Hector : \code{.hhr} (ajout de l'utilisateur, 2026-12-12)}
+\label{sec:exp-hector}
+
+Référence \code{[hector]} \cite{mame-hector,micronique-hrx}. Module
+\fichier{native/hector.rs}, exporteurs \code{hector-hr}
+(\code{export::HectorHr}) et \code{hector-asm} (\code{export::HectorAsm})
+(machine \code{hector}, mode \code{sw-hr}, section~\ref{sec:mat-hector}),
+statut \code{EmulatorVerified} ; \code{hector-hr} est aussi la source de
+\code{code-c}, \code{code-rust} et \code{code-python}
+(\code{codegen::base\_exporter}). Disposition :
+figure~\ref{fig:hector-memoire}.
+
+\begin{itemize}
+  \item \textbf{décalages précalculés} : un sprite posé en $x$ commence au
+    pixel $s = x \bmod 4$ de son premier octet ; chaque frame contient les
+    quatre versions ($s$ = 0 à~3), pour que la routine n'ait jamais à
+    décaler de bits. \code{block\_width(w, s)} $= \lceil (w+s)/4 \rceil$ ;
+  \item \textbf{frame} (\code{encode\_frame(ctx, frame)}, fichier
+    \code{base\_<sprite>.hhr}, frames à la suite) : en-tête de 13~octets
+    (\code{HEADER}) : $h$, puis pour chaque $s$ la largeur $L_s$ (1~octet)
+    et la position du bloc depuis le début de la frame (2~octets, poids
+    faible d'abord) ; puis les blocs : ligne par ligne, $L_s$ paires
+    (masque, données). Pixel $p$ du sprite dans l'octet $\lfloor (p+s)/4
+    \rfloor$, bits $2((p+s) \bmod 4)$ et suivant ; masque \code{11} =
+    transparent ou hors du sprite, \code{00} = pixel ; données = valeur du
+    pixel (index de palette = registre). Longueur : \code{encoded\_len}
+    $= 13 + 2h(L_0 + L_1 + L_2 + L_3)$ ;
+  \item \textbf{refus} : valeur de pixel hors de 0--3 ou de la palette,
+    hauteur hors de 1--228, frame de plus de 65\,535~octets (Z80) ;
+    \code{run\_export} refuse d'abord tout projet non conforme
+    (\code{NotCompliant}, par exemple une demi-teinte dans l'entrée~0) ;
+  \item \textbf{modèle} : \code{Screen} (\code{vram} de 228 × 64~octets,
+    \code{filled(motif)}, \code{draw(octets, x, y)} qui applique une frame
+    comme \code{hector\_draw} et rend \code{false} sans rien écrire si
+    $x/4 + L_s > 64$ ou $y + h > 228$, \code{value(x, y)}) ; employé par
+    les tests (\code{decoding\_through\_the\_screen\_model\_gives\_the\_sprite\_back}
+    aux colonnes 0, 1, 2, 3, 6, 101 et~231), par
+    \code{hector\_full\_workflow} et par \crate{sprite-verify hector} ;
+  \item \textbf{manifeste} : largeurs des quatre blocs, octets des
+    registres (\code{profiles::hector::registers}) à écrire, \hex{\$1000}
+    d'abord, index des frames.
+\end{itemize}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Vecteur Hector (\code{native::hector::tests::reference\_vector}
+    et \code{hector\_hr\_reference\_vector\_and\_manifest}) : sprite 3×2,
+    ligne~0 = registres 1, 2, 3 ; ligne~1 = 0, transparent, 3.}
+  \label{tab:vec-hector}
+  \small
+  \begin{tabularx}{\linewidth}{@{}lX@{}}
+    \toprule
+    Partie & Octets \\
+    \midrule
+    en-tête & \hex{02 01 0D 00 01 11 00 02 15 00 02 1D 00} \\
+    $s = 0$ & \hex{C0 39 CC 30} \\
+    $s = 1$ & \hex{03 E4 33 C0} \\
+    $s = 2$ & \hex{0F 90 FC 03 CF 00 FC 03} \\
+    $s = 3$ & \hex{3F 40 F0 0E 3F 00 F3 0C} \\
+    sprite 13×9 neuf & 301~octets, en-tête \hex{09 04 \dots} (\code{sprite-cli}) \\
+    valeur de pixel 4 ; sprite 244×228 & refus (valeur hors de 0--3 ; 112\,645~octets $> 65\,535$) \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+Lecture de $s = 1$, ligne~0 : les pixels 1, 2, 3 tombent dans les bits
+3--2, 5--4, 7--6 (données \hex{E4} = \code{11 10 01 00}) et seul le pixel
+de gauche de l'octet (bits 1--0) est conservé (masque \hex{03}).
 
 \subsection{Coleco ADAM : Graphic~II, \code{.g2s} (ajout de l'utilisateur, 2026-12-12)}
 \label{sec:exp-adam}
@@ -6122,6 +6193,59 @@ données incluses, routine identique à \code{TMS\_G2\_DRAW}). Pas de
 programme pour le TI-99/4A (VDP en mémoire, TMS9900, non vérifiable ici)
 ni d'export MSX-BASIC SCREEN~2 : le bloc relogeable pré-assemblé de
 \code{msx-basic} est propre au V9938 (ADR-079, suite possible).
+
+\subsection{Micronique Hector : \code{hector\_draw} et cassette \code{.k7} (2026-12-12)}
+\label{sec:asm-hector}
+
+Exporteur \code{hector-asm} (\code{export::HectorAsm}, ADR-081) ;
+générateur \code{asm::hector\_example\_k7(\&HectorExample \{ k7, data,
+registers, pattern, positions \})} ; motif \code{HECTOR\_PATTERN} =
+\hex{E4 1B}, positions \code{hector\_example\_positions(w, h)} (jusqu'à
+quatre copies, la $k$-ième en $x \equiv k \pmod 4$, à partir de (4,~6),
+rangée suivante au-delà de 244 colonnes ; (0,~0) à défaut). Assembleur :
+sjasmplus \cite{sjasmplus}, comme pour le MSX et l'ADAM.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Contrat de \code{hector\_draw} (commentaires d'en-tête de
+    \code{asm::HECTOR\_DRAW}).}
+  \label{tab:asm-hector}
+  \small
+  \begin{tabularx}{\linewidth}{@{}lX@{}}
+    \toprule
+    Élément & Valeur \\
+    \midrule
+    CPU, assembleur & Z80A ; sjasmplus 1.21 \\
+    Constantes de l'appelant & \code{HEC\_VRAM} (\hex{\$C000}), \code{HEC\_LINES} (228) \\
+    Entrée & HL = frame \code{.hhr} ; B = $x$ en pixels (0--255) ; C = $y$ (0--227) \\
+    Effet & bloc $s = x \bmod 4$ (entrée $1 + 3s$ de l'en-tête) ; pour chaque ligne et chaque octet : \code{LD A,(DE) : AND (HL) : OR (HL+1) : LD (DE),A} à partir de \code{HEC\_VRAM} + $64y + \lfloor x/4 \rfloor$ (\code{RRCA} deux fois pour $64y$) \\
+    Sortie & Cy = 0 dessiné ; Cy = 1, rien d'écrit si $y + h > 228$ ou $\lfloor x/4 \rfloor + L_s > 64$ ; $h = 0$ : Cy = 0, rien \\
+    Détruit & AF, AF', BC, DE, HL (A' = compteur de lignes) ; 4~octets de pile en plus du retour ; interruptions non touchées \\
+    Conditions & mémoire vidéo visible en \hex{\$C000} (HRX, MX : écriture en \hex{\$0800}) ; pile hors de \hex{\$C000}--\hex{\$FFFF} \\
+    Granularité & 1~pixel en $x$ et en $y$ ; aucun découpage \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\fichier{exemple.asm} : \code{DEVICE NOSLOT64K}, \code{ORG \$6000} ;
+\code{DI}, \code{LD SP,\$C000}, \code{LD (\$0800),A} (vidéo en
+\hex{\$C000} ; sans effet sur le 2HR+), \code{LD A,r1000 : LD (\$1000),A}
+puis \code{LD A,r1800 : LD (\$1800),A} (dans cet ordre : MAME
+\code{color\_a\_w} efface la demi-teinte), fond (228 lignes, octets
+\code{pattern}), \code{call hector\_draw} par position, \code{JR \$} ;
+routine et données (\code{INCBIN}) ; \code{ASSERT fin <= 0xBF00}
+(\code{HECTOR\_K7\_FRAME\_MAX} = 24\,000~octets de frame, sinon exemple
+omis avec une note). Puis \code{OUTPUT "exemple.k7"} et \code{ORG 0} : la
+cassette est écrite par l'assembleur en relisant sa propre mémoire
+(\code{\{b pointeur\}} dans des \code{DUP}) : bloc d'en-tête \hex{05},
+adresse, longueur, type \hex{FF} ; blocs \hex{00} + 256~octets ; dernier
+bloc partiel ; bloc d'exécution \hex{05 00 60 00 C0 FD} (le chargeur de la
+ROM du HRX, en \hex{\$021C}, met \code{SP} = \hex{\$C000} et saute en
+\hex{\$6000}, interruptions masquées \cite{mame-hector-k7}). Test :
+\code{hector\_example\_k7\_assembles} (petit sprite et 96×64 : blocs
+relus, en-têtes, longueur, premiers octets du programme
+\hex{F3 31 00 C0 32 00 08 3E 38 32 00 10 3E 19 32 00}, données en fin,
+routine seule assemblable avec les deux constantes).
 
 \subsection{Atari Falcon : \code{falcon\_draw\_masked} et \code{falcon\_tc\_draw} (jalon~5)}
 \label{sec:asm-falcon}

@@ -38,6 +38,8 @@
 //! - [`PaletteRule::SharedThenFixed`] (TED multicolore) : les entrées des
 //!   registres communs (`$FF15`, `$FF16`) seulement ; les suivantes sont
 //!   imposées ;
+//! - [`PaletteRule::Slots`] (Hector) : toutes les entrées, chacune ramenée
+//!   à la couleur la plus proche parmi celles que son registre admet ;
 //! - [`PaletteRule::Roles`] : entrées partagées et registres propres au
 //!   sprite (modifiés dans `Sprite::own_colors` du sprite courant), jamais
 //!   l'entrée transparente ;
@@ -343,6 +345,33 @@ impl PaletteScope {
             .and_then(|&c| self.physical.to_rgba(c))
     }
 
+    /// `code`, ou la couleur la plus proche admise par l'entrée `index`
+    /// d'une règle [`PaletteRule::Slots`] (Hector : une demi-teinte hors de
+    /// l'entrée 2 devient la couleur pleine la plus proche).
+    fn slot_code(&self, index: usize, code: HwColor) -> HwColor {
+        let Some(PaletteRule::Slots(slots)) = self.rule else {
+            return code;
+        };
+        let Some(allowed) = slots.get(index) else {
+            return code;
+        };
+        if allowed.contains(&code.0) {
+            return code;
+        }
+        let Some(target) = self.physical.to_rgba(code) else {
+            return code;
+        };
+        allowed
+            .iter()
+            .filter_map(|&k| {
+                self.physical
+                    .to_rgba(HwColor(k))
+                    .map(|c| (c.distance2(target), k))
+            })
+            .min()
+            .map_or(code, |(_, k)| HwColor(k))
+    }
+
     /// Code de la couleur disponible la plus proche de `c` (arrondi
     /// matériel).
     pub fn round(&self, c: Rgba8) -> HwColor {
@@ -489,6 +518,7 @@ impl PaletteScope {
                     }
                 }
                 EntryAccess::Shared | EntryAccess::Transparent | EntryAccess::FixBiasBlock => {
+                    let code = self.slot_code(index, code);
                     if let Some(e) = after.entries.get_mut(index) {
                         *e = code;
                     }
