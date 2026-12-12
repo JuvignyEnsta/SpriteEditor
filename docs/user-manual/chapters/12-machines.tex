@@ -573,7 +573,12 @@ lui conviennent aussi, et elles y ont été vérifiées (voir plus bas).
     \id{tms-graphic2} (Graphic~II masqué) et \id{coleco-rom} (cartouche
     d'exemple pour les trois modes), \textbf{validés par émulateur} (MAME
     0.264, pilote \texttt{adam}) ; \id{png-atlas} et générateurs de code
-    (section~\ref{sec:sauv-adam}). Pas d'export BASIC.
+    (section~\ref{sec:sauv-adam}). Export BASIC : \id{adam-smartbasic},
+    programme \textbf{SmartBASIC v1.0} pour les trois modes (avec une
+    petite routine Z80 en \texttt{DATA}, SmartBASIC n'ayant aucune
+    instruction pour le VDP) et disquette EOS qui le contient,
+    \textbf{validé par émulateur} (MAME, SmartBASIC d'origine ;
+    section~\ref{sec:basic-adam}).
   \item ColecoVision : la cartouche n'emploie que ce que les deux machines
     ont en commun (VDP, OS7, son coupé, 1~Ko de RAM en
     \texttt{\$7000}) ; d'abord non émulé faute de sa ROM, il l'a été le
@@ -584,7 +589,8 @@ lui conviennent aussi, et elles y ont été vérifiées (voir plus bas).
     (sections~\ref{sec:msx1} et~\ref{sec:ti99}) : un projet passe d'une
     machine à l'autre sans perte.
   \item Non fait : sprites matériels et Graphic~II dans le même projet,
-    décalage horizontal au pixel, SmartBASIC, essai sur matériel.
+    décalage horizontal au pixel, autres BASIC de l'ADAM (versions de
+    SmartBASIC autres que la v1.0), essai sur matériel.
 \end{itemize}
 
 \begin{figure}[htbp]

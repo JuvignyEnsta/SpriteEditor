@@ -850,4 +850,48 @@ pub(crate) static COMMENTS: &[&str] = &[
     ),
     ts!("table des sprites : &D0 arrête la lecture (aucun sprite)"),
     ts!("écran allumé (R1 bit 6), interruption coupée"),
+    // adam_sb.asm (basic/adam.rs, ROUTINE_SOURCE).
+    ts!(
+        "adam_sb : routine des programmes SmartBASIC v1.0 du Coleco ADAM (export adam-smartbasic)."
+    ),
+    ts!("CPU Z80, assembleur sjasmplus."),
+    ts!(
+        "Chargée par le programme BASIC en 27712 ($6C40), au-dessus du LOMEM d'origine ($6C2C), protégée par LOMEM:."
+    ),
+    ts!("Aucun accès direct aux ports du VDP : tout passe par EOS (table de sauts en RAM)."),
+    ts!(
+        "Les boucles d'EOS espacent les accès à la VRAM de 36 cycles (10 µs) : assez écran allumé."
+    ),
+    ts!("Tables de HGR/HGR2 : couleurs en $0000, motifs en $2000 (Graphic II)."),
+    ts!(
+        "CALL 27712 : copie ; CALL 27717 : registre ; CALL 27722 : affichage masqué ; CALL 27727 : restauration du fond."
+    ),
+    ts!("Registres préservés pour SmartBASIC : IX, IY, BC', DE', HL', AF'."),
+    ts!("HL tampon, DE adresse VRAM, BC nombre"),
+    ts!("B registre, C valeur"),
+    ts!("B+0 : p_len octets de p_src en p_vram"),
+    ts!("B+5 : registre p_reg = p_val"),
+    ts!("B+10 : frame masquée (tms-graphic2)"),
+    ts!("B+15 : restaure le tampon p_slot"),
+    ts!("B+20 : tampon (copie) ou frame (affichage)"),
+    ts!("B+22 : adresse VRAM (avance après la copie)"),
+    ts!("B+24 : nombre d'octets"),
+    ts!("B+26 : registre du VDP"),
+    ts!("B+27 : valeur"),
+    ts!("B+28 : largeur en segments (1-32)"),
+    ts!("B+29 : hauteur en lignes (1-192)"),
+    ts!("B+30 : colonne 0-31"),
+    ts!("B+31 : ligne 0-191"),
+    ts!("B+32 : tampon de fond (0 : aucun)"),
+    ts!(
+        "Affichage : en-tête du tampon (largeur, hauteur, colonne, ligne), puis parcours en mode 0."
+    ),
+    ts!("0 : pas de sauvegarde"),
+    ts!(
+        "Restauration : géométrie relue dans le tampon, marqué vide (largeur 0), puis parcours en mode 1."
+    ),
+    ts!("Parcours : lignes de haut en bas, segments de gauche à droite."),
+    ts!("Offset : 256 × (ligne / 8) + 8 × colonne + (ligne AND 7) ; motif puis couleur."),
+    ts!("Un octet VRAM d'adresse DE ; mode 0 : lu, sauvé si v_save <> 0."),
+    ts!("Mode 0 : (octet AND (v_src)) OR (v_src + 1), v_src += 2 ; mode 1 : octet sauvé."),
 ];

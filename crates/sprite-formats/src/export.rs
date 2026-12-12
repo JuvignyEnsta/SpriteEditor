@@ -374,6 +374,7 @@ static EXPORTERS: &[&dyn Exporter] = &[
     &MSX1_ROM,
     &TmsGraphic2,
     &ColecoRom,
+    &AdamSmartBasic,
     &Msx1G2Rom,
     &Msx2Sprites,
     &MSX2_ROM,
@@ -5577,6 +5578,272 @@ impl Exporter for ColecoRom {
     }
 }
 
+/// Options de l'export SmartBASIC du Coleco ADAM.
+const ADAM_SMARTBASIC_OPTIONS: &[ExportOption] = &[
+    ExportOption {
+        name: "ligne",
+        description: ts!("premier numéro de ligne"),
+        default: "10",
+    },
+    ExportOption {
+        name: "pas",
+        description: ts!("pas de numérotation"),
+        default: "10",
+    },
+    ExportOption {
+        name: "exemple",
+        description: ts!("ajouter le programme d'exemple (oui/non)"),
+        default: ts!("oui"),
+    },
+    ExportOption {
+        name: "data",
+        description: ts!("forme des DATA : auto, hex ou decimal"),
+        default: ts!("auto (la plus courte)"),
+    },
+    ExportOption {
+        name: "frames",
+        description: ts!("frames exportées de chaque sprite, « a-b » (numéros à partir de 0)"),
+        default: ts!("toutes"),
+    },
+    ExportOption {
+        name: "fonds",
+        description: ts!(
+            "Graphic II : tampons de fond (0 à 16) : sauvegarde de ce que recouvre un affichage, pour l'effacer"
+        ),
+        default: "1",
+    },
+    ExportOption {
+        name: "agrandi",
+        description: ts!("sprites matériels agrandis ×2 (oui/non)"),
+        default: ts!("non"),
+    },
+];
+
+/// Statut de `adam-smartbasic` : vecteur de référence, routine comparée à
+/// sjasmplus, disquette EOS relue, et `sprite-verify adam-smartbasic`
+/// (MAME 0.264, SmartBASIC v1.0 de l'utilisateur, programmes chargés depuis
+/// la disquette exportée, écran entier identique au modèle, le 12/12/2026).
+const ADAM_SMARTBASIC_STATUS: ExportStatus = ExportStatus::EmulatorVerified;
+
+/// Coleco ADAM : programme SmartBASIC v1.0 (routine Z80 qui appelle EOS,
+/// ADR-080).
+pub struct AdamSmartBasic;
+
+impl Exporter for AdamSmartBasic {
+    fn is_basic_program(&self) -> bool {
+        true
+    }
+    fn id(&self) -> &'static str {
+        "adam-smartbasic"
+    }
+    fn name(&self) -> &'static str {
+        t(
+            "Coleco ADAM : programme SmartBASIC v1.0 (sprites matériels ou Graphic II, routine EOS en DATA)",
+        )
+    }
+    fn status(&self) -> ExportStatus {
+        ADAM_SMARTBASIC_STATUS
+    }
+    fn description(&self) -> &'static str {
+        t(
+            "Programme SmartBASIC v1.0 en texte (.bas) et disquette EOS de 160 Ko (.dsk : programme de type A, \
+         LOAD NOM,D6 puis RUN, SmartBASIC dans le lecteur 1). SmartBASIC n'a aucune instruction pour le VDP : le \
+         programme vérifie la version (PEEK de la bannière), réserve la zone 27712– par LOMEM:, y poke depuis \
+         des DATA à somme de contrôle une routine Z80 de 339 octets (adam_sb.asm) qui appelle WRITE_VRAM, \
+         READ_VRAM et WRITE_REGISTER d'EOS (CALL), puis passe en HGR2 (Graphic II : couleurs $0000, motifs \
+         $2000). Sprites matériels : motifs msx1-patterns en $3800, R1 = $C2 (16×16), 32 attributs cachés en \
+         $1F80 ; H=premier sprite:S=sprite:F=frame:X:Y:GOSUB place chaque sprite matériel de l'objet (plans, \
+         grille × couches ; Y ≥ 192 cache). Graphic II : frames tms-graphic2 dans une table en RAM, \
+         S:F:C=colonne 0–31:L=ligne 0–191:T=tampon:GOSUB affiche masqué (motif et couleur AND/OR par \
+         segment), T:GOSUB restaure le fond ; appel hors de l'écran ignoré. Vérifié dans MAME (pilote adam, \
+         SmartBASIC v1.0) : sprite-verify adam-smartbasic.",
+        )
+    }
+    fn supports(&self, machine: &str, mode: &str) -> bool {
+        machine == "coleco-adam" && matches!(mode, "hw-sprite" | "hw-composite" | "sw-graphic2")
+    }
+    fn options(&self) -> &'static [ExportOption] {
+        ADAM_SMARTBASIC_OPTIONS
+    }
+    fn export(&self, ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatError> {
+        use crate::basic::adam::{Content, Example, G2Sprite, Params, program};
+        let first = ctx
+            .sprites
+            .first()
+            .map(|r| ctx.project.sprite(*r))
+            .transpose()?
+            .ok_or_else(|| FormatError::Unsupported(tr!("aucun sprite")))?;
+        let (start, step) = crate::basic::numbering(ctx.options, crate::basic::adam::MAX_LINE)?;
+        let title = format!(
+            "{} - {}",
+            crate::basic::ascii_text(&ctx.project.name),
+            crate::basic::basic_ascii(t(ctx.machine.name))
+        );
+        let example = ctx.options.flag("exemple", true)?.then(|| Example {
+            fps: first.animations.first().map_or(8.0, |a| a.fps),
+        });
+        let hardware = ctx.mode.kind == sprite_hardware::model::SpriteKind::Hardware;
+        let mut manifest = Vec::new();
+        let hw_sprites;
+        let g2_sprites;
+        let content = if hardware {
+            hw_sprites = msx_basic_sprite_data(ctx, crate::basic::msx::SpriteMode::Mode1)?;
+            let side = sprite_hardware::validate::hardware_sprite_size(ctx.mode, first.size).width;
+            if side != 8 && side != 16 {
+                return Err(FormatError::Unsupported(tr!(
+                    "sprites de {side}×{side} (8×8 ou 16×16 attendus)"
+                )));
+            }
+            Content::Hardware {
+                size16: side == 16,
+                magnified: ctx.options.flag("agrandi", false)?,
+                sprites: &hw_sprites,
+            }
+        } else {
+            let range = frame_range(ctx.options)?;
+            let mut list = Vec::new();
+            for &sref in &ctx.sprites {
+                let sprite = ctx.project.sprite(sref)?;
+                let cc = ColorContext::for_sprite(ctx.mode, ctx.project, sprite);
+                let frames = basic_frames(ctx, sref, sprite, range)?;
+                let encoded = frames
+                    .iter()
+                    .map(|f| tms_graphic2::encode_frame(&cc, f.frame))
+                    .collect::<Result<Vec<_>, _>>()?;
+                list.push(G2Sprite {
+                    name: crate::basic::ascii_text(&sprite.name),
+                    columns: (sprite.size.width / 8).min(255) as u8,
+                    height: sprite.size.height.min(255) as u8,
+                    frames: encoded,
+                });
+            }
+            g2_sprites = list;
+            Content::Graphic2 {
+                sprites: &g2_sprites,
+                slots: crate::basic::slots(ctx.options)?,
+            }
+        };
+        let g = program(&Params {
+            start,
+            step,
+            data: crate::basic::data_choice(ctx.options)?,
+            content,
+            example,
+            title: &title,
+        })?;
+        let file = crate::native::adam_dsk::file_name(&ctx.base);
+        let dsk = crate::native::adam_dsk::build(
+            &file,
+            &[crate::native::adam_dsk::EosFile {
+                name: file.clone(),
+                kind: b'A',
+                bytes: g.file(),
+            }],
+        )?;
+        let m = g.memory;
+        manifest.push(tr!(
+            "{}.bas : SmartBASIC v1.0, {} ; DATA en {} ; mémoire estimée : programme {} octets, zone réservée {} (routine en 27712, LOMEM: {}), variables {}, marge {} : {} sur {}.",
+            ctx.base,
+            match content {
+                Content::Hardware { .. } => t("HGR2 et sprites matériels du TMS9928A"),
+                Content::Graphic2 { .. } => t("HGR2 (Graphic II), sprites logiciels masqués"),
+            },
+            g.data.label(),
+            m.program,
+            m.reserved,
+            g.lomem,
+            m.variables,
+            m.margin,
+            m.total(),
+            m.limit
+        ));
+        match content {
+            Content::Hardware {
+                sprites, size16, ..
+            } => {
+                for (n, s) in sprites.iter().enumerate() {
+                    let colours: Vec<String> = (0..s.plane_count())
+                        .map(|r| {
+                            let c = s.planes.get(r).copied().unwrap_or(s.color);
+                            let (dx, dy) = s.offsets.get(r).copied().unwrap_or((0, 0));
+                            tr!("couleur {c} en (+{dx}, +{dy})")
+                        })
+                        .collect();
+                    manifest.push(tr!(
+                        "sprite {n} : « {} », {} frame(s), {} sprite(s) matériel(s) par frame, motifs {} à {} ({}×{}) : {}",
+                        s.name,
+                        s.frame_count(),
+                        s.plane_count(),
+                        g.firsts[n],
+                        g.firsts[n] + s.patterns.len() as u32 - 1,
+                        if size16 { 16 } else { 8 },
+                        if size16 { 16 } else { 8 },
+                        colours.join(", ")
+                    ));
+                }
+                manifest.push(tr!(
+                    "afficher : H=premier sprite matériel (0–31):S=sprite:F=frame:X=0–255:Y=0–191:GOSUB {} ; le sprite matériel H+r reçoit Y−1 (255 pour la ligne 0), X, motif, couleur ; une tuile au-delà de la ligne 191 ou de la colonne 255 est cachée (Y = 209) ; Y ≥ 192 cache l'objet ; 4 sprites par ligne au plus.",
+                    g.show_line
+                ));
+            }
+            Content::Graphic2 { sprites, slots } => {
+                for (n, s) in sprites.iter().enumerate() {
+                    manifest.push(tr!(
+                        "sprite {n} : « {} », {} segment(s) × {} ligne(s), {} frame(s) de {} octets en {}.",
+                        s.name,
+                        s.columns,
+                        s.height,
+                        s.frames.len(),
+                        s.frames.first().map_or(0, Vec::len),
+                        g.firsts[n]
+                    ));
+                }
+                manifest.push(tr!(
+                    "afficher : S=sprite:F=frame:C=colonne 0–31:L=ligne 0–191{}:GOSUB {} ; motif = (motif AND masque) OR données, couleur = (couleur AND couleur_and) OR couleur_or ; sprite entier à l'écran, sinon rien n'est dessiné.",
+                    if slots > 0 { t(":T=tampon") } else { "" },
+                    g.show_line
+                ));
+                if let (Some(l), Some((at, size))) = (g.restore_line, g.slots) {
+                    manifest.push(tr!(
+                        "fonds : {slots} tampon(s) de {size} octets en {at} ; T=tampon:GOSUB {l} restaure ce qu'un affichage avec ce tampon a recouvert (une seconde fois : rien ; T hors de 0–{} : aucune sauvegarde).",
+                        slots - 1
+                    ));
+                }
+            }
+        }
+        if let Some(l) = g.example_line {
+            manifest.push(tr!(
+                "exemple à partir de la ligne {l} : premier sprite au centre, frames enchaînées (délai par boucle FOR), puis une touche rend le mode texte."
+            ));
+        }
+        manifest.push(tr!(
+            "{}.dsk : disquette EOS de 160 Ko (volume et fichier {file}, type A) ; SmartBASIC dans le lecteur 1 (D5), cette disquette dans le lecteur 2 : LOAD {file},D6 puis RUN. Sans second lecteur : la saisir au clavier (ou la coller dans l'émulateur).",
+            ctx.base
+        ));
+        manifest.push(tr!(
+            "adam_sb.asm : source de la routine (sjasmplus), pour information : le programme la charge lui-même."
+        ));
+        Ok(ExportOutput {
+            files: vec![
+                OutputFile {
+                    name: format!("{}.bas", ctx.base),
+                    bytes: g.text.into_bytes(),
+                },
+                OutputFile {
+                    name: format!("{}.dsk", ctx.base),
+                    bytes: dsk,
+                },
+                OutputFile {
+                    name: "adam_sb.asm".into(),
+                    bytes: crate::basic::adam::ROUTINE_SOURCE.as_bytes().to_vec(),
+                },
+            ],
+            manifest,
+            records: Vec::new(),
+        })
+    }
+}
+
 /// Cartouche MSX1.
 pub static MSX1_ROM: MsxRom = MsxRom(false);
 /// Cartouche MSX2.
@@ -9557,77 +9824,17 @@ impl Exporter for MsxBasicSprites {
         MSX_BASIC_SPRITES_OPTIONS
     }
     fn export(&self, ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatError> {
-        use crate::basic::msx::{Example, Params, SpriteData, SpriteMode, program};
+        use crate::basic::msx::{Example, Params, SpriteMode, program};
         let mode = if ctx.machine.id == "msx1" {
             SpriteMode::Mode1
         } else {
             SpriteMode::Mode2
         };
-        let range = frame_range(ctx.options)?;
-        let mut sprites = Vec::new();
-        let mut size = None;
         // Mode composé : un sprite d'au moins deux plans donne un programme
         // « composé » (tranche 6) ; sinon la forme des modes simples est
         // gardée, octet pour octet.
         let composite = msx_needs_composite_program(ctx)?;
-        for &sref in &ctx.sprites {
-            let sprite = ctx.project.sprite(sref)?;
-            // Taille des sprites matériels : celle des tuiles d'une grille ×
-            // couches (ADR-074), sinon celle de l'image.
-            let hw = sprite_hardware::validate::hardware_sprite_size(ctx.mode, sprite.size);
-            if *size.get_or_insert(hw) != hw {
-                return Err(FormatError::Unsupported(tr!(
-                    "sprite « {} » : tous les sprites doivent avoir la même taille (registre global du VDP)",
-                    sprite.name
-                )));
-            }
-            if composite {
-                sprites.push(msx_composite_sprite(ctx, sref, sprite, mode, range)?);
-                continue;
-            }
-            // Mode composé : sprites d'un seul plan seulement (index du plan).
-            let single = composite_single_layer(ctx, sprite)?;
-            let colour_index = single.map_or(1, |(_, own)| own as usize);
-            let cc = ColorContext::for_sprite(ctx.mode, ctx.project, sprite);
-            let frames: Vec<_> = scoped_frames(ctx.project, &[sref])
-                .into_iter()
-                .enumerate()
-                .filter(|(i, _)| range.is_none_or(|(a, b)| (a..=b).contains(i)))
-                .map(|(_, f)| f)
-                .collect();
-            if frames.is_empty() {
-                return Err(FormatError::Unsupported(tr!(
-                    "sprite « {} » : aucune frame dans l'intervalle demandé",
-                    sprite.name
-                )));
-            }
-            let mut data = SpriteData {
-                name: crate::basic::ascii_text(&sprite.name),
-                patterns: Vec::new(),
-                colors: Vec::new(),
-                color: cc.codes.get(colour_index).map_or(15, |c| c.0 as u8),
-                planes: Vec::new(),
-                offsets: Vec::new(),
-            };
-            for f in &frames {
-                match mode {
-                    SpriteMode::Mode1 if single.is_some() => data.patterns.push(
-                        msx1::encode_pattern(&composite_single_frame(ctx, f)?.frame)?,
-                    ),
-                    SpriteMode::Mode1 => data.patterns.push(msx1::encode_pattern(f.frame)?),
-                    SpriteMode::Mode2 if single.is_some() => {
-                        let layer = composite_single_frame(ctx, f)?;
-                        data.patterns.push(msx2::encode_pattern(&layer.frame)?);
-                        data.colors.push(v9938_colour_table(&layer));
-                    }
-                    SpriteMode::Mode2 => {
-                        data.patterns.push(msx2::encode_pattern(f.frame)?);
-                        data.colors.push(msx2::encode_colors(f.frame, &cc.codes)?);
-                    }
-                }
-            }
-            sprites.push(data);
-        }
+        let sprites = msx_basic_sprite_data(ctx, mode)?;
         let first = ctx
             .sprites
             .first()
@@ -9833,6 +10040,84 @@ impl Exporter for MsxBasicSprites {
             records: Vec::new(),
         })
     }
+}
+
+/// Sprites d'un programme BASIC à sprites matériels du TMS9918A ou du V9938
+/// (`msx-basic-sprites`, et `adam-smartbasic` en mode 1) : motifs (et
+/// couleurs en mode 2) de chaque frame ; forme composée (plans, décalages
+/// de grille) dès qu'un sprite a plusieurs plans ou une tuile décalée.
+///
+/// # Erreurs
+/// Sprites de tailles différentes, frame non représentable, plans
+/// différents d'une frame à l'autre, aucune frame dans l'intervalle.
+fn msx_basic_sprite_data(
+    ctx: &ExportContext<'_>,
+    mode: crate::basic::msx::SpriteMode,
+) -> Result<Vec<crate::basic::msx::SpriteData>, FormatError> {
+    use crate::basic::msx::{SpriteData, SpriteMode};
+    let range = frame_range(ctx.options)?;
+    let mut sprites = Vec::new();
+    let mut size = None;
+    let composite = msx_needs_composite_program(ctx)?;
+    for &sref in &ctx.sprites {
+        let sprite = ctx.project.sprite(sref)?;
+        // Taille des sprites matériels : celle des tuiles d'une grille ×
+        // couches (ADR-074), sinon celle de l'image.
+        let hw = sprite_hardware::validate::hardware_sprite_size(ctx.mode, sprite.size);
+        if *size.get_or_insert(hw) != hw {
+            return Err(FormatError::Unsupported(tr!(
+                "sprite « {} » : tous les sprites doivent avoir la même taille (registre global du VDP)",
+                sprite.name
+            )));
+        }
+        if composite {
+            sprites.push(msx_composite_sprite(ctx, sref, sprite, mode, range)?);
+            continue;
+        }
+        // Mode composé : sprites d'un seul plan seulement (index du plan).
+        let single = composite_single_layer(ctx, sprite)?;
+        let colour_index = single.map_or(1, |(_, own)| own as usize);
+        let cc = ColorContext::for_sprite(ctx.mode, ctx.project, sprite);
+        let frames: Vec<_> = scoped_frames(ctx.project, &[sref])
+            .into_iter()
+            .enumerate()
+            .filter(|(i, _)| range.is_none_or(|(a, b)| (a..=b).contains(i)))
+            .map(|(_, f)| f)
+            .collect();
+        if frames.is_empty() {
+            return Err(FormatError::Unsupported(tr!(
+                "sprite « {} » : aucune frame dans l'intervalle demandé",
+                sprite.name
+            )));
+        }
+        let mut data = SpriteData {
+            name: crate::basic::ascii_text(&sprite.name),
+            patterns: Vec::new(),
+            colors: Vec::new(),
+            color: cc.codes.get(colour_index).map_or(15, |c| c.0 as u8),
+            planes: Vec::new(),
+            offsets: Vec::new(),
+        };
+        for f in &frames {
+            match mode {
+                SpriteMode::Mode1 if single.is_some() => data.patterns.push(msx1::encode_pattern(
+                    &composite_single_frame(ctx, f)?.frame,
+                )?),
+                SpriteMode::Mode1 => data.patterns.push(msx1::encode_pattern(f.frame)?),
+                SpriteMode::Mode2 if single.is_some() => {
+                    let layer = composite_single_frame(ctx, f)?;
+                    data.patterns.push(msx2::encode_pattern(&layer.frame)?);
+                    data.colors.push(v9938_colour_table(&layer));
+                }
+                SpriteMode::Mode2 => {
+                    data.patterns.push(msx2::encode_pattern(f.frame)?);
+                    data.colors.push(msx2::encode_colors(f.frame, &cc.codes)?);
+                }
+            }
+        }
+        sprites.push(data);
+    }
+    Ok(sprites)
 }
 
 /// Vrai si l'export `msx-basic-sprites` du mode composé demande la forme
@@ -19710,6 +19995,105 @@ mod tests {
         let e = run_export(&bad, "tms-graphic2", &ExportScope::Project).unwrap_err();
         assert!(matches!(e, FormatError::NotCompliant { .. }), "{e}");
         assert!(run_export(&bad, "coleco-rom", &ExportScope::Project).is_err());
+    }
+
+    /// `adam-smartbasic` : vecteurs de référence (frame Graphic II de
+    /// `tms_graphic2_reference_vector_and_refusal`, motifs de
+    /// `msx1-patterns`), disquette EOS relue, refus.
+    #[test]
+    fn adam_smartbasic_reference_vectors() {
+        let opts = |items: &[&str]| ExportOptions::parse(items.iter().copied()).unwrap();
+        let file = |files: &[OutputFile], ext: &str| {
+            files
+                .iter()
+                .find(|f| f.name.ends_with(ext))
+                .unwrap()
+                .bytes
+                .clone()
+        };
+        let p = adam_g2_project();
+        let files = run_export_with(
+            &p,
+            "adam-smartbasic",
+            &ExportScope::Project,
+            &opts(&["exemple=non", "data=hex"]),
+        )
+        .unwrap();
+        let bas = String::from_utf8(file(&files, ".bas")).unwrap();
+        // Frame : 00 E0 00 6F 7F 80 0F 10, somme 621 ; un sprite de
+        // 1 segment × 2 lignes, 1 frame de 8 octets en 28054 (après la
+        // routine de 339 octets en 27712 et 3 octets libres) ; un tampon de
+        // 4 + 2 × 2 × 2 = 12 octets en 28062 ; LOMEM: 28075.
+        assert!(bas.contains(" DATA \"00E0006F7F800F10\",621\n"), "{bas}");
+        assert!(bas.contains(" DATA 1,1,2,28054,8\n"), "{bas}");
+        assert!(bas.contains("G=28062+12*T"), "{bas}");
+        assert!(bas.contains(" LOMEM: 28075:"), "{bas}");
+        // Routine : première ligne de DATA (hexadécimal, 32 octets).
+        let first: String = crate::basic::adam::ROUTINE[..32]
+            .iter()
+            .map(|b| format!("{b:02X}"))
+            .collect();
+        assert!(bas.contains(&format!(" DATA \"{first}\",")), "{bas}");
+        assert!(
+            bas.lines()
+                .all(|l| l.len() <= crate::basic::adam::MAX_LINE_LEN)
+        );
+        // Disquette : le programme, lignes terminées par CR, type A.
+        let dsk = file(&files, ".dsk");
+        let entries = crate::native::adam_dsk::list(&dsk).unwrap();
+        assert_eq!(entries.len(), 1);
+        assert_eq!(entries[0].name, "DEMO");
+        assert_eq!(
+            crate::native::adam_dsk::read_file(&dsk, "DEMO", b'A').unwrap(),
+            bas.replace('\n', "\r").into_bytes()
+        );
+        // Sprites matériels : mêmes motifs que msx1-patterns, R1 = $C2.
+        let hw = project("coleco-adam", "hw-sprite");
+        let files = run_export_with(
+            &hw,
+            "adam-smartbasic",
+            &ExportScope::Project,
+            &opts(&["data=hex"]),
+        )
+        .unwrap();
+        let bas = String::from_utf8(file(&files, ".bas")).unwrap();
+        let pat = file(
+            &run_export(&hw, "msx1-patterns", &ExportScope::Project).unwrap(),
+            ".pat",
+        );
+        let hex: String = pat[..32].iter().map(|b| format!("{b:02X}")).collect();
+        let sum: u32 = pat[..32].iter().map(|&b| u32::from(b)).sum();
+        assert!(bas.contains(&format!(" DATA \"{hex}\",{sum}\n")), "{bas}");
+        assert!(bas.contains("HGR2:POKE 27738,1:POKE 27739,194:CALL 27717"));
+        assert!(bas.contains("GET K$:TEXT:END"), "exemple : {bas}");
+        // Données décimales demandées.
+        let files = run_export_with(
+            &hw,
+            "adam-smartbasic",
+            &ExportScope::Project,
+            &opts(&["data=decimal"]),
+        )
+        .unwrap();
+        let bas = String::from_utf8(file(&files, ".bas")).unwrap();
+        assert!(bas.contains(" DATA 16,33,127,108,24,29,"), "{bas}");
+        // Refus : mode non pris en charge, option invalide.
+        assert!(
+            run_export(
+                &project("msx1", "hw-sprite"),
+                "adam-smartbasic",
+                &ExportScope::Project
+            )
+            .is_err()
+        );
+        assert!(
+            run_export_with(
+                &p,
+                "adam-smartbasic",
+                &ExportScope::Project,
+                &opts(&["fonds=17"])
+            )
+            .is_err()
+        );
     }
 
     /// Les sprites matériels de l'ADAM sont ceux du MSX1 : mêmes motifs,

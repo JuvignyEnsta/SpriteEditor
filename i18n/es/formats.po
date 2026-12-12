@@ -6195,3 +6195,210 @@ msgstr "MSX1: cartucho de ejemplo Graphic II (.rom, sjasmplus) que muestra un sp
 
 msgid "exemple.asm (sjasmplus → exemple.rom, cartouche de 16 Ko en &4000, en-tête « AB ») : programme le VDP TMS9918A en Graphic II (SCREEN 2 ; ports &98 données, &99 contrôle ; noms &1800 remplis de 0 à 255 par tiers, couleurs &2000, motifs &0000, table des sprites terminée par &D0), écran éteint pendant les écritures, interruptions masquées, puis fond rayé et première frame tms-graphic2 affichée deux fois par la routine tms_g2_draw (fournie aussi seule dans tms_g2_draw.asm, la même que celle de coleco-rom : Z80, ports et tables en constantes). Frame de 15 Ko au plus (cartouche de 16 Ko) ; au-delà, l'export est refusé : exporter les données tms-graphic2 seules. Vérifié dans msxec et openMSX (C-BIOS MSX1) : sprite-verify msx1."
 msgstr "exemple.asm (sjasmplus → exemple.rom, cartucho de 16 KB en &4000, cabecera «AB»): programa el VDP TMS9918A en Graphic II (SCREEN 2; puertos &98 datos, &99 control; nombres en &1800 llenos de 0 a 255 en cada tercio, colores &2000, patrones &0000, tabla de sprites terminada con &D0), pantalla apagada durante las escrituras, interrupciones enmascaradas, y luego fondo rayado y primer frame tms-graphic2 dibujado dos veces por la rutina tms_g2_draw (suministrada también sola en tms_g2_draw.asm, la misma que la de coleco-rom: Z80, puertos y tablas como constantes). Frame de 15 KB como máximo (cartucho de 16 KB); por encima se rechaza la exportación: exporte solo los datos tms-graphic2. Verificado en msxec y openMSX (C-BIOS MSX1): sprite-verify msx1."
+
+msgid "{patterns} motifs : la table des motifs des sprites de SmartBASIC ($3800–$3FFF) en contient {capacity} de {0}×{0}"
+msgstr "{patterns} patrones: la tabla de patrones de sprites de SmartBASIC ($3800–$3FFF) admite {capacity} de {0}×{0}"
+
+msgid "sprite « {} » : {} segment(s) × {} ligne(s) (1 à 32 segments, 1 à 192 lignes)"
+msgstr "sprite «{}»: {} segmento(s) × {} línea(s) (de 1 a 32 segmentos, de 1 a 192 líneas)"
+
+msgid "sprite « {} » : frames Graphic II de taille incohérente"
+msgstr "sprite «{}»: frames Graphic II de tamaño incoherente"
+
+msgid "tables Graphic II de {} octets : bien au-delà des {} octets libres de SmartBASIC v1.0 ; réduisez les sprites ou les frames (--opt frames=a-b)"
+msgstr "tablas Graphic II de {} bytes: muy por encima de los {} bytes libres de SmartBASIC v1.0; reduzca los sprites o los frames (--opt frames=a-b)"
+
+msgid "programme trop long pour SmartBASIC v1.0 : {} octets estimés (programme {}, zone réservée {}, variables {}, marge {}) pour {} libres ; réduisez les sprites ou les frames (--opt frames=a-b), retirez l'exemple (--opt exemple=non){}"
+msgstr "programa demasiado largo para SmartBASIC v1.0: {} bytes estimados (programa {}, zona reservada {}, variables {}, margen {}) para {} libres; reduzca los sprites o los frames (--opt frames=a-b), quite el ejemplo (--opt exemple=non){}"
+
+msgid "ligne SmartBASIC de {} caractères (au plus {MAX_LINE_LEN}) : {line}"
+msgstr "línea SmartBASIC de {} caracteres (como máximo {MAX_LINE_LEN}): {line}"
+
+msgid "sprites materiels {0}x{0}, {1} sprite(s), smartbasic v1.0"
+msgstr "sprites hardware {0}x{0}, {1} sprite(s), smartbasic v1.0"
+
+msgid "graphic ii (hgr2), {} sprite(s), smartbasic v1.0"
+msgstr "graphic ii (hgr2), {} sprite(s), smartbasic v1.0"
+
+msgid "routine et tables en {}-{}"
+msgstr "rutina y tablas en {}-{}"
+
+msgid " ou les tampons de fond (--opt fonds=0)"
+msgstr " o los búferes de fondo (--opt fonds=0)"
+
+msgid "cacher : y=192 (ou plus)"
+msgstr "ocultar: y=192 (o más)"
+
+msgid "smartbasic v1.0 requis"
+msgstr "se requiere smartbasic v1.0"
+
+msgid "sprites de {side}×{side} (8×8 ou 16×16 attendus)"
+msgstr "sprites de {side}×{side} (se esperan 8×8 o 16×16)"
+
+msgid "{}.bas : SmartBASIC v1.0, {} ; DATA en {} ; mémoire estimée : programme {} octets, zone réservée {} (routine en 27712, LOMEM: {}), variables {}, marge {} : {} sur {}."
+msgstr "{}.bas: SmartBASIC v1.0, {}; DATA en {}; memoria estimada: programa {} bytes, zona reservada {} (rutina en 27712, LOMEM: {}), variables {}, margen {}: {} de {}."
+
+msgid "couleur {c} en (+{dx}, +{dy})"
+msgstr "color {c} en (+{dx}, +{dy})"
+
+msgid "sprite {n} : « {} », {} frame(s), {} sprite(s) matériel(s) par frame, motifs {} à {} ({}×{}) : {}"
+msgstr "sprite {n}: «{}», {} frame(s), {} sprite(s) hardware por frame, patrones {} a {} ({}×{}): {}"
+
+msgid "afficher : H=premier sprite matériel (0–31):S=sprite:F=frame:X=0–255:Y=0–191:GOSUB {} ; le sprite matériel H+r reçoit Y−1 (255 pour la ligne 0), X, motif, couleur ; une tuile au-delà de la ligne 191 ou de la colonne 255 est cachée (Y = 209) ; Y ≥ 192 cache l'objet ; 4 sprites par ligne au plus."
+msgstr "mostrar: H=primer sprite hardware (0–31):S=sprite:F=frame:X=0–255:Y=0–191:GOSUB {}; el sprite hardware H+r recibe Y−1 (255 para la línea 0), X, patrón, color; una tesela más allá de la línea 191 o de la columna 255 se oculta (Y = 209); Y ≥ 192 oculta el objeto; 4 sprites por línea como máximo."
+
+msgid "sprite {n} : « {} », {} segment(s) × {} ligne(s), {} frame(s) de {} octets en {}."
+msgstr "sprite {n}: «{}», {} segmento(s) × {} línea(s), {} frame(s) de {} bytes en {}."
+
+msgid "afficher : S=sprite:F=frame:C=colonne 0–31:L=ligne 0–191{}:GOSUB {} ; motif = (motif AND masque) OR données, couleur = (couleur AND couleur_and) OR couleur_or ; sprite entier à l'écran, sinon rien n'est dessiné."
+msgstr "mostrar: S=sprite:F=frame:C=columna 0–31:L=línea 0–191{}:GOSUB {}; patrón = (patrón AND máscara) OR datos, color = (color AND color_and) OR color_or; sprite entero en pantalla, si no, no se dibuja nada."
+
+msgid "fonds : {slots} tampon(s) de {size} octets en {at} ; T=tampon:GOSUB {l} restaure ce qu'un affichage avec ce tampon a recouvert (une seconde fois : rien ; T hors de 0–{} : aucune sauvegarde)."
+msgstr "fondos: {slots} búfer(es) de {size} bytes en {at}; T=búfer:GOSUB {l} restaura lo que cubrió un dibujo con ese búfer (una segunda vez: nada; T fuera de 0–{}: sin guardado)."
+
+msgid "exemple à partir de la ligne {l} : premier sprite au centre, frames enchaînées (délai par boucle FOR), puis une touche rend le mode texte."
+msgstr "ejemplo a partir de la línea {l}: primer sprite en el centro, frames encadenados (retardo con un bucle FOR) y luego una tecla vuelve al modo texto."
+
+msgid "{}.dsk : disquette EOS de 160 Ko (volume et fichier {file}, type A) ; SmartBASIC dans le lecteur 1 (D5), cette disquette dans le lecteur 2 : LOAD {file},D6 puis RUN. Sans second lecteur : la saisir au clavier (ou la coller dans l'émulateur)."
+msgstr "{}.dsk: disquete EOS de 160 KB (volumen y archivo {file}, tipo A); SmartBASIC en la unidad 1 (D5), este disquete en la unidad 2: LOAD {file},D6 y luego RUN. Sin segunda unidad: tecléelo (o péguelo en el emulador)."
+
+msgid "adam_sb.asm : source de la routine (sjasmplus), pour information : le programme la charge lui-même."
+msgstr "adam_sb.asm: código fuente de la rutina (sjasmplus), a título informativo: el programa la carga por sí mismo."
+
+msgid "Graphic II : tampons de fond (0 à 16) : sauvegarde de ce que recouvre un affichage, pour l'effacer"
+msgstr "Graphic II: búferes de fondo (0 a 16): guardar lo que cubre un dibujo, para borrarlo"
+
+msgid "sprites matériels agrandis ×2 (oui/non)"
+msgstr "sprites hardware ampliados ×2 (oui/non)"
+
+msgid "Coleco ADAM : programme SmartBASIC v1.0 (sprites matériels ou Graphic II, routine EOS en DATA)"
+msgstr "Coleco ADAM: programa SmartBASIC v1.0 (sprites hardware o Graphic II, rutina EOS en DATA)"
+
+msgid "Programme SmartBASIC v1.0 en texte (.bas) et disquette EOS de 160 Ko (.dsk : programme de type A, LOAD NOM,D6 puis RUN, SmartBASIC dans le lecteur 1). SmartBASIC n'a aucune instruction pour le VDP : le programme vérifie la version (PEEK de la bannière), réserve la zone 27712– par LOMEM:, y poke depuis des DATA à somme de contrôle une routine Z80 de 339 octets (adam_sb.asm) qui appelle WRITE_VRAM, READ_VRAM et WRITE_REGISTER d'EOS (CALL), puis passe en HGR2 (Graphic II : couleurs $0000, motifs $2000). Sprites matériels : motifs msx1-patterns en $3800, R1 = $C2 (16×16), 32 attributs cachés en $1F80 ; H=premier sprite:S=sprite:F=frame:X:Y:GOSUB place chaque sprite matériel de l'objet (plans, grille × couches ; Y ≥ 192 cache). Graphic II : frames tms-graphic2 dans une table en RAM, S:F:C=colonne 0–31:L=ligne 0–191:T=tampon:GOSUB affiche masqué (motif et couleur AND/OR par segment), T:GOSUB restaure le fond ; appel hors de l'écran ignoré. Vérifié dans MAME (pilote adam, SmartBASIC v1.0) : sprite-verify adam-smartbasic."
+msgstr "Programa SmartBASIC v1.0 en texto (.bas) y disquete EOS de 160 KB (.dsk: programa de tipo A, LOAD NOMBRE,D6 y luego RUN, SmartBASIC en la unidad 1). SmartBASIC no tiene ninguna instrucción para el VDP: el programa comprueba la versión (PEEK del mensaje de inicio), reserva la zona desde 27712 con LOMEM:, escribe allí desde DATA con suma de control una rutina Z80 de 339 bytes (adam_sb.asm) que llama a WRITE_VRAM, READ_VRAM y WRITE_REGISTER de EOS (CALL), y luego pasa a HGR2 (Graphic II: colores $0000, patrones $2000). Sprites hardware: patrones msx1-patterns en $3800, R1 = $C2 (16×16), 32 atributos ocultos en $1F80; H=primer sprite:S=sprite:F=frame:X:Y:GOSUB coloca cada sprite hardware del objeto (planos, rejilla × capas; Y ≥ 192 oculta). Graphic II: frames tms-graphic2 en una tabla en RAM, S:F:C=columna 0–31:L=línea 0–191:T=búfer:GOSUB dibuja con máscara (patrón y color AND/OR por segmento), T:GOSUB restaura el fondo; llamadas fuera de la pantalla ignoradas. Verificado en MAME (driver adam, SmartBASIC v1.0): sprite-verify adam-smartbasic."
+
+msgid "HGR2 et sprites matériels du TMS9928A"
+msgstr "HGR2 y sprites hardware del TMS9928A"
+
+msgid "HGR2 (Graphic II), sprites logiciels masqués"
+msgstr "HGR2 (Graphic II), sprites software con máscara"
+
+msgid ":T=tampon"
+msgstr ":T=búfer"
+
+msgid "nom de volume EOS « {volume} » (1 à 11 caractères ASCII)"
+msgstr "nombre de volumen EOS «{volume}» (de 1 a 11 caracteres ASCII)"
+
+msgid "{} fichiers : le répertoire EOS d'un bloc en contient {} au plus"
+msgstr "{} archivos: el directorio EOS de un bloque admite {} como máximo"
+
+msgid "nom de fichier EOS « {} » (1 à 10 caractères : majuscules, chiffres, espace, - ou .)"
+msgstr "nombre de archivo EOS «{}» (de 1 a 10 caracteres: mayúsculas, cifras, espacio, - o .)"
+
+msgid "fichier EOS « {} » en double"
+msgstr "archivo EOS «{}» duplicado"
+
+msgid "fichier EOS « {} » vide"
+msgstr "archivo EOS «{}» vacío"
+
+msgid "fichier EOS « {} » : {} octets, la disquette de 160 Ko n'a plus que {} blocs libres"
+msgstr "archivo EOS «{}»: {} bytes, al disquete de 160 KB solo le quedan {} bloques libres"
+
+msgid "image EOS trop courte"
+msgstr "imagen EOS demasiado corta"
+
+msgid "répertoire EOS sans signature $55 $AA $00 $FF"
+msgstr "directorio EOS sin la firma $55 $AA $00 $FF"
+
+msgid "fichier EOS « {name} » absent"
+msgstr "archivo EOS «{name}» ausente"
+
+msgid "adam_sb : routine des programmes SmartBASIC v1.0 du Coleco ADAM (export adam-smartbasic)."
+msgstr "adam_sb: rutina de los programas SmartBASIC v1.0 del Coleco ADAM (exportación adam-smartbasic)."
+
+msgid "Chargée par le programme BASIC en 27712 ($6C40), au-dessus du LOMEM d'origine ($6C2C), protégée par LOMEM:."
+msgstr "Cargada por el programa BASIC en 27712 ($6C40), por encima del LOMEM original ($6C2C), protegida por LOMEM:."
+
+msgid "Aucun accès direct aux ports du VDP : tout passe par EOS (table de sauts en RAM)."
+msgstr "Ningún acceso directo a los puertos del VDP: todo pasa por EOS (tabla de saltos en RAM)."
+
+msgid "Les boucles d'EOS espacent les accès à la VRAM de 36 cycles (10 µs) : assez écran allumé."
+msgstr "Los bucles de EOS separan los accesos a la VRAM 36 ciclos (10 µs): suficiente con la pantalla encendida."
+
+msgid "Tables de HGR/HGR2 : couleurs en $0000, motifs en $2000 (Graphic II)."
+msgstr "Tablas de HGR/HGR2: colores en $0000, patrones en $2000 (Graphic II)."
+
+msgid "CALL 27712 : copie ; CALL 27717 : registre ; CALL 27722 : affichage masqué ; CALL 27727 : restauration du fond."
+msgstr "CALL 27712: copia; CALL 27717: registro; CALL 27722: dibujo con máscara; CALL 27727: restauración del fondo."
+
+msgid "Registres préservés pour SmartBASIC : IX, IY, BC', DE', HL', AF'."
+msgstr "Registros conservados para SmartBASIC: IX, IY, BC', DE', HL', AF'."
+
+msgid "HL tampon, DE adresse VRAM, BC nombre"
+msgstr "HL búfer, DE dirección VRAM, BC cantidad"
+
+msgid "B registre, C valeur"
+msgstr "B registro, C valor"
+
+msgid "B+0 : p_len octets de p_src en p_vram"
+msgstr "B+0: p_len bytes de p_src a p_vram"
+
+msgid "B+5 : registre p_reg = p_val"
+msgstr "B+5: registro p_reg = p_val"
+
+msgid "B+10 : frame masquée (tms-graphic2)"
+msgstr "B+10: frame con máscara (tms-graphic2)"
+
+msgid "B+15 : restaure le tampon p_slot"
+msgstr "B+15: restaura el búfer p_slot"
+
+msgid "B+20 : tampon (copie) ou frame (affichage)"
+msgstr "B+20: búfer (copia) o frame (dibujo)"
+
+msgid "B+22 : adresse VRAM (avance après la copie)"
+msgstr "B+22: dirección VRAM (avanza tras la copia)"
+
+msgid "B+24 : nombre d'octets"
+msgstr "B+24: número de bytes"
+
+msgid "B+26 : registre du VDP"
+msgstr "B+26: registro del VDP"
+
+msgid "B+27 : valeur"
+msgstr "B+27: valor"
+
+msgid "B+28 : largeur en segments (1-32)"
+msgstr "B+28: anchura en segmentos (1-32)"
+
+msgid "B+29 : hauteur en lignes (1-192)"
+msgstr "B+29: altura en líneas (1-192)"
+
+msgid "B+30 : colonne 0-31"
+msgstr "B+30: columna 0-31"
+
+msgid "B+31 : ligne 0-191"
+msgstr "B+31: línea 0-191"
+
+msgid "B+32 : tampon de fond (0 : aucun)"
+msgstr "B+32: búfer de fondo (0: ninguno)"
+
+msgid "Affichage : en-tête du tampon (largeur, hauteur, colonne, ligne), puis parcours en mode 0."
+msgstr "Dibujo: cabecera del búfer (anchura, altura, columna, línea) y luego recorrido en modo 0."
+
+msgid "0 : pas de sauvegarde"
+msgstr "0: sin guardado"
+
+msgid "Restauration : géométrie relue dans le tampon, marqué vide (largeur 0), puis parcours en mode 1."
+msgstr "Restauración: geometría leída del búfer, marcado vacío (anchura 0) y luego recorrido en modo 1."
+
+msgid "Parcours : lignes de haut en bas, segments de gauche à droite."
+msgstr "Recorrido: líneas de arriba abajo, segmentos de izquierda a derecha."
+
+msgid "Offset : 256 × (ligne / 8) + 8 × colonne + (ligne AND 7) ; motif puis couleur."
+msgstr "Desplazamiento: 256 × (línea / 8) + 8 × columna + (línea AND 7); patrón y luego color."
+
+msgid "Un octet VRAM d'adresse DE ; mode 0 : lu, sauvé si v_save <> 0."
+msgstr "Un byte de VRAM en la dirección DE; modo 0: leído, guardado si v_save <> 0."
+
+msgid "Mode 0 : (octet AND (v_src)) OR (v_src + 1), v_src += 2 ; mode 1 : octet sauvé."
+msgstr "Modo 0: (byte AND (v_src)) OR (v_src + 1), v_src += 2; modo 1: byte guardado."

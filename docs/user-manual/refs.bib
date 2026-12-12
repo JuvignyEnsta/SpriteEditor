@@ -1102,3 +1102,19 @@
   urldate = {2026-12-12},
   note    = {VDP du TI-99/4A : TMS9918A (États-Unis) ou TMS9929A (Europe) ; TI-99/4 d'origine sans mode bitmap ; VDP en mémoire, \texttt{>8800}/\texttt{>8802} en lecture, \texttt{>8C00}/\texttt{>8C02} en écriture ; référence \texttt{[tms9918-graphic2]}}
 }
+
+@online{eos-programmers-manual,
+  author  = {Guy Cousineau},
+  title   = {{E.O.S.} Programming Manual (Coleco ADAM)},
+  url     = {https://colecoadamnet.colecovisionadam.com/newsletters/e.o.s%20programming%20manual%20(199x)%20(guy%20cousineau).html},
+  urldate = {2026-12-12},
+  note    = {table de sauts d'EOS (\texttt{WRITE\_VRAM} \texttt{\$FD1A}, \texttt{READ\_VRAM} \texttt{\$FD1D}, \texttt{WRITE\_REGISTER} \texttt{\$FD20}), répertoire et blocs des disquettes EOS ; points d'entrée relus dans la RAM de MAME ; référence \texttt{[adam-smartbasic]}}
+}
+
+@online{mame-adam-smartbasic,
+  author  = {{MAMEdev}},
+  title   = {{MAME} 0.264 : Coleco ADAM avec SmartBASIC v1.0 (disquette de l'utilisateur, collection TOSEC)},
+  url     = {https://github.com/mamedev/mame/blob/mame0264/src/mame/coleco/adam.cpp},
+  urldate = {2026-12-12},
+  note    = {relevés de \texttt{sprite-verify adam-smartbasic} : registres de \texttt{HGR2}, \texttt{LOMEM}, \texttt{FRE(0)}, lecteurs \texttt{D5}/\texttt{D6} ; référence \texttt{[adam-smartbasic]}}
+}

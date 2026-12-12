@@ -15,6 +15,7 @@
 //! dans ce crate ; leurs exports sont vérifiés en émulateur par
 //! `sprite-verify`.
 
+pub mod adam_dsk;
 pub mod adf;
 pub mod amiga;
 pub mod amiga_planar;

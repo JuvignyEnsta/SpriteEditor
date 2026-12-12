@@ -15,7 +15,7 @@ charger tel quel dans un émulateur ou sur la machine, le recopier au
 clavier, ou y ajouter son propre programme.
 
 \begin{verif}[État au 12 décembre 2026]
-Dix-huit machines sont traitées pour l'instant, avec vingt-six exporteurs
+Dix-huit machines sont traitées pour l'instant, avec vingt-sept exporteurs
 \textbf{validés par émulateur} (l'un d'eux restant \enquote{expérimental}
 sur le TO7/70 ; section~\ref{sec:basic-verif}) :
 \begin{itemize}
@@ -120,7 +120,14 @@ sur le TO7/70 ; section~\ref{sec:basic-verif}) :
     (bitmap haute résolution et multicolore), en \textbf{BASIC~3.5}
     (12~décembre 2026) : \id{plus4-basic}, programme qui pose les sprites
     par \texttt{PEEK} et \texttt{POKE} masqués, sans code machine
-    (famille~D) ; VICE, C16 et Plus/4 ; section~\ref{sec:basic-plus4}.
+    (famille~D) ; VICE, C16 et Plus/4 ; section~\ref{sec:basic-plus4} ;
+  \item le \textbf{Coleco ADAM} (sprites matériels, sprites composés et
+    Graphic~II), en \textbf{SmartBASIC v1.0} (12~décembre 2026) :
+    \id{adam-smartbasic}, routine Z80 en \texttt{DATA} qui appelle les
+    fonctions vidéo du système EOS, appelée par \texttt{CALL}
+    (famille~A), programme texte et disquette EOS ; MAME, programme
+    chargé depuis la disquette ou tapé au clavier ;
+    section~\ref{sec:basic-adam}.
 \end{itemize}
 Depuis la \textbf{seconde tranche} (même date), les exporteurs de sprites
 logiciels (CPC, Spectrum, modes bitmap du MSX, QL, Apple~//e)
@@ -158,6 +165,7 @@ de quatre façons, appelées \emph{familles} dans la suite
       \id{oric-basic} ; SAM Coupé : \id{sam-basic} ; Thomson :
       \id{thomson-basic} (\texttt{EXEC}) ; DAI : \id{dai-basic}
       (\texttt{CALLM}) ; Enterprise : \id{ep-basic} (\texttt{USR}) ;
+      Coleco ADAM : \id{adam-smartbasic} (\texttt{CALL}) ;
       validés par émulateur
       (\id{thomson-basic} expérimental sur TO7/70) \\
     \textbf{B.} Extension du BASIC & même chargeur, mais la routine
@@ -195,7 +203,9 @@ Le MSX et le Commodore~64 sont faits, en familles~D et~A, le Sinclair QL,
 l'Apple~//e, l'Oric Atmos et le SAM Coupé en familles~A et~B, les Thomson
 et le DAI en famille~A seulement (leur BASIC~1.0 n'a pas de mécanisme
 d'extension, le BASIC~V1.1 du DAI pas de point d'extension documenté),
-l'Enterprise aussi, pour l'instant, le Picocomputer 6502 en
+l'Enterprise et le Coleco ADAM aussi (SmartBASIC n'a aucune instruction
+pour le processeur vidéo, section~\ref{sec:basic-adam}), pour l'instant,
+le Picocomputer 6502 en
 famille~D seulement (son Microsoft BASIC n'a ni \texttt{USR} ni
 \texttt{CALL}), et le CPC Plus en famille~D aussi (ses sprites de
 l'ASIC sont des registres en mémoire, qu'un \texttt{POKE} suffit à
@@ -5695,6 +5705,342 @@ programmes exportés dans VICE~3.7.1 sur un C16 et un Plus/4, en haute
 résolution et en multicolore, et compare tout l'écran au modèle de
 l'éditeur : 0~écart dans les cinq cas (affichages, restaurations, bords,
 appels ignorés), exemples exacts (12~décembre 2026). Statut :
+\textbf{validé par émulateur} ; non essayé sur matériel.
+
+\section{Coleco ADAM : SmartBASIC v1.0, \id{adam-smartbasic}}
+\label{sec:basic-adam}
+
+Le Coleco ADAM (section~\ref{sec:adam}) démarre son BASIC depuis une
+disquette ou une cassette : \textbf{SmartBASIC v1.0} (Coleco et Lazer
+MicroSystems, 1983), très proche de l'Applesoft de l'Apple~II.
+L'exporteur \id{adam-smartbasic} produit un programme SmartBASIC qui
+affiche les sprites des trois modes de l'ADAM : sprites matériels
+(\id{hw-sprite}), sprites composés (\id{hw-composite}, plans superposés
+et grille × couches) et sprites logiciels Graphic~II (\id{sw-graphic2}).
+Il est proposé dans la fenêtre d'export et dans \id{sprite-cli} ; un
+projet non conforme est refusé.
+
+\paragraph{Pourquoi un peu de code machine.} SmartBASIC n'a
+\textbf{aucune instruction} pour le processeur vidéo : ni \texttt{VPOKE},
+ni \texttt{OUT}, ni \texttt{SPRITE} ; \texttt{POKE} n'atteint que la
+mémoire du Z80, et \texttt{HPLOT} ne pose qu'un point de la couleur de
+tracé (relevé dans l'émulateur MAME avec le SmartBASIC d'origine
+\cite{mame-adam-smartbasic} ; le
+manuel du développeur, ADR-080, détaille les essais). Sans code machine,
+un programme ne peut donc ni définir un sprite matériel, ni le placer, ni
+poser un sprite masqué. Le programme exporté appartient ainsi à la
+famille~A (section~\ref{sec:basic-familles}) : il écrit depuis ses lignes
+\texttt{DATA} une petite routine Z80 de 339~octets en mémoire, à
+l'adresse 27\,712, réservée par \texttt{LOMEM:}, puis l'appelle par
+\texttt{CALL}. Cette routine n'écrit jamais elle-même dans le processeur
+vidéo : elle appelle les fonctions du système de l'ADAM (EOS) prévues
+pour cela \cite{eos-programmers-manual}, qui respectent les délais
+d'accès quand l'écran est allumé.
+Le programme vérifie d'abord qu'il tourne bien sous SmartBASIC v1.0 (il
+lit la version dans le message de démarrage) et s'arrête sinon.
+
+\paragraph{Écran.} Le programme passe en \texttt{HGR2}, le mode
+graphique plein écran de SmartBASIC : c'est le mode Graphic~II du VDP,
+256×192~pixels, deux couleurs par segment de 8×1 ; \texttt{HGR2} efface
+l'écran en noir. Les sprites matériels s'affichent par-dessus.
+
+\subsection{Pas à pas}
+\label{sec:basic-adam-pas}
+
+L'exemple part du sprite du tutoriel du C64,
+\fichier{examples/c64-multicolore.rsprite}, converti pour l'ADAM en
+Graphic~II avec réparation (chapitre~\ref{chap:conversion}) ; toutes les
+sorties sont réelles.
+
+\paragraph{1. Convertir le projet.}
+\begin{lstlisting}
+$ sprite-cli convert c64-multicolore.rsprite c64-adam.rsprite --machine coleco-adam --mode sw-graphic2 --repair
+perte : sprite « c64 » : taille 12×21 → 16×21
+perte : 112 pixel(s) ont changé de couleur (couleur cible la plus proche)
+perte : ratio de pixel différent (2:1 → 1:1) : l'image paraîtra déformée, aucun rééchantillonnage n'est appliqué
+projet converti : c64-adam.rsprite
+$ sprite-cli validate c64-adam.rsprite
+0 erreur(s), 0 avertissement(s)
+\end{lstlisting}
+
+\paragraph{2. Choisir l'exporteur.}
+\begin{lstlisting}
+$ sprite-cli exporters c64-adam.rsprite
+png-atlas      Planche PNG + métadonnées TXT/JSON                           générique
+tms-graphic2   TMS9928A (Coleco ADAM) : sprite Graphic II masqué, motifs et couleurs par segment de 8×1 validé par émulateur
+coleco-rom     Coleco ADAM / ColecoVision : cartouche d'exemple (.rom, sjasmplus) affichant les sprites validé par émulateur
+adam-smartbasic Coleco ADAM : programme SmartBASIC v1.0 (sprites matériels ou Graphic II, routine EOS en DATA) validé par émulateur
+code-c         Code C/C++ : données natives + fonction d'accès (en-tête .h) validé par tests (vecteurs)
+code-rust      Code Rust : données natives + fonction d'accès (module .rs)  validé par tests (vecteurs)
+code-python    Code Python : données natives + fonction d'accès (module .py) validé par tests (vecteurs)
+\end{lstlisting}
+
+\paragraph{3. Exporter.}
+\begin{lstlisting}
+$ sprite-cli export c64-adam.rsprite --format adam-smartbasic --out g2
+g2/c64.bas (2787 octets)
+g2/c64.dsk (163840 octets)
+g2/adam_sb.asm (5839 octets)
+g2/c64.manifest.txt (2942 octets)
+\end{lstlisting}
+\begin{description}
+  \item[\fichier{c64.bas}] le programme en texte (majuscules, lignes de
+    100~caractères au plus), à lire, à modifier ou à taper au clavier ;
+  \item[\fichier{c64.dsk}] une \textbf{disquette} de l'ADAM (160~Ko, format
+    EOS) qui contient le même programme, sous le nom \texttt{C64}
+    (fichier texte de type~A, comme les programmes que SmartBASIC charge) ;
+  \item[\fichier{adam\_sb.asm}] le source de la routine (assembleur
+    sjasmplus), pour information : le programme la charge lui-même ;
+  \item[\fichier{c64.manifest.txt}] le manifeste
+    (section~\ref{sec:basic-adam-manifeste}).
+\end{description}
+
+\paragraph{4. Lancer.} SmartBASIC v1.0 n'est pas fourni par l'éditeur :
+il faut sa disquette (ou sa cassette). Dans MAME, avec la disquette de
+SmartBASIC dans le premier lecteur et \fichier{c64.dsk} dans le second :
+\begin{lstlisting}
+mame adam -flop1 smartbasic.dsk -flop2 c64.dsk
+\end{lstlisting}
+À l'invite \texttt{]} de SmartBASIC, taper :
+\begin{lstlisting}
+RUN C64,D6
+\end{lstlisting}
+(\texttt{D5} désigne le premier lecteur de disquette, \texttt{D6} le
+second ; \texttt{LOAD C64,D6} charge le programme sans le lancer). Le
+programme décode ses \texttt{DATA} (une vingtaine de secondes), passe en
+\texttt{HGR2} et affiche le sprite au centre, effacé et réaffiché au
+rythme de l'animation (figure~\ref{fig:basic-adam-capture}). Une touche
+rend le mode texte. Sans second lecteur, le programme se tape au
+clavier : laissez à SmartBASIC le temps d'enregistrer chaque ligne (dans
+l'émulateur, une ligne collée trop vite après la précédente a perdu son
+premier caractère).
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.75\textwidth]{figures/captures/adam-smartbasic.png}
+  \caption[Coleco ADAM : programme \id{adam-smartbasic}]{Le programme
+    \fichier{c64.bas} de l'étape~3, chargé par \texttt{RUN C64,D6} depuis
+    \fichier{c64.dsk} dans MAME~0.264 (pilote \texttt{adam}, SmartBASIC
+    v1.0 d'origine) : capture réelle, prise par \id{sprite-verify}
+    90~secondes après le lancement, une fois l'exemple terminé. Le sprite
+    est posé, masqué, sur l'écran noir de \texttt{HGR2}.}
+  \label{fig:basic-adam-capture}
+\end{figure}
+
+\subsection{Le programme produit}
+\label{sec:basic-adam-programme}
+
+Voici \fichier{c64.bas} en entier :
+\begin{lstlisting}
+10 REM C64 - COLECO ADAM
+20 REM GRAPHIC II (HGR2), 1 SPRITE(S), SMARTBASIC V1.0
+30 REM AFFICHER : S=..:F=..:C=0-31:L=0-191:T=0:GOSUB 60
+40 REM RESTAURER LE FOND : T=..:GOSUB 120
+50 GOTO 140
+60 IF S<0 OR S>=NS OR F<0 OR C<0 OR L<0 THEN RETURN
+70 IF F>=NF(S) OR C+CW(S)>32 OR L+LH(S)>192 THEN RETURN
+80 M=PA(S)+F*FB(S):POKE 27732,M-256*INT(M/256):POKE 27733,INT(M/256)
+90 POKE 27740,CW(S):POKE 27741,LH(S):POKE 27742,C:POKE 27743,L
+100 G=0:IF T>=0 AND T<NT THEN G=28222+172*T
+110 POKE 27744,G-256*INT(G/256):POKE 27745,INT(G/256):CALL 27722:RETURN
+120 IF T<0 OR T>=1 THEN RETURN
+130 G=28222+172*T:POKE 27744,G-256*INT(G/256):POKE 27745,INT(G/256):CALL 27727:RETURN
+140 IF PEEK(1108)=86 AND PEEK(1109)=49 AND PEEK(1111)=48 THEN 160
+150 PRINT "SMARTBASIC V1.0 REQUIS":END
+160 LOMEM: 28395:REM ROUTINE ET TABLES EN 27712-28394
+170 NS=1:NT=1:DIM NF(0),CW(0),LH(0),PA(0),FB(0)
+180 FOR S=0 TO NS-1:READ NF(S),CW(S),LH(S),PA(S),FB(S):NEXT
+190 A=27712:J=0:FOR U=1 TO 11:GOSUB 260:NEXT
+200 A=28054:FOR U=1 TO 6:GOSUB 260:NEXT
+210 FOR I=0 TO 0:POKE 28222+172*I,0:NEXT
+220 HGR2
+230 S=0:C=15:L=85:T=0:REM EXEMPLE
+240 FOR R=1 TO 40:FOR F=0 TO NF(0)-1:GOSUB 60:FOR W=1 TO 188:NEXT:GOSUB 120:NEXT:NEXT
+250 F=0:GOSUB 60:GET K$:TEXT:END
+260 READ H$,K:Z=0:FOR I=1 TO LEN(H$)-1 STEP 2:D=ASC(MID$(H$,I,1))-48
+270 E=ASC(MID$(H$,I+1,1))-48:V=16*(D-7*(D>9))+E-7*(E>9)
+280 POKE A,V:A=A+1:Z=Z+V:NEXT:J=J+1:IF Z<>K THEN 300
+290 RETURN
+300 TEXT:PRINT "ERREUR DATA LIGNE";320+(J-1)*10:END
+310 DATA 1,2,21,28054,168
+320 DATA "217F6C181D21966C181821A16C181321C86C180E000000000000000000000000",1384
+330 DATA "0000DDE5FDE5D9C5D5E5D908F508CD7E6C08F108D9E1D1C1D9FDE1DDE1C9E92A",5423
+340 DATA "546CED5B566CED4B586CD5C5CD1AFDC1E10922566CC93A5A6C473A5B6C4FC320",3862
+350 DATA "FD2A606C7CB528143A5C6C77233A5D6C77233A5E6C77233A5F6C772322916D2A",2848
+360 DATA "546C228F6DAF18202A606C7EB7C8325C6C3600237E325D6C237E325E6C237E32",2804
+370 DATA "5F6C2322916D3E0132876D3A5F6C32886D3A5D6C32896D3A5E6C328A6D3A5C6C",2809
+380 DATA "328B6D3A886DE6074F3A8A6D878787B15F3A886D0F0F0FE61F57D5C62057CD3E",3392
+390 DATA "6DD17AC60057CD3E6D218A6D34218B6D3520D021886D3421896D3520BAC9ED53",3408
+400 DATA "8D6D3A876DB72027218C6D010100CD1DFD2A916D7CB528083A8C6D772322916D",2975
+410 DATA "2A8F6D3A8C6DA623B623228F6D18082A916D7E2322916D328C6DED5B8D6D218C",3132
+420 DATA "6D010100C31AFD000000000000000000000000",585
+430 DATA "F00F0FA0FF00FF00E01F0FA07F800FA0C009004A3FC00FA0C009004A3FC00FA0",3210
+440 DATA "C03F0FA03FC00FA0C03000A63FC00FA0E01F0FA07F800FA0F00F0FA0FF00FF00",3496
+450 DATA "F9060FA0FF00FF00E01F0F407F800F40C03F0F403FC00F40906F0F409F600F40",2944
+460 DATA "906F0F409F600F40906000A49F600FA0F00F0F60FF00FF00F6090F60FF00FF00",3254
+470 DATA "F6090F60FF00FF00F6090F60FF00FF00E6190F607F800F60C6390F603FC00F60",3216
+480 DATA "FF00FF00FF00FF00",1020
+\end{lstlisting}
+Il se lit ainsi :
+\begin{description}
+  \item[Lignes 10 à 50] commentaires : titre, mode, forme des appels et
+    numéros des sous-programmes ; la ligne~50 saute par-dessus.
+  \item[Lignes 60 à 130] les sous-programmes \emph{afficher} et
+    \emph{restaurer} (section~\ref{sec:basic-adam-appel}) : ils posent les
+    paramètres de la routine par \texttt{POKE} (27\,732 et suivants) puis
+    l'appellent (\texttt{CALL 27722} : affichage, \texttt{CALL 27727} :
+    restauration).
+  \item[Lignes 140 et 150] la vérification de la version : les octets
+    1108, 1109 et 1111 contiennent \texttt{V}, \texttt{1} et \texttt{0}
+    dans le message de démarrage de SmartBASIC v1.0.
+  \item[Ligne 160] \texttt{LOMEM:} fait commencer les variables du BASIC
+    après la zone 27\,712--28\,394 : routine, frames des sprites et
+    tampon de fond y sont à l'abri.
+  \item[Lignes 170 et 180] le nombre de sprites \texttt{NS} et de
+    tampons \texttt{NT} ; pour chaque sprite, son nombre de frames
+    \texttt{NF()}, sa largeur en segments de 8~pixels \texttt{CW()}, sa
+    hauteur en lignes \texttt{LH()}, l'adresse de sa frame~0
+    \texttt{PA()} et la taille d'une frame \texttt{FB()} (ligne~310 :
+    1~frame, 2~segments × 21~lignes, en 28\,054, de 168~octets).
+  \item[Lignes 190 à 210] le chargement : la routine (11~lignes de
+    \texttt{DATA}) en 27\,712, les frames (6~lignes) en 28\,054, puis le
+    tampon marqué vide.
+  \item[Ligne 220] \texttt{HGR2}.
+  \item[Lignes 230 à 250] le programme d'exemple : sprite~0 au centre
+    (colonne~15, ligne~85), frames enchaînées avec une boucle
+    \texttt{FOR} vide comme délai, le fond restauré entre deux frames,
+    puis la frame~0 laissée à l'écran jusqu'à une touche.
+  \item[Lignes 260 à 300] le décodeur : chaque ligne \texttt{DATA} porte
+    des octets en hexadécimal et leur somme ; une faute de frappe arrête
+    le programme en nommant la ligne fautive (\texttt{ERREUR DATA
+    LIGNE}).
+  \item[Lignes 310 à 480] les \texttt{DATA} : description des sprites,
+    routine, frames (format \id{tms-graphic2},
+    section~\ref{sec:sauv-adam} : pour chaque segment, masque, données,
+    couleur ET, couleur OU).
+\end{description}
+
+\subsection{Afficher et restaurer : les sous-programmes}
+\label{sec:basic-adam-appel}
+
+\paragraph{Graphic~II.} Pour afficher la frame \texttt{F} du sprite
+\texttt{S} à la colonne \texttt{C} (0 à 31, en segments de 8~pixels) et
+à la ligne \texttt{L} (0 à 191), en sauvant le fond dans le tampon
+\texttt{T} :
+\begin{lstlisting}
+S=0:F=0:C=4:L=100:T=0:GOSUB 60
+\end{lstlisting}
+Pour chaque segment, la routine calcule
+$\text{motif} \leftarrow (\text{motif} \;\mathtt{AND}\; \text{masque})
+\;\mathtt{OR}\; \text{données}$ et
+$\text{couleur} \leftarrow (\text{couleur} \;\mathtt{AND}\;
+\text{couleur\_et}) \;\mathtt{OR}\; \text{couleur\_ou}$, exactement
+comme la cartouche \id{coleco-rom}. Le sprite doit tenir \textbf{entier}
+à l'écran ; sinon, comme pour un sprite ou une frame inexistants, rien
+n'est dessiné. \texttt{T=0:GOSUB 120} remet ce que l'affichage avait
+recouvert et vide le tampon (une seconde restauration ne fait rien) ; un
+\texttt{T} hors de 0 à \texttt{NT}$-1$ (par exemple $-1$) affiche sans
+rien sauver. Le nombre de tampons est l'option \id{fonds} (1 par défaut,
+0 à 16).
+
+\paragraph{Sprites matériels.} Avec un projet \id{hw-sprite} ou
+\id{hw-composite}, le sous-programme d'affichage prend aussi \texttt{H},
+le numéro du premier sprite matériel (0 à 31) qu'il emploie, et la
+position \texttt{X}, \texttt{Y} en pixels (coin supérieur gauche) ;
+voici le début d'un tel programme (projet
+\fichier{examples/msx1-scene.rsprite} converti, option
+\texttt{exemple=non}) :
+\begin{lstlisting}
+30 REM AFFICHER : H=0-31:S=..:F=..:X=0-255:Y=0-191:GOSUB 60
+40 REM CACHER : Y=192 (OU PLUS)
+...
+60 IF S<0 OR S>=NS OR F<0 OR H<0 OR X<0 OR Y<0 THEN RETURN
+70 IF F>=NF(S) OR H+NP(S)>32 THEN RETURN
+80 M=PA(S)+F*NP(S):O=28054:FOR Q=0 TO NP(S)-1
+90 T=Y+DY(S,Q):U=X+DX(S,Q):V=T-1:IF V<0 THEN V=255
+100 IF T>191 OR U>255 THEN V=209:U=0
+110 POKE O,V:POKE O+1,U:POKE O+2,4*(M+Q):POKE O+3,CO(S,Q):O=O+4:NEXT
+120 G=8064+4*H:POKE 27734,G-256*INT(G/256):POKE 27735,INT(G/256)
+130 POKE 27736,4*NP(S):CALL 27712:RETURN
+...
+210 HGR2:POKE 27738,1:POKE 27739,194:CALL 27717
+\end{lstlisting}
+Un sprite composé occupe un sprite matériel par plan (ou par tuile d'une
+grille) : \texttt{H}, \texttt{H+1}\ldots ; le manifeste dit combien. La
+ligne~210 règle le registre~1 du VDP (sprites 16×16 ; option
+\id{agrandi} pour les doubler) ; au lancement, les 32~sprites matériels
+sont cachés. \texttt{Y=192} (ou plus) cache un objet. Le VDP n'affiche
+que \textbf{4~sprites par ligne} : au-delà, les sprites de numéro le plus
+élevé disparaissent sur ces lignes.
+
+Les sous-programmes emploient les variables \texttt{G}, \texttt{M},
+\texttt{O}, \texttt{Q}, \texttt{T}, \texttt{U} et \texttt{V} (sprites
+matériels) ou \texttt{G} et \texttt{M} (Graphic~II) ; évitez-les dans
+votre programme, ainsi que les tableaux qu'ils lisent.
+
+\subsection{Ajouter son propre programme}
+
+Remplacez les lignes de l'exemple (option \texttt{exemple=non} : la
+ligne \texttt{END} suit alors le chargement) et appelez les
+sous-programmes. Attention :
+\begin{itemize}
+  \item gardez \texttt{LOMEM:} et ne faites pas de \texttt{POKE} entre
+    27\,712 et l'adresse de \texttt{LOMEM:} (routine, frames, tampons) ;
+  \item \texttt{TEXT} rend le mode texte ; un nouveau \texttt{HGR2}
+    efface l'écran et, pour les sprites matériels, il faut relancer le
+    programme (\texttt{HGR2} remet les sprites à zéro) ;
+  \item la mémoire : le manifeste donne une estimation (programme,
+    zone réservée, variables, marge de 512~octets) sur les 25\,944~octets
+    libres de SmartBASIC ; un export trop grand est refusé :
+\end{itemize}
+\begin{lstlisting}
+$ sprite-cli new --machine coleco-adam --mode sw-graphic2 --size 256x192 grand.rsprite
+$ sprite-cli export grand.rsprite --format adam-smartbasic --out x
+erreur : export non pris en charge : tables Graphic II de 49156 octets : bien au-delà des 25944 octets libres de SmartBASIC v1.0 ; réduisez les sprites ou les frames (--opt frames=a-b)
+\end{lstlisting}
+
+\subsection{Options de \id{adam-smartbasic}}
+\label{sec:basic-adam-options}
+
+\begin{center}
+\begin{tabular}{@{}lp{0.62\linewidth}l@{}}
+  \toprule
+  Option & Rôle & Défaut \\
+  \midrule
+  \id{ligne} & premier numéro de ligne & 10 \\
+  \id{pas} & pas de numérotation (numéros jusqu'à 63\,999) & 10 \\
+  \id{exemple} & ajouter le programme d'exemple (\texttt{oui}/\texttt{non}) & oui \\
+  \id{data} & forme des \texttt{DATA} : \texttt{hex}, \texttt{decimal} ou \texttt{auto} (la plus courte) & auto \\
+  \id{frames} & frames exportées de chaque sprite, \enquote{a-b} & toutes \\
+  \id{fonds} & Graphic~II : tampons de fond, 0 à 16 & 1 \\
+  \id{agrandi} & sprites matériels agrandis ×2 (\texttt{oui}/\texttt{non}) & non \\
+  \bottomrule
+\end{tabular}
+\end{center}
+
+\subsection{Le manifeste}
+\label{sec:basic-adam-manifeste}
+
+Partie \texttt{Contenu} du manifeste de l'étape~3 (sortie réelle) :
+\begin{lstlisting}
+## Contenu
+c64.bas : SmartBASIC v1.0, HGR2 (Graphic II), sprites logiciels masqués ; DATA en hexadécimal ; mémoire estimée : programme 4182 octets, zone réservée 703 (routine en 27712, LOMEM: 28395), variables 365, marge 512 : 5762 sur 25944.
+sprite 0 : « c64 », 2 segment(s) × 21 ligne(s), 1 frame(s) de 168 octets en 28054.
+afficher : S=sprite:F=frame:C=colonne 0–31:L=ligne 0–191:T=tampon:GOSUB 60 ; motif = (motif AND masque) OR données, couleur = (couleur AND couleur_and) OR couleur_or ; sprite entier à l'écran, sinon rien n'est dessiné.
+fonds : 1 tampon(s) de 172 octets en 28222 ; T=tampon:GOSUB 120 restaure ce qu'un affichage avec ce tampon a recouvert (une seconde fois : rien ; T hors de 0–0 : aucune sauvegarde).
+exemple à partir de la ligne 230 : premier sprite au centre, frames enchaînées (délai par boucle FOR), puis une touche rend le mode texte.
+c64.dsk : disquette EOS de 160 Ko (volume et fichier C64, type A) ; SmartBASIC dans le lecteur 1 (D5), cette disquette dans le lecteur 2 : LOAD C64,D6 puis RUN. Sans second lecteur : la saisir au clavier (ou la coller dans l'émulateur).
+adam_sb.asm : source de la routine (sjasmplus), pour information : le programme la charge lui-même.
+\end{lstlisting}
+
+\paragraph{Vérification.} \id{sprite-verify adam-smartbasic} démarre
+SmartBASIC v1.0 dans MAME~0.264 (pilote \texttt{adam}), charge les
+programmes exportés depuis une disquette ou les tape au clavier, et
+compare l'écran entier, bordure comprise, au modèle de l'éditeur :
+\textbf{0~pixel différent} dans les neuf cas (sprites matériels simples,
+plans superposés, grille × couches, Graphic~II masqué avec trois tampons,
+plus long programme accepté, et trois disquettes exportées telles
+quelles, dont celle de ce pas à pas ; 12~décembre 2026). Statut :
 \textbf{validé par émulateur} ; non essayé sur matériel.
 
 \section{Sinclair QL : \id{ql-basic} et \id{ql-basic-ext}}
@@ -11492,11 +11838,35 @@ mémoire que le C16, non émulé séparément), la saisie au clavier, le
 chargement depuis une disquette et le matériel réel.
 \end{verif}
 
+\begin{verif}
+\id{adam-smartbasic} est \textbf{validé par émulateur} (12~décembre
+2026, MAME~0.264, pilote \texttt{adam}, ROM de l'utilisateur, disquette
+SmartBASIC v1.0 de l'utilisateur copiée dans un répertoire temporaire et
+effacée ensuite). La commande
+\lstinline{cargo run -p sprite-verify -- adam-smartbasic} démarre
+SmartBASIC, puis, pour cinq programmes exportés sans exemple, remplace la
+ligne \texttt{END} par un saut vers des lignes ajoutées (appels des
+sous-programmes, puis \texttt{FRE(0)} et un octet témoin écrits en
+mémoire), les place sur une disquette EOS et tape \texttt{RUN NOM,D6} ;
+l'un d'eux est aussi \textbf{tapé au clavier} ligne par ligne. Trois
+disquettes exportées \textbf{telles quelles} (exemples) sont lancées de
+même. L'\textbf{écran entier}, bordure comprise (280×216), est comparé au
+modèle de l'éditeur : \textbf{0~pixel différent dans les neuf cas} :
+cinq sprites matériels (dont trois appels qui ne doivent rien changer),
+plans superposés, grille × couches, Graphic~II masqué avec trois tampons,
+restaurations (dont une répétée) et quatre appels ignorés, le plus long
+programme accepté (sprite de 48~frames, 1\,234~octets libres à la fin),
+et les exemples. La mémoire réellement prise (25\,944 moins
+\texttt{FRE(0)}) est restée sous l'estimation de l'éditeur dans chaque
+cas. Ne sont pas exercés : les autres versions de SmartBASIC et le
+matériel réel.
+\end{verif}
+
 \section{Limites}
 \label{sec:basic-limites}
 
 \begin{itemize}
-  \item \textbf{Dix-sept machines} : Amstrad CPC 464/664/6128, modes 0,
+  \item \textbf{Dix-huit machines} : Amstrad CPC 464/664/6128, modes 0,
     1 et~2, ZX Spectrum 48K (128K en mode~48), MSX (sprites matériels
     du MSX1, du MSX2, du MSX2+ et du turbo~R ; modes bitmap SCREEN~5 à~8,
     10 et~12 du MSX2, du MSX2+ et du turbo~R), Commodore~64 (sprites
@@ -11510,8 +11880,9 @@ chargement depuis une disquette et le matériel réel.
     seulement, famille~D ; ses modes logiciels ne sont pas proposés :
     leurs encres sont celles de l'ASIC, que \texttt{INK} ne sait pas
     programmer), Amiga OCS (AMOS et AMOS Professional), Atari ST et STE
-    (STOS), PC CGA et EGA (GW-BASIC) et Commodore Plus/4, C16 et C116
-    (BASIC~3.5). La double haute résolution de l'Apple~//e n'est pas
+    (STOS), PC CGA et EGA (GW-BASIC), Commodore Plus/4, C16 et C116
+    (BASIC~3.5) et Coleco ADAM (SmartBASIC v1.0 ; sprites matériels,
+    composés et Graphic~II). La double haute résolution de l'Apple~//e n'est pas
     proposée (page auxiliaire trop longue à effacer en BASIC, aucune
     instruction de tracé). Famille~B hors CPC, QL, Apple~//e, Atmos et SAM
     Coupé,
@@ -11539,6 +11910,15 @@ chargement depuis une disquette et le matériel réel.
     l'écran texte, effacées par un retour au mode texte ; une seule paire
     de couleurs communes en multicolore
     (section~\ref{sec:basic-plus4}).
+  \item \textbf{SmartBASIC v1.0} (\id{adam-smartbasic}, Coleco ADAM) :
+    version~1.0 seulement (le programme refuse les autres) ; routine Z80
+    de 339~octets en \texttt{DATA} (SmartBASIC n'a aucune instruction pour
+    le VDP) ; \texttt{HGR2} seulement ; Graphic~II positionné au segment
+    de 8~pixels ; décodage des \texttt{DATA} lent (de 20~secondes à plus
+    de deux minutes au lancement) ; programme, variables et tables
+    limités aux 25\,944~octets libres de SmartBASIC, estimation prudente ;
+    disquette lue dans le second lecteur (\texttt{D6}) ; non essayé sur
+    matériel (section~\ref{sec:basic-adam}).
   \item \textbf{Pas de découpage} aux bords de l'écran : un sprite qui
     dépasserait n'est pas dessiné du tout (sauf les sprites matériels du
     Picocomputer 6502, que le VGA découpe lui-même).

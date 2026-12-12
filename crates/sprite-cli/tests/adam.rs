@@ -1,6 +1,7 @@
 //! `sprite-cli` sur le Coleco ADAM (TMS9928A, ADR-078) : profils, création
 //! d'un projet dans les trois modes, validation, exports `msx1-patterns`,
-//! `tms-graphic2` et `coleco-rom`, conversion réparée depuis le Thomson MO5.
+//! `tms-graphic2`, `coleco-rom` et `adam-smartbasic` (ADR-080 : programme,
+//! disquette EOS, refus propres), conversion réparée depuis le Thomson MO5.
 //!
 //! Le binaire est lancé avec `--lang fr` et un `XDG_CONFIG_HOME` propre au
 //! test (la configuration de l'utilisateur n'est jamais lue).
@@ -91,7 +92,96 @@ fn adam_profiles_new_validate_and_export() {
         );
         assert!(o.status.success(), "{mode} : {o:?}");
         assert!(dir.join(&out).join("exemple.asm").exists());
+        // SmartBASIC v1.0 : programme texte et disquette EOS de 160 Ko.
+        let o = run(
+            &dir,
+            &[
+                "export",
+                &file,
+                "--format",
+                "adam-smartbasic",
+                "--out",
+                &out,
+            ],
+        );
+        assert!(o.status.success(), "{mode} : {o:?}");
+        let bas = std::fs::read_to_string(dir.join(&out).join("Nouveau_projet.bas")).unwrap();
+        assert!(bas.starts_with("10 REM NOUVEAU PROJET"), "{bas}");
+        assert!(bas.contains("LOMEM: ") && bas.contains("HGR2"), "{bas}");
+        let dsk = std::fs::read(dir.join(&out).join("Nouveau_projet.dsk")).unwrap();
+        assert_eq!(dsk.len(), 160 * 1024);
+        // Le fichier de la disquette est le programme, lignes terminées par CR.
+        let cr = bas.replace('\n', "\r");
+        assert!(
+            dsk.windows(cr.len().min(64))
+                .any(|w| w == &cr.as_bytes()[..cr.len().min(64)]),
+            "{mode}"
+        );
+        let manifest =
+            std::fs::read_to_string(dir.join(&out).join("Nouveau_projet.manifest.txt")).unwrap();
+        assert!(manifest.contains("LOAD NOUVEAUPRO,D6"), "{manifest}");
     }
+}
+
+#[test]
+fn adam_smartbasic_refusals() {
+    let dir = work("smartbasic");
+    // Mode non pris en charge : le MSX1 a son propre export BASIC.
+    let o = run(
+        &dir,
+        &[
+            "new",
+            "--machine",
+            "msx1",
+            "--mode",
+            "hw-sprite",
+            "--size",
+            "16x16",
+            "m.rsprite",
+        ],
+    );
+    assert!(o.status.success(), "{o:?}");
+    let o = run(
+        &dir,
+        &[
+            "export",
+            "m.rsprite",
+            "--format",
+            "adam-smartbasic",
+            "--out",
+            "m",
+        ],
+    );
+    assert!(!o.status.success(), "{o:?}");
+    // Graphic II plein écran : bien trop grand pour la mémoire de SmartBASIC.
+    let o = run(
+        &dir,
+        &[
+            "new",
+            "--machine",
+            "coleco-adam",
+            "--mode",
+            "sw-graphic2",
+            "--size",
+            "256x192",
+            "g.rsprite",
+        ],
+    );
+    assert!(o.status.success(), "{o:?}");
+    let o = run(
+        &dir,
+        &[
+            "export",
+            "g.rsprite",
+            "--format",
+            "adam-smartbasic",
+            "--out",
+            "g",
+        ],
+    );
+    assert!(!o.status.success(), "{o:?}");
+    let err = String::from_utf8_lossy(&o.stderr);
+    assert!(err.contains("SmartBASIC v1.0"), "{err}");
 }
 
 #[test]

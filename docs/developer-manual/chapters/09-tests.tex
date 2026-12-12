@@ -1659,6 +1659,7 @@ cargo run -p sprite-verify -- tandy      # DOSBox-X (machine=tandy), Video II 64
 cargo run -p sprite-verify -- vga        # DOSBox, mode 13h
 cargo run -p sprite-verify -- plus4      # VICE (xplus4), Plus/4 et C16, bitmap haute résolution et multicolore (ADR-076)
 cargo run -p sprite-verify -- plus4-basic # VICE (xplus4), programmes BASIC 3.5 sur C16 et Plus/4 (ADR-077)
+cargo run -p sprite-verify -- adam-smartbasic # MAME (adam), programmes SmartBASIC v1.0, disquette EOS et clavier (ADR-080)
 # les cibles à fenêtre tournent dans un serveur Xephyr commun (capture::display)
 cargo run -p sprite-verify               # « all » par défaut
 # résultats : target/verify/<cible>/ (sources, binaires, captures, rapport.txt)
@@ -1715,7 +1716,7 @@ quarante cibles et \code{all}, \code{msx2-sw}, \code{dai},
 \code{a2-basic}, \code{oric-basic}, \code{sam-basic},
 \code{thomson-basic}, \code{dai-basic}, \code{ep-basic},
 \code{rp6502}, \code{rp6502-basic}, \code{cpcplus-basic}, \code{amos},
-\code{amos-tokens}, \code{gwbasic}, \code{tandy}, \code{plus4} et \code{plus4-basic} compris).
+\code{amos-tokens}, \code{gwbasic}, \code{tandy}, \code{plus4}, \code{plus4-basic} et \code{adam-smartbasic} compris ; \code{adam-smartbasic}, ajoutée le 12~décembre 2026, s'exécute juste après \code{adam}, avant \code{colecovision}).
 La cible \code{plus4} exige \code{xplus4} (VICE), \code{vasm6502\_oldstyle}, \code{unzip} pour une archive, et les ROM de l'utilisateur (section~\ref{sec:verif-plus4}) ; \code{plus4-basic} les mêmes, sans vasm (section~\ref{sec:verif-plus4-basic}).
 La cible \code{tandy} exige DOSBox-X (\code{dosbox-x} dans le \code{PATH}).
 La cible \code{gwbasic} exige la disquette de GW-BASIC~3.23 de
@@ -3804,6 +3805,26 @@ sur les 280×216 pixels dans les cinq cas ; 269 pixels opaques sur 269
 (24×16) et 374 sur 374 (8×56) aux couleurs dessinées. \fichier{coleco.zip}
 absent : ColecoVision non émulé. Aucun processus \code{mame} ni
 \code{Xephyr} ne reste après l'exécution (contrôle par \code{ps}).
+
+\paragraph{SmartBASIC (\code{adam-smartbasic}, 12~décembre 2026, ADR-080).}
+\label{sec:verif-adam-smartbasic}
+\fichier{adam\_smartbasic.rs} vérifie l'export \code{adam-smartbasic} dans
+le même pilote \code{adam}, avec la disquette SmartBASIC v1.0 de
+l'utilisateur. Seule cette disquette est extraite de l'archive TOSEC
+(\code{ADAM\_TOSEC}, sinon
+\fichier{\textasciitilde/Emulations/Coleco/Coleco\_ColecoVision\_ADAM\_TOSEC\_2012\_04\_23.zip})
+par \code{unzip} dans \fichier{target/verify/adam-smartbasic/smartbasic-tmp},
+SHA-1 contrôlé, répertoire supprimé par le \code{Drop} de \code{SmartBasic}
+même en cas d'échec ; la copie de travail du lecteur~1 de chaque cas est
+supprimée aussitôt MAME arrêté. Jamais rien de SmartBASIC n'entre dans le
+dépôt. Les neuf cas et leur méthode sont décrits
+section~\ref{sec:basic-adam-verif-dev} (tableau~\ref{tab:basic-adam-verif}) :
+\textbf{0~pixel différent} dans les neuf, mémoire mesurée toujours sous
+l'estimation. Le mode sonde (\code{ADAM\_SMARTBASIC\_PROBE},
+\code{ADAM\_SMARTBASIC\_FLOP2}, \code{\_AFTER}, \code{\_BOOT},
+\code{\_KEY}, \code{\_CR}) a servi aux relevés de \code{[adam-smartbasic]}.
+Outils : \code{mame}, \code{unzip}, \code{sha1sum}. Aucun processus
+\code{mame} ne reste (contrôle par \code{ps}).
 
 \paragraph{ColecoVision (12~décembre 2026, ADR-079).} L'utilisateur a
 fourni \fichier{coleco.zip} (\code{mame -verifyroms coleco} : bon), lu en

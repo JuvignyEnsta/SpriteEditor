@@ -224,7 +224,8 @@ fn plus4_multicolor_full_workflow() {
 
 /// Coleco ADAM, Graphic II : dessin conforme (2 couleurs par segment de
 /// 8×1), deuxième frame, annulation, sauvegarde et rechargement sans perte,
-/// export natif relu par le modèle d'écran du VDP, cartouche d'exemple.
+/// export natif relu par le modèle d'écran du VDP, cartouche d'exemple,
+/// programme SmartBASIC.
 #[test]
 fn adam_graphic2_full_workflow() {
     graphic2_full_workflow("coleco-adam", Some("coleco-rom"));
@@ -329,6 +330,19 @@ fn graphic2_full_workflow(machine: &str, rom: Option<&str>) {
                 "{machine} {other}"
             );
         }
+    }
+    // Programme SmartBASIC (ADR-080) : ADAM seulement ; les mêmes frames
+    // en DATA hexadécimales.
+    let basic = run_export(&back, "adam-smartbasic", &ExportScope::Project);
+    if machine == "coleco-adam" {
+        let basic = basic.unwrap();
+        let bas = basic.iter().find(|f| f.name.ends_with(".bas")).unwrap();
+        let text = String::from_utf8_lossy(&bas.bytes);
+        let hex: String = g2s.bytes[..32].iter().map(|b| format!("{b:02X}")).collect();
+        assert!(text.contains(&hex), "{text}");
+        assert!(basic.iter().any(|f| f.name.ends_with(".dsk")));
+    } else {
+        assert!(basic.is_err(), "{machine} adam-smartbasic");
     }
     let atlas = run_export(&back, "png-atlas", &ExportScope::Project).unwrap();
     assert!(atlas.iter().any(|f| f.name.ends_with(".png")));

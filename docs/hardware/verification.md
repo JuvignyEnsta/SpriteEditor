@@ -2897,6 +2897,64 @@ pilotes (MAME 0.264).
 à la VRAM écran allumé (MAME ne les modélise pas : l'exemple écrit écran
 éteint, et la routine laisse cette condition à l'appelant).
 
+### [adam-smartbasic] Coleco ADAM — SmartBASIC v1.0 (`adam-smartbasic`, demande de l'utilisateur, 2026-12-12, ADR-080)
+
+Demande de l'utilisateur (2026-12-12) : programme SmartBASIC v1.0 affichant
+les sprites de l'ADAM (`hw-sprite`, `hw-composite`, `sw-graphic2`),
+technique choisie après essai dans l'émulateur. Disquette
+`SmartBasic v1.0 (1983)(Coleco - LMI).dsk` (SHA-1
+`016b7544983bc1ccc26154729a52c6212b58e33c`) extraite par
+`sprite-verify adam-smartbasic` de l'archive TOSEC de l'utilisateur, seule,
+dans un répertoire temporaire supprimé à chaque exécution ; jamais copiée
+dans le dépôt. Toutes les valeurs ci-dessous ont été **relevées le
+2026-12-12** dans MAME 0.264 (pilote `adam`, ROM de l'utilisateur, lecteurs
+de disquette des emplacements `net4`/`net5`), par des textes tapés au
+clavier émulé (`ADAM_SMARTBASIC_PROBE`) : journal des écritures sur le port
+de contrôle du VDP, RAM du Z80 et VRAM relues. Seconde source pour EOS :
+*EOS Programmer's Manual* (table de sauts) ; code des points d'entrée relu
+dans la RAM de l'émulateur.
+
+| Point | Valeur relevée | Confiance |
+|---|---|---|
+| Démarrage | disquette SmartBASIC en lecteur 1 : invite `]` avant 25 s émulées ; bannière « SmartBASIC V1.0 » en RAM `$0449` (`V` en 1108, `1` en 1109, `0` en 1111) | haute |
+| Instructions | mots-clés relus en mémoire : ceux d'Applesoft (`HGR`, `HGR2`, `HPLOT`, `HCOLOR`, `DRAW`, `POKE`, `PEEK`, `CALL`, `HIMEM`, `LOMEM`…) plus `SPEED`, `RECALL`, `STORE`, `BREAK`, `NOBREAK` ; **aucun** accès à la VRAM ni aux registres du VDP (ni `VPOKE`, ni `OUT`, ni `SPRITE`) ; `AND`, `OR`, `NOT` logiques (`(5>3)` = 1) | haute |
+| `HGR` / `HGR2` | R0 = `$02`, R1 = `$80` puis `$C0` (16 Ko, écran allumé, **interruption coupée**), R2 = `$06` (noms `$1800`), R3 = `$7F` (couleurs `$0000`), R4 = `$07` (motifs `$2000`), R5 = `$3F` (attributs des sprites `$1F80`), R6 = `$07` (motifs des sprites `$3800`), R7 = `$01` ; `HGR` garde 4 lignes de texte en bas | haute (journal du port de contrôle) |
+| VRAM après `HGR2` | motifs 0, couleurs `$11`, noms 0–255 dans chaque tiers, 32 attributs de sprites à 0 (Y = 0 : sprites transparents sur les lignes 1–8, qui comptent dans la limite de 4 par ligne), motifs des sprites à 0 | haute |
+| Mode texte | R1 = `$E0` (interruption active), curseur clignotant par R2 `$02`/`$06` toutes les 0,2 s ; aucune lecture d'état en `HGR2` | haute |
+| EOS | table de sauts en RAM : `$FD1A` → `JP $E000` (`WRITE_VRAM` : HL tampon, DE adresse, BC nombre), `$FD1D` → `JP $E01A` (`READ_VRAM`), `$FD20` → `JP $E034` (`WRITE_REGISTER` : B registre, C valeur, copies de R0/R1 en `$FD61`/`$FD62`), `$FD23`, `$FD26` (`FILL_VRAM`) ; boucle `OUTI`, `NOP`, `NOP`, `JR NZ` : 36 cycles (10 µs à 3,58 MHz) entre deux accès | haute (manuel + code relu) |
+| `CALL` et `LOMEM:` | `POKE 27712,201:CALL 27712` revient au BASIC ; `LOMEM:` fonctionne dans un programme en cours ; `LOMEM` d'origine `$6C2C` (27 692), zone libre au-dessus remplie de `$FF` ; programme rangé sous `$D184`, vers le bas | haute |
+| Mémoire | `FRE(0)` = 25 944 sans programme ; variable numérique 10 octets, chaîne 8 + texte, tableau 8 (+ 2 par dimension supplémentaire) + 5 par élément ; `REM XYZ` = 13 octets, `DATA "0F1E",255,12` = 23 octets (index des lignes compris : 4 octets par ligne) | haute |
+| Vitesse | boucle `FOR` vide de 1 000 tours : 0,67 s | moyenne |
+| Disquettes | `D5` = lecteur 1 (SmartBASIC), `D6` = lecteur 2 ; `CATALOG,D6`, `LOAD NOM,D6`, `RUN NOM,D6` lisent une disquette EOS produite par l'éditeur ; programmes en fichiers texte de type `A`, lignes terminées par CR, tokenisés au chargement ; `SAVE`/`INIT` donnent *I/O Error* dans MAME | haute |
+| Format EOS | blocs de 1 Ko = secteurs logiques 2b et 2b + 1, entrelacement physique 0, 5, 2, 7, 4, 1, 6, 3 sur 8 secteurs par piste (relu sur la disquette SmartBASIC) ; répertoire au bloc 1, entrées de 26 octets (nom terminé par `$03`, attribut, début, blocs alloués et utilisés, octets du dernier bloc, date), volume signé `$55 $AA $00 $FF` | haute |
+| Saisie au clavier | une touche frappée juste après `LOAD` est perdue ; une ligne tapée moins de ≈ 1 s après la précédente perd parfois son premier caractère (« 280 … » devenu « 80 … ») ; 1,5 s par ligne : programme intact | moyenne |
+
+**Désaccord consigné** : aucun avec `inception.md` (qui ne traite pas de
+SmartBASIC).
+
+**Vérification** (`sprite-verify adam-smartbasic`, 2026-12-12) : programme
+exporté, la ligne `END` remplacée par un saut vers des lignes ajoutées
+(appels, puis `FRE(0)` et un témoin poke-és dans les 3 octets libres après
+la routine) ; disquette de test (programme complété, `RUN NOM,D6`) ou
+saisie au clavier ; capture 280×216 avec la bordure comparée au modèle
+(sprites du TMS9918A ou `tms_graphic2::Screen`, même sauvegarde de fond que
+la routine).
+
+| Cas | Programme | Résultat |
+|---|---|---|
+| `hw-sprite`, 5 sprites 16×16 (4 par ligne) + 3 appels sans effet (Y = 200, sprite 9, frame 3) | disquette ; mémoire 4 497 octets réels, 6 469 estimés sans marge | **0 pixel différent** |
+| même programme **tapé au clavier** | 1,5 s par ligne ; 4 507 réels | **0 pixel différent** |
+| `hw-sprite`, disquette exportée **telle quelle**, exemple (sprite 0 au centre) | `RUN NOM,D6`, capture 90 s après | **0 pixel différent** |
+| `hw-composite`, plans superposés (3 et 2 plans) | 4 172 réels, 5 838 estimés | **0 pixel différent** |
+| `hw-composite`, grille × couches (3 objets de 4 sprites matériels) | 4 961 réels, 6 677 estimés | **0 pixel différent** |
+| `sw-graphic2`, fond opaque 64×32, sprites 24×16 (2 frames) et 8×56, 3 tampons, restaurations dont une répétée, 4 appels ignorés | 12 640 réels, 14 422 estimés | **0 pixel différent** |
+| `sw-graphic2`, disquette exportée telle quelle, exemple (tampon 0) | capture 90 s après | **0 pixel différent** |
+| programme du manuel utilisateur : `examples/c64-multicolore.rsprite` converti en `sw-graphic2` (réparé), disquette exportée telle quelle, options par défaut | capture 90 s après (figure du manuel) | **0 pixel différent** |
+| plus long programme accepté : sprite 16×16 de 48 frames, `fonds=0`, `exemple=non` | 226 lignes ; 24 710 réels, 25 736 estimés (+ 512 de marge ≤ 25 944) ; `FRE(0)` = 1 234 | **0 pixel différent** |
+
+Statut de `adam-smartbasic` : **validé par émulateur**. Non essayé sur
+matériel ; SmartBASIC v1.0 seulement.
+
 ### [atari-st] Atari ST / STE — sprites logiciels en bitplans (jalon 4)
 
 | Point | Valeur retenue | Confiance |
@@ -3223,6 +3281,7 @@ rapport : `target/verify/<cible>/`. Résultats du **2026-11-22** :
 | `plus4-bitmap` + `plus4-asm` (haute résolution et multicolore, `sprite-verify plus4`, 2026-12-12) | VICE 3.7.1 (`xplus4`, modèles `plus4pal` et `c16pal`, noyau PAL 318004-03 de l'utilisateur, palette du profil en `.vpl`, sans filtre) | `.prg` d'exemple de l'export assemblé par vasm (`10 SYS4109`, bitmap `$2000`, matrices `$0800`/`$0C00`) ; `-autostartprgmode 1 -limitcycles -exitscreenshot` ; écran entier comparé au modèle `native::plus4::Screen` | **0 écart** dans les quatre cas (voir `[ted]`) |
 | `plus4-basic` (BASIC 3.5, haute résolution et multicolore, `sprite-verify plus4-basic`, 2026-12-12) | VICE 3.7.1 (`xplus4`, `plus4pal` et `c16pal`, ROM de l'utilisateur) | `.bas` exporté, tokenisé par l'éditeur, lignes d'appel ajoutées après le chargement ; exemple livré arrêté après quelques tours ; écran entier comparé au modèle `native::plus4::Screen` | **0 écart** dans les cinq cas pilotés, exemples exacts (voir `[ted-basic]`) |
 | `coleco-rom` + `tms-graphic2` + `msx1-patterns` (Coleco ADAM, `hw-sprite`, `hw-composite`, `sw-graphic2`, `sprite-verify adam`, 2026-12-12) | MAME 0.264 (pilote `adam`, ROM de l'utilisateur lues en place, sans fenêtre) | cartouche `.rom` d'exemple assemblée par sjasmplus (en-tête `$55 $AA`), `-cart1`, capture après 3 s émulées ; 280×216 avec la bordure comparés au modèle (`tms_graphic2::Screen`, sprites du TMS9918A) | **0 pixel différent** dans les cinq cas (voir `[adam]`) ; ColecoVision non émulé (BIOS absent) |
+| `adam-smartbasic` (Coleco ADAM, SmartBASIC v1.0, `hw-sprite`, `hw-composite`, `sw-graphic2`, `sprite-verify adam-smartbasic`, 2026-12-12) | MAME 0.264 (pilote `adam`, ROM de l'utilisateur, SmartBASIC v1.0 TOSEC extrait dans un répertoire temporaire, sans fenêtre) | programme exporté chargé par `RUN NOM,D6` depuis une disquette EOS ou tapé au clavier, lignes d'appel ajoutées ; disquettes exportées telles quelles (exemples) ; 280×216 avec la bordure comparés au modèle | **0 pixel différent** dans les neuf cas (voir `[adam-smartbasic]`) |
 | `c64-raw`, mode composé `hw-composite` (`sprite-verify c64-composite`, 2026-12-04) | VICE 3.7.1 (`x64sc`, palette Pepto) | `.prg` : chargeur 6502, trois blocs en `$2000`–`$20BF` (pointeurs 128–130), contour haute résolution devant, corps multicolore (`$D01C` = `%010`), couche haute résolution derrière, même X/Y ; X = 160 puis X = 161 | **0 écart** aux deux abscisses (point (a) du § 2.2 confirmé dans VICE) |
 | `a2-basic` (famille A) et `a2-basic-ext` (famille B), HGR, LGR, DLGR (2026-11-28) | MAME 0.264 (apple2e, slots 4 et 6 vides) | programme saisi touche par touche par le clavier naturel : chargement des `DATA`, `CALL 24576` ou `&`, fond, frames 0 et 1, appels hors écran (zones témoins), sauvegarde et restauration du fond ; capture 560×192 | **0 point différent** dans les six cas |
 | `thomson-basic` (famille A), MO5, TO8 (attributs, bitmap 4, bitmap 16), TO9 (2026-11-28) | dcmoto 2026.01.14 (wine, Xephyr) | programme tapé par la simulation du clavier (presse-papiers) : chargement des `DATA`, `EXEC`, fond plein écran, frames 0 et 1, appels hors écran et hors table, sauvegarde et restauration du fond ; capture comparée au modèle | **0 pixel différent** dans les six cas ; TO7/70 non vérifié |

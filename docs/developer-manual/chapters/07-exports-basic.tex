@@ -17364,6 +17364,262 @@ depuis une disquette.
 ligne de 80~caractères pour \code{c64} et \code{plus4}) dans les quatre
 langues.
 
+\subsection{Coleco ADAM : SmartBASIC v1.0 (famille~A)}
+\label{sec:basic-adam-dev}
+% Sources : ADR-080, [adam-smartbasic] de verification.md, sorties réelles
+% de sprite-cli et rapport de sprite-verify adam-smartbasic du 12 décembre
+% 2026.
+
+L'export \code{adam-smartbasic} (12~décembre 2026, ADR-080, F64, section
+\code{[adam-smartbasic]} de \fichier{verification.md}) produit un
+programme \textbf{SmartBASIC v1.0} (Coleco et Lazer MicroSystems, 1983,
+dialecte d'Applesoft) pour les trois modes de \code{coleco-adam}
+(section~\ref{sec:mat-adam}) : \code{hw-sprite}, \code{hw-composite}
+(plans et grille × couches) et \code{sw-graphic2}. Sorties : le texte
+(\fichier{.bas}, majuscules ASCII, LF), une disquette EOS de 160~Ko
+(\fichier{.dsk}, \code{native::adam\_dsk}) qui le contient en fichier de
+type~\code{A} à fins de ligne CR, et le source de la routine
+(\fichier{adam\_sb.asm}).
+
+\paragraph{Faits relevés avant d'écrire le générateur.} SmartBASIC n'est
+pas dans le dépôt : \code{sprite-verify adam-smartbasic} extrait la seule
+disquette \fichier{SmartBasic v1.0 (1983)(Coleco - LMI).dsk} de l'archive
+TOSEC de l'utilisateur dans \fichier{target/verify/adam-smartbasic/}
+\fichier{smartbasic-tmp} (SHA-1 contrôlé, répertoire supprimé par le
+\code{Drop} de \code{SmartBasic}) et la démarre dans MAME~0.264. Les
+sondes (\code{ADAM\_SMARTBASIC\_PROBE=<texte>}, texte tapé par
+\code{natkeyboard} ; \code{\textasciitilde} attend une seconde,
+\code{\textasciigrave} capture) écrivent la RAM, la VRAM et le journal du
+port de contrôle du VDP \cite{mame-adam-smartbasic} :
+\begin{itemize}
+  \item \textbf{aucune instruction} de SmartBASIC pour le VDP : la table
+    des mots-clés relue en mémoire est celle d'Applesoft (plus
+    \code{SPEED}, \code{RECALL}, \code{STORE}\ldots) ; \code{AND} et
+    \code{OR} sont logiques ; \code{HPLOT} ne pose que la couleur de
+    tracé ;
+  \item \textbf{\code{HGR2}} : R0~$=$~\hex{02}, R1~$=$~\hex{C0}
+    (interruption du VDP coupée), R2~$=$~\hex{06}, R3~$=$~\hex{7F}
+    (couleurs en \hex{\$0000}), R4~$=$~\hex{07} (motifs en
+    \hex{\$2000}), R5~$=$~\hex{3F} (attributs des sprites en
+    \hex{\$1F80}), R6~$=$~\hex{07} (motifs des sprites en \hex{\$3800}),
+    R7~$=$~\hex{01} ; motifs effacés, couleurs \hex{11}, 32~attributs à
+    0 (Y~$=$~0 : 32 sprites transparents sur les lignes 1 à~8) ;
+  \item \textbf{EOS} \cite{eos-programmers-manual} : table de sauts en RAM,
+    \code{WRITE\_VRAM} \hex{\$FD1A} (HL tampon, DE adresse, BC nombre),
+    \code{READ\_VRAM} \hex{\$FD1D}, \code{WRITE\_REGISTER} \hex{\$FD20}
+    (B registre, C valeur ; copies de R0 et R1 tenues par EOS) ; boucle
+    \code{OUTI}, \code{NOP}, \code{NOP}, \code{JR NZ} : 36~cycles,
+    10~\textmu s par octet, au-dessus des 8~\textmu s du Graphic~II écran
+    allumé ;
+  \item \textbf{mémoire} : \code{LOMEM} d'origine \hex{\$6C2C},
+    \code{FRE(0)} $=$ 25\,944 sans programme (\code{FREE\_BYTES}),
+    programme rangé sous \hex{\$D184} ; \code{LOMEM:} fonctionne dans un
+    programme en cours ; variable 10~octets, chaîne $8 +$ texte, tableau
+    $8 + 2(d-1) + 5n$ ; \code{REM XYZ} 13~octets et
+    \code{DATA "0F1E",255,12} 23~octets, index de ligne compris ;
+  \item \textbf{disquettes} : \code{D5} lecteur~1, \code{D6} lecteur~2 ;
+    \code{LOAD}/\code{RUN NOM,D6} lisent un fichier texte de type
+    \code{A} ; blocs EOS de 1~Ko entrelacés (0, 5, 2, 7, 4, 1, 6, 3),
+    répertoire au bloc~1 (\code{adam\_dsk::build}, \code{list},
+    \code{read\_file}).
+\end{itemize}
+
+\paragraph{Technique retenue.} Sans instruction vidéo, un programme sans
+code machine ne peut rien afficher : le programme poke une routine Z80
+(\code{basic::adam::ROUTINE}, 339~octets, source
+\code{ROUTINE\_SOURCE} assemblé par sjasmplus et recomparé par le test
+\code{routine\_matches\_sjasmplus}) en \hex{\$6C40} (27\,712), au-dessus
+du \code{LOMEM} d'origine, et relève \code{LOMEM:} au-delà de ses
+tables (figure~\ref{fig:basic-adam-memoire}). La routine \textbf{n'écrit
+jamais les ports du VDP} : elle passe par EOS, ce qui règle la
+temporisation écran allumé et garde à jour les copies de registres
+d'EOS (une écriture directe, comme dans \code{coleco-rom}, aurait exigé
+l'une et faussé l'autre). Quatre entrées (\code{Entries}) :
+\code{VRAM\_WRITE} (B$+$0), \code{REG\_WRITE} (B$+$5), \code{G2\_DRAW}
+(B$+$10), \code{G2\_RESTORE} (B$+$15) ; paramètres en B$+$20 à B$+$33.
+\code{G2\_DRAW} applique, segment par segment et dans l'ordre de
+\code{tms\_graphic2::Screen::draw}, motif $\leftarrow$ (motif ET
+masque) OU données et couleur $\leftarrow$ (couleur ET \code{c\_and}) OU
+\code{c\_or}, après avoir sauvé motif puis couleur dans le tampon
+\code{p\_slot} (précédé de la géométrie) ; \code{G2\_RESTORE} réécrit
+le tampon et le marque vide.
+
+\begin{figure}[htbp]
+  \centering
+  \begin{tikzpicture}[
+      font=\footnotesize,
+      zone/.style={draw, minimum height=7mm, inner sep=2pt, anchor=west, align=center},
+      >=Stealth]
+    \node[zone, minimum width=14mm, fill=gray!15] (free) at (0,0) {\hex{\$6C2C}\\libre};
+    \node[zone, minimum width=30mm, fill=blue!12] (rt) at (free.east) {routine \code{adam\_sb}\\27\,712, 339~o};
+    \node[zone, minimum width=10mm, fill=yellow!25] (sp) at (rt.east) {3~o\\libres};
+    \node[zone, minimum width=34mm, fill=green!12] (tab) at (sp.east) {tampon 128~o (matériel)\\ou frames G2};
+    \node[zone, minimum width=22mm, fill=orange!15] (slots) at (tab.east) {tampons\\de fond};
+    \node[zone, minimum width=26mm, fill=gray!8] (vars) at (slots.east) {variables\\(\code{LOMEM:})};
+    \node[below=1mm of free.south west, anchor=north west] {\code{DEFAULT\_LOMEM}};
+    \node[below=1mm of sp.south, anchor=north] {\code{SPARE}};
+    \node[below=1mm of tab.south west, anchor=north west] {\code{DATA\_AREA}};
+    \node[above=1mm of vars.north, anchor=south] {programme BASIC sous \hex{\$D184} $\downarrow$};
+    \draw[->] (rt.north) to[bend left=20] node[above, font=\scriptsize] {\code{CALL} : EOS \hex{\$FD1A}, \hex{\$FD1D}, \hex{\$FD20}} (tab.north);
+  \end{tikzpicture}
+  \caption[ADAM : mémoire d'un programme \code{adam-smartbasic}]{Zone
+    réservée par \code{LOMEM:} au-dessus du \code{LOMEM} d'origine de
+    SmartBASIC v1.0 : routine, octets libres (témoin et \code{FRE(0)} de
+    \code{sprite-verify}), tables, tampons ; les variables commencent
+    après.}
+  \label{fig:basic-adam-memoire}
+\end{figure}
+
+\paragraph{Programme engendré.} \code{basic::adam::program} prend des
+\code{Params} (numérotation, forme des \code{DATA}, \code{Content},
+exemple, titre) et rend un \code{Generated} (texte, forme des
+\code{DATA}, \code{MemoryUse}, \code{LOMEM:}, lignes des sous-programmes,
+premiers motifs ou adresses des frames, tampons). \code{Content::Hardware}
+reçoit les \code{SpriteData} de \code{msx-basic-sprites}, mode~1
+(motifs \code{msx1-patterns}, couleur et décalage de chaque plan ou
+tuile) : leur construction est factorisée dans
+\code{export::msx\_basic\_sprite\_data}, partagée avec
+\code{msx-basic-sprites} (sorties de ce dernier inchangées, voir la
+non-régression de l'ADR-080). \code{Content::Graphic2} reçoit les frames
+\code{tms-graphic2}. Ordre des lignes : commentaires, saut, \emph{afficher}
+(et \emph{restaurer}), contrôle de version (\code{PEEK} de \code{V},
+\code{1}, \code{0} en 1108, 1109, 1111), \code{LOMEM:}, tableaux, routine
+décodée en 27\,712, puis : matériel, \code{HGR2}, R1 (\hex{C0} $+$ 16×16
+$+$ agrandi), 32~attributs cachés (Y~$=$~209 : 208 arrêterait la
+table), motifs écrits ligne par ligne en \hex{\$3800} ; Graphic~II,
+frames décodées en \code{DATA\_AREA}, tampons vidés, \code{HGR2} ;
+enfin l'exemple ou \code{END}, le décodeur (hexadécimal ou décimal, somme
+par ligne) et les \code{DATA}. Deux passes résolvent les numéros de
+ligne référencés en avant.
+
+\begin{lstlisting}[language=Rust, caption={Doc-test de \code{basic::adam::program}.}, label={lst:basic-adam-doctest}]
+use sprite_formats::basic::adam::{Content, G2Sprite, Params, program, DATA_AREA};
+// Un segment de 8×1 opaque : masque nul, motif $F0, couleur $F1.
+let sprites = [G2Sprite {
+    name: "demo".into(),
+    columns: 1,
+    height: 1,
+    frames: vec![vec![0x00, 0xF0, 0x00, 0xF1]],
+}];
+let g = program(&Params {
+    start: 10,
+    step: 10,
+    data: None,
+    content: Content::Graphic2 { sprites: &sprites, slots: 1 },
+    example: None,
+    title: "demo",
+})?;
+assert!(g.text.contains("HGR2"));
+assert!(g.text.lines().all(|l| l.len() <= 100));
+assert_eq!(g.firsts, vec![u32::from(DATA_AREA)]);
+assert!(g.memory.total() <= g.memory.limit);
+assert!(g.file().ends_with(b"\r"));
+\end{lstlisting}
+
+\paragraph{Mémoire.} \code{MemoryUse} additionne le programme
+(\code{stored\_size} : lignes \code{REM}/\code{DATA} exactes, $9 +$
+texte ; autres lignes majorées : un octet par caractère, $+6$ par
+nombre, $+3$ par nom, $+5$ d'en-tête), la zone réservée
+(\code{LOMEM:} $-$ \hex{\$6C2C}), les variables et une marge de
+512~octets (\code{MARGIN} : \code{H\$}, temporaires de \code{MID\$},
+pile, variables de l'utilisateur) ; au-delà de 25\,944, refus en nommant
+les options à réduire. \code{sprite-verify} compare à chaque cas
+l'estimation sans marge à $25\,944 - \code{FRE(0)}$ mesuré : toujours
+au-dessus (de 25 à 40~\% sur le texte du programme ; 25\,736 estimés pour
+24\,710 réels sur le plus long programme accepté).
+
+\paragraph{Exporteur.} \code{export::AdamSmartBasic}
+(\code{adam-smartbasic}, statut \code{EmulatorVerified}) accepte
+\code{coleco-adam} en \code{hw-sprite}, \code{hw-composite} et
+\code{sw-graphic2}. Options : \code{ligne}, \code{pas}, \code{exemple},
+\code{data} (\code{hex}, \code{decimal}, \code{auto}), \code{frames},
+\code{fonds} (0--16, Graphic~II), \code{agrandi}. Le nom du fichier EOS
+vient de \code{adam\_dsk::file\_name} (lettres et chiffres, 10 au plus).
+Les commentaires d'\fichier{adam\_sb.asm} sont traduits à l'export
+(\code{asm\_comments}).
+
+\subsection{Vérification de SmartBASIC dans MAME}
+\label{sec:basic-adam-verif-dev}
+
+La cible \code{adam-smartbasic} de \crate{sprite-verify}
+(\fichier{adam\_smartbasic.rs}) lance MAME (pilote \code{adam}, ROM de
+l'utilisateur lues en place, \code{headless} : jamais de fenêtre),
+SmartBASIC dans le lecteur~1 (copie de travail supprimée après chaque
+cas) et une disquette dans le lecteur~2. Le script Lua tape le texte par
+\code{natkeyboard}, attend un octet témoin (77) dans les trois octets
+libres qui suivent la routine (\code{SPARE}), puis écrit RAM, VRAM et
+capture. Pour chaque cas :
+\begin{enumerate}
+  \item export par \code{run\_export\_with} ; le \fichier{.dsk} exporté est
+    relu (\code{adam\_dsk::list}, \code{read\_file}) et comparé au
+    \fichier{.bas} ;
+  \item \code{test\_lines} remplace la ligne \code{END} par un saut vers
+    les appels du cas, suivis de \code{FRE(0)} et du témoin ; le programme
+    complété est mis sur une disquette de test et lancé par
+    \code{RUN NOM,D6}, ou bien tapé au clavier (1,5~s par ligne : plus
+    vite, SmartBASIC perd le premier caractère de certaines lignes), ou
+    la disquette exportée est lancée telle quelle (exemple, capture
+    90~s après) ;
+  \item la capture 280×216 (bordure de 12~pixels comprise) est comparée
+    au modèle : sprites du TMS9918A (\code{composed\_screen}) ou
+    \code{tms\_graphic2::Screen} effacé comme par \code{HGR2}, avec la
+    même sauvegarde du rectangle couvert que la routine ;
+  \item la mémoire mesurée ($25\,944 - \code{FRE(0)}$) est comparée à
+    l'estimation de l'export.
+\end{enumerate}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Cas de la cible \code{adam-smartbasic} et résultat (12~décembre
+    2026, MAME~0.264, SmartBASIC v1.0).}
+  \label{tab:basic-adam-verif}
+  \begin{tabularx}{\linewidth}{@{}p{3.4cm}Xr@{}}
+    \toprule
+    Cas & Contenu & Écarts \\
+    \midrule
+    \code{hw-sprite} & 5~sprites 16×16, 4 par ligne, 3~appels sans effet ; disquette & 0 \\
+    \code{hw-sprite-tape} & le même programme tapé au clavier & 0 \\
+    \code{hw-exemple} & disquette exportée telle quelle, exemple & 0 \\
+    \code{hw-composite} & plans superposés (3 et 2) & 0 \\
+    \code{hw-grid} & grille × couches, 3~objets de 4~sprites matériels & 0 \\
+    \code{g2} & fond opaque 64×32, sprites 24×16 (2~frames) et 8×56, 3~tampons, restaurations dont une répétée, 4~appels ignorés & 0 \\
+    \code{g2-exemple} & disquette exportée telle quelle, exemple (tampon~0) & 0 \\
+    \code{manuel} & programme du manuel utilisateur (\fichier{c64-multicolore} converti), disquette telle quelle & 0 \\
+    \code{max} & plus long programme accepté : 48~frames de 16×16, 226~lignes ; \code{FRE(0)} $=$ 1\,234 & 0 \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\noindent \code{ADAM\_SMARTBASIC\_CASES=hw-sprite,g2} limite les cas
+(mise au point). Durée : une vingtaine de minutes, dont la saisie au
+clavier ; aucun \code{mame} ne reste (contrôle par \code{ps}). Non
+vérifiés : le matériel, les autres versions de SmartBASIC.
+
+\subsection{Tests de la tranche SmartBASIC}
+\label{sec:basic-adam-tests}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Tests ajoutés avec l'export SmartBASIC.}
+  \label{tab:basic-adam-tests}
+  \begin{tabularx}{\linewidth}{@{}p{5.6cm}X@{}}
+    \toprule
+    Test (fichier) & Vérifie \\
+    \midrule
+    \code{basic::adam::}\allowbreak\code{tests::}\allowbreak\code{routine\_matches\_sjasmplus} & \code{ROUTINE} $=$ \code{ROUTINE\_SOURCE} assemblé par sjasmplus (s'il est installé) \\
+    \code{\dots::}\allowbreak\code{hardware\_program\_shape}, \code{graphic2\_program\_shape} & lignes clés, \code{LOMEM:}, R1, adresses des tables et tampons, CR du fichier \\
+    \code{\dots::}\allowbreak\code{refusals} & trop de motifs, Graphic~II trop grand pour la mémoire \\
+    \code{\dots::}\allowbreak\code{stored\_size\_of\_measured\_lines} & tailles relevées en mémoire \\
+    doc-test de \code{basic::adam::program} & listing~\ref{lst:basic-adam-doctest} \\
+    \code{native::adam\_dsk::tests::*} et doc-tests & disposition d'une disquette, entrelacement de la disquette SmartBASIC, refus \\
+    \code{export::tests::}\allowbreak\code{adam\_smartbasic\_reference\_vectors} & \code{DATA} d'une frame et de la routine, table, tampon, \code{LOMEM:}, disquette relue, motifs de \code{msx1-patterns}, \code{DATA} décimales, refus \\
+    \code{workflow.rs} \code{adam\_graphic2\_full\_workflow} & parcours complet jusqu'au programme \\
+    \code{sprite-cli/tests/adam.rs} & export par la CLI dans les trois modes, refus (MSX1, Graphic~II plein écran) \\
+    \fichier{tests/i18n\_exports.rs} & programme et commentaires de la routine dans les quatre langues \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
 \subsection{Suite}
 \label{sec:basic-next}
 
