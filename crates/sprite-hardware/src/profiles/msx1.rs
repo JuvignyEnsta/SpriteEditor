@@ -1,4 +1,9 @@
-//! MSX1 (VDP TMS9918A/TMS9928A/TMS9929A) — sprites matériels.
+//! MSX1 (VDP TMS9918A/TMS9928A/TMS9929A) — sprites matériels et Graphic II
+//! logiciel.
+//!
+//! Le mode logiciel `sw-graphic2` (« SCREEN 2 ») est celui, partagé, de
+//! [`crate::profiles::tms9918`] (ADR-078, ADR-079) ; ce module décrit les
+//! sprites matériels.
 //!
 //! Règles (référence `tms9918`, voir `docs/hardware/verification.md`) :
 //!
@@ -158,9 +163,15 @@ const LIMITS: HardwareLimits = HardwareLimits {
     notes: ts!("Taille 8×8 ou 16×16 commune à tous les sprites ; agrandissement ×2 global."),
 };
 
-/// Modes du MSX1 : [`HW_SPRITE`] et [`HW_COMPOSITE`], partagés par toutes
-/// les machines à TMS9918A/9928A/9929A (TI-99/4A, Coleco ADAM).
-pub const MODES: &[ModeProfile] = &[HW_SPRITE, HW_COMPOSITE];
+/// Modes de sprites matériels du TMS9918A : [`HW_SPRITE`] et
+/// [`HW_COMPOSITE`].
+pub const HW_MODES: &[ModeProfile] = &[HW_SPRITE, HW_COMPOSITE];
+
+/// Modes du MSX1 : [`HW_SPRITE`], [`HW_COMPOSITE`] et le Graphic II logiciel
+/// ([`crate::profiles::tms9918::GRAPHIC2`], « SCREEN 2 » du MSX-BASIC,
+/// ADR-079), partagés par toutes les machines à TMS9918A/9928A/9929A
+/// (TI-99/4A, Coleco ADAM) : même mémoire vidéo, mêmes registres.
+pub const MODES: &[ModeProfile] = &[HW_SPRITE, HW_COMPOSITE, crate::profiles::tms9918::GRAPHIC2];
 
 /// Mode `hw-sprite` : un sprite matériel monochrome de 8×8 ou 16×16.
 pub const HW_SPRITE: ModeProfile = ModeProfile {

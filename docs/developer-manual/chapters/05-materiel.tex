@@ -380,7 +380,8 @@ profiles} du 8~décembre 2026 avec le PC CGA, 131 au commit \code{f7ae4c8}
 qui le précède ; 32~machines et 135~modes le même jour avec le PC EGA ;
 35~machines et 143~modes le 12~décembre 2026 avec le Commodore Plus/4 puis
 le Coleco ADAM \code{coleco-adam}, inséré après le TI-99/4A
-(section~\ref{sec:mat-adam}) ; 112 au décompte de \code{cargo run -q -p sprite-cli -{}-
+(section~\ref{sec:mat-adam}) ; 145~modes le même jour, quand le MSX1 et le
+TI-99/4A ont reçu le Graphic~II \code{sw-graphic2}, ADR-079 ; 112 au décompte de \code{cargo run -q -p sprite-cli -{}-
 profiles} du 29~novembre 2026, soit les 103 ci-dessous et les neuf modes
 du Picocomputer ; 71 au décompte de \code{sprite-cli profiles} du 23~novembre
 2026, après l'ajout des six modes graphiques du DAI ; puis \code{sw-ehb} et
@@ -1413,6 +1414,11 @@ TMS9918A à sortie Y/R−Y/B−Y, rien n'est redéfini :
     \code{MODES = \&[HW\_SPRITE, HW\_COMPOSITE]} ; \code{adam::MODES}
     reprend ces constantes, suivies de \code{tms9918::GRAPHIC2}. Le test
     \code{hardware\_modes\_are\_those\_of\_the\_msx1} vérifie l'égalité.
+    \emph{Mise à jour (ADR-079)} : \code{msx1::MODES} contient désormais
+    aussi \code{GRAPHIC2} (repris par \code{ti99::MODES}) ; les deux modes
+    matériels seuls sont \code{msx1::HW\_MODES}, et les trois machines ont
+    exactement les mêmes modes (même test, plus
+    \code{profiles::ti99::tests}).
     La règle de scène de l'octet Y 208 (\code{references} contenant
     \code{tms9918}) et la composition (ADR-056, ADR-074) suivent donc
     sans code supplémentaire ;
@@ -1464,6 +1470,27 @@ atteint une seule fois), \code{colour\_byte(fg, bg)} et
 
 Exports : sections~\ref{sec:exp-adam} et~\ref{sec:asm-adam} ;
 vérification : section~\ref{sec:verif-adam}.
+
+\paragraph{Graphic~II sur le MSX1 et le TI-99/4A (ADR-079,
+2026-12-12).} Le mode \code{GRAPHIC2} est ajouté \emph{en dernier} à
+\code{msx1::MODES} (donc à \code{ti99::MODES}) : le mode par défaut des
+deux machines reste \code{hw-sprite}. Rien d'autre ne change dans le
+noyau : la contrainte de segment, la réparation et la conversion générale
+s'appliquent telles quelles ; \code{compose} cherche le mode d'un plan TMS
+dans \code{msx1::HW\_MODES}. Faits vérifiés dans le code de MAME~0.264
+\cite{mame-tms9928a,mame-ti99} et consignés sous
+\code{[tms9918-graphic2]} : le TMS9929A des versions PAL (MSX1 et
+TI-99/4A européen) est construit avec les mêmes paramètres que le
+TMS9918A, sauf le balayage à 50~Hz (\code{is\_50hz}) : même Graphic~II ;
+les TMS9918 et TMS9929 sans \enquote{A} (TI-99/4 d'origine) n'ont pas de
+mode~2 (\code{is\_reva} faux). Le MSX2 Technical Handbook
+\cite{msx2-th} décrit le même mode sous le nom GRAPHIC~2, \enquote{compatible to
+SCREEN~2}. Tests : \fichier{sprite-hardware/tests/tms\_graphic2.rs}
+(mode commun, segment 8×1 positif et négatif sur MSX1 et TI-99/4A,
+conversions sans perte entre les trois machines, \code{hw-sprite} ↔
+\code{sw-graphic2} aller-retour, \code{hw-composite} aplati puis réparé,
+couleurs perdues vers \code{hw-sprite}, conversions réparées depuis
+d'autres machines).
 
 \subsection{Thomson TO9 : mode attributs (jalon~5)}
 \label{sec:mat-to9}

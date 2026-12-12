@@ -408,7 +408,7 @@ sections~\ref{sec:sauv-vga} à~\ref{sec:sauv-to9}.
     l'arrière, et la table d'attributs décrite dans le manifeste
     (section~\ref{sec:tms-compose}) ; en grille × couches, un motif par
     tuile occupée, avec son décalage (section~\ref{sec:tms-grille}). \\
-  \id{tms-graphic2} & Coleco ADAM (Graphic~II) &
+  \id{tms-graphic2} & Coleco ADAM, MSX1, TI-99/4A (Graphic~II) &
     \fichier{<nom>\_<sprite>.g2s} : par ligne et par segment de 8×1,
     masque, données, couleur ET, couleur OU (4~octets) ; motifs et couleurs
     des tables du Graphic~II (section~\ref{sec:sauv-adam}). \\
@@ -899,7 +899,15 @@ commandes du tableau.
     programme le VDP en Graphic~II écran éteint, puis affiche les sprites
     comme \id{msx1-rom}, ou un fond rayé et la première frame deux fois ;
     ne rend pas la main (section~\ref{sec:sauv-adam}). Vérifié dans MAME
-    0.264 (pilote \texttt{adam}). \\
+    0.264 (pilotes \texttt{adam} et \texttt{coleco}). \\
+  \id{msx1-g2-rom} (MSX1, Graphic~II) & \fichier{tms\_g2\_draw.asm},
+    \fichier{<nom>\_exemple.g2s} (première frame, 15~Ko au plus),
+    \fichier{exemple.asm} → \fichier{exemple.rom} (cartouche de 16~Ko en
+    \texttt{\&4000}, en-tête \enquote{AB}) &
+    même programme que \id{coleco-rom} en Graphic~II, aux ports
+    \texttt{\&98}/\texttt{\&99} (SCREEN~2) ; ne rend pas la main
+    (section~\ref{sec:sauv-adam}). Vérifié dans msxec et openMSX 19.1
+    (C-BIOS MSX1). \\
   \id{msx2-rom} (MSX2, MSX2+, turbo~R) & \fichier{<nom>.pat}, \fichier{.col},
     \fichier{.pal}, \fichier{exemple.asm} → \fichier{exemple.rom} &
     Graphic~4 (SCREEN~5), palette du V9938, motifs, couleurs par ligne et
@@ -1702,7 +1710,7 @@ Pour afficher les sprites depuis le BASIC~3.5, sans code machine,
 l'exporteur \id{plus4-basic} produit un programme complet
 (section~\ref{sec:basic-plus4}).
 
-\subsection{Coleco ADAM et ColecoVision (\id{tms-graphic2}, \id{coleco-rom})}
+\subsection{Coleco ADAM, ColecoVision, MSX1 et TI-99/4A : Graphic~II (\id{tms-graphic2}, \id{coleco-rom}, \id{msx1-g2-rom})}
 \label{sec:sauv-adam}
 
 Les trois modes du Coleco ADAM (section~\ref{sec:adam}) ont des exports
@@ -1710,10 +1718,22 @@ Les trois modes du Coleco ADAM (section~\ref{sec:adam}) ont des exports
 cartouche d'exemple, la lance dans MAME~0.264 (pilote \texttt{adam}) et
 compare toute l'image, bordure comprise (280×216), à l'image attendue :
 0~pixel différent dans les cinq cas, dont deux en Graphic~II
-(section~\ref{sec:verif-emulateur}). Les ROM de l'ADAM ne sont pas
-fournies : la vérification lit celles de l'utilisateur sur place (variable
-\texttt{ADAM\_ROMPATH} ou répertoire \fichier{\textasciitilde/Emulations/Coleco}),
-sans les copier.
+(section~\ref{sec:verif-emulateur}). Les mêmes cartouches ont été lancées
+le 12~décembre 2026 sur le \textbf{ColecoVision} (pilote
+\texttt{coleco}, \id{sprite-verify colecovision}) : 0~pixel différent
+aussi. Les ROM de l'ADAM et du ColecoVision ne sont pas fournies : la
+vérification lit celles de l'utilisateur sur place (variables
+\texttt{ADAM\_ROMPATH}, \texttt{COLECO\_ROMPATH} ou répertoire
+\fichier{\textasciitilde/Emulations/Coleco}), sans les copier.
+
+Le mode \id{sw-graphic2} est aussi celui du MSX1 et du TI-99/4A
+(sections~\ref{sec:msx1} et~\ref{sec:ti99}) : \id{tms-graphic2} y
+produit exactement les mêmes octets, et le manifeste ajoute une ligne
+propre à la machine (ports \texttt{\$98}/\texttt{\$99} et tables de
+SCREEN~2 sur MSX1 ; adresses \texttt{>8800} à \texttt{>8C02} du VDP sur
+le TI-99/4A, qui n'a pas de programme d'exemple). Statut :
+\enquote{validé par émulateur} sur l'ADAM, le ColecoVision et le MSX1,
+\enquote{validé par tests (vecteurs)} sur le TI-99/4A, non émulé.
 
 \paragraph{Sprites matériels (\id{msx1-patterns}).} Les modes
 \id{hw-sprite} et \id{hw-composite} sont ceux du MSX1 : le même exporteur
@@ -1774,6 +1794,25 @@ fond = registre~7 à \texttt{\$01}), puis :
     tient dans la cartouche de 32~Ko.
 \end{itemize}
 Elle allume ensuite l'écran et ne rend pas la main.
+
+\paragraph{\ui{MSX1 : cartouche d'exemple Graphic~II (.rom, sjasmplus)
+affichant un sprite logiciel masqué} (\id{msx1-g2-rom}).} Même programme
+pour le MSX1 : \fichier{exemple.asm} s'assemble de même en
+\fichier{exemple.rom}, cartouche MSX de \textbf{16~Ko} en
+\texttt{\&4000} (en-tête \enquote{AB}, comme \id{msx1-rom}), que le
+BIOS lance au démarrage. Elle masque les interruptions, programme le VDP
+en Graphic~II écran éteint aux ports \texttt{\&98}/\texttt{\&99} (mêmes
+registres et mêmes tables que ci-dessus, comme SCREEN~2), termine la table
+des sprites par \texttt{\&D0}, dessine le même fond rayé et la première
+frame deux fois avec la même routine \id{tms\_g2\_draw}
+(\fichier{tms\_g2\_draw.asm}, identique), puis allume l'écran. La frame
+doit tenir en \textbf{15~Ko} (15\,360~octets : 256×120 au plus en
+pleine largeur, ou toute la hauteur en 128×192) ; au-delà,
+l'export est refusé avec un message qui renvoie aux données
+\id{tms-graphic2} seules. Vérifié dans msxec et openMSX~19.1 (C-BIOS
+MSX1) par \id{sprite-verify msx1} : 0~pixel différent pour un sprite
+24×16 et pour un sprite 8×56 qui traverse la ligne~64, limite entre deux
+tiers de l'écran.
 
 \begin{center}
 \begin{tabular}{@{}lp{11.5cm}@{}}
@@ -5126,7 +5165,8 @@ Du moins au plus sûr :
   \id{c64-raw} & validé par émulateur & VICE 3.7.1, haute résolution, multicolore et sprites composés (\id{hw-composite}) \\
   \id{plus4-bitmap}, \id{plus4-asm} & validé par émulateur & VICE 3.7.1 \cite{vice-ted} (\texttt{xplus4}, modèles Plus/4 et C16, noyau PAL 318004-03 de l'utilisateur, 12 décembre 2026), haute résolution et multicolore, programme d'exemple assemblé par vasm, sprite masqué en deux positions ; écran entier 320×200 comparé à l'écran attendu, 0~écart (section~\ref{sec:sauv-plus4}) \\
   \id{plus4-basic} & validé par émulateur & VICE 3.7.1 (\texttt{xplus4}, C16 et Plus/4, ROM BASIC~3.5 318006-01 de l'utilisateur, 12 décembre 2026) : programme exporté complété d'une bande de motif et de neuf appels (affichages avec tampon, restauration, bords, appels ignorés), haute résolution et multicolore, \texttt{memoire=16} et \texttt{64} ; écran entier comparé, 0~écart dans les cinq cas ; exemples livrés exacts sur C16 et Plus/4 (section~\ref{sec:basic-plus4}) \\
-  \id{tms-graphic2}, \id{coleco-rom}, \id{msx1-patterns} (Coleco ADAM) & validé par émulateur & MAME 0.264 \cite{mame-adam} (pilote \texttt{adam}, ROM de l'utilisateur lues sur place, 12 décembre 2026), cartouche d'exemple assemblée par sjasmplus : sprites simples, plans superposés et grille × couches, puis deux sprites Graphic~II masqués sur fond rayé, dont un à cheval sur deux tiers de l'écran ; image entière 280×216 comparée, 0~pixel différent dans les cinq cas (section~\ref{sec:sauv-adam}) ; ColecoVision non émulé (ROM absente) \\
+  \id{tms-graphic2}, \id{coleco-rom}, \id{msx1-patterns} (Coleco ADAM) & validé par émulateur & MAME 0.264 \cite{mame-adam} (pilote \texttt{adam}, ROM de l'utilisateur lues sur place, 12 décembre 2026), cartouche d'exemple assemblée par sjasmplus : sprites simples, plans superposés et grille × couches, puis deux sprites Graphic~II masqués sur fond rayé, dont un à cheval sur deux tiers de l'écran ; image entière 280×216 comparée, 0~pixel différent dans les cinq cas (section~\ref{sec:sauv-adam}) ; ColecoVision : mêmes cinq cas dans le pilote \texttt{coleco} (BIOS de l'utilisateur, 12 décembre 2026), 0~pixel différent \\
+  \id{tms-graphic2}, \id{msx1-g2-rom} (MSX1, Graphic~II) & validé par émulateur & msxec 20241224 \emph{et} openMSX 19.1 (C-BIOS MSX1), 12 décembre 2026 : cartouche d'exemple assemblée, sprite 24×16 et sprite 8×56 à cheval sur deux tiers, chacun deux fois sur un fond rayé ; 0~pixel différent, à une permutation de palette près (les deux émulateurs n'ont pas la palette de MAME) ; TI-99/4A : même format, non émulé, validé par tests \\
   \id{cpc-linear}, \id{cpc-asm} & validé par émulateur & cpcec 20241224, modes 0, 1 et 2, via la routine \id{cpc\_draw\_masked} ; sur CPC Plus (cpcec \texttt{-m3}, 23 novembre 2026), modes logiciels 0, 1 et 2 avec des encres de 12~bits hors des 27 couleurs du CPC, cartouche \fichier{exemple.cpr} \\
   \id{cpc-basic}, \id{cpc-basic-ext} & validé par émulateur & cpcec 20241224 (28 novembre 2026), modes 0, 1 et 2, familles A (\texttt{CALL}) et B (RSX \texttt{|SPRITE}) : programme exporté placé sur une disquette \fichier{.dsk} lancée par cpcec, frames 0 et 1 en deux positions sur un fond à motif et appel hors de l'écran ; 0 pixel différent dans les six cas (chapitre~\ref{chap:basic}) \\
   \id{zx-basic}, \id{zx-boriel} & validé par émulateur & ZXSEC 20241224 avec la ROM 48K de Sinclair (28 novembre 2026), familles A (\texttt{RANDOMIZE USR}) et C (Boriel ZX Basic 1.18.7) : cassette \fichier{.tap} lancée seule, frames 0 et 1 en deux positions sur un fond à motif et appel hors de l'écran ; 0 point différent dans les deux cas (section~\ref{sec:basic-zx}) \\
@@ -5245,11 +5285,13 @@ cargo run -p sprite-verify -- amospro    # amiga-amospro dans AMOS Professional 
                                          # A500 1 Mio), mêmes cas
 cargo run -p sprite-verify -- stos       # atari-stos dans STOS Basic 2.6 et 2.5 (Hatari, ST et STE),
                                          # exemple compris ; stos-tokens : tables et programmes seuls
-cargo run -p sprite-verify -- msx1       # msx1-patterns + msx1-rom dans msxec et openMSX
+cargo run -p sprite-verify -- msx1       # msx1-patterns + msx1-rom dans msxec et openMSX,
+                                         # puis msx1-g2-rom (Graphic II, SCREEN 2)
 cargo run -p sprite-verify -- msx1-composite # sprites composés de plans et limite de 4 par ligne,
                                          # dans msxec et openMSX
 cargo run -p sprite-verify -- adam       # coleco-rom (msx1-patterns, tms-graphic2) dans MAME (adam) :
-                                         # sprites matériels et Graphic II
+                                         # sprites matériels et Graphic II (et coleco si présent)
+cargo run -p sprite-verify -- colecovision # les mêmes cas dans MAME (coleco) : ColecoVision
 cargo run -p sprite-verify -- msx2       # msx2-sprites + msx2-rom dans msxec et openMSX
 cargo run -p sprite-verify -- msx2-or    # combinaison OU (bit CC) d'une scène MSX2
 cargo run -p sprite-verify -- msx2-composite # sprites composés (OU à 4 et 3 plans,

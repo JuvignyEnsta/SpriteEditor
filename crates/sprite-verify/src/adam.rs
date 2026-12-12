@@ -11,6 +11,11 @@
 //! présent au même endroit, les cartouches sont aussi lancées par le pilote
 //! `coleco`.
 //!
+//! La cible `colecovision` (ADR-079) lance les mêmes cas dans le seul
+//! pilote `coleco` et **échoue** si `coleco.zip` est introuvable (mêmes
+//! répertoires, variable `COLECO_ROMPATH` en tête) : c'est elle qui fonde le
+//! statut « vérifié en émulateur » du ColecoVision.
+//!
 //! Chaque cas exporte un projet par `coleco-rom` (la cartouche fournie à
 //! l'utilisateur), l'assemble avec sjasmplus, lance MAME (`-cart1`), et un
 //! script Lua prend une capture (`video:snapshot()`) après 3 s de temps
@@ -66,10 +71,11 @@ const BACKDROP: u8 = 1;
 const CAPTURE: (u32, u32) = (280, 216);
 const ACTIVE: (u32, u32) = (12, 12);
 
-/// Répertoire des ROM de l'ADAM (lues en place).
-fn rom_dir() -> Result<PathBuf, String> {
+/// Répertoire des ROM (lues en place) qui contient `archive` (`adam.zip`
+/// ou `coleco.zip`) ; `var` : variable d'environnement consultée d'abord.
+fn rom_dir(archive: &str, var: &str) -> Result<PathBuf, String> {
     let home = PathBuf::from(std::env::var("HOME").map_err(|e| e.to_string())?);
-    let mut dirs: Vec<PathBuf> = std::env::var("ADAM_ROMPATH")
+    let mut dirs: Vec<PathBuf> = std::env::var(var)
         .map(|p| vec![PathBuf::from(p)])
         .unwrap_or_default();
     dirs.extend([
@@ -81,12 +87,12 @@ fn rom_dir() -> Result<PathBuf, String> {
         dirs.push(Path::new("/media").join(user).join("SHARE/bios/mame"));
     }
     dirs.into_iter()
-        .find(|d| d.join("adam.zip").exists())
-        .ok_or_else(|| "adam.zip introuvable (variable ADAM_ROMPATH)".into())
+        .find(|d| d.join(archive).exists())
+        .ok_or_else(|| format!("{archive} introuvable (variable {var})"))
 }
 
 /// Écran attendu : code de chaque pixel de l'écran actif (256×192).
-type Expected = Vec<u8>;
+pub(crate) type Expected = Vec<u8>;
 
 /// Lance une cartouche dans MAME (`driver` : `adam` ou `coleco`) et compare
 /// la capture à `screen` ; retourne (succès, lignes du rapport).
@@ -261,7 +267,7 @@ fn simple_screen(p: &Project) -> Result<Expected, String> {
 
 /// Code (1–15) de chaque pixel du sprite Graphic II de 24×16, `None` =
 /// transparent.
-fn g2_wide(x: i32, y: i32) -> Option<u32> {
+pub(crate) fn g2_wide(x: i32, y: i32) -> Option<u32> {
     match x / 8 {
         // Deux couleurs, opaque.
         0 => Some(if (x + y) % 3 == 0 { 6 } else { 15 }),
@@ -282,7 +288,7 @@ fn g2_wide(x: i32, y: i32) -> Option<u32> {
 
 /// Sprite Graphic II de 8×56 : deux couleurs trouées, qui changent toutes les
 /// 8 lignes.
-fn g2_tall(x: i32, y: i32) -> Option<u32> {
+pub(crate) fn g2_tall(x: i32, y: i32) -> Option<u32> {
     let pair = [(13, 7), (9, 4), (10, 12), (5, 14), (3, 6), (15, 1), (8, 2)];
     let (a, b) = pair[(y / 8) as usize % pair.len()];
     if (x + y) % 6 == 5 {
@@ -294,21 +300,21 @@ fn g2_tall(x: i32, y: i32) -> Option<u32> {
     }
 }
 
-/// Projet Graphic II d'un sprite de taille `size` peint par `paint`.
+/// Projet Graphic II de la machine `machine` (`coleco-adam` ou `msx1`)
+/// d'un sprite de taille `size` peint par `paint`.
 pub(crate) fn g2_project(
+    machine: &str,
     size: Size,
     paint: fn(i32, i32) -> Option<u32>,
 ) -> Result<Project, String> {
-    let (_, mode) = find_mode("coleco-adam", "sw-graphic2").ok_or("profil absent")?;
-    let mut p = Project::new(
-        "verif-adam-g2",
-        "coleco-adam",
-        "sw-graphic2",
-        default_palette(mode),
-        size,
-        0,
-    )
-    .map_err(|e| e.to_string())?;
+    let (_, mode) = find_mode(machine, "sw-graphic2").ok_or("profil absent")?;
+    let name = if machine == "coleco-adam" {
+        "verif-adam-g2".to_owned()
+    } else {
+        format!("verif-{machine}-g2")
+    };
+    let mut p = Project::new(name, machine, "sw-graphic2", default_palette(mode), size, 0)
+        .map_err(|e| e.to_string())?;
     let f = p
         .frame_mut(SpriteRef::new(0, 0).anim(0).frame(0))
         .map_err(|e| e.to_string())?;
@@ -326,12 +332,12 @@ pub(crate) fn g2_project(
 /// Écran Graphic II attendu, pixels opaques de la dernière copie, nombre de
 /// ces pixels dont la couleur diffère de la couleur éditée (doit être 0) et
 /// positions (colonne, ligne) des copies.
-type G2Screen = (Expected, usize, usize, Vec<(u8, u8)>);
+pub(crate) type G2Screen = (Expected, usize, usize, Vec<(u8, u8)>);
 
 /// Écran Graphic II attendu après la cartouche, et nombre de pixels opaques
 /// dont la couleur affichée diffère de la couleur éditée (doit être 0).
-fn g2_screen(p: &Project) -> Result<G2Screen, String> {
-    let (_, mode) = find_mode("coleco-adam", "sw-graphic2").ok_or("profil absent")?;
+pub(crate) fn g2_screen(p: &Project) -> Result<G2Screen, String> {
+    let (_, mode) = find_mode(&p.machine, "sw-graphic2").ok_or("profil absent")?;
     let sprite = &p.sheets[0].sprites[0];
     let frame = &sprite.animations[0].frames[0];
     let ctx = ColorContext::for_sprite(mode, p, sprite);
@@ -387,26 +393,49 @@ fn case(
     Ok(ok)
 }
 
-/// Exécute les cinq cas.
+/// Cible `adam` : les cinq cas dans le pilote `adam` (et `coleco` si
+/// `coleco.zip` est présent au même endroit).
 pub fn run() -> Result<Outcome, String> {
+    run_target("adam")
+}
+
+/// Cible `colecovision` : les cinq cas dans le seul pilote `coleco` ;
+/// échoue si `coleco.zip` est introuvable.
+pub fn run_colecovision() -> Result<Outcome, String> {
+    run_target("colecovision")
+}
+
+/// Exécute les cinq cas pour la cible `name` (`adam` ou `colecovision`).
+fn run_target(name: &'static str) -> Result<Outcome, String> {
     for tool in ["mame", "sjasmplus"] {
         if !crate::has(tool) {
             return Err(format!("outil manquant : {tool}"));
         }
     }
-    let roms = std::path::absolute(rom_dir()?).map_err(|e| e.to_string())?;
-    let dir = work_dir("adam")?;
+    let colecovision = name == "colecovision";
+    let roms = if colecovision {
+        rom_dir("coleco.zip", "COLECO_ROMPATH")?
+    } else {
+        rom_dir("adam.zip", "ADAM_ROMPATH")?
+    };
+    let roms = std::path::absolute(roms).map_err(|e| e.to_string())?;
+    let dir = work_dir(name)?;
     let version = Command::new("mame")
         .arg("-version")
         .output()
         .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_owned())
         .unwrap_or_default();
-    let mut drivers = vec!["adam"];
+    let mut drivers = vec![if colecovision { "coleco" } else { "adam" }];
     let mut details = vec![format!(
-        "émulateur : MAME {version}, pilote adam, ROM lues en place dans {}",
+        "émulateur : MAME {version}, pilote {}, ROM lues en place dans {}",
+        drivers[0],
         roms.display()
     )];
-    if roms.join("coleco.zip").exists() {
+    if colecovision {
+        details.push(
+            "ColecoVision : BIOS coleco.zip (OS7, 313_10031-4005_73108a.u2), cartouches coleco-rom (-cart)".into(),
+        );
+    } else if roms.join("coleco.zip").exists() {
         drivers.push("coleco");
     } else {
         details.push(
@@ -486,7 +515,7 @@ pub fn run() -> Result<Outcome, String> {
             "— cas {n} : sw-graphic2, sprite {}×{} masqué sur fond rayé —",
             size.width, size.height
         ));
-        let p = g2_project(size, paint)?;
+        let p = g2_project("coleco-adam", size, paint)?;
         let (screen, opaque, wrong, positions) = g2_screen(&p)?;
         details.push(format!(
             "  positions (colonne, ligne) {positions:?} ; fond : motifs ${:02X}/${:02X}, couleur ${:02X} ; pixels opaques de la 2ᵉ copie conformes à l'image éditée : {} sur {opaque}",
@@ -499,11 +528,7 @@ pub fn run() -> Result<Outcome, String> {
         ok &= case(&dir.join(tag), &roms, &drivers, &p, &screen, &mut details)?;
     }
     details.push(format!("fichiers : {}", dir.display()));
-    Ok(Outcome {
-        name: "adam",
-        ok,
-        details,
-    })
+    Ok(Outcome { name, ok, details })
 }
 
 #[cfg(test)]
@@ -516,8 +541,8 @@ mod tests {
             simple_project().unwrap(),
             to_adam(&test_project(16, [2, 1]).unwrap()).unwrap(),
             to_adam(&grid_project().unwrap()).unwrap(),
-            g2_project(Size::new(24, 16), g2_wide).unwrap(),
-            g2_project(Size::new(8, 56), g2_tall).unwrap(),
+            g2_project("coleco-adam", Size::new(24, 16), g2_wide).unwrap(),
+            g2_project("coleco-adam", Size::new(8, 56), g2_tall).unwrap(),
         ];
         for p in &projects {
             let r = sprite_hardware::validate::validate_project(p);
@@ -532,7 +557,7 @@ mod tests {
             (Size::new(24, 16), g2_wide as fn(i32, i32) -> Option<u32>),
             (Size::new(8, 56), g2_tall),
         ] {
-            let p = g2_project(size, paint).unwrap();
+            let p = g2_project("coleco-adam", size, paint).unwrap();
             let (_, opaque, wrong, positions) = g2_screen(&p).unwrap();
             assert!(opaque > 0);
             assert_eq!(wrong, 0);

@@ -3,10 +3,24 @@
 //! circuit.
 //!
 //! Le mode est défini ici, hors de tout profil de machine, pour être
-//! partagé : le Coleco ADAM ([`crate::profiles::adam`]) le propose ; le MSX1
-//! et le TI-99/4A, qui ont le même VDP, pourront le reprendre tel quel
-//! (même mémoire vidéo, mêmes registres ; seuls les ports d'entrée-sortie
-//! diffèrent, et ils ne concernent que les programmes exportés).
+//! partagé : le Coleco ADAM ([`crate::profiles::adam`], ADR-078), le MSX1
+//! (« SCREEN 2 », [`crate::profiles::msx1`]) et le TI-99/4A (« bitmap
+//! mode », [`crate::profiles::ti99`]) le proposent tel quel depuis ADR-079 :
+//! même mémoire vidéo, mêmes registres ; seuls les accès au VDP diffèrent
+//! (ports `$BE`/`$BF` sur l'ADAM, `$98`/`$99` sur MSX, adresses `>8800`,
+//! `>8C00` et `>8C02` en mémoire sur le TI-99/4A), et ils ne concernent que
+//! les programmes exportés.
+//!
+//! **Variantes du circuit.** Le mode 2 n'existe que sur les révisions « A »
+//! (TMS9918A, 9928A, 9929A) : MAME 0.264 (`tms9928a.cpp`) ne lit le bit M3
+//! du registre 0 que si `is_reva` est vrai, faux pour les TMS9918 et 9929
+//! d'origine (TI-99/4 sans « A » : « tms9918/9928 has no bitmap mode »,
+//! `ti99_4x.cpp`). Le TMS9929A (versions PAL du MSX1 et du TI-99/4A,
+//! pilote `ti99_4ae`) ne diffère du TMS9918A que par le balayage à 50 Hz
+//! (313 lignes au lieu de 262, bordure du haut plus grande) : mêmes
+//! paramètres de révision et de tables (`is_reva`, `is_99`), donc même
+//! Graphic II. Le MSX2 Technical Handbook (ch. 4, § 3.5, « GRAPHIC 2 ») le
+//! décrit pour le V9938 comme le mode « compatible to SCREEN 2 ».
 //!
 //! ## Règles (référence `[tms9918-graphic2]`, voir `docs/hardware/verification.md`)
 //!

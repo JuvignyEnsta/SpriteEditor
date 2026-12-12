@@ -2659,7 +2659,7 @@ fn simple_mode(
     let (modes, id) = match kind {
         LayerKind::C64Multicolor => (c64::MODES, "hw-multicolor"),
         LayerKind::C64Hires { .. } => (c64::MODES, "hw-hires"),
-        LayerKind::TmsPlane { .. } => (msx1::MODES, "hw-sprite"),
+        LayerKind::TmsPlane { .. } => (msx1::HW_MODES, "hw-sprite"),
         LayerKind::V9938Plane { .. } => (msx2::MODES, "hw-sprite-m2"),
         LayerKind::NextAnchor { .. } | LayerKind::NextRelative { .. } if four => {
             (next::MODES, "hw-sprite-4bit")

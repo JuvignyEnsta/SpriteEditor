@@ -2079,8 +2079,20 @@ Module \fichier{native/tms\_graphic2.rs}, exporteur \code{tms-graphic2}
 \code{EmulatorVerified} ; il est aussi la source de \code{code-c},
 \code{code-rust} et \code{code-python} (\code{codegen::base\_exporter} :
 \code{TmsGraphic2} est enregistré avant \code{ColecoRom}). Le module ne
-dépend que du VDP : il servira tel quel au MSX1 et au TI-99/4A
-(\code{is\_tms\_vdp\_machine}).
+dépend que du VDP : il sert tel quel au MSX1 et au TI-99/4A
+(\code{is\_tms\_vdp\_machine}) depuis ADR-079. Pour ces deux machines,
+\code{tms\_graphic2\_machine\_lines(machine)} ajoute en tête du contenu du
+manifeste une ligne propre à la machine (MSX1 : ports \hex{\$98}/\hex{\$99},
+tables de SCREEN~2, programme \code{msx1-g2-rom} ; TI-99/4A : VDP en
+mémoire \hex{>8800}, \hex{>8802}, \hex{>8C00}, \hex{>8C02}, TMS9929A en
+PAL, pas de programme) ; rien pour l'ADAM, dont le manifeste est
+inchangé, comme le nom et la description de l'exporteur (choix de
+l'ADR-078 pour \code{msx1-patterns}). \code{status\_for} rend
+\code{TestedByVectors} pour \code{ti99}, \code{EmulatorVerified} sinon.
+Test : \code{tms\_graphic2\_reference\_vector\_on\_msx1\_and\_ti99} (même
+vecteur que le tableau~\ref{tab:vec-adam} sur les trois machines,
+lignes de manifeste, statuts, exporteur de base des générateurs, liste des
+exporteurs proposés).
 
 \begin{itemize}
   \item \textbf{frame} (\code{encode\_frame(ctx, frame)}, fichier
@@ -6084,6 +6096,32 @@ Tests : \code{coleco\_example\_cartridges\_assemble} (trois modes et une
 frame de l'écran entier : en-tête, \code{START\_GAME} = \hex{\$8024},
 \code{RETN}, \code{DI}, taille, données incluses ; la routine seule
 assemblée avec les ports du MSX contient \code{OUT (\$99),A}).
+
+\paragraph{MSX1 : \code{msx1-g2-rom} (ADR-079).} Exporteur
+\code{export::Msx1G2Rom} (machine \code{msx1}, mode \code{sw-graphic2}),
+générateur \code{asm::msx1\_g2\_example\_rom(\&Msx1G2Example \{ rom,
+backdrop, data, background, colour, columns, height, positions \})}. Le
+fond rayé et les appels de \code{tms\_g2\_draw} sont produits par la
+fonction privée \code{asm::g2\_background\_and\_calls}, extraite de
+\code{coleco\_example\_rom} (sortie de \code{coleco-rom} identique à
+l'octet près, vérifiée par la comparaison avec 9a139f9). Programme :
+\code{OUTPUT "exemple.rom"}, \code{ORG \&4000}, \code{db "AB"},
+\code{dw init}, 12~octets nuls ; \code{init} (\hex{\&4010}) : \code{DI},
+\code{IN A,(\&99)} (bascule d'écriture), R0--R7 = \hex{02 80 06 FF 03 36
+07} + fond, VRAM effacée, noms 0 à~255 par tiers, \hex{D0} en
+\hex{\&1B00}, fond et appels, R1 = \hex{C0}, boucle ;
+\code{VDP\_DATA}/\code{VDP\_CTRL} = \hex{\&98}/\hex{\&99} ; fin :
+\code{ASSERT fin <= 0x8000}, remplissage à \hex{FF} jusqu'à 16~Ko. Une
+frame de plus de \code{MSX1\_G2\_MAX\_DATA} = 15\,360~octets est refusée
+avant la génération (\code{FormatError::Unsupported}, message qui renvoie à
+\code{tms-graphic2}) ; 256×120, exactement à la limite, s'assemble. Test :
+\code{msx1\_g2\_cartridge\_assembles\_and\_refuses\_large\_frames}
+(refus de 256×192 et 256×128, refus d'un segment à trois couleurs, en-tête
+\code{AB}, \code{INIT} = \hex{\&4010}, \hex{F3 DB 99}, 16\,384~octets,
+données incluses, routine identique à \code{TMS\_G2\_DRAW}). Pas de
+programme pour le TI-99/4A (VDP en mémoire, TMS9900, non vérifiable ici)
+ni d'export MSX-BASIC SCREEN~2 : le bloc relogeable pré-assemblé de
+\code{msx-basic} est propre au V9938 (ADR-079, suite possible).
 
 \subsection{Atari Falcon : \code{falcon\_draw\_masked} et \code{falcon\_tc\_draw} (jalon~5)}
 \label{sec:asm-falcon}

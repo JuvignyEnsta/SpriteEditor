@@ -374,6 +374,7 @@ static EXPORTERS: &[&dyn Exporter] = &[
     &MSX1_ROM,
     &TmsGraphic2,
     &ColecoRom,
+    &Msx1G2Rom,
     &Msx2Sprites,
     &MSX2_ROM,
     &MsxBasicSprites,
@@ -5287,13 +5288,26 @@ impl Exporter for TmsGraphic2 {
          d'affichage et cartouche d'exemple : voir coleco-rom.",
         )
     }
+    fn status_for(&self, machine: &str, _mode: &str) -> ExportStatus {
+        // Même VDP ; ADAM, ColecoVision (MAME) et MSX1 (msxec, openMSX)
+        // exécutés en émulateur, pas le TI-99/4A (ni ROM ni programme
+        // d'exemple pour lui ; ADR-079).
+        if machine == "ti99" {
+            ExportStatus::TestedByVectors
+        } else {
+            self.status()
+        }
+    }
     fn supports(&self, machine: &str, mode: &str) -> bool {
         is_tms_vdp_machine(machine) && mode == "sw-graphic2"
     }
     fn export(&self, ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatError> {
         let mut files = Vec::new();
-        let mut manifest = Vec::new();
         let mut records = Vec::new();
+        // Le nom et la description de l'exporteur datent de l'ADAM : ils
+        // restent inchangés (manifestes de l'ADAM identiques) ; la machine
+        // et son programme d'exemple sont précisés ici pour les autres.
+        let mut manifest = tms_graphic2_machine_lines(ctx.machine.id);
         for &sref in &ctx.sprites {
             let sprite = ctx.project.sprite(sref)?;
             let cc = ColorContext::for_sprite(ctx.mode, ctx.project, sprite);
@@ -5323,6 +5337,123 @@ impl Exporter for TmsGraphic2 {
             files,
             manifest,
             records,
+        })
+    }
+}
+
+/// Lignes de manifeste de `tms-graphic2` propres à la machine : rien pour
+/// le Coleco ADAM (manifeste d'origine, ADR-078) ; accès au VDP et
+/// programme d'exemple pour le MSX1 et le TI-99/4A (ADR-079).
+fn tms_graphic2_machine_lines(machine: &str) -> Vec<String> {
+    match machine {
+        "msx1" => vec![tr!(
+            "Machine : MSX1 (SCREEN 2 ; TMS9918A, 9928A ou 9929A) ; VDP sur les ports $98 (données) et $99 (contrôle) ; SCREEN 2 du MSX-BASIC remplit la table des noms de 0 à 255 par tiers (motifs en &H0000, couleurs en &H2000) ; routine et cartouche d'exemple : msx1-g2-rom."
+        )],
+        "ti99" => vec![tr!(
+            "Machine : TI-99/4A (« bitmap mode » ; TMS9918A, TMS9929A sur les versions PAL ; absent du TMS9918 du TI-99/4) ; VDP en mémoire : >8C00 écriture des données, >8C02 adresse et registres, >8800 lecture des données, >8802 état ; aucun programme d'exemple : données seules, non exécutées en émulateur (validé par tests)."
+        )],
+        _ => Vec::new(),
+    }
+}
+
+/// Plus grande frame `tms-graphic2` (octets) que la cartouche MSX1
+/// d'exemple accepte : la cartouche de 16 Ko en `&4000` contient aussi le
+/// programme (moins de 1 Ko) ; l'assembleur le revérifie (`ASSERT`).
+pub const MSX1_G2_MAX_DATA: usize = 15 * 1024;
+
+/// MSX1 : cartouche d'exemple en Graphic II (SCREEN 2) affichant un sprite
+/// logiciel masqué (`msx1-g2-rom`, ADR-079).
+pub struct Msx1G2Rom;
+
+impl Exporter for Msx1G2Rom {
+    fn id(&self) -> &'static str {
+        "msx1-g2-rom"
+    }
+    fn name(&self) -> &'static str {
+        t(
+            "MSX1 : cartouche d'exemple Graphic II (.rom, sjasmplus) affichant un sprite logiciel masqué",
+        )
+    }
+    fn status(&self) -> ExportStatus {
+        ExportStatus::EmulatorVerified
+    }
+    fn description(&self) -> &'static str {
+        t(
+            "exemple.asm (sjasmplus → exemple.rom, cartouche de 16 Ko en &4000, en-tête « AB ») : programme le VDP \
+         TMS9918A en Graphic II (SCREEN 2 ; ports &98 données, &99 contrôle ; noms &1800 remplis de 0 à 255 \
+         par tiers, couleurs &2000, motifs &0000, table des sprites terminée par &D0), écran éteint pendant \
+         les écritures, interruptions masquées, puis fond rayé et première frame tms-graphic2 affichée deux \
+         fois par la routine tms_g2_draw (fournie aussi seule dans tms_g2_draw.asm, la même que celle de \
+         coleco-rom : Z80, ports et tables en constantes). Frame de 15 Ko au plus (cartouche de 16 Ko) ; \
+         au-delà, l'export est refusé : exporter les données tms-graphic2 seules. Vérifié dans msxec et \
+         openMSX (C-BIOS MSX1) : sprite-verify msx1.",
+        )
+    }
+    fn supports(&self, machine: &str, mode: &str) -> bool {
+        machine == "msx1" && mode == "sw-graphic2"
+    }
+    fn export(&self, ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatError> {
+        let f = scoped_frames(ctx.project, &ctx.sprites)
+            .into_iter()
+            .next()
+            .ok_or_else(|| FormatError::Unsupported(tr!("aucun sprite")))?;
+        let cc = ColorContext::for_sprite(ctx.mode, ctx.project, f.sprite);
+        let data = tms_graphic2::encode_frame(&cc, f.frame)?;
+        if data.len() > MSX1_G2_MAX_DATA {
+            return Err(FormatError::Unsupported(tr!(
+                "sprite « {} », frame {} : {} octets de données Graphic II, la cartouche MSX1 d'exemple de 16 Ko en accepte {} au plus ; réduisez le sprite ou exportez les données seules (tms-graphic2)",
+                f.sprite.name,
+                f.frame_index,
+                data.len(),
+                MSX1_G2_MAX_DATA
+            )));
+        }
+        let size = f.frame.size();
+        let (columns, height) = (size.width / 8, size.height);
+        let positions = tms_g2_example_positions(columns, height);
+        let dn = format!("{}_exemple.g2s", ctx.base);
+        let program = crate::asm::msx1_g2_example_rom(&crate::asm::Msx1G2Example {
+            rom: "exemple.rom",
+            backdrop: 1,
+            data: &dn,
+            background: TMS_G2_BACKGROUND,
+            colour: TMS_G2_BACKGROUND_COLOUR,
+            columns: columns as u8,
+            height: height as u8,
+            positions: &positions,
+        });
+        let places: Vec<String> = positions
+            .iter()
+            .map(|(c, l)| tr!("colonne {c}, ligne {l}"))
+            .collect();
+        Ok(ExportOutput {
+            files: vec![
+                OutputFile {
+                    name: "tms_g2_draw.asm".into(),
+                    bytes: crate::asm::TMS_G2_DRAW.as_bytes().to_vec(),
+                },
+                OutputFile {
+                    name: dn,
+                    bytes: data,
+                },
+                OutputFile {
+                    name: "exemple.asm".into(),
+                    bytes: program.into_bytes(),
+                },
+            ],
+            manifest: vec![
+                tr!("tms_g2_draw.asm : routine tms_g2_draw."),
+                tr!(
+                    "exemple.asm : « {} », frame {}, {columns} segment(s) × {height} ligne(s), en {} ; fond : motifs ${:02X}/${:02X}, couleur ${:02X}, registre 7 = $01.",
+                    f.sprite.name,
+                    f.frame_index,
+                    places.join(" ; "),
+                    TMS_G2_BACKGROUND[0],
+                    TMS_G2_BACKGROUND[1],
+                    TMS_G2_BACKGROUND_COLOUR
+                ),
+            ],
+            records: Vec::new(),
         })
     }
 }
@@ -19711,5 +19842,149 @@ mod tests {
             std::fs::remove_dir_all(&dir).unwrap();
         }
         assert_eq!(tms_g2_example_positions(32, 192), vec![(0, 0)]);
+    }
+
+    // -----------------------------------------------------------------------
+    // Graphic II sur MSX1 et TI-99/4A (ADR-079)
+    // -----------------------------------------------------------------------
+
+    /// Le projet de 8×2 de l'ADAM converti vers `machine` (même VDP).
+    fn g2_project_on(machine: &str) -> Project {
+        sprite_hardware::convert::convert_project(
+            &adam_g2_project(),
+            machine,
+            "sw-graphic2",
+            sprite_hardware::convert::ConversionOptions::default(),
+        )
+        .unwrap()
+        .project
+    }
+
+    /// Même vecteur de référence sur les trois machines ; manifeste propre à
+    /// la machine ; statuts ; exporteurs proposés.
+    #[test]
+    fn tms_graphic2_reference_vector_on_msx1_and_ti99() {
+        let vector = vec![0x00, 0xE0, 0x00, 0x6F, 0x7F, 0x80, 0x0F, 0x10];
+        let adam = run_export(&adam_g2_project(), "tms-graphic2", &ExportScope::Project).unwrap();
+        assert!(!manifest_of(&adam).contains("Machine :"), "ADAM : inchangé");
+        let e = find_exporter("tms-graphic2").unwrap();
+        for (machine, line, status) in [
+            ("msx1", "ports $98", ExportStatus::EmulatorVerified),
+            ("ti99", ">8C00", ExportStatus::TestedByVectors),
+        ] {
+            let p = g2_project_on(machine);
+            assert!(!validate_project(&p).has_errors(), "{machine}");
+            let files = run_export(&p, "tms-graphic2", &ExportScope::Project).unwrap();
+            let data = files.iter().find(|f| f.name.ends_with(".g2s")).unwrap();
+            assert_eq!(data.bytes, vector, "{machine}");
+            let text = manifest_of(&files);
+            assert!(text.contains(line), "{machine} : {text}");
+            assert!(text.contains(&format!("({machine})")), "{text}");
+            assert_eq!(e.status_for(machine, "sw-graphic2"), status);
+            assert_eq!(
+                crate::codegen::base_exporter(machine, "sw-graphic2").map(|e| e.id()),
+                Some("tms-graphic2")
+            );
+            let ids: Vec<&str> = exporters_for(&p).iter().map(|e| e.id()).collect();
+            assert!(
+                !ids.contains(&"coleco-rom") && !ids.contains(&"msx1-rom"),
+                "{ids:?}"
+            );
+            assert_eq!(ids.contains(&"msx1-g2-rom"), machine == "msx1", "{ids:?}");
+        }
+        assert_eq!(
+            e.status_for("coleco-adam", "sw-graphic2"),
+            ExportStatus::EmulatorVerified
+        );
+        // Les modes matériels ne sont pas des modes Graphic II.
+        assert!(!e.supports("msx1", "hw-sprite"));
+        let rom = find_exporter("msx1-g2-rom").unwrap();
+        assert!(!rom.supports("ti99", "sw-graphic2"));
+        assert!(!rom.supports("coleco-adam", "sw-graphic2"));
+        assert!(!rom.supports("msx1", "hw-composite"));
+    }
+
+    #[test]
+    fn msx1_g2_cartridge_assembles_and_refuses_large_frames() {
+        let (_, g2) = find_mode("msx1", "sw-graphic2").unwrap();
+        let sized = |w, h| {
+            Project::new(
+                "Grand",
+                "msx1",
+                "sw-graphic2",
+                default_palette(g2),
+                sprite_core::Size::new(w, h),
+                0,
+            )
+            .unwrap()
+        };
+        // Écran entier : 24 576 octets, refusé proprement (données seules).
+        let e = run_export(&sized(256, 192), "msx1-g2-rom", &ExportScope::Project).unwrap_err();
+        assert!(matches!(e, FormatError::Unsupported(_)), "{e}");
+        assert!(e.to_string().contains("tms-graphic2"), "{e}");
+        assert!(run_export(&sized(256, 192), "tms-graphic2", &ExportScope::Project).is_ok());
+        // 256×120 : exactement la limite (15 Ko, 4 octets par segment).
+        assert_eq!(
+            tms_graphic2::encoded_len(sprite_core::Size::new(256, 120)),
+            MSX1_G2_MAX_DATA
+        );
+        assert!(run_export(&sized(256, 128), "msx1-g2-rom", &ExportScope::Project).is_err());
+        // Segment à trois couleurs : refusé avant tout.
+        let mut bad = g2_project_on("msx1");
+        bad.frame_mut(sprite_core::SpriteRef::new(0, 0).anim(0).frame(0))
+            .unwrap()
+            .paint(
+                sprite_core::Point::new(7, 0),
+                Ink::Color(1),
+                Transparency::Mask,
+            );
+        assert!(matches!(
+            run_export(&bad, "msx1-g2-rom", &ExportScope::Project),
+            Err(FormatError::NotCompliant { .. })
+        ));
+        let small = g2_project_on("msx1");
+        let files = run_export(&small, "msx1-g2-rom", &ExportScope::Project).unwrap();
+        let asm = files.iter().find(|f| f.name == "exemple.asm").unwrap();
+        let text = String::from_utf8_lossy(&asm.bytes);
+        assert!(text.contains("VDP_DATA    EQU 0x98"), "{text}");
+        assert!(text.contains("db 0x02, 0x80, 0x06, 0xFF, 0x03, 0x36, 0x07, 0x01"));
+        assert!(!text.contains("0xBE"), "pas de port Coleco");
+        let routine = files.iter().find(|f| f.name == "tms_g2_draw.asm").unwrap();
+        assert_eq!(routine.bytes, crate::asm::TMS_G2_DRAW.as_bytes());
+        assert!(manifest_of(&files).contains("colonne 2, ligne 16"));
+        if std::process::Command::new("sjasmplus")
+            .arg("--version")
+            .output()
+            .is_err()
+        {
+            eprintln!("sjasmplus absent : assemblage non vérifié");
+            return;
+        }
+        for (tag, p) in [("petit", small), ("limite", sized(256, 120))] {
+            let files = run_export(&p, "msx1-g2-rom", &ExportScope::Project).unwrap();
+            let dir = std::env::temp_dir().join(format!("ex-msx1g2-{tag}-{}", std::process::id()));
+            write_outputs(&dir, &files).unwrap();
+            let r = std::process::Command::new("sjasmplus")
+                .args(["--nologo", "exemple.asm"])
+                .current_dir(&dir)
+                .output()
+                .unwrap();
+            assert!(
+                r.status.success(),
+                "{tag}: {}",
+                String::from_utf8_lossy(&r.stdout)
+            );
+            let rom = std::fs::read(dir.join("exemple.rom")).unwrap();
+            // En-tête « AB », INIT = &4010 ; DI puis IN A,(&99).
+            assert_eq!(&rom[..4], b"AB\x10\x40", "{tag}");
+            assert_eq!(&rom[0x10..0x13], &[0xF3, 0xDB, 0x99], "{tag}");
+            assert_eq!(rom.len(), 0x4000, "{tag}");
+            let data = files.iter().find(|f| f.name.ends_with(".g2s")).unwrap();
+            assert!(
+                rom.windows(data.bytes.len()).any(|w| w == data.bytes),
+                "{tag} : données incluses"
+            );
+            std::fs::remove_dir_all(&dir).unwrap();
+        }
     }
 }

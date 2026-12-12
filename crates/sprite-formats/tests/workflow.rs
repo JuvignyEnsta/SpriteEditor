@@ -227,10 +227,24 @@ fn plus4_multicolor_full_workflow() {
 /// export natif relu par le modèle d'écran du VDP, cartouche d'exemple.
 #[test]
 fn adam_graphic2_full_workflow() {
+    graphic2_full_workflow("coleco-adam", Some("coleco-rom"));
+}
+
+/// Même parcours sur le MSX1 (cartouche `msx1-g2-rom`) et le TI-99/4A
+/// (données seules), même VDP (ADR-079).
+#[test]
+fn msx1_and_ti99_graphic2_full_workflow() {
+    graphic2_full_workflow("msx1", Some("msx1-g2-rom"));
+    graphic2_full_workflow("ti99", None);
+}
+
+/// Parcours Graphic II complet sur `machine` ; `rom` : exporteur du
+/// programme d'exemple de la machine, s'il en existe un.
+fn graphic2_full_workflow(machine: &str, rom: Option<&str>) {
     use sprite_formats::native::tms_graphic2::{Screen, encoded_len};
-    let (_, mode) = find_mode("coleco-adam", "sw-graphic2").unwrap();
+    let (_, mode) = find_mode(machine, "sw-graphic2").unwrap();
     let size = Size::new(16, 8);
-    let mut p = new_project("coleco-adam", "sw-graphic2", size);
+    let mut p = new_project(machine, "sw-graphic2", size);
     let fr0 = SpriteRef::new(0, 0).anim(0).frame(0);
     {
         let f = p.frame_mut(fr0).unwrap();
@@ -280,8 +294,8 @@ fn adam_graphic2_full_workflow() {
     h.undo(&mut p).unwrap();
     assert!(!validate_project(&p).has_errors());
 
-    let dir = temp_dir("adam");
-    let path = dir.join("adam.rsprite");
+    let dir = temp_dir(&format!("g2-{machine}"));
+    let path = dir.join("g2.rsprite");
     save_project(&path, &p).unwrap();
     let back = load_project(&path).unwrap();
     assert_eq!(back, p);
@@ -303,9 +317,19 @@ fn adam_graphic2_full_workflow() {
             }
         }
     }
-    let rom = run_export(&back, "coleco-rom", &ExportScope::Project).unwrap();
-    assert!(rom.iter().any(|f| f.name == "exemple.asm"));
-    assert!(rom.iter().any(|f| f.name == "tms_g2_draw.asm"));
+    if let Some(rom) = rom {
+        let rom = run_export(&back, rom, &ExportScope::Project).unwrap();
+        assert!(rom.iter().any(|f| f.name == "exemple.asm"));
+        assert!(rom.iter().any(|f| f.name == "tms_g2_draw.asm"));
+    }
+    for other in ["coleco-rom", "msx1-g2-rom"] {
+        if Some(other) != rom {
+            assert!(
+                run_export(&back, other, &ExportScope::Project).is_err(),
+                "{machine} {other}"
+            );
+        }
+    }
     let atlas = run_export(&back, "png-atlas", &ExportScope::Project).unwrap();
     assert!(atlas.iter().any(|f| f.name.ends_with(".png")));
     std::fs::remove_dir_all(dir).unwrap();

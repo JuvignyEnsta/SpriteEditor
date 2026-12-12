@@ -442,9 +442,12 @@ vérifient que les références des placements. Les mêmes modes existent sur
 le CPC Plus avec 4096 couleurs (section~\ref{sec:cpcplus-sw}).
 
 \subsection{MSX1 (\id{msx1}) --- VDP TMS9918A/9928A/9929A}
+\label{sec:msx1}
 
-Un mode, \id{hw-sprite} : sprite \textbf{matériel} monochrome
-\cite{msx-redbook,wiki-tms9918,msxorg-screen}.
+Trois modes : \id{hw-sprite}, sprite \textbf{matériel} monochrome
+\cite{msx-redbook,wiki-tms9918,msxorg-screen} ; \id{hw-composite}, plans
+superposés ; \id{sw-graphic2}, sprite \textbf{logiciel} sur l'écran
+SCREEN~2 (Graphic~II, depuis le 12~décembre 2026).
 \begin{itemize}
   \item Taille 8×8 ou 16×16, commune à tous les sprites (diagnostic
     \id{project.uniform-size}, et \id{scene.uniform-size} dans une scène).
@@ -471,14 +474,34 @@ Un mode, \id{hw-sprite} : sprite \textbf{matériel} monochrome
     (\texttt{SPRITE\$}, \texttt{PUT SPRITE}, disquette \fichier{.dsk}),
     validé par émulateur (msxec avec les ROM de Microsoft,
     section~\ref{sec:basic-msx}).
-  \item Prévu : mode logiciel SCREEN~2 (256×192, 2 couleurs par segment
-    8×1), déjà modélisé pour le Coleco ADAM (Graphic~II,
-    section~\ref{sec:adam}) et réutilisable sans changement.
+  \item Troisième mode, \id{sw-graphic2} : SCREEN~2 du MSX-BASIC, le
+    Graphic~II du VDP, \textbf{le même mode que celui du Coleco ADAM}
+    (section~\ref{sec:adam}, figure~\ref{fig:tms-segments}) : 256×192,
+    15 couleurs du VDP, \textbf{2 couleurs au plus par segment de 8×1},
+    transparence par masque, largeur multiple de 8. Les versions PAL du
+    MSX1 ont un TMS9929A : seul son balayage à 50~Hz diffère, le mode est
+    le même \cite{mame-tms9928a,msx2-handbook}.
+  \item Exports du Graphic~II : \id{tms-graphic2} (mêmes octets que sur
+    l'ADAM ; le manifeste rappelle les ports \texttt{\$98}/\texttt{\$99}
+    et les tables de SCREEN~2) et \id{msx1-g2-rom}, cartouche d'exemple
+    de 16~Ko (en-tête \enquote{AB}) qui affiche la première frame deux
+    fois sur un fond rayé avec la routine \texttt{tms\_g2\_draw} de
+    l'ADAM ; la frame doit tenir en 15~Ko (par exemple 256×120), sinon
+    l'export est refusé et seules les données \id{tms-graphic2}
+    conviennent. Tous deux \textbf{validés par émulateur} (msxec et
+    openMSX, section~\ref{sec:sauv-adam}). Pas d'export MSX-BASIC du
+    SCREEN~2 pour l'instant.
+  \item Conversion : un projet \id{sw-graphic2} passe sans perte entre
+    MSX1, TI-99/4A et ADAM ; depuis \id{hw-sprite}, le transparent devient
+    le masque ; un sprite composé est aplati (perte signalée) et un segment
+    à plus de deux couleurs se répare explicitement ; vers
+    \id{hw-sprite}, les couleurs sont ramenées à une (perte signalée).
 \end{itemize}
 
 \subsection{TI-99/4A (\id{ti99}) --- VDP TMS9918A/9929A}
+\label{sec:ti99}
 
-Un mode, \id{hw-sprite}, \textbf{identique} à celui du MSX1 (même VDP)
+Les trois modes du MSX1. D'abord \id{hw-sprite}, \textbf{identique} à celui du MSX1 (même VDP)
 \cite{ti-vdp,wiki-tms9918} : sprite matériel monochrome 8×8 ou 16×16 (taille
 commune), index~0 transparent, index~1 = couleur propre au sprite parmi les 15
 couleurs du TMS9918 ; 32 sprites, 4 par ligne (vérifiés dans les scènes).
@@ -488,8 +511,20 @@ Exports : \id{png-atlas}, \id{msx1-patterns} (commun avec le MSX1 ;
 générateurs de code. Le mode \id{hw-composite} (plans superposés,
 section~\ref{sec:tms-compose}) est lui aussi commun avec le MSX1, grille
 × couches comprise (section~\ref{sec:tms-grille}) ;
-\id{msx1-patterns} y est \enquote{validé par tests (vecteurs)}. Les autres
-modes du TI-99/4A ne sont pas proposés.
+\id{msx1-patterns} y est \enquote{validé par tests (vecteurs)}. Enfin,
+depuis le 12~décembre 2026, \id{sw-graphic2}, le \enquote{bitmap mode}
+des documents de TI, \textbf{le même Graphic~II que sur le MSX1 et
+l'ADAM} (section~\ref{sec:adam}) ; le TI-99/4A européen a un TMS9929A,
+qui ne change que le balayage à 50~Hz (le TI-99/4 d'origine, sans
+\enquote{A}, n'avait pas ce mode) \cite{mame-tms9928a,mame-ti99}. Export
+\id{tms-graphic2} \textbf{seulement} (avec \id{png-atlas} et les
+générateurs de code), \enquote{validé par tests (vecteurs)} : aucun
+programme d'exemple n'est fourni, car le VDP du TI-99/4A se programme en
+mémoire (\texttt{>8C00} écriture des données, \texttt{>8C02} adresse et
+registres, \texttt{>8800} lecture), en assembleur TMS9900, et le
+TI-99/4A n'a pas pu être émulé ici (ni ROM système ni outil de
+vérification) ; le manifeste rappelle ces adresses. Les autres modes du
+TI-99/4A (texte, Graphic~I, multicolore) ne sont pas proposés.
 
 \subsection{Coleco ADAM (\id{coleco-adam}) --- VDP TMS9928A ; ColecoVision}
 \label{sec:adam}
@@ -500,7 +535,7 @@ seule la sortie vidéo change (signaux Y, R−Y, B−Y au lieu du composite).
 Mémoire vidéo, registres, sprites et palette sont donc ceux du MSX1
 \cite{mame-tms9928a,mame-adam,coleco-coding-guide}. Le ColecoVision a le
 même VDP, le même système OS7 et les mêmes ports : les cartouches d'exemple
-lui conviennent aussi, mais il n'a pas pu être émulé (voir plus bas).
+lui conviennent aussi, et elles y ont été vérifiées (voir plus bas).
 \begin{itemize}
   \item \id{hw-sprite} et \id{hw-composite} : \textbf{les modes du MSX1},
     sans aucune différence (section~\ref{sec:tms-compose} pour les sprites
@@ -539,19 +574,24 @@ lui conviennent aussi, mais il n'a pas pu être émulé (voir plus bas).
     d'exemple pour les trois modes), \textbf{validés par émulateur} (MAME
     0.264, pilote \texttt{adam}) ; \id{png-atlas} et générateurs de code
     (section~\ref{sec:sauv-adam}). Pas d'export BASIC.
-  \item ColecoVision : non émulé, faute de sa ROM (\fichier{coleco.zip}
-    absent) ; la cartouche n'emploie que ce que les deux machines ont en
-    commun (VDP, OS7, son coupé, 1~Ko de RAM en \texttt{\$7000}).
-  \item Non fait : Graphic~II pour le MSX1 et le TI-99/4A, sprites
-    matériels et Graphic~II dans le même projet, décalage horizontal au
-    pixel, SmartBASIC, essai sur matériel.
+  \item ColecoVision : la cartouche n'emploie que ce que les deux machines
+    ont en commun (VDP, OS7, son coupé, 1~Ko de RAM en
+    \texttt{\$7000}) ; d'abord non émulé faute de sa ROM, il l'a été le
+    12~décembre 2026 avec le \fichier{coleco.zip} de l'utilisateur
+    (pilote \texttt{coleco} de MAME) : les cinq mêmes cas, 0~pixel
+    différent, \textbf{validé par émulateur}.
+  \item Le mode \id{sw-graphic2} est aussi celui du MSX1 et du TI-99/4A
+    (sections~\ref{sec:msx1} et~\ref{sec:ti99}) : un projet passe d'une
+    machine à l'autre sans perte.
+  \item Non fait : sprites matériels et Graphic~II dans le même projet,
+    décalage horizontal au pixel, SmartBASIC, essai sur matériel.
 \end{itemize}
 
 \begin{figure}[htbp]
   \centering
   \resizebox{\linewidth}{!}{\input{figures/tms-segments}}
-  \caption[Coleco ADAM : segments du Graphic~II]{TMS9928A (Coleco ADAM),
-    Graphic~II : (a) un segment de 8×1 pixels a un octet de motif et un
+  \caption[Segments du Graphic~II (ADAM, MSX1, TI-99/4A)]{TMS9918A/9928A
+    (Coleco ADAM, MSX1, TI-99/4A), Graphic~II : (a) un segment de 8×1 pixels a un octet de motif et un
     octet de couleur, d'où 2 couleurs au plus ; (b) un sprite masqué
     (format \id{tms-graphic2}) ne change que le quartet qu'il emploie, ce
     qui recolore les pixels conservés de l'écran qui l'employaient
@@ -2925,8 +2965,9 @@ jalon~5, \textbf{aucune famille n'est plus seulement prévue} : l'Enterprise
 64/128 (mode PIXEL, puis LPIXEL et ATTRIBUTE, section~\ref{sec:enterprise}) puis le DAI (modes
 graphiques, section~\ref{sec:dai}), les deux dernières, sont devenus
 éditables. Toutes les familles sont donc éditables, mais certains de
-leurs modes restent prévus : modes autres que les sprites matériels pour
-le TI-99/4A et le Spectrum Next ; SCREEN~2 à~4 (modes à motifs du
+leurs modes restent prévus : modes autres que les sprites matériels et
+le Graphic~II pour le TI-99/4A, modes autres que les sprites matériels
+pour le Spectrum Next ; SCREEN~2 à~4 (modes à motifs du
 MSX1) pour le MSX2 ; overscan du CPC et du CPC Plus ; écrans entrelacés, 640×256 en
 256 couleurs (AGA) et sprites haute résolution pour l'Amiga ; haute résolution et blitter pour l'Atari ST/STE,
 autres résolutions pour le Falcon ; 640×200 et pages superposées pour le
@@ -2978,7 +3019,7 @@ cahier (tableau~\ref{tab:corrections}), sont consignées dans
   Thomson TO7, MO5, TO8, TO9 & MO5, TO7, TO7/70 et 3 modes du TO8 éditables (jalon 4), mode attributs du TO9/TO9+ (jalon 5) ; bitmap~4 et~16 du TO9 et autres modes du TO8 prévus ; TO8 et TO9 ont les mêmes 8 modes. & \cite{wiki-to7,wiki-mo5,wiki-to8,wiki-to9} \\
   Enterprise 64/128 & modes PIXEL et LPIXEL éditables en 2, 4, 16 et 256 couleurs (jalon 5, conforme au cahier ; en 16 couleurs, couleurs 8 à 15 imposées par FIXBIAS) ; mode ATTRIBUTE éditable, en cellules 8×1 (et non 8×8, correction confirmée dans MAME) ; entrelacé et palettes par bande prévus. & \cite{wiki-enterprise,ep-nick-guide,nick-gist} \\
   DAI & modes graphiques 352×260, 176×130 et 88×65 éditables en 16 couleurs (2 par champ 8×1, masque par champ) et en 4 couleurs parmi 16 (jalon 5, conformes au cahier), et 528×240 (points 2:3, 26 novembre 2026 ; 528 points graphique attesté par MAME, 240 lignes choisies pour la mémoire, sans source primaire) ; modes caractères et changement de registre par ligne prévus. & \cite{dai-pcrm,dai-pgg-info,dai-mame} \\
-  TI-99/4A & sprites matériels éditables (jalon 2) ; autres modes non proposés. & \cite{ti-vdp,wiki-tms9918} \\
+  TI-99/4A & sprites matériels éditables (jalon 2) ; Graphic~II (\enquote{bitmap mode}) éditable (12 décembre 2026, données seules, non émulé) ; autres modes non proposés. & \cite{ti-vdp,wiki-tms9918,mame-tms9928a} \\
   Amstrad CPC Plus / GX4000 & sprites ASIC éditables (jalon 2) ; modes logiciels 0, 1, 2 avec 4096 couleurs éditables (jalon 5, conformes au cahier) ; overscan prévu. & \cite{cpcplus-arnold} \\
   MSX2 & sprites mode 2 éditables (jalon 2), combinaison OU (jalon 3) ; SCREEN~5 à~8 éditables (jalon 5, conformes au cahier ; SCREEN~8 : 256 couleurs fixes 3-3-2, hors palette) ; SCREEN~2 à~4 prévus. & \cite{v9938,msx2-handbook} \\
   MSX2+ & SCREEN~12 éditable (jalon 5) ; YJK : 19\,268 couleurs, pas 16 millions ; sprites matériels du MSX2 (\id{hw-sprite-m2}) émulés le 26 novembre 2026 ; SCREEN~5 à~8 du MSX2 émulés le 28 novembre 2026 ; SCREEN~10/11 (\id{sw-yae}, YJK à luminance paire + 16 couleurs de palette) émulé le 28 novembre 2026 ; plus aucun mode prévu. & \cite{grauw-yjk,v9938} \\
@@ -3012,7 +3053,7 @@ corrigées en silence : le tableau~\ref{tab:corrections} les résume, et
   3 & C64 : multicolore en regroupant les sprites par paire & un bit par sprite (\texttt{\$D01C}) & appliquée \\
   4 & CPC : 160, 320 ou 640×256 & 200 lignes en standard ; 256 = overscan & appliquée (overscan prévu) \\
   5 & CPC Plus : \enquote{sprite mode 2, 1 ou 0} & agrandissement horizontal ×1, ×2, ×4 & appliquée (trois modes \id{hw-sprite-x1/x2/x4}) \\
-  6 & MSX1 : mode à contraintes Spectrum & inexistant ; SCREEN~2 = 2 couleurs par 8×1 & consignée (SCREEN~2 prévu) \\
+  6 & MSX1 : mode à contraintes Spectrum & inexistant ; SCREEN~2 = 2 couleurs par 8×1 & appliquée (SCREEN~2 = \id{sw-graphic2}, 12 décembre 2026) \\
   7 & MSX2+ : \enquote{16 millions de couleurs ?} & 19\,268 en YJK (SCREEN~12), 12\,499 + 16 en SCREEN~10/11 & appliquée à SCREEN~12 (\id{sw-yjk}) et à SCREEN~10/11 (\id{sw-yae}) \\
   8 & MSX turbo~R : 512×512 en 256 couleurs & mode inexistant & appliquée (non proposé ; modes du MSX2+) \\
   9 & TO9 = TO8 + 320×200 en 4 couleurs & TO8 et TO9 ont les mêmes modes & appliquée au TO8 (bitmap~4) ; TO9 : mode attributs, modes bitmap prévus \\

@@ -35,7 +35,8 @@ Concrètement, l'éditeur :
   \item \textbf{exporte} vers une planche PNG accompagnée de métadonnées TXT et
     JSON (export générique), vers des formats binaires natifs documentés,
     vers des routines d'affichage Z80 (Spectrum, CPC et CPC Plus, SAM
-    Coupé, MSX2 en SCREEN~5 à~8, MSX2+, Enterprise 64/128, Coleco ADAM), Intel 8080
+    Coupé, MSX1 en SCREEN~2, MSX2 en SCREEN~5 à~8, MSX2+, Enterprise 64/128,
+    Coleco ADAM et ColecoVision), Intel 8080
     (DAI),
     68000 (Atari ST, STE et Falcon, Amiga en bitplans), 68008 (Sinclair
     QL), 6809 (Thomson),
@@ -78,11 +79,12 @@ Concrètement, l'éditeur :
     sont éditables}, ainsi que neuf machines ajoutées à la demande de
     l'utilisateur (Sinclair QL, Apple~//e, Apple IIGS, Picocomputer 6502,
     PC CGA, PC EGA, Tandy 1000, Commodore Plus/4, Coleco ADAM), soit 35
-    profils de machine et \textbf{143 modes} (décompte de
+    profils de machine et \textbf{145 modes} (décompte de
     \lstinline{sprite-cli profiles} du 12 décembre 2026), tous au statut
     \enquote{export natif testé} : PC moderne (4 modes), ZX Spectrum
     (1 mode), Commodore~64 (2 modes de sprites matériels), Amstrad CPC
-    (modes 0, 1 et 2), MSX1 et TI-99/4A (sprites matériels), MSX2 (sprites
+    (modes 0, 1 et 2), MSX1 et TI-99/4A (sprites matériels, et
+    Graphic~II logiciel depuis le 12 décembre 2026), MSX2 (sprites
     en mode 2), Amstrad CPC Plus / GX4000 (sprites de l'ASIC,
     3 agrandissements), Amiga OCS/ECS (sprites matériels simples et
     attachés), SAM Coupé (MODE~4), Atari ST et STE (basse et moyenne
@@ -225,8 +227,14 @@ Concrètement, l'éditeur :
         du MSX1, et des sprites logiciels masqués en Graphic~II (256×192,
         2 couleurs par segment de 8×1 parmi 15) ; cartouche d'exemple
         (\texttt{\$55 \$AA}) pour les trois modes, aussi valable pour le
-        ColecoVision, \textbf{validée par émulateur} dans MAME
-        (section~\ref{sec:adam}).
+        ColecoVision, \textbf{validée par émulateur} dans MAME, sur
+        l'ADAM puis sur le ColecoVision (section~\ref{sec:adam}) ;
+      \item \textbf{Graphic~II sur le MSX1 et le TI-99/4A} (12 décembre
+        2026) : le mode logiciel de l'ADAM, SCREEN~2 du MSX, devient
+        aussi un mode de ces deux machines (même VDP) ; cartouche
+        d'exemple MSX1 \id{msx1-g2-rom} \textbf{validée par émulateur}
+        (msxec et openMSX) ; données seules pour le TI-99/4A, validées
+        par tests (sections~\ref{sec:msx1} et~\ref{sec:ti99}).
     \end{itemize}
   \item \textbf{Sprites matériels plus grands qu'un sprite : grille ×
     couches} (10 décembre 2026, version 0.2.4) : les modes composés du
@@ -321,7 +329,7 @@ Concrètement, l'éditeur :
     SAM Coupé
     (SimCoupe, MODE~1 à~4), Amiga OCS (FS-UAE, A500) et AGA (FS-UAE, A1200),
     sprites comme bitplans, Commodore Plus/4 et C16 (VICE 3.7.1, ROM de
-    l'utilisateur), Coleco ADAM (MAME 0.264, ROM de l'utilisateur), Atari ST, STE et Falcon (Hatari 2.4.1), Acorn
+    l'utilisateur), Coleco ADAM et ColecoVision (MAME 0.264, ROM de l'utilisateur), Atari ST, STE et Falcon (Hatari 2.4.1), Acorn
     Archimedes (MAME 0.264), Enterprise 128 (MAME 0.264), DAI (MAME 0.264),
     Sinclair QL (sQLux 1.1.2, ROM Minerva 1.98), Apple~//e et Apple IIGS
     (MAME 0.264 ; ROM~01 et ROM~03 pour le IIGS), PC CGA, PC EGA et PC VGA (DOSBox 0.74-3), Spectrum Next (CSpect
@@ -336,8 +344,8 @@ Concrètement, l'éditeur :
     comparé au rendu de la mémoire attendue par l'algorithme de MAME,
     franges NTSC comprises ; sa basse et sa double basse résolution, que
     MAME affiche en blocs nets, sont comparées aux blocs attendus. Le
-    TI-99/4A partage l'export \id{msx1-patterns} du MSX1 mais n'a pas été
-    émulé lui-même ; ses sprites, comme ceux du TO7 en 8 couleurs, sont donc
+    TI-99/4A partage les exports \id{msx1-patterns} et \id{tms-graphic2}
+    du MSX1 et de l'ADAM mais n'a pas été émulé lui-même ; ses sprites, comme ceux du TO7 en 8 couleurs, sont donc
     seulement \textbf{validés par tests (vecteurs)}, comme \id{pc-raw},
     les exports du Tandy 1000 (contrôlés dans DOSBox-X, qui n'émule pas un
     vrai SL/TL/RL : section~\ref{sec:tandy}),

@@ -55,7 +55,9 @@ mod tests {
 
     #[test]
     fn hardware_modes_are_those_of_the_msx1() {
-        assert_eq!(&MODES[..2], msx1::MODES);
+        assert_eq!(&MODES[..2], msx1::HW_MODES);
+        // Mêmes modes que le MSX1 et le TI-99/4A depuis ADR-079.
+        assert_eq!(MODES, msx1::MODES);
         assert_eq!(MODES[2], tms9918::GRAPHIC2);
         let ids: Vec<&str> = MODES.iter().map(|m| m.id).collect();
         assert_eq!(ids, ["hw-sprite", "hw-composite", "sw-graphic2"]);

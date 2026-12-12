@@ -843,4 +843,11 @@ pub(crate) static COMMENTS: &[&str] = &[
     ts!("VRAM entièrement à 0 (motifs et couleurs : fond R7)"),
     ts!("table des noms : 0 à 255 dans chaque tiers"),
     ts!("écran allumé (R1 bit 6), NMI coupée"),
+    // MSX1, cartouche Graphic II (ADR-079).
+    ts!("Cartouche MSX1 d'exemple (Graphic II, SCREEN 2) générée par l'éditeur de sprites rétro."),
+    ts!(
+        "CPU Z80, assembleur sjasmplus ; VDP TMS9918A/9928A/9929A (ports &98 données, &99 contrôle)."
+    ),
+    ts!("table des sprites : &D0 arrête la lecture (aucun sprite)"),
+    ts!("écran allumé (R1 bit 6), interruption coupée"),
 ];

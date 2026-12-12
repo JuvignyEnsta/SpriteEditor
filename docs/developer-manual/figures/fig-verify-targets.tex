@@ -14,6 +14,8 @@
 % (programmes BASIC 3.5, ADR-077 ; légende descendue de 1,2) ; ligne adam le
 % même jour (Coleco ADAM dans MAME, pilote adam, ADR-078 ; légende descendue
 % de 1,2).
+% Lignes msx1 et adam complétées le même jour (ADR-079 : cartouche Graphic II
+% msx1_g2_example_rom, module msx1_g2 ; pilote coleco et cible colecovision).
 % Dernière ligne (29 novembre 2026) : rp6502 et rp6502-basic, Picocomputer 6502. générateurs de crates/sprite-formats/src/asm.rs.
 % Trente-trois cibles dans main.rs depuis le 28 novembre 2026 (a2-basic,
 % dixième ligne : programmes Applesoft des familles A et B, texte saisi
@@ -92,7 +94,7 @@
     qlbasic/ql-basic/{\texttt{\_bas} de \texttt{ql-basic(-ext)}\\(\texttt{exemple=non}) + lignes}/{aucune : texte\\dans MDV1}/{sQLux v1.1.2, Minerva\\2 familles × 2 modes}/x11/{fenêtre X11 après 20 s\\512×256 (1:1)}/{rectangles et zones\\témoins, exact},
     a2basic/a2-basic/{\texttt{.bas} de \texttt{a2-basic(-ext)}\\(\texttt{exemple=non}) + lignes}/{aucune : texte\\saisi au clavier}/{MAME 0.264, apple2e\\2 familles × 3 modes}/nat/{Lua : saisie, témoin,\\\texttt{snapshot} 560×192}/{écran entier, exact\\(NTSC ; blocs)},
     cpcplus/cpcplus/{\texttt{cpcplus\_example\_cpr}\\\texttt{cpcplus\_sw\_example\_cpr}}/{sjasmplus\\\texttt{.cpr}}/{cpcec \texttt{-m3} : ×1, ×2, ×4\\modes 0, 1, 2}/x11/{fenêtre X11}/{sprite repéré (×$n$) ;\\écran entier (modes)},
-    msx1/msx1/{\texttt{msx1\_example\_rom}}/{sjasmplus\\\texttt{.rom} 16 Ko}/{msxec \texttt{-m0}\\\emph{et} openMSX 19.1}/mix/{msxec : X11 ×2\\openMSX : \texttt{-raw}}/{256×192 pixels\\dans chaque émulateur},
+    msx1/msx1/{\texttt{msx1\_example\_rom}\\(+ \texttt{msx1\_g2\_example\_rom})}/{sjasmplus\\\texttt{.rom} 16 Ko}/{msxec \texttt{-m0}\\\emph{et} openMSX 19.1}/mix/{msxec : X11 ×2\\openMSX : \texttt{-raw}}/{256×192 pixels\\dans chaque émulateur},
     msx2/msx2/{\texttt{msx2\_example\_rom}}/{sjasmplus\\\texttt{.rom}}/{msxec \texttt{-m1}\\\emph{et} openMSX 19.1}/mix/{msxec : X11 ×2\\openMSX : \texttt{-raw}}/{256×192 pixels\\dans chaque émulateur},
     msx2or/msx2-or/{\texttt{msx2\_example\_rom}\\bit CC posé (\texttt{|0x40})}/{sjasmplus\\\texttt{.rom}}/{openMSX (arbitre)\\et msxec}/mix/{msxec : X11 ×2\\openMSX : \texttt{-raw}}/{\texttt{render\_scene}\\écart msxec compté},
     msx2sw/msx2-sw/{\texttt{msx2\_bmp\_example\_rom}\\(+ \texttt{msx2\_bmp\_draw})}/{sjasmplus\\\texttt{.rom} 16 Ko}/{openMSX 19.1\\C-BIOS MSX2}/nat/{\texttt{screenshot -raw}\\\texttt{-doublesize}, (64, 28)}/{256/512 × 212,\\valeurs classées},
@@ -116,7 +118,7 @@
     tandy/tandy/{\texttt{tandy\_example\_com}\\(+ \texttt{tandy\_draw\_masked})}/{vasm x86\\\texttt{.COM}}/{DOSBox-X 2024.03.01\\\texttt{machine=tandy}}/x11/{fenêtre X11\\640×400 (1×2)}/{2 cas + refus, RVB\\(± 4) ; second modèle},
     plus/plus4/{\texttt{plus4\_example\_prg}\\(+ \texttt{plus4\_draw\_masked})}/{vasm 6502\\\texttt{.prg}, \$1001}/{VICE 3.7.1 \texttt{xplus4}\\Plus/4 et C16}/nat/{\texttt{-exitscreenshot}\\384×288}/{320×200 entier, 4 cas\\couleurs exactes},
     plusb/plus4-basic/{\texttt{.bas} \texttt{plus4-basic}\\+ lignes 60000}/{aucune : \texttt{.prg}\\tokenisé par l'éditeur}/{VICE 3.7.1 \texttt{xplus4}\\C16 et Plus/4}/nat/{\texttt{-exitscreenshot}\\384×288}/{320×200 entier, 5 cas\\+ 2 exemples},
-    adam/adam/{\texttt{coleco\_example\_rom}\\(+ \texttt{tms\_g2\_draw})}/{sjasmplus\\\texttt{.rom}, \$8000}/{MAME 0.264, adam\\\texttt{-video none}}/nat/{Lua : \texttt{snapshot}\\280×216 (bordure)}/{280×216 entier, 5 cas\\couleurs exactes},
+    adam/adam/{\texttt{coleco\_example\_rom}\\(+ \texttt{tms\_g2\_draw})}/{sjasmplus\\\texttt{.rom}, \$8000}/{MAME 0.264, adam\\et coleco, \texttt{-video none}}/nat/{Lua : \texttt{snapshot}\\280×216 (bordure)}/{280×216 entier, 5 cas\\couleurs exactes},
     ql/ql/{\texttt{ql\_example}\\(+ \texttt{ql\_draw\_masked})}/{vasm \texttt{-m68008}\\\texttt{-Fbin}, MDV1}/{sQLux v1.1.2, Minerva\\\texttt{-{}-boot\_cmd}}/x11/{fenêtre X11\\512×256 (1:1)}/{512/256 × 256\\couleurs exactes},
     apple2gs/apple2gs/{\texttt{gs\_example}\\(+ \texttt{gs\_draw\_masked},\\\texttt{gs\_draw\_scb})}/{ca65 + ld65\\binaire, \$00:2000}/{MAME 0.264, apple2gs\\et apple2gsr1}/nat/{Lua : \texttt{PB}, \texttt{PC} ;\\\texttt{snapshot} 704×231}/{640 col. × 200, 5 cas\\× 2 ROM (SCB, rempl.,\\640) ; couleurs exactes},
     apple2/apple2/{\texttt{a2\_example}\\\texttt{a2\_lores\_example}\\\texttt{a2\_dhgr\_example}}/{vasm 6502\\binaire, \$6000}/{MAME 0.264, apple2e\\slots 4 et 6 vides}/nat/{Lua : \texttt{snapshot}\\560×192, 4 modes}/{HGR, DHGR : rendu\\NTSC de MAME ;\\LGR, DLGR : blocs},

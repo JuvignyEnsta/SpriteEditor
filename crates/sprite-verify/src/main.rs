@@ -22,10 +22,14 @@
 //!   de X, 16 sprites sur les mêmes lignes), cpcec ;
 //! - `msx1`, `msx2`, `msx2-or` : exports MSX dans msxec **et** openMSX
 //!   (voir [`msxemu`]) ; `msx2-or` vérifie la combinaison OU (bit CC) ;
+//!   `msx1` comprend aussi les cartouches Graphic II `msx1-g2-rom` (voir
+//!   [`msx1_g2`]) ;
 //! - `adam` : `coleco-rom` (Coleco ADAM, TMS9928A) : sprites matériels
 //!   simples, composés et en grille × couches, Graphic II logiciel masqué sur
 //!   fond rayé ; MAME (pilote `adam`, ROM de l'utilisateur lues en place,
 //!   sans fenêtre ; pilote `coleco` aussi si `coleco.zip` est présent) ;
+//! - `colecovision` : mêmes cas dans le seul pilote `coleco` de MAME
+//!   (ColecoVision, BIOS `coleco.zip` lu en place ; échoue s'il manque) ;
 //! - `msx1-composite` : sprites composés du TMS9918A (plans superposés,
 //!   cartouche `msx1-rom` composée et limite de 4 sprites par ligne, motif
 //!   vide compris), msxec et openMSX ;
@@ -161,6 +165,7 @@ mod ep_basic;
 mod gwbasic;
 mod msx;
 mod msx1_composite;
+mod msx1_g2;
 mod msx2_composite;
 mod msx2_sw;
 mod msx2plus;
@@ -267,6 +272,13 @@ fn main() -> ExitCode {
     if what == "adam" || what == "all" {
         results.push(adam::run().unwrap_or_else(|e| Outcome {
             name: "adam",
+            ok: false,
+            details: vec![format!("erreur : {e}")],
+        }));
+    }
+    if what == "colecovision" || what == "all" {
+        results.push(adam::run_colecovision().unwrap_or_else(|e| Outcome {
+            name: "colecovision",
             ok: false,
             details: vec![format!("erreur : {e}")],
         }));
@@ -687,7 +699,7 @@ fn main() -> ExitCode {
     capture::shutdown();
     if results.is_empty() {
         eprintln!(
-            "usage : sprite-verify [spectrum|zx-basic|zx-boriel|c64|c64-composite|c64-basic|c64-basic-composite|plus4|plus4-basic|cpc|cpc-basic|cpcplus|cpcplus-composite|cpcplus-basic|msx1|msx1-composite|msx-basic|msx-basic-bitmap|msx-basic-composite|msx2|msx2-or|msx2-composite|msx2-sw|msx2plus|turbor|sam|sam-basic|amiga|amiga-composite|aga|aga-composite|amiga-sw|amos|amos-tokens|amospro|amospro-tokens|stos|stos-tokens|apple2|a2-basic|apple2gs|archimedes|dai|dai-basic|enterprise|ep-basic|rp6502|rp6502-basic|rp6502-composite|atari|next|next-composite|oric|oric-basic|ql|ql-basic|thomson|thomson-basic|cga|ega|gwbasic|tandy|vga|all]"
+            "usage : sprite-verify [spectrum|zx-basic|zx-boriel|c64|c64-composite|c64-basic|c64-basic-composite|plus4|plus4-basic|cpc|cpc-basic|cpcplus|cpcplus-composite|cpcplus-basic|adam|colecovision|msx1|msx1-composite|msx-basic|msx-basic-bitmap|msx-basic-composite|msx2|msx2-or|msx2-composite|msx2-sw|msx2plus|turbor|sam|sam-basic|amiga|amiga-composite|aga|aga-composite|amiga-sw|amos|amos-tokens|amospro|amospro-tokens|stos|stos-tokens|apple2|a2-basic|apple2gs|archimedes|dai|dai-basic|enterprise|ep-basic|rp6502|rp6502-basic|rp6502-composite|atari|next|next-composite|oric|oric-basic|ql|ql-basic|thomson|thomson-basic|cga|ega|gwbasic|tandy|vga|all]"
         );
         return ExitCode::from(2);
     }

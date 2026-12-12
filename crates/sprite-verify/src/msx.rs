@@ -5,6 +5,9 @@
 //! sprites 16×16, copie les motifs exportés et place trois sprites de deux
 //! couleurs, dont deux qui se chevauchent (le sprite de plus petit numéro
 //! est devant). Capture de l'écran : voir [`crate::msxemu`].
+//!
+//! La cible comprend aussi deux cas Graphic II (SCREEN 2) : cartouches
+//! `msx1-g2-rom` exportées, voir [`crate::msx1_g2`] (ADR-079).
 
 use crate::msxemu::{MsxEmu, capture};
 use crate::{Outcome, work_dir};
@@ -126,6 +129,7 @@ pub fn run() -> Result<Outcome, String> {
     }
     let candidates = [BACKDROP as u32, COLOURS[0], COLOURS[1]];
     let mut details = vec![
+        "— cas 1 : hw-sprite, motifs msx1-patterns —".into(),
         format!("3 sprites 16×16 (x, y, motif, couleur) : {sprites:?} ; fond {BACKDROP}"),
         format!("contrôle dessin ↔ motif exporté : {drawing} écart(s)"),
     ];
@@ -134,7 +138,7 @@ pub fn run() -> Result<Outcome, String> {
     if emus.is_empty() {
         return Err("aucun émulateur MSX (msxec ou openmsx)".into());
     }
-    for emu in emus {
+    for &emu in &emus {
         let shot = capture(emu, &dir, "verif.rom", false)?;
         let mut mismatches = 0;
         let mut first = None;
@@ -157,6 +161,8 @@ pub fn run() -> Result<Outcome, String> {
             details.push(format!("  premier écart (x, y, attendu, capturé) : {f:?}"));
         }
     }
+    // Graphic II logiciel (SCREEN 2, ADR-079) : cartouches msx1-g2-rom.
+    ok &= crate::msx1_g2::cases(&dir, &emus, &mut details)?;
     details.push(format!("fichiers : {}", dir.display()));
     Ok(Outcome {
         name: "msx1",

@@ -6168,3 +6168,30 @@ msgstr "Namenstabelle: 0 bis 255 in jedem Drittel"
 
 msgid "écran allumé (R1 bit 6), NMI coupée"
 msgstr "Bildschirm an (R1 Bit 6), NMI abgeschaltet"
+
+msgid "Cartouche MSX1 d'exemple (Graphic II, SCREEN 2) générée par l'éditeur de sprites rétro."
+msgstr "Beispiel-MSX1-Modul (Graphic II, SCREEN 2), erzeugt vom Retro-Sprite-Editor."
+
+msgid "CPU Z80, assembleur sjasmplus ; VDP TMS9918A/9928A/9929A (ports &98 données, &99 contrôle)."
+msgstr "CPU Z80, Assembler sjasmplus; VDP TMS9918A/9928A/9929A (Ports &98 Daten, &99 Steuerung)."
+
+msgid "table des sprites : &D0 arrête la lecture (aucun sprite)"
+msgstr "Sprite-Tabelle: &D0 beendet das Lesen (kein Sprite)"
+
+msgid "écran allumé (R1 bit 6), interruption coupée"
+msgstr "Bildschirm an (R1 Bit 6), Interrupt aus"
+
+msgid "Machine : MSX1 (SCREEN 2 ; TMS9918A, 9928A ou 9929A) ; VDP sur les ports $98 (données) et $99 (contrôle) ; SCREEN 2 du MSX-BASIC remplit la table des noms de 0 à 255 par tiers (motifs en &H0000, couleurs en &H2000) ; routine et cartouche d'exemple : msx1-g2-rom."
+msgstr "Maschine: MSX1 (SCREEN 2; TMS9918A, 9928A oder 9929A); VDP an den Ports $98 (Daten) und $99 (Steuerung); SCREEN 2 des MSX-BASIC füllt die Namenstabelle in jedem Drittel mit 0 bis 255 (Muster bei &H0000, Farben bei &H2000); Routine und Beispielmodul: msx1-g2-rom."
+
+msgid "Machine : TI-99/4A (« bitmap mode » ; TMS9918A, TMS9929A sur les versions PAL ; absent du TMS9918 du TI-99/4) ; VDP en mémoire : >8C00 écriture des données, >8C02 adresse et registres, >8800 lecture des données, >8802 état ; aucun programme d'exemple : données seules, non exécutées en émulateur (validé par tests)."
+msgstr "Maschine: TI-99/4A („bitmap mode“; TMS9918A, TMS9929A bei den PAL-Versionen; fehlt im TMS9918 des TI-99/4); VDP im Speicher: >8C00 Daten schreiben, >8C02 Adresse und Register, >8800 Daten lesen, >8802 Status; kein Beispielprogramm: nur Daten, nicht im Emulator ausgeführt (durch Tests geprüft)."
+
+msgid "sprite « {} », frame {} : {} octets de données Graphic II, la cartouche MSX1 d'exemple de 16 Ko en accepte {} au plus ; réduisez le sprite ou exportez les données seules (tms-graphic2)"
+msgstr "Sprite „{}“, Frame {}: {} Byte Graphic-II-Daten, das 16-KB-Beispielmodul für MSX1 nimmt höchstens {} auf; verkleinern Sie das Sprite oder exportieren Sie nur die Daten (tms-graphic2)"
+
+msgid "MSX1 : cartouche d'exemple Graphic II (.rom, sjasmplus) affichant un sprite logiciel masqué"
+msgstr "MSX1: Graphic-II-Beispielmodul (.rom, sjasmplus), das ein maskiertes Software-Sprite anzeigt"
+
+msgid "exemple.asm (sjasmplus → exemple.rom, cartouche de 16 Ko en &4000, en-tête « AB ») : programme le VDP TMS9918A en Graphic II (SCREEN 2 ; ports &98 données, &99 contrôle ; noms &1800 remplis de 0 à 255 par tiers, couleurs &2000, motifs &0000, table des sprites terminée par &D0), écran éteint pendant les écritures, interruptions masquées, puis fond rayé et première frame tms-graphic2 affichée deux fois par la routine tms_g2_draw (fournie aussi seule dans tms_g2_draw.asm, la même que celle de coleco-rom : Z80, ports et tables en constantes). Frame de 15 Ko au plus (cartouche de 16 Ko) ; au-delà, l'export est refusé : exporter les données tms-graphic2 seules. Vérifié dans msxec et openMSX (C-BIOS MSX1) : sprite-verify msx1."
+msgstr "exemple.asm (sjasmplus → exemple.rom, 16-KB-Modul bei &4000, Kopf „AB“): programmiert den VDP TMS9918A in Graphic II (SCREEN 2; Ports &98 Daten, &99 Steuerung; Namen bei &1800 in jedem Drittel mit 0 bis 255 gefüllt, Farben &2000, Muster &0000, Sprite-Tabelle mit &D0 abgeschlossen), Bildschirm während der Schreibzugriffe aus, Interrupts gesperrt, dann gestreifter Hintergrund und erster tms-graphic2-Frame, zweimal von der Routine tms_g2_draw gezeichnet (auch einzeln in tms_g2_draw.asm geliefert, dieselbe wie bei coleco-rom: Z80, Ports und Tabellen als Konstanten). Frame höchstens 15 KB (16-KB-Modul); darüber wird der Export abgelehnt: nur die tms-graphic2-Daten exportieren. Geprüft in msxec und openMSX (C-BIOS MSX1): sprite-verify msx1."

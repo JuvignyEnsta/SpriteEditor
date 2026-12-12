@@ -6168,3 +6168,30 @@ msgstr "tabla de nombres: 0 a 255 en cada tercio"
 
 msgid "écran allumé (R1 bit 6), NMI coupée"
 msgstr "pantalla encendida (R1 bit 6), NMI desactivada"
+
+msgid "Cartouche MSX1 d'exemple (Graphic II, SCREEN 2) générée par l'éditeur de sprites rétro."
+msgstr "Cartucho MSX1 de ejemplo (Graphic II, SCREEN 2) generado por el editor de sprites retro."
+
+msgid "CPU Z80, assembleur sjasmplus ; VDP TMS9918A/9928A/9929A (ports &98 données, &99 contrôle)."
+msgstr "CPU Z80, ensamblador sjasmplus; VDP TMS9918A/9928A/9929A (puertos &98 datos, &99 control)."
+
+msgid "table des sprites : &D0 arrête la lecture (aucun sprite)"
+msgstr "tabla de sprites: &D0 detiene la lectura (ningún sprite)"
+
+msgid "écran allumé (R1 bit 6), interruption coupée"
+msgstr "pantalla encendida (R1 bit 6), interrupción desactivada"
+
+msgid "Machine : MSX1 (SCREEN 2 ; TMS9918A, 9928A ou 9929A) ; VDP sur les ports $98 (données) et $99 (contrôle) ; SCREEN 2 du MSX-BASIC remplit la table des noms de 0 à 255 par tiers (motifs en &H0000, couleurs en &H2000) ; routine et cartouche d'exemple : msx1-g2-rom."
+msgstr "Máquina: MSX1 (SCREEN 2; TMS9918A, 9928A o 9929A); VDP en los puertos $98 (datos) y $99 (control); SCREEN 2 del MSX-BASIC llena la tabla de nombres con 0 a 255 en cada tercio (patrones en &H0000, colores en &H2000); rutina y cartucho de ejemplo: msx1-g2-rom."
+
+msgid "Machine : TI-99/4A (« bitmap mode » ; TMS9918A, TMS9929A sur les versions PAL ; absent du TMS9918 du TI-99/4) ; VDP en mémoire : >8C00 écriture des données, >8C02 adresse et registres, >8800 lecture des données, >8802 état ; aucun programme d'exemple : données seules, non exécutées en émulateur (validé par tests)."
+msgstr "Máquina: TI-99/4A («bitmap mode»; TMS9918A, TMS9929A en las versiones PAL; ausente del TMS9918 del TI-99/4); VDP en memoria: >8C00 escritura de datos, >8C02 dirección y registros, >8800 lectura de datos, >8802 estado; ningún programa de ejemplo: solo datos, no ejecutados en emulador (validado por pruebas)."
+
+msgid "sprite « {} », frame {} : {} octets de données Graphic II, la cartouche MSX1 d'exemple de 16 Ko en accepte {} au plus ; réduisez le sprite ou exportez les données seules (tms-graphic2)"
+msgstr "sprite «{}», frame {}: {} bytes de datos Graphic II, el cartucho MSX1 de ejemplo de 16 KB admite {} como máximo; reduzca el sprite o exporte solo los datos (tms-graphic2)"
+
+msgid "MSX1 : cartouche d'exemple Graphic II (.rom, sjasmplus) affichant un sprite logiciel masqué"
+msgstr "MSX1: cartucho de ejemplo Graphic II (.rom, sjasmplus) que muestra un sprite por software enmascarado"
+
+msgid "exemple.asm (sjasmplus → exemple.rom, cartouche de 16 Ko en &4000, en-tête « AB ») : programme le VDP TMS9918A en Graphic II (SCREEN 2 ; ports &98 données, &99 contrôle ; noms &1800 remplis de 0 à 255 par tiers, couleurs &2000, motifs &0000, table des sprites terminée par &D0), écran éteint pendant les écritures, interruptions masquées, puis fond rayé et première frame tms-graphic2 affichée deux fois par la routine tms_g2_draw (fournie aussi seule dans tms_g2_draw.asm, la même que celle de coleco-rom : Z80, ports et tables en constantes). Frame de 15 Ko au plus (cartouche de 16 Ko) ; au-delà, l'export est refusé : exporter les données tms-graphic2 seules. Vérifié dans msxec et openMSX (C-BIOS MSX1) : sprite-verify msx1."
+msgstr "exemple.asm (sjasmplus → exemple.rom, cartucho de 16 KB en &4000, cabecera «AB»): programa el VDP TMS9918A en Graphic II (SCREEN 2; puertos &98 datos, &99 control; nombres en &1800 llenos de 0 a 255 en cada tercio, colores &2000, patrones &0000, tabla de sprites terminada con &D0), pantalla apagada durante las escrituras, interrupciones enmascaradas, y luego fondo rayado y primer frame tms-graphic2 dibujado dos veces por la rutina tms_g2_draw (suministrada también sola en tms_g2_draw.asm, la misma que la de coleco-rom: Z80, puertos y tablas como constantes). Frame de 15 KB como máximo (cartucho de 16 KB); por encima se rechaza la exportación: exporte solo los datos tms-graphic2. Verificado en msxec y openMSX (C-BIOS MSX1): sprite-verify msx1."

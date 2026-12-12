@@ -3748,7 +3748,14 @@ cherche \fichier{adam.zip} dans \code{ADAM\_ROMPATH},
 \fichier{/media/<utilisateur>/SHARE/bios/mame}, et passe ce répertoire à
 \code{-rompath} (aucun autre fichier n'y est ouvert). Si
 \fichier{coleco.zip} s'y trouve, chaque cartouche est aussi lancée par le
-pilote \code{coleco} (ColecoVision) ; sinon une ligne du rapport le dit.
+pilote \code{coleco} (ColecoVision, option \code{-cart}) ; sinon une
+ligne du rapport le dit. La cible \code{colecovision} (ADR-079,
+\code{adam::run\_colecovision}, répertoire \fichier{target/verify/colecovision})
+lance les mêmes cas dans le seul pilote \code{coleco} ; elle cherche
+\fichier{coleco.zip} (variable \code{COLECO\_ROMPATH} en tête, puis les
+mêmes répertoires) et \emph{échoue} s'il manque : c'est elle qui fonde le
+statut du ColecoVision. \code{adam::run} et \code{run\_colecovision}
+partagent \code{run\_target(nom)} ; \code{rom\_dir(archive, variable)}.
 \code{mame -verifyroms adam} signale comme \enquote{mauvaises} des ROM
 facultatives de variantes du contrôleur de disquette
 (\fichier{adam\_fdc.zip}) ; l'ADAM démarre normalement.
@@ -3797,6 +3804,70 @@ sur les 280×216 pixels dans les cinq cas ; 269 pixels opaques sur 269
 (24×16) et 374 sur 374 (8×56) aux couleurs dessinées. \fichier{coleco.zip}
 absent : ColecoVision non émulé. Aucun processus \code{mame} ni
 \code{Xephyr} ne reste après l'exécution (contrôle par \code{ps}).
+
+\paragraph{ColecoVision (12~décembre 2026, ADR-079).} L'utilisateur a
+fourni \fichier{coleco.zip} (\code{mame -verifyroms coleco} : bon), lu en
+place. \code{sprite-verify adam} : cinq cas, pilotes \code{adam}
+\emph{et} \code{coleco}, \textbf{0~pixel différent} partout (même capture
+de 280×216 : le pilote \code{coleco} emploie le même \code{set\_raw}) ;
+\code{sprite-verify colecovision} : les cinq cas dans \code{coleco} seul,
+\textbf{0~pixel différent}. Aucun processus restant (\code{ps}).
+
+\subsection{MSX1 : Graphic~II (\fichier{msx1\_g2.rs}, ADR-079)}
+\label{sec:verif-msx1-g2}
+
+La cible \code{msx1} (\fichier{msx.rs}) appelle, après son cas de sprites
+matériels, \code{msx1\_g2::cases} : deux cas Graphic~II dans chaque
+émulateur MSX disponible (msxec \code{-m0} et openMSX 19.1, machine
+\code{C-BIOS\_MSX1}, isolation Xephyr de \fichier{capture.rs} ; capture
+\code{msxemu::capture}). Projets : ceux des cas~4 et~5 de \code{adam}
+(\code{adam::g2\_project("msx1", …)}, \code{g2\_wide}, \code{g2\_tall}) :
+segments à deux couleurs (contrainte 8×1), masque sur le fond rayé, sprite
+8×56 qui traverse la ligne~64 (limite des tiers). Chaque cas exporte
+\code{msx1-g2-rom}, l'assemble, vérifie que le \fichier{.g2s} est
+identique à \code{tms-graphic2} du même projet converti vers l'ADAM, et
+calcule l'écran attendu avec \code{adam::g2\_screen} (modèle
+\code{tms\_graphic2::Screen}, pixels opaques de la seconde copie comparés
+aux couleurs dessinées).
+
+\paragraph{Comparaison à une permutation de palette près.} Les palettes de
+msxec et d'openMSX ne sont pas celle de MAME retenue par l'éditeur ;
+\code{compare\_mapped} retient, pour chaque code attendu, la couleur
+capturée majoritaire, compte \emph{tous} les pixels de l'écran 256×192
+qui s'en écartent et refuse deux codes de même couleur capturée
+(\code{merged}) : un pixel du mauvais code est toujours compté, sauf si
+deux codes sont confondus, ce qui fait échouer le cas. Test sans
+émulateur : \code{msx1\_projects\_are\_compliant\_and\_match\_the\_adam\_data}.
+
+\paragraph{Résultat (12~décembre 2026).} msxec 20241224 et openMSX 19.1 :
+\textbf{0~pixel différent} et 0~code confondu dans les deux cas
+(7 et 14~codes distincts) ; 269/269 et 374/374 pixels opaques aux couleurs
+dessinées ; données identiques à celles de l'ADAM. Le cas de sprites
+matériels d'avant reste à 0~écart. Aucun processus msxec, openMSX ni
+Xephyr restant (\code{ps}).
+
+\paragraph{Tests automatisés (ADR-079).}
+\fichier{sprite-hardware/tests/tms\_graphic2.rs},
+\code{profiles::ti99::tests}, \code{profiles::adam::tests},
+\code{export::tests::\{tms\_graphic2\_reference\_vector\_on\_msx1\_and\_ti99,
+msx1\_g2\_cartridge\_assembles\_and\_refuses\_large\_frames\}},
+\code{msx1\_and\_ti99\_graphic2\_full\_workflow}
+(\fichier{sprite-formats/tests/workflow.rs}, créer → dessiner → animer →
+annuler → sauvegarder → recharger → exporter, sur le MSX1 avec la
+cartouche et sur le TI-99/4A sans), \fichier{sprite-cli/tests/tms\_graphic2.rs}
+(profils, création, validation, exports, refus de l'écran entier par la
+cartouche, conversion depuis l'ADAM). Le TI-99/4A n'a pas de cible : ni
+ROM système ni programme d'exemple ; ses données sont celles des deux autres
+machines (même vecteur).
+
+\paragraph{Non-régression (ADR-079).} Un \code{sprite-cli} construit depuis
+9a139f9 dans un arbre de travail temporaire sous \fichier{target/}
+(\code{git worktree add}, supprimé ensuite) importe un PNG dans chacun des
+143~modes de ce commit, en quatre tailles ; \code{validate}, \code{info},
+\code{exporters} et chaque export proposé sont lancés par l'ancien et le
+nouveau binaire et comparés octet par octet : 572~projets, 1\,716~sorties
+de commandes, 3\,844~exports (2\,661 réussis, refus identiques), soit
+5\,560~comparaisons, \textbf{0~différence} (12~décembre 2026).
 
 \subsection{Programmes GW-BASIC dans DOSBox (8~décembre 2026)}
 \label{sec:verif-gwbasic}

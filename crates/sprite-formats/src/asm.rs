@@ -35,6 +35,7 @@
 //!   [`cpcplus_example_cpr`] (CPC Plus), [`msx1_example_rom`],
 //!   [`msx2_example_rom`], [`TMS_G2_DRAW`] et [`coleco_example_rom`]
 //!   (Coleco ADAM et ColecoVision, sprites matériels et Graphic II),
+//!   [`msx1_g2_example_rom`] (MSX1, Graphic II),
 //!   [`MSX2_BMP_DRAW`] et [`msx2_bmp_example_rom`]
 //!   (MSX2, SCREEN 5 à 8), [`YJK_DRAW`] et [`yjk_example_rom`] (MSX2+ et
 //!   turbo R, SCREEN 12), [`SAM_DRAW_MASKED`] et [`sam_example_sbt`] (SAM
@@ -779,6 +780,167 @@ g2d_rmw:
         ret
 "#;
 
+/// Paramètres de la cartouche MSX1 d'exemple en Graphic II
+/// ([`msx1_g2_example_rom`], export `msx1-g2-rom`).
+pub struct Msx1G2Example<'a> {
+    /// Nom de la cartouche produite par sjasmplus (`OUTPUT`).
+    pub rom: &'a str,
+    /// Couleur de fond et de bordure (quartet bas du registre 7, 1–15).
+    pub backdrop: u8,
+    /// Fichier de données (une frame `tms-graphic2`).
+    pub data: &'a str,
+    /// Motifs du fond : octets des lignes paires et impaires.
+    pub background: [u8; 2],
+    /// Octet de couleur du fond (quartet haut : bits à 1).
+    pub colour: u8,
+    /// Largeur de la frame en segments.
+    pub columns: u8,
+    /// Hauteur de la frame en lignes.
+    pub height: u8,
+    /// Positions (colonne 0–31, ligne 0–191).
+    pub positions: &'a [(u8, u8)],
+}
+
+/// Remplissage du fond Graphic II (motifs rayés, couleur unique) et appels
+/// de [`TMS_G2_DRAW`] aux positions demandées : partie commune des
+/// cartouches d'exemple ColecoVision/ADAM et MSX1. Les constantes
+/// `VDP_DATA`, `G2_PATTERNS`, `G2_COLOURS` et la routine `vram_ecriture`
+/// sont celles du programme appelant.
+fn g2_background_and_calls(
+    background: [u8; 2],
+    colour: u8,
+    columns: u8,
+    height: u8,
+    positions: &[(u8, u8)],
+) -> String {
+    let mut calls = format!(
+        "        ld de, G2_PATTERNS      ; fond : motifs rayés (lignes paires, impaires)
+        call vram_ecriture
+        ld bc, 3072
+.fond:  ld a, 0x{p0:02X}
+        out (VDP_DATA), a
+        ld a, 0x{p1:02X}
+        out (VDP_DATA), a
+        dec bc
+        ld a, b
+        or c
+        jr nz, .fond
+        ld de, G2_COLOURS       ; fond : une paire de couleurs
+        call vram_ecriture
+        ld bc, 6144
+.couleur:
+        ld a, 0x{colour:02X}
+        out (VDP_DATA), a
+        dec bc
+        ld a, b
+        or c
+        jr nz, .couleur
+",
+        p0 = background[0],
+        p1 = background[1],
+    );
+    for &(col, line) in positions {
+        calls.push_str(&format!(
+            "        ld hl, sprite           ; colonne {col}, ligne {line}\n        ld bc, 0x{height:02X}{columns:02X}\n        ld de, 0x{line:02X}{col:02X}\n        call tms_g2_draw\n"
+        ));
+    }
+    calls
+}
+
+/// Cartouche MSX1 d'exemple en **Graphic II** (SCREEN 2 ; sjasmplus, Z80),
+/// sur le modèle de [`msx1_example_rom`] : 16 Ko en `&4000`, en-tête « AB »
+/// (le BIOS appelle `INIT` au démarrage), interruptions masquées, état du
+/// VDP lu (bascule d'écriture remise à zéro), registres écran éteint
+/// (R0 = `&02` : M3, R1 = `&80` : 16 Ko, écran et interruption coupés,
+/// R2 = `&06` : noms en `&1800`, R3 = `&FF` : couleurs en `&2000`, R4 =
+/// `&03` : motifs en `&0000`, R5 = `&36`, R6 = `&07`, R7 = fond), VRAM
+/// effacée, table des noms remplie de 0 à 255 par tiers (comme `SCREEN 2`
+/// du MSX-BASIC), table des sprites terminée par `&D0` (aucun sprite
+/// matériel), fond rayé, appels de [`TMS_G2_DRAW`] (ports `&98`/`&99` en
+/// constantes), écran allumé (R1 = `&C0`) et boucle infinie. Le fichier fait
+/// exactement 16 Ko (`ASSERT` si les données débordent).
+pub fn msx1_g2_example_rom(e: &Msx1G2Example<'_>) -> String {
+    let calls = g2_background_and_calls(e.background, e.colour, e.columns, e.height, e.positions);
+    format!(
+        r#"; Cartouche MSX1 d'exemple (Graphic II, SCREEN 2) générée par l'éditeur de sprites rétro.
+; CPU Z80, assembleur sjasmplus ; VDP TMS9918A/9928A/9929A (ports &98 données, &99 contrôle).
+; Assemblage : sjasmplus <ce fichier>.asm  -> {rom}
+VDP_DATA    EQU 0x98
+VDP_CTRL    EQU 0x99
+G2_PATTERNS EQU 0x0000
+G2_COLOURS  EQU 0x2000
+        OUTPUT "{rom}"
+        ORG 0x4000
+        db "AB"
+        dw init
+        ds 12, 0
+init:
+        di
+        in a, (VDP_CTRL)        ; lecture de l'état : bascule d'écriture remise à zéro
+        ld hl, registres
+        ld b, 8
+        ld c, 0x80
+.reg:   ld a, (hl)              ; valeur, puis &80 + numéro de registre
+        out (VDP_CTRL), a
+        ld a, c
+        out (VDP_CTRL), a
+        inc hl
+        inc c
+        djnz .reg
+        ld de, 0x0000           ; VRAM entièrement à 0 (motifs et couleurs : fond R7)
+        call vram_ecriture
+        ld bc, 0x4000
+.efface:
+        xor a
+        out (VDP_DATA), a
+        dec bc
+        ld a, b
+        or c
+        jr nz, .efface
+        ld de, 0x1800           ; table des noms : 0 à 255 dans chaque tiers
+        call vram_ecriture
+        ld b, 3
+.tiers: xor a
+.nom:   out (VDP_DATA), a
+        inc a
+        jr nz, .nom
+        djnz .tiers
+        ld de, 0x1B00           ; table des sprites : &D0 arrête la lecture (aucun sprite)
+        call vram_ecriture
+        ld a, 0xD0
+        out (VDP_DATA), a
+{calls}        ld a, 0xC0              ; écran allumé (R1 bit 6), interruption coupée
+        out (VDP_CTRL), a
+        ld a, 0x81
+        out (VDP_CTRL), a
+.boucle:
+        jr .boucle
+
+; vram_ecriture : adresse d'écriture VRAM = DE (14 bits). Détruit AF.
+vram_ecriture:
+        ld a, e
+        out (VDP_CTRL), a
+        ld a, d
+        and 0x3F
+        or 0x40
+        out (VDP_CTRL), a
+        ret
+
+registres:
+        db 0x02, 0x80, 0x06, 0xFF, 0x03, 0x36, 0x07, 0x{backdrop:02X}
+{routine}sprite:
+        INCBIN "{data}"
+fin:
+        ASSERT fin <= 0x8000, "cartouche de plus de 16 Ko"
+        BLOCK 0x8000 - fin, 0xFF
+"#,
+        rom = e.rom,
+        backdrop = e.backdrop & 0x0F,
+        routine = TMS_G2_DRAW,
+        data = e.data,
+    )
+}
+
 /// Contenu affiché par la cartouche d'exemple ColecoVision / Coleco ADAM.
 pub enum ColecoContent<'a> {
     /// Sprites matériels (modes `hw-sprite` et `hw-composite`) : motifs
@@ -878,37 +1040,7 @@ pub fn coleco_example_rom(e: &ColecoExample<'_>) -> String {
             height,
             positions,
         } => {
-            let mut calls = format!(
-                "        ld de, G2_PATTERNS      ; fond : motifs rayés (lignes paires, impaires)
-        call vram_ecriture
-        ld bc, 3072
-.fond:  ld a, 0x{p0:02X}
-        out (VDP_DATA), a
-        ld a, 0x{p1:02X}
-        out (VDP_DATA), a
-        dec bc
-        ld a, b
-        or c
-        jr nz, .fond
-        ld de, G2_COLOURS       ; fond : une paire de couleurs
-        call vram_ecriture
-        ld bc, 6144
-.couleur:
-        ld a, 0x{colour:02X}
-        out (VDP_DATA), a
-        dec bc
-        ld a, b
-        or c
-        jr nz, .couleur
-",
-                p0 = background[0],
-                p1 = background[1],
-            );
-            for &(col, line) in *positions {
-                calls.push_str(&format!(
-                    "        ld hl, sprite           ; colonne {col}, ligne {line}\n        ld bc, 0x{height:02X}{columns:02X}\n        ld de, 0x{line:02X}{col:02X}\n        call tms_g2_draw\n"
-                ));
-            }
+            let calls = g2_background_and_calls(*background, *colour, *columns, *height, positions);
             (
                 0x00,
                 calls,

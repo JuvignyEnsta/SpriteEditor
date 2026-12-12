@@ -211,7 +211,8 @@ Palette d'affichage : table de R. Nabet reprise par MAME
 de la fiche technique du TMS9928A (Y = 0,299 R + 0,587 G + 0,114 B, zéro à
 0,47 V) : modèle des signaux, non mesuré sur un moniteur ; valeurs
 inchangées, source précisée le 2026-12-12 (ADR-078). Le mode SCREEN 2
-(Graphic II) est modélisé sous `[tms9918-graphic2]` (Coleco ADAM).
+(Graphic II) est modélisé sous `[tms9918-graphic2]` (Coleco ADAM, puis
+MSX1 et TI-99/4A depuis ADR-079).
 
 ### [tms9918] TI-99/4A — sprites matériels (jalon 2)
 
@@ -2730,8 +2731,9 @@ non émulé séparément.
 ### [tms9918-graphic2] TMS9918A/9928A/9929A — Graphic II (mode 2), sprites logiciels (2026-12-12, ADR-078)
 
 Mode défini hors de toute machine (`profiles::tms9918::GRAPHIC2`, id
-`sw-graphic2`) ; employé par le Coleco ADAM, réutilisable par le MSX1
-(SCREEN 2) et le TI-99/4A (bitmap) sans changement.
+`sw-graphic2`) ; employé par le Coleco ADAM (ADR-078), puis, sans
+changement, par le MSX1 (SCREEN 2) et le TI-99/4A (« bitmap mode »)
+depuis le 2026-12-12 (ADR-079, section « MSX1 et TI-99/4A » ci-dessous).
 
 **Sources** (lues le 2026-12-12) :
 
@@ -2766,6 +2768,74 @@ attributs 8×1 des Thomson) ; largeur multiple de 8. « 16 couleurs » du mode
 TMS9918A n'impose pas des attributs 8×8 « comme le Spectrum » mais 2
 couleurs par segment **8×1**.
 
+#### MSX1 et TI-99/4A (2026-12-12, ADR-079)
+
+**Sources** (lues le 2026-12-12) :
+
+- **MAME 0.264**, `src/devices/video/tms9928a.cpp` : constructeurs des
+  variantes (`horz_total`, `is_50hz`, `is_reva`, `is_99`) : TMS9918A
+  `342, false, true, true`, TMS9928A `342, false, true, true`, TMS9929A
+  `342, true, true, true` ; TMS9918 et TMS9929 d'origine `is_reva` faux ;
+  le mode est calculé par `(m_reva ? (m_Regs[0] & 2) : 0) | …` (bit M3
+  ignoré sans « A ») ; `is_50hz` ne change que le balayage (313 lignes au
+  lieu de 262, début de l'image active en 13 + 51 au lieu de 13 + 27) ;
+- **MAME 0.264**, `src/mame/ti/ti99_4x.cpp` : TI-99/4A américain =
+  `TMS9918A`, européen (`ti99_4ae`) = `TMS9929A` ; TI-99/4 d'origine =
+  TMS9918/TMS9929, « tms9918/9928 has no bitmap mode » (en-tête du
+  fichier) ;
+- **MAME 0.264**, `src/devices/bus/ti99/internal/datamux.cpp` : lecture du
+  VDP si `(addr & 0xfc01) == 0x8800`, écriture si `== 0x8c00`, « A14
+  determines data or register » : `>8800` données, `>8802` état, `>8C00`
+  données, `>8C02` adresse et registres ;
+- ***MSX2 Technical Handbook***, ch. 4, § 3.5 « GRAPHIC 2, GRAPHIC 3
+  modes » (copie de Konamiman, GitHub) : GRAPHIC 2 « compatible to SCREEN
+  2 », tables des motifs et des couleurs de 6 144 octets, table des noms
+  divisée en trois parties qui désignent chacune 256 motifs.
+
+| Point | Valeur retenue | Source | Confiance |
+|---|---|---|---|
+| TMS9929A (MSX1 et TI-99/4A PAL) | même mode 2 que le TMS9918A : seul le balayage à 50 Hz diffère (bordures) ; l'écran actif reste 256×192 | MAME `tms9928a.cpp` | haute |
+| TMS9918/9929 sans « A » | pas de mode 2 : machines non concernées (TI-99/4 d'origine, hors catalogue) | MAME `tms9928a.cpp`, `ti99_4x.cpp` | haute |
+| MSX1 | SCREEN 2 = Graphic II ; ports `$98` données, `$99` contrôle ; tables placées par le programme (cartouche : noms `$1800`, couleurs `$2000`, motifs `$0000`, comme SCREEN 2) | MSX2 Technical Handbook ch. 4 § 3.5 ; `[tms9918]` | haute ; **validé par émulateur** |
+| TI-99/4A | même mode ; VDP en mémoire (`>8800`, `>8802`, `>8C00`, `>8C02`) | MAME `datamux.cpp`, `ti99_4x.cpp` | haute pour les faits ; **non émulé** |
+| VDP compatibles (Toshiba T6950/T7937A… de certains MSX1) | non étudiés ; les cartouches écrivent R3 = `$FF` et R4 = `$03` (tables complètes, sans dépendre des bits de masque) | — | **non vérifié** |
+| Désaccord avec `inception.md` | aucun nouveau | — | — |
+
+**Vérification MSX1** (`sprite-verify msx1`, 2026-12-12 ; msxec 20241224
+`-m0` et openMSX 19.1, machine C-BIOS_MSX1, isolation Xephyr de
+`capture.rs` ; cartouches `msx1-g2-rom` exportées, assemblées par
+sjasmplus 1.21) : l'écran 256×192 est comparé au modèle
+`tms_graphic2::Screen` à une **permutation de palette près** (les palettes
+de msxec et d'openMSX diffèrent de celle de MAME retenue par l'éditeur :
+pour chaque code attendu, la couleur capturée majoritaire ; tous les pixels
+qui s'en écartent sont comptés ; deux codes ne doivent jamais donner la même
+couleur).
+
+| Cas | Contenu | msxec | openMSX |
+|---|---|---|---|
+| 1 | `hw-sprite`, motifs `msx1-patterns` (cas d'avant) | **0 pixel différent** | **0 pixel différent** |
+| 2 | `sw-graphic2`, sprite 24×16 (segments à deux couleurs, une couleur trouée, transparents) en (colonne 2, ligne 16) et (7, 21) sur fond rayé ; 269/269 pixels opaques aux couleurs dessinées | **0 pixel différent**, 0 code confondu (7 codes) | **0 pixel différent**, 0 code confondu |
+| 3 | `sw-graphic2`, sprite 8×56 en (2, 16) et (5, 21) : traverse la ligne 64 (limite des tiers) ; 374/374 pixels opaques | **0 pixel différent**, 0 code confondu (14 codes) | **0 pixel différent**, 0 code confondu |
+
+Les données `.g2s` des cartouches MSX1 sont identiques à celles de
+`tms-graphic2` pour le même projet sur l'ADAM. Aucun processus msxec,
+openMSX ni Xephyr restant (`ps`).
+
+**TI-99/4A** : non émulé (aucune infrastructure TI-99/4A dans
+`sprite-verify`, aucune ROM système fournie) et aucun programme d'exemple
+(le VDP s'y programme en mémoire, en assembleur TMS9900 ou depuis le
+BASIC étendu) : `tms-graphic2` y est **validé par tests (vecteurs)**, mêmes
+octets que sur l'ADAM, le ColecoVision et le MSX1.
+
+**Non-régression** (2026-12-12) : binaire `sprite-cli` construit depuis
+9a139f9 dans un arbre de travail temporaire sous `target/` (supprimé
+ensuite) ; pour chacun des 143 modes de ce binaire et quatre tailles
+(16×16, 8×8, 32×32, 24×16, projets importés d'un PNG par l'ancien
+binaire), sorties de `validate`, `info`, `exporters` et de chaque export
+proposé : 572 projets, 1 716 sorties de commandes, 3 844 exports
+(2 661 réussis, refus identiques), soit 5 560 comparaisons : **0
+différence**.
+
 ### [adam] Coleco ADAM (et ColecoVision) — TMS9928A (demande de l'utilisateur, 2026-12-12, ADR-078)
 
 **Sources** (lues le 2026-12-12) :
@@ -2792,7 +2862,7 @@ couleurs par segment **8×1**.
 | Palette | identique à celle du MSX1 (`msx1::PALETTE` = table de MAME) | MAME | haute |
 | Ports | `$BE` données, `$BF` contrôle (MSX : `$98`/`$99`) | MAME `adam.cpp`, *Coding Guide* | haute |
 | Cartouche | `$8000`, 8 à 32 Ko ; `$55, $AA` = lancement direct, `$AA, $55` = écran titre d'abord | *Coding Guide*, OS7 désassemblé | haute |
-| ColecoVision | même VDP, même OS7 (CRC identique à `313_10031-4005_73108a.u2` du pilote `coleco`), mêmes ports | MAME, *Coding Guide* | haute pour les faits ; **non émulé** |
+| ColecoVision | même VDP, même OS7 (CRC identique à `313_10031-4005_73108a.u2` du pilote `coleco`), mêmes ports | MAME, *Coding Guide* | haute ; **validé par émulateur** (2026-12-12, ci-dessous) |
 
 **Vérification** (`sprite-verify adam`, 2026-12-12, MAME 0.264 pilote
 `adam`, ROM de l'utilisateur lues en place dans
@@ -2809,11 +2879,21 @@ profil) :
 | 4 | `sw-graphic2` | sprite 24×16 sur fond rayé, en (colonne 2, ligne 16) et (7, 21) | **0 pixel différent** ; 269/269 pixels opaques aux couleurs dessinées |
 | 5 | `sw-graphic2` | sprite 8×56 à cheval sur deux tiers, en (2, 16) et (5, 21) | **0 pixel différent** ; 374/374 pixels opaques |
 
-Le pilote `coleco` (ColecoVision) n'a pas été lancé : `coleco.zip` est
-absent des ROM de l'utilisateur ; aucune ROM n'a été copiée.
-`sprite-verify adam` le lance automatiquement si l'archive apparaît.
+Le pilote `coleco` (ColecoVision) n'a pas été lancé ce jour-là :
+`coleco.zip` était absent des ROM de l'utilisateur ; aucune ROM n'a été
+copiée.
 
-**Non vérifié** : matériel réel ; ColecoVision ; respect des délais d'accès
+**ColecoVision** (mise à jour du 2026-12-12, ADR-079) : l'utilisateur a
+fourni `coleco.zip` dans `~/Emulations/Coleco` (`mame -verifyroms coleco` :
+« romset coleco is good »), lu en place par `-rompath`, jamais copié.
+`sprite-verify adam` lance désormais chaque cas dans les pilotes `adam` **et**
+`coleco` ; la cible `colecovision` lance le seul pilote `coleco` et échoue
+si l'archive manque. Mêmes cartouches `coleco-rom` (option `-cart`), même
+capture de 280×216 (même `set_raw` du TMS9928A), même comparaison exacte
+bordure comprise : **0 pixel différent** dans les cinq cas, pour les deux
+pilotes (MAME 0.264).
+
+**Non vérifié** : matériel réel ; respect des délais d'accès
 à la VRAM écran allumé (MAME ne les modélise pas : l'exemple écrit écran
 éteint, et la routine laisse cette condition à l'appelant).
 
@@ -3352,6 +3432,9 @@ autres modes du TO8 restent prévus.
 - Même VDP TMS9918A que le MSX1 : règles de sprites identiques. Profil
   `ti99/hw-sprite` (jalon 2) : il reprend les règles du profil MSX1, et
   l'export `msx1-patterns` lui est commun.
+- Graphic II logiciel (`sw-graphic2`, « bitmap mode ») depuis le
+  2026-12-12 (ADR-079) : voir `[tms9918-graphic2]` ; données
+  `tms-graphic2` seules, validées par tests (non émulé).
 
 ### Amstrad CPC Plus / GX4000 (ASIC) — confiance haute
 
