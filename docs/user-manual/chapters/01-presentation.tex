@@ -78,7 +78,7 @@ Concrètement, l'éditeur :
 
 \subsection{Ce qui est disponible dans cette version}
 
-\begin{verif}[État de la version 0.2.4 (jalon 5 en cours)]
+\begin{verif}[État de la version 0.2.5 (jalon 5 en cours)]
 \begin{itemize}[leftmargin=*]
   \item \textbf{Les vingt-deux familles de machines du cahier d'inception
     sont éditables}, ainsi que quatorze machines ajoutées à la demande de
@@ -311,6 +311,19 @@ Concrètement, l'éditeur :
         (msxec et openMSX) ; données seules pour le TI-99/4A, validées
         par tests (sections~\ref{sec:msx1} et~\ref{sec:ti99}).
     \end{itemize}
+  \item \textbf{Huit nouvelles familles de machines} (11 au 13 décembre
+    2026, version 0.2.5) : Commodore Plus/4, C16 et C116
+    (section~\ref{sec:plus4}), Coleco ADAM (section~\ref{sec:adam}),
+    Micronique Hector HRX, MX40c et MX80c (section~\ref{sec:hector}),
+    Camputers Lynx 48K, 96K et 128K (section~\ref{sec:lynx}), Atari 600XL
+    et 800XL (section~\ref{sec:atari8}), Dragon~32 et Dragon~64
+    (section~\ref{sec:dragon}) et Acorn Electron
+    (section~\ref{sec:electron}), chacune avec un export BASIC (ou Forth
+    pour l'Hector), ainsi que la vérification de l'Enterprise~64
+    (section~\ref{sec:ep64}) et le mode Graphic~II du MSX1 et du
+    TI-99/4A ; tous \textbf{validés par émulateur} par comparaison pixel à
+    pixel, sauf les données Graphic~II du TI-99/4A (validées par tests)
+    et les réserves indiquées dans chaque section ;
   \item \textbf{Sprites matériels plus grands qu'un sprite : grille ×
     couches} (10 décembre 2026, version 0.2.4) : les modes composés du
     Commodore~64, du MSX1, du TI-99/4A, du MSX2, du MSX2+ et du turbo~R
@@ -464,8 +477,8 @@ lanceur pour le menu du bureau et son icône, les scripts
 Mint~20, Fedora~32, Red Hat, Rocky ou Alma~9 et leurs successeurs ;
 \lstinline{ldd --version} affiche la version du système) :
 \begin{lstlisting}[language=bash]
-tar xzf sprite-editor-0.2.4-linux-x86_64.tar.gz
-cd sprite-editor-0.2.4-linux-x86_64
+tar xzf sprite-editor-0.2.5-linux-x86_64.tar.gz
+cd sprite-editor-0.2.5-linux-x86_64
 ./install.sh                          # pour vous seul, dans ~/.local
 sudo ./install.sh --prefix /usr/local # ou pour tous les utilisateurs
 ./uninstall.sh                        # désinstaller (même --prefix)
