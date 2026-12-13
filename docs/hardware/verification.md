@@ -3353,22 +3353,134 @@ au modèle, lui-même vérifié contre une peinture directe de l'image
 | 3 | 13×9 aux quatre coins, en x + w = largeur avec décalage 3, en (largeur − 21, 120) ; positions refusées (largeur − 12, 40) et (100, 244) | `lynx48k` ; `lynx128k` | **0 pixel différent** (rien de dessiné aux positions refusées) |
 | 4 | 96×64 (4 copies ; deux rangées sur le 48K) | `lynx48k` ; `lynx128k` | **0 pixel différent** |
 
-**BASIC** (non exporté ; table des mots-clés relue dans la ROM du 48K) :
-le BASIC du Lynx a `INK`, `PAPER`, `DOT`, `PLOT`, `MOVE`, `DRAW`, `POKE`,
-`DPOKE`, `PEEK`, `DPEEK`, `CALL`, `CODE`, `RESERVE`, `MLOAD`, et les
-constantes `BLACK`, `BLUE`, `RED`, `MAGENTA`, `GREEN`, `CYAN`, `YELLOW`,
-`WHITE` dans l'ordre des numéros de couleur 0 à 7 (ce qui corrobore la
-numérotation retenue). Un programme BASIC pourrait tracer un sprite point
-par point (`INK` puis `DOT` pour chaque pixel opaque : masque respecté en
-ne traçant pas les pixels transparents, mais lent), ou réserver de la
-mémoire (`RESERVE`), y placer la routine `lynx_draw` et les frames
-(`MLOAD`, ou `POKE`/`DPOKE` depuis des `DATA`) et l'appeler par `CALL`
-(passage des paramètres à établir). Rien de cela n'a été essayé.
+**BASIC** : exporté par `lynx-basic` (RESERVE, MLOAD, CALL) ; faits établis
+dans la ROM et mesures : section `[lynx-basic]` ci-dessous, ADR-085.
 
 **Non vérifié** : matériel réel ; jeu de ROM 2 du 48K (MAME n'y démarre
 pas un BASIC utilisable) ; ROM danoise et Scorpion du 96K ; disquette du
 128K ; ratio des pixels ; couleurs du signal réel ; plan vert alternatif
 (non proposé) ; artefacts d'écriture pendant l'affichage.
+
+### [lynx-basic] Camputers Lynx 48K, 96K et 128K — programme Lynx BASIC avec code machine (`lynx-basic`, demande de l'utilisateur, 2026-12-13, ADR-085)
+
+**Sources** : ROM de l'utilisateur (`lynx48k.zip`, `lynx96k.zip`,
+`lynx128k.zip`), lues en place par MAME ; désassemblage fait sur une copie
+temporaire sous `target/verify/`, supprimée ensuite ; MAME 0.264
+(`camplynx.cpp`, `camplynx_cas.cpp`) ; **mesures** dans MAME par des sondes
+Lua (mémoire du programme après une frappe lente, variables système,
+sondes d'écriture). Aucune documentation imprimée du BASIC n'a été
+consultée : la syntaxe ci-dessous est celle que la ROM accepte ou refuse
+(*Syntax error*, *Number out of range*), relevée dans l'émulateur.
+
+**Mots-clés** (mêmes jetons sur les trois modèles) : table des
+instructions en `$1417` (48K, 96K) ou `$13A5` (128K), des fonctions et
+opérateurs en `$11E1` ou `$116F`. Jeton d'instruction = rang dans la table
+(`INK` `06`, `PAPER` `07`, `DPOKE` `0A`, `POKE` `0C`, `END` `0D`,
+`GOTO` `10`, `GOSUB` `11`, `RETURN` `12`, `CLS` `13`, `REM` `17`, `PRINT`
+`1D`, `LOAD` `1E`, `SAVE` `1F`, `CALL` `24`, `RESERVE` `3D`, `MLOAD`
+`49`) ; fonction ou opérateur = `$80` + rang (`HL` `84`, `HIMEM` `88`,
+`PEEK` `A7`, `DPEEK` `A8`, `+` `C8`, `=` `CF`…). Le 128K ajoute `FTEXT`,
+`BREAK`, `LOW`, `FAST`, `OLD`. Exécution : table d'adresses en `$15F6`
+(`CALL` `$205F`, `RESERVE` `$2A4E` sur le 48K et le 96K, `$3DC7` sur le
+128K, `DPOKE` `$238C`, `POKE` `$2385`, `MLOAD` `$3F62`, `SAVE` `$0BCB`,
+`LOAD` `$0C8F`).
+
+**Syntaxe établie** :
+
+- **une instruction par ligne** : pas de séparateur `:` (`A=0:B=1` est
+  refusé) ; la boucle d'exécution (`$24BE`) passe à la ligne suivante par
+  l'octet de longueur ;
+- variables numériques d'**une lettre** (`AB=1` refusé) ; `IF S<3 THEN
+  100` refusé (il faut `THEN GOTO`) ;
+- `POKE a,v`, `DPOKE a,v` (mot, octet de poids faible d'abord) ;
+- `CALL a[,v]` : `IX` = `a`, `HL` = `v` (ou `a` sans second argument),
+  `DE` = pointeur du texte BASIC, adresse de retour `$2070` empilée, puis
+  `JP (IX)` ; au retour, `LD ($61F4),HL` : la valeur rendue est lue par la
+  fonction `HL` ; l'interpréteur ne réutilise ni `DE` ni `IX` après
+  l'instruction ; le BASIC tourne interruptions masquées (IFF1 = 0) ;
+- `RESERVE n` : `HIMEM` = `n` ; déplace les 256 octets du haut de la pile
+  sous `n` et ajuste `$61EE` et `SP` (utilisable dans un programme en
+  cours) ; *Number out of range* si `n` dépasse la pile sauvée + 2 ou si
+  `n` ≤ fin du programme (`$621F`) + `$200` (mesuré : `$621F` = `$694E`,
+  `RESERVE 27470` refusé, `RESERVE 27471` accepté) ;
+- `MLOAD "NOM"` (`$3F62`) : lit les en-têtes de la cassette jusqu'au nom
+  voulu (les autres sont passés), charge le bloc `M` (somme vérifiée),
+  puis, si l'adresse d'exécution vaut 0, revient au BASIC : le programme
+  continue à la ligne suivante ;
+- `PAPER n` puis `CLS` : écran entier à la couleur `n` (mesuré : `PAPER 3`
+  donne un écran magenta sur le 128K).
+
+**Mémoire du programme** : `($61FA)` = début (`$694D` sur le 48K et le
+96K, `$69E6` sur le 128K) ; `($61FC)` = adresse de l'octet de fin `$80` ;
+ligne = numéro sur 5 octets (nombre BCD), longueur de la ligne entière
+(en-tête et `$0D` compris), jetons, `$0D`. Nombres : zéro `80 00 00 00
+00`, sinon `$C0 + e` puis 8 chiffres BCD (mesuré : 12 → `C1 12 00 00 00`,
+28672 → `C4 28 67 20 00`, 65535 → `C4 65 53 50 00`). Expressions en
+notation polonaise inverse entre `$7D` et `$7F` (constante `$7E` + 5
+octets, variable = rang de A à Z). Le programme tokenisé par l'export est
+**identique octet pour octet** à celui que la ROM produit quand on tape le
+`.bas` (cas 3 ci-dessous).
+
+**Cassette du programme** (`SAVE` `$0BC5`/`$0BCB`, identique sur le 128K) :
+`"NOM"`, `B`, longueur sur 2 octets (`$80` final compris), programme, puis
+3 octets (décalage du lancement automatique, 0 = aucun). Pas de somme.
+`LOAD` charge en `($61FA)` et règle `($61FC)`. MAME lit plusieurs blocs
+`B` et `M` à la suite dans un même `.tap`.
+
+**HIMEM mesuré** (`PRINT HIMEM`, `PRINT MEM`, MAME 0.264) :
+
+| Machine | HIMEM | MEM | Début du programme |
+|---|---|---|---|
+| `lynx48k` de MAME (64 Ko de RAM émulés) | 57336 (`$DFF8`) | 30366 | `$694D` |
+| `lynx96k` | 57336 | 30366 | `$694D` |
+| `lynx128k` | 57336 | 30213 | `$69E6` |
+| 48K réel (test de la RAM `$0DCB` forcé, voir ci-dessous) | 40952 (`$9FF8`) | 13982 | `$694D` |
+
+Le test de la RAM de la ROM (`$0DCB`) complémente `$BFF8` et relit
+`$9FF8` : sur un 48K, `$BFF8` est un écho de `$9FF8` et la pile est placée
+en `$9FF8`. MAME 0.264 donne 64 Ko au pilote `lynx48k` : une sonde de
+lecture rend le complément à cette seule lecture, et la ROM place alors
+`HIMEM` en 40952 comme sur un 48K. **Limite de l'export** : début du
+programme + taille du programme + 513 octets (la réserve de `RESERVE`
+plus l'octet de fin) ≤ base du bloc de code, bloc collé sous 40952
+(`memoire=48`, par défaut, pour le 48K et le 96K) ou 57336 (`memoire=96`,
+96K seulement ; `sw-128k`).
+
+**Bloc de code** (assemblé à l'adresse 0, relogé par une table, comparé à
+sjasmplus 1.21 à une adresse quelconque dans `basic::lynx::tests`) :
+`JP lyb_draw`, paramètres en base+3 (sprite), +4 (frame), +5 (x, mot),
++7 (y), préambule, `lynx_draw` de `lynx-asm`, table des sprites et frames
+`lynx-planar`. `HL` rendu : 0 dessiné, 1 hors de l'écran (rien d'écrit,
+`Cy` de `lynx_draw`), 2 sprite ou frame inexistant ; `DE`, `IX`, `IY`
+préservés (l'interpréteur ne les exige pas, par prudence).
+
+**Vérification** (`sprite-verify lynx-basic`, 2026-12-13, MAME 0.264, ROM
+lues en place, sans fenêtre ; frappe lente au clavier émulé de `LOAD
+"NOM"` ou du `.bas`, puis `RUN` ; programme en mémoire relu et comparé au
+bloc `B` ; valeurs de `HL` relevées par une sonde d'écriture sur `$61F4`
+au retour de chaque `CALL` (PC `$2070`) ; fin détectée quand la ligne en
+cours est la boucle `GOTO` finale, donc après le retour au BASIC de tous
+les `CALL` ; écran entier comparé au modèle : papier, puis frames du
+modèle `native::lynx::Screen` aux positions du programme simulé) :
+
+| Cas | Contenu | Machines | Résultat |
+|---|---|---|---|
+| 1 | exemple exporté : sprite 16×16 de 3 frames et 13×9 de 2 frames, 8 couleurs et trous, x = 8, 27, 53, 79… (décalages 0, 3, 5, 7), papier 1 ; `LOAD` puis `RUN` | 48K réel, `lynx48k`, `lynx96k` ; `lynx128k` | programme identique, `HL` 0 ×5, **0 pixel différent** |
+| 2 | fond opaque 64×40 aux 8 couleurs, puis frames à trous par-dessus (décalages 1, 2, 4, 6), 2 positions refusées, sprite 2 et frame 2 inexistants (lignes de test tapées après `LOAD`), papier 2 | 48K réel ; `lynx128k` | `HL` = 0, 0, 0, 0, 0, 1, 1, 2, 2 comme attendu, **0 pixel différent** |
+| 3 | programme du cas 1 **tapé au clavier** (33 lignes), puis `RUN` : `MLOAD` passe le bloc `B` de la cassette | 48K réel ; `lynx128k` | programme en mémoire identique au bloc exporté, **0 pixel différent** |
+| 4 | proche de la limite : sprite 96×85 (3 frames) et 8×13, 3 octets libres, bloc de 12 859 octets sous 40952 | 48K réel | **0 pixel différent** |
+| 4 | idem, `memoire=96` : 96×200 (3 frames) et 8×4, 3 octets libres, bloc de 29 383 octets | `lynx96k` | **0 pixel différent** |
+| 4 | idem, 128K : 96×197 (3 frames) et 8×17, 3 octets libres, bloc de 29 108 octets | `lynx128k` | **0 pixel différent** |
+| manuel | `examples/spectrum-perso.rsprite` converti (réparé), `papier=1`, cassette exportée telle quelle (programme du manuel utilisateur) | 48K réel, `lynx96k` | **0 pixel différent** |
+
+Dans les cas 4, un octet de plus (une ligne de plus au second sprite) est
+refusé par l'export. Durée : 30 à 360 s de temps émulé par exécution, 45 s en tout (MAME sans limitation de vitesse), aucun processus `mame` restant (`ps`).
+
+**Non vérifié** : matériel réel ; vrai 48K autrement que par la sonde du
+test de la RAM ; ROM danoise et Scorpion du 96K, jeu 2 du 48K ; `BREAK`
+pendant la boucle finale ; interaction avec un programme de l'utilisateur
+plus long que l'exemple (la limite est recalculée à l'export) ;
+documentation imprimée du BASIC (syntaxe établie par la ROM seulement).
 
 ### [atari-st] Atari ST / STE — sprites logiciels en bitplans (jalon 4)
 

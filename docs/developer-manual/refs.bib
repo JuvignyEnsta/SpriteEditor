@@ -1159,7 +1159,15 @@
   title   = {{MAME} 0.264 : format de cassette Camputers Lynx (src/lib/formats/camplynx\_cas.cpp)},
   url     = {https://github.com/mamedev/mame/blob/mame0264/src/lib/formats/camplynx_cas.cpp},
   urldate = {2026-12-13},
-  note    = {Fichier \texttt{.tap} : nom entre guillemets, type \texttt{B} ou \texttt{M}, bloc ; amorces de synchronisation ajoutées par MAME ; référence \texttt{[lynx]}}
+  note    = {Fichier \texttt{.tap} : nom entre guillemets, type \texttt{B} ou \texttt{M}, bloc ; amorces de synchronisation ajoutées par MAME ; plusieurs blocs à la suite (programme puis code de \texttt{lynx-basic}) ; références \texttt{[lynx]} et \texttt{[lynx-basic]}}
+}
+
+@misc{lynx-rom-basic,
+  author       = {{Camputers}},
+  title        = {ROM du BASIC des Camputers Lynx 48K, 96K et 128K (jeux \texttt{lynx48k}, \texttt{lynx96k}, \texttt{lynx128k} de MAME)},
+  howpublished = {ROM d'origine de l'utilisateur, lues en place par MAME~0.264 ; désassemblées pour la vérification, non diffusées},
+  year         = {1983},
+  note         = {Tables des mots-clés (\texttt{\$1417}, \texttt{\$11E1} ; \texttt{\$13A5}, \texttt{\$116F} sur le 128K), \texttt{CALL} (\texttt{\$205F}), \texttt{RESERVE} (\texttt{\$2A4E}, \texttt{\$3DC7}), \texttt{MLOAD} (\texttt{\$3F62}), \texttt{SAVE} et \texttt{LOAD} (\texttt{\$0BCB}, \texttt{\$0C8F}), test de la RAM (\texttt{\$0DCB}) ; mesures dans MAME : \texttt{HIMEM}, mémoire du programme ; référence \texttt{[lynx-basic]}, ADR-085}
 }
 
 @online{chibi-lynx,

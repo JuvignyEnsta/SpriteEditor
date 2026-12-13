@@ -39,6 +39,12 @@
 //!   trous aux décalages 0, 3, 5 et 7, largeur impaire, bords et positions
 //!   refusées, sprite 96×64 ; écran entier comparé au modèle ; MAME (ROM de
 //!   l'utilisateur lues en place, sans fenêtre ; voir [`lynx`]) ;
+//! - `lynx-basic` : `lynx-basic` (Camputers Lynx 48K, 96K et 128K) :
+//!   cassette `.tap` (programme BASIC puis code machine), `LOAD` ou saisie
+//!   au clavier, puis `RUN` ; exemple exporté, masque sur un fond aux 8
+//!   couleurs, positions refusées et appels sans effet (`HL`), programmes
+//!   proches de la limite de mémoire, 48K réel (16 Ko) ; programme en
+//!   mémoire et écran entier comparés au modèle ; MAME (voir [`lynx_basic`]) ;
 //! - `adam` : `coleco-rom` (Coleco ADAM, TMS9928A) : sprites matériels
 //!   simples, composés et en grille × couches, Graphic II logiciel masqué sur
 //!   fond rayé ; MAME (pilote `adam`, ROM de l'utilisateur lues en place,
@@ -150,7 +156,7 @@
 //!
 //! Tous les émulateurs à fenêtre tournent dans un serveur Xephyr dédié
 //! ([`capture::display`]) : rien n'apparaît ni n'est capturé sur le bureau
-//! de l'utilisateur ; les cibles `dai`, `enterprise`, `adam`, `hector` et `lynx` n'ouvrent aucune fenêtre (MAME
+//! de l'utilisateur ; les cibles `dai`, `enterprise`, `adam`, `hector`, `lynx` et `lynx-basic` n'ouvrent aucune fenêtre (MAME
 //! `-video none`, capture par `video:snapshot()`). Prérequis : Xephyr, ImageMagick (`import`),
 //! `xwininfo`, `xkill`, Python 3 (XTest), sjasmplus et les émulateurs des
 //! cibles demandées. Usage : `cargo run -p sprite-verify -- [cible|all]`. Les
@@ -191,6 +197,7 @@ mod gwbasic;
 mod hector;
 mod hector_forth;
 mod lynx;
+mod lynx_basic;
 mod msx;
 mod msx1_composite;
 mod msx1_g2;
@@ -314,6 +321,13 @@ fn main() -> ExitCode {
     if what == "lynx" || what == "all" {
         results.push(lynx::run().unwrap_or_else(|e| Outcome {
             name: "lynx",
+            ok: false,
+            details: vec![format!("erreur : {e}")],
+        }));
+    }
+    if what == "lynx-basic" || what == "all" {
+        results.push(lynx_basic::run().unwrap_or_else(|e| Outcome {
+            name: "lynx-basic",
             ok: false,
             details: vec![format!("erreur : {e}")],
         }));
@@ -769,7 +783,7 @@ fn main() -> ExitCode {
     capture::shutdown();
     if results.is_empty() {
         eprintln!(
-            "usage : sprite-verify [spectrum|zx-basic|zx-boriel|c64|c64-composite|c64-basic|c64-basic-composite|plus4|plus4-basic|hector|hector-forth|lynx|cpc|cpc-basic|cpcplus|cpcplus-composite|cpcplus-basic|adam|adam-smartbasic|colecovision|msx1|msx1-composite|msx-basic|msx-basic-bitmap|msx-basic-composite|msx2|msx2-or|msx2-composite|msx2-sw|msx2plus|turbor|sam|sam-basic|amiga|amiga-composite|aga|aga-composite|amiga-sw|amos|amos-tokens|amospro|amospro-tokens|stos|stos-tokens|apple2|a2-basic|apple2gs|archimedes|dai|dai-basic|enterprise|enterprise-ep64|ep-basic|ep-basic-ep64|rp6502|rp6502-basic|rp6502-composite|atari|next|next-composite|oric|oric-basic|ql|ql-basic|thomson|thomson-basic|cga|ega|gwbasic|tandy|vga|all]"
+            "usage : sprite-verify [spectrum|zx-basic|zx-boriel|c64|c64-composite|c64-basic|c64-basic-composite|plus4|plus4-basic|hector|hector-forth|lynx|lynx-basic|cpc|cpc-basic|cpcplus|cpcplus-composite|cpcplus-basic|adam|adam-smartbasic|colecovision|msx1|msx1-composite|msx-basic|msx-basic-bitmap|msx-basic-composite|msx2|msx2-or|msx2-composite|msx2-sw|msx2plus|turbor|sam|sam-basic|amiga|amiga-composite|aga|aga-composite|amiga-sw|amos|amos-tokens|amospro|amospro-tokens|stos|stos-tokens|apple2|a2-basic|apple2gs|archimedes|dai|dai-basic|enterprise|enterprise-ep64|ep-basic|ep-basic-ep64|rp6502|rp6502-basic|rp6502-composite|atari|next|next-composite|oric|oric-basic|ql|ql-basic|thomson|thomson-basic|cga|ega|gwbasic|tandy|vga|all]"
         );
         return ExitCode::from(2);
     }

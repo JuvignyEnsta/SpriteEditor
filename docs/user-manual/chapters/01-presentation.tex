@@ -64,7 +64,9 @@ Concrètement, l'éditeur :
     ou à coller, routine appelée par \texttt{CALL 24576} ou par
     l'instruction \texttt{\&} ; Picocomputer 6502 : programme Microsoft
     BASIC en texte qui pilote les sprites matériels par \texttt{POKE} ;
-    chapitre~\ref{chap:basic}) ;
+    Camputers Lynx : programme Lynx BASIC qui charge son code machine par
+    \texttt{MLOAD} et l'appelle par \texttt{CALL}, avec une cassette
+    \fichier{.tap} ; chapitre~\ref{chap:basic}) ;
     un export natif est refusé tant que les sprites ne sont pas conformes ;
   \item fournit un outil en ligne de commande, \id{sprite-cli}, qui réutilise
     exactement les mêmes validateurs, convertisseurs et exporteurs
@@ -248,7 +250,11 @@ Concrètement, l'éditeur :
         96K, 512×252 sur le 128K), posés au pixel près ; routine Z80 et
         cassette \fichier{.tap} d'exemple produite par l'assembleur
         (\texttt{MLOAD}), \textbf{validées par émulateur} dans MAME sur
-        les trois modèles (section~\ref{sec:lynx}) ;
+        les trois modèles (section~\ref{sec:lynx}) ; programme Lynx BASIC
+        qui charge ce code par \texttt{MLOAD} et l'appelle par
+        \texttt{CALL} (\id{lynx-basic}, cassette du programme et du code),
+        \textbf{validé par émulateur} sur les trois modèles
+        (section~\ref{sec:basic-lynx}) ;
       \item \textbf{Graphic~II sur le MSX1 et le TI-99/4A} (12 décembre
         2026) : le mode logiciel de l'ADAM, SCREEN~2 du MSX, devient
         aussi un mode de ces deux machines (même VDP) ; cartouche

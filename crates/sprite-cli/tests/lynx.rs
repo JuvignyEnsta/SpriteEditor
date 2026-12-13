@@ -1,5 +1,5 @@
 //! `sprite-cli` sur le Camputers Lynx 48K, 96K et 128K (ADR-084) : profil
-//! listé, création, validation, exports `lynx-planar` et `lynx-asm`,
+//! listé, création, validation, exports `lynx-planar`, `lynx-asm` et `lynx-basic`,
 //! conversions réparées depuis et vers d'autres machines avec pertes
 //! signalées.
 //!
@@ -92,6 +92,44 @@ fn lynx_profile_new_validate_and_export() {
             std::fs::read_to_string(dir.join(&out).join("Nouveau_projet.manifest.txt")).unwrap();
         assert!(manifest.contains("MLOAD"), "{manifest}");
         assert!(manifest.contains("validé par émulateur"), "{manifest}");
+        // Programme Lynx BASIC : texte, cassette (bloc B puis bloc M).
+        let out = format!("bas-{mode}");
+        let o = run(
+            &dir,
+            &[
+                "export",
+                &file,
+                "--format",
+                "lynx-basic",
+                "--out",
+                &out,
+                "--opt",
+                "papier=4",
+            ],
+        );
+        assert!(o.status.success(), "{o:?}");
+        let bas = std::fs::read_to_string(dir.join(&out).join("Nouveau_projet.bas")).unwrap();
+        assert!(bas.contains("MLOAD \"SPRITESM\""), "{bas}");
+        assert!(bas.contains(" PAPER 4\n"), "{bas}");
+        assert!(bas.contains(" CALL "), "{bas}");
+        let tap = std::fs::read(dir.join(&out).join("Nouveau_projet.tap")).unwrap();
+        assert!(tap.starts_with(b"\"SPRITES\"B"), "{:?}", &tap[..12]);
+        assert!(dir.join(&out).join("lynx_bas.asm").exists());
+        // Mémoire inconnue : refus.
+        let o = run(
+            &dir,
+            &[
+                "export",
+                &file,
+                "--format",
+                "lynx-basic",
+                "--out",
+                "refus",
+                "--opt",
+                "memoire=32",
+            ],
+        );
+        assert!(!o.status.success(), "{o:?}");
     }
     // Autre machine : exporteur refusé.
     save_project(&dir.join("cpc.rsprite"), &cpc_project()).unwrap();

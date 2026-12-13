@@ -367,6 +367,7 @@ static EXPORTERS: &[&dyn Exporter] = &[
     &HectorForth,
     &LynxPlanar,
     &LynxAsm,
+    &LynxBasic,
     &VgaLinear,
     &VgaAsm,
     &CgaLinear,
@@ -7298,6 +7299,244 @@ impl Exporter for LynxAsm {
         });
         Ok(ExportOutput {
             files,
+            manifest,
+            records: Vec::new(),
+        })
+    }
+}
+
+/// Options de l'export Lynx BASIC.
+const LYNX_BASIC_OPTIONS: &[ExportOption] = &[
+    ExportOption {
+        name: "ligne",
+        description: ts!("premier numéro de ligne"),
+        default: "10",
+    },
+    ExportOption {
+        name: "pas",
+        description: ts!("pas de numérotation"),
+        default: "10",
+    },
+    ExportOption {
+        name: "exemple",
+        description: ts!("ajouter le programme d'exemple (oui/non)"),
+        default: ts!("oui"),
+    },
+    ExportOption {
+        name: "frames",
+        description: ts!("frames exportées de chaque sprite, « a-b » (numéros à partir de 0)"),
+        default: ts!("toutes"),
+    },
+    ExportOption {
+        name: "papier",
+        description: ts!("couleur du papier (PAPER, 0 à 7) : fond effacé par CLS"),
+        default: "0",
+    },
+    ExportOption {
+        name: "encre",
+        description: ts!("couleur de l'encre (INK, 0 à 7) : texte"),
+        default: "7",
+    },
+    ExportOption {
+        name: "nom",
+        description: ts!(
+            "nom du programme sur la cassette (1 à 9 lettres majuscules ou chiffres) ; le bloc de code porte ce nom suivi de M"
+        ),
+        default: "SPRITES",
+    },
+    ExportOption {
+        name: "memoire",
+        description: ts!(
+            "mémoire visée : 48 (Lynx 48K et 96K, HIMEM 40952), 96 (Lynx 96K seulement, HIMEM 57336) ; 128 pour l'écran du 128K"
+        ),
+        default: ts!("48 (256 pixels) ou 128 (512 pixels)"),
+    },
+];
+
+/// Statut de `lynx-basic` : vecteurs de référence (programme relu dans la
+/// mémoire de l'émulateur), binaire comparé à sjasmplus, cassette relue,
+/// et `sprite-verify lynx-basic` (MAME 0.264, `LOAD` puis `RUN` sur le 48K,
+/// le 96K et le 128K, écran entier identique au modèle).
+const LYNX_BASIC_STATUS: ExportStatus = ExportStatus::EmulatorVerified;
+
+/// Camputers Lynx : programme Lynx BASIC qui réserve la mémoire, charge le
+/// code machine par `MLOAD` et l'appelle par `CALL` (ADR-085).
+pub struct LynxBasic;
+
+impl Exporter for LynxBasic {
+    fn is_basic_program(&self) -> bool {
+        true
+    }
+    fn id(&self) -> &'static str {
+        "lynx-basic"
+    }
+    fn name(&self) -> &'static str {
+        t("Camputers Lynx : programme Lynx BASIC (RESERVE, MLOAD du code machine, CALL)")
+    }
+    fn status(&self) -> ExportStatus {
+        LYNX_BASIC_STATUS
+    }
+    fn description(&self) -> &'static str {
+        t(
+            "Programme Lynx BASIC en texte (.bas, une instruction par ligne) et cassette .tap : bloc B du \
+         programme (LOAD \"SPRITES\" puis RUN), puis bloc M du code machine. Le programme réserve le haut \
+         de la mémoire (RESERVE base), charge le bloc par MLOAD \"SPRITESM\" (suite de la cassette), règle \
+         PAPER et INK, efface l'écran (CLS), puis affiche par un sous-programme : S=sprite, F=frame, X=0–255 \
+         (511 sur le 128K), Y=0–251, GOSUB : POKE base+3,S, POKE base+4,F, DPOKE base+5,X, POKE base+7,Y, \
+         CALL base. Le bloc contient un préambule, la routine lynx_draw de lynx-asm (masque et trois plans, \
+         au pixel près, par les routines de la ROM d'origine), la table des sprites et les frames \
+         lynx-planar ; au retour, HL vaut 0 (dessiné), 1 (hors de l'écran, rien d'écrit) ou 2 (sprite ou \
+         frame inexistant). Refus si le programme, 513 octets de pile et le bloc ne tiennent pas sous HIMEM \
+         (40952 sur le 48K, 57336 sur le 96K et le 128K). Vérifié dans MAME : sprite-verify lynx-basic.",
+        )
+    }
+    fn supports(&self, machine: &str, mode: &str) -> bool {
+        LynxPlanar.supports(machine, mode)
+    }
+    fn options(&self) -> &'static [ExportOption] {
+        LYNX_BASIC_OPTIONS
+    }
+    fn export(&self, ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatError> {
+        use crate::basic::lynx::{Memory, Params, SpriteFrames, example_placements, program};
+        let model = crate::asm::LynxModel::of_mode(ctx.mode.id).ok_or_else(|| {
+            FormatError::Unsupported(tr!("mode {} : pas un mode du Lynx", ctx.mode.id))
+        })?;
+        let memory = Memory::from_option(model, ctx.options.get("memoire"))?;
+        let (start, step) = crate::basic::numbering(ctx.options, crate::basic::lynx::MAX_LINE)?;
+        let paper = ctx.options.number("papier", 0, 0..=7)? as u8;
+        let ink = ctx.options.number("encre", 7, 0..=7)? as u8;
+        let name = ctx.options.get("nom").unwrap_or("SPRITES").to_owned();
+        crate::basic::lynx::check_name(&name)?;
+        let range = frame_range(ctx.options)?;
+        let mut sprites = Vec::new();
+        let mut sizes = Vec::new();
+        for &sref in &ctx.sprites {
+            let sprite = ctx.project.sprite(sref)?;
+            let cc = ColorContext::for_sprite(ctx.mode, ctx.project, sprite);
+            let frames = basic_frames(ctx, sref, sprite, range)?
+                .iter()
+                .map(|f| lynx::encode_frame(&cc, f.frame))
+                .collect::<Result<Vec<_>, _>>()?;
+            sizes.push((sprite.size.width, sprite.size.height, frames.len()));
+            sprites.push(SpriteFrames {
+                name: crate::basic::ascii_text(&sprite.name),
+                frames,
+            });
+        }
+        let places = example_placements(model.width(), &sizes);
+        let example = ctx.options.flag("exemple", true)?.then_some(&places[..]);
+        let rem = |s: String| -> String {
+            crate::basic::basic_ascii(&s)
+                .to_uppercase()
+                .trim_start()
+                .chars()
+                .take(crate::basic::lynx::MAX_TEXT_LINE - 12)
+                .collect()
+        };
+        let title = rem(format!(
+            "{} - {}",
+            crate::basic::ascii_text(&ctx.project.name),
+            t(ctx.machine.name)
+        ));
+        let help = |show: u32| {
+            vec![
+                rem(tr!(
+                    "S=SPRITE F=FRAME X=0-{} Y=0-251 : GOSUB {show}",
+                    model.width() - 1
+                )),
+                rem(tr!("HL : 0 DESSINE, 1 HORS ECRAN, 2 INCONNU")),
+            ]
+        };
+        let mut params = Params {
+            memory,
+            sprites: &sprites,
+            start,
+            step,
+            paper,
+            ink,
+            example,
+            title: &title,
+            help: &help(0),
+            name: &name,
+        };
+        // Numérotation indépendante du texte des REM : deux passes.
+        let first = program(&params)?;
+        let help_text = help(first.show_line);
+        params.help = &help_text;
+        let g = program(&params)?;
+        let start_addr = usize::from(memory.program_start());
+        let mut manifest = vec![
+            tr!(
+                "{}.bas : programme Lynx BASIC ({}), {} lignes, {} octets en mémoire ; {}.tap : bloc B « {name} » (programme) puis bloc M « {} » ({} octets chargés en {}, exécution 0 : retour au BASIC).",
+                ctx.base,
+                memory.label(),
+                g.lines.len(),
+                g.tokens.len(),
+                ctx.base,
+                g.code_name,
+                g.block.len(),
+                g.base
+            ),
+            tr!(
+                "Chargement : LOAD \"{name}\" puis RUN ; RESERVE {} fixe HIMEM, MLOAD \"{}\" lit le bloc suivant de la cassette, PAPER {paper}, INK {ink}, CLS. Saisie au clavier : taper le .bas (une instruction par ligne), rembobiner la cassette puis RUN (MLOAD passe le bloc B).",
+                g.base,
+                g.code_name
+            ),
+            tr!(
+                "Mémoire : programme de {start_addr} à {} ; pile : 513 octets au moins (exigés par RESERVE) ; bloc de code de {} à {} (HIMEM d'origine {}) ; {} octet(s) libre(s).",
+                start_addr + g.tokens.len() - 1,
+                g.base,
+                usize::from(memory.top()) - 1,
+                memory.top(),
+                g.spare
+            ),
+            tr!(
+                "afficher (une instruction par ligne, le BASIC du Lynx n'a pas de séparateur « : ») : S=sprite, F=frame, X=0–{}, Y=0–251, GOSUB {} ; le sous-programme fait POKE {},S, POKE {},F, DPOKE {},X, POKE {},Y, CALL {} ; HL = 0 dessiné, 1 hors de l'écran (rien d'écrit), 2 sprite ou frame inexistant ; DE, IX, IY préservés.",
+                model.width() - 1,
+                g.show_line,
+                g.base + crate::basic::lynx::PARAM_SPRITE,
+                g.base + crate::basic::lynx::PARAM_FRAME,
+                g.base + crate::basic::lynx::PARAM_X,
+                g.base + crate::basic::lynx::PARAM_Y,
+                g.base
+            ),
+        ];
+        for (n, s) in sprites.iter().enumerate() {
+            manifest.push(tr!(
+                "sprite {n} : « {} », {} frame(s) de {} octets (lynx-planar).",
+                s.name,
+                s.frames.len(),
+                s.frames.first().map_or(0, Vec::len)
+            ));
+        }
+        if example.is_some() {
+            let total: usize = sizes.iter().map(|s| s.2).sum();
+            manifest.push(tr!(
+                "exemple : {} copie(s) sur {total} frame(s), de gauche à droite à partir de (8, 6), décalages 0, 3, 5, 7 dans l'octet ; boucle finale {} GOTO {}.",
+                places.len(),
+                g.end_line,
+                g.end_line
+            ));
+        }
+        manifest.push(tr!(
+            "lynx_bas.asm : source sjasmplus du préambule et de la routine (ORG {}), pour référence.",
+            g.base
+        ));
+        Ok(ExportOutput {
+            files: vec![
+                OutputFile {
+                    name: format!("{}.bas", ctx.base),
+                    bytes: g.text.into_bytes(),
+                },
+                OutputFile {
+                    name: format!("{}.tap", ctx.base),
+                    bytes: g.tape,
+                },
+                OutputFile {
+                    name: "lynx_bas.asm".into(),
+                    bytes: crate::basic::lynx::block_source(memory, g.base).into_bytes(),
+                },
+            ],
             manifest,
             records: Vec::new(),
         })
@@ -21861,6 +22100,191 @@ CONSTANT SN
                 .unwrap();
             assert!(r.status.success(), "{}", String::from_utf8_lossy(&r.stdout));
             std::fs::remove_dir_all(&dir).unwrap();
+        }
+    }
+
+    fn lynx_basic(p: &Project, opts: &[(&str, &str)]) -> Result<Vec<OutputFile>, FormatError> {
+        let o = ExportOptions(
+            opts.iter()
+                .map(|(k, v)| ((*k).to_owned(), (*v).to_owned()))
+                .collect(),
+        );
+        run_export_with(p, "lynx-basic", &ExportScope::Project, &o)
+    }
+
+    #[test]
+    fn lynx_basic_reference_program_and_tape() {
+        use crate::native::lynx_tap::{Block, read_blocks};
+        let p = lynx_project("sw-48k");
+        let files = lynx_basic(&p, &[]).unwrap();
+        let names: Vec<&str> = files.iter().map(|f| f.name.as_str()).collect();
+        assert!(
+            names.contains(&"Demo.bas") && names.contains(&"Demo.tap"),
+            "{names:?}"
+        );
+        assert!(names.contains(&"lynx_bas.asm"));
+        let bas =
+            String::from_utf8_lossy(&files.iter().find(|f| f.name == "Demo.bas").unwrap().bytes)
+                .into_owned();
+        let tap = &files.iter().find(|f| f.name == "Demo.tap").unwrap().bytes;
+        let blocks = read_blocks(tap).unwrap();
+        let [Block::Basic(prog), Block::Code(code)] = &blocks[..] else {
+            panic!("blocs {blocks:?}");
+        };
+        assert_eq!(prog.name, "SPRITES");
+        assert_eq!(code.name, "SPRITESM");
+        assert_eq!(code.exec, 0, "retour au BASIC après MLOAD");
+        // Bloc de code collé sous HIMEM (40952 sur le 48K).
+        let base = 0x9FF8 - code.data.len();
+        assert_eq!(usize::from(code.load), base);
+        assert_eq!(code.data[0], 0xC3, "JP lyb_draw");
+        // Frame lynx-planar (vecteur de référence) en fin de bloc.
+        #[rustfmt::skip]
+        let frame: &[u8] = &[
+            2, 2, 10, 0,
+            0x00, 0x3F, 0x55, 0xC0, 0x33, 0x80, 0x0F, 0x80,
+            0xBF, 0xBF, 0x00, 0x40, 0x40, 0x00, 0x40, 0x40,
+        ];
+        assert!(code.data.ends_with(frame));
+        let want = format!(
+            "10 REM DEMO - CAMPUTERS LYNX 48K, 96K ET 128K\n\
+             20 REM S=SPRITE F=FRAME X=0-255 Y=0-251 : GOSUB 150\n\
+             30 REM HL : 0 DESSINE, 1 HORS ECRAN, 2 INCONNU\n\
+             40 RESERVE {base}\n\
+             50 MLOAD \"SPRITESM\"\n\
+             60 PAPER 0\n\
+             70 INK 7\n\
+             80 CLS\n\
+             90 S=0\n\
+             100 F=0\n\
+             110 X=8\n\
+             120 Y=6\n\
+             130 GOSUB 150\n\
+             140 GOTO 140\n\
+             150 POKE {},S\n\
+             160 POKE {},F\n\
+             170 DPOKE {},X\n\
+             180 POKE {},Y\n\
+             190 CALL {base}\n\
+             200 RETURN\n",
+            base + 3,
+            base + 4,
+            base + 5,
+            base + 7
+        );
+        assert_eq!(bas, want);
+        // Programme en mémoire : première ligne (REM) et octet de fin $80.
+        assert_eq!(&prog.program[..6], &[0xC1, 0x10, 0, 0, 0, prog.program[5]]);
+        assert_eq!(prog.program[6], 0x17, "REM");
+        assert_eq!(prog.program.last(), Some(&0x80));
+        let manifest = files
+            .iter()
+            .find(|f| f.name.ends_with(".manifest.txt"))
+            .unwrap();
+        let text = String::from_utf8_lossy(&manifest.bytes);
+        assert!(text.contains("LOAD \"SPRITES\" puis RUN"), "{text}");
+        assert!(text.contains(&format!("CALL {base}")), "{text}");
+        assert!(text.contains("validé par émulateur"), "{text}");
+        assert_eq!(
+            find_exporter("lynx-basic").unwrap().status(),
+            ExportStatus::EmulatorVerified
+        );
+        assert!(find_exporter("lynx-basic").unwrap().is_basic_program());
+        // 128K : programme en $69E6, écran de 512 pixels.
+        let files = lynx_basic(
+            &lynx_project("sw-128k"),
+            &[("exemple", "non"), ("nom", "A1")],
+        )
+        .unwrap();
+        let bas =
+            String::from_utf8_lossy(&files.iter().find(|f| f.name == "Demo.bas").unwrap().bytes)
+                .into_owned();
+        assert!(bas.contains("X=0-511"), "{bas}");
+        assert!(bas.contains("MLOAD \"A1M\""), "{bas}");
+        assert!(bas.contains("90 END"), "{bas}");
+        let tap = &files.iter().find(|f| f.name == "Demo.tap").unwrap().bytes;
+        let blocks = read_blocks(tap).unwrap();
+        let [Block::Basic(_), Block::Code(code)] = &blocks[..] else {
+            panic!();
+        };
+        assert_eq!(usize::from(code.load) + code.data.len(), 0xDFF8);
+    }
+
+    #[test]
+    fn lynx_basic_refusals() {
+        let p = lynx_project("sw-48k");
+        for (k, v) in [
+            ("papier", "8"),
+            ("encre", "x"),
+            ("nom", "trop-long-nom"),
+            ("nom", ""),
+            ("memoire", "128"),
+            ("ligne", "40000"),
+        ] {
+            assert!(lynx_basic(&p, &[(k, v)]).is_err(), "{k}={v}");
+        }
+        assert!(lynx_basic(&lynx_project("sw-128k"), &[("memoire", "96")]).is_err());
+        // Autre machine : non pris en charge.
+        assert!(
+            !find_exporter("lynx-basic")
+                .unwrap()
+                .supports("cpc", "sw-mode0")
+        );
+        let (_, m) = find_mode("cpc", "sw-mode0").unwrap();
+        let cpc = Project::new(
+            "c",
+            "cpc",
+            "sw-mode0",
+            default_palette(m),
+            sprite_core::Size::new(8, 8),
+            0,
+        )
+        .unwrap();
+        assert!(lynx_basic(&cpc, &[]).is_err());
+        // Projet non conforme.
+        let mut bad = lynx_project("sw-48k");
+        bad.palettes[0].entries[0] = HwColor(9);
+        assert!(lynx_basic(&bad, &[]).is_err());
+        // Trop grand pour le 48K (HIMEM 40952) : refus qui propose le 96K ;
+        // accepté avec memoire=96 (HIMEM 57336).
+        let (_, m) = find_mode("lynx", "sw-48k").unwrap();
+        let mut big = Project::new(
+            "Grand",
+            "lynx",
+            "sw-48k",
+            default_palette(m),
+            sprite_core::Size::new(128, 100),
+            1,
+        )
+        .unwrap();
+        let f0 = big.sheets[0].sprites[0].animations[0].frames[0].clone();
+        big.sheets[0].sprites[0].animations[0].frames.push(f0);
+        let e = lynx_basic(&big, &[]).unwrap_err().to_string();
+        assert!(e.contains("memoire=96"), "{e}");
+        assert!(lynx_basic(&big, &[("memoire", "96")]).is_ok());
+        // Une frame seulement : tient sur le 48K.
+        assert!(lynx_basic(&big, &[("frames", "0-0")]).is_ok());
+        // Trop grand même pour le 96K et le 128K.
+        for mode_id in ["sw-48k", "sw-128k"] {
+            let (_, m) = find_mode("lynx", mode_id).unwrap();
+            let mut huge = Project::new(
+                "Enorme",
+                "lynx",
+                mode_id,
+                default_palette(m),
+                sprite_core::Size::new(256, 200),
+                1,
+            )
+            .unwrap();
+            let f0 = huge.sheets[0].sprites[0].animations[0].frames[0].clone();
+            huge.sheets[0].sprites[0].animations[0].frames.push(f0);
+            let opts: &[(&str, &str)] = if mode_id == "sw-48k" {
+                &[("memoire", "96")]
+            } else {
+                &[]
+            };
+            let e = lynx_basic(&huge, opts).unwrap_err().to_string();
+            assert!(e.contains("octets"), "{e}");
         }
     }
 }

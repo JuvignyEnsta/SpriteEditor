@@ -17837,6 +17837,255 @@ graphique), puis compare mémoire vidéo entière, capture, registres,
   \end{tabularx}
 \end{table}
 
+\subsection{Camputers Lynx : Lynx BASIC, \code{MLOAD} et \code{CALL} (famille~A)}
+\label{sec:basic-lynx-dev}
+% Sources : ADR-085, [lynx-basic] de verification.md,
+% crates/sprite-formats/src/basic/lynx.rs, native/lynx_tap.rs, export.rs
+% (LynxBasic), sprite-verify/src/lynx_basic.rs ; rapport de sprite-verify
+% lynx-basic du 13 décembre 2026 ; sortie réelle de sprite-cli.
+
+L'export \code{lynx-basic} (13~décembre 2026, ADR-085, F69, section
+\code{[lynx-basic]} de \fichier{verification.md}) produit un programme
+pour le BASIC en ROM du Lynx~48K, 96K et 128K (modes \code{sw-48k} et
+\code{sw-128k}, section~\ref{sec:mat-lynx}). Famille~A, mais sans
+\code{DATA} : le code machine est un second bloc de la cassette, chargé
+par \code{MLOAD}. Sorties : le texte (\fichier{.bas}), la cassette
+\fichier{.tap} (bloc \code{B} du programme, puis bloc \code{M} du code) et
+le source du bloc (\fichier{lynx\_bas.asm}).
+
+\paragraph{Faits relevés avant d'écrire le générateur.} Désassemblage des
+ROM de l'utilisateur \cite{lynx-rom-basic} (copie temporaire sous \fichier{target/verify/},
+supprimée ensuite) et sondes Lua de la cible \code{lynx}
+(\code{LYNX\_PROBE}) dans MAME \cite{mame-lynx,mame-lynx-tap} : texte tapé lentement par \code{natkeyboard},
+mémoire du programme et variables système relues.
+\begin{itemize}
+  \item \textbf{Jetons} : table des instructions en \hex{\$1417}
+    (\hex{\$13A5} sur le 128K), jeton = rang (\code{RESERVE}
+    \hex{3D}, \code{MLOAD} \hex{49}, \code{CALL} \hex{24},
+    \code{DPOKE} \hex{0A}, \code{POKE} \hex{0C}\ldots) ; fonctions et
+    opérateurs en \hex{\$11E1} (\hex{\$116F}), jeton = \hex{80} + rang ;
+    mêmes jetons sur les trois modèles.
+  \item \textbf{Ligne en mémoire} : numéro sur 5~octets (nombre BCD),
+    longueur de la ligne entière, jetons, \hex{0D} ; fin \hex{80}.
+    Nombre : 0 $=$ \code{80 00 00 00 00}, sinon \hex{C0}$+e$ puis
+    8~chiffres BCD. Expression en notation polonaise inverse entre
+    \hex{7D} et \hex{7F} (constante \hex{7E} + 5~octets, variable $=$
+    rang de la lettre). \textbf{Une instruction par ligne} (pas de
+    \code{:}).
+  \item \textbf{\code{CALL a}} (\hex{\$205F}) : \code{IX} $=$ \code{a},
+    \code{HL} $=$ second argument ou \code{a}, \code{DE} $=$ pointeur du
+    texte, retour \hex{\$2070} empilé, \code{JP (IX)} ; au retour
+    \code{LD (\$61F4),HL} (fonction \code{HL}) ; \code{DE} et \code{IX} ne
+    sont pas réutilisés ; interruptions masquées.
+  \item \textbf{\code{RESERVE n}} (\hex{\$2A4E}, \hex{\$3DC7} sur le
+    128K) : \code{HIMEM} $=$ \code{n}, 256~octets du haut de la pile
+    déplacés, \code{SP} ajusté : valable en cours d'exécution ; refus si
+    \code{n} $\le$ fin du programme $+$ \hex{200} (mesuré à l'octet).
+  \item \textbf{\code{MLOAD}} (\hex{\$3F62}) passe les blocs d'un autre
+    nom et revient au BASIC si l'adresse d'exécution vaut 0.
+    \textbf{\code{SAVE}} (\hex{\$0BCB}) : \code{"NOM"}, \code{B},
+    longueur (\hex{80} compris), programme, 3~octets de lancement
+    automatique, sans somme ; \code{LOAD} charge en \code{(\$61FA)}.
+  \item \textbf{\code{HIMEM}} : 57\,336 dans MAME sur les trois pilotes
+    (64~Ko émulés même pour le 48K), 40\,952 sur un vrai 48K (test de la
+    RAM de la ROM en \hex{\$0DCB}, simulé par une sonde de lecture) ;
+    programme en \hex{\$694D} (48K, 96K) ou \hex{\$69E6} (128K).
+\end{itemize}
+
+\paragraph{Technique retenue.} Le bloc de code est collé sous
+\code{HIMEM} (\code{Memory::top} : \hex{\$9FF8} pour \code{Lynx48},
+défaut de \code{sw-48k}, valable sur le 96K ; \hex{\$DFF8} pour
+\code{Lynx96} et \code{Lynx128}) ; le programme le réserve lui-même par
+\code{RESERVE base} en tête, puis le charge par \code{MLOAD}
+(figure~\ref{fig:basic-lynx-memoire}). Le bloc : \code{JP lyb\_draw},
+paramètres (\code{PARAM\_SPRITE}~$=3$, \code{PARAM\_FRAME}~$=4$,
+\code{PARAM\_X}~$=5$ sur deux octets, \code{PARAM\_Y}~$=7$), préambule
+(\code{STUB\_SOURCE}), \code{lynx\_draw} du modèle
+(\code{asm::lynx\_draw\_routine}, inchangée), puis la table :
+nombre de sprites, par sprite nombre de frames et adresse de sa liste,
+listes d'adresses de frames, frames \code{lynx-planar}. Le code (préambule
+et routine) est \textbf{pré-assemblé} à l'adresse~0 (\code{CODE\_48},
+\code{CODE\_128}) avec les positions des mots à reloger
+(\code{RELOC\_48}, \code{RELOC\_128}) ; \code{block} ajoute \code{base} à
+ces mots et construit la table. Le test \code{blob\_matches\_sjasmplus}
+réassemble \code{block\_source} à une autre adresse et compare. Retour :
+\code{HL} $=$ 0 (dessiné), 1 (\code{Cy} de \code{lynx\_draw} : hors de
+l'écran), 2 (sprite ou frame inexistant) ; \code{DE}, \code{IX},
+\code{IY} préservés.
+
+\begin{figure}[htbp]
+  \centering
+  \begin{tikzpicture}[
+      font=\footnotesize,
+      zone/.style={draw, minimum height=8mm, inner sep=2pt, anchor=west, align=center},
+      >=Stealth]
+    \node[zone, minimum width=26mm, fill=blue!10] (prog) at (0,0) {programme\\\hex{\$694D}};
+    \node[zone, minimum width=22mm, fill=gray!8] (gap) at (prog.east) {$\ge$ 513~o\\(\code{RESERVE})};
+    \node[zone, minimum width=20mm, fill=yellow!20] (free) at (gap.east) {libre\\(\code{spare})};
+    \node[zone, minimum width=12mm, fill=orange!20] (hdr) at (free.east) {\code{JP}\\S F X Y};
+    \node[zone, minimum width=26mm, fill=green!12] (code) at (hdr.east) {préambule\\\code{lynx\_draw}};
+    \node[zone, minimum width=26mm, fill=red!10] (tab) at (code.east) {table et frames\\\code{lynx-planar}};
+    \node[below=1mm of hdr.south west, anchor=north] {\code{base}};
+    \node[below=1mm of tab.south east, anchor=north] {\code{HIMEM} d'origine};
+    \node[above=1mm of prog.north west, anchor=south west] {\code{(\$61FA)}};
+    \draw[->] (prog.north) to[bend left=15] node[above, font=\scriptsize] {\code{POKE}, \code{DPOKE}} (hdr.north);
+    \draw[->] (hdr.south) to[bend right=30] node[below, font=\scriptsize] {\code{CALL base}} (code.south);
+  \end{tikzpicture}
+  \caption[Lynx : mémoire d'un programme \code{lynx-basic}]{Mémoire
+    d'un programme \code{lynx-basic} : programme BASIC au début de la
+    mémoire du BASIC, au moins 513~octets (exigence de \code{RESERVE}),
+    puis le bloc de code collé sous le \code{HIMEM} d'origine (40\,952 sur
+    un 48K, 57\,336 sur le 96K et le 128K). \code{program} refuse
+    l'export quand $\code{début} + \code{programme} + 513 > \code{base}$.}
+  \label{fig:basic-lynx-memoire}
+\end{figure}
+
+\paragraph{Programme engendré.} \code{basic::lynx::program} prend des
+\code{Params} (mémoire, sprites, numérotation, papier, encre, copies de
+l'exemple, titre, lignes d'aide, nom) et rend un \code{Generated}
+(lignes, texte, programme tokenisé, \code{base}, bloc, cassette, nom du
+bloc, lignes du sous-programme et de fin, octets libres). Le programme
+est construit comme une liste de \code{Stmt} (\code{Rem},
+\code{Reserve}, \code{Mload}, \code{Paper}, \code{Ink}, \code{Cls},
+\code{Let}, \code{Poke}, \code{Dpoke}, \code{Call}, \code{Gosub},
+\code{Goto}, \code{Return}, \code{End}), dont chacun sait s'écrire en
+texte (\code{text}) et en jetons (\code{tokens}) : le texte et le bloc
+\code{B} viennent de la même source, et \code{sprite-verify} vérifie que
+la ROM tokenise le texte tapé exactement comme \code{tokenize}.
+L'exemple (\code{example\_placements}) pose une copie de chaque frame
+de gauche à droite à partir de (8,~6), avec des abscisses de reste 0, 3,
+5, 7 modulo~8. L'exporteur fait deux passes, parce que la ligne d'aide
+cite le numéro du sous-programme.
+
+\begin{lstlisting}[language=Rust, caption={Doc-test de \code{basic::lynx::program}.}, label={lst:basic-lynx-doctest}]
+use sprite_formats::basic::lynx::{Memory, Params, SpriteFrames, program};
+// Un pixel blanc opaque : en-tête (W = 1, h = 1, w = 1), masque $7F,
+// bleu, rouge et vert $80.
+let sprites = [SpriteFrames {
+    name: "point".into(),
+    frames: vec![vec![1, 1, 1, 0, 0x7F, 0x80, 0x80, 0x80]],
+}];
+let g = program(&Params {
+    memory: Memory::Lynx48,
+    sprites: &sprites,
+    start: 10,
+    step: 10,
+    paper: 1,
+    ink: 7,
+    example: None,
+    title: "DEMO",
+    help: &[],
+    name: "DEMO",
+})?;
+// Bloc collé sous HIMEM (40952 sur un Lynx 48K).
+assert_eq!(usize::from(g.base) + g.block.len(), 40952);
+assert!(g.text.contains(&format!("RESERVE {}", g.base)));
+assert!(g.text.contains("MLOAD \"DEMOM\""));
+assert_eq!(g.tokens.last(), Some(&0x80));
+assert!(g.tape.starts_with(b"\"DEMO\"B"));
+\end{lstlisting}
+
+\paragraph{Exporteur.} \code{export::LynxBasic} (\code{lynx-basic},
+statut \code{EmulatorVerified}) accepte \code{lynx} en \code{sw-48k} et
+\code{sw-128k}. Options : \code{ligne}, \code{pas} (numéros jusqu'à
+32\,767), \code{exemple}, \code{frames}, \code{papier}, \code{encre}
+(0--7), \code{nom} (\code{check\_name}), \code{memoire} (\code{48} ou
+\code{96} en \code{sw-48k}, \code{128} en \code{sw-128k} ;
+\code{Memory::from\_option}). Les \code{REM} sont traduits (ASCII
+majuscule) : la taille du programme, donc la limite, dépend de la
+langue. Cassette : \code{native::lynx\_tap::write\_basic} puis
+\code{write} ; \code{read\_blocks} la relit (tests et
+\crate{sprite-verify}). Les commentaires de \fichier{lynx\_bas.asm} sont
+traduits à l'export (\code{asm\_comments}).
+
+\subsection{Vérification du Lynx BASIC dans MAME}
+\label{sec:basic-lynx-verif-dev}
+
+La cible \code{lynx-basic} (\fichier{lynx\_basic.rs}) reprend le
+lancement de la cible \code{lynx} (\code{lynx::launch} : ROM lues en
+place, \code{headless}, \code{timeout}) ; aucune extraction de ROM. Le
+script Lua :
+\begin{enumerate}
+  \item à 6~s, tape \code{LOAD "NOM"} ou le texte \fichier{.bas}
+    (\code{natkeyboard}, une touche toutes les 0,08~s, 1,2~s après chaque
+    retour : plus vite, des caractères se perdent) ;
+  \item attend \code{(\$61FA)} $=$ début et \code{(\$61FC)} $=$ fin
+    attendus, stables 50~images, et écrit le programme en mémoire
+    (\fichier{prog.bin}, comparé au bloc \code{B}) ;
+  \item tape les lignes de test du cas, puis \code{RUN} ;
+  \item relève par une sonde d'écriture chaque écriture de \hex{\$61F4}
+    avec son PC : celles du PC \hex{\$2070} sont les codes de retour des
+    \code{CALL} ;
+  \item quand la ligne courante \code{(\$61F6)} est un \code{GOTO} vers
+    elle-même pendant 20~images (retour au BASIC après tous les
+    \code{CALL}), capture et sort.
+\end{enumerate}
+L'attendu vient d'une simulation du texte (affectations de \code{S},
+\code{F}, \code{X}, \code{Y} et \code{GOSUB}, lignes de test comprises),
+d'un écran rempli de la couleur du papier et de
+\code{native::lynx::Screen::draw} (validé par la cible \code{lynx}). Pour
+le \textbf{48K réel}, une sonde de lecture sur \hex{\$9FF8} rend le
+complément de l'octet lu pendant le test de la RAM (PC
+\hex{\$0DD0}--\hex{\$0DD8}) : la ROM conclut à 16~Ko et place
+\code{HIMEM} en 40\,952.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Cas de la cible \code{lynx-basic} et résultat (13~décembre
+    2026, MAME~0.264).}
+  \label{tab:basic-lynx-verif}
+  \begin{tabularx}{\linewidth}{@{}p{3.2cm}Xr@{}}
+    \toprule
+    Cas & Contenu & Écarts \\
+    \midrule
+    \code{sw-48k-exemple} & 16×16 (3~frames) et 13×9 (2~frames), exemple, \code{papier=1} ; 48K réel, \code{lynx48k}, \code{lynx96k} & 0 \\
+    \code{sw-48k-fond} & fond opaque 64×40, frames à trous (décalages 1, 2, 4, 6), codes 1 et~2 ; 48K réel & 0 \\
+    \code{sw-48k-tape} & programme de \code{sw-48k-exemple} tapé, \code{MLOAD} passe le bloc \code{B} ; 48K réel & 0 \\
+    \code{sw-128k-*} & les trois mêmes cas en \code{lynx128k} (512~pixels) & 0 \\
+    \code{manuel} & programme du manuel utilisateur (\fichier{spectrum-perso} converti) ; 48K réel, \code{lynx96k} & 0 \\
+    \code{sw-48k-limite-48} & 96×85 (3~frames) et 8×13, 3~octets libres ; 48K réel & 0 \\
+    \code{sw-48k-limite-96} & 96×200 (3~frames) et 8×4, \code{memoire=96}, 3~octets libres ; \code{lynx96k} & 0 \\
+    \code{sw-128k-limite-128} & 96×197 (3~frames) et 8×17, 3~octets libres ; \code{lynx128k} & 0 \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\noindent Chaque ligne compte aussi le programme relu (identique au bloc
+\code{B}) et les codes \code{HL} (attendus). Les projets \enquote{limite}
+sont construits par recherche de la plus grande hauteur acceptée, et un
+octet de plus est vérifié refusé. \code{LYNX\_BASIC\_CASE=fond} limite les
+cas. Durée : 45~s pour les 13~exécutions (MAME sans limitation de
+vitesse) ; aucun \code{mame} ne reste (contrôle par \code{ps}). Non
+vérifiés : un vrai 48K, les ROM danoise et
+Scorpion, le matériel.
+
+\subsection{Tests de la tranche Lynx BASIC}
+\label{sec:basic-lynx-tests}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Tests ajoutés avec l'export Lynx BASIC.}
+  \label{tab:basic-lynx-tests}
+  \begin{tabularx}{\linewidth}{@{}p{5.6cm}X@{}}
+    \toprule
+    Test (fichier) & Vérifie \\
+    \midrule
+    \code{basic::lynx::}\allowbreak\code{tests::}\allowbreak\code{numbers\_match\_the\_rom}, \code{statements\_match\_the\_rom} & nombres BCD et jetons relevés dans la mémoire de MAME \\
+    \code{\dots::}\allowbreak\code{block\_layout\_and\_relocation} & paramètres, table, relogement à deux adresses \\
+    \code{\dots::}\allowbreak\code{program\_layout\_memory\_and\_refusals}, \code{memory\_option} & ordre des lignes, mémoire, refus (couleurs, nom, numérotation, trop grand), option \code{memoire} \\
+    \code{\dots::}\allowbreak\code{blob\_matches\_sjasmplus} & \code{CODE\_48}, \code{CODE\_128} et \code{block\_source} réassemblés par sjasmplus (s'il est installé) \\
+    doc-test de \code{basic::lynx::program} & listing~\ref{lst:basic-lynx-doctest} \\
+    \code{native::lynx\_tap::tests::}\allowbreak\code{roundtrip\_and\_errors} et doc-tests & blocs \code{B} et \code{M}, relecture, refus (lancement automatique, troncature) \\
+    \code{export::tests::}\allowbreak\code{lynx\_basic\_reference\_program\_and\_tape} & texte complet (vecteur), cassette relue, frame en fin de bloc, manifeste, statut ; 128K \\
+    \code{\dots::}\allowbreak\code{lynx\_basic\_refusals} & options, autre machine, projet non conforme, trop grand pour le 48K (piste \code{memoire=96}), pour le 96K et le 128K \\
+    \code{workflow.rs} \code{lynx\_full\_workflow} & cassette relue, frames du projet en fin de bloc, \code{RESERVE} et \code{CALL} \\
+    \code{sprite-cli/tests/lynx.rs} & export par la CLI (\code{papier}), refus \code{memoire=32} \\
+    \fichier{tests/i18n\_exports.rs} & programme et commentaires du bloc dans les quatre langues \\
+    \code{sprite-verify} \code{lynx\_basic::tests::*} & simulation du texte, codes attendus, exemple \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
 \subsection{Suite}
 \label{sec:basic-next}
 

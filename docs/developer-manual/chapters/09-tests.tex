@@ -1665,6 +1665,7 @@ cargo run -p sprite-verify -- adam-smartbasic # MAME (adam), programmes SmartBAS
 cargo run -p sprite-verify -- hector     # MAME (hec2hrx, hec2mx40, hec2mx80, hec2mdhrx), cassette .k7 (ADR-081)
 cargo run -p sprite-verify -- hector-forth # MAME (hec2hrx, hec2mx40, hec2mx80), programmes Forth, cassette .for et clavier (ADR-082)
 cargo run -p sprite-verify -- lynx       # MAME (lynx48k, lynx96k, lynx128k), cassette .tap et MLOAD (ADR-084)
+cargo run -p sprite-verify -- lynx-basic # MAME (lynx48k, 48K réel simulé, lynx96k, lynx128k), Lynx BASIC : LOAD ou clavier, RUN (ADR-085)
 # les cibles à fenêtre tournent dans un serveur Xephyr commun (capture::display)
 cargo run -p sprite-verify               # « all » par défaut
 # résultats : target/verify/<cible>/ (sources, binaires, captures, rapport.txt)
@@ -1721,9 +1722,10 @@ quarante cibles et \code{all}, \code{msx2-sw}, \code{dai},
 \code{a2-basic}, \code{oric-basic}, \code{sam-basic},
 \code{thomson-basic}, \code{dai-basic}, \code{ep-basic},
 \code{rp6502}, \code{rp6502-basic}, \code{cpcplus-basic}, \code{amos},
-\code{amos-tokens}, \code{gwbasic}, \code{tandy}, \code{plus4}, \code{plus4-basic}, \code{adam-smartbasic}, \code{hector}, \code{hector-forth} et \code{lynx} compris ; \code{adam-smartbasic}, ajoutée le 12~décembre 2026, s'exécute juste après \code{adam}, avant \code{colecovision} ; \code{hector}, ajoutée le même jour, juste avant \code{adam}, suivie de \code{hector-forth} ; \code{lynx}, ajoutée le 13~décembre 2026, entre \code{hector-forth} et \code{adam}).
+\code{amos-tokens}, \code{gwbasic}, \code{tandy}, \code{plus4}, \code{plus4-basic}, \code{adam-smartbasic}, \code{hector}, \code{hector-forth}, \code{lynx} et \code{lynx-basic} compris ; \code{adam-smartbasic}, ajoutée le 12~décembre 2026, s'exécute juste après \code{adam}, avant \code{colecovision} ; \code{hector}, ajoutée le même jour, juste avant \code{adam}, suivie de \code{hector-forth} ; \code{lynx}, ajoutée le 13~décembre 2026, entre \code{hector-forth} et \code{adam}, suivie de \code{lynx-basic}, ajoutée le même jour).
 La cible \code{hector} exige \code{mame} (0.264), \code{sjasmplus} et \fichier{hec2hrp.zip} de l'utilisateur (section~\ref{sec:verif-hector}). La cible \code{hector-forth} exige \code{mame} et \fichier{hec2hrp.zip}, sans assembleur (section~\ref{sec:verif-hector-forth}).
 La cible \code{lynx} exige \code{mame} (0.264), \code{sjasmplus} et \fichier{lynx48k.zip}, \fichier{lynx96k.zip}, \fichier{lynx128k.zip} de l'utilisateur (section~\ref{sec:verif-lynx}).
+La cible \code{lynx-basic} exige \code{mame} (0.264) et les mêmes ROM, sans assembleur (section~\ref{sec:basic-lynx-verif-dev}).
 La cible \code{plus4} exige \code{xplus4} (VICE), \code{vasm6502\_oldstyle}, \code{unzip} pour une archive, et les ROM de l'utilisateur (section~\ref{sec:verif-plus4}) ; \code{plus4-basic} les mêmes, sans vasm (section~\ref{sec:verif-plus4-basic}).
 La cible \code{tandy} exige DOSBox-X (\code{dosbox-x} dans le \code{PATH}).
 La cible \code{gwbasic} exige la disquette de GW-BASIC~3.23 de
@@ -4058,6 +4060,19 @@ place ; \textbf{0~pixel différent} sur l'écran entier dans les 4~cas de
 chaque mode et sur les trois pilotes lancés (10~exécutions de MAME,
 une à deux secondes chacune). Aucun processus \code{mame} ni \code{Xephyr} lancé
 par la cible ne reste après l'exécution (contrôle par \code{ps}).
+
+\paragraph{Programmes Lynx BASIC (\code{lynx-basic}, ADR-085).}
+\fichier{lynx\_basic.rs} (cible \code{lynx-basic}) réutilise
+\code{lynx::launch}, \code{rom\_dir}, \code{project} et \code{rgb\_of}
+(rendus \code{pub(crate)}) : mêmes options de MAME, mêmes ROM lues en
+place, aucune extraction. Elle tape \code{LOAD "NOM"} ou le texte
+\fichier{.bas}, relit le programme en mémoire, tape \code{RUN}, relève
+les codes de retour des \code{CALL} (sonde d'écriture sur \hex{\$61F4},
+PC \hex{\$2070}) et compare l'écran entier au modèle ; le 48K réel (16~Ko)
+est obtenu par une sonde de lecture sur le test de la RAM de la ROM.
+Détails, cas et résultat : section~\ref{sec:basic-lynx-verif-dev}
+(tableau~\ref{tab:basic-lynx-verif}). Les captures \fichier{lynx-basic.png}
+et \fichier{lynx-basic-fond.png} du manuel utilisateur en viennent.
 
 \subsection{MSX1 : Graphic~II (\fichier{msx1\_g2.rs}, ADR-079)}
 \label{sec:verif-msx1-g2}

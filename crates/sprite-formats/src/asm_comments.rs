@@ -1,6 +1,7 @@
 //! Commentaires des sources assembleur produits (routines, programmes
 //! d'exemple, préambule Boriel), relevés dans `asm.rs`, `basic/zx.rs`
-//! (`ZXB_STUB`), `native/rp6502.rs` (`RB_SOURCE`) et les fragments
+//! (`ZXB_STUB`), `basic/lynx.rs` (`STUB_SOURCE`, `block_source`),
+//! `native/rp6502.rs` (`RB_SOURCE`) et les fragments
 //! insérés par les exporteurs (`export.rs`).
 //!
 //! Les sources restent écrits en français ; cette table marque chaque
@@ -397,6 +398,23 @@ pub(crate) static COMMENTS: &[&str] = &[
     ),
     ts!("port $82 du BASIC : lecture de la ROM et de la RAM"),
     ts!("port $82 du BASIC rétabli"),
+    ts!("Bloc de code machine du programme Lynx BASIC ({label}), chargé par MLOAD en {base}."),
+    ts!("CPU Z80A, assembleur sjasmplus."),
+    ts!("lynx_bas : point d'entrée BASIC des sprites Lynx (CALL base)."),
+    ts!("+0 : CALL base"),
+    ts!("+3 : n° de sprite (POKE)"),
+    ts!("+4 : n° de frame (POKE)"),
+    ts!("+5 : colonne x en pixels (DPOKE)"),
+    ts!("+7 : ligne y (POKE)"),
+    ts!("DE, IX, IY préservés"),
+    ts!("nombre de sprites"),
+    ts!("fiche du sprite : nombre de frames, liste"),
+    ts!("DE = liste des adresses des frames"),
+    ts!("HL = frame lynx-planar"),
+    ts!("HL = 0 : dessiné"),
+    ts!("HL = 1 : hors de l'écran, rien d'écrit"),
+    ts!("HL = 2 : sprite ou frame inexistant"),
+    ts!("table des sprites et frames lynx-planar (voir le manifeste)"),
     ts!("vga_draw_masked : sprite masqué en mode 13h (format vga-linear)."),
     ts!("CPU 8086 (mode réel), vasm vasmx86_std (syntaxe AT&T), DOS."),
     ts!("Entrée : DS:SI = données d'une frame (masque, couleur par pixel),"),

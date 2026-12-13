@@ -16,8 +16,8 @@ clavier, ou y ajouter son propre programme. Le Micronique Hector HRX et
 MX, dont le langage en ROM est un \textbf{Forth}, a de même un export de
 programme Forth (section~\ref{sec:basic-hector-forth}).
 
-\begin{verif}[État au 12 décembre 2026]
-Dix-neuf machines sont traitées pour l'instant, avec vingt-huit exporteurs
+\begin{verif}[État au 13 décembre 2026]
+Vingt machines sont traitées pour l'instant, avec vingt-neuf exporteurs
 \textbf{validés par émulateur} (l'un d'eux restant \enquote{expérimental}
 sur le TO7/70 ; section~\ref{sec:basic-verif}) :
 \begin{itemize}
@@ -136,7 +136,16 @@ sur le TO7/70 ; section~\ref{sec:basic-verif}) :
     au pixel près par les mots \texttt{VC@} et \texttt{VC!} de la ROM,
     texte \fichier{.fth} et cassette d'écrans \fichier{.for} ; MAME,
     programme chargé depuis la cassette ou tapé au clavier ;
-    section~\ref{sec:basic-hector-forth}.
+    section~\ref{sec:basic-hector-forth} ;
+  \item le \textbf{Camputers Lynx} 48K, 96K et 128K (écrans de 256 et
+    512~pixels), en \textbf{Lynx BASIC} (le BASIC en ROM, 13~décembre
+    2026) : \id{lynx-basic}, programme qui réserve la mémoire par
+    \texttt{RESERVE}, charge le code machine depuis la cassette par
+    \texttt{MLOAD} et l'appelle par \texttt{CALL}, paramètres par
+    \texttt{POKE} et \texttt{DPOKE} (famille~A, sans \texttt{DATA}) ;
+    texte et cassette \fichier{.tap} (programme puis code) ; MAME,
+    programme chargé par \texttt{LOAD} ou tapé au clavier ;
+    section~\ref{sec:basic-lynx}.
 \end{itemize}
 Depuis la \textbf{seconde tranche} (même date), les exporteurs de sprites
 logiciels (CPC, Spectrum, modes bitmap du MSX, QL, Apple~//e)
@@ -175,6 +184,7 @@ de quatre façons, appelées \emph{familles} dans la suite
       \id{thomson-basic} (\texttt{EXEC}) ; DAI : \id{dai-basic}
       (\texttt{CALLM}) ; Enterprise : \id{ep-basic} (\texttt{USR}) ;
       Coleco ADAM : \id{adam-smartbasic} (\texttt{CALL}) ;
+      Lynx : \id{lynx-basic} (\texttt{MLOAD}, pas de \texttt{DATA}) ;
       validés par émulateur
       (\id{thomson-basic} expérimental sur TO7/70) \\
     \textbf{B.} Extension du BASIC & même chargeur, mais la routine
@@ -215,7 +225,9 @@ l'Apple~//e, l'Oric Atmos et le SAM Coupé en familles~A et~B, les Thomson
 et le DAI en famille~A seulement (leur BASIC~1.0 n'a pas de mécanisme
 d'extension, le BASIC~V1.1 du DAI pas de point d'extension documenté),
 l'Enterprise et le Coleco ADAM aussi (SmartBASIC n'a aucune instruction
-pour le processeur vidéo, section~\ref{sec:basic-adam}), pour l'instant,
+pour le processeur vidéo, section~\ref{sec:basic-adam}) et le Camputers
+Lynx (son BASIC n'a pas de mécanisme d'extension connu ; le code machine
+y est chargé de la cassette, section~\ref{sec:basic-lynx}), pour l'instant,
 le Picocomputer 6502 en
 famille~D seulement (son Microsoft BASIC n'a ni \texttt{USR} ni
 \texttt{CALL}), et le CPC Plus en famille~D aussi (ses sprites de
@@ -241,7 +253,8 @@ Tous les exports BASIC suivent les mêmes principes :
     (disquette \fichier{.dsk} pour le CPC, le CPC Plus et le MSX, cassette
     \fichier{.tap} pour le Spectrum, programme tokenisé \fichier{.prg}
     pour le C64, cassette \fichier{.tap} pour l'Oric, disquette
-    \fichier{.mgt} pour le SAM Coupé) ; la famille~C ne produit que le
+    \fichier{.mgt} pour le SAM Coupé, cassette \fichier{.tap} du
+    programme puis du code machine pour le Lynx) ; la famille~C ne produit que le
     source, que le compilateur transforme lui-même en fichier chargeable,
     le QL que le texte, que le SuperBASIC charge directement
     (\texttt{LRUN}), l'Apple~//e que le texte, à taper ou à coller
@@ -270,7 +283,8 @@ Tous les exports BASIC suivent les mêmes principes :
     MSX, \texttt{POKE 52} et \texttt{POKE 56} sur C64, \texttt{RESPR} sur
     QL, \texttt{HIMEM:} sur Apple~//e, \texttt{HIMEM} sur Oric,
     \texttt{CLEAR} sur SAM Coupé, \texttt{CLEAR 300,\ldots} sur
-    Thomson, \texttt{ALLOCATE} sur Enterprise ; sur CPC Plus,
+    Thomson, \texttt{ALLOCATE} sur Enterprise, \texttt{RESERVE} sur
+    Lynx ; sur CPC Plus,
     \texttt{MEMORY \&3FFF} garde tout le BASIC sous la page des
     registres de l'ASIC ; rien de tel sur le
     Picocomputer 6502, dont les données vont dans la XRAM, hors de la
@@ -6370,6 +6384,328 @@ les registres (\enquote{COULEURS écrit \$1000 = \$20 et \$1800 =
 \$19}), l'usage de \texttt{AFFICHE} et de \texttt{RESTAURE}, les
 positions de l'exemple et la façon de charger le programme.
 
+\section{Camputers Lynx : Lynx BASIC, \id{lynx-basic}}
+\label{sec:basic-lynx}
+
+Le Camputers Lynx (section~\ref{sec:lynx}) démarre directement dans son
+BASIC en ROM. L'exporteur \id{lynx-basic} (13~décembre 2026) produit un
+programme Lynx BASIC qui \textbf{charge le code machine depuis la cassette
+par \texttt{MLOAD}} et l'appelle par \texttt{CALL} : c'est la famille~A
+(section~\ref{sec:basic-familles}), mais sans lignes \texttt{DATA} : le
+Lynx sait charger un bloc de code machine nommé depuis la cassette, et la
+cassette exportée contient le programme \emph{puis} ce bloc. Les deux
+modes du Lynx sont pris en charge : \id{sw-48k} (Lynx 48K et 96K, écran de
+256~pixels) et \id{sw-128k} (Lynx 128K, 512~pixels). Un projet non
+conforme est refusé, comme un projet d'une autre machine.
+
+\paragraph{Ce que fait le code machine.} Le bloc contient la routine
+\texttt{lynx\_draw} de l'export \id{lynx-asm}
+(section~\ref{sec:sauv-lynx}), sans changement : sprite masqué au pixel
+près sur les trois plans, en passant par la routine de la ROM d'origine,
+seule capable de lire la mémoire vidéo. Un court préambule lit le numéro
+de sprite, le numéro de frame et la position dans une zone de paramètres
+que le programme remplit par \texttt{POKE} et \texttt{DPOKE}, cherche la
+frame dans la table des sprites et appelle la routine. Les frames sont au
+format \id{lynx-planar}.
+
+\paragraph{Ce que la ROM impose.} La syntaxe ci-dessous a été établie dans
+la ROM d'origine des trois modèles et dans l'émulateur MAME
+\cite{lynx-rom-basic,mame-lynx,mame-lynx-tap}, pas dans un manuel imprimé
+(\texttt{verification.md}, section \texttt{[lynx-basic]}) :
+\begin{itemize}
+  \item \textbf{une seule instruction par ligne} : le Lynx BASIC n'a pas
+    de séparateur \texttt{:} (\texttt{A=0:B=1} est refusé) ;
+  \item des variables d'\textbf{une lettre} (\texttt{AB=1} est refusé) ;
+  \item \texttt{RESERVE n} fixe le haut de la mémoire du BASIC
+    (\texttt{HIMEM}) à~\texttt{n}, même pendant l'exécution du programme,
+    mais seulement si \texttt{n} dépasse d'au moins 512~octets la fin du
+    programme (sinon \emph{Number out of range}) ;
+  \item \texttt{MLOAD "NOM"} lit la cassette jusqu'au bloc de ce nom (les
+    autres sont passés), le charge et, comme le bloc exporté n'a pas
+    d'adresse de lancement, rend la main au programme, qui continue à la
+    ligne suivante ;
+  \item \texttt{CALL a} saute en \texttt{a} ; au retour, la valeur du
+    registre \texttt{HL} est rangée là où la fonction \texttt{HL} du
+    BASIC la lit (relevé dans la ROM ; l'export s'en sert pour un code de
+    retour, voir plus bas).
+\end{itemize}
+
+\subsection{Pas à pas}
+\label{sec:basic-lynx-pas}
+
+L'exemple part du personnage du tutoriel du Spectrum,
+\fichier{examples/spectrum-perso.rsprite}, converti pour le Lynx~48K avec
+réparation (chapitre~\ref{chap:conversion}) ; toutes les sorties sont
+réelles.
+
+\paragraph{1. Convertir le projet.}
+\begin{lstlisting}
+$ sprite-cli convert spectrum-perso.rsprite perso-lynx.rsprite --machine lynx --mode sw-48k --repair
+perte : 236 pixel(s) ont changé de couleur (couleur cible la plus proche)
+projet converti : perso-lynx.rsprite
+$ sprite-cli validate perso-lynx.rsprite
+0 erreur(s), 0 avertissement(s)
+\end{lstlisting}
+
+\paragraph{2. Choisir l'exporteur.}
+\begin{lstlisting}
+$ sprite-cli exporters perso-lynx.rsprite
+png-atlas      Planche PNG + métadonnées TXT/JSON                           générique
+lynx-planar    Camputers Lynx : sprite masqué en trois plans (bleu, rouge, vert) validé par émulateur
+lynx-asm       Camputers Lynx : routine Z80 d'affichage masqué (sjasmplus) + cassette .tap d'exemple validé par émulateur
+lynx-basic     Camputers Lynx : programme Lynx BASIC (RESERVE, MLOAD du code machine, CALL) validé par émulateur
+code-c         Code C/C++ : données natives + fonction d'accès (en-tête .h) validé par tests (vecteurs)
+code-rust      Code Rust : données natives + fonction d'accès (module .rs)  validé par tests (vecteurs)
+code-python    Code Python : données natives + fonction d'accès (module .py) validé par tests (vecteurs)
+\end{lstlisting}
+
+\paragraph{3. Exporter.} Ici avec un papier bleu (\texttt{PAPER 1}) :
+\begin{lstlisting}
+$ sprite-cli export perso-lynx.rsprite --format lynx-basic --opt papier=1 --out bas
+bas/perso.bas (363 octets)
+bas/perso.tap (1522 octets)
+bas/lynx_bas.asm (7821 octets)
+bas/perso.manifest.txt (2972 octets)
+\end{lstlisting}
+\begin{description}
+  \item[\fichier{perso.bas}] le programme en texte, tel qu'on le tape au
+    clavier ;
+  \item[\fichier{perso.tap}] la \textbf{cassette} : d'abord le programme
+    sous le nom \texttt{SPRITES} (bloc de programme BASIC, celui
+    qu'écrirait \texttt{SAVE}), puis le code machine sous le nom
+    \texttt{SPRITESM} (bloc de code, celui que lit \texttt{MLOAD}) ;
+  \item[\fichier{lynx\_bas.asm}] le source du bloc de code (assembleur
+    sjasmplus \cite{sjasmplus}), pour information : la cassette contient
+    déjà le code assemblé ;
+  \item[\fichier{perso.manifest.txt}] le manifeste
+    (section~\ref{sec:basic-lynx-manifeste}).
+\end{description}
+
+\paragraph{4. Lancer.} Dans MAME, avec la ROM du Lynx (\texttt{lynx48k}
+ou \texttt{lynx96k} ; \texttt{lynx128k} pour un projet \id{sw-128k}) :
+\begin{lstlisting}
+mame lynx48k -cass perso.tap
+\end{lstlisting}
+À l'invite du BASIC, taper :
+\begin{lstlisting}
+LOAD "SPRITES"
+RUN
+\end{lstlisting}
+La ROM met elle-même la cassette en marche. \texttt{LOAD} charge le
+programme ; \texttt{RUN} le lance : il réserve la mémoire, charge le code
+par \texttt{MLOAD "SPRITESM"} (suite de la cassette, quelques secondes),
+efface l'écran en bleu et pose le personnage en (8,~6)
+(figure~\ref{fig:basic-lynx-capture}). Le programme tourne ensuite sur
+sa dernière ligne, \texttt{140 GOTO 140}.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.6\textwidth]{figures/captures/lynx-basic.png}
+  \caption[Lynx : programme \id{lynx-basic} dans MAME]{La cassette
+    \fichier{perso.tap} de l'étape~3, chargée par \texttt{LOAD "SPRITES"}
+    puis lancée par \texttt{RUN} dans MAME~0.264 (pilote
+    \texttt{lynx48k}, ROM d'origine, mémoire ramenée à celle d'un 48K) :
+    capture réelle de 256×252~pixels, prise par \id{sprite-verify
+    lynx-basic} une fois le programme revenu au BASIC sur sa boucle
+    finale ; elle est identique, pixel pour pixel, au modèle de
+    l'éditeur. Le personnage est posé, masqué, sur le papier bleu.}
+  \label{fig:basic-lynx-capture}
+\end{figure}
+
+\subsection{Le programme produit}
+\label{sec:basic-lynx-programme}
+
+Voici \fichier{perso.bas} en entier :
+\begin{lstlisting}
+10 REM PERSO - CAMPUTERS LYNX 48K, 96K ET 128K
+20 REM S=SPRITE F=FRAME X=0-255 Y=0-251 : GOSUB 150
+30 REM HL : 0 DESSINE, 1 HORS ECRAN, 2 INCONNU
+40 RESERVE 39894
+50 MLOAD "SPRITESM"
+60 PAPER 1
+70 INK 7
+80 CLS
+90 S=0
+100 F=0
+110 X=8
+120 Y=6
+130 GOSUB 150
+140 GOTO 140
+150 POKE 39897,S
+160 POKE 39898,F
+170 DPOKE 39899,X
+180 POKE 39901,Y
+190 CALL 39894
+200 RETURN
+\end{lstlisting}
+Il se lit ainsi :
+\begin{description}
+  \item[Lignes 10 à 30] commentaires : titre, forme d'un affichage, codes
+    de retour.
+  \item[Ligne 40] \texttt{RESERVE 39894} : le BASIC n'utilisera plus la
+    mémoire à partir de 39\,894 ; le bloc de code (1\,058~octets) y est
+    chargé, juste sous le haut d'origine de la mémoire d'un Lynx~48K
+    (\texttt{HIMEM} = 40\,952).
+  \item[Ligne 50] \texttt{MLOAD "SPRITESM"} : chargement du bloc de code,
+    qui suit le programme sur la cassette.
+  \item[Lignes 60 à 80] couleurs : \texttt{PAPER} (option \id{papier}),
+    \texttt{INK} (option \id{encre}), puis \texttt{CLS}, qui remplit
+    l'écran entier de la couleur du papier.
+  \item[Lignes 90 à 140] le programme d'exemple : une copie de chaque
+    frame de chaque sprite, de gauche à droite à partir de (8,~6), à des
+    abscisses dont le reste par 8 vaut successivement 0, 3, 5 et~7 (pour
+    montrer le décalage au pixel près), puis la boucle finale ; seules les
+    variables qui changent sont réaffectées.
+  \item[Lignes 150 à 200] le sous-programme d'affichage
+    (section~\ref{sec:basic-lynx-appel}).
+\end{description}
+Le bloc de code commence par un saut vers le préambule (adresse
+\texttt{base}, ici 39\,894), suivi des paramètres : numéro de sprite en
+\texttt{base+3}, de frame en \texttt{base+4}, abscisse sur deux octets en
+\texttt{base+5} (d'où \texttt{DPOKE}), ordonnée en \texttt{base+7}.
+
+\subsection{Afficher : le sous-programme}
+\label{sec:basic-lynx-appel}
+
+Pour afficher la frame \texttt{F} du sprite \texttt{S}, coin supérieur
+gauche en colonne \texttt{X} (0 à 255 ; 0 à 511 sur le 128K) et ligne
+\texttt{Y} (0 à 251), une instruction par ligne :
+\begin{lstlisting}
+1000 S=0
+1010 F=0
+1020 X=100
+1030 Y=50
+1040 GOSUB 150
+\end{lstlisting}
+Le sprite est posé \textbf{masqué} : les pixels gommés dans l'éditeur
+laissent voir l'écran. Il doit tenir \textbf{entier} à l'écran : sinon
+rien n'est dessiné. Le code machine rend une valeur dans le registre
+\texttt{HL}, que la ROM range à l'adresse lue par la fonction \texttt{HL}
+du BASIC : 0~si le sprite est dessiné, 1~s'il dépasse l'écran (rien
+d'écrit), 2~si le sprite ou la frame n'existe pas (rien d'écrit). Ces
+trois valeurs ont été relevées dans l'émulateur au retour de chaque
+\texttt{CALL} ; leur lecture par la fonction \texttt{HL} dans un
+programme n'a pas été essayée. Rien n'est effacé ni sauvé :
+pour animer, effacez vous-même (par exemple par \texttt{CLS}, ou en
+posant un sprite opaque de la couleur du fond) ; l'option \id{fonds} des
+autres machines n'existe pas ici.
+
+Le sous-programme n'emploie que \texttt{S}, \texttt{F}, \texttt{X} et
+\texttt{Y}. Le code machine préserve les registres \texttt{DE},
+\texttt{IX} et \texttt{IY} (le BASIC ne les réutilise pas, mais rien ne
+coûte de les rendre intacts).
+
+\subsection{Ajouter son propre programme}
+\label{sec:basic-lynx-ajout}
+
+Avec \texttt{exemple=non}, la ligne \texttt{END} suit \texttt{CLS} ;
+remplacez-la par votre programme, une instruction par ligne, avec des
+variables d'une lettre. Attention :
+\begin{itemize}
+  \item gardez \texttt{RESERVE} \textbf{en tête} du programme et ne faites
+    pas de \texttt{POKE} entre l'adresse de \texttt{RESERVE} et 40\,952
+    (ou 57\,336) : c'est le bloc de code ;
+  \item \texttt{RESERVE} exige que la fin du programme reste 512~octets
+    au moins sous l'adresse réservée : le manifeste donne la place libre
+    (\enquote{octet(s) libre(s)}) ; si le programme grandit au-delà,
+    \texttt{RESERVE} s'arrête sur \emph{Number out of range}. Réexportez
+    alors avec moins de frames, ou visez le 96K ;
+  \item \texttt{MLOAD} doit trouver le bloc \texttt{SPRITESM} plus loin
+    sur la cassette : si le programme a été chargé par \texttt{LOAD}, la
+    cassette est déjà au bon endroit ; s'il a été tapé ou modifié puis
+    relancé, rembobinez la cassette avant \texttt{RUN}
+    (\texttt{MLOAD} passe le bloc du programme).
+\end{itemize}
+
+\paragraph{Taper le programme.} Sans charger le bloc de programme, on
+peut taper \fichier{perso.bas} au clavier, puis rembobiner la cassette et
+taper \texttt{RUN} : \texttt{MLOAD} passe le bloc \texttt{SPRITES} et
+charge \texttt{SPRITESM}. Dans l'émulateur, laissez au BASIC le temps de
+lire chaque ligne : une frappe trop rapide perd des caractères (la
+vérification tape une touche toutes les 0,08~s et attend 1,2~s après
+chaque ligne). Le programme ainsi tapé est rangé en mémoire
+\textbf{octet pour octet} comme le bloc exporté (vérifié).
+
+\paragraph{Mémoire et refus.} Le programme commence en 26\,957 (27\,110
+sur le 128K) ; le bloc de code est collé sous le haut d'origine de la
+mémoire : 40\,952 sur un Lynx~48K, 57\,336 sur le 96K et le 128K (valeurs
+de \texttt{PRINT HIMEM} mesurées dans l'émulateur). Par défaut, un projet
+\id{sw-48k} vise le 48K, donc fonctionne aussi sur le 96K ; l'option
+\texttt{memoire=96} donne toute la mémoire du 96K, mais le programme ne
+fonctionne plus sur un 48K. L'export refuse ce qui ne tient pas, en
+donnant le dépassement :
+\begin{lstlisting}
+$ sprite-cli new --machine lynx --mode sw-48k --size 128x200 moyen.rsprite
+$ sprite-cli export moyen.rsprite --format lynx-basic --out m
+erreur : export non pris en charge : mémoire insuffisante (Lynx 48K, 96K) : programme BASIC de 436 octets en 26957, 513 octets de pile, bloc de code de 13346 octets sous 40952 : 300 octets de trop ; réduire les frames (option frames) ou viser le 96K (option memoire=96)
+$ sprite-cli export perso-lynx.rsprite --format lynx-basic --opt memoire=128 --out y
+erreur : export non pris en charge : option memoire : « 128 » (48 ou 96 pour l'écran de 256 pixels)
+\end{lstlisting}
+La taille du programme dépend de la langue choisie (les commentaires
+\texttt{REM} sont traduits) : la limite est recalculée à chaque export.
+
+\subsection{Options de \id{lynx-basic}}
+\label{sec:basic-lynx-options}
+
+\begin{center}
+\begin{tabular}{@{}lp{0.62\linewidth}l@{}}
+  \toprule
+  Option & Rôle & Défaut \\
+  \midrule
+  \id{ligne} & premier numéro de ligne & 10 \\
+  \id{pas} & pas de numérotation (numéros jusqu'à 32\,767) & 10 \\
+  \id{exemple} & ajouter le programme d'exemple (\texttt{oui}/\texttt{non}) & oui \\
+  \id{frames} & frames exportées de chaque sprite, \enquote{a-b} & toutes \\
+  \id{papier} & couleur du papier, 0 à~7 (\texttt{PAPER}, fond effacé par \texttt{CLS}) & 0 \\
+  \id{encre} & couleur de l'encre, 0 à~7 (\texttt{INK}, texte) & 7 \\
+  \id{nom} & nom du programme sur la cassette, 1 à 9 majuscules ou chiffres ; le bloc de code porte ce nom suivi de~\texttt{M} & SPRITES \\
+  \id{memoire} & \texttt{48} (48K et 96K) ou \texttt{96} (96K seulement) pour \id{sw-48k} ; \texttt{128} pour \id{sw-128k} & 48 ou 128 \\
+  \bottomrule
+\end{tabular}
+\end{center}
+
+\subsection{Le manifeste}
+\label{sec:basic-lynx-manifeste}
+
+Partie \texttt{Contenu} du manifeste de l'étape~3 (sortie réelle) :
+\begin{lstlisting}
+## Contenu
+perso.bas : programme Lynx BASIC (Lynx 48K, 96K), 20 lignes, 429 octets en mémoire ; perso.tap : bloc B « SPRITES » (programme) puis bloc M « SPRITESM » (1058 octets chargés en 39894, exécution 0 : retour au BASIC).
+Chargement : LOAD "SPRITES" puis RUN ; RESERVE 39894 fixe HIMEM, MLOAD "SPRITESM" lit le bloc suivant de la cassette, PAPER 1, INK 7, CLS. Saisie au clavier : taper le .bas (une instruction par ligne), rembobiner la cassette puis RUN (MLOAD passe le bloc B).
+Mémoire : programme de 26957 à 27385 ; pile : 513 octets au moins (exigés par RESERVE) ; bloc de code de 39894 à 40951 (HIMEM d'origine 40952) ; 11995 octet(s) libre(s).
+afficher (une instruction par ligne, le BASIC du Lynx n'a pas de séparateur « : ») : S=sprite, F=frame, X=0–255, Y=0–251, GOSUB 150 ; le sous-programme fait POKE 39897,S, POKE 39898,F, DPOKE 39899,X, POKE 39901,Y, CALL 39894 ; HL = 0 dessiné, 1 hors de l'écran (rien d'écrit), 2 sprite ou frame inexistant ; DE, IX, IY préservés.
+sprite 0 : « perso », 1 frame(s) de 516 octets (lynx-planar).
+exemple : 1 copie(s) sur 1 frame(s), de gauche à droite à partir de (8, 6), décalages 0, 3, 5, 7 dans l'octet ; boucle finale 140 GOTO 140.
+lynx_bas.asm : source sjasmplus du préambule et de la routine (ORG 39894), pour référence.
+\end{lstlisting}
+
+\paragraph{Vérification.} \id{sprite-verify lynx-basic} lance MAME~0.264
+avec les ROM d'origine du Lynx~48K, 96K et 128K, charge les cassettes
+exportées par \texttt{LOAD} (ou tape le programme au clavier), tape
+\texttt{RUN}, relit le programme en mémoire, relève le code rendu par
+chaque \texttt{CALL}, attend le retour au BASIC sur la boucle finale et
+compare l'écran entier au modèle de l'éditeur : \textbf{0~pixel
+différent} dans tous les cas (exemple à cinq frames de deux sprites, masque
+sur un fond aux 8~couleurs avec positions refusées et sprite inexistant,
+programme tapé au clavier, trois projets à 3~octets de la limite de
+mémoire, et la cassette de ce pas à pas ; 13~décembre 2026), y compris
+sur un 48K de 16~Ko simulé (figure~\ref{fig:basic-lynx-fond}). Statut :
+\textbf{validé par émulateur} ; non essayé sur matériel.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.6\textwidth]{figures/captures/lynx-basic-fond.png}
+  \caption[Lynx : masque sur un fond, \id{lynx-basic}]{Cas~2 de
+    \id{sprite-verify lynx-basic} (MAME~0.264, Lynx~48K de 16~Ko
+    simulé, capture réelle) : papier rouge (\texttt{PAPER 2}), un sprite
+    opaque de 64×40 aux 8~couleurs en (5,~20), puis quatre frames à
+    trous posées par-dessus aux abscisses 9, 26, 44 et~54 (décalages 1,
+    2, 4 et~6) : le fond reste visible à travers les trous. Les appels
+    suivants (sprite qui dépasse l'écran, sprite ou frame inexistants)
+    n'écrivent rien et rendent 1 ou~2.}
+  \label{fig:basic-lynx-fond}
+\end{figure}
+
 \section{Sinclair QL : \id{ql-basic} et \id{ql-basic-ext}}
 \label{sec:basic-ql}
 
@@ -12268,11 +12604,37 @@ lecture d'un son de cassette produit par un autre outil et le matériel
 réel.
 \end{verif}
 
+\begin{verif}
+\id{lynx-basic} est \textbf{validé par émulateur} (13~décembre 2026,
+MAME~0.264, pilotes \texttt{lynx48k}, \texttt{lynx96k} et
+\texttt{lynx128k}, ROM de l'utilisateur lues en place). La commande
+\lstinline{cargo run -p sprite-verify -- lynx-basic} charge la cassette
+exportée par \texttt{LOAD} ou \textbf{tape le programme au clavier},
+ajoute éventuellement des lignes de test, tape \texttt{RUN}, relit le
+programme en mémoire (identique, octet pour octet, au bloc de programme
+de la cassette), relève la valeur de \texttt{HL} au retour de chaque
+\texttt{CALL}, attend que le programme tourne sur sa boucle finale (donc
+revenu au BASIC après tous les appels) et compare l'écran entier au
+modèle de l'éditeur : \textbf{0~pixel différent} et codes attendus dans
+les treize exécutions : exemple à deux sprites et cinq frames aux décalages
+0, 3, 5 et~7 (48K de 16~Ko simulé, \texttt{lynx48k}, \texttt{lynx96k},
+\texttt{lynx128k}), frames à trous sur un fond aux 8~couleurs avec deux
+positions refusées (code~1) et un sprite et une frame inexistants
+(code~2), programme tapé au clavier, trois projets à 3~octets de la
+limite de mémoire (48K, 96K avec \texttt{memoire=96}, 128K) et la
+cassette de la section~\ref{sec:basic-lynx} (48K et 96K). Le
+\enquote{48K de 16~Ko} est le pilote \texttt{lynx48k} dont le test de
+mémoire de la ROM est amené à conclure à 16~Ko, comme sur une vraie
+machine (MAME en émule 64) : le BASIC y place alors \texttt{HIMEM} en
+40\,952. Ne sont pas exercés : un vrai 48K, les ROM danoise et Scorpion
+du 96K et le matériel réel.
+\end{verif}
+
 \section{Limites}
 \label{sec:basic-limites}
 
 \begin{itemize}
-  \item \textbf{Dix-neuf machines} : Amstrad CPC 464/664/6128, modes 0,
+  \item \textbf{Vingt machines} : Amstrad CPC 464/664/6128, modes 0,
     1 et~2, ZX Spectrum 48K (128K en mode~48), MSX (sprites matériels
     du MSX1, du MSX2, du MSX2+ et du turbo~R ; modes bitmap SCREEN~5 à~8,
     10 et~12 du MSX2, du MSX2+ et du turbo~R), Commodore~64 (sprites
@@ -12288,8 +12650,9 @@ réel.
     programmer), Amiga OCS (AMOS et AMOS Professional), Atari ST et STE
     (STOS), PC CGA et EGA (GW-BASIC), Commodore Plus/4, C16 et C116
     (BASIC~3.5), Coleco ADAM (SmartBASIC v1.0 ; sprites matériels,
-    composés et Graphic~II) et Micronique Hector HRX, MX40c et MX80c
-    (Forth en ROM, haute résolution). La double haute résolution de l'Apple~//e n'est pas
+    composés et Graphic~II), Micronique Hector HRX, MX40c et MX80c
+    (Forth en ROM, haute résolution) et Camputers Lynx 48K, 96K et 128K
+    (Lynx BASIC). La double haute résolution de l'Apple~//e n'est pas
     proposée (page auxiliaire trop longue à effacer en BASIC, aucune
     instruction de tracé). Famille~B hors CPC, QL, Apple~//e, Atmos et SAM
     Coupé,
@@ -12326,6 +12689,13 @@ réel.
     limités aux 25\,944~octets libres de SmartBASIC, estimation prudente ;
     disquette lue dans le second lecteur (\texttt{D6}) ; non essayé sur
     matériel (section~\ref{sec:basic-adam}).
+  \item \textbf{Lynx BASIC} (\id{lynx-basic}, Camputers Lynx) : une
+    instruction par ligne et variables d'une lettre (limites du BASIC) ;
+    un seul bloc de code, collé sous 40\,952 (48K et 96K) ou 57\,336
+    (\texttt{memoire=96}, 128K) ; le programme doit rester 513~octets sous
+    ce bloc (exigence de \texttt{RESERVE}) ; pas de sauvegarde du fond ;
+    vrai 48K seulement simulé ; non essayé sur matériel
+    (section~\ref{sec:basic-lynx}).
   \item \textbf{Pas de découpage} aux bords de l'écran : un sprite qui
     dépasserait n'est pas dessiné du tout (sauf les sprites matériels du
     Picocomputer 6502, que le VGA découpe lui-même).

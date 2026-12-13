@@ -719,8 +719,12 @@ parce que l'écran du 128K est deux fois plus large :
   \item Exports : \id{lynx-planar} (données) et \id{lynx-asm} (routine Z80
     et cassette \fichier{.tap} d'exemple), \textbf{validés par émulateur}
     (MAME 0.264 : 48K, 96K, 128K, ROM de l'utilisateur ;
-    section~\ref{sec:sauv-lynx}) ; \id{png-atlas} et générateurs de code.
-  \item Non fait : export BASIC, plan \enquote{vert alternatif},
+    section~\ref{sec:sauv-lynx}) ; \id{lynx-basic}, programme Lynx BASIC
+    qui charge le code machine par \texttt{MLOAD} et l'appelle par
+    \texttt{CALL} (cassette \fichier{.tap} : \texttt{LOAD} puis
+    \texttt{RUN}), \textbf{validé par émulateur}
+    (section~\ref{sec:basic-lynx}) ; \id{png-atlas} et générateurs de code.
+  \item Non fait : plan \enquote{vert alternatif},
     découpage d'un sprite au bord de l'écran, essai sur matériel, second
     jeu de ROM du 48K dans MAME (son BASIC ne démarre pas normalement dans
     l'émulateur).

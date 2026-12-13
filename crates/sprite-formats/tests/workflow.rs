@@ -429,6 +429,29 @@ fn lynx_full_workflow() {
     assert!(files.iter().any(|f| f.name == "exemple.asm"));
     assert!(files.iter().any(|f| f.name == "lynx_draw.asm"));
 
+    // Programme Lynx BASIC : cassette relue (programme puis code), frames
+    // lynx-planar en fin de bloc de code, bloc collé sous HIMEM.
+    let files = run_export(&back, "lynx-basic", &ExportScope::Project).unwrap();
+    let tap = files.iter().find(|f| f.name.ends_with(".tap")).unwrap();
+    let blocks = sprite_formats::native::lynx_tap::read_blocks(&tap.bytes).unwrap();
+    let [
+        sprite_formats::native::lynx_tap::Block::Basic(prog),
+        sprite_formats::native::lynx_tap::Block::Code(code),
+    ] = &blocks[..]
+    else {
+        panic!("blocs {blocks:?}");
+    };
+    assert_eq!(prog.program.last(), Some(&0x80));
+    assert_eq!(usize::from(code.load) + code.data.len(), 0x9FF8);
+    assert!(
+        code.data
+            .ends_with(&lyp.bytes[lyp.bytes.len() - per_frame..])
+    );
+    let bas = files.iter().find(|f| f.name.ends_with(".bas")).unwrap();
+    let text = String::from_utf8_lossy(&bas.bytes);
+    assert!(text.contains(&format!("RESERVE {}", code.load)), "{text}");
+    assert!(text.contains(&format!("CALL {}", code.load)), "{text}");
+
     // Du 48K au 128K : mêmes octets (le format ne dépend pas du modèle).
     let c = convert_project(&back, "lynx", "sw-128k", ConversionOptions::default()).unwrap();
     assert!(!c.report.has_errors(), "{:?}", c.report.diagnostics);

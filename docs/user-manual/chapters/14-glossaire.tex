@@ -298,7 +298,11 @@
     \texttt{M} (code machine), longueur, adresse, octets, somme des
     octets, \texttt{E}, adresse d'exécution ; \texttt{MLOAD "nom"} le
     charge et le lance ; l'exemple de \id{lynx-asm} est écrit dans ce
-    format par sjasmplus (section~\ref{sec:sauv-lynx}).
+    format par sjasmplus (section~\ref{sec:sauv-lynx}). Type \texttt{B}
+    (programme BASIC, écrit par \texttt{SAVE}, lu par \texttt{LOAD}) :
+    nom, \texttt{B}, longueur, programme, puis 3~octets de lancement
+    automatique, sans somme ; \id{lynx-basic} écrit un bloc \texttt{B}
+    suivi d'un bloc \texttt{M} (section~\ref{sec:basic-lynx}).
   \item[cc65] suite de développement libre pour les processeurs 6502 et
     65816 : l'assembleur \texttt{ca65} et l'éditeur de liens \texttt{ld65}
     produisent le programme d'exemple de \id{gs-asm}

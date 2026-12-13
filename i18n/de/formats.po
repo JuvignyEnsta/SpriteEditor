@@ -6981,3 +6981,153 @@ msgstr "ein einziger Block erwartet (Byte ${:02X})"
 
 msgid "octets en trop après l'adresse d'exécution"
 msgstr "überzählige Bytes nach der Ausführungsadresse"
+
+msgid "option memoire : « {v} » (48 ou 96 pour l'écran de 256 pixels)"
+msgstr "Option memoire: „{v}“ (48 oder 96 für den 256-Pixel-Bildschirm)"
+
+msgid "option memoire : « {v} » (128 seulement pour l'écran de 512 pixels)"
+msgstr "Option memoire: „{v}“ (nur 128 für den 512-Pixel-Bildschirm)"
+
+msgid "{} sprite(s) : 1 à 255 attendus"
+msgstr "{} Sprite(s): 1 bis 255 erwartet"
+
+msgid "sprite « {} » : {} frame(s), 1 à 255 attendues"
+msgstr "Sprite „{}“: {} Frame(s), 1 bis 255 erwartet"
+
+msgid "variable « {c} » : une lettre de A à Z"
+msgstr "Variable „{c}“: ein Buchstabe von A bis Z"
+
+msgid "texte « {t} » : ASCII, sans guillemet ni espace initial"
+msgstr "Text „{t}“: ASCII, ohne Anführungszeichen und ohne führendes Leerzeichen"
+
+msgid "ligne {} : numéros croissants de 1 à {MAX_LINE} attendus"
+msgstr "Zeile {}: aufsteigende Nummern von 1 bis {MAX_LINE} erwartet"
+
+msgid "ligne {} : {len} octets (255 au plus)"
+msgstr "Zeile {}: {len} Bytes (höchstens 255)"
+
+msgid "nom de cassette « {name} » : 1 à 9 lettres majuscules ou chiffres"
+msgstr "Kassettenname „{name}“: 1 bis 9 Großbuchstaben oder Ziffern"
+
+msgid "couleurs {} et {} : 0 à 7 attendus"
+msgstr "Farben {} und {}: 0 bis 7 erwartet"
+
+msgid "bloc de code de {len} octets : ne tient pas sous {top} ({}) ; réduire les frames (option frames){}"
+msgstr "Codeblock von {len} Bytes: passt nicht unter {top} ({}); Frames verringern (Option frames){}"
+
+msgid "numérotation : {} lignes de {} en {} dépassent {MAX_LINE}"
+msgstr "Nummerierung: {} Zeilen ab {} in Schritten von {} überschreiten {MAX_LINE}"
+
+msgid "ligne de plus de {MAX_TEXT_LINE} caractères : {long}"
+msgstr "Zeile länger als {MAX_TEXT_LINE} Zeichen: {long}"
+
+msgid "mémoire insuffisante ({}) : programme BASIC de {} octets en {}, 513 octets de pile, bloc de code de {len} octets sous {top} : {} octets de trop ; réduire les frames (option frames){}"
+msgstr "Speicher reicht nicht ({}): BASIC-Programm von {} Bytes ab {}, 513 Bytes Stapel, Codeblock von {len} Bytes unter {top}: {} Bytes zu viel; Frames verringern (Option frames){}"
+
+msgid " ou viser le 96K (option memoire=96)"
+msgstr " oder den 96K anpeilen (Option memoire=96)"
+
+msgid "S=SPRITE F=FRAME X=0-{} Y=0-251 : GOSUB {show}"
+msgstr "S=SPRITE F=FRAME X=0-{} Y=0-251 : GOSUB {show}"
+
+msgid "HL : 0 DESSINE, 1 HORS ECRAN, 2 INCONNU"
+msgstr "HL : 0 GEZEICHNET, 1 AUSSERHALB, 2 UNBEKANNT"
+
+msgid "{}.bas : programme Lynx BASIC ({}), {} lignes, {} octets en mémoire ; {}.tap : bloc B « {name} » (programme) puis bloc M « {} » ({} octets chargés en {}, exécution 0 : retour au BASIC)."
+msgstr "{}.bas: Lynx-BASIC-Programm ({}), {} Zeilen, {} Bytes im Speicher; {}.tap: B-Block „{name}“ (Programm), dann M-Block „{}“ ({} Bytes geladen ab {}, Ausführung 0: zurück zum BASIC)."
+
+msgid "Chargement : LOAD \"{name}\" puis RUN ; RESERVE {} fixe HIMEM, MLOAD \"{}\" lit le bloc suivant de la cassette, PAPER {paper}, INK {ink}, CLS. Saisie au clavier : taper le .bas (une instruction par ligne), rembobiner la cassette puis RUN (MLOAD passe le bloc B)."
+msgstr "Laden: LOAD \\"{name}\\", dann RUN; RESERVE {} setzt HIMEM, MLOAD \\"{}\\" liest den nächsten Block der Kassette, PAPER {paper}, INK {ink}, CLS. Eintippen: die .bas eintippen (eine Anweisung pro Zeile), die Kassette zurückspulen, dann RUN (MLOAD überspringt den B-Block)."
+
+msgid "Mémoire : programme de {start_addr} à {} ; pile : 513 octets au moins (exigés par RESERVE) ; bloc de code de {} à {} (HIMEM d'origine {}) ; {} octet(s) libre(s)."
+msgstr "Speicher: Programm von {start_addr} bis {}; Stapel: mindestens 513 Bytes (von RESERVE verlangt); Codeblock von {} bis {} (ursprüngliches HIMEM {}); {} Byte(s) frei."
+
+msgid "afficher (une instruction par ligne, le BASIC du Lynx n'a pas de séparateur « : ») : S=sprite, F=frame, X=0–{}, Y=0–251, GOSUB {} ; le sous-programme fait POKE {},S, POKE {},F, DPOKE {},X, POKE {},Y, CALL {} ; HL = 0 dessiné, 1 hors de l'écran (rien d'écrit), 2 sprite ou frame inexistant ; DE, IX, IY préservés."
+msgstr "Anzeigen (eine Anweisung pro Zeile, das Lynx-BASIC kennt kein Trennzeichen „:“): S=Sprite, F=Frame, X=0–{}, Y=0–251, GOSUB {}; das Unterprogramm führt POKE {},S, POKE {},F, DPOKE {},X, POKE {},Y, CALL {} aus; HL = 0 gezeichnet, 1 außerhalb des Bildschirms (nichts geschrieben), 2 Sprite oder Frame nicht vorhanden; DE, IX, IY bleiben erhalten."
+
+msgid "sprite {n} : « {} », {} frame(s) de {} octets (lynx-planar)."
+msgstr "Sprite {n}: „{}“, {} Frame(s) zu {} Bytes (lynx-planar)."
+
+msgid "exemple : {} copie(s) sur {total} frame(s), de gauche à droite à partir de (8, 6), décalages 0, 3, 5, 7 dans l'octet ; boucle finale {} GOTO {}."
+msgstr "Beispiel: {} Kopie(n) von {total} Frame(s), von links nach rechts ab (8, 6), Verschiebungen 0, 3, 5, 7 im Byte; Endschleife {} GOTO {}."
+
+msgid "lynx_bas.asm : source sjasmplus du préambule et de la routine (ORG {}), pour référence."
+msgstr "lynx_bas.asm: sjasmplus-Quelle des Vorspanns und der Routine (ORG {}), zur Referenz."
+
+msgid "couleur du papier (PAPER, 0 à 7) : fond effacé par CLS"
+msgstr "Papierfarbe (PAPER, 0 bis 7): von CLS gelöschter Hintergrund"
+
+msgid "couleur de l'encre (INK, 0 à 7) : texte"
+msgstr "Tintenfarbe (INK, 0 bis 7): Text"
+
+msgid "nom du programme sur la cassette (1 à 9 lettres majuscules ou chiffres) ; le bloc de code porte ce nom suivi de M"
+msgstr "Programmname auf der Kassette (1 bis 9 Großbuchstaben oder Ziffern); der Codeblock trägt diesen Namen mit angehängtem M"
+
+msgid "mémoire visée : 48 (Lynx 48K et 96K, HIMEM 40952), 96 (Lynx 96K seulement, HIMEM 57336) ; 128 pour l'écran du 128K"
+msgstr "Zielspeicher: 48 (Lynx 48K und 96K, HIMEM 40952), 96 (nur Lynx 96K, HIMEM 57336); 128 für den Bildschirm des 128K"
+
+msgid "48 (256 pixels) ou 128 (512 pixels)"
+msgstr "48 (256 Pixel) oder 128 (512 Pixel)"
+
+msgid "Camputers Lynx : programme Lynx BASIC (RESERVE, MLOAD du code machine, CALL)"
+msgstr "Camputers Lynx: Lynx-BASIC-Programm (RESERVE, MLOAD des Maschinencodes, CALL)"
+
+msgid "Programme Lynx BASIC en texte (.bas, une instruction par ligne) et cassette .tap : bloc B du programme (LOAD \"SPRITES\" puis RUN), puis bloc M du code machine. Le programme réserve le haut de la mémoire (RESERVE base), charge le bloc par MLOAD \"SPRITESM\" (suite de la cassette), règle PAPER et INK, efface l'écran (CLS), puis affiche par un sous-programme : S=sprite, F=frame, X=0–255 (511 sur le 128K), Y=0–251, GOSUB : POKE base+3,S, POKE base+4,F, DPOKE base+5,X, POKE base+7,Y, CALL base. Le bloc contient un préambule, la routine lynx_draw de lynx-asm (masque et trois plans, au pixel près, par les routines de la ROM d'origine), la table des sprites et les frames lynx-planar ; au retour, HL vaut 0 (dessiné), 1 (hors de l'écran, rien d'écrit) ou 2 (sprite ou frame inexistant). Refus si le programme, 513 octets de pile et le bloc ne tiennent pas sous HIMEM (40952 sur le 48K, 57336 sur le 96K et le 128K). Vérifié dans MAME : sprite-verify lynx-basic."
+msgstr "Lynx-BASIC-Programm als Text (.bas, eine Anweisung pro Zeile) und .tap-Kassette: B-Block des Programms (LOAD \"SPRITES\", dann RUN), dann M-Block des Maschinencodes. Das Programm reserviert das obere Speicherende (RESERVE base), lädt den Block mit MLOAD \"SPRITESM\" (Rest der Kassette), setzt PAPER und INK, löscht den Bildschirm (CLS) und zeigt dann über ein Unterprogramm an: S=Sprite, F=Frame, X=0–255 (511 auf dem 128K), Y=0–251, GOSUB: POKE base+3,S, POKE base+4,F, DPOKE base+5,X, POKE base+7,Y, CALL base. Der Block enthält einen Vorspann, die Routine lynx_draw von lynx-asm (Maske und drei Ebenen, pixelgenau, über die Routinen der Original-ROM), die Sprite-Tabelle und die lynx-planar-Frames; bei der Rückkehr ist HL 0 (gezeichnet), 1 (außerhalb des Bildschirms, nichts geschrieben) oder 2 (Sprite oder Frame nicht vorhanden). Abgelehnt, wenn Programm, 513 Bytes Stapel und Block nicht unter HIMEM passen (40952 auf dem 48K, 57336 auf dem 96K und dem 128K). In MAME geprüft: sprite-verify lynx-basic."
+
+msgid "programme BASIC de {} octets : 1 à 65 535 octets, fin $80"
+msgstr "BASIC-Programm von {} Bytes: 1 bis 65 535 Bytes, Ende $80"
+
+msgid "lancement automatique non pris en charge"
+msgstr "Autostart nicht unterstützt"
+
+msgid "type autre que B ou M"
+msgstr "anderer Typ als B oder M"
+
+msgid "Bloc de code machine du programme Lynx BASIC ({label}), chargé par MLOAD en {base}."
+msgstr "Maschinencodeblock des Lynx-BASIC-Programms ({label}), von MLOAD ab {base} geladen."
+
+msgid "CPU Z80A, assembleur sjasmplus."
+msgstr "CPU Z80A, Assembler sjasmplus."
+
+msgid "lynx_bas : point d'entrée BASIC des sprites Lynx (CALL base)."
+msgstr "lynx_bas: BASIC-Einsprungpunkt für die Lynx-Sprites (CALL base)."
+
+msgid "+0 : CALL base"
+msgstr "+0: CALL base"
+
+msgid "+3 : n° de sprite (POKE)"
+msgstr "+3: Sprite-Nummer (POKE)"
+
+msgid "+4 : n° de frame (POKE)"
+msgstr "+4: Frame-Nummer (POKE)"
+
+msgid "+5 : colonne x en pixels (DPOKE)"
+msgstr "+5: Spalte x in Pixeln (DPOKE)"
+
+msgid "+7 : ligne y (POKE)"
+msgstr "+7: Zeile y (POKE)"
+
+msgid "DE, IX, IY préservés"
+msgstr "DE, IX, IY bleiben erhalten"
+
+msgid "fiche du sprite : nombre de frames, liste"
+msgstr "Sprite-Eintrag: Anzahl der Frames, Liste"
+
+msgid "DE = liste des adresses des frames"
+msgstr "DE = Liste der Frame-Adressen"
+
+msgid "HL = frame lynx-planar"
+msgstr "HL = lynx-planar-Frame"
+
+msgid "HL = 0 : dessiné"
+msgstr "HL = 0: gezeichnet"
+
+msgid "HL = 1 : hors de l'écran, rien d'écrit"
+msgstr "HL = 1: außerhalb des Bildschirms, nichts geschrieben"
+
+msgid "HL = 2 : sprite ou frame inexistant"
+msgstr "HL = 2: Sprite oder Frame nicht vorhanden"
+
+msgid "table des sprites et frames lynx-planar (voir le manifeste)"
+msgstr "Sprite-Tabelle und lynx-planar-Frames (siehe Manifest)"

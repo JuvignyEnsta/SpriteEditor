@@ -106,17 +106,17 @@ pub(crate) fn rom_dir() -> Result<PathBuf, String> {
 
 /// Pilote MAME et jeu de ROM éventuel (`-bios`).
 #[derive(Debug, Clone, Copy)]
-struct Driver {
-    name: &'static str,
-    bios: Option<&'static str>,
+pub(crate) struct Driver {
+    pub(crate) name: &'static str,
+    pub(crate) bios: Option<&'static str>,
 }
 
 impl Driver {
-    const fn new(name: &'static str, bios: Option<&'static str>) -> Self {
+    pub(crate) const fn new(name: &'static str, bios: Option<&'static str>) -> Self {
         Self { name, bios }
     }
 
-    fn label(self) -> String {
+    pub(crate) fn label(self) -> String {
         match self.bios {
             Some(b) => format!("{} -bios {b}", self.name),
             None => self.name.to_owned(),
@@ -127,7 +127,7 @@ impl Driver {
 /// Lance MAME (`driver`) sans fenêtre avec le script `lua`, la cassette
 /// `cass` éventuelle ; sortie standard dans `run/sortie.txt`, erreurs dans
 /// `run/erreurs.txt`.
-fn launch(
+pub(crate) fn launch(
     run: &Path,
     roms: &Path,
     driver: Driver,
@@ -186,7 +186,7 @@ fn launch(
 }
 
 /// Couleur MAME (`RGB_3BIT`) d'un numéro de couleur du Lynx.
-fn rgb_of(v: u8) -> Option<(u8, u8, u8)> {
+pub(crate) fn rgb_of(v: u8) -> Option<(u8, u8, u8)> {
     PALETTE
         .iter()
         .find(|p| p.code == u32::from(v))
@@ -256,7 +256,7 @@ fn run_tap(
 
 /// Projet Lynx (`mode_id`) d'un sprite `size`, pixels `paint(x, y)` (numéro
 /// de couleur, `None` = transparent).
-fn project(
+pub(crate) fn project(
     mode_id: &str,
     size: Size,
     paint: impl Fn(i32, i32) -> Option<u32>,
