@@ -8237,3 +8237,156 @@ msgstr "bloque {number} inesperado"
 
 msgid "dernier bloc absent"
 msgstr "falta el último bloque"
+
+msgid "electron_bas : point d'entrée USR des sprites (BBC BASIC II de l'Electron), en tête du bloc C%."
+msgstr "electron_bas: punto de entrada USR de los sprites (BBC BASIC II del Electron), al principio del bloque C%."
+
+msgid "S% = sprite, F% = frame, X% = colonne en pixels, Y% = ligne, puis R%=USR(C%) AND 255."
+msgstr "S% = sprite, F% = frame, X% = columna en píxeles, Y% = línea, luego R%=USR(C%) AND 255."
+
+msgid "Variables entières résidentes (&0400 + 4 × rang de la lettre, poids faible d'abord) :"
+msgstr "Variables enteras residentes (&0400 + 4 × rango de la letra, byte bajo primero):"
+
+msgid "C% en &040C (adresse du bloc), F% en &0418, S% en &044C, X% en &0460, Y% en &0464."
+msgstr "C% en &040C (dirección del bloque), F% en &0418, S% en &044C, X% en &0460, Y% en &0464."
+
+msgid "Rend A = 0 affiché, 1 hors de l'écran (rien d'écrit), 2 sprite ou frame inexistant,"
+msgstr "Devuelve A = 0 dibujado, 1 fuera de la pantalla (nada escrito), 2 sprite o frame inexistente,"
+
+msgid "3 argument refusé (X% hors de 0-65535 ou Y% hors de 0-255) ; X = Y = 0 ; C = 1 si A > 0."
+msgstr "3 argumento rechazado (X% fuera de 0-65535 o Y% fuera de 0-255); X = Y = 0; C = 1 si A > 0."
+
+msgid "Page zéro : &70-&8B (electron_draw) et &8C/&8D ; code relogeable."
+msgstr "Página cero: &70-&8B (electron_draw) y &8C/&8D; código reubicable."
+
+msgid "X% : 0 à 65535"
+msgstr "X%: 0 a 65535"
+
+msgid "Y% : 0 à 255"
+msgstr "Y%: 0 a 255"
+
+msgid "S% : 0 à 255"
+msgstr "S%: 0 a 255"
+
+msgid "F% : 0 à 255"
+msgstr "F%: 0 a 255"
+
+msgid "&8C/&8D = table (C% + eb_table - ebas)"
+msgstr "&8C/&8D = tabla (C% + eb_table - ebas)"
+
+msgid "S < N"
+msgstr "S < N"
+
+msgid "Y = 1 + S : nombre de frames du sprite S"
+msgstr "Y = 1 + S: número de frames del sprite S"
+
+msgid "F < nombre de frames"
+msgstr "F < número de frames"
+
+msgid "Y = 1 + N + S : rang de la première frame du sprite S"
+msgstr "Y = 1 + N + S: rango del primer frame del sprite S"
+
+msgid "+ N"
+msgstr "+ N"
+
+msgid "&77/&78 = 2 (N + rang)"
+msgstr "&77/&78 = 2 (N + rango)"
+
+msgid "saut par-dessus les sorties"
+msgstr "salto por encima de las salidas"
+
+msgid "C = 0 : affiché"
+msgstr "C = 0: dibujado"
+
+msgid "C = 1 si A > 0"
+msgstr "C = 1 si A > 0"
+
+msgid "position de la frame en (&8C) + 1, poids faible d'abord"
+msgstr "posición del frame en (&8C) + 1, byte bajo primero"
+
+msgid "&70/&71 = frame (C% + position)"
+msgstr "&70/&71 = frame (C% + posición)"
+
+msgid "&72/&73 = x, &74 = y"
+msgstr "&72/&73 = x, &74 = y"
+
+msgid "&75/&76 = descripteur de l'écran"
+msgstr "&75/&76 = descriptor de la pantalla"
+
+msgid "adresse de retour empilée : C% + eb_back - ebas - 1"
+msgstr "dirección de retorno apilada: C% + eb_back - ebas - 1"
+
+msgid "saut vers electron_draw par &8C/&8D"
+msgstr "salto a electron_draw mediante &8C/&8D"
+
+msgid "début de l'écran, octets par rangée (écrits par l'éditeur)"
+msgstr "inicio de la pantalla, bytes por fila (escritos por el editor)"
+
+msgid "Bloc de code machine du programme BBC BASIC, lu par READ et EVAL en C% = {base} (&{hex})."
+msgstr "Bloque de código máquina del programa BBC BASIC, leído con READ y EVAL en C% = {base} (&{hex})."
+
+msgid "CPU 6502, assembleur vasm6502_oldstyle ; Acorn Electron ; code relogeable."
+msgstr "CPU 6502, ensamblador vasm6502_oldstyle; Acorn Electron; código reubicable."
+
+msgid "ligne {number} : plus de 255 octets une fois tokenisée"
+msgstr "línea {number}: más de 255 bytes una vez tokenizada"
+
+msgid "{} sprite(s) et {total} frame(s) : 1 à {MAX_SPRITES} sprites et 1 à {MAX_FRAMES} frames attendus"
+msgstr "{} sprite(s) y {total} frame(s): se esperan de 1 a {MAX_SPRITES} sprites y de 1 a {MAX_FRAMES} frames"
+
+msgid "bloc de {len} octets : plus que les 65 535 adressables par le 6502"
+msgstr "bloque de {len} bytes: más que los 65 535 direccionables por el 6502"
+
+msgid "palette de {} couleur(s) : au plus {} codes de 0 à 7 en mode {}"
+msgstr "paleta de {} color(es): como máximo {} códigos de 0 a 7 en el modo {}"
+
+msgid "mémoire insuffisante : programme BASIC de {} octets en &{:04X} (memoire={}), bloc de {len} octets, {STRING_MARGIN} octets pour A$ et {STACK_MARGIN} de pile sous l'écran en &{screen:04X} : {} octets de trop ; {}"
+msgstr "memoria insuficiente: programa BASIC de {} bytes en &{:04X} (memoire={}), bloque de {len} bytes, {STRING_MARGIN} bytes para A$ y {STACK_MARGIN} de pila bajo la pantalla en &{screen:04X}: {} bytes de más; {}"
+
+msgid "réduire les frames (option frames) ou viser l'Electron sans Plus 3 (option memoire=cassette)"
+msgstr "reducir los frames (opción frames) o apuntar al Electron sin Plus 3 (opción memoire=cassette)"
+
+msgid "réduire les frames (option frames) ou choisir le mode 4 ou 5 (écran en &5800)"
+msgstr "reducir los frames (opción frames) o elegir el modo 4 o 5 (pantalla en &5800)"
+
+msgid "option nom : « {name} » (1 à 10 lettres majuscules ou chiffres)"
+msgstr "opción nom: «{name}» (de 1 a 10 letras mayúsculas o cifras)"
+
+msgid "sprite « {} » : palette différente de celle du premier sprite (l'Electron n'a qu'une palette pour tout l'écran)"
+msgstr "sprite «{}»: paleta distinta de la del primer sprite (el Electron solo tiene una paleta para toda la pantalla)"
+
+msgid "R% : 0 AFFICHE, 1 HORS ECRAN, 2 INCONNU, 3 ARGUMENT REFUSE"
+msgstr "R%: 0 DIBUJADO, 1 FUERA DE PANTALLA, 2 DESCONOCIDO, 3 ARGUMENTO RECHAZADO"
+
+msgid "MEMOIRE INSUFFISANTE"
+msgstr "MEMORIA INSUFICIENTE"
+
+msgid "{}.bas : programme BBC BASIC ({} lignes de {} caractères au plus), à taper ou à lire ; {}.uef : programme tokenisé ({} octets) sur cassette, CHAIN \"{name}\" (*TAPE d'abord avec le Plus 3)."
+msgstr "{}.bas: programa BBC BASIC ({} líneas de {} caracteres como máximo), para teclear o leer; {}.uef: programa tokenizado ({} bytes) en cinta, CHAIN \"{name}\" (*TAPE antes con el Plus 3)."
+
+msgid "Mémoire (memoire={}) : programme de &{:04X} à TOP = &{:04X} ; bloc de {} octets en C% = TOP (DIM C% {}), lu depuis les DATA à partir de la ligne {} (somme {}) ; le programme exige {} octets entre TOP et l'écran du mode {} en &{:04X} (bloc, {} pour A$, {} de pile) ; {} octet(s) libre(s)."
+msgstr "Memoria (memoire={}): programa de &{:04X} a TOP = &{:04X}; bloque de {} bytes en C% = TOP (DIM C% {}), leído de los DATA a partir de la línea {} (suma {}); el programa necesita {} bytes entre TOP y la pantalla del modo {} en &{:04X} (bloque, {} para A$, {} de pila); {} byte(s) libre(s)."
+
+msgid "afficher : S%=sprite ; F%=frame ; X%=colonne (0–{}) ; Y%=ligne (0–255) ; R%=USR(C%) AND 255 ; R% = 0 affiché, 1 hors de l'écran (rien d'écrit), 2 sprite ou frame inexistant, 3 argument refusé ; C% doit garder l'adresse du bloc ; écran : MODE {} (début câblé &{:04X}, sans défilement : le programme n'écrit pas de texte)."
+msgstr "dibujar: S%=sprite; F%=frame; X%=columna (0–{}); Y%=línea (0–255); R%=USR(C%) AND 255; R% = 0 dibujado, 1 fuera de la pantalla (nada escrito), 2 sprite o frame inexistente, 3 argumento rechazado; C% debe conservar la dirección del bloque; pantalla: MODE {} (inicio fijo &{:04X}, sin desplazamiento: el programa no escribe texto)."
+
+msgid "palette (VDU 19, couleur logique = code physique ; couleurs absentes du projet : noir) : {}"
+msgstr "paleta (VDU 19, color lógico = código físico; colores ausentes del proyecto: negro): {}"
+
+msgid "exemple : {} affichage(s) sur {total} frame(s) ; fond : bandes de couleurs (GCOL, MOVE, DRAW) sur les lignes {rows} de l'écran ; boucle finale {}."
+msgstr "ejemplo: {} visualización(es) de {total} frame(s); fondo: franjas de colores (GCOL, MOVE, DRAW) en las líneas {rows} de la pantalla; bucle final {}."
+
+msgid "electron_bas.s : source vasm6502_oldstyle du point d'entrée et de la routine (org {}), pour référence."
+msgstr "electron_bas.s: fuente vasm6502_oldstyle del punto de entrada y de la rutina (org {}), como referencia."
+
+msgid "PAGE visé pour le calcul de la place : cassette (Electron seul ou avec le Plus 1, &E00) ou plus3 (avec le Plus 3, &1D00)"
+msgstr "PAGE previsto para el cálculo del espacio: cassette (Electron solo o con el Plus 1, &E00) o plus3 (con el Plus 3, &1D00)"
+
+msgid "nom du programme sur la cassette (1 à 10 lettres majuscules ou chiffres)"
+msgstr "nombre del programa en la cinta (de 1 a 10 letras mayúsculas o cifras)"
+
+msgid "Acorn Electron : programme BBC BASIC (code machine en DATA, DIM et USR)"
+msgstr "Acorn Electron: programa BBC BASIC (código máquina en DATA, DIM y USR)"
+
+msgid "Programme BBC BASIC II de l'Electron en texte (.bas, à taper ou à lire) et tokenisé sur cassette (.uef, CHAIN \"NOM\" ; *TAPE d'abord avec le Plus 3). Le programme vérifie la place entre TOP et l'écran du mode, ouvre l'écran (MODE), coupe le curseur (VDU 23,1,0;0;0;0;), règle la palette (VDU 19), réserve le bloc de code machine par DIM C% puis le lit depuis des DATA hexadécimales (READ, EVAL, somme de contrôle) et affiche : S%=sprite, F%=frame, X%=colonne, Y%=ligne, R%=USR(C%) AND 255. La routine electron_draw de electron-asm écrit écran = (écran AND masque) OR données dans l'écran au début câblé du mode (&3000 ou &5800, sans défilement). R% = 0 affiché, 1 hors de l'écran (rien d'écrit), 2 sprite ou frame inexistant, 3 argument refusé (X% hors de 0-65535 ou Y% hors de 0-255). Refus si le programme ne tient pas avec le PAGE visé (option memoire). Vérifié dans MAME : sprite-verify electron-basic."
+msgstr "Programa BBC BASIC II del Electron en texto (.bas, para teclear o leer) y tokenizado en cinta (.uef, CHAIN \"NOMBRE\"; *TAPE antes con el Plus 3). El programa comprueba el espacio entre TOP y la pantalla del modo, abre la pantalla (MODE), apaga el cursor (VDU 23,1,0;0;0;0;), fija la paleta (VDU 19), reserva el bloque de código máquina con DIM C% y lo lee de DATA hexadecimales (READ, EVAL, suma de control), y dibuja: S%=sprite, F%=frame, X%=columna, Y%=línea, R%=USR(C%) AND 255. La rutina electron_draw de electron-asm escribe pantalla = (pantalla AND máscara) OR datos en la pantalla al inicio fijo del modo (&3000 o &5800, sin desplazamiento). R% = 0 dibujado, 1 fuera de la pantalla (nada escrito), 2 sprite o frame inexistente, 3 argumento rechazado (X% fuera de 0-65535 o Y% fuera de 0-255). Rechazado si el programa no cabe con el PAGE previsto (opción memoire). Verificado en MAME: sprite-verify electron-basic."

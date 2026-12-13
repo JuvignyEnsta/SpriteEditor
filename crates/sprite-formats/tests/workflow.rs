@@ -730,7 +730,8 @@ fn dragon_full_workflow() {
 /// Acorn Electron, mode 2 (16 couleurs logiques parmi 8) : dessin, frame
 /// décalée, palette modifiée, sauvegarde et rechargement sans perte,
 /// export natif relu par le modèle d'écran pour chaque décalage, routine
-/// et cassette `.uef` d'exemple, conversions vers les modes 1 et 0.
+/// et cassette `.uef` d'exemple, programme `electron-basic` (frames en
+/// `DATA`, cassette tokenisée), conversions vers les modes 1 et 0.
 #[test]
 fn electron_full_workflow() {
     use sprite_core::HwColor;
@@ -807,6 +808,31 @@ fn electron_full_workflow() {
     let tape = read_uef(&uef.bytes).unwrap();
     assert!(tape.data.ends_with(&elk.bytes[..per_frame]));
     assert_eq!(tape.load, 0xFFFF_0E00);
+    // Programme BBC BASIC (ADR-091) : les deux frames en DATA
+    // hexadécimales, à la fin du bloc ; palette posée par VDU 19 ;
+    // cassette = texte tokenisé.
+    let files = run_export(&back, "electron-basic", &ExportScope::Project).unwrap();
+    let bas = files.iter().find(|f| f.name.ends_with(".bas")).unwrap();
+    let text = String::from_utf8_lossy(&bas.bytes).into_owned();
+    let data: Vec<u8> = text
+        .lines()
+        .filter_map(|l| l.split_once(" DATA "))
+        .flat_map(|(_, d)| {
+            (0..d.len())
+                .step_by(2)
+                .map(|i| u8::from_str_radix(&d[i..i + 2], 16).unwrap())
+                .collect::<Vec<_>>()
+        })
+        .collect();
+    assert!(data.ends_with(&elk.bytes), "frames à la fin du bloc");
+    assert!(text.contains("\n50 MODE 2\n") && text.contains("R%=USR(C%) AND 255"));
+    assert!(text.contains("19,15,3,0,0,0"), "{text}");
+    let uef = files.iter().find(|f| f.name.ends_with(".uef")).unwrap();
+    let tape = read_uef(&uef.bytes).unwrap();
+    assert_eq!(
+        tape.data,
+        sprite_formats::basic::electron::tokenize(&text).unwrap()
+    );
 
     // Vers le mode 1 (4 couleurs) et le mode 0 (2 couleurs) : pertes
     // signalées, résultats conformes et exportables.

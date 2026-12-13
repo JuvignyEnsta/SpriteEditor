@@ -1,7 +1,8 @@
 //! `sprite-cli` sur l'Acorn Electron (ADR-090) : profil listé, création,
-//! validation, exports `electron-bitmap` et `electron-asm` (option
+//! validation, exports `electron-bitmap`, `electron-asm` (option
 //! `memoire`, refus d'un exemple trop grand avec le Plus 3), conversions
-//! réparées depuis et vers d'autres machines avec pertes signalées.
+//! réparées depuis et vers d'autres machines avec pertes signalées ;
+//! programme `electron-basic` (ADR-091).
 //!
 //! Le binaire est lancé avec `--lang fr` et un `XDG_CONFIG_HOME` propre au
 //! test (la configuration de l'utilisateur n'est jamais lue).
@@ -275,4 +276,104 @@ fn electron_conversions_are_repaired_and_report_losses() {
         let o = run(&dir, &["validate", &out]);
         assert!(o.status.success(), "{machine} : {o:?}");
     }
+}
+
+/// `electron-basic` (ADR-091) : programme `.bas`, cassette `.uef` du
+/// programme tokenisé et source du bloc ; options `memoire` et `nom` ;
+/// refus d'un projet trop grand avec le Plus 3 et d'un nom invalide.
+#[test]
+fn electron_basic_program_and_cassette() {
+    let dir = work("basic");
+    let o = run(
+        &dir,
+        &[
+            "new",
+            "--machine",
+            "electron",
+            "--mode",
+            "sw-mode5",
+            "--size",
+            "13x9",
+            "m5.rsprite",
+        ],
+    );
+    assert!(o.status.success(), "{o:?}");
+    let o = run(&dir, &["exporters", "m5.rsprite"]);
+    assert!(stdout(&o).contains("electron-basic"), "{o:?}");
+    let o = run(
+        &dir,
+        &[
+            "export",
+            "m5.rsprite",
+            "--format",
+            "electron-basic",
+            "--out",
+            "bas",
+            "--opt",
+            "nom=DEMO5",
+            "--opt",
+            "memoire=plus3",
+        ],
+    );
+    assert!(o.status.success(), "{o:?}");
+    let bas = std::fs::read_to_string(dir.join("bas/Nouveau_projet.bas")).unwrap();
+    assert!(bas.contains("\n50 MODE 5\n"), "{bas}");
+    assert!(bas.contains("IF &5800-TOP<"), "{bas}");
+    assert!(bas.lines().all(|l| l.len() <= 238));
+    let uef = std::fs::read(dir.join("bas/Nouveau_projet.uef")).unwrap();
+    let tape = sprite_formats::native::electron::read_uef(&uef).unwrap();
+    assert_eq!((tape.name.as_str(), tape.load), ("DEMO5", 0xFFFF_1D00));
+    assert_eq!(
+        tape.data,
+        sprite_formats::basic::electron::tokenize(&bas).unwrap()
+    );
+    assert!(dir.join("bas/electron_bas.s").exists());
+    let manifest = std::fs::read_to_string(dir.join("bas/Nouveau_projet.manifest.txt")).unwrap();
+    assert!(manifest.contains("CHAIN \"DEMO5\""), "{manifest}");
+    assert!(manifest.contains("validé par émulateur"), "{manifest}");
+    // Nom invalide ; mode 1 de 40×64 avec le Plus 3 : refus.
+    let o = run(
+        &dir,
+        &[
+            "export",
+            "m5.rsprite",
+            "--format",
+            "electron-basic",
+            "--out",
+            "x",
+            "--opt",
+            "nom=demo",
+        ],
+    );
+    assert!(!o.status.success(), "{o:?}");
+    let o = run(
+        &dir,
+        &[
+            "new",
+            "--machine",
+            "electron",
+            "--mode",
+            "sw-mode1",
+            "--size",
+            "40x64",
+            "grand.rsprite",
+        ],
+    );
+    assert!(o.status.success(), "{o:?}");
+    let o = run(
+        &dir,
+        &[
+            "export",
+            "grand.rsprite",
+            "--format",
+            "electron-basic",
+            "--out",
+            "y",
+            "--opt",
+            "memoire=plus3",
+        ],
+    );
+    assert!(!o.status.success(), "{o:?}");
+    let err = String::from_utf8_lossy(&o.stderr);
+    assert!(err.contains("mémoire insuffisante"), "{err}");
 }

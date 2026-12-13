@@ -26,6 +26,7 @@ pub mod cpc;
 pub mod cpcplus;
 pub mod dai;
 pub mod dragon;
+pub mod electron;
 pub mod enterprise;
 pub mod gwbasic;
 pub mod lynx;

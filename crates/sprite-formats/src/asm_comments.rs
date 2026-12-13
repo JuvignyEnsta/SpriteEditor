@@ -3,7 +3,7 @@
 //! (`ZXB_STUB`), `basic/lynx.rs` (`STUB_SOURCE`, `block_source`),
 //! `basic/atari8.rs` (`COMMON_SOURCE`, `BITMAP_ENTRY`, `PM_ENTRY`,
 //! `block_source`), `basic/dragon.rs` (`ENTRY_SOURCE`,
-//! `block_source`),
+//! `block_source`), `basic/electron.rs` (`ENTRY_SOURCE`, `block_source`),
 //! `native/rp6502.rs` (`RB_SOURCE`) et les fragments
 //! insérés par les exporteurs (`export.rs`).
 //!
@@ -1289,4 +1289,41 @@ pub(crate) static COMMENTS: &[&str] = &[
     ts!("octets par ligne, rangées"),
     ts!("&FE02, &FE03 : début de l'écran / 2"),
     ts!("&FE07 : mode {m} (bits 5-3)"),
+    // Programme BBC BASIC de l'Electron (`basic/electron.rs` :
+    // `ENTRY_SOURCE`, `block_source`).
+    ts!(
+        "electron_bas : point d'entrée USR des sprites (BBC BASIC II de l'Electron), en tête du bloc C%."
+    ),
+    ts!("S% = sprite, F% = frame, X% = colonne en pixels, Y% = ligne, puis R%=USR(C%) AND 255."),
+    ts!("Variables entières résidentes (&0400 + 4 × rang de la lettre, poids faible d'abord) :"),
+    ts!("C% en &040C (adresse du bloc), F% en &0418, S% en &044C, X% en &0460, Y% en &0464."),
+    ts!("Rend A = 0 affiché, 1 hors de l'écran (rien d'écrit), 2 sprite ou frame inexistant,"),
+    ts!("3 argument refusé (X% hors de 0-65535 ou Y% hors de 0-255) ; X = Y = 0 ; C = 1 si A > 0."),
+    ts!("Page zéro : &70-&8B (electron_draw) et &8C/&8D ; code relogeable."),
+    ts!("X% : 0 à 65535"),
+    ts!("Y% : 0 à 255"),
+    ts!("S% : 0 à 255"),
+    ts!("F% : 0 à 255"),
+    ts!("&8C/&8D = table (C% + eb_table - ebas)"),
+    ts!("S < N"),
+    ts!("Y = 1 + S : nombre de frames du sprite S"),
+    ts!("F < nombre de frames"),
+    ts!("Y = 1 + N + S : rang de la première frame du sprite S"),
+    ts!("+ N"),
+    ts!("&77/&78 = 2 (N + rang)"),
+    ts!("saut par-dessus les sorties"),
+    ts!("C = 0 : affiché"),
+    ts!("C = 1 si A > 0"),
+    ts!("position de la frame en (&8C) + 1, poids faible d'abord"),
+    ts!("&70/&71 = frame (C% + position)"),
+    ts!("&72/&73 = x, &74 = y"),
+    ts!("&75/&76 = descripteur de l'écran"),
+    ts!("adresse de retour empilée : C% + eb_back - ebas - 1"),
+    ts!("saut vers electron_draw par &8C/&8D"),
+    ts!("début de l'écran, octets par rangée (écrits par l'éditeur)"),
+    ts!(""),
+    ts!(
+        "Bloc de code machine du programme BBC BASIC, lu par READ et EVAL en C% = {base} (&{hex})."
+    ),
+    ts!("CPU 6502, assembleur vasm6502_oldstyle ; Acorn Electron ; code relogeable."),
 ];

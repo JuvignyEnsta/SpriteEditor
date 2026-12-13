@@ -296,8 +296,14 @@ Concrètement, l'éditeur :
         logiques choisies librement parmi 8) ; routine 6502 relogeable et
         cassette \fichier{.uef} d'exemple chargée par \texttt{*RUN},
         \textbf{validées par émulateur} dans MAME sur l'Electron seul,
-        avec Plus~1 et avec Plus~3 (section~\ref{sec:electron}) ; pas
-        encore de programme BBC BASIC ;
+        avec Plus~1 et avec Plus~3 (section~\ref{sec:electron}) ;
+        programme \textbf{BBC BASIC} qui lit le code machine depuis des
+        \texttt{DATA} dans une zone réservée par \texttt{DIM} et
+        l'appelle par \texttt{USR} (\id{electron-basic}, texte
+        \fichier{.bas} et cassette \fichier{.uef} du programme tokenisé),
+        \textbf{validé par émulateur} sur l'Electron seul, avec Plus~1 et
+        avec Plus~3, programme tapé au clavier ou chargé par \texttt{LOAD}
+        et \texttt{CHAIN} (section~\ref{sec:basic-electron}) ;
       \item \textbf{Graphic~II sur le MSX1 et le TI-99/4A} (12 décembre
         2026) : le mode logiciel de l'ADAM, SCREEN~2 du MSX, devient
         aussi un mode de ces deux machines (même VDP) ; cartouche

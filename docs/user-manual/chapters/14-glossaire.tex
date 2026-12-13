@@ -198,6 +198,16 @@
     \id{c64-basic-sprites} et \id{c64-basic} abaissent la fin de sa
     mémoire par \texttt{poke 52} et \texttt{poke 56} suivis de
     \texttt{clr}, pour protéger les blocs (section~\ref{sec:basic-c64}).
+  \item[BBC BASIC] BASIC d'Acorn, en ROM du BBC Micro et de l'Acorn
+    Electron (version~II) ; langage du programme de \id{electron-basic}.
+    Variables entières résidentes \texttt{A\%} à \texttt{Z\%} à adresse
+    fixe, \texttt{DIM C\% n} (réserve $n+1$~octets et met leur adresse
+    dans \texttt{C\%}), \texttt{USR} (appelle une routine en langage
+    machine et rend ses registres), \texttt{MODE}, \texttt{GCOL},
+    \texttt{MOVE}, \texttt{DRAW}, \texttt{VDU} ; lignes tapées de
+    238~caractères au plus ; programme rangé en mémoire à partir de
+    \texttt{PAGE}, tokenisé, sans adresse absolue
+    (section~\ref{sec:basic-electron}).
   \item[BEGGRP (Dragon)] variable du BASIC des Dragon (adresse
     \texttt{\$BA}) : début de la page graphique affichée (3\,072 avec
     DragonDOS, 1\,536 sans). La routine de \id{dragon-basic} la lit à
@@ -329,7 +339,9 @@
     données sont les blocs du système de fichiers cassette d'Acorn (nom,
     adresses de chargement et d'entrée, 256~octets au plus, CRC).
     L'exemple de \id{electron-asm} y place un fichier lancé par
-    \texttt{*RUN EXEMPLE} (section~\ref{sec:sauv-electron}).
+    \texttt{*RUN EXEMPLE} (section~\ref{sec:sauv-electron}) ;
+    \id{electron-basic}, le programme BBC BASIC tokenisé, chargé et lancé
+    par \texttt{CHAIN "NOM"} (section~\ref{sec:basic-electron}).
   \item[CLOADM] instruction du BASIC des Dragon (et du Color Computer)
     qui charge un fichier de code machine depuis la cassette à l'adresse
     enregistrée ; \texttt{EXEC} le lance ensuite à son adresse d'entrée.
@@ -1554,6 +1566,13 @@
     Electron, circuit d'Acorn qui réunit l'image, le son, la cassette et
     la gestion de la mémoire : sept modes d'écran, dont cinq graphiques
     éditables (section~\ref{sec:electron}).
+  \item[USR (BBC BASIC)] fonction du BBC BASIC : \texttt{USR(a)} appelle
+    la routine en \texttt{a} avec A, X et Y chargés depuis \texttt{A\%},
+    \texttt{X\%} et \texttt{Y\%}, et rend
+    $P \times 2^{24} + Y \times 2^{16} + X \times 2^{8} + A$ (registres au
+    retour). \id{electron-basic} appelle \texttt{R\%=USR(C\%) AND 255}
+    après avoir donné \texttt{S\%}, \texttt{F\%}, \texttt{X\%} et
+    \texttt{Y\%} (section~\ref{sec:basic-electron-appel}).
   \item[USR (IS-BASIC)] fonction de l'IS-BASIC de l'Enterprise :
     \texttt{USR(adresse,valeur)} appelle une routine en langage machine
     avec \texttt{HL} = valeur et rend la valeur de \texttt{HL} au retour.
@@ -1587,7 +1606,10 @@
     (section~\ref{sec:dragon}).
   \item[VDU 19] commande de RISC OS qui fixe la couleur d'une entrée de la
     palette (\texttt{VDU 19,l,16,r,g,b}) ; le fichier \fichier{.pal} de
-    \id{archimedes-sprite} en contient les valeurs.
+    \id{archimedes-sprite} en contient les valeurs. Sur l'Acorn Electron,
+    \texttt{VDU 19,l,p,0,0,0} donne à la couleur logique \texttt{l} la
+    couleur physique \texttt{p} (0 à~7) ; \id{electron-basic} règle
+    ainsi la palette (section~\ref{sec:basic-electron}).
   \item[Vecteur \texttt{\&}] sur l'Apple~//e, saut de trois octets en
     \texttt{\$3F5}--\texttt{\$3F7} (1013 à 1015) que l'Applesoft exécute
     quand il rencontre l'instruction \texttt{\&}. \id{a2-basic-ext} y écrit

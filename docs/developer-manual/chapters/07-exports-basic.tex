@@ -18559,6 +18559,246 @@ vérifiés : une disquette DragonDOS, la frappe en mode 64K, le matériel.
   \end{tabularx}
 \end{table}
 
+\subsection{Acorn Electron : BBC BASIC, \code{DATA}, \code{DIM} et \code{USR} (famille~A)}
+\label{sec:basic-electron-dev}
+% Sources : ADR-091, [electron-basic] de verification.md,
+% crates/sprite-formats/src/basic/electron.rs, export.rs (ElectronBasic),
+% sprite-verify/src/electron_basic.rs ; rapport de sprite-verify
+% electron-basic du 13 décembre 2026 ; sortie réelle de sprite-cli.
+
+L'export \code{electron-basic} (13~décembre 2026, ADR-091, F75, section
+\code{[electron-basic]} de \fichier{verification.md}) produit un programme
+pour le BBC BASIC~II de l'Acorn Electron, dans les cinq modes de
+\code{electron} (section~\ref{sec:mat-electron}). Famille~A : le bloc de
+code machine est écrit en \code{DATA} hexadécimales, copié par
+\code{READ}/\code{EVAL} dans une zone réservée par \code{DIM}, puis appelé
+par \code{USR}. Sorties : texte (\fichier{.bas}, fins de ligne LF),
+cassette du programme \textbf{tokenisé par l'export} (\fichier{.uef},
+fichier du système de fichiers cassette, \code{native::electron::uef\_file},
+exécution \hex{\&8023} comme \code{SAVE}), source du code
+(\fichier{electron\_bas.s}) et manifeste.
+
+\paragraph{Faits relevés avant d'écrire le générateur.} Sondes Lua lancées
+par la cible \code{electron} en mode sonde (\code{ELECTRON\_PROBE},
+\code{ELECTRON\_EXP}, \code{ELECTRON\_CASS} ; texte tapé par
+\code{natkeyboard}, page~0, variables résidentes, copie de la RAM et de
+la ROM relue dans l'émulateur, sonde de lecture sur la cible de
+\code{WRCHV} pour le texte affiché) dans MAME~0.264 \cite{mame-electron},
+ROM de l'utilisateur :
+\begin{itemize}
+  \item \textbf{Page~0} : \code{LOMEM} \hex{\&00}, \code{VARTOP}
+    \hex{\&02}, pile du BASIC \hex{\&04}, \code{HIMEM} \hex{\&06},
+    pointeur du texte \hex{\&0B} (\hex{\&0700} en mode direct), \code{TOP}
+    \hex{\&12}, \code{PAGE} (poids fort) \hex{\&18} ; \code{PAGE} $=$
+    \hex{\&0E00} (seul, Plus~1) ou \hex{\&1D00} (Plus~3) ; \code{HIMEM}
+    $=$ \hex{\&6000} au démarrage, \hex{\&3000} ou \hex{\&5800} après
+    \code{MODE}.
+  \item \textbf{Variables résidentes} \code{@\%}\ldots\code{Z\%} en
+    $\hex{\&0400}+4n$, 4~octets, poids faible d'abord ; \code{USR} rend
+    $P\cdot2^{24}+Y\cdot2^{16}+X\cdot2^{8}+A$ ; \code{DIM C\% n} en
+    première réservation donne \code{C\%} $=$ \code{TOP}.
+  \item \textbf{Programme} : lignes \code{\&0D}, numéro (2~octets, poids
+    fort d'abord), longueur, texte tokenisé ; fin \code{\&0D \&FF} ;
+    \textbf{aucune adresse} ; numéros de ligne après \code{GOTO} etc.
+    codés \code{\&8D} et 3~octets (\code{line\_number\_bytes}) ; table des
+    mots-clés relue en \hex{\&8071} (\code{KEYWORDS}, 121~entrées dans
+    l'ordre de la ROM, drapeaux \code{FLAG\_*}) et routine de tokenisation
+    relue (\hex{\&8951}--\hex{\&8A96}), reproduite par \code{crunch}.
+  \item \textbf{Frappe} : une ligne garde ses 238~premiers caractères
+    (\code{MAX\_TEXT\_LINE}, tampon d'\code{OSWORD 0}).
+\end{itemize}
+
+\paragraph{Technique retenue.} Bloc en \code{C\%} $=$ \code{TOP}, réservé
+par \code{DIM C\% n-1} (figure~\ref{fig:electron-basic-memoire}) : point
+d'entrée (\code{ENTRY\_SOURCE}, 222~octets), descripteur de l'écran de
+\code{electron\_draw} (\code{DESC\_OFFSET} $=222$ : début câblé, octets
+par rangée, octets par ligne, rangées, écrits par \code{block}), routine
+\code{electron\_draw} \textbf{inchangée} (\code{asm::ELECTRON\_DRAW}),
+table (\code{N} $\le 127$, nombres de frames, rangs de première frame,
+positions des frames relatives au bloc, 255~frames au plus) et frames
+\code{electron-bitmap}. \code{CODE} (618~octets, pré-assemblé par
+vasm6502\_oldstyle) est \textbf{relogeable} sans table de relogement :
+l'entrée lit l'adresse du bloc dans \code{C\%} (\hex{\&040C}), puis
+\code{S\%}, \code{F\%}, \code{X\%}, \code{Y\%} sur 32~bits ; code~3 si
+\code{X\%} est hors de 0--65\,535 ou \code{Y\%} hors de 0--255, code~2 si
+le sprite ou la frame n'existe pas (négatifs compris) ; elle remplit
+\hex{\&70}--\hex{\&76} et appelle \code{electron\_draw} par une adresse de
+retour empilée ($\code{C\%}+\code{eb\_back}-\code{ebas}-1$) et
+\code{JMP (\&8C)} ; au retour, A $=$ code ($C=1$ : code~1), X $=$ Y $=0$.
+\code{code\_matches\_vasm} le réassemble en \hex{\$0EDC} et
+\hex{\$3A17} : mêmes octets.
+
+\begin{figure}[htbp]
+  \centering
+  \begin{tikzpicture}[
+      font=\footnotesize,
+      zone/.style={draw, minimum height=8mm, inner sep=2pt, anchor=west, align=center},
+      >=Stealth]
+    \node[zone, minimum width=16mm, fill=gray!8] (os) at (0,0) {système\\(Plus~3)};
+    \node[zone, minimum width=24mm, fill=blue!10] (prog) at (os.east) {programme\\tokenisé};
+    \node[zone, minimum width=34mm, fill=green!12] (code) at (prog.east) {entrée, descr.,\\routine, table, frames};
+    \node[zone, minimum width=12mm, fill=orange!20] (str) at (code.east) {\code{A\$}\\264~o};
+    \node[zone, minimum width=14mm, fill=yellow!20] (free) at (str.east) {libre\\(\code{spare})};
+    \node[zone, minimum width=12mm, fill=gray!8] (stack) at (free.east) {pile\\256~o};
+    \node[zone, minimum width=20mm, fill=cyan!10] (screen) at (stack.east) {écran\\du mode};
+    \node[below=1mm of prog.south west, anchor=north] {\code{PAGE}};
+    \node[below=1mm of code.south west, anchor=north] {\code{TOP} $=$ \code{C\%}};
+    \node[below=1mm of screen.south west, anchor=north] {\code{HIMEM}};
+    \node[below=1mm of screen.south east, anchor=north] {\hex{\&8000}};
+    \draw[->] (prog.north) to[bend left=14] node[above, font=\scriptsize] {\code{DIM C\% n-1} ; \code{READ A\$}, \code{EVAL}, \code{C\%?I\%=B\%} ; \code{R\%=USR(C\%) AND 255}} (code.north);
+  \end{tikzpicture}
+  \caption[Electron : mémoire d'un programme \code{electron-basic}]{Mémoire
+    d'un programme \code{electron-basic} : le programme commence en
+    \code{PAGE} (\hex{\&0E00}, ou \hex{\&1D00} avec le Plus~3), le bloc
+    est réservé par \code{DIM} juste après (\code{C\%} $=$ \code{TOP}),
+    puis viennent la chaîne \code{A\$} des \code{DATA} (244~octets
+    mesurés, 264 prévus), la place libre et la pile du BASIC, sous
+    \code{HIMEM} $=$ début de l'écran (\hex{\&3000} en modes 0, 1, 2 ;
+    \hex{\&5800} en modes 4, 5). \code{program} refuse l'export, et le
+    programme s'arrête avant \code{MODE}, quand bloc, \code{A\$} et pile
+    dépassent $\code{écran}-\code{TOP}$.}
+  \label{fig:electron-basic-memoire}
+\end{figure}
+
+\paragraph{Programme engendré.} \code{basic::electron::program} prend des
+\code{Params} (\code{Graphics}, codes physiques de la palette,
+\code{Memory}, sprites, numérotation, placements de l'exemple, titre,
+lignes d'aide, messages de mémoire et de \code{DATA}) et rend un
+\code{Generated} (texte, nombre de lignes, programme tokenisé, \code{base}
+$=$ \code{C\%} pour le \code{PAGE} visé, bloc, somme, place exigée
+\code{need}, bandes, ligne de fin, première ligne \code{DATA}, octets
+libres). Ordre des lignes : titre, aide, contrôle de la place
+(\code{IF \&écran-TOP<need THEN PRINT \ldots:END}, avant \code{MODE}),
+\code{MODE}, \code{VDU 23,1,0;0;0;0;}, \code{VDU 19} (toutes les couleurs
+logiques ; l'exporteur complète la palette par du noir),
+\code{DIM C\% n-1:I\%=0:K\%=0}, boucle \code{REPEAT READ A\$:FOR J\%=1 TO
+LEN A\$ STEP 2:\ldots:UNTIL I\%>=n}, somme, exemple (bandes
+\code{GCOL}/\code{MOVE}/\code{DRAW}, affichages, boucle \code{N GOTO N})
+ou \code{END}, \code{DATA}. \code{crunch} et \code{tokenize} font la
+mémoire du BASIC (\code{crunch\_matches\_the\_rom} : lignes relevées dans
+MAME).
+
+\begin{lstlisting}[language=Rust, caption={Doc-test de \code{basic::electron::program}.}, label={lst:basic-electron-doctest}]
+use sprite_formats::basic::electron::{Memory, Params, SpriteFrames, program};
+use sprite_hardware::profiles::electron::graphics_of;
+let sprites = [SpriteFrames { name: "A".into(), frames: vec![vec![1, 0, 8, 1, 27, 0, 1, 29, 0, 1, 31, 0, 1, 33, 0, 1, 35, 0, 1, 37, 0, 1, 39, 0, 1, 41, 0, 0x7F, 0x80]] }];
+let g = program(&Params {
+    graphics: graphics_of("sw-mode4").unwrap(),
+    palette: &[0, 7],
+    memory: Memory::Cassette,
+    sprites: &sprites,
+    start: 10,
+    step: 10,
+    example: None,
+    title: "DEMO",
+    help: &[],
+    memory_message: "MEMOIRE",
+    data_message: "DATA",
+})?;
+assert_eq!(usize::from(g.base), 0x0E00 + g.program.len()); // C% = TOP
+assert!(g.text.contains("\n30 MODE 4\n"));
+assert!(g.text.contains("VDU 19,0,0,0,0,0,19,1,7,0,0,0\n"));
+\end{lstlisting}
+
+\paragraph{Exporteur.} \code{export::ElectronBasic}
+(\code{electron-basic}, statut \code{EmulatorVerified}) accepte ce
+qu'accepte \code{electron-bitmap} ; tous les sprites doivent partager la
+même palette (registres communs à l'écran). Options : \code{ligne},
+\code{pas} (numéros jusqu'à 32\,767), \code{exemple}, \code{frames},
+\code{memoire} (\code{cassette} par défaut ou \code{plus3}), \code{nom}
+(nom sur la cassette, 1 à 10~caractères, \code{SPRITES} par défaut). Les
+\code{REM} et messages sont traduits puis ramenés à l'ASCII majuscule
+(\code{dragon\_basic\_text}) ; les commentaires de
+\fichier{electron\_bas.s} sont traduits à l'export (\code{asm\_comments}).
+
+\subsection{Vérification du BBC BASIC dans MAME}
+\label{sec:basic-electron-verif-dev}
+
+La cible \code{electron-basic} (\fichier{electron\_basic.rs}) reprend les
+ROM (\code{electron::rom\_dir}), le lancement (\code{dragon::launch}, avec
+\code{-exp ""} ou \code{-exp plus1}) et la comparaison d'écran
+(\code{electron::compare}) de la cible \code{electron}. Le script Lua
+(\code{RUN\_LUA}) :
+\begin{enumerate}
+  \item à 4~s émulées, pose une sonde de lecture sur la cible de
+    \code{WRCHV} (texte affiché) et, avec le Plus~3, tape \code{*TAPE} ;
+  \item tape le \fichier{.bas} ligne par ligne (fin de la frappe,
+    changement de \code{TOP}, puis 0,5~s) ou tape \code{LOAD "SPRITES"}
+    (cas à lignes de test) ou \code{CHAIN "SPRITES"} et attend que
+    \code{TOP}$-$\code{PAGE} atteigne la taille du programme ;
+  \item copie \code{PAGE}--\code{TOP}$-1$ (\fichier{prog.bin}), comparé à
+    \code{tokenize} ;
+  \item tape les lignes de test (\code{?\&C0n=USR(C\%)} : codes rangés en
+    \hex{\&0C00}, prérempli de \hex{\&FF}) juste avant la boucle finale,
+    puis \code{RUN} ;
+  \item quand le pointeur du texte (\hex{\&0B}) reste 30~images dans la
+    ligne de la boucle finale, copie les codes, capture et sort ;
+    s'arrête plus tôt sur une erreur affichée (\texttt{ at line }), sur
+    le message des \code{DATA}, ou sur un retour au mode direct (message
+    attendu d'un cas de refus).
+\end{enumerate}
+L'attendu vient d'une simulation du texte (\code{MODE} : écran à 0,
+bandes, affectations de \code{S\%}, \code{F\%}, \code{X\%}, \code{Y\%},
+appels), du modèle \code{native::electron::Screen} (validé par la cible
+\code{electron}) et de codes calculés sans le bloc ; couleurs : palette du
+projet complétée de noir. Comparaison des 640×256~pixels de la capture.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Cas de la cible \code{electron-basic} et résultat (13~décembre
+    2026, MAME~0.264).}
+  \label{tab:basic-electron-verif}
+  \begin{tabularx}{\linewidth}{@{}p{3cm}Xr@{}}
+    \toprule
+    Cas & Contenu & Écarts \\
+    \midrule
+    \code{manuel} & programme du manuel utilisateur (\fichier{spectrum-perso} converti en mode~5, 39~lignes, 6\,499~octets), tapé ; Electron seul & 0 \\
+    \code{mode1-codes} & 16×16 (2~frames) et 13×11, quatorze codes (0 à~3) ; tapé (seul), \code{LOAD} (Plus~1) & 0 \\
+    \code{mode2-plus3} & 16~couleurs, 9×7 (2~frames), \code{memoire=plus3}, six codes ; \code{*TAPE}, \code{LOAD} (Plus~3) & 0 \\
+    \code{mode0} & 16×16 et 13×11 (2~frames), \code{ligne=100}, \code{pas=5} ; \code{CHAIN} (seul) & 0 \\
+    \code{mode4} & 16×16 (2~frames) ; tapé (Plus~1) & 0 \\
+    \code{mode5-plus3} & 13×11 (3~frames), \code{memoire=plus3} ; \code{*TAPE}, \code{CHAIN} (Plus~3) & 0 \\
+    \code{refus-plus3} & programme \code{memoire=cassette} avec le Plus~3 ; \code{*TAPE}, \code{CHAIN} & message \\
+    \code{limite} & mode~1, 2~octets libres annoncés ; \code{CHAIN} (seul) & 0 \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\noindent Chaque exécution compte aussi le programme relu (identique au
+texte tokenisé) et les codes (34~relevés, tous attendus).
+\code{ELECTRON\_BASIC\_CASE=limite} limite les cas. Durée mesurée :
+75~s pour les 9~exécutions de MAME (sans limitation de vitesse ; la frappe
+du programme de 39~lignes du cas \code{manuel} représente 12~minutes
+émulées) ; aucun \code{mame} ne reste (contrôle par \code{ps}). Non
+vérifiés : une disquette ADFS, la frappe sans attente, le matériel.
+
+\subsection{Tests de la tranche BBC BASIC}
+\label{sec:basic-electron-tests}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Tests ajoutés avec l'export BBC BASIC de l'Electron.}
+  \label{tab:basic-electron-tests}
+  \begin{tabularx}{\linewidth}{@{}p{5.6cm}X@{}}
+    \toprule
+    Test (fichier) & Vérifie \\
+    \midrule
+    \code{basic::electron::}\allowbreak\code{tests::}\allowbreak\code{crunch\_matches\_the\_rom} & 17~lignes tapées dans MAME et relues dans sa mémoire (mots-clés, pseudo-variables, numéros de ligne, \code{TOP}, conditionnels, \code{*}, \code{FN}/\code{PROC}) \\
+    \code{\dots::}\allowbreak\code{crunch\_and\_tokenize\_}\allowbreak\code{refuse\_bad\_lines}, \code{tokenize\_and\_}\allowbreak\code{line\_offsets} & refus (minuscules, ligne de 239~caractères, numéros), mémoire d'un programme relevé dans MAME \\
+    \code{\dots::}\allowbreak\code{block\_table\_points\_}\allowbreak\code{to\_each\_frame}, \code{placements\_use\_every\_}\allowbreak\code{shift\_and\_stay\_on\_screen} & descripteur, table du bloc, 127~sprites au plus, placements de l'exemple \\
+    \code{\dots::}\allowbreak\code{program\_lines\_and\_memory}, \code{program\_refuses\_}\allowbreak\code{what\_does\_not\_fit} & ordre des lignes, \code{DATA} = bloc, \code{PAGE} des deux mémoires, palette refusée, limite (place libre sous 16~octets), piste \code{memoire=cassette} \\
+    \code{\dots::}\allowbreak\code{code\_matches\_vasm} & \code{CODE} réassemblé par vasm6502\_oldstyle à deux adresses (s'il est installé) \\
+    doc-tests de \code{basic::electron} (\code{line\_number\_bytes}, \code{crunch}, \code{tokenize}, \code{block}, \code{program}) & listing~\ref{lst:basic-electron-doctest}, jetons et descripteur \\
+    \code{export::tests::}\allowbreak\code{electron\_basic\_reference\_}\allowbreak\code{program\_and\_cassette} & texte de référence, \code{DATA} = code, descripteur, table et frame, cassette = texte tokenisé, manifeste, options \\
+    \code{\dots::}\allowbreak\code{electron\_basic\_refusals}, \code{electron\_basic\_source\_}\allowbreak\code{matches\_vasm} & options, autre machine, code~8, trop grand avec le Plus~3 ; \fichier{electron\_bas.s} réassemblé \\
+    \code{workflow.rs} \code{electron\_full\_workflow} & frames du projet en fin de bloc, palette \code{VDU 19}, cassette tokenisée \\
+    \code{sprite-cli/tests/electron.rs} & export par la CLI, options \code{nom} et \code{memoire}, refus \\
+    \fichier{tests/i18n\_exports.rs} & programme (238~caractères), cassette et commentaires du bloc dans les quatre langues \\
+    \code{sprite-verify} \code{electron\_basic::tests::*} & simulation du texte, codes attendus, cas refusé et limite \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
 \subsection{Suite}
 \label{sec:basic-next}
 

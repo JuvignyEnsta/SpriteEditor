@@ -17,7 +17,7 @@ MX, dont le langage en ROM est un \textbf{Forth}, a de même un export de
 programme Forth (section~\ref{sec:basic-hector-forth}).
 
 \begin{verif}[État au 13 décembre 2026]
-Vingt-deux machines sont traitées pour l'instant, avec trente et un exporteurs
+Vingt-trois machines sont traitées pour l'instant, avec trente-deux exporteurs
 \textbf{validés par émulateur} (l'un d'eux restant \enquote{expérimental}
 sur le TO7/70 ; section~\ref{sec:basic-verif}) :
 \begin{itemize}
@@ -160,7 +160,15 @@ sur le TO7/70 ; section~\ref{sec:basic-verif}) :
     des \texttt{DATA} et l'appelle par \texttt{USR0} (famille~A) ; texte
     \fichier{.bas} et cassette \fichier{.cas} du programme tokenisé ;
     MAME, programme tapé au clavier ou chargé par \texttt{CLOAD} ;
-    section~\ref{sec:basic-dragon}.
+    section~\ref{sec:basic-dragon} ;
+  \item l'\textbf{Acorn Electron} (modes 0, 1, 2, 4 et~5), en
+    \textbf{BBC BASIC~II} (le BASIC en ROM, 13~décembre 2026) :
+    \id{electron-basic}, programme qui réserve le bloc par \texttt{DIM},
+    lit le code machine depuis des \texttt{DATA} hexadécimales et
+    l'appelle par \texttt{USR} (famille~A) ; texte \fichier{.bas} et
+    cassette \fichier{.uef} du programme tokenisé ; MAME, Electron seul,
+    avec Plus~1 et avec Plus~3, programme tapé au clavier ou chargé par
+    \texttt{LOAD} et \texttt{CHAIN} ; section~\ref{sec:basic-electron}.
 \end{itemize}
 Depuis la \textbf{seconde tranche} (même date), les exporteurs de sprites
 logiciels (CPC, Spectrum, modes bitmap du MSX, QL, Apple~//e)
@@ -202,6 +210,7 @@ de quatre façons, appelées \emph{familles} dans la suite
       Lynx : \id{lynx-basic} (\texttt{MLOAD}, pas de \texttt{DATA}) ;
       Atari 600XL et 800XL : \id{atari-basic} (\texttt{USR}) ;
       Dragon~32 et~64 : \id{dragon-basic} (\texttt{USR0}) ;
+      Electron : \id{electron-basic} (\texttt{USR}) ;
       validés par émulateur
       (\id{thomson-basic} expérimental sur TO7/70) \\
     \textbf{B.} Extension du BASIC & même chargeur, mais la routine
@@ -248,6 +257,9 @@ y est chargé de la cassette, section~\ref{sec:basic-lynx}) et l'Atari
 600XL et 800XL (aucune famille~B n'y est proposée ;
 section~\ref{sec:basic-atari}) et les Dragon~32 et~64 (leur BASIC n'a
 pas de mécanisme d'extension documenté ; section~\ref{sec:basic-dragon}),
+et l'Acorn Electron (famille~A seulement dans cette version : le
+BBC BASIC accepterait des procédures \texttt{PROC}, mais l'appel direct
+par \texttt{USR} suffit ; section~\ref{sec:basic-electron}),
 pour l'instant,
 le Picocomputer 6502 en
 famille~D seulement (son Microsoft BASIC n'a ni \texttt{USR} ni
@@ -278,7 +290,8 @@ Tous les exports BASIC suivent les mêmes principes :
     programme puis du code machine pour le Lynx, programme tokenisé
     \fichier{.BAS} et texte ATASCII \fichier{.lst} pour l'Atari 600XL et
     800XL, cassette \fichier{.cas} du programme tokenisé pour les
-    Dragon) ; la famille~C ne produit que le
+    Dragon, cassette \fichier{.uef} du programme tokenisé pour
+    l'Electron) ; la famille~C ne produit que le
     source, que le compilateur transforme lui-même en fichier chargeable,
     le QL que le texte, que le SuperBASIC charge directement
     (\texttt{LRUN}), l'Apple~//e que le texte, à taper ou à coller
@@ -309,7 +322,9 @@ Tous les exports BASIC suivent les mêmes principes :
     \texttt{CLEAR} sur SAM Coupé, \texttt{CLEAR 300,\ldots} sur
     Thomson, \texttt{ALLOCATE} sur Enterprise, \texttt{RESERVE} sur
     Lynx, \texttt{POKE 106} (\texttt{RAMTOP}) sur Atari 600XL et 800XL,
-    \texttt{CLEAR 200,\ldots} sur Dragon ;
+    \texttt{CLEAR 200,\ldots} sur Dragon, \texttt{DIM C\% n} sur
+    Electron, zone prise dans la mémoire des variables, que le
+    programme contrôle au lancement ;
     sur CPC Plus,
     \texttt{MEMORY \&3FFF} garde tout le BASIC sous la page des
     registres de l'ASIC ; rien de tel sur le
@@ -7357,6 +7372,306 @@ programme sans DragonDOS, le mode 64K du Dragon~64 et un programme à
 5~octets de la limite de mémoire. Statut : \textbf{validé par émulateur} ;
 non essayé sur matériel, ni depuis une disquette DragonDOS.
 
+\section{Acorn Electron : BBC BASIC, \id{electron-basic}}
+\label{sec:basic-electron}
+
+L'Acorn Electron (section~\ref{sec:electron}) démarre dans le
+\textbf{BBC BASIC~II} de sa ROM. L'exporteur \id{electron-basic}
+(13~décembre 2026) produit un programme de la famille~A
+(section~\ref{sec:basic-familles}) : le code machine et les frames sont
+écrits en lignes \texttt{DATA} hexadécimales, rangés par \texttt{READ} et
+\texttt{EVAL} dans une zone réservée par \texttt{DIM}, puis appelés par la
+fonction \texttt{USR}. Les cinq modes de la machine (0, 1, 2, 4 et~5) sont
+pris en charge. Un projet non conforme est refusé, comme un projet d'une
+autre machine.
+
+\paragraph{Ce que fait le code machine.} Le bloc commence par un court
+point d'entrée qui lit les variables \texttt{S\%}, \texttt{F\%},
+\texttt{X\%} et \texttt{Y\%} du BASIC, vérifie leurs valeurs, cherche la
+frame dans la table des sprites et appelle la routine
+\texttt{electron\_draw} de l'export \id{electron-asm}, sans changement
+(sprite masqué au pixel près, section~\ref{sec:electron}). Le code est
+\textbf{relogeable} : il retrouve sa propre adresse dans \texttt{C\%},
+que \texttt{DIM} a remplie ; il marche donc à toute adresse, avec ou sans
+Plus~3.
+
+\paragraph{Ce que la machine impose.} Les faits suivants ont été mesurés
+dans MAME~0.264 avec les ROM d'origine (\texttt{verification.md},
+section \texttt{[electron-basic]}) :
+\begin{itemize}
+  \item le programme commence en \texttt{PAGE} : \texttt{\&E00} sur
+    l'Electron seul ou avec le Plus~1, \texttt{\&1D00} avec le Plus~3 ;
+    \texttt{MODE} fixe le haut de la mémoire du BASIC (\texttt{HIMEM}) au
+    début de l'écran : \texttt{\&3000} en modes 0, 1 et~2,
+    \texttt{\&5800} en modes 4 et~5 ;
+  \item les variables \texttt{A\%} à \texttt{Z\%} ont une place fixe en
+    mémoire (variables \enquote{résidentes}) : la routine les lit
+    directement ; \texttt{USR} rend au BASIC les registres du processeur
+    sur 32~bits, d'où le \texttt{AND 255} qui garde le code ;
+  \item \texttt{DIM C\% n} réserve $n+1$~octets juste après le programme
+    et met leur adresse dans \texttt{C\%} ;
+  \item une ligne tapée garde ses \textbf{238}~premiers caractères (les
+    suivants sont refusés par un bip) : les lignes produites en ont 238 au
+    plus ;
+  \item le texte n'est jamais écrit à l'écran par le programme : un
+    défilement déplacerait le début de l'écran (le curseur est caché par
+    \texttt{VDU 23,1,0;0;0;0;}).
+\end{itemize}
+
+\subsection{Pas à pas}
+\label{sec:basic-electron-pas}
+
+L'exemple part du personnage du tutoriel du Spectrum,
+\fichier{examples/spectrum-perso.rsprite}, converti en mode~5 avec
+réparation (chapitre~\ref{chap:conversion}) ; toutes les sorties sont
+réelles. Le mode~5 laisse 18~Ko au BASIC ; en mode~1 (écran de 20~Ko),
+ce personnage de 2,9~Ko de frames ne tient pas (voir plus bas).
+
+\paragraph{1. Convertir le projet.}
+\begin{lstlisting}
+$ sprite-cli convert spectrum-perso.rsprite perso-electron.rsprite --machine electron --mode sw-mode5 --repair
+perte : 236 pixel(s) ont changé de couleur (couleur cible la plus proche)
+perte : ratio de pixel différent (1:1 → 2:1) : l'image paraîtra déformée, aucun rééchantillonnage n'est appliqué
+projet converti : perso-electron.rsprite
+$ sprite-cli validate perso-electron.rsprite
+0 erreur(s), 0 avertissement(s)
+\end{lstlisting}
+
+\paragraph{2. Choisir l'exporteur.}
+\begin{lstlisting}
+$ sprite-cli exporters perso-electron.rsprite
+png-atlas      Planche PNG + métadonnées TXT/JSON                           générique
+electron-bitmap Acorn Electron : sprite masqué à décalages précalculés (modes 0, 1, 2, 4, 5) validé par émulateur
+electron-asm   Acorn Electron : routine 6502 d'affichage masqué (vasm) + cassette .uef d'exemple validé par émulateur
+electron-basic Acorn Electron : programme BBC BASIC (code machine en DATA, DIM et USR) validé par émulateur
+code-c         Code C/C++ : données natives + fonction d'accès (en-tête .h) validé par tests (vecteurs)
+code-rust      Code Rust : données natives + fonction d'accès (module .rs)  validé par tests (vecteurs)
+code-python    Code Python : données natives + fonction d'accès (module .py) validé par tests (vecteurs)
+\end{lstlisting}
+
+\paragraph{3. Exporter.}
+\begin{lstlisting}
+$ sprite-cli export perso-electron.rsprite --format electron-basic --out bas
+bas/perso.bas (6655 octets)
+bas/perso.uef (7663 octets)
+bas/electron_bas.s (10927 octets)
+bas/perso.manifest.txt (2791 octets)
+\end{lstlisting}
+\begin{description}
+  \item[\fichier{perso.bas}] le programme en texte, à lire, à imprimer ou
+    à taper ;
+  \item[\fichier{perso.uef}] le même programme \textbf{tokenisé} sur une
+    cassette, tel que l'écrirait \texttt{SAVE "SPRITES"} ;
+  \item[\fichier{electron\_bas.s}] le source du code (assembleur
+    vasm6502\_oldstyle), pour information : les \texttt{DATA} contiennent
+    déjà le code assemblé ;
+  \item[\fichier{perso.manifest.txt}] le manifeste
+    (section~\ref{sec:basic-electron-manifeste}).
+\end{description}
+
+\paragraph{4. Lancer.} Dans un émulateur ou sur la machine, la cassette se
+charge et se lance par \texttt{CHAIN "SPRITES"} (avec le Plus~3, taper
+d'abord \texttt{*TAPE}) ; le programme se tape aussi au clavier tel quel,
+en majuscules (\textsc{caps lock}, l'état du démarrage), puis
+\texttt{RUN}. Au lancement, il vérifie la place, ouvre l'écran du mode~5,
+lit les \texttt{DATA} (environ 40~secondes ici, mesurées dans
+l'émulateur, pour un bloc de 2\,878~octets), trace des bandes de couleur
+et pose le personnage en (8,~5) (figure~\ref{fig:basic-electron-capture}),
+puis tourne sur sa dernière ligne, \texttt{130 GOTO 130}.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.8\textwidth]{figures/captures/electron-basic.png}
+  \caption[Electron : programme \id{electron-basic} dans MAME]{Le
+    programme \fichier{perso.bas} de l'étape~3 tapé au clavier puis lancé
+    par \texttt{RUN} dans MAME~0.264 (pilote \texttt{electron}, Electron
+    seul, ROM d'origine) : capture réelle de 640×256~pixels, prise par
+    \id{sprite-verify electron-basic} une fois le programme sur sa boucle
+    finale ; elle est identique, pixel pour pixel, au modèle de
+    l'éditeur. Le personnage est posé, masqué, sur les bandes des quatre
+    couleurs logiques (la quatrième, absente de la palette du projet, est
+    noire).}
+  \label{fig:basic-electron-capture}
+\end{figure}
+
+\subsection{Le programme produit}
+\label{sec:basic-electron-programme}
+
+Début de \fichier{perso.bas} (39~lignes en tout ; la ligne~90 est coupée
+ici pour la page) :
+\begin{lstlisting}
+10 REM PERSO - ACORN ELECTRON
+20 REM S%=SPRITE F%=FRAME X%=0-159 Y%=0-255 R%=USR(C%) AND 255
+30 REM R% : 0 AFFICHE, 1 HORS ECRAN, 2 INCONNU, 3 ARGUMENT REFUSE
+40 IF &5800-TOP<3398 THEN PRINT "MEMOIRE INSUFFISANTE":END
+50 MODE 5
+60 VDU 23,1,0;0;0;0;
+70 VDU 19,0,0,0,0,0,19,1,4,0,0,0,19,2,3,0,0,0,19,3,0,0,0,0
+80 DIM C% 2877:I%=0:K%=0
+90 REPEAT READ A$:FOR J%=1 TO LEN A$ STEP 2:B%=EVAL("&"+MID$(A$,J%,2))
+   :C%?I%=B%:K%=K%+B%:I%=I%+1:NEXT:UNTIL I%>=2878
+100 IF K%<>301754 THEN PRINT "ERREUR DANS LES DATA":END
+110 FOR I%=5 TO 36:GCOL 0,I% MOD 4:MOVE 0,1020-4*I%:DRAW 1279,1020-4*I%:NEXT
+120 S%=0:F%=0:X%=8:Y%=5:R%=USR(C%) AND 255
+130 GOTO 130
+140 DATA AD62040D6304D06FAD65040D66040D6704D064AD4D040D4E040D4F04...
+...
+\end{lstlisting}
+Il se lit ainsi :
+\begin{description}
+  \item[Ligne 10] titre.
+  \item[Lignes 20 et 30] forme d'un affichage et codes de retour.
+  \item[Ligne 40] contrôle de la place : entre la fin du programme
+    (\texttt{TOP}) et l'écran du mode, il faut le bloc, la chaîne
+    \texttt{A\$} et la pile du BASIC ; sinon, message et arrêt
+    (figure~\ref{fig:basic-electron-refus}), avant tout changement de
+    mode.
+  \item[Lignes 50 à 70] écran : \texttt{MODE 5}, curseur caché, palette
+    (\texttt{VDU 19,l,p,0,0,0} donne à la couleur logique~\texttt{l} la
+    couleur physique~\texttt{p}, 0 à~7).
+  \item[Lignes 80 à 100] \texttt{DIM C\% 2877} réserve les 2\,878~octets
+    du bloc ; chaque ligne \texttt{DATA} est lue comme une chaîne de
+    chiffres hexadécimaux, deux par octet, avec somme de contrôle.
+  \item[Lignes 110 à 130] l'exemple : bandes des couleurs derrière le
+    sprite (pour montrer le masque), un affichage par frame, puis la
+    boucle finale.
+  \item[Lignes 140 et suivantes] les \texttt{DATA} du bloc.
+\end{description}
+
+\subsection{Afficher : \texttt{USR(C\%)}}
+\label{sec:basic-electron-appel}
+
+Pour afficher la frame \texttt{F\%} du sprite \texttt{S\%}, coin
+supérieur gauche en colonne \texttt{X\%} (en pixels du mode : 0 à 639 en
+mode~0, 0 à 319 en modes 1 et~4, 0 à 159 en modes 2 et~5) et ligne
+\texttt{Y\%} (0 à 255, de haut en bas) :
+\begin{lstlisting}
+1000 S%=0:F%=1:X%=40:Y%=100:R%=USR(C%) AND 255
+\end{lstlisting}
+Les variables gardent leur valeur d'un appel à l'autre : pour déplacer la
+même frame, changer \texttt{X\%} et \texttt{Y\%} suffit. Le sprite est
+posé \textbf{masqué} : l'écran garde ses pixels là où le sprite est
+transparent. Il doit tenir \textbf{entier} à l'écran.
+
+\paragraph{Code de retour.} \texttt{R\%} vaut 0 si la frame est affichée,
+1 si elle dépasse l'écran, 2 si le sprite ou la frame n'existe pas
+(nombre négatif compris), 3 si \texttt{X\%} est hors de 0 à 65\,535 ou
+\texttt{Y\%} hors de 0 à 255 ; dans ces trois derniers cas, rien n'est
+écrit. Les quatre valeurs ont été relevées dans l'émulateur
+(section~\ref{sec:basic-verif}). Rien n'est sauvé sous le sprite : pour
+animer, redessinez le fond vous-même.
+
+\subsection{Ajouter son propre programme}
+\label{sec:basic-electron-ajout}
+
+Avec \texttt{exemple=non}, la ligne \texttt{END} suit la lecture des
+\texttt{DATA} ; remplacez-la par votre programme. Attention :
+\begin{itemize}
+  \item ne changez pas \texttt{C\%} (adresse du bloc), et n'écrivez rien
+    de \texttt{C\%} à \texttt{C\%+n} ;
+  \item n'employez pas \texttt{MODE} (ni \texttt{CLEAR}, ni
+    \texttt{HIMEM=}) : l'écran choisi par l'export, et donc la place
+    calculée, changeraient ;
+  \item n'écrivez pas de texte à l'écran (\texttt{PRINT}, \texttt{INPUT}) :
+    un défilement déplacerait le début de l'écran, que la routine suppose
+    fixe ; sinon, une fenêtre de texte (\texttt{VDU 28}) évite le
+    défilement de tout l'écran ;
+  \item les nouvelles variables prennent la place laissée libre après le
+    bloc : le manifeste en donne la taille.
+\end{itemize}
+
+\paragraph{Mémoire et refus.} Le programme commence en \texttt{PAGE} ;
+le bloc, la chaîne \texttt{A\$} (264~octets prévus, 244 mesurés) et
+256~octets de pile doivent tenir entre sa fin et l'écran du mode. L'export
+fait ce calcul pour le \texttt{PAGE} visé (option \id{memoire} :
+\texttt{cassette}, \texttt{\&E00}, par défaut, ou \texttt{plus3},
+\texttt{\&1D00}) et refuse ce qui ne tient pas, en donnant le
+dépassement ; le programme refait le contrôle au lancement, avec le
+\texttt{PAGE} réel. Les \texttt{DATA} prenant environ 2,2~octets de
+programme par octet du bloc, les modes 0, 1 et~2 (écran de 20~Ko) ne
+laissent qu'environ 2,7~Ko de bloc (code compris) avec \texttt{PAGE} =
+\texttt{\&E00} et quelques centaines d'octets avec le Plus~3 ; les
+modes 4 et~5 (écran de 10~Ko) en laissent bien plus :
+\begin{lstlisting}
+$ sprite-cli new --machine electron --mode sw-mode1 --size 32x32 m32.rsprite
+projet créé : m32.rsprite
+$ sprite-cli export m32.rsprite --format electron-basic --out m
+erreur : export non pris en charge : mémoire insuffisante : programme BASIC de 6507 octets en &0E00 (memoire=cassette), bloc de 2878 octets, 264 octets pour A$ et 256 de pile sous l'écran en &3000 : 1201 octets de trop ; réduire les frames (option frames) ou choisir le mode 4 ou 5 (écran en &5800)
+$ sprite-cli new --machine electron --mode sw-mode4 --size 32x32 m4.rsprite
+projet créé : m4.rsprite
+$ sprite-cli export m4.rsprite --format electron-basic --out m4
+m4/Nouveau_projet.bas (7194 octets)
+m4/Nouveau_projet.uef (8284 octets)
+m4/electron_bas.s (10927 octets)
+m4/Nouveau_projet.manifest.txt (2810 octets)
+$ sprite-cli export perso-electron.rsprite --format electron-basic --opt nom=perso --out x
+erreur : export non pris en charge : option nom : « perso » (1 à 10 lettres majuscules ou chiffres)
+\end{lstlisting}
+La taille du programme dépend de la langue choisie (les \texttt{REM} et
+les messages sont traduits) : la limite est recalculée à chaque export.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.8\textwidth]{figures/captures/electron-basic-refus.png}
+  \caption[Electron : programme trop grand pour le Plus~3]{Cas
+    \texttt{refus-plus3} de \id{sprite-verify electron-basic} (MAME~0.264,
+    pilote \texttt{electron} avec Plus~3, capture réelle de
+    640×256~pixels) : un programme exporté pour \texttt{PAGE} =
+    \texttt{\&E00} (\texttt{memoire=cassette}), chargé par \texttt{*TAPE}
+    puis \texttt{CHAIN "SPRITES"} avec le Plus~3 (\texttt{PAGE} =
+    \texttt{\&1D00}), s'arrête avec le message \texttt{MEMOIRE
+    INSUFFISANTE} avant de changer de mode.}
+  \label{fig:basic-electron-refus}
+\end{figure}
+
+\subsection{Options de \id{electron-basic}}
+\label{sec:basic-electron-options}
+
+\begin{center}
+\begin{tabular}{@{}lp{0.62\linewidth}l@{}}
+  \toprule
+  Option & Rôle & Défaut \\
+  \midrule
+  \id{ligne} & premier numéro de ligne & 10 \\
+  \id{pas} & pas de numérotation (numéros jusqu'à 32\,767) & 10 \\
+  \id{exemple} & ajouter le programme d'exemple (\texttt{oui}/\texttt{non}) & oui \\
+  \id{frames} & frames exportées de chaque sprite, \enquote{a-b} & toutes \\
+  \id{memoire} & \texttt{PAGE} visé pour le calcul de la place : \texttt{cassette} (Electron seul ou avec le Plus~1, \texttt{\&E00}) ou \texttt{plus3} (avec le Plus~3, \texttt{\&1D00}) & cassette \\
+  \id{nom} & nom du programme sur la cassette (1 à 10 lettres majuscules ou chiffres) & SPRITES \\
+  \bottomrule
+\end{tabular}
+\end{center}
+
+\subsection{Le manifeste}
+\label{sec:basic-electron-manifeste}
+
+Partie \texttt{Contenu} du manifeste de l'étape~3 (sortie réelle) :
+\begin{lstlisting}
+## Contenu
+perso.bas : programme BBC BASIC (39 lignes de 238 caractères au plus), à taper ou à lire ; perso.uef : programme tokenisé (6499 octets) sur cassette, CHAIN "SPRITES" (*TAPE d'abord avec le Plus 3).
+Mémoire (memoire=cassette) : programme de &0E00 à TOP = &2763 ; bloc de 2878 octets en C% = TOP (DIM C% 2877), lu depuis les DATA à partir de la ligne 140 (somme 301754) ; le programme exige 3398 octets entre TOP et l'écran du mode 5 en &5800 (bloc, 264 pour A$, 256 de pile) ; 9047 octet(s) libre(s).
+afficher : S%=sprite ; F%=frame ; X%=colonne (0–159) ; Y%=ligne (0–255) ; R%=USR(C%) AND 255 ; R% = 0 affiché, 1 hors de l'écran (rien d'écrit), 2 sprite ou frame inexistant, 3 argument refusé ; C% doit garder l'adresse du bloc ; écran : MODE 5 (début câblé &5800, sans défilement : le programme n'écrit pas de texte).
+palette (VDU 19, couleur logique = code physique ; couleurs absentes du projet : noir) : 0=0, 1=4, 2=3, 3=0
+sprite 0 : « perso », 1 frame(s) de 2255 octets.
+exemple : 1 affichage(s) sur 1 frame(s) ; fond : bandes de couleurs (GCOL, MOVE, DRAW) sur les lignes 5–36 de l'écran ; boucle finale 130.
+electron_bas.s : source vasm6502_oldstyle du point d'entrée et de la routine (org 10083), pour référence.
+\end{lstlisting}
+
+\paragraph{Vérification.} \id{sprite-verify electron-basic} lance
+MAME~0.264 avec les ROM d'origine de l'Electron (seul, avec Plus~1 ou
+avec Plus~3), \textbf{tape le programme au clavier} ou le \textbf{charge
+depuis la cassette} exportée (\texttt{LOAD} ou \texttt{CHAIN}), relit le
+programme en mémoire (identique, octet pour octet, au programme tokenisé
+par l'éditeur), tape des lignes de test qui rangent les codes de
+\texttt{USR} en mémoire, lance le programme, attend la boucle finale et
+compare l'écran au modèle de l'éditeur : \textbf{0~pixel différent} et
+codes conformes dans les huit exécutions affichées
+(section~\ref{sec:basic-verif}), dont le programme de ce pas à pas
+(figure~\ref{fig:basic-electron-capture}), les cinq modes, le Plus~3 et
+un programme à 2~octets de la limite de mémoire. Statut :
+\textbf{validé par émulateur} ; non essayé sur matériel, ni depuis une
+disquette ADFS.
+
 \section{Sinclair QL : \id{ql-basic} et \id{ql-basic-ext}}
 \label{sec:basic-ql}
 
@@ -13329,11 +13644,35 @@ exercés : une disquette DragonDOS, la frappe d'un programme en mode 64K
 et le matériel réel.
 \end{verif}
 
+\begin{verif}
+\id{electron-basic} est \textbf{validé par émulateur} (13~décembre 2026,
+MAME~0.264, pilote \texttt{electron} : Electron seul, avec Plus~1 et
+avec Plus~3 ; ROM de l'utilisateur lues en place). La commande
+\lstinline{cargo run -p sprite-verify -- electron-basic} \textbf{tape le
+programme au clavier} ou le \textbf{charge depuis la cassette} exportée
+(\texttt{LOAD "SPRITES"} pour les cas à lignes de test, \texttt{CHAIN
+"SPRITES"} sinon ; \texttt{*TAPE} d'abord avec le Plus~3), relit le
+programme en mémoire (identique, octet pour octet, au programme tokenisé
+par l'éditeur), tape des lignes de test qui rangent les codes rendus par
+\texttt{USR} en mémoire, lance le programme, attend la boucle finale et
+compare la capture au modèle de l'éditeur : \textbf{0~pixel différent}
+et codes attendus (0, 1, 2 et~3, 34~relevés pour 20~appels distincts) dans les huit exécutions
+affichées : programme de la section~\ref{sec:basic-electron} tapé
+(mode~5), mode~1 à deux sprites avec quatorze codes (tapé sur l'Electron
+seul, chargé avec le Plus~1), mode~2 à seize couleurs avec six codes
+(Plus~3), mode~0 numéroté de 5 en~5, mode~4 tapé avec le Plus~1, mode~5
+avec le Plus~3, et un programme à 2~octets de la limite de mémoire. Dans
+la neuvième, un programme prévu pour \texttt{PAGE} = \texttt{\&E00}
+chargé avec le Plus~3 affiche son message et s'arrête
+(figure~\ref{fig:basic-electron-refus}). Ne sont pas exercés : une
+disquette ADFS et le matériel réel.
+\end{verif}
+
 \section{Limites}
 \label{sec:basic-limites}
 
 \begin{itemize}
-  \item \textbf{Vingt-deux machines} : Amstrad CPC 464/664/6128, modes 0,
+  \item \textbf{Vingt-trois machines} : Amstrad CPC 464/664/6128, modes 0,
     1 et~2, ZX Spectrum 48K (128K en mode~48), MSX (sprites matériels
     du MSX1, du MSX2, du MSX2+ et du turbo~R ; modes bitmap SCREEN~5 à~8,
     10 et~12 du MSX2, du MSX2+ et du turbo~R), Commodore~64 (sprites
@@ -13352,8 +13691,9 @@ et le matériel réel.
     composés et Graphic~II), Micronique Hector HRX, MX40c et MX80c
     (Forth en ROM, haute résolution), Camputers Lynx 48K, 96K et 128K
     (Lynx BASIC), Atari 600XL et 800XL (Atari BASIC ; joueurs,
-    paires multicolores, GRAPHICS~7, 15 et~8) et Dragon~32 et~64 (Dragon
-    BASIC ; PMODE~0 à~4). La double haute résolution de l'Apple~//e n'est pas
+    paires multicolores, GRAPHICS~7, 15 et~8), Dragon~32 et~64 (Dragon
+    BASIC ; PMODE~0 à~4) et Acorn Electron (BBC BASIC~II ; modes 0, 1,
+    2, 4 et~5). La double haute résolution de l'Apple~//e n'est pas
     proposée (page auxiliaire trop longue à effacer en BASIC, aucune
     instruction de tracé). Famille~B hors CPC, QL, Apple~//e, Atmos et SAM
     Coupé,
@@ -13414,6 +13754,15 @@ et le matériel réel.
     chaque ligne dans un émulateur ; pas de sauvegarde du fond ; pas de
     disquette DragonDOS ; non essayé sur matériel
     (section~\ref{sec:basic-dragon}).
+  \item \textbf{BBC BASIC} (\id{electron-basic}, Acorn Electron) :
+    lecture des \texttt{DATA} lente (de 30 à 65~secondes pour 1 à
+    3~Ko de bloc, mesurées dans l'émulateur) ; en modes 0, 1 et~2, bloc
+    limité à environ 2,7~Ko (quelques centaines d'octets avec le
+    Plus~3) ; écran au début câblé du mode, sans défilement : le
+    programme ne doit pas écrire de texte ; frappe : attendre après
+    chaque ligne dans un émulateur ; pas de sauvegarde du fond ; pas de
+    disquette ADFS ; BBC Micro et Master non visés ; non essayé sur
+    matériel (section~\ref{sec:basic-electron}).
   \item \textbf{Pas de découpage} aux bords de l'écran : un sprite qui
     dépasserait n'est pas dessiné du tout (sauf les sprites matériels du
     Picocomputer 6502, que le VGA découpe lui-même).

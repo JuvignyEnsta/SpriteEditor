@@ -1669,6 +1669,7 @@ cargo run -p sprite-verify -- lynx-basic # MAME (lynx48k, 48K réel simulé, lyn
 cargo run -p sprite-verify -- dragon     # MAME (dragon32, dragon64), cassette .cas de dragon-asm, CLOADM (ADR-088)
 cargo run -p sprite-verify -- dragon-basic # MAME (dragon32, dragon64), Dragon BASIC : clavier ou CLOAD, RUN, avec et sans DragonDOS (ADR-089)
 cargo run -p sprite-verify -- electron   # MAME (electron seul, Plus 1, Plus 3), cassette .uef de electron-asm, *RUN (ADR-090)
+cargo run -p sprite-verify -- electron-basic # MAME (electron seul, Plus 1, Plus 3), BBC BASIC : clavier, LOAD ou CHAIN, RUN (ADR-091)
 cargo run -p sprite-verify -- atari8     # MAME (a800xl, a600xl), programmes .xex de atari-pmg-asm et atari-bitmap-asm (ADR-086)
 cargo run -p sprite-verify -- atari-basic # MAME (a800xl, a600xl), Atari BASIC rév. B : programme tapé au clavier, SAVE "C:", RUN (ADR-087)
 # les cibles à fenêtre tournent dans un serveur Xephyr commun (capture::display)
@@ -1727,12 +1728,13 @@ quarante cibles et \code{all}, \code{msx2-sw}, \code{dai},
 \code{a2-basic}, \code{oric-basic}, \code{sam-basic},
 \code{thomson-basic}, \code{dai-basic}, \code{ep-basic},
 \code{rp6502}, \code{rp6502-basic}, \code{cpcplus-basic}, \code{amos},
-\code{amos-tokens}, \code{gwbasic}, \code{tandy}, \code{plus4}, \code{plus4-basic}, \code{adam-smartbasic}, \code{hector}, \code{hector-forth}, \code{lynx}, \code{lynx-basic}, \code{dragon}, \code{atari8}, \code{electron} et \code{atari-basic} compris ; \code{adam-smartbasic}, ajoutée le 12~décembre 2026, s'exécute juste après \code{adam}, avant \code{colecovision} ; \code{hector}, ajoutée le même jour, juste avant \code{adam}, suivie de \code{hector-forth} ; \code{lynx}, ajoutée le 13~décembre 2026, entre \code{hector-forth} et \code{adam}, suivie de \code{lynx-basic}, ajoutée le même jour ; \code{atari8} puis \code{atari-basic}, ajoutées le même jour, entre \code{lynx-basic} et \code{adam} ; \code{dragon}, ajoutée le même jour, entre \code{lynx-basic} et \code{atari8} ; \code{electron}, ajoutée le même jour, entre \code{atari8} et \code{dragon-basic}).
+\code{amos-tokens}, \code{gwbasic}, \code{tandy}, \code{plus4}, \code{plus4-basic}, \code{adam-smartbasic}, \code{hector}, \code{hector-forth}, \code{lynx}, \code{lynx-basic}, \code{dragon}, \code{atari8}, \code{electron}, \code{electron-basic} et \code{atari-basic} compris ; \code{adam-smartbasic}, ajoutée le 12~décembre 2026, s'exécute juste après \code{adam}, avant \code{colecovision} ; \code{hector}, ajoutée le même jour, juste avant \code{adam}, suivie de \code{hector-forth} ; \code{lynx}, ajoutée le 13~décembre 2026, entre \code{hector-forth} et \code{adam}, suivie de \code{lynx-basic}, ajoutée le même jour ; \code{atari8} puis \code{atari-basic}, ajoutées le même jour, entre \code{lynx-basic} et \code{adam} ; \code{dragon}, ajoutée le même jour, entre \code{lynx-basic} et \code{atari8} ; \code{electron}, ajoutée le même jour, entre \code{atari8} et \code{dragon-basic}, suivie de \code{electron-basic}, ajoutée le même jour).
 La cible \code{hector} exige \code{mame} (0.264), \code{sjasmplus} et \fichier{hec2hrp.zip} de l'utilisateur (section~\ref{sec:verif-hector}). La cible \code{hector-forth} exige \code{mame} et \fichier{hec2hrp.zip}, sans assembleur (section~\ref{sec:verif-hector-forth}).
 La cible \code{lynx} exige \code{mame} (0.264), \code{sjasmplus} et \fichier{lynx48k.zip}, \fichier{lynx96k.zip}, \fichier{lynx128k.zip} de l'utilisateur (section~\ref{sec:verif-lynx}).
 La cible \code{lynx-basic} exige \code{mame} (0.264) et les mêmes ROM, sans assembleur (section~\ref{sec:basic-lynx-verif-dev}).
 La cible \code{dragon} exige \code{mame} (0.264), \code{vasm6809\_oldstyle} et \fichier{dragon32.zip}, \fichier{dragon64.zip} de l'utilisateur, lus en place (\code{DRAGON\_ROMPATH} ; section~\ref{sec:verif-dragon}).
 La cible \code{electron} exige \code{mame} (0.264), \code{vasm6502\_oldstyle} et \fichier{electron.zip}, \fichier{electron\_plus1.zip}, \fichier{electron\_plus3.zip} de l'utilisateur, lus en place (\code{ELECTRON\_ROMPATH} ; section~\ref{sec:verif-electron}).
+La cible \code{electron-basic} exige \code{mame} (0.264) et les mêmes ROM, sans assembleur (section~\ref{sec:basic-electron-verif-dev}).
 La cible \code{atari8} exige \code{mame} (0.264), \code{vasm6502\_oldstyle} et trois ROM de l'utilisateur (\code{ATARI8\_ROMS}, CRC contrôlé ; section~\ref{sec:verif-atari8}).
 La cible \code{atari-basic} exige \code{mame} (0.264) et les mêmes ROM, sans assembleur (section~\ref{sec:basic-atari-verif-dev}).
 La cible \code{plus4} exige \code{xplus4} (VICE), \code{vasm6502\_oldstyle}, \code{unzip} pour une archive, et les ROM de l'utilisateur (section~\ref{sec:verif-plus4}) ; \code{plus4-basic} les mêmes, sans vasm (section~\ref{sec:verif-plus4-basic}).
@@ -4362,6 +4364,30 @@ et peinture directe concordants, toutes les couleurs présentes, programme
 sous l'écran, cas trop grand pour le Plus~3, positions des bords dont les
 deux dernières refusées). Après chaque exécution, aucun processus
 \code{mame} ne reste (\code{ps}).
+
+\paragraph{Sondes du BBC BASIC.} Le mode sonde de la cible
+\code{electron} (\code{ELECTRON\_PROBE}, \code{ELECTRON\_EXP},
+\code{ELECTRON\_CASS}) a servi aux mesures de l'export BBC BASIC
+(page~0, variables résidentes, \code{USR}, \code{DIM}, longueur des
+lignes tapées, table des mots-clés et routine de tokenisation relues dans
+la mémoire de l'émulateur ; \code{verification.md},
+\code{[electron-basic]}).
+
+\subsection{BBC BASIC de l'Electron dans MAME (13~décembre 2026)}
+\label{sec:verif-electron-basic}
+
+\fichier{electron\_basic.rs} (cible \code{electron-basic}, ADR-091)
+vérifie \code{electron-basic} dans les mêmes conditions que la cible
+\code{electron} (ROM lues en place, sans fenêtre) : programme tapé au
+clavier ou chargé par \code{LOAD} ou \code{CHAIN} depuis la cassette
+exportée, mémoire du programme comparée au texte tokenisé, codes de
+\code{USR} relevés par des lignes de test, capture comparée au modèle.
+Huit cas, 9~exécutions, 0~pixel différent et 34~codes conformes ; détail
+dans la section~\ref{sec:basic-electron-verif-dev}. Tests sans
+émulateur : \code{basic::electron::tests} (lignes relevées dans MAME),
+\code{electron\_basic::tests} de \crate{sprite-verify} (simulation, cas
+refusé avec le Plus~3, cas limite), \code{electron\_full\_workflow} et
+\fichier{sprite-cli/tests/electron.rs}.
 
 \subsection{MSX1 : Graphic~II (\fichier{msx1\_g2.rs}, ADR-079)}
 \label{sec:verif-msx1-g2}

@@ -383,6 +383,7 @@ static EXPORTERS: &[&dyn Exporter] = &[
     &ElectronBitmap,
     &ElectronAsm,
     &DragonBasic,
+    &ElectronBasic,
     &LynxBasic,
     &AtariPmg,
     &AtariPmgAsm,
@@ -9321,6 +9322,268 @@ impl Exporter for ElectronAsm {
         });
         Ok(ExportOutput {
             files,
+            manifest,
+            records: Vec::new(),
+        })
+    }
+}
+
+/// Options de l'export BBC BASIC de l'Electron.
+const ELECTRON_BASIC_OPTIONS: &[ExportOption] = &[
+    ExportOption {
+        name: "ligne",
+        description: ts!("premier numéro de ligne"),
+        default: "10",
+    },
+    ExportOption {
+        name: "pas",
+        description: ts!("pas de numérotation"),
+        default: "10",
+    },
+    ExportOption {
+        name: "exemple",
+        description: ts!("ajouter le programme d'exemple (oui/non)"),
+        default: ts!("oui"),
+    },
+    ExportOption {
+        name: "frames",
+        description: ts!("frames exportées de chaque sprite, « a-b » (numéros à partir de 0)"),
+        default: ts!("toutes"),
+    },
+    ExportOption {
+        name: "memoire",
+        description: ts!(
+            "PAGE visé pour le calcul de la place : cassette (Electron seul ou avec le Plus 1, &E00) ou plus3 (avec le Plus 3, &1D00)"
+        ),
+        default: "cassette",
+    },
+    ExportOption {
+        name: "nom",
+        description: ts!(
+            "nom du programme sur la cassette (1 à 10 lettres majuscules ou chiffres)"
+        ),
+        default: "SPRITES",
+    },
+];
+
+/// Statut de `electron-basic` : programme tokenisé comparé à la mémoire de
+/// l'émulateur après la frappe du texte et après `CHAIN` de la cassette,
+/// binaire comparé à vasm, et `sprite-verify electron-basic` (MAME 0.264,
+/// Electron seul, avec Plus 1 et avec Plus 3 : codes de `USR` et écran
+/// comparés au modèle).
+const ELECTRON_BASIC_STATUS: ExportStatus = ExportStatus::EmulatorVerified;
+
+/// Acorn Electron : programme BBC BASIC II qui range le code machine et les
+/// frames dans une zone réservée par `DIM` et affiche par `USR` (ADR-091).
+pub struct ElectronBasic;
+
+impl Exporter for ElectronBasic {
+    fn is_basic_program(&self) -> bool {
+        true
+    }
+    fn id(&self) -> &'static str {
+        "electron-basic"
+    }
+    fn name(&self) -> &'static str {
+        t("Acorn Electron : programme BBC BASIC (code machine en DATA, DIM et USR)")
+    }
+    fn status(&self) -> ExportStatus {
+        ELECTRON_BASIC_STATUS
+    }
+    fn description(&self) -> &'static str {
+        t(
+            "Programme BBC BASIC II de l'Electron en texte (.bas, à taper ou à lire) et tokenisé sur \
+         cassette (.uef, CHAIN \"NOM\" ; *TAPE d'abord avec le Plus 3). Le programme vérifie la place \
+         entre TOP et l'écran du mode, ouvre l'écran (MODE), coupe le curseur (VDU 23,1,0;0;0;0;), règle \
+         la palette (VDU 19), réserve le bloc de code machine par DIM C% puis le lit depuis des DATA \
+         hexadécimales (READ, EVAL, somme de contrôle) et affiche : S%=sprite, F%=frame, X%=colonne, \
+         Y%=ligne, R%=USR(C%) AND 255. La routine electron_draw de electron-asm écrit écran = (écran AND \
+         masque) OR données dans l'écran au début câblé du mode (&3000 ou &5800, sans défilement). R% = 0 \
+         affiché, 1 hors de l'écran (rien d'écrit), 2 sprite ou frame inexistant, 3 argument refusé (X% \
+         hors de 0-65535 ou Y% hors de 0-255). Refus si le programme ne tient pas avec le PAGE visé \
+         (option memoire). Vérifié dans MAME : sprite-verify electron-basic.",
+        )
+    }
+    fn supports(&self, machine: &str, mode: &str) -> bool {
+        ElectronBitmap.supports(machine, mode)
+    }
+    fn options(&self) -> &'static [ExportOption] {
+        ELECTRON_BASIC_OPTIONS
+    }
+    fn export(&self, ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatError> {
+        use crate::basic::electron::{
+            CASSETTE_EXEC, MAX_LINE, MAX_TEXT_LINE, Params, SpriteFrames, placements, program,
+        };
+        let g = electron_graphics(ctx)?;
+        let memory = electron_memory(ctx)?;
+        let (start, step) = crate::basic::numbering(ctx.options, MAX_LINE)?;
+        let name = ctx
+            .options
+            .get("nom")
+            .unwrap_or("SPRITES")
+            .trim()
+            .to_owned();
+        if name.is_empty()
+            || name.len() > 10
+            || !name
+                .bytes()
+                .all(|b| b.is_ascii_uppercase() || b.is_ascii_digit())
+        {
+            return Err(FormatError::Unsupported(tr!(
+                "option nom : « {name} » (1 à 10 lettres majuscules ou chiffres)"
+            )));
+        }
+        let range = frame_range(ctx.options)?;
+        let mut sprites = Vec::new();
+        let mut sizes = Vec::new();
+        let mut palette: Option<Vec<u32>> = None;
+        for &sref in &ctx.sprites {
+            let sprite = ctx.project.sprite(sref)?;
+            let cc = ColorContext::for_sprite(ctx.mode, ctx.project, sprite);
+            // Une seule palette pour tout l'écran (registres de l'ULA).
+            let codes = electron_codes(&cc);
+            match &palette {
+                Some(p) if *p != codes => {
+                    return Err(FormatError::Unsupported(tr!(
+                        "sprite « {} » : palette différente de celle du premier sprite (l'Electron n'a qu'une palette pour tout l'écran)",
+                        sprite.name
+                    )));
+                }
+                Some(_) => {}
+                None => palette = Some(codes),
+            }
+            let frames = basic_frames(ctx, sref, sprite, range)?
+                .iter()
+                .map(|f| electron::encode_frame(&cc, f.frame, g))
+                .collect::<Result<Vec<_>, _>>()?;
+            sizes.push((sprite.size.width, sprite.size.height, frames.len()));
+            sprites.push(SpriteFrames {
+                name: crate::basic::ascii_text(&sprite.name),
+                frames,
+            });
+        }
+        let mut palette = palette.ok_or_else(|| FormatError::Unsupported(tr!("aucun sprite")))?;
+        // Couleurs logiques absentes de la palette : noir, comme les
+        // registres posés par electron-asm (et les couleurs 8 à 15 du mode 2
+        // cessent de clignoter).
+        if palette.len() < g.colours() as usize {
+            palette.resize(g.colours() as usize, 0);
+        }
+        let shows = placements(g, &sizes);
+        let example = ctx.options.flag("exemple", true)?.then_some(&shows[..]);
+        // Texte des REM et messages : ASCII en majuscules (clavier en
+        // majuscules au démarrage), sans guillemet.
+        let rem = |s: String| dragon_basic_text(&s, MAX_TEXT_LINE - 10);
+        let title = rem(format!(
+            "{} - {}",
+            crate::basic::ascii_text(&ctx.project.name),
+            t(ctx.machine.name)
+        ));
+        let help = vec![
+            rem(format!(
+                "S%=SPRITE F%=FRAME X%=0-{} Y%=0-255 R%=USR(C%) AND 255",
+                g.width - 1
+            )),
+            rem(tr!(
+                "R% : 0 AFFICHE, 1 HORS ECRAN, 2 INCONNU, 3 ARGUMENT REFUSE"
+            )),
+        ];
+        let memory_message = dragon_basic_text(&tr!("MEMOIRE INSUFFISANTE"), 60);
+        let data_message = dragon_basic_text(&tr!("ERREUR DANS LES DATA"), 60);
+        let res = program(&Params {
+            graphics: g,
+            palette: &palette,
+            memory,
+            sprites: &sprites,
+            start,
+            step,
+            example,
+            title: &title,
+            help: &help,
+            memory_message: &memory_message,
+            data_message: &data_message,
+        })?;
+        let uef = electron::uef_file(&name, memory.org(), CASSETTE_EXEC, &res.program)?;
+        let mut manifest = vec![
+            tr!(
+                "{}.bas : programme BBC BASIC ({} lignes de {} caractères au plus), à taper ou à lire ; {}.uef : programme tokenisé ({} octets) sur cassette, CHAIN \"{name}\" (*TAPE d'abord avec le Plus 3).",
+                ctx.base,
+                res.line_count,
+                MAX_TEXT_LINE,
+                ctx.base,
+                res.program.len()
+            ),
+            tr!(
+                "Mémoire (memoire={}) : programme de &{:04X} à TOP = &{:04X} ; bloc de {} octets en C% = TOP (DIM C% {}), lu depuis les DATA à partir de la ligne {} (somme {}) ; le programme exige {} octets entre TOP et l'écran du mode {} en &{:04X} (bloc, {} pour A$, {} de pile) ; {} octet(s) libre(s).",
+                memory.name(),
+                memory.org(),
+                res.base,
+                res.block.len(),
+                res.block.len() - 1,
+                res.data_line,
+                res.checksum,
+                res.need,
+                g.mode,
+                g.base(),
+                crate::basic::electron::STRING_MARGIN,
+                crate::basic::electron::STACK_MARGIN,
+                res.spare
+            ),
+            tr!(
+                "afficher : S%=sprite ; F%=frame ; X%=colonne (0–{}) ; Y%=ligne (0–255) ; R%=USR(C%) AND 255 ; R% = 0 affiché, 1 hors de l'écran (rien d'écrit), 2 sprite ou frame inexistant, 3 argument refusé ; C% doit garder l'adresse du bloc ; écran : MODE {} (début câblé &{:04X}, sans défilement : le programme n'écrit pas de texte).",
+                g.width - 1,
+                g.mode,
+                g.base()
+            ),
+            tr!(
+                "palette (VDU 19, couleur logique = code physique ; couleurs absentes du projet : noir) : {}",
+                palette
+                    .iter()
+                    .enumerate()
+                    .map(|(l, p)| format!("{l}={p}"))
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            ),
+        ];
+        for (n, s) in sprites.iter().enumerate() {
+            manifest.push(tr!(
+                "sprite {n} : « {} », {} frame(s) de {} octets.",
+                s.name,
+                s.frames.len(),
+                s.frames.first().map_or(0, Vec::len)
+            ));
+        }
+        if example.is_some() {
+            let total: usize = sizes.iter().map(|s| s.2).sum();
+            let rows = res
+                .stripes
+                .map(|(a, b)| format!("{a}–{b}"))
+                .unwrap_or_else(|| "-".into());
+            manifest.push(tr!(
+                "exemple : {} affichage(s) sur {total} frame(s) ; fond : bandes de couleurs (GCOL, MOVE, DRAW) sur les lignes {rows} de l'écran ; boucle finale {}.",
+                shows.len(),
+                res.end_line
+            ));
+        }
+        manifest.push(tr!(
+            "electron_bas.s : source vasm6502_oldstyle du point d'entrée et de la routine (org {}), pour référence.",
+            res.base
+        ));
+        Ok(ExportOutput {
+            files: vec![
+                OutputFile {
+                    name: format!("{}.bas", ctx.base),
+                    bytes: res.text.into_bytes(),
+                },
+                OutputFile {
+                    name: format!("{}.uef", ctx.base),
+                    bytes: uef,
+                },
+                OutputFile {
+                    name: "electron_bas.s".into(),
+                    bytes: crate::basic::electron::block_source(res.base).into_bytes(),
+                },
+            ],
             manifest,
             records: Vec::new(),
         })
@@ -24851,5 +25114,193 @@ CONSTANT SN
             );
             std::fs::remove_dir_all(&dir).unwrap();
         }
+    }
+
+    // -----------------------------------------------------------------------
+    // Acorn Electron : programme BBC BASIC (ADR-091)
+    // -----------------------------------------------------------------------
+
+    fn electron_basic(p: &Project, opts: &[&str]) -> Result<Vec<OutputFile>, FormatError> {
+        let o = ExportOptions::parse(opts.iter().copied())?;
+        run_export_with(p, "electron-basic", &ExportScope::Project, &o)
+    }
+
+    #[test]
+    fn electron_basic_reference_program_and_cassette() {
+        use crate::basic::electron::{CODE, DESC_OFFSET, tokenize};
+        // 4×2 en mode 1, palette rouge, vert, bleu, blanc ; colonne 3
+        // transparente.
+        let mut p = electron_project("sw-mode1", 4, 2, |x, y| {
+            (x != 3).then_some(((x + y) % 4) as u32)
+        });
+        p.palettes[0].entries = [1, 2, 4, 7].map(HwColor).to_vec();
+        let files = electron_basic(&p, &[]).unwrap();
+        let names: Vec<&str> = files.iter().map(|f| f.name.as_str()).collect();
+        assert_eq!(
+            names,
+            [
+                "Demo.bas",
+                "Demo.uef",
+                "electron_bas.s",
+                "Demo.manifest.txt"
+            ]
+        );
+        let bas = file_text(&files, ".bas");
+        let head: Vec<&str> = bas.lines().take(13).collect();
+        assert_eq!(
+            head,
+            [
+                "10 REM DEMO - ACORN ELECTRON",
+                "20 REM S%=SPRITE F%=FRAME X%=0-319 Y%=0-255 R%=USR(C%) AND 255",
+                "30 REM R% : 0 AFFICHE, 1 HORS ECRAN, 2 INCONNU, 3 ARGUMENT REFUSE",
+                "40 IF &3000-TOP<1186 THEN PRINT \"MEMOIRE INSUFFISANTE\":END",
+                "50 MODE 1",
+                "60 VDU 23,1,0;0;0;0;",
+                "70 VDU 19,0,1,0,0,0,19,1,2,0,0,0,19,2,4,0,0,0,19,3,7,0,0,0",
+                "80 DIM C% 665:I%=0:K%=0",
+                "90 REPEAT READ A$:FOR J%=1 TO LEN A$ STEP 2:B%=EVAL(\"&\"+MID$(A$,J%,2)):C%?I%=B%:K%=K%+B%:I%=I%+1:NEXT:UNTIL I%>=666",
+                "100 IF K%<>71358 THEN PRINT \"ERREUR DANS LES DATA\":END",
+                "110 FOR I%=5 TO 6:GCOL 0,I% MOD 4:MOVE 0,1020-4*I%:DRAW 1279,1020-4*I%:NEXT",
+                "120 S%=0:F%=0:X%=8:Y%=5:R%=USR(C%) AND 255",
+                "130 GOTO 130",
+            ]
+        );
+        // Bloc de 666 octets (1186 = 666 + 264 pour A$ + 256 de pile).
+        let data: Vec<u8> = bas
+            .lines()
+            .filter_map(|l| l.split_once(" DATA "))
+            .flat_map(|(_, d)| {
+                (0..d.len())
+                    .step_by(2)
+                    .map(|i| u8::from_str_radix(&d[i..i + 2], 16).unwrap())
+                    .collect::<Vec<_>>()
+            })
+            .collect();
+        let (_, m) = find_mode("electron", "sw-mode1").unwrap();
+        let cc = ColorContext::for_sprite(m, &p, &p.sheets[0].sprites[0]);
+        let g = sprite_hardware::profiles::electron::graphics_of("sw-mode1").unwrap();
+        let frame = electron::encode_frame(&cc, &p.sheets[0].sprites[0].animations[0].frames[0], g)
+            .unwrap();
+        let t = CODE.len();
+        assert_eq!(data.len(), t + 5 + frame.len());
+        assert_eq!(&data[..DESC_OFFSET], &CODE[..DESC_OFFSET]);
+        // Descripteur : écran en &3000, 640 octets par rangée, 80 par
+        // ligne, 32 rangées.
+        assert_eq!(
+            &data[DESC_OFFSET..DESC_OFFSET + 6],
+            &[0x00, 0x30, 0x80, 0x02, 80, 32]
+        );
+        assert_eq!(&data[DESC_OFFSET + 6..t], &CODE[DESC_OFFSET + 6..]);
+        // Table : N = 1, une frame, rang 0, position t + 5.
+        let pos = (t + 5) as u16;
+        assert_eq!(&data[t..t + 5], &[1, 1, 0, pos as u8, (pos >> 8) as u8]);
+        assert_eq!(&data[t + 5..], &frame[..]);
+        assert!(bas.lines().all(|l| l.len() <= 238));
+        // Cassette : programme tokenisé, chargement en PAGE, exécution par
+        // le BASIC (&8023).
+        let uef = files.iter().find(|f| f.name == "Demo.uef").unwrap();
+        let tape = crate::native::electron::read_uef(&uef.bytes).unwrap();
+        assert_eq!(
+            (tape.name.as_str(), tape.load, tape.exec),
+            ("SPRITES", 0xFFFF_0E00, 0xFFFF_8023)
+        );
+        assert_eq!(tape.data, tokenize(&bas).unwrap());
+        let src = file_text(&files, "electron_bas.s");
+        let base = 0x0E00 + tape.data.len();
+        assert!(src.contains(&format!("org     ${base:04X}")), "{src}");
+        let manifest = file_text(&files, ".manifest.txt");
+        assert!(manifest.contains("CHAIN \"SPRITES\""), "{manifest}");
+        assert!(manifest.contains("validé par émulateur"), "{manifest}");
+        assert!(manifest.contains("0=1, 1=2, 2=4, 3=7"), "{manifest}");
+        let e = find_exporter("electron-basic").unwrap();
+        assert!(e.is_basic_program());
+        assert_eq!(e.status(), ExportStatus::EmulatorVerified);
+        // Sans exemple, autre numérotation, autre nom, Plus 3.
+        let files = electron_basic(
+            &p,
+            &[
+                "exemple=non",
+                "ligne=1000",
+                "pas=5",
+                "nom=A1",
+                "memoire=plus3",
+            ],
+        )
+        .unwrap();
+        let bas = file_text(&files, ".bas");
+        assert!(bas.starts_with("1000 REM DEMO"), "{bas}");
+        assert!(bas.contains("\n1050 END\n1055 DATA "), "{bas}");
+        let manifest = file_text(&files, ".manifest.txt");
+        assert!(manifest.contains("CHAIN \"A1\"") && manifest.contains("&1D00"));
+        let tape = crate::native::electron::read_uef(
+            &files
+                .iter()
+                .find(|f| f.name.ends_with(".uef"))
+                .unwrap()
+                .bytes,
+        )
+        .unwrap();
+        assert_eq!((tape.name.as_str(), tape.load), ("A1", 0xFFFF_1D00));
+    }
+
+    #[test]
+    fn electron_basic_refusals() {
+        let p = electron_project("sw-mode4", 8, 8, |x, _| Some((x % 2) as u32));
+        for opt in [
+            "memoire=disque",
+            "nom=",
+            "nom=TROPLONGNOM",
+            "nom=minus",
+            "ligne=40000",
+            "frames=3-4",
+        ] {
+            assert!(electron_basic(&p, &[opt]).is_err(), "{opt}");
+        }
+        assert!(
+            !find_exporter("electron-basic")
+                .unwrap()
+                .supports("dragon", "sw-pmode4-css0")
+        );
+        // Code physique 8 : refusé.
+        let mut bad = p.clone();
+        bad.palettes[0].entries[1] = HwColor(8);
+        assert!(electron_basic(&bad, &[]).is_err());
+        // 16×16 sur deux frames en mode 1 : tient avec PAGE = &E00, refusé
+        // avec le Plus 3 (dépassement et pistes).
+        let mut big = electron_project("sw-mode1", 16, 16, |x, y| Some(((x ^ y) & 3) as u32));
+        let f0 = big.sheets[0].sprites[0].animations[0].frames[0].clone();
+        big.sheets[0].sprites[0].animations[0].frames.push(f0);
+        assert!(electron_basic(&big, &[]).is_ok());
+        let e = electron_basic(&big, &["memoire=plus3"])
+            .unwrap_err()
+            .to_string();
+        assert!(
+            e.contains("octets de trop") && e.contains("memoire=cassette"),
+            "{e}"
+        );
+        let small = electron_project("sw-mode1", 8, 8, |x, y| Some(((x ^ y) & 3) as u32));
+        assert!(electron_basic(&small, &["memoire=plus3"]).is_ok());
+    }
+
+    #[test]
+    fn electron_basic_source_matches_vasm() {
+        use crate::basic::electron::CODE;
+        let Some(vasm) = find_vasm("VASM6502", "vasm6502_oldstyle") else {
+            eprintln!("vasm6502_oldstyle absent : assemblage non vérifié");
+            return;
+        };
+        let p = electron_project("sw-mode2", 9, 7, |x, y| Some(((x + y) % 16) as u32));
+        let files = electron_basic(&p, &[]).unwrap();
+        let dir = std::env::temp_dir().join(format!("ex-elk-bas-{}", std::process::id()));
+        write_outputs(&dir, &files).unwrap();
+        let r = std::process::Command::new(&vasm)
+            .args(["-quiet", "-Fbin", "-o", "bas.bin", "electron_bas.s"])
+            .current_dir(&dir)
+            .output()
+            .unwrap();
+        assert!(r.status.success(), "{}", String::from_utf8_lossy(&r.stderr));
+        let bin = std::fs::read(dir.join("bas.bin")).unwrap();
+        assert_eq!(bin, CODE, "electron_bas.s ≠ code des DATA");
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 }

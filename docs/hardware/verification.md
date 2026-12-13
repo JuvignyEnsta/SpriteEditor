@@ -3953,7 +3953,8 @@ profil `archimedes` est l'Archimedes, VIDC1, sans rapport). Tranche :
 profil, sprites logiciels masqués dans les modes graphiques 0, 1, 2, 4 et
 5, exports natifs et 6502, programme d'exemple sur cassette `.uef`,
 vérification dans MAME. Pas d'export BBC BASIC dans cette tranche
-(technique recommandée : ADR-090).
+(technique recommandée : ADR-090 ; fait ensuite : section
+`[electron-basic]` ci-dessous, ADR-091).
 
 **Sources** (lues le 2026-12-13) :
 
@@ -4101,6 +4102,108 @@ pleines (0 ou 255), couleurs du signal réel **non mesurées**.
 **Non vérifié** : matériel réel ; ratios des pixels ; modes 3 et 6 ;
 défilement matériel ; disquette ADFS ; Electron à 64 Ko (Slogger) ;
 BBC Micro et Master (non visés).
+
+### [electron-basic] Acorn Electron — programme BBC BASIC avec code machine en `DATA` (`electron-basic`, demande de l'utilisateur, 2026-12-13, ADR-091)
+
+**Sources** : ROM de l'utilisateur (jeux `electron.zip`, `electron_plus1.zip`
+et `electron_plus3.zip` de MAME, lus en place par `-rompath`, jamais copiés
+ni extraits ; BBC BASIC II dans `os_basic.ic2`, voir `[electron]`) ;
+MAME 0.264 (pilote `electron`, `-exp ""` pour l'Electron seul, `-exp plus1`,
+Plus 3 par défaut) ; **mesures** par des sondes Lua lancées par
+`sprite-verify electron` en mode sonde (`ELECTRON_PROBE`, `ELECTRON_EXP`,
+`ELECTRON_CASS`) : texte tapé par `natkeyboard`, page zéro et variables
+résidentes, copie de la RAM et de la ROM (relue dans l'émulateur, jamais
+écrite dans le dépôt), sonde de lecture sur la cible de `WRCHV`
+(`&020E`/`&020F`, `&DE2D`) pour relever le texte affiché. Le guide avancé
+(`[electron]`) donne le rôle de `PAGE`, `HIMEM` et des modes ; les adresses
+et les formats ci-dessous ont tous été relevés dans l'émulateur.
+
+**Mémoire et variables** (mesurées, Electron seul) :
+
+| Fait | Mesure | Conséquence |
+|---|---|---|
+| Page zéro du BASIC | `LOMEM` `&00`/`&01`, `VARTOP` `&02`/`&03`, pile du BASIC `&04`/`&05`, `HIMEM` `&06`/`&07`, pointeur du texte `&0B`/`&0C` (`&0700` en mode direct), `TOP` `&12`/`&13`, `PAGE` (poids fort) `&18` | fin de la vérification détectée par le pointeur du texte |
+| `PAGE` | `&0E00` (seul, Plus 1), `&1D00` (Plus 3) | option `memoire` comme `electron-asm` |
+| `HIMEM` | `&6000` au démarrage (mode 6) ; `&3000` après `MODE 1` et `MODE 2` ; `&5800` après `MODE 5` | contrôle `IF &<écran>-TOP<n` avant `MODE` |
+| Variables résidentes | `@%` `&0400`, `A%` `&0404` … `Z%` `&0468` (4 octets, poids faible d'abord) : `C%` `&040C`, `F%` `&0418`, `S%` `&044C`, `X%` `&0460`, `Y%` `&0464` | le point d'entrée lit `S%`, `F%`, `X%`, `Y%` et `C%` sur 32 bits |
+| `USR` | `LDA #5:LDX #0:LDY #0:CLC:RTS` rend `&32000005` : P × 2²⁴ + Y × 2¹⁶ + X × 2⁸ + A | `R%=USR(C%) AND 255` |
+| `DIM C% n` | première réservation du tas : `C%` = `TOP` (= `LOMEM`) ; mesuré dans les 8 exécutions de la vérification | bloc en `C%` = `TOP` ; code relogeable |
+| `A$` (chaîne de `DATA`) | `VARTOP` − `C%` − bloc = **244** octets dans les 8 exécutions (première ligne `DATA`, la plus longue) | 264 octets réservés |
+| Lecture des `DATA` | `READ A$` d'une chaîne non entre guillemets : espaces de tête retirés ; `EVAL("&"+MID$(A$,J%,2))` rend l'octet | chargeur hexadécimal, somme de contrôle |
+
+**Programme en mémoire et frappe** (mesurés) :
+
+- ligne : `&0D`, numéro sur 2 octets (**poids fort d'abord**), longueur de
+  `&0D` à la fin du texte, texte tokenisé ; fin `&0D &FF` ; `TOP` après
+  `&FF` ; **aucune adresse** (programme indépendant de `PAGE`) ; texte
+  rangé juste après les chiffres du numéro, espace compris (`10 REM AB` →
+  `0D 00 0A 09 20 F4 20 41 42`) ;
+- une ligne tapée garde ses **238** premiers caractères (bloc d'`OSWORD 0`
+  en `&37`, tampon `&0700`, longueur maximale `&EE`) : `170 REM` suivi de
+  237 `A` est rangé avec 230 `A`, sept bips pour les autres ;
+- numéros après `GOTO`, `GOSUB`, `THEN`, `ELSE`, `RESTORE` : `&8D` puis
+  trois octets (`GOTO 20` → `8D 54 54 40`) ; numéros jusqu'à 32 767 ;
+- table des mots-clés relue en ROM à partir de `&8071` (texte, jeton,
+  drapeaux ; 121 entrées cherchées jusqu'à `WIDTH`, puis les formes
+  d'instruction de `PAGE`, `PTR`, `TIME`, `LOMEM`, `HIMEM`, jeton + `&40`) ;
+  `TOP` n'y est pas : il est rangé `TO` (`&B8`) + `P` ;
+- règles de la routine de tokenisation (relue en `&8951`–`&8A96` et
+  vérifiée sur 17 lignes tapées) : recherche dans l'ordre de la ROM,
+  abréviation par `.`, mot-clé conditionnel non remplacé s'il est suivi
+  d'une lettre ou d'un chiffre (`TIMER`, `ENDX`, `CLSX`), `REM`, `DATA` et
+  `*` en début d'instruction : reste de la ligne tel quel ; `FN` et `PROC` :
+  nom recopié ; constantes `&` hexadécimales et chaînes recopiées ;
+- le clavier, tapé ligne par ligne (attente que `TOP` change, puis 0,5 s),
+  n'a perdu aucune touche (programmes de 33 à 39 lignes identiques au texte
+  tokenisé) ; frappe sans attente non essayée.
+
+**Cassette** : `SAVE` écrit la mémoire de `PAGE` à `TOP − 1` dans un
+fichier du système de fichiers cassette, chargement `&FFFF0E00`, exécution
+`&FFFF8023` ; l'export écrit le même fichier (`native::electron::uef_file`,
+chargement = `PAGE` visé) ; `LOAD "NOM"` et `CHAIN "NOM"` le chargent au
+`PAGE` courant (`&1D00` avec le Plus 3, après `*TAPE`) : mémoire identique
+au texte tokenisé.
+
+**Décisions** (`basic::electron`, `export::ElectronBasic`) : voir ADR-091 ;
+bloc = 618 octets de code relogeable (point d'entrée de 222 octets,
+descripteur de l'écran de 6 octets, `electron_draw` inchangée), table
+(N ≤ 127, frames ≤ 255) et frames `electron-bitmap` ; codes rendus dans A :
+0 affiché, 1 hors de l'écran, 2 sprite ou frame inexistant (y compris
+négatif ou ≥ 256), 3 argument refusé (`X%` hors de 0–65 535, `Y%` hors de
+0–255) ; place : bloc + 264 (`A$`) + 256 (pile) entre `TOP` et l'écran du
+mode, contrôlée à l'export pour le `PAGE` visé et au lancement.
+
+**Vérification** (`sprite-verify electron-basic`, 2026-12-13, MAME 0.264
+sans fenêtre) : programme `.bas` tapé ou `.uef` chargé par `LOAD "SPRITES"`
+(cas à lignes de test) ou `CHAIN "SPRITES"` (`*TAPE` d'abord avec le
+Plus 3) ; mémoire `PAGE`–`TOP` comparée au texte tokenisé par l'éditeur ;
+lignes de test (codes rangés par `?&C0n=USR(C%)`) tapées avant la boucle
+finale ; `RUN` ; attente que le pointeur du texte reste 30 images dans la
+ligne de la boucle finale ; codes et capture (640×256) comparés au modèle
+(`MODE` : écran à 0, bandes `GCOL`/`MOVE`/`DRAW`,
+`native::electron::Screen`, codes calculés sans le bloc de code, palette
+`VDU 19`).
+
+| Cas | Contenu | Exécutions | Résultat |
+|---|---|---|---|
+| `manuel` | `examples/spectrum-perso.rsprite` converti en mode 5 (réparé), options par défaut : 39 lignes, 6 499 octets, bloc de 2 878 | Electron seul, tapé | programme identique, **0 pixel différent** (lecture des `DATA` et affichage : 39 s) |
+| `mode1-codes` | mode 1, palette 4, 6, 1, 3 ; 16×16 (2 frames) et 13×11 ; 14 codes (2, 2, 2, 2 : S = 9, F = 9, S = −1, S = 256 ; 3, 3, 3, 3 : X = −1, 65 536, Y = 256, −1 ; 1, 1, 1 : X = 65 535, bord droit, bas ; 0, 0 : coins ; 2 : F = −1) | Electron seul tapé, Plus 1 `LOAD` | identique, codes conformes, **0 pixel différent** |
+| `mode2-plus3` | mode 2, 16 couleurs avec doublons ; 9×7 (2 frames), `memoire=plus3` ; 6 codes (0, 1, 0, 1 aux bords droit et bas, 2, 2) | Plus 3 : `*TAPE`, `LOAD` (`PAGE` = `&1D00`) | idem |
+| `mode0` | mode 0, palette 4, 3 ; 16×16 et 13×11 (2 frames), `ligne=100`, `pas=5` | Electron seul, `CHAIN` | identique, **0 pixel différent** |
+| `mode4` | mode 4, palette du démarrage ; 16×16 (2 frames) | Plus 1, tapé | idem |
+| `mode5-plus3` | mode 5, palette 2, 0, 7, 5 ; 13×11 (3 frames), `memoire=plus3` | Plus 3 : `*TAPE`, `CHAIN` | idem |
+| `refus-plus3` | mode 1, `memoire=cassette`, 16×16 (2 frames) : 1 848 octets libres avec `PAGE` = `&E00`, ne tient pas en `&1D00` | Plus 3 : `*TAPE`, `CHAIN` | message `MEMOIRE INSUFFISANTE` affiché, retour au mode direct (`HIMEM` resté `&6000` : `MODE` jamais exécuté) |
+| `limite` | mode 1, sprite le plus haut accepté pour chaque largeur de 8 à 40, celui qui laisse le moins de place : **2 octets** libres annoncés | Electron seul, `CHAIN` (5 694 octets) | identique, **0 pixel différent** |
+
+9 exécutions, tous les programmes identiques au texte tokenisé, 34 codes
+conformes (20 appels distincts). Aucun processus `mame` restant (`ps`) ;
+répertoires de travail sous `target/verify/electron-basic/` seulement,
+sans ROM.
+
+**Non vérifié** : matériel réel ; disquette ADFS (Plus 3) ; frappe sans
+attente entre les lignes ; programme modifié ou complété par
+l'utilisateur ; BBC Micro et Master (même BASIC, autre écran et autre
+`PAGE`).
 
 ### [atari-st] Atari ST / STE — sprites logiciels en bitplans (jalon 4)
 

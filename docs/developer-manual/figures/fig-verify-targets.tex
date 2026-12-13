@@ -2,7 +2,7 @@
 % construction, émulateur, méthode de capture et comparaison.
 % Sources : crates/sprite-verify/src/{main,capture,spectrum,c64,cpc,cpcplus,
 % msx,msxemu,msx2_sw,sam,amiga,aga,atari,next,oric,thomson,msx2plus,archimedes,
-% amiga_sw,cga,ega,gwbasic,tandy,plus4,adam,hector,hector_forth,lynx,atari8,atari_basic,dragon,dragon_basic,electron,vga,enterprise,dai,ql,apple2gs,apple2,msx2plus_yae,cpc_basic,
+% amiga_sw,cga,ega,gwbasic,tandy,plus4,adam,hector,hector_forth,lynx,atari8,atari_basic,dragon,dragon_basic,electron,electron_basic,vga,enterprise,dai,ql,apple2gs,apple2,msx2plus_yae,cpc_basic,
 % zx_basic,msx_basic,c64_basic,ql_basic,a2_basic,rp6502,rp6502_basic}.rs ;
 % Lignes cga et ega ajoutées le 8 décembre 2026 (PC CGA et EGA, DOSBox
 % machine=cga et machine=ega ; légende descendue de 1,2 à chaque fois) ;
@@ -37,6 +37,9 @@
 % Ligne electron le même jour (Acorn Electron dans MAME, pilote electron
 % seul, avec Plus 1 et avec Plus 3, cassette .uef chargée par *RUN,
 % ADR-090 ; légende descendue de 1,2).
+% Cible electron-basic le même jour, dans la ligne electron (programme BBC
+% BASIC tapé au clavier ou chargé par LOAD/CHAIN, pointeur du texte,
+% ADR-091 ; légende inchangée).
 % Dernière ligne (29 novembre 2026) : rp6502 et rp6502-basic, Picocomputer 6502. générateurs de crates/sprite-formats/src/asm.rs.
 % Trente-trois cibles dans main.rs depuis le 28 novembre 2026 (a2-basic,
 % dixième ligne : programmes Applesoft des familles A et B, texte saisi
@@ -144,7 +147,7 @@
     lynx/lynx/{\texttt{lynx\_example\_tap}\\(+ \texttt{lynx\_draw})}/{sjasmplus \texttt{.tap}\\(\texttt{MLOAD}), \$7000}/{MAME 0.264, lynx48k,\\lynx96k, lynx128k}/nat/{Lua : clavier,\\PC ; \texttt{snapshot}}/{256 ou 512 × 252\\entier, 4 cas par mode},
     ateight/{atari8\\atari-basic}/{\texttt{atari\_example\_xex} ;\\\texttt{\_lst.txt} \texttt{atari-basic}\\+ lignes de test}/{vasm 6502 \texttt{.xex} ;\\texte tapé au clavier}/{MAME 0.264, a800xl\\et a600xl}/nat/{Lua : segments, clavier,\\\texttt{CIOV} ; \texttt{snapshot}}/{335×239, lignes 15--246,\\7 cas ; 8--246, 7 cas},
     dragon/{dragon\\dragon-basic}/{\texttt{dragon\_example\_binary}\\(+ \texttt{dragon\_draw}), \texttt{.cas} ;\\\texttt{.bas}/\texttt{.cas} \texttt{dragon-basic}}/{éditeur ; vasm 6809\\(binaire comparé)}/{MAME 0.264, dragon32\\et dragon64}/nat/{Lua : \texttt{CLOADM}, PC ;\\\texttt{CURLIN} ; \texttt{snapshot}}/{l. 50--241, PAL coupé,\\14 cas ; 9 cas},
-    electron/electron/{\texttt{electron\_example\_binary}\\(+ \texttt{electron\_draw}), \texttt{.uef}}/{éditeur ; vasm 6502\\(binaire comparé)}/{MAME 0.264, electron\\seul, Plus~1, Plus~3}/nat/{Lua : \texttt{*RUN}, PC ;\\\texttt{snapshot}}/{640×256 entier,\\14 cas, 15 exécutions},
+    electron/{electron\\electron-basic}/{\texttt{electron\_example\_binary}\\(+ \texttt{electron\_draw}), \texttt{.uef} ;\\\texttt{.bas}/\texttt{.uef} \texttt{electron-basic}}/{éditeur ; vasm 6502\\(binaire comparé)}/{MAME 0.264, electron\\seul, Plus~1, Plus~3}/nat/{Lua : \texttt{*RUN}, PC ;\\clavier, \texttt{CHAIN} ; \texttt{snapshot}}/{640×256 entier,\\14 cas, 15 exéc. ; 8 cas, 9},
     ql/ql/{\texttt{ql\_example}\\(+ \texttt{ql\_draw\_masked})}/{vasm \texttt{-m68008}\\\texttt{-Fbin}, MDV1}/{sQLux v1.1.2, Minerva\\\texttt{-{}-boot\_cmd}}/x11/{fenêtre X11\\512×256 (1:1)}/{512/256 × 256\\couleurs exactes},
     apple2gs/apple2gs/{\texttt{gs\_example}\\(+ \texttt{gs\_draw\_masked},\\\texttt{gs\_draw\_scb})}/{ca65 + ld65\\binaire, \$00:2000}/{MAME 0.264, apple2gs\\et apple2gsr1}/nat/{Lua : \texttt{PB}, \texttt{PC} ;\\\texttt{snapshot} 704×231}/{640 col. × 200, 5 cas\\× 2 ROM (SCB, rempl.,\\640) ; couleurs exactes},
     apple2/apple2/{\texttt{a2\_example}\\\texttt{a2\_lores\_example}\\\texttt{a2\_dhgr\_example}}/{vasm 6502\\binaire, \$6000}/{MAME 0.264, apple2e\\slots 4 et 6 vides}/nat/{Lua : \texttt{snapshot}\\560×192, 4 modes}/{HGR, DHGR : rendu\\NTSC de MAME ;\\LGR, DLGR : blocs},
@@ -173,5 +176,5 @@
   \node[font=\scriptsize, anchor=west, text width=13.6cm, align=left] at (4.6,-55.7)
     {capture de l'écran racine du serveur X imbriqué : émulateur piloté à la souris (dcmoto). Depuis la fin du jalon~4,
      \emph{toutes} les cibles à fenêtre tournent dans ce même serveur Xephyr (\texttt{capture::display}) : les captures de fenêtre et
-     les touches XTest y sont faites, jamais sur le bureau ; \texttt{dai}, \texttt{enterprise}, \texttt{adam}, \texttt{hector}, \texttt{hector-forth}, \texttt{lynx}, \texttt{atari8}, \texttt{atari-basic}, \texttt{dragon}, \texttt{dragon-basic}, \texttt{electron}, \texttt{apple2gs}, \texttt{apple2} et \texttt{a2-basic} n'ouvrent aucune fenêtre (\texttt{-video none}), ni \texttt{rp6502} et \texttt{rp6502-basic} (SDL sans affichage)};
+     les touches XTest y sont faites, jamais sur le bureau ; \texttt{dai}, \texttt{enterprise}, \texttt{adam}, \texttt{hector}, \texttt{hector-forth}, \texttt{lynx}, \texttt{atari8}, \texttt{atari-basic}, \texttt{dragon}, \texttt{dragon-basic}, \texttt{electron}, \texttt{electron-basic}, \texttt{apple2gs}, \texttt{apple2} et \texttt{a2-basic} n'ouvrent aucune fenêtre (\texttt{-video none}), ni \texttt{rp6502} et \texttt{rp6502-basic} (SDL sans affichage)};
 \end{tikzpicture}
