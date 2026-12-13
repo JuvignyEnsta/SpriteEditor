@@ -23,14 +23,14 @@
 //! cas en échec est repris une fois (frappe perdue), le premier échec
 //! restant dans le rapport.
 
-use crate::enterprise::{mame_rgb, prepare_roms, test_project};
+use crate::enterprise::{cache_dir, driver, mame_rgb, rom_path, test_project};
 use crate::{Outcome, work_dir};
 use sprite_core::Transparency;
 use sprite_formats::basic::enterprise::{EB_CODE, PAGE_LINES};
 use sprite_formats::export::{ExportOptions, ExportScope, run_export_with};
 use sprite_formats::native::enterprise::{encode_frame, lpt_palette};
 use sprite_formats::png_io::decode_png;
-use sprite_hardware::profiles::enterprise::{NickDisplay, fixbias, layout};
+use sprite_hardware::profiles::enterprise::{EpModel, NickDisplay, fixbias, layout};
 use sprite_hardware::{ColorContext, find_mode};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -68,7 +68,8 @@ local function dump()
   for a = 0, 0xFFFF do o:write(string.char(mem:read_u8(a))) end
   o:close()
   local tf = assert(_G.io.open(out .. ".t", "w"))
-  tf:write(string.format("%.1f %.1f %d", D.run or 0, manager.machine.time:as_double(), D.base or -1))
+  tf:write(string.format("%.1f %.1f %d %d %d %d %d", D.run or 0, manager.machine.time:as_double(), D.base or -1,
+    io:read_u8(0xB0), io:read_u8(0xB1), io:read_u8(0xB2), io:read_u8(0xB3)))
   tf:close()
   manager.machine.video:snapshot()
   local p3 = io:read_u8(0xB3)
@@ -223,9 +224,34 @@ struct Run {
     base: Option<usize>,
     elapsed: f64,
     capture: PathBuf,
+    /// Ports de pagination `&B0`–`&B3` au vidage (programme BASIC en cours).
+    pages: [u8; 4],
 }
 
-fn run_mame(dir: &Path, roms: &Path, tag: &str, typed: &str, wait: u32) -> Result<Run, String> {
+/// Machine émulée et chemin de ses ROM.
+#[derive(Clone, Copy)]
+struct Machine<'a> {
+    model: EpModel,
+    roms: &'a str,
+}
+
+/// Temps émulé accordé à une saisie (s) : la frappe par `natkeyboard`
+/// prend environ 0,17 s par caractère et 1,5 s par retour chariot.
+fn limit(typed: &str) -> u32 {
+    let lines = typed.matches('\r').count();
+    (600 + typed.len() / 4 + 2 * lines) as u32
+}
+
+/// Saisie et exécution dans MAME ; `sigofs` : position de la signature
+/// [`SIGNATURE`] par rapport au début du bloc cherché.
+fn run_mame(
+    dir: &Path,
+    m: Machine<'_>,
+    tag: &str,
+    typed: &str,
+    wait: u32,
+    sigofs: Option<usize>,
+) -> Result<Run, String> {
     let run = dir.join(format!("mame-{tag}"));
     for sub in ["cfg", "nvram", "snap", "home"] {
         std::fs::create_dir_all(run.join(sub)).map_err(|e| e.to_string())?;
@@ -235,20 +261,23 @@ fn run_mame(dir: &Path, roms: &Path, tag: &str, typed: &str, wait: u32) -> Resul
     let txt = std::path::absolute(run.join("saisie.txt")).map_err(|e| e.to_string())?;
     std::fs::write(&txt, typed).map_err(|e| e.to_string())?;
     let out = std::path::absolute(run.join("memoire.bin")).map_err(|e| e.to_string())?;
-    let sig_at = EB_CODE
-        .windows(SIGNATURE.len())
-        .position(|w| w == SIGNATURE)
-        .ok_or("signature absente du préambule")?;
+    let sig_at = match sigofs {
+        Some(at) => at,
+        None => EB_CODE
+            .windows(SIGNATURE.len())
+            .position(|w| w == SIGNATURE)
+            .ok_or("signature absente du préambule")?,
+    };
     let sig: String = SIGNATURE.iter().map(|b| format!("{b:02X}")).collect();
     let status = crate::headless(&mut Command::new("timeout"))
-        .args(["-k", "5", "900", "mame", "ep128", "-cart", "basic"])
+        .args(["-k", "5", "900", "mame", driver(m.model), "-cart", "basic"])
         .args([
             "-noreadconfig",
             "-hashpath",
             "/usr/share/games/mame/hash",
             "-rompath",
         ])
-        .arg(roms)
+        .arg(m.roms)
         .arg("-cfg_directory")
         .arg(run.join("cfg"))
         .arg("-nvram_directory")
@@ -273,6 +302,7 @@ fn run_mame(dir: &Path, roms: &Path, tag: &str, typed: &str, wait: u32) -> Resul
         .env("EP_SIG", sig)
         .env("EP_SIGOFS", sig_at.to_string())
         .env("EP_WAIT", wait.to_string())
+        .env("EP_LIMIT", limit(typed).to_string())
         .stdout(Stdio::null())
         .stderr(Stdio::null())
         .status()
@@ -289,12 +319,17 @@ fn run_mame(dir: &Path, roms: &Path, tag: &str, typed: &str, wait: u32) -> Resul
         .collect();
     let elapsed = if t.len() >= 2 { t[1] - t[0] } else { 0.0 };
     let base = t.get(2).filter(|&&b| b >= 0.0).map(|&b| b as usize);
+    let mut pages = [0u8; 4];
+    for (k, p) in pages.iter_mut().enumerate() {
+        *p = t.get(3 + k).map_or(0, |&v| v as u8);
+    }
     Ok(Run {
         mem,
         vid,
         base,
         elapsed,
-        capture: run.join("snap/ep128/0000.png"),
+        capture: run.join(format!("snap/{}/0000.png", driver(m.model))),
+        pages,
     })
 }
 
@@ -333,7 +368,7 @@ fn draw(
 
 fn run_case(
     dir: &Path,
-    roms: &Path,
+    m: Machine<'_>,
     mode_id: &str,
     decimal: bool,
 ) -> Result<(bool, Vec<String>), String> {
@@ -410,7 +445,7 @@ fn run_case(
     }
     std::fs::write(dir.join(format!("{tag}.bas")), &prog).map_err(|e| e.to_string())?;
     let typed = format!("~~~ \r{}RUN\r", prog.replace('\n', "\r"));
-    let r = run_mame(dir, roms, &tag, &typed, 0)?;
+    let r = run_mame(dir, m, &tag, &typed, 0, None)?;
     std::fs::write(dir.join(format!("{tag}.mem")), &r.mem).map_err(|e| e.to_string())?;
     std::fs::write(dir.join(format!("{tag}.vid")), &r.vid).map_err(|e| e.to_string())?;
 
@@ -536,7 +571,7 @@ fn run_case(
 }
 
 /// Programme avec exemple : il tourne, bloc intact, centre conforme.
-fn run_example(dir: &Path, roms: &Path) -> Result<(bool, Vec<String>), String> {
+fn run_example(dir: &Path, m: Machine<'_>) -> Result<(bool, Vec<String>), String> {
     let mode_id = "sw-pixel4";
     let project = test_project(mode_id)?;
     let sprite = &project.sheets[0].sprites[0];
@@ -552,7 +587,7 @@ fn run_example(dir: &Path, roms: &Path) -> Result<(bool, Vec<String>), String> {
     let text = String::from_utf8_lossy(&files[0].bytes).into_owned();
     std::fs::write(dir.join("exemple.bas"), &text).map_err(|e| e.to_string())?;
     let typed = format!("~~~ \r{}RUN\r", text.replace('\n', "\r"));
-    let r = run_mame(dir, roms, "exemple", &typed, 120)?;
+    let r = run_mame(dir, m, "exemple", &typed, 120, None)?;
     let Some(base) = r.base else {
         return Ok((false, vec!["exemple : bloc introuvable".into()]));
     };
@@ -580,17 +615,35 @@ fn run_example(dir: &Path, roms: &Path) -> Result<(bool, Vec<String>), String> {
     ))
 }
 
-/// Exécute la vérification de `ep-basic`.
+/// Exécute la vérification de `ep-basic` sur l'Enterprise 128.
 pub fn run() -> Result<Outcome, String> {
+    run_model(EpModel::Ep128)
+}
+
+/// Exécute la vérification de `ep-basic` sur l'Enterprise 64 (pilote
+/// `ep64`, EXOS 2.0, même cartouche).
+pub fn run_ep64() -> Result<Outcome, String> {
+    run_model(EpModel::Ep64)
+}
+
+fn run_model(model: EpModel) -> Result<Outcome, String> {
     for tool in ["mame", "unzip", "zip"] {
         if !crate::has(tool) {
             return Err(format!("outil manquant : {tool}"));
         }
     }
-    let dir = work_dir("ep-basic")?;
-    let cache = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../target/verify-cache/enterprise");
-    let roms = std::path::absolute(prepare_roms(&cache)?).map_err(|e| e.to_string())?;
-    prepare_cart(&roms, &dir)?;
+    let name = match model {
+        EpModel::Ep64 => "ep-basic-ep64",
+        EpModel::Ep128 => "ep-basic",
+    };
+    let dir = work_dir(name)?;
+    let cache = cache_dir();
+    let roms = rom_path(&cache, model)?;
+    prepare_cart(
+        &std::path::absolute(cache.join("roms")).map_err(|e| e.to_string())?,
+        &dir,
+    )?;
+    let m = Machine { model, roms: &roms };
     let version = Command::new("mame")
         .arg("-version")
         .output()
@@ -598,36 +651,318 @@ pub fn run() -> Result<Outcome, String> {
         .unwrap_or_default();
     let mut ok = true;
     let mut details = vec![format!(
-        "émulateur : MAME {version}, pilote ep128, cartouche IS-BASIC 2.1 (ep64_cart:basic) ; programme tapé (natkeyboard)"
+        "émulateur : MAME {version}, pilote {}, cartouche IS-BASIC 2.1 (ep64_cart:basic) ; programme tapé (natkeyboard)",
+        driver(model)
     )];
-    // Mise au point : EP_BASIC_ONLY=sw-pixel4 (ou « exemple ») limite les cas.
+    // Mise au point : EP_BASIC_ONLY=sw-pixel4 (ou « exemple », « mesures »)
+    // limite les cas.
     let only = std::env::var("EP_BASIC_ONLY").ok();
+    // Mise au point : EP_BASIC_TEXT (lignes séparées par « | ») est tapé tel
+    // quel, puis l'écran est capturé 30 s plus tard (rien n'est vérifié).
+    if let Ok(text) = std::env::var("EP_BASIC_TEXT") {
+        let typed = format!("~~~ \r{}\r", text.replace('|', "\r"));
+        let r = run_mame(&dir, m, "saisie", &typed, 30, Some(0))?;
+        details.push(format!(
+            "saisie libre : pages {:02X?}, capture {}",
+            r.pages,
+            r.capture.display()
+        ));
+        return Ok(Outcome {
+            name,
+            ok: false,
+            details,
+        });
+    }
+    if let Ok(spec) = std::env::var("EP_BASIC_MEASURE") {
+        details.extend(measure_env(&dir, m, &spec)?);
+        return Ok(Outcome {
+            name,
+            ok: false,
+            details,
+        });
+    }
+    if model == EpModel::Ep64 && only.as_deref().is_none_or(|o| o == "mesures") {
+        let (good, d) = probe(&dir, m)?;
+        ok &= good;
+        details.extend(d);
+    }
+    if model == EpModel::Ep64 && only.as_deref().is_none_or(|o| o == "limite") {
+        let (good, d) = limit_cases(&dir, m)?;
+        ok &= good;
+        details.extend(d);
+    }
     for (mode_id, decimal) in CASES {
         if only.as_deref().is_some_and(|o| o != mode_id) {
             continue;
         }
-        let (mut good, mut d) = run_case(&dir, &roms, mode_id, decimal)?;
+        let (mut good, mut d) = run_case(&dir, m, mode_id, decimal)?;
         if !good {
             // Une frappe perdue pendant la saisie fait échouer un cas : il
             // est repris une fois, et l'échec reste consigné.
             details.extend(d.iter().map(|l| format!("  (1er essai) {l}")));
-            (good, d) = run_case(&dir, &roms, mode_id, decimal)?;
+            (good, d) = run_case(&dir, m, mode_id, decimal)?;
             d.insert(0, "  second essai :".into());
         }
         ok &= good;
         details.extend(d);
     }
     if only.as_deref().is_none_or(|o| o == "exemple") {
-        let (good, d) = run_example(&dir, &roms)?;
+        let (good, d) = run_example(&dir, m)?;
         ok &= good;
         details.extend(d);
     }
     details.push(format!("fichiers : {}", dir.display()));
-    Ok(Outcome {
-        name: "ep-basic",
-        ok,
-        details,
+    Ok(Outcome { name, ok, details })
+}
+
+/// Valeur de 24 bits rangée par la sonde (poids faible d'abord).
+fn word24(mem: &[u8], at: usize) -> u32 {
+    u32::from(mem[at]) | u32::from(mem[at + 1]) << 8 | u32::from(mem[at + 2]) << 16
+}
+
+/// Mesure de la mémoire de l'IS-BASIC pendant un programme exporté
+/// (options `exemple=non`, `fonds=0` et `extra`) : une ligne `Q=FREE`
+/// est ajoutée juste avant `GRAPHICS` (bloc chargé et relogé), et le `END` devient un saut vers des lignes qui
+/// relèvent `R=FREE` (bloc chargé, `GRAPHICS` ouvert, page relevée), rangent
+/// Q et R (24 bits) en B+10 et B+13 puis posent le témoin. Rend Q, R, la
+/// taille du texte, celle du bloc, les pages et la durée émulée (`None` si
+/// le programme n'atteint pas le témoin).
+struct Measure {
+    free: Option<(u32, u32)>,
+    text_len: usize,
+    lines: usize,
+    blob_len: usize,
+    pages: [u8; 4],
+    elapsed: f64,
+}
+
+fn measure(
+    dir: &Path,
+    m: Machine<'_>,
+    tag: &str,
+    project: &sprite_core::Project,
+    extra: &[&str],
+) -> Result<Measure, String> {
+    let mut opts = vec!["exemple=non", "fonds=0"];
+    opts.extend_from_slice(extra);
+    let options = ExportOptions::parse(opts).map_err(|e| e.to_string())?;
+    let files = run_export_with(project, "ep-basic", &ExportScope::Project, &options)
+        .map_err(|e| e.to_string())?;
+    let text = String::from_utf8_lossy(&files[0].bytes).into_owned();
+    let blob_len: usize = text
+        .lines()
+        .find_map(|l| {
+            l.split_once(" ALLOCATE ")
+                .and_then(|(_, n)| n.trim().parse().ok())
+        })
+        .ok_or("ALLOCATE introuvable")?;
+    let end_line = text
+        .lines()
+        .find(|l| l.split_whitespace().nth(1) == Some("END"))
+        .ok_or("ligne END introuvable")?;
+    let number: u32 = end_line
+        .split_whitespace()
+        .next()
+        .and_then(|n| n.parse().ok())
+        .ok_or("numéro de END")?;
+    let last: u32 = text
+        .lines()
+        .last()
+        .and_then(|l| l.split_whitespace().next())
+        .and_then(|n| n.parse().ok())
+        .ok_or("dernier numéro de ligne")?;
+    let n0 = last + 10;
+    // Q : juste avant GRAPHICS (bloc chargé et relogé ; ALLOCATE efface
+    // les variables, une mesure placée avant lui serait perdue).
+    let graphics_line = text
+        .lines()
+        .find(|l| l.split_whitespace().nth(1) == Some("GRAPHICS"))
+        .ok_or("ligne GRAPHICS introuvable")?;
+    let graphics_no: u32 = graphics_line
+        .split_whitespace()
+        .next()
+        .and_then(|n| n.parse().ok())
+        .ok_or("numéro de GRAPHICS")?;
+    let prog = text
+        .replacen(
+            &format!("{end_line}\n"),
+            &format!("{number} GOTO {n0}\n"),
+            1,
+        )
+        .replacen(
+            &format!("{graphics_line}\n"),
+            &format!("{} Q=FREE\n{graphics_line}\n", graphics_no - 1),
+            1,
+        );
+    let mut prog = prog;
+    let mut tail = vec!["R=FREE".to_string()];
+    for (v, at) in [("Q", 10), ("R", 13)] {
+        tail.push(format!("POKE B+{at},MOD({v},256)"));
+        tail.push(format!("POKE B+{},MOD(INT({v}/256),256)", at + 1));
+        tail.push(format!("POKE B+{},INT({v}/65536)", at + 2));
+    }
+    tail.push("POKE B+9,77".into());
+    let stop = n0 + 10 * tail.len() as u32;
+    tail.push(format!("GOTO {stop}"));
+    for (i, t) in tail.iter().enumerate() {
+        prog.push_str(&format!("{} {t}\n", n0 + 10 * i as u32));
+    }
+    std::fs::write(dir.join(format!("{tag}.bas")), &prog).map_err(|e| e.to_string())?;
+    let typed = format!("~~~ \r{}RUN\r", prog.replace('\n', "\r"));
+    let r = run_mame(dir, m, tag, &typed, 0, None)?;
+    let free = r
+        .base
+        .filter(|&b| r.mem[b + 9] == 77)
+        .map(|b| (word24(&r.mem, b + 10), word24(&r.mem, b + 13)));
+    Ok(Measure {
+        free,
+        text_len: text.len(),
+        lines: text.lines().count(),
+        blob_len,
+        pages: r.pages,
+        elapsed: r.elapsed,
     })
+}
+
+/// Mesures de la mémoire de l'IS-BASIC sur un programme exporté ordinaire
+/// (HIRES 4, sprite 16×16, une frame) : `FREE` au début du programme et
+/// après `GRAPHICS`, segments en pages 0 à 3.
+fn probe(dir: &Path, m: Machine<'_>) -> Result<(bool, Vec<String>), String> {
+    let project = test_project("sw-pixel4")?;
+    let r = measure(dir, m, "mesures", &project, &[])?;
+    let Some((q, after)) = r.free else {
+        return Ok((false, vec!["mesures : témoin absent".into()]));
+    };
+    Ok((
+        true,
+        vec![format!(
+            "mesures (IS-BASIC 2.1, {}, HIRES 4) : texte de {} caractères ({} lignes), bloc de {} octets ; FREE = {q} avant GRAPHICS (bloc chargé), {after} après GRAPHICS ; pages 0–3 = segments {:02X?} ; {:.0} s émulées",
+            m.model.name(),
+            r.text_len,
+            r.lines,
+            r.blob_len,
+            r.pages,
+            r.elapsed
+        )],
+    ))
+}
+
+/// Nombre de frames ajoutées au-delà de la limite pour la contre-épreuve
+/// (chaque frame de 16×16 en HIRES 4 ajoute 128 octets au bloc et environ
+/// 330 caractères au texte).
+const OVER_FRAMES: u32 = 4;
+
+/// Plus grand nombre de frames (sprite 16×16, HIRES 4) que l'export
+/// `memoire=64` accepte (sans exemple, sans tampon de fond).
+fn limit_frames() -> Result<u32, String> {
+    let options = ExportOptions::parse(["exemple=non", "fonds=0", "memoire=64"])
+        .map_err(|e| e.to_string())?;
+    for n in 1..=200 {
+        let p = sized_project("sw-pixel4", sprite_core::Size::new(16, 16), n)?;
+        if run_export_with(&p, "ep-basic", &ExportScope::Project, &options).is_err() {
+            return Ok(n - 1);
+        }
+    }
+    Err("aucune limite trouvée jusqu'à 200 frames".into())
+}
+
+/// Cas proches de la limite de l'Enterprise 64 : le plus grand programme
+/// accepté par `memoire=64` tourne (témoin atteint, `FREE` avant `GRAPHICS`
+/// au moins égal à l'estimation et au minimum mesuré) ; une frame de plus
+/// est refusée par l'export ; contre-épreuve : avec [`OVER_FRAMES`] frames
+/// de plus, exporté en `memoire=128`, le programme ne doit **pas** atteindre
+/// le témoin sur l'Enterprise 64 (« Insufficient memory » à `GRAPHICS`).
+fn limit_cases(dir: &Path, m: Machine<'_>) -> Result<(bool, Vec<String>), String> {
+    use sprite_formats::basic::enterprise::{EP64_GRAPHICS_MIN, ep64_estimate};
+    let n = limit_frames()?;
+    let size = sprite_core::Size::new(16, 16);
+    let mut ok = true;
+    let mut details = Vec::new();
+    // Accepté.
+    let p = sized_project("sw-pixel4", size, n)?;
+    let r = measure(dir, m, "limite", &p, &["memoire=64"])?;
+    let est = ep64_estimate(r.text_len, r.blob_len);
+    let good = r
+        .free
+        .is_some_and(|(q, _)| i64::from(q) >= est && q as usize >= EP64_GRAPHICS_MIN);
+    ok &= good;
+    details.push(format!(
+        "limite acceptée (memoire=64) : sw-pixel4 16×16, {n} frames, texte {} car., bloc {} ; FREE avant GRAPHICS estimé {est}, mesuré {} (minimum {EP64_GRAPHICS_MIN}) : {}",
+        r.text_len,
+        r.blob_len,
+        r.free.map_or("—".into(), |(q, _)| q.to_string()),
+        if good { "programme exécuté" } else { "ÉCART" }
+    ));
+    // Refusé par l'export.
+    let p = sized_project("sw-pixel4", size, n + 1)?;
+    let options = ExportOptions::parse(["exemple=non", "fonds=0", "memoire=64"])
+        .map_err(|e| e.to_string())?;
+    let refused = run_export_with(&p, "ep-basic", &ExportScope::Project, &options);
+    let good = matches!(&refused, Err(e) if e.to_string().contains("Enterprise 64"));
+    ok &= good;
+    details.push(format!(
+        "limite refusée (memoire=64) : {} frames : {}",
+        n + 1,
+        match refused {
+            Err(e) => e.to_string(),
+            Ok(_) => "ÉCART : export accepté".into(),
+        }
+    ));
+    // Contre-épreuve dans l'émulateur.
+    let over = n + OVER_FRAMES;
+    let p = sized_project("sw-pixel4", size, over)?;
+    let r = measure(dir, m, "depassement", &p, &["memoire=128"])?;
+    let good = r.free.is_none();
+    ok &= good;
+    details.push(format!(
+        "contre-épreuve (échec attendu) : {over} frames exportées en memoire=128, texte {} car., bloc {}, FREE estimé {} : {}",
+        r.text_len,
+        r.blob_len,
+        ep64_estimate(r.text_len, r.blob_len),
+        if good {
+            "témoin absent, le programme s'arrête (capture mame-depassement)"
+        } else {
+            "ÉCART : le programme a tourné"
+        }
+    ));
+    Ok((ok, details))
+}
+
+/// Mise au point : `EP_BASIC_MEASURE=mode,largeur,hauteur,frames[,option…]`
+/// mesure un programme de cette taille (résultat dans le rapport, rien n'est
+/// vérifié).
+fn measure_env(dir: &Path, m: Machine<'_>, spec: &str) -> Result<Vec<String>, String> {
+    let parts: Vec<&str> = spec.split(',').collect();
+    let (&[mode, w, h, frames], extra) = parts.split_at(4.min(parts.len())) else {
+        return Err("EP_BASIC_MEASURE=mode,largeur,hauteur,frames[,option=valeur…]".into());
+    };
+    let num = |v: &str| v.parse::<u32>().map_err(|e| e.to_string());
+    let project = sized_project(mode, sprite_core::Size::new(num(w)?, num(h)?), num(frames)?)?;
+    let r = measure(dir, m, "mesure", &project, extra)?;
+    Ok(vec![format!(
+        "mesure {spec} : texte {} car. ({} lignes), bloc {} ; FREE {:?} ; pages {:02X?} ; {:.0} s",
+        r.text_len, r.lines, r.blob_len, r.free, r.pages, r.elapsed
+    )])
+}
+
+/// Projet de test de taille et de nombre de frames imposés (copies de la
+/// première frame).
+fn sized_project(
+    mode_id: &str,
+    size: sprite_core::Size,
+    frames: u32,
+) -> Result<sprite_core::Project, String> {
+    use sprite_core::SpriteRef;
+    let mut p = crate::enterprise::test_project_sized(mode_id, Some(size))?;
+    let first = p
+        .frame_mut(SpriteRef::new(0, 0).anim(0).frame(0))
+        .map_err(|e| e.to_string())?
+        .clone();
+    let anim = &mut p.sheets[0].sprites[0].animations[0];
+    for _ in 1..frames {
+        anim.frames.push(first.clone());
+    }
+    Ok(p)
 }
 
 #[cfg(test)]

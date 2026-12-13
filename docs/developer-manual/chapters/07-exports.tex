@@ -139,7 +139,8 @@ section~\ref{sec:sprite-verify}) :
     openMSX 19.1, C-BIOS MSX2+ et Panasonic FS-A1GT, SCREEN~10/11
     (section~\ref{sec:exp-msx2plus-yae}) ;
   \item \code{ep-linear}, \code{ep-asm} (jalon~5) : MAME 0.264
-    (\code{ep128}), modes PIXEL, LPIXEL et ATTRIBUTE de Nick
+    (\code{ep128} ; \code{ep64} le 13~décembre 2026 avec
+    \code{memoire=64}), modes PIXEL, LPIXEL et ATTRIBUTE de Nick
     (section~\ref{sec:exp-enterprise}) ;
   \item \code{dai-linear}, \code{dai-asm} (jalon~5) : MAME 0.264
     \cite{dai-mame} (\code{dai}), modes graphiques de 88, 176, 352 et
@@ -3425,9 +3426,12 @@ puis \fichier{exemple.asm} (section~\ref{sec:asm-enterprise}) si la
 première frame du premier sprite tient dans la page~0 ; sinon le manifeste
 le dit (\enquote{\texttt{Pas de programme d'exemple : la première frame
 (\dots{} octets) ne tient pas dans la page 0 avec le programme (au plus
-15500 octets, 255 lignes).}}) et les données restent exportées. Statut :
-\code{EmulatorVerified} pour les deux exporteurs (cible
-\code{enterprise}, section~\ref{sec:verif-enterprise}).
+15500 octets, 255 lignes).}} ; 15400 en ATTRIBUTE) et les données
+restent exportées. Statut : \code{EmulatorVerified} pour les deux
+exporteurs (cibles \code{enterprise} et \code{enterprise-ep64},
+section~\ref{sec:verif-enterprise}). \code{ep-asm} a une option,
+\code{memoire} (\code{128} par défaut, ou \code{64} ; paragraphe
+\enquote{Enterprise 64} de la section~\ref{sec:asm-enterprise}).
 
 \subsection{DAI, modes graphiques : \code{.dai} et registres de couleur (jalon~5)}
 \label{sec:exp-dai}
@@ -7047,12 +7051,12 @@ en LPIXEL, \code{ep\_scr\_addr40} et \code{ep\_draw\_attr} (sans
     \toprule
     Élément & Valeur \\
     \midrule
-    CPU, assembleur, machine & Z80 ; sjasmplus 1.21 (\code{OUTPUT "<com>"}, \code{ORG 0x00F0}) ; Enterprise~128 (la page~0 ne doit pas être un segment vidéo) \\
+    CPU, assembleur, machine & Z80 ; sjasmplus 1.21 (\code{OUTPUT "<com>"}, \code{ORG 0x00F0}) ; \code{model} = \code{EpModel::Ep128} : Enterprise~128 seulement (la page~0 ne doit pas être un segment vidéo) ; \code{EpModel::Ep64} : Enterprise~64 et~128 (valeurs entre crochets ci-dessous) \\
     En-tête EXOS & 16~octets en \hex{\&00F0} : \hex{00 05} (type~5), longueur du code (\code{dw fin\_programme - start}, petit-boutiste), 12~octets nuls ; le code commence en \hex{\&0100} (\code{start}) \\
-    Initialisation & \code{di} ; \code{SP} = \hex{\&3FF0} ; \hex{\&00} sur le port \hex{\&B4} (interruptions de Dave coupées) ; segment \hex{\&FC} en page~1 (port \hex{\&B1}), \hex{\&FD} en page~2 (\hex{\&B2}) : l'adresse Nick $N$ est à l'adresse Z80 $\hex{\&4000} + N$ \\
-    Fond & \code{LDIR} de \code{fill} sur les 20\,480~octets \hex{\&4000--\&8FFF} (adresses Nick \hex{\&0000--\&4FFF} : image PIXEL, image LPIXEL suivie de 10\,240~octets inutilisés, ou motifs et attributs d'ATTRIBUTE, tous deux remplis du même octet) \\
-    LPT & copie de \code{lpt} (\code{lpt\_fin - lpt} : 128~octets, 8~blocs, en PIXEL et LPIXEL ; 112 en ATTRIBUTE) en \hex{\&9000} (adresse Nick \hex{\&5000}) ; en ATTRIBUTE, construction des 256~entrées de l'image en \hex{\&9050} (boucle \code{.lpt\_attr}, listing~\ref{lst:ep-lpt-attr}) puis recopie des deux blocs du bas (\code{lpt\_bas}) en \hex{\&A050} \\
-    Registres de Nick & \code{fixbias AND \&1F} sur le port \hex{\&80} (FIXBIAS) ; \hex{\&00} sur \hex{\&81} (bordure noire) ; \hex{\&00} sur \hex{\&82} (LPL, bits A4--A11 de \hex{\&5000}) ; \hex{\&05}, \hex{\&45}, \hex{\&C5} sur \hex{\&83} (LPH = bits A12--A15, puis bits~6 et~7 : rechargement forcé de la LPT) \\
+    Initialisation & \code{di} ; \code{SP} = \hex{\&3FF0} ; \hex{\&00} sur le port \hex{\&B4} (interruptions de Dave coupées) ; segment \hex{\&FC} en page~1 (port \hex{\&B1}), \hex{\&FD} en page~2 (\hex{\&B2}) : l'adresse Nick $N$ est à l'adresse Z80 $\hex{\&4000} + N$ [\hex{\&FD} et \hex{\&FE} : adresse Z80 = adresse Nick] \\
+    Fond & \code{LDIR} de \code{fill} sur les 20\,480~octets \hex{\&4000--\&8FFF} (adresses Nick \hex{\&0000--\&4FFF} [\hex{\&4000--\&8FFF}] : image PIXEL, image LPIXEL suivie de 10\,240~octets inutilisés, ou motifs et attributs d'ATTRIBUTE, tous deux remplis du même octet) \\
+    LPT & copie de \code{lpt} (\code{lpt\_fin - lpt} : 128~octets, 8~blocs, en PIXEL et LPIXEL ; 112 en ATTRIBUTE) en \hex{\&9000} (adresse Nick \hex{\&5000} [\hex{\&9000}]) ; en ATTRIBUTE, construction des 256~entrées de l'image en \hex{\&9050} (boucle \code{.lpt\_attr}, listing~\ref{lst:ep-lpt-attr}) puis recopie des deux blocs du bas (\code{lpt\_bas}) en \hex{\&A050} \\
+    Registres de Nick & \code{fixbias AND \&1F} sur le port \hex{\&80} (FIXBIAS) ; \hex{\&00} sur \hex{\&81} (bordure noire) ; \hex{\&00} sur \hex{\&82} (LPL, bits A4--A11 de \hex{\&5000}) ; \hex{\&05}, \hex{\&45}, \hex{\&C5} [\hex{\&09}, \hex{\&49}, \hex{\&C9}] sur \hex{\&83} (LPH = bits A12--A15, puis bits~6 et~7 : rechargement forcé de la LPT) \\
     Affichage & pour chaque position (ligne, octet ou cellule) : \code{D}, \code{E}, \code{call} de la routine d'adresse, \code{DE} = 80 ou~40 (sauf en ATTRIBUTE), \code{IX} = \code{sprite}, \code{B} = hauteur, \code{C} = largeur, \code{call} de la routine d'affichage (21~octets par position, 18 en ATTRIBUTE) \\
     Fin & boucle \code{.fin: di ; halt ; jr .fin} : Nick continue d'afficher ; le programme ne rend pas la main à EXOS \\
     Données & \code{lpt}, en ATTRIBUTE \code{palette: INCBIN "<palette>", 0, 8} (COL0--COL7 recopiés dans chaque entrée), les routines, puis \code{sprite: INCBIN "<data>", 0, frame\_len()} : seule la première frame est incluse ; \code{ASSERT \$ <= 0x3F00} (tout tient dans la page~0, sous la pile) \\
@@ -7193,10 +7197,43 @@ position supplémentaire ajoute 21~octets (18 en ATTRIBUTE). Trois
 garde-fous : le générateur n'inclut que la première frame
 (\code{EpExample::frame\_len()}) ; \code{ASSERT \$ <= 0x3F00} fait
 échouer sjasmplus au lieu d'écraser la pile ; \code{ep-asm} ne produit pas
-\fichier{exemple.asm} quand la frame dépasse \code{asm::EP\_COM\_FRAME\_MAX}
-(15\,500~octets, masque compris) ou que sa largeur ou sa hauteur dépasse
-255~octets (ou cellules) ou 255~lignes (champs \code{u8} d'\code{EpExample}),
-et l'explique dans le manifeste.
+\fichier{exemple.asm} quand la frame dépasse
+\code{asm::ep\_com\_frame\_max(display)} --- \code{EP\_COM\_FRAME\_MAX}
+(15\,500~octets, masque compris) en PIXEL et LPIXEL,
+\code{EP\_COM\_ATTR\_FRAME\_MAX} (15\,400) en ATTRIBUTE --- ou que sa
+largeur ou sa hauteur dépasse 255~octets (ou cellules) ou 255~lignes
+(champs \code{u8} d'\code{EpExample}), et l'explique dans le manifeste.
+Jusqu'au 13~décembre 2026, la limite de 15\,500~octets valait aussi en
+ATTRIBUTE, où $\hex{\&3F00} - \hex{\&0100} - 406 = 15\,466$ : une frame de
+15\,467 à 15\,500~octets donnait un \fichier{exemple.asm} que
+l'\code{ASSERT} refusait. Le test \code{export::tests::enterprise\_ep64\_example}
+assemble désormais, dans les neuf modes et pour les deux modèles, la plus
+haute frame de largeur maximale admise, et vérifie que la ligne suivante
+n'a pas d'exemple.
+
+\paragraph{Enterprise 64 (\code{memoire=64}, ADR-083).} EXOS charge une
+application de type~5 dans le \emph{segment de la page zéro}, le segment
+de RAM de plus petit numéro \cite{ep-exos-kernel} : \hex{\&F8} sur
+l'Enterprise~128, mais \hex{\&FC} sur l'Enterprise~64, dont toute la RAM
+est vidéo (\hex{\&FC--\&FF}, \cite{ep-mame-ep64}). Le programme par
+défaut, qui écrit l'image en adresse Nick \hex{\&0000}, s'y écrase lui-même
+(\code{sprite-verify enterprise-ep64}, contre-épreuve). Le champ
+\code{EpExample::model} (\code{profiles::enterprise::EpModel}, option
+\code{memoire} de l'exporteur, fonction privée \code{ep\_model\_option})
+choisit les valeurs entre crochets du tableau~\ref{tab:asm-ep-com} :
+segments \hex{\&FD} et \hex{\&FE} en pages 1 et~2, image en
+\hex{\&4000--\&8FFF} (attributs en \hex{\&6800}), LPT en \hex{\&9000} ;
+la ligne de l'image de la LPT devient \code{db 0x00, MB, 0x0B, 0x33, 0x00,
+0x40, 0, 0} (LD1 = \hex{\&4000}) et, en ATTRIBUTE, la boucle part de
+LD1 = \hex{\&6800}, LD2 = \hex{\&4000}. Comme \code{ep\_scr\_addr} rend
+$\hex{\&4000} + 80D + E$, l'adresse Z80 et l'adresse Nick coïncident :
+les routines, les données et la taille admise sont inchangées, et le
+programme tourne sur les deux modèles (la page~0 de l'Enterprise~128,
+\hex{\&F8}, n'est pas touchée). \code{EpModel::Ep128} reste le défaut :
+la sortie de l'Enterprise~128 est identique octet pour octet à celle de
+c2a1d94, à la ligne de manifeste près
+(\enquote{\texttt{exemple.com : Enterprise 128 seulement \dots{} exporter
+avec -{}-opt memoire=64.}}).
 
 \subsection{DAI : \code{dai\_draw\_masked} (Intel 8080) et programme \code{dai\_example\_bin} (jalon~5)}
 \label{sec:asm-dai}

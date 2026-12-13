@@ -10373,12 +10373,14 @@ utilisez \lstinline{sprite-cli export --opt}
 
 \begin{verif}[Vérifié dans MAME]
 L'exporteur est \textbf{validé par émulateur} dans ses huit modes (MAME
-0.264, pilote \texttt{ep128} avec la cartouche IS-BASIC~2.1, ROM fournies
-par l'utilisateur, 29 novembre 2026 ; programme tapé par le clavier
-naturel de MAME, RAM vidéo relue et capture d'écran : 0~octet et
-0~pixel différents ; section~\ref{sec:basic-verif}). Ni la saisie à la
-main, ni l'enregistrement du programme, ni l'Enterprise~64, ni une
-machine réelle n'ont été essayés.
+0.264 avec la cartouche IS-BASIC~2.1, ROM fournies par l'utilisateur :
+pilote \texttt{ep128} le 29 novembre 2026, pilote \texttt{ep64} le
+13 décembre 2026 ; programme tapé par le clavier naturel de MAME, RAM
+vidéo relue et capture d'écran : 0~octet et 0~pixel différents ;
+section~\ref{sec:basic-verif}). Sur l'Enterprise~64, la mémoire limite la
+taille du programme (section~\ref{sec:basic-ep-taille}). Ni la saisie à la
+main, ni l'enregistrement du programme, ni une machine réelle n'ont été
+essayés.
 \end{verif}
 
 \subsection{Pas à pas}
@@ -10891,6 +10893,11 @@ la zone du bloc est choisie par l'IS-BASIC (\texttt{ALLOCATE},
     69$~octets pour le sprite d'exemple (un octet par octet d'écran
     couvert), en fin de bloc ; 0 rend l'exemple à effacement par
     \texttt{GRAPHICS}. \\
+  \id{memoire} & 128 & modèle visé : \texttt{128} (le programme est le
+    même pour les deux modèles ; le manifeste dit s'il tient aussi sur un
+    Enterprise~64) ou \texttt{64} (export refusé si le programme ne tient
+    pas dans les 64~Ko de l'Enterprise~64,
+    section~\ref{sec:basic-ep-taille}). \\
   \bottomrule
 \end{longtable}
 
@@ -10957,10 +10964,10 @@ préambule, plus courte de 5~octets : le même export donne aujourd'hui
 \lstinline{--opt data=decimal} allonge le texte d'environ un tiers mais
 divise le chargement par trois environ.
 
-\paragraph{Taille du bloc.} Le bloc entier, tampons compris, doit tenir
+\paragraph{Taille du bloc.}\label{sec:basic-ep-taille} Le bloc entier, tampons compris, doit tenir
 dans la zone d'\texttt{ALLOCATE} : \textbf{11\,000~octets} au plus
 (\texttt{ALLOCATE 11000} accepté, \texttt{ALLOCATE 12000} refusé dans
-MAME, sur l'Enterprise~128). Un bloc plus grand est refusé
+MAME, sur l'Enterprise~128 comme sur l'Enterprise~64). Un bloc plus grand est refusé
 (\enquote{bloc de N octets : la zone d'ALLOCATE de l'IS-BASIC en admet
 11000 (réduire frames, sprites ou tampons)}). Essais réels, avec des
 projets d'une frame en PIXEL 4~couleurs créés par
@@ -10977,12 +10984,50 @@ projets d'une frame en PIXEL 4~couleurs créés par
     \lstinline{--opt pas=20}, il est refusé (\enquote{numéros de ligne
     au-delà de 9999}).
 \end{itemize}
-La place du \textbf{programme} lui-même n'est pas contrôlée par
-l'export : l'IS-BASIC annonce 116\,121~octets libres au démarrage sur
-l'Enterprise~128 de MAME ; sur un Enterprise~64, non essayé, elle est
-sans doute bien moindre. La limite d'\texttt{ALLOCATE} n'a été mesurée
-que sur cette configuration. Ces grands programmes \textbf{n'ont pas été
-essayés} dans MAME, la vérification n'employant que de petits sprites ;
+\paragraph{Place du programme : Enterprise 64.} Sur l'Enterprise~128,
+l'IS-BASIC annonce 116\,121~octets libres au démarrage : la place du
+programme n'y est pas contrôlée. Sur l'\textbf{Enterprise~64}
+(section~\ref{sec:ep64}), il n'en annonce que 50\,602 (\texttt{FREE} =
+44\,285), et le texte tapé, le bloc d'\texttt{ALLOCATE} et la page de
+\texttt{GRAPHICS} se partagent les mêmes 64~Ko. Mesuré dans MAME (pilote
+\texttt{ep64}, 13 décembre 2026) : \texttt{GRAPHICS}, en HIRES comme en
+LORES, exige un \textbf{segment libre entier} --- il réussit quand
+\texttt{FREE} vaut encore 16\,393 avant l'instruction et échoue
+(\enquote{\texttt{*** Insufficient memory.}}) à 16\,363 ---, bien
+qu'il ne retire ensuite que 7\,438 (HIRES) ou 2\,331 (LORES) octets à
+\texttt{FREE}. Le programme occupe à peu près son nombre de caractères
+(de 16 octets de moins à 544 de plus sur cinq programmes mesurés).
+L'export estime donc \texttt{FREE} avant \texttt{GRAPHICS} à
+$44\,285 - \text{texte} - \text{bloc} - 600$ et compare le résultat à
+16\,393 : en clair, \textbf{texte et bloc ensemble ne doivent pas dépasser
+27\,292~octets}. Le manifeste donne le résultat (\enquote{mémoire : tient
+sur l'Enterprise 64 et l'Enterprise 128 (Enterprise 64 : environ 16453
+octets libres avant GRAPHICS, au moins 16393 demandés).} pour un sprite
+de 128×92~pixels), et \lstinline{--opt memoire=64} refuse l'export
+au-delà. Sortie réelle pour 128×96~pixels :
+\begin{lstlisting}
+$ sprite-cli export g96.rsprite --format ep-basic --out o --opt memoire=64
+erreur : export non pris en charge : programme de 18395 caractères avec un bloc de 9853 octets : sur un Enterprise 64, il resterait environ 15437 octets libres avant GRAPHICS, qui en demande 16393 (réduire le texte et le bloc d'au moins 956 octets : frames, sprites, tampons de fond, exemple ; ou viser l'Enterprise 128 avec --opt memoire=128)
+\end{lstlisting}
+Sans l'option, le même export réussit et son manifeste prévient :
+\enquote{mémoire : Enterprise 128 seulement (sur un Enterprise 64,
+environ 15437 octets libres avant GRAPHICS, qui en demande 16393 :
+« Insufficient memory »).} Pour gagner de la place, retirez des frames
+(\lstinline{--opt frames=}), des tampons (\lstinline{--opt fonds=0}) ou
+l'exemple (\lstinline{--opt exemple=non}). La règle est prudente. Essais
+dans MAME (\lstinline{sprite-verify ep-basic-ep64}, 13 décembre 2026),
+en PIXEL 4~couleurs, sprite de 16×16 : \textbf{52~frames} (texte de
+19\,948~caractères, bloc de 7\,288~octets) sont acceptées par
+\texttt{memoire=64} et le programme tourne (\texttt{FREE} mesuré
+17\,089 avant \texttt{GRAPHICS}, pour une estimation de 16\,449) ;
+53~frames sont refusées par l'export (elles tiendraient probablement,
+non essayé) ; 56~frames exportées sans l'option s'arrêtent sur
+\enquote{\texttt{*** Insufficient memory.}} à la ligne
+\texttt{GRAPHICS HIRES 4}, comme un programme de 60~frames (texte de
+22\,572~caractères, bloc de 8\,312~octets).
+
+Les grands programmes de l'Enterprise~128 \textbf{n'ont pas été
+essayés} dans MAME, la vérification n'y employant que de petits sprites ;
 le chargement des quelque 7\,300~octets chargés du sprite de
 128×104~pixels demanderait une dizaine de minutes en hexadécimal et
 environ trois et demie en décimal (estimation par proportion, non
@@ -11060,7 +11105,8 @@ Partie \texttt{Contenu} du manifeste de l'étape~3 (sortie réelle) :
 balle.bas : IS-BASIC, GRAPHICS HIRES 4 (320 × 180 pixels), SET PALETTE [73, 219, 255, 0, 0, 0, 0, 0] ; bloc de 957 octets (ALLOCATE 957, 88 mots relogés par le programme) ; Z=USR(B+6,101) relève la page, puis POKE B+9 sprite, B+10/B+11 x (faible, fort), B+12 y, B+13 frame, B+14 tampon (255 : aucun) et Z=USR(B,0) ; DATA en hexadécimal (3883 caractères, 5200 en décimal).
 sprite 0 : « balle », 16×16, 4 octet(s) par ligne, 2 frame(s), 128 octets par frame (masque, donnée)
 fonds : 1 tampon(s) de 69 octets en B+888 ; POKE B+14,tampon avant Z=USR(B,0) sauve le fond puis affiche, POKE B+14,tampon : Z=USR(B+3,0) le restaure.
-chargement : Enterprise avec la cartouche IS-BASIC 2.1 (vérifié sur Enterprise 128 ; Enterprise 64 non vérifié) ; taper le texte (attendre après chaque retour chariot si le texte est collé), puis RUN.
+mémoire : tient sur l'Enterprise 64 et l'Enterprise 128 (Enterprise 64 : environ 38845 octets libres avant GRAPHICS, au moins 16393 demandés).
+chargement : Enterprise 64 ou 128 avec la cartouche IS-BASIC 2.1 (vérifié sur les deux modèles dans MAME) ; taper le texte (attendre après chaque retour chariot si le texte est collé), puis RUN.
 exemple à partir de la ligne 430 : premier sprite au centre, frames enchaînées ; le tampon de fond 0 restaure ce que la frame précédente recouvrait.
 \end{lstlisting}
 On y trouve l'instruction \texttt{GRAPHICS} et la taille de la page, la
@@ -11070,11 +11116,12 @@ taille du bloc (valeur d'\texttt{ALLOCATE}) et le nombre de mots
 relogés, les adresses des paramètres, la forme des \texttt{DATA} retenue
 avec la longueur du texte dans les deux formes, la liste des sprites
 (largeur en octets, taille d'une frame), les tampons de fond (position
-relative à \texttt{B} ; ligne absente avec \texttt{fonds=0}), le
+relative à \texttt{B} ; ligne absente avec \texttt{fonds=0}), la place
+restant sur l'Enterprise~64 (section~\ref{sec:basic-ep-taille}), le
 chargement et la première ligne de l'exemple. Avec \texttt{fonds=0}, la
 dernière ligne finit par \enquote{\texttt{page rouverte par
-GRAPHICS}}. Le manifeste précise que seul l'Enterprise~128 a été
-vérifié (dans MAME). L'en-tête indique le statut,
+GRAPHICS}}. Le manifeste précise que les deux modèles ont été
+vérifiés (dans MAME). L'en-tête indique le statut,
 \enquote{validé par émulateur}, et, s'il y en a, les options.
 
 \section{Picocomputer 6502 : \id{rp6502-basic}}
@@ -12112,9 +12159,17 @@ montré un écart de FIXBIAS (\texttt{SET BIAS 9} écrit au lieu de
 par sjasmplus à une autre adresse, une fois relogé. Le programme
 \textbf{avec} exemple (\texttt{HIRES 4}, fond sauvegardé) tourne, sprite
 au centre. Ne sont pas exercés : l'exemple avec \texttt{fonds=0}, le
-mode ATTRIBUTE (non proposé), l'Enterprise~64, la saisie à la main,
-l'enregistrement du programme, les grands programmes, une machine
-réelle. Un cas en échec (frappe perdue) est repris une fois, le premier
+mode ATTRIBUTE (non proposé), la saisie à la main,
+l'enregistrement du programme, les grands programmes sur
+l'Enterprise~128, une machine réelle. La cible
+\lstinline{sprite-verify ep-basic-ep64} rejoue les mêmes cas et
+l'exemple dans le pilote \texttt{ep64} (Enterprise~64, EXOS~2.0, même
+cartouche), relève \texttt{FREE} avant et après \texttt{GRAPHICS}
+(\enquote{mesures}), et essaie la limite de mémoire : le plus grand
+programme que \texttt{memoire=64} accepte tourne jusqu'au bout, le
+suivant est refusé par l'export, et un programme de quatre frames de plus
+exporté pour l'Enterprise~128 s'arrête bien dans MAME
+(section~\ref{sec:basic-ep-taille}). Un cas en échec (frappe perdue) est repris une fois, le premier
 échec restant dans le rapport.
 \end{verif}
 
@@ -12464,8 +12519,11 @@ réel.
     \texttt{USR(B,0)}, aucun message ; livré en texte seulement, à taper
     \textbf{lentement} ; chargement des \texttt{DATA} lent (71 à
     81~secondes pour 824~octets en hexadécimal, 23,5 en décimal) ; attente
-    de l'exemple approximative ; Enterprise~64, exemple sans tampon,
-    saisie à la main, enregistrement et grands programmes non essayés.
+    de l'exemple approximative ; sur l'\textbf{Enterprise~64}, texte et
+    bloc limités à environ 27\,000~octets (estimation prudente,
+    refus avec \texttt{memoire=64}) ; exemple sans tampon,
+    saisie à la main, enregistrement et grands programmes sur
+    l'Enterprise~128 non essayés.
   \item \textbf{Picocomputer 6502} (\id{rp6502-basic}) : famille~D
     seulement (ni \texttt{USR} ni \texttt{CALL} dans le Microsoft
     BASIC) ; canevas 320×240 et plan~0 imposés ; texte de
@@ -13461,10 +13519,17 @@ erreur : export non pris en charge : option « adresse » inconnue de « dai-bas
     Coupez-la.
   \item[\enquote{Insufficient ALLOCATE space} à la ligne
     \texttt{ALLOCATE}] La zone demandée ne tient pas. Sur l'Enterprise~128
-    de MAME, l'export ne demande jamais plus que les 11\,000~octets
-    acceptés ; sur une autre configuration (Enterprise~64, extensions),
-    non essayée, la limite peut être plus basse : exportez moins de
-    frames, de sprites ou de tampons.
+    et l'Enterprise~64 de MAME, l'export ne demande jamais plus que les
+    11\,000~octets acceptés ; sur une autre configuration (extensions de
+    mémoire, autre EXOS), non essayée, la limite peut être plus basse :
+    exportez moins de frames, de sprites ou de tampons.
+  \item[\enquote{Insufficient memory} à la ligne \texttt{GRAPHICS}]
+    Sur un Enterprise~64, le programme tapé et le bloc ne laissent pas le
+    segment libre que \texttt{GRAPHICS} demande
+    (section~\ref{sec:basic-ep-taille}) ; le manifeste l'annonçait
+    (\enquote{mémoire : Enterprise 128 seulement}). Réexportez avec
+    \lstinline{--opt memoire=64} et réduisez le projet jusqu'à ce que
+    l'export l'accepte.
   \item[\enquote{PAGE GRAPHIQUE INCONNUE}] \texttt{Z=USR(B+6,101)} a
     rendu~0 : EXOS a refusé la fonction spéciale sur le canal~101, ou les
     lignes de la page n'ont pas la longueur du mode exporté (ligne

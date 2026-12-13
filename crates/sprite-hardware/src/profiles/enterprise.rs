@@ -380,6 +380,62 @@ pub fn pixels_per_byte(mode_id: &str) -> Option<u32> {
         .map(|l| l.pixels_per_byte)
 }
 
+/// Modèle d'Enterprise visé par un export : quantité de RAM interne.
+///
+/// Référence `[enterprise-ep64]` de `docs/hardware/verification.md` :
+/// spécification d'EXOS 2.1, ch. 2 et 5 (segments `&FC`–`&FF` = 64 Ko
+/// internes, `&F8`–`&FB` = second bloc de 64 Ko ; le segment de RAM de plus
+/// petit numéro devient le « segment de la page zéro », qui reste en page 0
+/// du Z80) et MAME 0.264 `ep64.cpp` (`dave_64k_mem` : seule la RAM vidéo
+/// `&3F0000`–`&3FFFFF` ; `dave_128k_mem` ajoute `&3E0000`–`&3EFFFF`).
+/// Nick n'adresse que `&FC`–`&FF` sur les deux modèles : sur l'Enterprise 64,
+/// **toute la RAM est de la RAM vidéo**, y compris la page 0 d'un programme.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum EpModel {
+    /// Enterprise 64 : 4 segments de RAM, `&FC`–`&FF`.
+    Ep64,
+    /// Enterprise 128 : 8 segments de RAM, `&F8`–`&FF` (modèle par défaut
+    /// des exports, vérifié le premier).
+    #[default]
+    Ep128,
+}
+
+impl EpModel {
+    /// Premier segment de RAM interne (`&FC` ou `&F8`) ; le dernier est
+    /// toujours `&FF`, segment système d'EXOS.
+    pub fn first_ram_segment(self) -> u8 {
+        match self {
+            EpModel::Ep64 => 0xFC,
+            EpModel::Ep128 => 0xF8,
+        }
+    }
+
+    /// RAM interne en octets (65 536 ou 131 072).
+    pub fn ram_bytes(self) -> u32 {
+        (0x100 - u32::from(self.first_ram_segment())) * 0x4000
+    }
+
+    /// Segment de la page zéro (EXOS : segment de RAM de plus petit
+    /// numéro), où une application de type 5 est chargée en `&0100`.
+    pub fn page_zero_segment(self) -> u8 {
+        self.first_ram_segment()
+    }
+
+    /// Vrai si le segment de la page zéro est un segment vidéo (adressé par
+    /// Nick, `&FC`–`&FF`) : c'est le cas de l'Enterprise 64.
+    pub fn page_zero_is_video(self) -> bool {
+        self.page_zero_segment() >= 0xFC
+    }
+
+    /// Nom affiché du modèle.
+    pub fn name(self) -> &'static str {
+        match self {
+            EpModel::Ep64 => "Enterprise 64",
+            EpModel::Ep128 => "Enterprise 128",
+        }
+    }
+}
+
 /// Octet de couleur Nick d'un code éditeur `RRRGGGBB`.
 ///
 /// Bits de l'octet Nick (7 → 0) : G0 R0 B0 G1 R1 B1 G2 R2, l'indice 2 étant
@@ -442,6 +498,17 @@ mod tests {
         let mut bad = DEFAULT_16.to_vec();
         bad[9] = rgb(7, 7, 3);
         assert_eq!(fixbias(&bad), None);
+    }
+
+    #[test]
+    fn models() {
+        assert_eq!(EpModel::default(), EpModel::Ep128);
+        assert_eq!(EpModel::Ep64.ram_bytes(), 65_536);
+        assert_eq!(EpModel::Ep128.ram_bytes(), 131_072);
+        assert_eq!(EpModel::Ep64.page_zero_segment(), 0xFC);
+        assert_eq!(EpModel::Ep128.page_zero_segment(), 0xF8);
+        assert!(EpModel::Ep64.page_zero_is_video());
+        assert!(!EpModel::Ep128.page_zero_is_video());
     }
 
     #[test]

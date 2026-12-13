@@ -3152,12 +3152,14 @@ en ATTRIBUTE, il y ajoute \id{ep\_draw\_attr} (3\,576 octets).
     écrit à \texttt{HL + \&2800} (constante \texttt{EP\_ATTR\_OFS}) ;
     détruit \texttt{AF}, \texttt{BC}, \texttt{DE}, \texttt{HL},
     \texttt{IX} ; 4 octets de pile \\
-  Prérequis & segments de RAM vidéo \texttt{\&FC} et \texttt{\&FD} en pages
-    1 et~2 (ports \texttt{\&B1} et \texttt{\&B2}) : l'adresse Nick $N$ est
-    alors vue en \texttt{\&4000} + $N$ ; écran décrit par une LPT de
-    256 lignes PIXEL ou LPIXEL dont l'image commence à l'adresse Nick
-    \texttt{\&0000}, ou par 256 entrées ATTRIBUTE d'une ligne (motifs
-    en \texttt{\&0000}, attributs en \texttt{\&2800}) : celle de
+  Prérequis & segments de RAM vidéo de l'image en pages 1 et~2 (ports
+    \texttt{\&B1} et \texttt{\&B2}) de sorte que le premier octet de
+    l'image soit vu en \texttt{\&4000} : \texttt{\&FC} et \texttt{\&FD}
+    pour une image en adresse Nick \texttt{\&0000} (exemple par défaut),
+    \texttt{\&FD} et \texttt{\&FE} pour une image en \texttt{\&4000}
+    (exemple \texttt{memoire=64}) ; écran décrit par une LPT de
+    256 lignes PIXEL ou LPIXEL, ou par 256 entrées ATTRIBUTE d'une ligne
+    (attributs \texttt{\&2800} octets après les motifs) : celle de
     l'exemple \\
   Masque & octet de masque avant chaque octet de données, 1 = transparent ;
     en ATTRIBUTE, un octet par cellule (\texttt{\&00} ou \texttt{\&FF})
@@ -3213,21 +3215,60 @@ code, qu'EXOS charge et lance à l'adresse \texttt{\&0100} (ici
 Le manifeste le résume :
 \begin{lstlisting}
 exemple.asm → exemple.com (EXOS type 5) : première frame en ligne 100, octet 20 ; fond à l'octet 0.
+exemple.com : Enterprise 128 seulement (image en &0000, LPT en &5000) ; sur un Enterprise 64, EXOS le charge dans le segment vidéo &FC, que l'image écraserait : exporter avec --opt memoire=64.
 \end{lstlisting}
 (\enquote{cellule 20} en ATTRIBUTE).
+
+\paragraph{Option \texttt{memoire} : Enterprise 64.} Les étapes ci-dessus
+décrivent le programme par défaut (\texttt{memoire=128}), prévu pour
+l'Enterprise~128. Avec \texttt{-{}-opt memoire=64}, le programme met les
+segments \texttt{\&FD} et \texttt{\&FE} en pages 1 et~2 (l'adresse Z80
+est alors égale à l'adresse Nick), remplit et affiche l'image en adresse
+Nick \texttt{\&4000} à \texttt{\&8FFF} (attributs en \texttt{\&6800} en
+ATTRIBUTE) et copie sa LPT en \texttt{\&9000} (port \texttt{\&83} =
+\texttt{\&09}) ; les routines, les données et la taille admise ne
+changent pas, et ce programme tourne sur les deux modèles
+(section~\ref{sec:ep64}). Sortie réelle (extrait) :
+\begin{lstlisting}
+$ sprite-cli export balle4.rsprite --format ep-asm --out asm64 --opt memoire=64
+…
+asm64/exemple.asm (4752 octets)
+$ grep -e "0xFD \|0xFE$\|&4000\|0xC9$" asm64/exemple.asm
+        ld a, 0xFD              ; segments vidéo en pages 1 et 2 :
+        ld a, 0xFE
+        ld hl, 0x4000           ; fond : adresses Nick &4000-&8FFF (image, attributs)
+        ld a, 0xC9
+        db 0x00, 0x32, 0x0B, 0x33, 0x00, 0x40, 0, 0 ; 256 lignes, image en &4000
+…
+$ cd asm64 && sjasmplus exemple.asm
+…
+Errors: 0, warnings: 0, compiled: 147 lines, work time: 0.001 seconds
+\end{lstlisting}
+(\fichier{exemple.com} de 430~octets, comme la variante par défaut)
+et le manifeste :
+\begin{lstlisting}
+exemple.com : Enterprise 64 et 128 (image en &4000, LPT en &9000, segments &FD et &FE en pages 1 et 2 ; page 0 = segment &FC sur l'Enterprise 64, &F8 sur l'Enterprise 128).
+\end{lstlisting}
+Sans cette option, le programme s'écrase sur un Enterprise~64 : EXOS y
+charge l'application dans le segment \texttt{\&FC}, qui est l'adresse Nick
+\texttt{\&0000} où l'image est écrite (constaté dans MAME : image fausse).
 Couper EXOS est nécessaire : EXOS réécrit FIXBIAS et la bordure à chaque
 interruption vidéo et gère sa propre LPT. Tout le programme, données
 comprises, doit tenir dans la page~0, sous la pile : un \texttt{ASSERT}
 refuse l'assemblage au-delà de \texttt{\&3F00}, et l'exporteur n'écrit pas
 \fichier{exemple.asm} quand la première frame dépasse 15\,500 octets
-(masque compris) ou 255 lignes ; le manifeste l'explique, par exemple pour
+(15\,400 en ATTRIBUTE, où le programme est plus long ; masque compris) ou
+255 lignes, sur les deux modèles ; le manifeste l'explique, par exemple pour
 un sprite de 160×100 en 16 couleurs :
 \begin{lstlisting}
 Pas de programme d'exemple : la première frame (16000 octets) ne tient pas dans la page 0 avec le programme (au plus 15500 octets, 255 lignes).
 \end{lstlisting}
 La routine \fichier{ep\_draw.asm} et les données sont tout de même
-exportées ; en ATTRIBUTE, la limite de 15\,500 octets correspond, à
-3 octets par cellule, à environ 5\,160 cellules. Les programmes de la
+exportées ; en ATTRIBUTE, la limite de 15\,400 octets correspond, à
+3 octets par cellule, à environ 5\,130 cellules (jusqu'au 13 décembre
+2026, la limite de 15\,500 octets s'appliquait aussi à ATTRIBUTE, et une
+frame de 15\,467 à 15\,500 octets donnait un programme que l'assembleur
+refusait). Les programmes de la
 balle des exemples réels ont été assemblés pour ce manuel sans erreur :
 430, 366, 558 et 814 octets en PIXEL 4, 2, 16 et 256 couleurs, les mêmes
 tailles en LPIXEL, et 518 octets en ATTRIBUTE (en-tête
@@ -3243,12 +3284,15 @@ chemin de chargement \textbf{n'a pas été exercé} par la vérification : le
 pilote \texttt{ep128} de MAME n'ayant pas de chargement rapide, l'outil
 \id{sprite-verify} écrit le code de cette même application (sans
 l'en-tête) en \texttt{\&0100}, dans le segment de RAM \texttt{\&F8} placé
-en page~0, et y fait sauter le Z80 (section~\ref{sec:verif-emulateur}).
-Le programme est prévu pour l'\textbf{Enterprise 128} : il exige que la
-page~0 ne soit pas un segment vidéo. Or l'Enterprise 64 n'a pour toute RAM
-que les quatre segments vidéo \texttt{\&FC} à \texttt{\&FF}
-\cite{ep-mame-nick} ; l'exemple n'y a pas été essayé. La routine et les
-données, elles, conviennent aux deux modèles.
+en page~0 (\texttt{\&FC} pour l'Enterprise~64, segment de la page zéro
+d'EXOS), et y fait sauter le Z80 (section~\ref{sec:verif-emulateur}).
+Le programme par défaut est prévu pour l'\textbf{Enterprise 128} : il exige
+que la page~0 ne soit pas un segment vidéo. Or l'Enterprise 64 n'a pour
+toute RAM que les quatre segments vidéo \texttt{\&FC} à \texttt{\&FF}
+\cite{ep-mame-ep64,ep-exos-kernel} : sur ce modèle, utilisez
+\texttt{memoire=64} (vérifié dans MAME, pilote \texttt{ep64}, dans les
+neuf modes). La routine et les données, elles, conviennent aux deux
+modèles.
 
 \begin{astuce}[Appeler la routine depuis votre programme]
 Une fois votre propre LPT installée (par exemple celle de
@@ -5315,7 +5359,7 @@ Du moins au plus sûr :
   \id{msx1-patterns}, \id{msx1-rom} & validé par émulateur & msxec 20241224 \emph{et} openMSX 19.1 (C-BIOS MSX1), sprites simples et composés (\id{hw-composite}, dont la limite de 4 sprites par ligne ; grille × couches et octet Y 208, 10 décembre 2026) ; le TI-99/4A, qui utilise le même export, n'a pas été émulé \\
   \id{msx2-sprites}, \id{msx2-rom} & validé par émulateur & msxec \emph{et} openMSX 19.1 (C-BIOS MSX2) ; combinaison OU arbitrée par openMSX (section~\ref{sec:scene-ou}) ; sur MSX2+ (C-BIOS MSX2+) et turbo~R (FS-A1GT, en Z80), openMSX 19.1 seul, sprites et combinaison OU, 26 novembre 2026 ; sprites composés (\id{hw-composite}) : msxec et openMSX sur MSX2, openMSX sur MSX2+ et turbo~R, 4 décembre 2026 ; grille × couches (tuiles de 16×16 et de 8×8, 8 sprites par ligne) et octet Y 216 : msxec et openMSX sur MSX2, MSX2+ et turbo~R, 10 décembre 2026 \\
   \id{msx2-bitmap}, \id{msx2-bitmap-asm} & validé par émulateur & openMSX 19.1 (C-BIOS MSX2, 23 novembre 2026), SCREEN~5 à~8, via la routine \id{msx2\_bmp\_draw} ; capture double (640×480) pour distinguer les 512 colonnes de SCREEN~6 et~7 ; msxec non utilisé ; sur MSX2+ (C-BIOS MSX2+) et turbo~R (FS-A1GT, en Z80), mêmes cartouches, YJK coupé (R\#25 non écrit), 28 novembre 2026 \\
-  \id{ep-linear}, \id{ep-asm} & validé par émulateur & MAME 0.264 \cite{ep-mame-nick} (pilote \texttt{ep128}, ROM \fichier{ep128.zip} fournie par l'utilisateur, 23 et 25 novembre 2026), modes PIXEL et LPIXEL 2, 4, 16 (FIXBIAS~9) et 256 couleurs, via la routine \id{ep\_draw\_masked}, et mode ATTRIBUTE (FIXBIAS~9, 256 entrées de LPT d'une ligne), via la routine \id{ep\_draw\_attr} ; comparaison exacte des couleurs ; chargement de l'application par EXOS non exercé (code injecté en \texttt{\&0100}) ; Enterprise~64 non émulé \\
+  \id{ep-linear}, \id{ep-asm} & validé par émulateur & MAME 0.264 \cite{ep-mame-nick} (pilote \texttt{ep128}, ROM \fichier{ep128.zip} fournie par l'utilisateur, 23 et 25 novembre 2026), modes PIXEL et LPIXEL 2, 4, 16 (FIXBIAS~9) et 256 couleurs, via la routine \id{ep\_draw\_masked}, et mode ATTRIBUTE (FIXBIAS~9, 256 entrées de LPT d'une ligne), via la routine \id{ep\_draw\_attr} ; comparaison exacte des couleurs ; chargement de l'application par EXOS non exercé (code injecté en \texttt{\&0100}) ; Enterprise~64 : pilote \texttt{ep64} (EXOS~2.0, page~0 = segment \texttt{\&FC}), 13 décembre 2026, neuf modes avec \texttt{memoire=64} sur \texttt{ep64} et \texttt{ep128}, frame à la limite (15\,360~octets) affichée, frame suivante refusée, programme par défaut constaté en échec sur \texttt{ep64} (\texttt{sprite-verify enterprise-ep64}) \\
   \id{dai-linear}, \id{dai-asm} & validé par émulateur & MAME 0.264 \cite{dai-mame} (pilote \texttt{dai}, ROM \fichier{dai.zip} fournie par l'utilisateur, 23 et 26 novembre 2026), modes graphiques 528, 352, 176 et 88 points en 16 et 4 couleurs (registres de test 1, 3, 12, 14), via la routine \id{dai\_draw\_masked} ; comparaison exacte des couleurs ; programme écrit directement en mémoire (\texttt{\&1000}), chargement sur la machine non exercé \\
   \id{ql-linear}, \id{ql-asm} & validé par émulateur & sQLux 1.1.2 \cite{sqlux} (ROM Minerva 1.98 fournie avec l'émulateur, 26 novembre 2026), MODE~4 et MODE~8, via la routine \id{ql\_draw\_masked} ; programme d'exemple chargé par le BASIC (\texttt{RESPR}, \texttt{LBYTES}, \texttt{CALL}) depuis un répertoire présenté comme Microdrive~1 ; comparaison exacte des couleurs ; non essayé sur un QL réel ni avec une autre ROM \\
   \id{a2-hgr}, \id{a2-asm} & validé par émulateur & MAME 0.264 \cite{apple2-mame} (pilote \texttt{apple2e}, ROM \fichier{apple2e.zip} fournie par l'utilisateur, slots 4 et 6 vides, 26 novembre 2026), via la routine \id{a2\_draw\_masked} ; la capture est comparée exactement au rendu de la mémoire attendue par une copie de l'algorithme de MAME (couleurs NTSC, franges comprises), et non aux couleurs de l'éditeur ; programme écrit directement en mémoire (\texttt{\$6000}), chargement sur la machine non exercé \\
@@ -5330,7 +5374,7 @@ Du moins au plus sûr :
   \id{next-sprites}, \id{next-nex} & validé par émulateur & CSpect 4.5.1 \cite{cspect} sous mono, sprites 8 et 4 bits, offset de palette, bit X8, priorité \\
   \id{thomson-basic} & validé par émulateur (TO7/70 : expérimental) & dcmoto 2026.01.14 \cite{dcmoto} sous wine (28 novembre 2026), famille~A (\texttt{POKE}, \texttt{EXEC B}), MO5, TO8 en attributs, bitmap~4 et bitmap~16, TO9 : programme texte \textbf{tapé par la simulation du clavier} de dcmoto puis lancé par \texttt{RUN}, complété d'un fond plein écran, des frames 0 et~1 en deux positions, d'appels hors de l'écran et hors table et de la sauvegarde du fond ; 0 pixel différent dans les six cas ; TO7/70 non essayé (cartouche BASIC absente de dcmoto) ; programmes d'exemple tapés de même (section~\ref{sec:basic-thomson}) \\
   \id{dai-basic} & validé par émulateur & MAME 0.264 \cite{dai-mame} (pilote \texttt{dai}, ROM fournie par l'utilisateur, 29 novembre 2026), famille~A (\texttt{POKE}, \texttt{CALLM B}), \texttt{MODE} 1 à~6 (352, 176 et 88~points, 16 et 4~couleurs) : programme texte \textbf{tapé par le clavier naturel} de MAME (1,5~seconde après chaque retour chariot, 0,05~seconde après chaque autre caractère) puis lancé par \texttt{RUN}, complété d'affichages en trois positions, de la sauvegarde du fond et d'appels hors de l'image et hors table ; liste d'affichage comparée octet par octet : 0 champ différent dans les sept cas (six modes, et \texttt{DATA} décimales) ; exemple avec tampon lancé de même ; pas de 528~points (section~\ref{sec:basic-dai}) \\
-  \id{ep-basic} & validé par émulateur & MAME 0.264 \cite{ep-mame-nick} (pilote \texttt{ep128} avec la cartouche IS-BASIC~2.1, ROM fournies par l'utilisateur, 29 novembre 2026), famille~A (\texttt{POKE}, \texttt{USR}), \texttt{GRAPHICS HIRES} et \texttt{LORES} 2, 4, 16 et 256 (modes PIXEL et LPIXEL) : programme texte \textbf{tapé par le clavier naturel} de MAME (1,5~seconde après chaque retour chariot, 0,05~seconde après chaque autre caractère) puis lancé par \texttt{RUN}, complété d'affichages en plusieurs positions, de la sauvegarde du fond et d'appels hors de la page et hors table (valeur rendue par \texttt{USR} contrôlée) ; adresse de la page relevée comparée à la LPT d'EXOS, page comparée octet par octet et capture pixel par pixel : 0 différence dans les neuf cas (huit modes, et \texttt{DATA} décimales) ; exemple avec tampon lancé de même ; pas de mode ATTRIBUTE ; Enterprise~64 non essayé (section~\ref{sec:basic-ep}) \\
+  \id{ep-basic} & validé par émulateur & MAME 0.264 \cite{ep-mame-nick} (pilote \texttt{ep128} avec la cartouche IS-BASIC~2.1, ROM fournies par l'utilisateur, 29 novembre 2026), famille~A (\texttt{POKE}, \texttt{USR}), \texttt{GRAPHICS HIRES} et \texttt{LORES} 2, 4, 16 et 256 (modes PIXEL et LPIXEL) : programme texte \textbf{tapé par le clavier naturel} de MAME (1,5~seconde après chaque retour chariot, 0,05~seconde après chaque autre caractère) puis lancé par \texttt{RUN}, complété d'affichages en plusieurs positions, de la sauvegarde du fond et d'appels hors de la page et hors table (valeur rendue par \texttt{USR} contrôlée) ; adresse de la page relevée comparée à la LPT d'EXOS, page comparée octet par octet et capture pixel par pixel : 0 différence dans les neuf cas (huit modes, et \texttt{DATA} décimales) ; exemple avec tampon lancé de même ; pas de mode ATTRIBUTE ; Enterprise~64 : mêmes cas dans le pilote \texttt{ep64} (13 décembre 2026), mesure de \texttt{FREE} et limite de mémoire de \texttt{memoire=64} essayée des deux côtés (\texttt{sprite-verify ep-basic-ep64}, section~\ref{sec:basic-ep-taille}) \\
   \id{thomson-linear}, \id{thomson-asm} & validé par émulateur (sauf TO7) & dcmoto 2026.01.14 \cite{dcmoto} sous wine : MO5, TO7/70, TO8 en attributs, bitmap~4 et bitmap~16, TO9 en attributs ; le TO7 d'origine (8 couleurs) reste \enquote{validé par tests (vecteurs)} \\
   \id{falcon-sprite}, \id{falcon-asm} & validé par émulateur & Hatari 2.4.1 (machine Falcon, moniteur VGA, TOS 4.04 fournie par l'utilisateur), 256 couleurs et couleur vraie, palette personnalisée, sprite masqué en trois positions \\
   \id{vga-linear}, \id{vga-asm} & validé par émulateur & DOSBox 0.74-3 \cite{vga-dosbox} (\texttt{svga\_s3}), palette DAC personnalisée, sprite masqué en trois positions ; couleurs comparées à $\pm 4$ \\
@@ -5358,10 +5402,10 @@ une touche du menu, que l'automatisation de dcmoto ne sait pas envoyer. Le
 MSX turbo~R est émulé (FS-A1GT, en Z80 et en R800) avec des ROM système
 fournies par l'utilisateur, qu'openMSX ne livre pas. Retro Virtual
 Machine ne s'automatise pas en ligne de commande : il n'a pas été utilisé.
-MAME sert à l'Archimedes et à l'Enterprise~128, avec des ROM fournies par
-l'utilisateur ; pour l'Enterprise, le programme d'exemple est écrit
-directement en mémoire, si bien que son chargement par EXOS n'a pas été
-vérifié, et l'Enterprise~64 n'a pas été émulé. MAME sert aussi au DAI
+MAME sert à l'Archimedes et à l'Enterprise (64 et 128), avec des ROM
+fournies par l'utilisateur ; pour l'Enterprise, le programme d'exemple est
+écrit directement en mémoire, si bien que son chargement par EXOS n'a pas
+été vérifié. MAME sert aussi au DAI
 (ROM fournie par l'utilisateur) : son programme d'exemple, un binaire
 brut, est lui aussi écrit directement en mémoire ; l'éditeur ne fournit
 aucun moyen de le charger sur un vrai DAI, et ce chargement n'est pas
@@ -5456,6 +5500,8 @@ cargo run -p sprite-verify -- dai-basic  # dai-basic tapé au clavier naturel de
 cargo run -p sprite-verify -- enterprise # ep-linear + ep_draw_masked/ep_draw_attr dans MAME (ep128, PIXEL, LPIXEL, ATTRIBUTE)
 cargo run -p sprite-verify -- ep-basic   # ep-basic tapé au clavier naturel de MAME (ep128 + cartouche IS-BASIC,
                                          # GRAPHICS HIRES et LORES 2, 4, 16, 256)
+cargo run -p sprite-verify -- enterprise-ep64 # ep-asm memoire=64 dans ep64 et ep128, limite, contre-épreuve
+cargo run -p sprite-verify -- ep-basic-ep64   # ep-basic dans ep64 : mesures de FREE, limite de mémoire, 9 cas
 cargo run -p sprite-verify -- next       # next-sprites + next-nex dans CSpect (8 et 4 bits)
 cargo run -p sprite-verify -- next-composite # sprites relatifs (ancre + relatifs, groupes
                                          # composite et unifié) dans CSpect
@@ -5572,20 +5618,26 @@ les cibles :
     ou \fichier{\textasciitilde/Logiciels/vbcc/bin/}). MAME est lancé avec
     \texttt{-noreadconfig} et des répertoires jetables : rien n'est écrit
     dans \fichier{\textasciitilde/.mame} ;
-  \item Enterprise (\id{enterprise}) : \texttt{mame} (version 0.264
-    utilisée) et sjasmplus ; la ROM \fichier{ep128.zip} du pilote
-    \texttt{ep128}, fournie par l'utilisateur (MAME ne contient aucune ROM),
-    cherchée dans le répertoire désigné par la variable
-    \texttt{EP\_ROMPATH}, sinon dans \fichier{\textasciitilde/.mame/roms},
+  \item Enterprise (\id{enterprise}, \id{enterprise-ep64}) : \texttt{mame}
+    (version 0.264 utilisée) et sjasmplus ; les ROM \fichier{ep128.zip}
+    (pilote \texttt{ep128}) et \fichier{ep64.zip} (pilote \texttt{ep64},
+    cible \id{enterprise-ep64}), fournies par l'utilisateur (MAME ne
+    contient aucune ROM), prises dans le cache
+    \fichier{target/verify-cache/enterprise/roms/} s'il les contient
+    (copies des vérifications antérieures), sinon \textbf{lues sur place}
+    (\texttt{-rompath} à plusieurs répertoires, sans copie) dans le
+    répertoire désigné par la variable \texttt{EP\_ROMPATH}, sinon dans
+    \fichier{\textasciitilde/\allowbreak Emulations/\allowbreak Retrobios/\allowbreak retrobios/\allowbreak bios/\allowbreak Enterprise/\allowbreak 64-128},
+    \fichier{\textasciitilde/.mame/roms},
     \fichier{\textasciitilde/mame/roms},
     \fichier{\textasciitilde/Téléchargements},
     \fichier{\textasciitilde/Downloads} et
-    \fichier{/media/<utilisateur>/SHARE/bios/mame}, puis recopiée une fois
-    dans le cache \fichier{target/verify-cache/enterprise/roms/}. MAME est lancé sans fenêtre
+    \fichier{/media/<utilisateur>/SHARE/bios/mame}. MAME est lancé sans fenêtre
     ni son (\texttt{-video none -sound none}), avec \texttt{-noreadconfig}
     et des répertoires jetables, sous \texttt{timeout} (120~s par mode) ;
     un script Lua (\texttt{-autoboot\_script}) attend 6~secondes émulées
-    (démarrage d'EXOS), met le segment de RAM \texttt{\&F8} en page~0,
+    (démarrage d'EXOS), met le segment de la page zéro d'EXOS
+    (\texttt{\&F8} sur \texttt{ep128}, \texttt{\&FC} sur \texttt{ep64}) en page~0,
     y écrit le code de l'application en \texttt{\&0100} et le relit, puis
     fait sauter le Z80 en \texttt{\&0100} ; 2~secondes plus tard, il
     enregistre une capture de l'écran (800×280, image en (64,~24)) et
@@ -5593,9 +5645,16 @@ les cibles :
     \lstinline{mame -verifyroms -rompath <dossier> ep128} contrôle la ROM
     avant la vérification. La variable \texttt{EP\_MODE} (par exemple
     \texttt{EP\_MODE=sw-attr}) limite la vérification à un seul des neuf
-    modes ;
-  \item Enterprise, programmes IS-BASIC (\id{ep-basic}) : \texttt{mame},
-    \texttt{unzip} et \texttt{zip}, la même ROM \fichier{ep128.zip} et la
+    modes. La cible \id{enterprise-ep64} exécute les neuf programmes
+    \texttt{memoire=64} dans \texttt{ep64} puis dans \texttt{ep128}, une
+    frame de 320×96 (15\,360~octets, la plus grande en \id{sw-pixel4})
+    dans \texttt{ep64}, vérifie que 320×97 n'a pas de programme d'exemple,
+    et exige que le programme par défaut \textbf{échoue} dans \texttt{ep64}
+    (contre-épreuve) ;
+  \item Enterprise, programmes IS-BASIC (\id{ep-basic},
+    \id{ep-basic-ep64}) : \texttt{mame},
+    \texttt{unzip} et \texttt{zip}, les mêmes ROM \fichier{ep128.zip} ou
+    \fichier{ep64.zip} et la
     \textbf{cartouche IS-BASIC~2.1} : \fichier{ep64\_cart/basic.zip} du
     cache
     \fichier{target/\allowbreak verify-cache/\allowbreak enterprise/\allowbreak roms/},
@@ -5611,8 +5670,11 @@ les cibles :
     sans fenêtre ni son, sous \texttt{timeout} (900~s par cas) ; un script
     Lua tape le programme, puis vide la mémoire et les segments vidéo au
     témoin (section~\ref{sec:basic-verif}). La variable
-    \texttt{EP\_BASIC\_ONLY} (un mode, ou \texttt{exemple}) limite les
-    cas ;
+    \texttt{EP\_BASIC\_ONLY} (un mode, ou \texttt{exemple} ; avec
+    \id{ep-basic-ep64}, aussi \texttt{mesures} et \texttt{limite}) limite
+    les cas ; \texttt{EP\_BASIC\_MEASURE=mode,largeur,hauteur,frames[,option=valeur…]}
+    mesure \texttt{FREE} avant et après \texttt{GRAPHICS} pour un seul
+    programme (étalonnage) ;
   \item DAI (\id{dai}) : \texttt{mame} (version 0.264 utilisée) et
     sjasmplus (option \texttt{-{}-i8080}) ; la ROM \fichier{dai.zip} du
     pilote \texttt{dai}, fournie par l'utilisateur, cherchée dans le

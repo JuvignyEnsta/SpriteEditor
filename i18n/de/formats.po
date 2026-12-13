@@ -2776,17 +2776,11 @@ msgstr ", SET PALETTE {palette:?}"
 msgid "fonds : {slots} tampon(s) de {size} octets en B+{at} ; POKE B+14,tampon avant Z=USR(B,0) sauve le fond puis affiche, POKE B+14,tampon : Z=USR(B+3,0) le restaure."
 msgstr "Hintergründe: {slots} Puffer mit {size} Bytes bei B+{at}; POKE B+14,Puffer vor Z=USR(B,0) sichert den Hintergrund und zeichnet, POKE B+14,Puffer : Z=USR(B+3,0) stellt ihn her."
 
-msgid "chargement : Enterprise avec la cartouche IS-BASIC 2.1 (vérifié sur Enterprise 128 ; Enterprise 64 non vérifié) ; taper le texte (attendre après chaque retour chariot si le texte est collé), puis RUN."
-msgstr "Laden: Enterprise mit dem Modul IS-BASIC 2.1 (geprüft auf Enterprise 128; Enterprise 64 nicht geprüft); den Text eingeben (nach jedem Wagenrücklauf warten, wenn der Text eingefügt wird), dann RUN."
-
 msgid "ep_draw.asm : routines ep_draw_attr, ep_scr_addr40 (et ep_draw_masked, ep_scr_addr)."
 msgstr "ep_draw.asm: Routinen ep_draw_attr, ep_scr_addr40 (und ep_draw_masked, ep_scr_addr)."
 
 msgid "ep_draw.asm : routines ep_draw_masked, ep_scr_addr et ep_scr_addr40."
 msgstr "ep_draw.asm: Routinen ep_draw_masked, ep_scr_addr und ep_scr_addr40."
-
-msgid "Pas de programme d'exemple : la première frame ({frame_len} octets) ne tient pas dans la page 0 avec le programme (au plus {} octets, 255 lignes)."
-msgstr "Kein Beispielprogramm: der erste Frame ({frame_len} Bytes) passt mit dem Programm nicht in Seite 0 (höchstens {} Bytes, 255 Zeilen)."
 
 msgid "exemple.asm → exemple.com (EXOS type 5) : première frame en ligne 100, {} 20 ; fond à l'octet 0."
 msgstr "exemple.asm → exemple.com (EXOS Typ 5): erster Frame in Zeile 100, {} 20; Hintergrund mit Byte 0."
@@ -3388,9 +3382,6 @@ msgstr "ql_draw.s: Routinen ql_draw_masked (A0 = ql-linear-Daten eines Frames, A
 msgid "Enterprise : programme IS-BASIC (routine en DATA, USR)"
 msgstr "Enterprise: IS-BASIC-Programm (Routine in DATA, USR)"
 
-msgid "Programme IS-BASIC texte (.bas, majuscules, lignes 1 à 9999) à saisir : ALLOCATE et CODE B=HEX$(\"00\") pour la zone du code, chargeur des DATA (somme de contrôle par ligne) qui copie le préambule eb (Z80) avec la routine de ep-asm, la table et les frames ep-linear, puis reloge les adresses ; GRAPHICS HIRES (PIXEL) ou LORES (LPIXEL) 2, 4, 16 ou 256, SET PALETTE, SET BIAS en 16 couleurs ; Z=USR(B+6,101) relève la page (EXOS @@SIZE, @@ADDR) ; POKE B+9 sprite, B+10/B+11 x en pixels (faible, fort), B+12 y, B+13 frame, B+14 tampon de fond (255 : aucun), puis Z=USR(B,0) ; Z=USR(B+3,0) restaure le fond. Mode ATTRIBUTE non proposé. Vérifié dans MAME 0.264 (ep128, cartouche IS-BASIC 2.1) : sprite-verify ep-basic."
-msgstr "IS-BASIC-Programm als Text (.bas, Großbuchstaben, Zeilen 1 bis 9999) zum Eintippen: ALLOCATE und CODE B=HEX$(\"00\") für den Codebereich, DATA-Lader (Prüfsumme pro Zeile), der die Präambel eb (Z80) mit der Routine von ep-asm, die Tabelle und die ep-linear-Frames kopiert und dann die Adressen verschiebt; GRAPHICS HIRES (PIXEL) oder LORES (LPIXEL) 2, 4, 16 oder 256, SET PALETTE, SET BIAS bei 16 Farben; Z=USR(B+6,101) liest die Seite (EXOS @@SIZE, @@ADDR); POKE B+9 Sprite, B+10/B+11 x in Pixeln (niedrig, hoch), B+12 y, B+13 Frame, B+14 Hintergrundpuffer (255: keiner), dann Z=USR(B,0); Z=USR(B+3,0) stellt den Hintergrund her. Modus ATTRIBUTE nicht angeboten. Geprüft in MAME 0.264 (ep128, Modul IS-BASIC 2.1): sprite-verify ep-basic."
-
 msgid ", page rouverte par GRAPHICS"
 msgstr ", Seite durch GRAPHICS neu geöffnet"
 
@@ -3402,9 +3393,6 @@ msgstr "Pro Frame: aufeinanderfolgende Zeilen; für jedes wie das Video-RAM des 
 
 msgid "Enterprise : routines Z80 d'affichage masqué (sjasmplus) + programme d'exemple EXOS (type 5)"
 msgstr "Enterprise: Z80-Routinen für maskiertes Zeichnen (sjasmplus) + EXOS-Beispielprogramm (Typ 5)"
-
-msgid "ep_draw.asm : routines ep_draw_masked (IX = données ep-linear d'une frame, B = hauteur, C = largeur en octets, HL = adresse Z80, DE = 80 ; écran = (écran AND masque) OR donnée ; détruit AF, BC, HL, IX) et ep_scr_addr (D = ligne, E = colonne d'octet → HL = &4000 + 80 D + E, segments vidéo &FC, &FD en pages 1 et 2 ; détruit AF), ep_scr_addr40 (lignes de 40 octets : LPIXEL, DE = 40) et, en ATTRIBUTE, ep_draw_attr (IX = données, B = hauteur, C = largeur en cellules, HL = adresse du motif ; attribut à HL + &2800 ; détruit AF, BC, DE, HL, IX). Positionnement à l'octet près (à la cellule de 8 points en ATTRIBUTE). Fichiers .eps et .pal : ceux d'ep-linear. exemple.asm → exemple.com (application EXOS de type 5, lancée en &0100, Enterprise 128) : interruptions coupées, LPT en &5000 (une entrée de 256 lignes, ou 256 entrées d'une ligne en ATTRIBUTE), FIXBIAS, fond, première frame affichée ; ne rend pas la main à EXOS. Vérifié dans MAME 0.264 (ep128, sprite-verify enterprise)."
-msgstr "ep_draw.asm: Routinen ep_draw_masked (IX = ep-linear-Daten eines Frames, B = Höhe, C = Breite in Bytes, HL = Z80-Adresse, DE = 80; Bildschirm = (Bildschirm AND Maske) OR Daten; verändert AF, BC, HL, IX) und ep_scr_addr (D = Zeile, E = Bytespalte → HL = &4000 + 80 D + E, Videosegmente &FC, &FD in den Seiten 1 und 2; verändert AF), ep_scr_addr40 (Zeilen mit 40 Bytes: LPIXEL, DE = 40) und in ATTRIBUTE ep_draw_attr (IX = Daten, B = Höhe, C = Breite in Zellen, HL = Musteradresse; Attribut bei HL + &2800; verändert AF, BC, DE, HL, IX). Bytegenaue Positionierung (in ATTRIBUTE auf die Zelle zu 8 Punkten genau). Dateien .eps und .pal: die von ep-linear. exemple.asm → exemple.com (EXOS-Anwendung vom Typ 5, bei &0100 gestartet, Enterprise 128): Interrupts aus, LPT bei &5000 (ein Eintrag mit 256 Zeilen oder in ATTRIBUTE 256 Einträge mit je einer Zeile), FIXBIAS, Hintergrund, erster Frame angezeigt; kehrt nicht zu EXOS zurück. Geprüft in MAME 0.264 (ep128, sprite-verify enterprise)."
 
 msgid "MSX2+ / turbo R SCREEN 10/11 : sprite YJK + palette masqué et palette"
 msgstr "MSX2+ / turbo R SCREEN 10/11: maskiertes YJK-+-Paletten-Sprite und Palette"
@@ -6633,3 +6621,39 @@ msgstr "Forth-Kassette mit {} Bytes: Vielfaches von 822 erwartet"
 
 msgid "chargement : menu « 1 FORTH », 1 LOAD, puis lecture de la cassette {}.for ; MAME arrête la cassette après chaque écran (moteur coupé par la ROM) : la relancer à chaque écran (menu des cassettes). Ou taper {}.fth ligne par ligne, en majuscules ou en minuscules. Le Forth écrit l'écho de la saisie et « OUI » dans l'écran graphique : appeler AFFICHE depuis un mot (comme DEMO) plutôt qu'au clavier. FAST accélère l'affichage d'environ 3 fois sur le HRX (le MX démarre en FAST)."
 msgstr "Laden: Menü „1 FORTH“, 1 LOAD, dann Kassette {}.for abspielen; MAME hält die Kassette nach jedem Screen an (Motor von der ROM abgeschaltet): für jeden Screen neu starten (Kassettenmenü). Oder {}.fth Zeile für Zeile eintippen, in Groß- oder Kleinbuchstaben. Das Forth schreibt das Echo der Eingabe und „OUI“ in den Grafikbildschirm: AFFICHE aus einem Wort (wie DEMO) statt über die Tastatur aufrufen. FAST beschleunigt das Zeichnen auf dem HRX etwa um das Dreifache (der MX startet in FAST)."
+
+msgid "programme de {} caractères avec un bloc de {} octets : sur un Enterprise 64, il resterait environ {ep64_free} octets libres avant GRAPHICS, qui en demande {ep64_min} (réduire le texte et le bloc d'au moins {} octets : frames, sprites, tampons de fond, exemple ; ou viser l'Enterprise 128 avec --opt memoire=128)"
+msgstr "Programm mit {} Zeichen und einem Block von {} Bytes: auf einem Enterprise 64 blieben vor GRAPHICS etwa {ep64_free} Bytes frei, GRAPHICS benötigt {ep64_min} (Text und Block um mindestens {} Bytes verkleinern: Frames, Sprites, Hintergrundpuffer, Beispiel; oder mit --opt memoire=128 auf den Enterprise 128 zielen)"
+
+msgid "mémoire : tient sur l'Enterprise 64 et l'Enterprise 128 (Enterprise 64 : environ {ep64_free} octets libres avant GRAPHICS, au moins {ep64_min} demandés)."
+msgstr "Speicher: passt auf den Enterprise 64 und den Enterprise 128 (Enterprise 64: etwa {ep64_free} Bytes frei vor GRAPHICS, mindestens {ep64_min} benötigt)."
+
+msgid "mémoire : Enterprise 128 seulement (sur un Enterprise 64, environ {ep64_free} octets libres avant GRAPHICS, qui en demande {ep64_min} : « Insufficient memory »)."
+msgstr "Speicher: nur Enterprise 128 (auf einem Enterprise 64 etwa {ep64_free} Bytes frei vor GRAPHICS, GRAPHICS benötigt {ep64_min}: „Insufficient memory“)."
+
+msgid "chargement : Enterprise 64 ou 128 avec la cartouche IS-BASIC 2.1 (vérifié sur les deux modèles dans MAME) ; taper le texte (attendre après chaque retour chariot si le texte est collé), puis RUN."
+msgstr "Laden: Enterprise 64 oder 128 mit dem Modul IS-BASIC 2.1 (auf beiden Modellen in MAME geprüft); den Text eingeben (nach jedem Wagenrücklauf warten, wenn der Text eingefügt wird), dann RUN."
+
+msgid "option memoire : « {v} » (64 ou 128 attendu)"
+msgstr "Option memoire: „{v}“ (64 oder 128 erwartet)"
+
+msgid "Pas de programme d'exemple : la première frame ({frame_len} octets) ne tient pas dans la page 0 avec le programme (au plus {max} octets, 255 lignes)."
+msgstr "Kein Beispielprogramm: der erste Frame ({frame_len} Bytes) passt mit dem Programm nicht in Seite 0 (höchstens {max} Bytes, 255 Zeilen)."
+
+msgid "exemple.com : Enterprise 128 seulement (image en &0000, LPT en &5000) ; sur un Enterprise 64, EXOS le charge dans le segment vidéo &FC, que l'image écraserait : exporter avec --opt memoire=64."
+msgstr "exemple.com: nur Enterprise 128 (Bild bei &0000, LPT bei &5000); auf einem Enterprise 64 lädt EXOS es in das Videosegment &FC, das das Bild überschreiben würde: mit --opt memoire=64 exportieren."
+
+msgid "exemple.com : Enterprise 64 et 128 (image en &4000, LPT en &9000, segments &FD et &FE en pages 1 et 2 ; page 0 = segment &FC sur l'Enterprise 64, &F8 sur l'Enterprise 128)."
+msgstr "exemple.com: Enterprise 64 und 128 (Bild bei &4000, LPT bei &9000, Segmente &FD und &FE in den Seiten 1 und 2; Seite 0 = Segment &FC auf dem Enterprise 64, &F8 auf dem Enterprise 128)."
+
+msgid "modèle visé : 128 (Enterprise 128 ; le manifeste dit si le programme tient aussi sur un Enterprise 64) ou 64 (refus si le programme ne tient pas dans les 64 Ko de l'Enterprise 64)"
+msgstr "Zielmodell: 128 (Enterprise 128; das Manifest gibt an, ob das Programm auch auf einen Enterprise 64 passt) oder 64 (Ablehnung, wenn das Programm nicht in die 64 KB des Enterprise 64 passt)"
+
+msgid "modèle visé par le programme d'exemple : 128 (Enterprise 128 seulement, image en &0000) ou 64 (Enterprise 64 et 128, image en &4000, hors de la page 0)"
+msgstr "Zielmodell des Beispielprogramms: 128 (nur Enterprise 128, Bild bei &0000) oder 64 (Enterprise 64 und 128, Bild bei &4000, außerhalb von Seite 0)"
+
+msgid "Programme IS-BASIC texte (.bas, majuscules, lignes 1 à 9999) à saisir : ALLOCATE et CODE B=HEX$(\"00\") pour la zone du code, chargeur des DATA (somme de contrôle par ligne) qui copie le préambule eb (Z80) avec la routine de ep-asm, la table et les frames ep-linear, puis reloge les adresses ; GRAPHICS HIRES (PIXEL) ou LORES (LPIXEL) 2, 4, 16 ou 256, SET PALETTE, SET BIAS en 16 couleurs ; Z=USR(B+6,101) relève la page (EXOS @@SIZE, @@ADDR) ; POKE B+9 sprite, B+10/B+11 x en pixels (faible, fort), B+12 y, B+13 frame, B+14 tampon de fond (255 : aucun), puis Z=USR(B,0) ; Z=USR(B+3,0) restaure le fond. Mode ATTRIBUTE non proposé. Enterprise 64 : texte et bloc limités par la mémoire (manifeste ; refus avec memoire=64). Vérifié dans MAME 0.264 (ep128 et ep64, cartouche IS-BASIC 2.1) : sprite-verify ep-basic et ep-basic-ep64."
+msgstr "IS-BASIC-Programm als Text (.bas, Großbuchstaben, Zeilen 1 bis 9999) zum Eintippen: ALLOCATE und CODE B=HEX$(\"00\") für den Codebereich, DATA-Lader (Prüfsumme pro Zeile), der die Präambel eb (Z80) mit der Routine von ep-asm, die Tabelle und die ep-linear-Frames kopiert und dann die Adressen verschiebt; GRAPHICS HIRES (PIXEL) oder LORES (LPIXEL) 2, 4, 16 oder 256, SET PALETTE, SET BIAS bei 16 Farben; Z=USR(B+6,101) liest die Seite (EXOS @@SIZE, @@ADDR); POKE B+9 Sprite, B+10/B+11 x in Pixeln (niedrig, hoch), B+12 y, B+13 Frame, B+14 Hintergrundpuffer (255: keiner), dann Z=USR(B,0); Z=USR(B+3,0) stellt den Hintergrund her. Modus ATTRIBUTE nicht angeboten. Enterprise 64: Text und Block durch den Speicher begrenzt (Manifest; Ablehnung mit memoire=64). Geprüft in MAME 0.264 (ep128 und ep64, Modul IS-BASIC 2.1): sprite-verify ep-basic und ep-basic-ep64."
+
+msgid "ep_draw.asm : routines ep_draw_masked (IX = données ep-linear d'une frame, B = hauteur, C = largeur en octets, HL = adresse Z80, DE = 80 ; écran = (écran AND masque) OR donnée ; détruit AF, BC, HL, IX) et ep_scr_addr (D = ligne, E = colonne d'octet → HL = &4000 + 80 D + E, segments de l'image en pages 1 et 2 ; détruit AF), ep_scr_addr40 (lignes de 40 octets : LPIXEL, DE = 40) et, en ATTRIBUTE, ep_draw_attr (IX = données, B = hauteur, C = largeur en cellules, HL = adresse du motif ; attribut à HL + &2800 ; détruit AF, BC, DE, HL, IX). Positionnement à l'octet près (à la cellule de 8 points en ATTRIBUTE). Fichiers .eps et .pal : ceux d'ep-linear. exemple.asm → exemple.com (application EXOS de type 5, lancée en &0100) : interruptions coupées, LPT (une entrée de 256 lignes, ou 256 entrées d'une ligne en ATTRIBUTE), FIXBIAS, fond, première frame affichée ; ne rend pas la main à EXOS. memoire=128 (défaut) : image en &0000, LPT en &5000, Enterprise 128 seulement ; memoire=64 : image en &4000, LPT en &9000 (segments &FD, &FE), hors de la page 0 qui est le segment vidéo &FC sur l'Enterprise 64, pour les deux modèles. Vérifié dans MAME 0.264 (ep128 et ep64, sprite-verify enterprise et enterprise-ep64)."
+msgstr "ep_draw.asm: Routinen ep_draw_masked (IX = ep-linear-Daten eines Frames, B = Höhe, C = Breite in Bytes, HL = Z80-Adresse, DE = 80; Bildschirm = (Bildschirm AND Maske) OR Daten; verändert AF, BC, HL, IX) und ep_scr_addr (D = Zeile, E = Bytespalte → HL = &4000 + 80 D + E, Segmente des Bildes in den Seiten 1 und 2; verändert AF), ep_scr_addr40 (Zeilen mit 40 Bytes: LPIXEL, DE = 40) und in ATTRIBUTE ep_draw_attr (IX = Daten, B = Höhe, C = Breite in Zellen, HL = Musteradresse; Attribut bei HL + &2800; verändert AF, BC, DE, HL, IX). Bytegenaue Positionierung (in ATTRIBUTE auf die Zelle zu 8 Punkten genau). Dateien .eps und .pal: die von ep-linear. exemple.asm → exemple.com (EXOS-Anwendung vom Typ 5, bei &0100 gestartet): Interrupts aus, LPT (ein Eintrag mit 256 Zeilen oder in ATTRIBUTE 256 Einträge mit je einer Zeile), FIXBIAS, Hintergrund, erster Frame angezeigt; kehrt nicht zu EXOS zurück. memoire=128 (Vorgabe): Bild bei &0000, LPT bei &5000, nur Enterprise 128; memoire=64: Bild bei &4000, LPT bei &9000 (Segmente &FD, &FE), außerhalb von Seite 0, die auf dem Enterprise 64 das Videosegment &FC ist, für beide Modelle. Geprüft in MAME 0.264 (ep128 und ep64, sprite-verify enterprise und enterprise-ep64)."

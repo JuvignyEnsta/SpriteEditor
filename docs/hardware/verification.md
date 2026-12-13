@@ -558,7 +558,81 @@ programme d'exemple avec 256 entrées de LPT d'une ligne (LD1 = `&2800 + 40
 y`, LD2 = `40 y`) construites au démarrage (ADR-039). Vérification : même
 cible, 9 modes, positions dans la ligne (colonne 31 pour les lignes de
 40 octets), modèle des motifs et des attributs : **0 pixel différent**
-dans les neuf modes (2026-11-25).
+dans les neuf modes (2026-11-25). Relancée le 2026-12-13 après ADR-083
+(paramètres du programme d'exemple selon le modèle) : toujours 0 pixel
+différent dans les neuf modes. Enterprise 64 : voir `[enterprise-ep64]`.
+
+### [enterprise-ep64] Enterprise 64 et Enterprise 128 — mémoire, page zéro, IS-BASIC (2026-12-13)
+
+| Point | Valeur retenue | Confiance |
+|---|---|---|
+| RAM | EP64 : 64 Ko, segments `&FC`–`&FF` ; EP128 : 128 Ko, `&F8`–`&FF`. MAME 0.264 `ep64.cpp` : `dave_64k_mem` (ROM `&000000–&007FFF`, cartouche `&010000–&01FFFF`, RAM Nick `&3F0000–&3FFFFF`) et `dave_128k_mem` (plus `&3E0000–&3EFFFF`) ; RAM par défaut 64K (`ep64`) et 128K (`ep128`, clone d'`ep64`) | haute (code de MAME, spécification d'EXOS ch. 2) |
+| Mémoire vidéo | identique : Nick n'adresse que `&FC`–`&FF` sur les deux modèles ; sur l'EP64 toute la RAM est vidéo | haute |
+| Segment de la page zéro | segment de RAM de plus petit numéro (EXOS ch. 5) : `&FC` (EP64, segment vidéo = adresse Nick `&0000`), `&F8` (EP128) ; relu dans MAME pendant un programme IS-BASIC sur `ep64` : pages 0–3 = `FC FF FF 00` | haute (vérifiée) |
+| Application de type 5 | jusqu'à 47,75 Ko, chargée en `&0100` du segment de la page zéro (EXOS ch. 10) | haute (documentation ; chargement réel non exercé) |
+| ROM | `ep64` : `9256ds-0038_enter05-23-a.u2` (CRC `d421795f`), chaînes « EXOS 2.0 », « Enterprise IS-BASIC version 2.0 » ; `ep128` : `9256ds-0019_enter08-45-a.u2` (CRC `982a3b44`), « EXOS 2.1 », « IS-BASIC version 2.1 » | haute (ROM relues) |
+| IS-BASIC 2.1 (cartouche) sur `ep64` | démarrage : « 65536 bytes in system », « 50602 bytes unused » ; `PRINT FREE` = 44 285 (mode direct, sans programme) ; `ALLOCATE 11000` accepté, `12000` refusé (« Insufficient ALLOCATE space »), comme sur `ep128` ; `ALLOCATE` prend sa place sur `FREE` et efface les variables ; `CODE` rend `&12C1` (`&12C9` sur `ep128`) | haute (mesurée) |
+| `GRAPHICS` sur `ep64` | HIRES et LORES, toutes couleurs, demandent un segment libre entier : réussite avec `FREE` = 16 393 juste avant (HIRES 4, HIRES 256, LORES 4), échec « Insufficient memory » à 16 363 (HIRES 256, HIRES 4) et 16 333 (HIRES 4, LORES 4) ; une fois ouverte, la page retire 7 438 (HIRES 4) ou 2 331 (LORES 4) octets à `FREE` | haute (mesurée) |
+| Place d'un programme tapé | `44 285 − FREE avant GRAPHICS − texte − bloc` : +544 (3 246 caractères, 70 lignes, bloc 760), +344 (9 452, 146 lignes, 3 192), −16 (19 292, 266 lignes, 7 032), −40 (LORES 4 : 19 948, 7 288), −155 (`DATA` décimales : 14 928, 243 lignes, 3 192) ; un programme de 60 frames 16×16 (22 572 caractères, bloc 8 312) s'arrête sur « Insufficient memory » à `GRAPHICS HIRES 4` | haute (mesurée, 6 programmes) |
+| Vitesse de saisie | `natkeyboard` : environ 0,17 s émulée par caractère et 1,5 s par retour chariot ; MAME tourne à environ 27 fois le temps réel sans fenêtre | constatée |
+
+Sources : spécification du noyau d'EXOS 2.1,
+<http://ep.homeserver.hu/Dokumentacio/Konyvek/EXOS_2.1_technikal_information/exos/kernel/Ch2.html>,
+`…/Ch5.html`, `…/Ch10.html` ; MAME 0.264, `src/mame/enterprise/ep64.cpp`
+(étiquette `mame0264`) et `nick.cpp` ; mesures dans MAME 0.264 (`ep64`,
+ROM `ep64.zip` de l'utilisateur lue sur place dans
+`~/Emulations/Retrobios/retrobios/bios/Enterprise/64-128`, cartouche
+IS-BASIC 2.1 de CRC `683cf455`). La ROM `basic21.rom` de ce répertoire
+(CRC `55f96251`, différent de celui de la liste `ep64_cart`) n'a pas été
+employée.
+
+Décision (ADR-083) : `ep-linear` inchangé (données valables sur les deux
+modèles). `ep-asm` : option `memoire` (défaut `128`, sortie de l'EP128
+inchangée octet pour octet) ; `memoire=64` : segments `&FD`, `&FE` en
+pages 1 et 2, image en adresse Nick `&4000–&8FFF` (attributs en `&6800`),
+LPT en `&9000` (port `&83` = `&09`, `&49`, `&C9`) : le programme tourne
+sur les deux modèles ; taille de frame admise identique (15 500 octets,
+15 400 en ATTRIBUTE — correctif de la limite ATTRIBUTE, voir ADR-083).
+`ep-basic` : même programme ; estimation `44 285 − texte − bloc − 600`
+comparée à 16 393 ; `memoire=64` refuse au-delà (message chiffré, octets à
+retirer), `memoire=128` (défaut) l'indique dans le manifeste.
+
+Vérification `ep-asm` (2026-12-13) : `sprite-verify enterprise-ep64`
+(MAME 0.264, `-video none`, injection Lua dans le segment de la page zéro
+du pilote) : programmes `memoire=64` des neuf modes dans `ep64` (page 0 =
+`&FC`) puis dans `ep128` (page 0 = `&F8`) : **0 pixel différent** dans
+les 18 cas ; frame limite `sw-pixel4` 320×96 (15 360 octets) affichée en
+deux positions dans `ep64` : 0 pixel différent ; 320×97 (15 520 octets) :
+pas de programme d'exemple, refus expliqué dans le manifeste ;
+contre-épreuve : le programme par défaut (`memoire=128`) dans `ep64` donne
+une image fausse (80 187 pixels différents, octets du programme visibles
+en haut de l'écran), comme attendu. Statut : **validé par émulateur**.
+
+Vérification `ep-basic` (2026-12-13) : `sprite-verify ep-basic-ep64` (MAME
+0.264, `ep64` + cartouche IS-BASIC 2.1, sans fenêtre, texte tapé par
+`natkeyboard`) : **mesures** (programme de 3 246 caractères, 70 lignes,
+bloc de 760 octets : `FREE` = 39 735 avant `GRAPHICS`, 32 297 après ;
+pages `FC FF FF 00`) ; **limite** en `sw-pixel4` 16×16 : 52 frames
+(texte de 19 948 caractères, bloc de 7 288 octets), plus grand programme
+accepté par `memoire=64`, estimation 16 449, `FREE` mesuré 17 089 :
+programme exécuté jusqu'au témoin ; 53 frames refusées par l'export
+(« … environ 15993 octets libres avant GRAPHICS, qui en demande 16393
+(réduire le texte et le bloc d'au moins 400 octets … ») ; contre-épreuve :
+56 frames exportées en `memoire=128` (texte de 21 260 caractères, bloc de
+7 800 octets, estimation 14 625) : témoin absent, la capture montre
+« *** Insufficient memory. » sur `340 GRAPHICS HIRES 4` ; **les neuf cas**
+d'`ep-basic` (huit modes, et `DATA` décimales en HIRES 4) : bloc en
+`&12C1`, page relevée en `&B112` (HIRES) ou `&CD32` (LORES) = LD1 de la
+LPT d'EXOS, palette conforme, **0 octet différent** sur la page et
+**0 pixel différent** dans la capture ; exemple avec tampon : fond
+restauré au centre. Statut : **validé par émulateur** sur l'Enterprise 64.
+La règle d'estimation est prudente : 53 frames tiendraient probablement
+(estimation 15 993 pour un seuil de 16 393, alors que l'écart mesuré à 52
+frames est de 640 octets), non essayé.
+
+Non vérifié : chargement de `exemple.com` par EXOS sur l'un ou l'autre
+modèle (injection Lua), EP64 avec EXOS 2.1 ou extension de mémoire,
+saisie à la main, matériel réel.
 
 ### [v9938-bitmap] MSX2 — modes bitmap SCREEN 5 à 8 (jalon 5, 2026-11-23)
 
@@ -3648,6 +3722,10 @@ autres modes du TO8 restent prévus.
 > ATTRIBUTE a des cellules 8×1 (une entrée de LPT par ligne), pas 8×8
 > « comme le Spectrum ». L'entrelacé 640×512 et les palettes par bande de
 > lignes restent prévus.
+> Enterprise 64 vérifié le 2026-12-13 dans le pilote `ep64` (voir
+> [enterprise-ep64]) : même Nick et mêmes modes, mais la page zéro d'EXOS
+> est un segment vidéo et l'IS-BASIC n'a que 44 285 octets libres ; options
+> `memoire` d'`ep-asm` et d'`ep-basic`.
 
 ### DAI Imagination Machine — confiance haute (modes graphiques)
 

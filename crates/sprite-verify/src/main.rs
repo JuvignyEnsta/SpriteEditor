@@ -82,8 +82,12 @@
 //!   mémoire relue) ;
 //! - `enterprise` : `ep-linear` + `ep_draw_masked`, MAME (ep128, injection
 //!   Lua, sans fenêtre) ;
+//! - `enterprise-ep64` : programme `ep-asm memoire=64` dans MAME (ep64 et
+//!   ep128), frame à la limite, frame refusée, contre-épreuve ;
 //! - `ep-basic` : `ep-basic`, MAME (ep128 + cartouche IS-BASIC, programme
 //!   tapé par `natkeyboard`, mémoire et RAM vidéo relues, capture) ;
+//! - `ep-basic-ep64` : `ep-basic` dans MAME (ep64 + cartouche), mesures de
+//!   la mémoire de l'IS-BASIC ;
 //! - `rp6502` : `rp6502-xram`/`rp6502-asm`, RP6502-EMU v0.44 (ROM écrite par
 //!   l'éditeur, captures sans fenêtre) ;
 //! - `rp6502-basic` : `rp6502-basic`, RP6502-EMU v0.44 + Microsoft BASIC
@@ -427,6 +431,13 @@ fn main() -> ExitCode {
             details: vec![e],
         }));
     }
+    if what == "enterprise-ep64" || what == "all" {
+        results.push(enterprise::run_ep64().unwrap_or_else(|e| Outcome {
+            name: "enterprise-ep64",
+            ok: false,
+            details: vec![e],
+        }));
+    }
     if what == "msx2-sw" || what == "all" {
         results.push(msx2_sw::run().unwrap_or_else(|e| Outcome {
             name: "msx2-sw",
@@ -570,6 +581,13 @@ fn main() -> ExitCode {
     if what == "ep-basic" || what == "all" {
         results.push(ep_basic::run().unwrap_or_else(|e| Outcome {
             name: "ep-basic",
+            ok: false,
+            details: vec![e],
+        }));
+    }
+    if what == "ep-basic-ep64" || what == "all" {
+        results.push(ep_basic::run_ep64().unwrap_or_else(|e| Outcome {
+            name: "ep-basic-ep64",
             ok: false,
             details: vec![e],
         }));
@@ -738,7 +756,7 @@ fn main() -> ExitCode {
     capture::shutdown();
     if results.is_empty() {
         eprintln!(
-            "usage : sprite-verify [spectrum|zx-basic|zx-boriel|c64|c64-composite|c64-basic|c64-basic-composite|plus4|plus4-basic|hector|hector-forth|cpc|cpc-basic|cpcplus|cpcplus-composite|cpcplus-basic|adam|adam-smartbasic|colecovision|msx1|msx1-composite|msx-basic|msx-basic-bitmap|msx-basic-composite|msx2|msx2-or|msx2-composite|msx2-sw|msx2plus|turbor|sam|sam-basic|amiga|amiga-composite|aga|aga-composite|amiga-sw|amos|amos-tokens|amospro|amospro-tokens|stos|stos-tokens|apple2|a2-basic|apple2gs|archimedes|dai|dai-basic|enterprise|ep-basic|rp6502|rp6502-basic|rp6502-composite|atari|next|next-composite|oric|oric-basic|ql|ql-basic|thomson|thomson-basic|cga|ega|gwbasic|tandy|vga|all]"
+            "usage : sprite-verify [spectrum|zx-basic|zx-boriel|c64|c64-composite|c64-basic|c64-basic-composite|plus4|plus4-basic|hector|hector-forth|cpc|cpc-basic|cpcplus|cpcplus-composite|cpcplus-basic|adam|adam-smartbasic|colecovision|msx1|msx1-composite|msx-basic|msx-basic-bitmap|msx-basic-composite|msx2|msx2-or|msx2-composite|msx2-sw|msx2plus|turbor|sam|sam-basic|amiga|amiga-composite|aga|aga-composite|amiga-sw|amos|amos-tokens|amospro|amospro-tokens|stos|stos-tokens|apple2|a2-basic|apple2gs|archimedes|dai|dai-basic|enterprise|enterprise-ep64|ep-basic|ep-basic-ep64|rp6502|rp6502-basic|rp6502-composite|atari|next|next-composite|oric|oric-basic|ql|ql-basic|thomson|thomson-basic|cga|ega|gwbasic|tandy|vga|all]"
         );
         return ExitCode::from(2);
     }

@@ -683,6 +683,41 @@ pub struct Generated {
     pub example_line: Option<u32>,
 }
 
+/// Octets libres de l'IS-BASIC 2.1 sur l'Enterprise 64 (EXOS 2.0, 64 Ko) :
+/// `PRINT FREE` juste après le démarrage, sans programme (MAME 0.264,
+/// pilote `ep64` ; l'écran annonce « 65536 bytes in system, 50602 bytes
+/// unused »).
+pub const EP64_FREE: usize = 44_285;
+
+/// `FREE` minimal avant `GRAPHICS` sur l'Enterprise 64 : la page graphique
+/// (HIRES comme LORES, toutes couleurs) demande un segment libre entier.
+/// Mesuré dans MAME : `GRAPHICS` réussit avec `FREE` = 16 393 avant
+/// l'instruction et échoue (« Insufficient memory ») avec 16 363 (HIRES 4,
+/// HIRES 256) ou 16 333 (LORES 4).
+pub const EP64_GRAPHICS_MIN: usize = 16_393;
+
+/// Majoration de la place prise par le programme tapé, au-delà de son texte
+/// et du bloc d'`ALLOCATE` (tokenisation, variables, chaînes du chargeur).
+///
+/// Mesures de `sprite-verify ep-basic-ep64` (MAME 0.264, pilote `ep64`,
+/// 2026-12-13) : la place réellement prise, `EP64_FREE − FREE − texte −
+/// bloc` avec `FREE` relevé juste avant `GRAPHICS`, a valu +544 (3 246
+/// caractères, 70 lignes), +344 (9 452 caractères), −16 (19 292 caractères,
+/// HIRES 4), −40 (19 948 caractères, LORES 4) et −155 (14 928 caractères,
+/// `DATA` décimales) : la tokenisation compense à peu près les en-têtes de
+/// ligne et les variables. 600 majore tous ces points ; l'estimation de
+/// [`ep64_estimate`] reste donc inférieure ou égale au `FREE` mesuré.
+pub const EP64_OVERHEAD: usize = 600;
+
+/// Estimation de `FREE` juste avant `GRAPHICS` sur l'Enterprise 64 pour un
+/// programme de `text_len` caractères et un bloc de `blob_len` octets :
+/// [`EP64_FREE`] − texte − bloc − [`EP64_OVERHEAD`] (valeur négative : le
+/// programme ne tient même pas). Le programme tient si le résultat atteint
+/// [`EP64_GRAPHICS_MIN`].
+pub fn ep64_estimate(text_len: usize, blob_len: usize) -> i64 {
+    EP64_FREE as i64 - (text_len + blob_len + EP64_OVERHEAD) as i64
+}
+
 /// Boucles `FOR` vides par seconde de l'IS-BASIC (6 000 tours en 15 s
 /// d'après `TIME$`, à la seconde près, dans MAME).
 pub const LOOPS_PER_SECOND: f32 = 400.0;

@@ -1607,14 +1607,14 @@ temporaire et \code{cargo}. Il reprend le vecteur 16~couleurs de
   bloc FIXBIAS (extrait vérifié par compilation et exécution
   hors dépôt).},label={lst:ep-api}]
 use sprite_core::{Frame, HwColor, Ink, Point, Rgba8, Size, Transparency};
-use sprite_formats::asm::{EP_COM_FRAME_MAX, EpExample, ep_example_com};
+use sprite_formats::asm::{EP_COM_FRAME_MAX, EpExample, ep_com_frame_max, ep_example_com};
 use sprite_formats::find_exporter;
 use sprite_formats::native::enterprise::{
     decode_frame, decode_frame_attr, encode_frame, encode_frame_attr, lpt_palette,
     nick_byte_of_rgba, rgba_of_nick_byte,
 };
 use sprite_hardware::profiles::enterprise::{
-    NickDisplay, code_of_nick, fixbias, layout, nick_color, pixels_per_byte,
+    EpModel, NickDisplay, code_of_nick, fixbias, layout, nick_color, pixels_per_byte,
 };
 
 /// Données `ep-linear` d'une frame et adresse Nick de son coin supérieur
@@ -1690,12 +1690,18 @@ fn main() {
         width_bytes: 1,
         height: 1,
         positions: &[(100, 20)],
+        // Enterprise 64 : image en &4000 (segments &FD, &FE), hors de la
+        // page 0 (segment &FC) ; EpModel::Ep128 garde l'image en &0000.
+        model: EpModel::Ep64,
     };
     assert_eq!(demo.frame_len(), 3);
     let com = ep_example_com(&demo);
     assert!(com.contains("call ep_draw_attr"));
+    assert!(com.contains("ld hl, 0x6800"));
     assert!(com.contains("ASSERT $ <= 0x3F00"));
+    assert_eq!(EpModel::Ep64.page_zero_segment(), 0xFC);
     assert!(bytes.len() <= EP_COM_FRAME_MAX);
+    assert_eq!(ep_com_frame_max(NickDisplay::Attribute), 15_400);
     let asm = find_exporter("ep-asm").expect("exporteur enregistré");
     assert!(asm.supports("enterprise", "sw-attr"));
     assert!(asm.supports("enterprise", "sw-lpixel256"));

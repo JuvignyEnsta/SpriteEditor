@@ -570,7 +570,22 @@
   title   = {{MAME} -- pilote Enterprise 64/128 (\texttt{nick.cpp}, \texttt{ep64.cpp}) et \texttt{dave.cpp}},
   url     = {https://github.com/mamedev/mame/tree/master/src/mame/enterprise},
   urldate = {2026-11-23},
-  note    = {Version 0.264 (pilote \texttt{ep128}) utilisée par \texttt{sprite-verify enterprise} ; table des couleurs (réseau de résistances), traitement de la LPT ; \texttt{src/devices/sound/dave.cpp} pour Dave}
+  note    = {Version 0.264 (pilotes \texttt{ep128} et \texttt{ep64}) utilisée par \texttt{sprite-verify enterprise} et \texttt{enterprise-ep64} ; table des couleurs (réseau de résistances), traitement de la LPT ; \texttt{src/devices/sound/dave.cpp} pour Dave}
+}
+
+@online{ep-exos-kernel,
+  title   = {{EXOS} 2.1 -- spécification du noyau, chapitres 2 et 5 (segments de mémoire, segment de la page zéro)},
+  url     = {http://ep.homeserver.hu/Dokumentacio/Konyvek/EXOS_2.1_technikal_information/exos/kernel/Ch5.html},
+  urldate = {2026-12-13},
+  note    = {Ch.~2 (\texttt{…/kernel/Ch2.html}) : segments \texttt{\&FC--\&FF} = 64~Ko internes, \texttt{\&F8--\&FB} = second bloc ; ch.~5 : le segment de RAM de plus petit numéro devient le segment de la page zéro ; ch.~10 : une application de type~5 (jusqu'à 47,75~Ko) est chargée en \texttt{\&0100} ; référence \texttt{[enterprise-ep64]}}
+}
+
+@online{ep-mame-ep64,
+  author  = {{Projet MAME}},
+  title   = {{MAME} 0.264 -- \texttt{src/mame/enterprise/ep64.cpp} (étiquette \texttt{mame0264})},
+  url     = {https://github.com/mamedev/mame/blob/mame0264/src/mame/enterprise/ep64.cpp},
+  urldate = {2026-12-13},
+  note    = {\texttt{dave\_64k\_mem} (ROM, RAM vidéo \texttt{\&3F0000--\&3FFFFF}) et \texttt{dave\_128k\_mem} (plus \texttt{\&3E0000--\&3EFFFF}) ; RAM de 64 ou 128~Ko ; ROM \texttt{9256ds-0038\_enter05-23-a.u2} (EXOS~2.0) et \texttt{9256ds-0019\_enter08-45-a.u2} (EXOS~2.1) ; pilotes \texttt{ep64} et \texttt{ep128} de \texttt{sprite-verify enterprise-ep64} et \texttt{ep-basic-ep64}}
 }
 
 @online{ep-mame-cart,

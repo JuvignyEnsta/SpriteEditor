@@ -36,7 +36,8 @@ a été exécuté dans MAME, mais MAME ne suit pas la répartition des
 sous-palettes retenue (section~\ref{sec:iigs-640}) : ses exports sont
 validés par tests seulement ; le MSX turbo~R, qui partage
 les exports du MSX2+, a été émulé avec des ROM système fournies par
-l'utilisateur ; l'Enterprise a été émulé dans sa version 128 seulement ; les programmes
+l'utilisateur ; l'Enterprise a été émulé dans ses versions 64 et 128
+(13 décembre 2026 pour l'Enterprise~64) ; les programmes
 d'exemple de l'Enterprise, du DAI, de l'Apple~//e et de l'Apple IIGS ont
 été écrits directement dans la mémoire de l'émulateur, sans passer par
 leur chargement normal. Le Picocomputer 6502, machine moderne ajoutée le
@@ -1873,6 +1874,10 @@ pas libres (règle FIXBIAS).
     adresse $40 \times y + x/8$ (plus \texttt{\&2800} pour l'attribut).
     Le Z80 y accède en paginant ces segments par les ports de Dave
     \texttt{\&B0} à \texttt{\&B3}.
+  \item \textbf{Enterprise 64 et Enterprise 128} (section~\ref{sec:ep64}) :
+    même Nick, même mémoire vidéo, mêmes modes et mêmes données ; seule la
+    quantité de RAM diffère, et avec elle ce que les programmes d'exemple
+    peuvent supposer.
   \item \textbf{Transparence} par masque logiciel optionnel : aucun index
     n'est transparent ; l'index~0 est une couleur comme les autres. En
     ATTRIBUTE, le masque est imposé par cellule entière.
@@ -1891,16 +1896,20 @@ pas libres (règle FIXBIAS).
     motif par cellule en ATTRIBUTE, palette de LPT \fichier{.pal}, FIXBIAS
     dans le manifeste) et \id{ep-asm} (routines Z80
     \id{ep\_draw\_masked} et \id{ep\_draw\_attr} et application EXOS
-    d'exemple \fichier{exemple.com}, pour l'Enterprise~128), générateurs de
+    d'exemple \fichier{exemple.com} : Enterprise~128 par défaut, les deux
+    modèles avec \texttt{-{}-opt memoire=64}), générateurs de
     code (section~\ref{sec:sauv-enterprise}). Les deux exporteurs sont
     \textbf{validés par émulateur} : MAME 0.264, pilote \texttt{ep128},
     0 pixel différent dans les quatre modes PIXEL (23 novembre 2026), puis
-    dans les neuf modes (25 novembre 2026). Le chargement de l'application
-    par EXOS et l'Enterprise~64 n'ont pas été vérifiés en émulateur.
+    dans les neuf modes (25 novembre 2026) ; pilote \texttt{ep64}, 0 pixel
+    différent dans les neuf modes avec \texttt{memoire=64}
+    (13 décembre 2026). Le chargement de l'application par EXOS n'a pas été
+    exercé (code écrit directement en mémoire).
     Programme IS-BASIC \id{ep-basic} (cartouche IS-BASIC ; routine Z80 en
     \texttt{DATA} relogée dans la zone d'\texttt{ALLOCATE}, \texttt{USR},
     sauvegarde du fond) pour les huit modes PIXEL et LPIXEL, validé par
-    émulateur (MAME 0.264, 29 novembre 2026 ;
+    émulateur (MAME 0.264, \texttt{ep128} le 29 novembre 2026,
+    \texttt{ep64} le 13 décembre 2026 ;
     section~\ref{sec:basic-ep}) ; pas pour le mode ATTRIBUTE, et page de
     \texttt{GRAPHICS} de 180~lignes au lieu de 256.
   \item \textbf{Désaccords entre sources} (consignés dans
@@ -1924,6 +1933,51 @@ pas libres (règle FIXBIAS).
     sont pas gérés non plus les modes caractères ni les écrans mêlant
     plusieurs modes. L'éditeur n'utilise qu'un mode et une palette pour
     tout l'écran.
+\end{itemize}
+
+\subsubsection{Enterprise 64 et Enterprise 128 : la mémoire}
+\label{sec:ep64}
+
+Les deux modèles ont le même circuit vidéo et la même mémoire vidéo : Nick
+n'adresse que les quatre segments de 16~Ko \texttt{\&FC} à \texttt{\&FF}.
+Ce qui les distingue, établi d'après la spécification d'EXOS
+\cite{ep-exos-kernel}, le code de MAME \cite{ep-mame-nick} et des mesures
+dans MAME 0.264 (\texttt{docs/hardware/verification.md},
+section~[enterprise-ep64]) :
+\begin{center}
+\small
+\begin{tabular}{@{}lll@{}}
+  \toprule
+  & Enterprise 64 & Enterprise 128 \\
+  \midrule
+  RAM & 64~Ko : segments \texttt{\&FC}--\texttt{\&FF} (tous vidéo) & 128~Ko : \texttt{\&F8}--\texttt{\&FF} \\
+  Segment de la page zéro & \texttt{\&FC} (vidéo, adresse Nick \texttt{\&0000}) & \texttt{\&F8} (hors vidéo) \\
+  EXOS (ROM de MAME) & 2.0 & 2.1 \\
+  IS-BASIC 2.1 au démarrage & \enquote{50602 bytes unused}, \texttt{FREE} = 44\,285 & \enquote{116121 bytes unused} \\
+  \texttt{ALLOCATE} & 11\,000 acceptés, 12\,000 refusés & idem \\
+  \bottomrule
+\end{tabular}
+\end{center}
+Le \emph{segment de la page zéro} est le segment de RAM de plus petit
+numéro ; EXOS y charge une application de type~5 (\fichier{.com}) en
+\texttt{\&0100}. Conséquences pour les exports :
+\begin{itemize}
+  \item \id{ep-linear} : rien ne change, les données conviennent aux deux
+    modèles.
+  \item \id{ep-asm} : le programme d'exemple par défaut place l'image en
+    adresse Nick \texttt{\&0000}, c'est-à-dire, sur l'Enterprise~64, sur
+    le programme lui-même : il s'écrase (vérifié dans MAME). Exportez avec
+    \texttt{-{}-opt memoire=64} : l'image passe en \texttt{\&4000} (segments
+    \texttt{\&FD} et \texttt{\&FE}), la LPT en \texttt{\&9000}, et le
+    programme tourne sur les deux modèles (section~\ref{sec:sauv-enterprise}).
+    La taille de frame admise est la même.
+  \item \id{ep-basic} : le programme est le même, mais sur l'Enterprise~64
+    l'instruction \texttt{GRAPHICS} exige qu'il reste un segment libre
+    entier (environ 16\,400~octets de \texttt{FREE}) une fois le programme
+    tapé et le bloc chargé : texte et bloc ensemble ne doivent pas dépasser
+    environ 27\,000~octets. Le manifeste indique si le programme tient sur
+    l'Enterprise~64 ; \texttt{-{}-opt memoire=64} refuse l'export sinon
+    (section~\ref{sec:basic-ep}).
 \end{itemize}
 
 \subsection{DAI Imagination Machine (\id{dai}) --- DAI Personal Computer 48K (Indata)}

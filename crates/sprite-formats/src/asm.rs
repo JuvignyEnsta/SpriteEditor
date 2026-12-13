@@ -4845,10 +4845,31 @@ ep_draw_attr:
 "#;
 
 /// Taille maximale (octets, masque compris) de la frame qu'accepte
-/// [`ep_example_com`] : le programme, chargé en `&0100`, doit tenir dans la
-/// page 0 (jusqu'à `&3F00`, sous la pile) ; le code, la LPT et la palette
-/// occupent moins de 400 octets.
+/// [`ep_example_com`] en modes PIXEL et LPIXEL : le programme, chargé en
+/// `&0100`, doit tenir dans la page 0 (jusqu'à `&3F00`, sous la pile, soit
+/// 15 872 octets) ; le code, la LPT et la palette occupent 286 octets
+/// (assemblés par sjasmplus, les deux variantes `memoire`).
 pub const EP_COM_FRAME_MAX: usize = 15_500;
+
+/// Taille maximale de la frame en mode ATTRIBUTE : le programme y occupe
+/// 406 octets (deux routines, construction des 256 entrées de LPT), la
+/// frame au plus 15 466 ; marge comprise, 15 400. (Jusqu'au 2026-12-13, la
+/// limite de 15 500 des autres modes s'appliquait aussi à ATTRIBUTE, et une
+/// frame de 15 467 à 15 500 octets donnait un programme refusé par
+/// l'`ASSERT` de l'assembleur.)
+pub const EP_COM_ATTR_FRAME_MAX: usize = 15_400;
+
+/// Taille maximale de la frame du programme d'exemple pour un mode
+/// d'affichage : [`EP_COM_ATTR_FRAME_MAX`] en ATTRIBUTE,
+/// [`EP_COM_FRAME_MAX`] sinon. La même pour l'Enterprise 64 et 128 : le
+/// programme est toujours dans la page 0 (seul l'emplacement de l'image
+/// change).
+pub fn ep_com_frame_max(display: sprite_hardware::profiles::enterprise::NickDisplay) -> usize {
+    match display {
+        sprite_hardware::profiles::enterprise::NickDisplay::Attribute => EP_COM_ATTR_FRAME_MAX,
+        _ => EP_COM_FRAME_MAX,
+    }
+}
 
 /// Paramètres du programme d'exemple Enterprise.
 #[derive(Debug, Clone)]
@@ -4873,6 +4894,14 @@ pub struct EpExample<'a> {
     pub height: u8,
     /// Positions (ligne, colonne d'octet ou de cellule).
     pub positions: &'a [(u8, u8)],
+    /// Modèle visé : [`EpModel::Ep128`] garde l'image en `&0000` (segments
+    /// `&FC`, `&FD`) ; [`EpModel::Ep64`] la place en `&4000` (segments
+    /// `&FD`, `&FE`), hors du segment `&FC` qui est la page 0 de
+    /// l'Enterprise 64 ; ce programme tourne aussi sur l'Enterprise 128.
+    ///
+    /// [`EpModel::Ep128`]: sprite_hardware::profiles::enterprise::EpModel::Ep128
+    /// [`EpModel::Ep64`]: sprite_hardware::profiles::enterprise::EpModel::Ep64
+    pub model: sprite_hardware::profiles::enterprise::EpModel,
 }
 
 impl EpExample<'_> {
@@ -4899,10 +4928,21 @@ impl EpExample<'_> {
 /// lignes au total), écrit FIXBIAS (`&80`) et la bordure (`&81`, noire),
 /// recharge la LPT (ports `&82`, `&83`), affiche le sprite aux positions
 /// demandées puis s'arrête (`DI`, `HALT`) : Nick continue d'afficher. Il ne
-/// rend pas la main à EXOS. Prévu pour un Enterprise 128 (la page 0 ne doit
-/// pas être un segment vidéo).
+/// rend pas la main à EXOS.
+///
+/// EXOS charge une application de type 5 dans le segment de la page zéro,
+/// le segment de RAM de plus petit numéro : `&F8` sur l'Enterprise 128,
+/// mais `&FC` sur l'Enterprise 64, c'est-à-dire l'adresse Nick `&0000` où
+/// la variante Enterprise 128 écrit l'image (le programme s'écraserait).
+/// Avec `model` = [`EpModel::Ep64`], les segments vidéo `&FD` et `&FE` vont
+/// en pages 1 et 2 (adresse Z80 = adresse Nick), l'image est en `&4000–&8FFF`
+/// (attributs en `&6800`) et la LPT en `&9000` ; les routines et la taille
+/// admise sont les mêmes, et le programme tourne sur les deux modèles.
+///
+/// [`EpModel::Ep64`]: sprite_hardware::profiles::enterprise::EpModel::Ep64
 pub fn ep_example_com(e: &EpExample<'_>) -> String {
-    use sprite_hardware::profiles::enterprise::NickDisplay;
+    use sprite_hardware::profiles::enterprise::{EpModel, NickDisplay};
+    let ep64 = e.model == EpModel::Ep64;
     let frame_len = e.frame_len();
     let attr = e.layout.display == NickDisplay::Attribute;
     let bpl = e.layout.bytes_per_line;
@@ -4920,6 +4960,31 @@ pub fn ep_example_com(e: &EpExample<'_>) -> String {
         ));
     }
     let mb = e.layout.mode_byte();
+    // Adresses Nick de l'image (motifs), des attributs et de la LPT, et
+    // segments mis en pages 1 et 2 (EP64 : hors de la page 0, voir plus haut).
+    let (image_at, seg1, lpt_at) = if ep64 {
+        (0x4000u16, 0xFDu8, 0x9000u16)
+    } else {
+        (0x0000, 0xFC, 0x5000)
+    };
+    let attr_at = image_at + 0x2800;
+    // Port &83 : bits 11-8 de (LPT >> 4) ; le port &82 (bits 7-0) reste à 0.
+    // LD1 de l'entrée de l'image : texte d'origine (« 0, 0 ») pour
+    // l'Enterprise 128, afin que sa sortie reste identique octet pour octet.
+    let ld1 = if ep64 {
+        format!("0x{:02X}, 0x{:02X}", image_at & 0xFF, image_at >> 8)
+    } else {
+        "0, 0".to_string()
+    };
+    let lpt_hi = (lpt_at >> 12) as u8;
+    let (model_note, page_note) = if ep64 {
+        (
+            "; Enterprise 64 et 128 : image et LPT dans les segments &FD et &FE, hors de la\n; page 0 (segment &FC sur l'Enterprise 64).\n",
+            "adresse Nick N -> N",
+        )
+    } else {
+        ("", "adresse Nick N -> &4000 + N")
+    };
     // Entrée(s) de LPT de l'image : une seule de 256 lignes (PIXEL, LPIXEL),
     // ou 256 entrées d'une ligne construites par le programme (ATTRIBUTE :
     // LD1 = attributs en &2800 + 40 y, LD2 = motifs en 40 y).
@@ -4928,8 +4993,8 @@ pub fn ep_example_com(e: &EpExample<'_>) -> String {
             "        ; (256 entrées de l'image construites au démarrage, entre les blocs)\nlpt_bas:                ; blocs du bas, recopiés après les entrées de l'image\n".to_string(),
             format!(
                 r#"        ld ix, 0x9000 + 5 * 16  ; entrées de l'image (après les 5 du haut)
-        ld hl, 0x2800           ; LD1 : attributs (adresse Nick)
-        ld de, 0x0000           ; LD2 : motifs
+        ld hl, 0x{attr_at:04X}           ; LD1 : attributs (adresse Nick)
+        ld de, 0x{image_at:04X}           ; LD2 : motifs
         ld b, 0                 ; 256 lignes
 .lpt_attr:
         ld (ix+0), 0xFF         ; SC : 1 ligne
@@ -4972,7 +5037,7 @@ pub fn ep_example_com(e: &EpExample<'_>) -> String {
     } else {
         (
             format!(
-                "        db 0x00, 0x{mb:02X}, 0x0B, 0x33, 0, 0, 0, 0 ; 256 lignes, image en &0000\n        INCBIN \"{}\", 0, 8\n",
+                "        db 0x00, 0x{mb:02X}, 0x0B, 0x33, {ld1}, 0, 0 ; 256 lignes, image en &{image_at:04X}\n        INCBIN \"{}\", 0, 8\n",
                 e.palette
             ),
             String::new(),
@@ -4992,7 +5057,7 @@ pub fn ep_example_com(e: &EpExample<'_>) -> String {
         r#"; Programme Enterprise (Nick, mode {display}) d'exemple généré par l'éditeur de
 ; sprites rétro. CPU Z80, assembleur sjasmplus.
 ; Application EXOS de type 5 : chargée et lancée en &0100.
-; Assemblage : sjasmplus <ce fichier>.asm  -> {com}
+{model_note}; Assemblage : sjasmplus <ce fichier>.asm  -> {com}
         OUTPUT "{com}"
         ORG 0x00F0
         db 0x00, 0x05           ; en-tête EXOS : type 5 (programme machine)
@@ -5002,16 +5067,16 @@ start:  di
         ld sp, 0x3FF0
         xor a
         out (0xB4), a           ; interruptions de Dave coupées
-        ld a, 0xFC              ; segments vidéo en pages 1 et 2 :
-        out (0xB1), a           ;   adresse Nick N -> &4000 + N
-        ld a, 0xFD
+        ld a, 0x{seg1:02X}              ; segments vidéo en pages 1 et 2 :
+        out (0xB1), a           ;   {page_note}
+        ld a, 0x{seg2:02X}
         out (0xB2), a
-        ld hl, 0x4000           ; fond : adresses Nick &0000-&4FFF (image, attributs)
+        ld hl, 0x4000           ; fond : adresses Nick &{image_at:04X}-&{image_end:04X} (image, attributs)
         ld de, 0x4001
         ld bc, 20479
         ld (hl), 0x{fill:02X}
         ldir
-        ld hl, lpt              ; LPT en &5000 (adresse Nick)
+        ld hl, lpt              ; LPT en &{lpt_at:04X} (adresse Nick)
         ld de, 0x9000
         ld bc, lpt_fin - lpt
         ldir
@@ -5019,12 +5084,12 @@ start:  di
         out (0x80), a           ; FIXBIAS
         xor a
         out (0x81), a           ; bordure noire
-        out (0x82), a           ; LPL = (&5000 >> 4) & &FF
-        ld a, 0x05
+        out (0x82), a           ; LPL = (&{lpt_at:04X} >> 4) & &FF
+        ld a, 0x{lpt_hi:02X}
         out (0x83), a           ; LPH : rechargement forcé de la LPT
-        ld a, 0x45
+        ld a, 0x{lpt_hi_40:02X}
         out (0x83), a
-        ld a, 0xC5
+        ld a, 0x{lpt_hi_c0:02X}
         out (0x83), a
 {calls}.fin:   di
         halt
@@ -5045,6 +5110,10 @@ fin_programme:
         ASSERT $ <= 0x3F00      ; tout tient dans la page 0, sous la pile
 "#,
         com = e.com,
+        seg2 = seg1 + 1,
+        image_end = image_at + 0x4FFF,
+        lpt_hi_40 = lpt_hi | 0x40,
+        lpt_hi_c0 = lpt_hi | 0xC0,
         fill = e.fill,
         fixbias = e.fixbias & 0x1F,
         routine = routines,

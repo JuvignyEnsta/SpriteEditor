@@ -3181,6 +3181,23 @@ L'éditeur applique une seule palette par écran. L'entrée de
 \code{planned::MACHINES} qui décrivait l'Enterprise a été supprimée.
 Vérification dans MAME : section~\ref{sec:verif-enterprise}.
 
+\paragraph{Enterprise 64 et 128 (\code{EpModel}, ADR-083).} Les deux
+modèles partagent Nick, la mémoire vidéo (segments \hex{\&FC--\&FF}) et
+donc les neuf modes : le profil n'a pas de mode propre à l'un d'eux.
+\code{profiles::enterprise::EpModel} (\code{Ep64}, \code{Ep128} par
+défaut) ne sert qu'aux générateurs de programmes : \code{first\_ram\_segment()}
+(\hex{\&FC} ou \hex{\&F8}), \code{ram\_bytes()} (65\,536 ou 131\,072),
+\code{page\_zero\_segment()} --- le segment de RAM de plus petit numéro,
+où EXOS place la page zéro et charge une application de type~5
+\cite{ep-exos-kernel} --- et \code{page\_zero\_is\_video()}, vrai sur
+l'Enterprise~64 seulement. Faits relevés dans MAME (\fichier{ep64.cpp}
+\cite{ep-mame-ep64} ; \fichier{verification.md},
+\code{[enterprise-ep64]}) : RAM de 64~Ko (\code{dave\_64k\_mem}) ou
+128~Ko (\code{dave\_128k\_mem}), EXOS~2.0 dans la ROM de l'\code{ep64}
+et~2.1 dans celle de l'\code{ep128} ; pendant un programme IS-BASIC sur
+l'\code{ep64}, les pages du Z80 sont \hex{FC FF FF 00}. Test :
+\code{profiles::enterprise::tests::models}.
+
 \subsection{DAI Personal Computer : modes graphiques du générateur graphique (jalon~5)}
 \label{sec:mat-dai}
 
@@ -7027,6 +7044,7 @@ puis ZXSEC pour les exports BASIC du Spectrum (28~novembre 2026) ;
     \code{cpc-asic} (logiciel) & Arnold V Specs Revised \cite{arnold-v} (registres de couleur \hex{\&6400--\&643F}) et sources du CPC \cite{cpcwiki-display,cpcwiki-palette} pour l'écran ; vérifié dans cpcec \cite{cpcec} \code{-m3} avec des encres hors des 27~couleurs du CPC \\
     \code{dai-pgg} & DAI Personal Computer Reference Manual \cite{dai-pcrm} (chapitres 1--3 : liste d'affichage, octets de mode et de contrôle de couleur, modes 4 et 16~couleurs, noms des couleurs ; chapitre~6 : \code{COLORG}), page \enquote{Some info on the DAI Programmable Graphics Generator} \cite{dai-pgg-info}, code de MAME~0.264 \cite{dai-mame} (\fichier{dai\_v.cpp}, \fichier{dai.cpp}, \fichier{dai\_m.cpp} ; palette d'affichage) ; désaccords consignés ; vérifié dans MAME~0.264 (\code{dai}) par comparaison exacte des couleurs \\
     \code{enterprise-nick} & Nick Chip Programmers Guide \cite{ep-nick-guide} (LPT, octet de mode, pixels, couleurs, FIXBIAS), documentation de Dave \cite{ep-dave} (pagination, interruptions), spécification d'EXOS~2.1 \cite{ep-exos} (application de type~5), code de MAME~0.264 \cite{ep-mame-nick} (\fichier{nick.cpp} : \code{do\_lpixel}, \code{do\_attr}, rechargement de LD1 ; \fichier{ep64.cpp}, \fichier{dave.cpp}), traduction de la documentation de Nick \cite{ep-nick-translation} (moins fiable) ; désaccords consignés ; vérifié dans MAME~0.264 (\code{ep128}) par comparaison exacte des couleurs \\
+    \code{enterprise-ep64} & spécification d'EXOS~2.1, ch.~2, 5 et~10 \cite{ep-exos-kernel} (segments, segment de la page zéro, application de type~5), \fichier{ep64.cpp} de MAME~0.264 \cite{ep-mame-ep64} (cartes mémoire de 64 et 128~Ko, ROM EXOS~2.0 et~2.1) ; mesures de l'IS-BASIC dans le pilote \code{ep64} ; vérifié dans MAME~0.264 (\code{ep64}, 13~décembre 2026) \\
     \code{v9938-bitmap} & V9938 Technical Data Book \cite{grauw-v9938} (registres de mode, accès à la VRAM par R\#14 et le port \hex{\&99}, palette), MSX2 Technical Handbook \cite{msx2-th} (chapitre~4) ; vérifié dans openMSX~19.1 \cite{openmsx} (C-BIOS MSX2, capture brute double) ; niveaux affichés par openMSX non linéaires, confiance moyenne pour l'aperçu seulement \\
     \midrule
     \multicolumn{2}{@{}l}{\emph{Hors cahier (ajouts de l'utilisateur, 26 et 28~novembre 2026)}} \\

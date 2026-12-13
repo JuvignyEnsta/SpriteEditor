@@ -789,7 +789,9 @@ refaite.
     \code{GRAPHICS}, résultat de \code{@@ADDR} (fin de la page) constaté
     dans MAME mais non lu dans la documentation d'EXOS, relecture d'IFF2
     (défaut du Z80 NMOS) non provoquée par la vérification, vérification sur
-    l'\code{ep128} de MAME seulement (EXOS~2.1, IS-BASIC~2.1, un seul $B$),
+    l'\code{ep128} et l'\code{ep64} de MAME seulement (EXOS~2.1 et~2.0,
+    IS-BASIC~2.1, deux valeurs de $B$), place du programme sur
+    l'Enterprise~64 estimée (majoration de 600~octets) et non calculée,
     chargement hexadécimal trois fois plus lent que le décimal, livrable en
     texte seulement, délai de l'exemple calculé sur la vitesse d'une
     boucle vide (sections~\ref{sec:basic-ep-memory},
@@ -979,8 +981,9 @@ Restent ouverts, comme limitations : pas de réparation assistée de
 \code{palette.fixbias} (la conversion vers le même mode rétablit le bloc
 par défaut) ; la conversion vers 16~couleurs garde toujours le bloc FIXBIAS
 par défaut, sans chercher le meilleur ; le statut d'export ne distingue pas
-l'Enterprise 64 de l'Enterprise 128, alors que seul le 128 a été émulé et
-que le programme d'exemple l'exige ; en ATTRIBUTE, les cellules 8×1
+l'Enterprise 64 de l'Enterprise 128 (point traité le 13~décembre 2026
+par l'option \code{memoire} d'\code{ep-asm} et d'\code{ep-basic} et les
+cibles \code{enterprise-ep64} et \code{ep-basic-ep64}, ADR-083) ; en ATTRIBUTE, les cellules 8×1
 reposent sur une entrée de LPT par ligne (4\,208~octets de LPT au lieu de
 128), le comportement de VRES et du rechargement de LD1 sur plusieurs
 lignes d'une entrée n'étant pas vérifié sur matériel ; une cellule doit
@@ -1810,7 +1813,8 @@ code :
     réel (le ralentissement des accès du R800 au VDP par le S1990 n'est
     éprouvé qu'en émulation) ; TO7 d'origine (envoi d'une touche à wine dans Xephyr, ou autre
     émulateur), STE en moyenne résolution, TI-99/4A dans un émulateur dédié,
-    modes AGA attachés de 16 et 32~pixels, Oric-1 (ROM 1.0), Enterprise~64,
+    modes AGA attachés de 16 et 32~pixels, Oric-1 (ROM 1.0), Enterprise~64
+    avec EXOS~2.1 ou extensions de mémoire,
     cellules ATTRIBUTE de plusieurs lignes par entrée de LPT sur un
     Enterprise réel (VRES)
     et chargement réel de l'application de type~5 par EXOS (cassette ou
@@ -1829,8 +1833,10 @@ code :
     Thomson réels ; programme BASIC du DAI chargé depuis une cassette
     émulée, proche des limites de mémoire, ou sur DAI réel, saisie
     automatique plus robuste (attente sur l'état du BASIC plutôt qu'un
-    délai fixe) ; programme IS-BASIC sur Enterprise~64 ou sous une autre
-    version d'EXOS (autre adresse de \code{CODE}), documentation de
+    délai fixe) ; programme IS-BASIC sous une autre version d'EXOS que
+    celles de l'\code{ep128} et de l'\code{ep64}, modèle exact de la
+    place prise par le texte tokenisé (au lieu de la majoration
+    d'\code{EP64\_OVERHEAD}), documentation de
     \code{@@ADDR}, Enterprise réel ; Picocomputer 6502 réel
     (RP6502-PICO, RP6502-FPGA), limite de débit des sprites par ligne,
     nouvelle version du micrologiciel (le profil est figé sur la v0.44) ;

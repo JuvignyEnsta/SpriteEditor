@@ -1619,6 +1619,7 @@ cargo run -p sprite-verify -- sam-basic  # SimCoupe, disquette .mgt tokenisée p
 cargo run -p sprite-verify -- thomson-basic # dcmoto (wine), BASIC 1.0 tapé par « Simuler le clavier », MO5, TO8, TO9
 cargo run -p sprite-verify -- dai-basic  # MAME (dai), BASIC V1.1 tapé par natkeyboard, MODE 1 à 6, sans fenêtre
 cargo run -p sprite-verify -- ep-basic   # MAME (ep128 + cartouche IS-BASIC 2.1), tapé par natkeyboard, PIXEL et LPIXEL
+cargo run -p sprite-verify -- ep-basic-ep64 # MAME (ep64 + cartouche), FREE mesuré, limite de mémoire, 9 cas, exemple
 cargo run -p sprite-verify -- rp6502     # RP6502-EMU v0.44 sans fenêtre, ROM .rp6502, modes 4 et 5 (hors cahier)
 cargo run -p sprite-verify -- rp6502-basic # RP6502-EMU + Microsoft BASIC v0.1, RUN ":….bas", sans fenêtre
 cargo run -p sprite-verify -- cpcplus    # cpcec -m3, ×1, ×2, ×4, modes 0, 1, 2
@@ -1640,6 +1641,7 @@ cargo run -p sprite-verify -- amiga-sw   # FS-UAE (A500, A1200), 7 modes × 2 ro
 cargo run -p sprite-verify -- archimedes # MAME (aa310, RISC OS 3.10), modes 9, 12, 13
 cargo run -p sprite-verify -- dai        # MAME (dai), 88 à 528 points en 4 et 16 c., sans fenêtre
 cargo run -p sprite-verify -- enterprise # MAME (ep128), PIXEL et LPIXEL 2/4/16/256 c., ATTRIBUTE, sans fenêtre
+cargo run -p sprite-verify -- enterprise-ep64 # MAME (ep64 et ep128), ep-asm memoire=64, limite, contre-épreuve
 cargo run -p sprite-verify -- atari      # Hatari, ST basse/moyenne, STE, Falcon
 cargo run -p sprite-verify -- next       # CSpect, 8 et 4 bits
 cargo run -p sprite-verify -- next-composite # CSpect, ancre + relatifs (ADR-058)
@@ -4490,7 +4492,7 @@ dessin ↔ données ; la cible \code{msx2-sw}, relancée le même jour, reste
 \code{test\_projects\_are\_compliant} vérifie seulement que les quatre
 projets de test sont conformes, pour chacune des trois machines.
 
-\subsection{Enterprise 128 dans MAME : injection Lua, sans fenêtre (jalon~5)}
+\subsection{Enterprise 128 et 64 dans MAME : injection Lua, sans fenêtre (jalon~5)}
 \label{sec:verif-enterprise}
 
 \fichier{enterprise.rs} (cible \code{enterprise}, ADR-034 et ADR-039)
@@ -4500,19 +4502,25 @@ constante \code{MODES} (quatre PIXEL, quatre LPIXEL, ATTRIBUTE ; un seul
 si la variable \code{EP\_MODE} le nomme), dans MAME~0.264 \cite{ep-mame-nick} (pilote
 \code{ep128}, ROM \fichier{ep128.zip} fournie par l'utilisateur), après
 avoir contrôlé la présence de \code{mame} et de \code{sjasmplus}
-(\enquote{\texttt{outil manquant : \dots}} sinon). \code{prepare\_roms}
-cherche \fichier{ep128.zip} dans \code{EP\_ROMPATH}, puis
+(\enquote{\texttt{outil manquant : \dots}} sinon). Depuis le
+13~décembre 2026 (ADR-083), \code{rom\_path(cache, model)} rend le
+\code{-rompath} de MAME pour le pilote \code{driver(model)}
+(\code{ep128} ou \code{ep64}) : le cache
+\fichier{target/verify-cache/enterprise/roms/} s'il contient déjà
+\fichier{<pilote>.zip}, sinon \enquote{\texttt{cache;répertoire}}, où le
+répertoire est le premier qui contient \fichier{<pilote>.zip} parmi
+\code{EP\_ROMPATH},
+\fichier{\textasciitilde/Emulations/Retrobios/retrobios/bios/Enterprise/64-128},
 \fichier{\textasciitilde/.mame/roms}, \fichier{\textasciitilde/mame/roms},
 \fichier{\textasciitilde/Téléchargements}, \fichier{\textasciitilde/Downloads}
-et \fichier{/media/<utilisateur>/SHARE/bios/mame}, et la copie une fois dans le cache
-\fichier{target/verify-cache/enterprise/roms/} (\enquote{\texttt{ep128.zip
-introuvable (variable EP\_ROMPATH)}} sinon), conservé d'une exécution à
-l'autre comme pour les autres cibles ; jusqu'au 23~novembre 2026, elle était
-recopiée dans le répertoire de travail, vidé par \code{work\_dir}, donc à
-chaque fois. Depuis le 29~novembre 2026 (commit \code{0453fc1}),
-\code{prepare\_roms}, \code{test\_project}, \code{mame\_rgb} et les
-constantes \code{INKS} et \code{BIAS} sont \code{pub(crate)} : la cible
-\code{ep-basic} réutilise les trois fonctions
+et \fichier{/media/<utilisateur>/SHARE/bios/mame} : les ROM y sont
+\textbf{lues sur place}, sans copie (\enquote{\texttt{ep64.zip
+introuvable (variable EP\_ROMPATH)}} sinon) ; le cache reste dans le
+chemin pour la cartouche \fichier{ep64\_cart/basic.zip}. Auparavant,
+\code{prepare\_roms} copiait \fichier{ep128.zip} une fois dans le cache.
+\code{rom\_path}, \code{driver}, \code{cache\_dir}, \code{test\_project},
+\code{mame\_rgb} et les constantes \code{INKS} et \code{BIAS} sont
+\code{pub(crate)} : la cible \code{ep-basic} les réutilise
 (section~\ref{sec:verif-ep-basic}).
 
 \paragraph{Prototype préalable.} Avant d'écrire la cible, un prototype a
@@ -4560,7 +4568,10 @@ l'application est écrit en mémoire par le script Lua \code{RUN\_LUA}
 passent par les variables \code{EP\_BIN} et \code{EP\_BOOT} (6~s). Piloté
 par le temps \emph{émulé} (\code{manager.machine.time}, notificateur de
 frame), le script attend le démarrage d'EXOS (6~s), place le segment de
-RAM \hex{\&F8} en page~0 (\hex{\&F8} sur le port \hex{\&B0}), écrit le
+la page zéro d'EXOS en page~0 (variable \code{EP\_SEG} : \hex{\&F8} sur
+le port \hex{\&B0} pour \code{ep128}, \hex{\&FC} pour \code{ep64},
+\code{EpModel::page\_zero\_segment}, là où EXOS chargerait
+l'application), écrit le
 code de l'application (en-tête EXOS de 16~octets retiré) en \hex{\&0100},
 le relit octet par octet (arrêt sur \enquote{\texttt{ERREUR relecture}}),
 place \code{DI ; JP \&0100} (\hex{F3 C3 00 01}) en \hex{\&0038}, vecteur
@@ -4585,7 +4596,7 @@ motif) ; l'octet de couleur attendu en découle : en 256~couleurs (PIXEL ou
 LPIXEL), la valeur elle-même ; un index de 0 à~7, l'octet COL du
 \code{.pal} (\code{lpt\_palette}) ; un index de 8 à~15, $8 \times 9 + (n -
 8)$. La capture
-(\fichier{snap/ep128/0000.png}) doit mesurer 800×280 (sinon erreur) ;
+(\fichier{snap/ep128/0000.png}, ou \fichier{snap/ep64/0000.png}) doit mesurer 800×280 (sinon erreur) ;
 avec les marges 11 et~51 de la LPT, l'image de 256~lignes y occupe $x =
 64..703$, $y = 24..279$, un pixel couvrant $p = 640 /
 \mathit{largeur}$ colonnes (1, 2, 4, 8 ou~16 ; largeur = \code{NickLayout::width()}). Le pixel $(x, y)$ est
@@ -4608,7 +4619,32 @@ LPIXEL, positions \code{[(20, 6), (101, 31)]} ; enfin
 \enquote{\texttt{sw-attr : sprite 24×16 masqué, positions (ligne, cellule)
 [(20, 6), (101, 31)], FIXBIAS 9}} et 0~écart sur 320×256). Les tests \code{test\_projects\_are\_compliant} (projets de
 test conformes) et \code{mame\_colours} (quatre octets de la table) ne
-lancent pas MAME.
+lancent pas MAME. La cible \code{enterprise}, relancée le 13~décembre
+2026 après les changements d'ADR-083, donne toujours 0~pixel différent
+dans les neuf modes.
+
+\paragraph{Enterprise 64 (cible \code{enterprise-ep64}, ADR-083).}
+\code{run\_ep64} décrit chaque cas par une \code{Case} : mode, modèle
+visé par le programme (\code{program}, champ \code{model} de
+\code{EpExample}), pilote (\code{machine}), taille et positions ; son
+étiquette (\code{tag}) nomme les répertoires (\fichier{mame-pixel4-p64-m64/},
+\dots). Elle exécute : les neuf modes avec le programme \code{memoire=64}
+dans \code{ep64}, puis les mêmes dans \code{ep128} ; un cas \textbf{à la
+limite} (\code{LIMIT\_SIZE} : \code{sw-pixel4} de 320×96, frame de
+15\,360~octets, la plus haute de largeur maximale sous
+\code{EP\_COM\_FRAME\_MAX}, positions \code{(20, 0)} et \code{(150, 0)})
+dans \code{ep64} ; un \textbf{refus} (\code{refused\_case} : 320×97,
+15\,520~octets, exporté par \code{ep-asm memoire=64} : pas
+d'\fichier{exemple.asm}, et le manifeste contient \enquote{\texttt{Pas de
+programme d'exemple}}) ; enfin une \textbf{contre-épreuve} : le
+programme par défaut (\code{memoire=128}) dans \code{ep64} doit
+\emph{échouer}. Résultat du 13~décembre 2026 (MAME~0.264, ROM
+\fichier{ep64.zip} de l'utilisateur lue sur place) : \enquote{\texttt{==
+enterprise-ep64 : RÉUSSI}}, 0~pixel différent dans les 18~cas et dans le
+cas limite, refus constaté, et 80\,187~pixels différents pour la
+contre-épreuve (\enquote{\texttt{échec constaté : le programme
+memoire=128 s'écrase sur l'Enterprise 64}} ; la capture montre le haut
+de l'écran rempli des octets du programme et deux sprites déformés).
 
 \subsection{DAI dans MAME : injection Lua, sans fenêtre (jalon~5)}
 \label{sec:verif-dai}
@@ -5444,6 +5480,7 @@ le matériel réel (RP6502-PICO ou RP6502-FPGA).
     \code{msx2-bitmap} + exemple \code{msx2-bitmap-asm}, SCREEN~5 à~8, sur MSX2+ et turbo~R (28~novembre 2026) & openMSX 19.1 (C-BIOS MSX2+ ; FS-A1GT, en Z80) ; cartouches de la cible \code{msx2-sw}, R\#25 non écrit ; capture brute double & 0 pixel différent dans les huit cas \\
     \code{msx2plus-yae} + exemple \code{msx2plus-yae-asm}, SCREEN~10/11, sur MSX2+ et turbo~R (28~novembre 2026) & openMSX 19.1 (C-BIOS MSX2+ ; FS-A1GT, en Z80) ; cartouche avec R\#25 = \hex{\&18}, fond YJK \hex{\&52}, trois positions dont deux qui se chevauchent ; groupes YJK, mixtes, de palette masqués, transparents ; tables de niveaux lues sur la ligne d'étalonnage ; capture brute 320×240 ; écran entier & 0 pixel différent sur les deux machines ; palette 3~bits $v$ affichée au niveau YJK $v \ll 2 \mid v \gg 1$ \\
     \code{ep-linear} + \code{ep\_draw\_masked} (\code{ep-asm}), PIXEL 2, 4, 16 et 256~couleurs & MAME 0.264 \cite{ep-mame-nick} (\code{ep128}, ROM de l'utilisateur, \code{-video none}) ; application de type~5 injectée par script Lua en \hex{\&0100}, fond \hex{\&5A}, deux positions, FIXBIAS~9 ; capture native 800×280 ; comparaison exacte avec la table de MAME ; écran entier & 0 pixel différent dans les quatre modes \\
+    \code{ep-asm} \code{memoire=64} (Enterprise~64, 13~décembre 2026) & MAME 0.264 \cite{ep-mame-ep64} (\code{ep64}, EXOS~2.0, page~0 = segment \hex{\&FC}, et \code{ep128}) ; même méthode, neuf modes, frame limite de 15\,360~octets, refus à 15\,520, contre-épreuve du programme par défaut & 0 pixel différent dans les 19~cas ; contre-épreuve en échec (80\,187~pixels) comme attendu \\
     \code{dai-linear} + \code{dai\_draw\_masked} (\code{dai-asm}), 528 (26~novembre 2026), 352, 176 et 88~points en 16 et 4~couleurs & MAME 0.264 \cite{dai-mame} (\code{dai}, ROM de l'utilisateur, \code{-video none}) ; binaire 8080 injecté par script Lua en \hex{\&1000}, liste d'affichage construite par le programme, fond non nul, deux positions, registres 1, 3, 12, 14 en 4~couleurs ; capture native 1056×302 ; comparaison exacte avec la palette de MAME ; écran entier & 0 pixel différent dans les six modes, puis dans les huit (26~novembre 2026) \\
     \midrule
     \multicolumn{3}{@{}l}{\emph{Hors cahier : Sinclair QL, Apple IIGS et Apple //e (ajouts de l'utilisateur)}} \\
@@ -5826,7 +5863,8 @@ Le jalon~5 ajoute les enseignements suivants :
     LPIXEL et ATTRIBUTE seulement (ni entrelacé, ni palettes par bande),
     écran de 256~lignes décrit par la LPT du programme, une
     palette par écran, ATTRIBUTE vérifié avec une entrée de LPT par ligne
-    seulement, Enterprise~128 émulé seulement (pas d'Enterprise~64) ;
+    seulement ; Enterprise~64 émulé depuis le 13~décembre 2026, avec
+    EXOS~2.0 seulement (pas d'EXOS~2.1 sur un Enterprise~64) ;
     l'application est injectée par Lua au lieu d'être chargée par EXOS
     depuis une cassette ou une disquette, si bien que l'en-tête de type~5
     n'est pas éprouvé par le chargeur ; les lignes hors image et l'effet de

@@ -14037,6 +14037,20 @@ manifeste reprend la description de l'exporteur, qui annonce le statut
 et la vérification (\enquote{\texttt{Vérifié dans MAME 0.264 (ep128,
 cartouche IS-BASIC 2.1) : sprite-verify ep-basic}}).
 
+Depuis le 13~décembre 2026 (ADR-083), la ligne \enquote{chargement}
+devient \enquote{\texttt{chargement : Enterprise 64 ou 128 avec la
+cartouche IS-BASIC 2.1 (vérifié sur les deux modèles dans MAME) ; \dots}}
+et une ligne \enquote{mémoire} la précède, par exemple, pour un projet
+neuf de 16×16 en \code{sw-pixel4} (une frame, texte de 3\,549~caractères,
+bloc de 829~octets) :
+\begin{lstlisting}[language={}]
+mémoire : tient sur l'Enterprise 64 et l'Enterprise 128 (Enterprise 64 : environ 39307 octets libres avant GRAPHICS, au moins 16393 demandés).
+\end{lstlisting}
+La description finit par \enquote{\texttt{Enterprise 64 : texte et bloc
+limités par la mémoire (manifeste ; refus avec memoire=64). Vérifié dans
+MAME 0.264 (ep128 et ep64, cartouche IS-BASIC 2.1) : sprite-verify
+ep-basic et ep-basic-ep64.}} (section~\ref{sec:basic-ep-ep64}).
+
 % ---------------------------------------------------------------------------
 \subsection{Mémoire de l'IS-BASIC et page graphique}
 \label{sec:basic-ep-memory}
@@ -14052,9 +14066,54 @@ entier, tampons compris (\code{ALLOCATE <blob\_len>}), puis écrit
 \code{CODE B=HEX\$("00")} : l'octet nul est le premier du bloc, et
 \code{B} son adresse. 11\,000~octets sont acceptés, 12\,000 refusés
 (\enquote{Insufficient ALLOCATE space}), d'où \code{MAX\_BLOCK} : c'est
-la seule limite de mémoire contrôlée par l'export ; la taille du texte
-du programme ne l'est pas (l'IS-BASIC annonce 116\,121~octets libres au
-démarrage, \enquote{116121 bytes unused}, ep128 de MAME).
+la seule limite de mémoire contrôlée par l'export sur
+l'Enterprise~128, où la taille du texte du programme ne l'est pas
+(l'IS-BASIC annonce 116\,121~octets libres au démarrage,
+\enquote{116121 bytes unused}, ep128 de MAME). Sur l'Enterprise~64, la
+limite d'\code{ALLOCATE} est la même, \code{CODE} rend \hex{\&12C1}, et
+la place du texte compte (section~\ref{sec:basic-ep-ep64}).
+
+\paragraph{Enterprise 64.}\label{sec:basic-ep-ep64} Mesures dans MAME
+0.264, pilote \code{ep64} (EXOS~2.0, 64~Ko), même cartouche, le
+13~décembre 2026 (\fichier{verification.md}, \code{[enterprise-ep64]}) :
+l'écran de démarrage annonce \enquote{65536 bytes in system, 50602 bytes
+unused} ; \code{PRINT FREE} vaut 44\,285 sans programme
+(\code{EP64\_FREE}) ; pendant le programme, les pages du Z80 sont
+\hex{FC FF FF 00} : la page~0 est le segment vidéo \hex{\&FC}, segment de
+la page zéro d'EXOS \cite{ep-exos-kernel}. \code{ALLOCATE} prend sa place
+sur \code{FREE} et efface les variables. \code{GRAPHICS} (HIRES ou LORES,
+toutes couleurs) demande un \textbf{segment libre entier} : il réussit
+quand \code{FREE} vaut 16\,393 juste avant (\code{EP64\_GRAPHICS\_MIN})
+et échoue (\enquote{\texttt{Insufficient memory}}) à 16\,363 et
+16\,333, alors qu'il ne retire ensuite que 7\,438 (HIRES 4) ou 2\,331
+(LORES 4) octets à \code{FREE}. La place prise par le programme tapé
+n'est pas calculée (la tokenisation de l'IS-BASIC n'est pas modélisée) :
+\code{basic::enterprise::ep64\_estimate(texte, bloc)} = 44\,285 $-$
+texte $-$ bloc $-$ 600 (\code{EP64\_OVERHEAD}), majoration choisie au-dessus
+des cinq programmes mesurés par \code{EP\_BASIC\_MEASURE} :
+\begin{center}
+\small
+\begin{tabular}{@{}rrrrrr@{}}
+  \toprule
+  Texte & Lignes & Bloc & \code{FREE} mesuré & Estimation & Écart \\
+  \midrule
+  3\,246 & 70 & 760 & 39\,735 & 39\,679 & 544 \\
+  9\,452 & 146 & 3\,192 & 31\,297 & 31\,041 & 344 \\
+  19\,292 & 266 & 7\,032 & 17\,977 & 17\,361 & $-16$ \\
+  19\,948 (LORES) & --- & 7\,288 & 17\,089 & 16\,449 & $-40$ \\
+  14\,928 (décimal) & 243 & 3\,192 & 26\,320 & 25\,565 & $-155$ \\
+  \bottomrule
+\end{tabular}
+\end{center}
+(Écart : place prise au-delà du texte et du bloc ; l'estimation reste
+toujours sous la valeur mesurée.) \code{ep\_basic\_export} calcule
+l'estimation après \code{program()} et, avec \code{memoire=64}
+(\code{ep\_model\_option}), renvoie \code{FormatError::Unsupported} si
+elle est inférieure à 16\,393, en donnant les octets à retirer ; avec
+\code{memoire=128} (défaut, texte \code{.bas} inchangé), il écrit
+seulement la ligne \enquote{mémoire} du manifeste. Le texte produit ne
+dépend pas de \code{memoire}. Tests : \code{export::tests::ep\_basic\_ep64\_memory}
+(points mesurés, 128×92 accepté, 128×96 refusé, manifeste).
 
 \paragraph{Appel.} \code{USR(adresse,valeur)} appelle la routine avec
 HL~= valeur et rend HL. Pendant l'appel, la pile est en page~0
@@ -15148,9 +15207,9 @@ instruction par ligne, donc des programmes plus longs et une limite de
 numéros (9\,999) plus proche ; la règle de \code{SET BIAS} impose le
 facteur~8 ; la perte des frappes explique la consigne du manifeste et
 l'attente de la vérification. Ces faits ne valent que pour la
-cartouche IS-BASIC~2.1 et l'EXOS~2.1 de l'\code{ep128} émulés par MAME ;
-aucune autre version (Enterprise~64, EXOS~2.0, autres cartouches) n'a été
-examinée.
+cartouche IS-BASIC~2.1 et l'EXOS~2.1 de l'\code{ep128} et l'EXOS~2.0 de
+l'\code{ep64} émulés par MAME ; aucune autre version (autres cartouches,
+extensions de mémoire) n'a été examinée.
 
 % ---------------------------------------------------------------------------
 \subsection{Vérification de l'Enterprise dans MAME}
@@ -15298,10 +15357,46 @@ valeur rendue par \code{USR}, la sauvegarde du fond (sauvegarde
 par-dessus un sprite, double restauration) et le rendu par Nick dans
 MAME.
 
-\paragraph{Ce qui n'est pas vérifié.} Le matériel réel ; l'Enterprise~64
-et les autres versions d'EXOS ou de l'IS-BASIC (adresse de \code{CODE}
-différente : le relogement est fait pour cela, mais un seul $B$ a été
-exécuté) ; la documentation de \code{@@ADDR} ; un programme ou un bloc
+\paragraph{Enterprise 64 (cible \code{ep-basic-ep64}, ADR-083).}
+\code{run\_ep64} appelle \code{run\_model(EpModel::Ep64)} : même code que
+la cible \code{ep-basic}, pilote \code{ep64} (\code{Machine} : modèle et
+\code{-rompath} de \code{rom\_path}) ; le script Lua relève aussi les
+ports \hex{\&B0--\&B3} au témoin (\code{Run::pages}). Avant les neuf cas
+et l'exemple, deux étapes propres à l'Enterprise~64 :
+\begin{itemize}
+  \item \textbf{mesures} (\code{probe}, fonction \code{measure}) : un
+    programme exporté (\code{exemple=non}, \code{fonds=0}) reçoit
+    \code{Q=FREE} juste avant la ligne \code{GRAPHICS} et, à la place de
+    \code{END}, des lignes qui prennent \code{R=FREE} et écrivent
+    \code{Q} et \code{R} (24~bits) dans le bloc avant le témoin ; la
+    variable \code{EP\_BASIC\_MEASURE=mode,l,h,frames[,option=valeur]}
+    mesure un projet quelconque (étalonnage
+    d'\code{EP64\_OVERHEAD}) ;
+  \item \textbf{limite} (\code{limit\_cases}) : \code{limit\_frames}
+    cherche le plus grand nombre $n$ de frames (projet \code{sw-pixel4}
+    16×16, \code{sized\_project}) que \code{memoire=64} accepte ; le
+    programme de $n$ frames doit atteindre le témoin avec un \code{FREE}
+    mesuré au moins égal à l'estimation et à 16\,393 ; $n + 1$ doit être
+    refusé par l'export avec un message qui nomme l'Enterprise~64 ; et
+    $n + 4$ (\code{OVER\_FRAMES}) exporté en \code{memoire=128} ne doit
+    \emph{pas} atteindre le témoin dans \code{ep64}.
+\end{itemize}
+Le délai maximal d'un cas (\code{EP\_LIMIT}, \code{limit}) vaut
+$600 + \mathit{caractères}/4 + 2 \times \mathit{lignes}$~secondes
+émulées. Résultat du 13~décembre 2026 : \enquote{\texttt{==
+ep-basic-ep64 : RÉUSSI}} ; mesures \code{FREE} = 39\,735 puis 32\,297,
+pages \hex{FC FF FF 00} ; $n = 52$ (estimation 16\,449, mesure 17\,089,
+programme exécuté), 53~frames refusées (\enquote{\texttt{\dots{} environ
+15993 octets libres avant GRAPHICS, qui en demande 16393 \dots}}),
+56~frames arrêtées par \enquote{\texttt{*** Insufficient memory.}} sur
+\texttt{340 GRAPHICS HIRES 4} (capture \fichier{mame-depassement}) ;
+neuf cas à 0~octet et 0~pixel différents, bloc en \hex{\&12C1}, page en
+\hex{\&B112} (HIRES) ou \hex{\&CD32} (LORES) ; exemple : fond restauré.
+
+\paragraph{Ce qui n'est pas vérifié.} Le matériel réel ; les autres
+versions d'EXOS ou de l'IS-BASIC que celles de l'\code{ep128} et de
+l'\code{ep64} (deux valeurs de $B$, \hex{\&12C9} et \hex{\&12C1}, ont été
+exécutées) ; la documentation de \code{@@ADDR} ; un programme ou un bloc
 proche des limites (11\,000~octets, 9\,999) ; plusieurs sprites, des
 sprites plus grands que le projet de test ; une zone qui franchit une
 limite de segment ; un sprite au bord droit ou au bas exactement ; un

@@ -4245,26 +4245,71 @@ impl Exporter for EpBasic {
          adresses ; GRAPHICS HIRES (PIXEL) ou LORES (LPIXEL) 2, 4, 16 ou 256, SET PALETTE, SET BIAS en \
          16 couleurs ; Z=USR(B+6,101) relève la page (EXOS @@SIZE, @@ADDR) ; POKE B+9 sprite, B+10/B+11 \
          x en pixels (faible, fort), B+12 y, B+13 frame, B+14 tampon de fond (255 : aucun), puis \
-         Z=USR(B,0) ; Z=USR(B+3,0) restaure le fond. Mode ATTRIBUTE non proposé. Vérifié dans MAME 0.264 \
-         (ep128, cartouche IS-BASIC 2.1) : sprite-verify ep-basic.",
+         Z=USR(B,0) ; Z=USR(B+3,0) restaure le fond. Mode ATTRIBUTE non proposé. Enterprise 64 : texte et \
+         bloc limités par la mémoire (manifeste ; refus avec memoire=64). Vérifié dans MAME 0.264 (ep128 et \
+         ep64, cartouche IS-BASIC 2.1) : sprite-verify ep-basic et ep-basic-ep64.",
         )
     }
     fn supports(&self, machine: &str, mode: &str) -> bool {
         ep_basic_mode(machine, mode).is_some()
     }
     fn options(&self) -> &'static [ExportOption] {
-        A2_BASIC_OPTIONS
+        EP_BASIC_OPTIONS
     }
     fn export(&self, ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatError> {
         ep_basic_export(ctx)
     }
 }
 
+/// Options de `ep-basic` : celles de l'Applesoft et `memoire`.
+const EP_BASIC_OPTIONS: &[ExportOption] = &[
+    ExportOption {
+        name: "ligne",
+        description: ts!("premier numéro de ligne"),
+        default: "10",
+    },
+    ExportOption {
+        name: "pas",
+        description: ts!("pas de numérotation"),
+        default: "10",
+    },
+    ExportOption {
+        name: "exemple",
+        description: ts!("ajouter le programme d'exemple (oui/non)"),
+        default: ts!("oui"),
+    },
+    ExportOption {
+        name: "data",
+        description: ts!("forme des DATA : auto, hex ou decimal"),
+        default: ts!("auto (la plus courte)"),
+    },
+    ExportOption {
+        name: "frames",
+        description: ts!("frames exportées de chaque sprite, « a-b » (numéros à partir de 0)"),
+        default: ts!("toutes"),
+    },
+    ExportOption {
+        name: "fonds",
+        description: ts!(
+            "tampons de fond (0 à 16) : sauvegarde de ce que recouvre un affichage, pour l'effacer"
+        ),
+        default: "1",
+    },
+    ExportOption {
+        name: "memoire",
+        description: ts!(
+            "modèle visé : 128 (Enterprise 128 ; le manifeste dit si le programme tient aussi sur un Enterprise 64) ou 64 (refus si le programme ne tient pas dans les 64 Ko de l'Enterprise 64)"
+        ),
+        default: "128",
+    },
+];
+
 /// Programme IS-BASIC de l'Enterprise.
 fn ep_basic_export(ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatError> {
     use crate::basic::enterprise::{Example, PAGE_LINES, Params, SpriteData, program};
     let mode = ep_basic_mode(ctx.machine.id, ctx.mode.id)
         .ok_or_else(|| FormatError::Unsupported(ctx.mode.id.into()))?;
+    let model = ep_model_option(ctx.options)?;
     let range = frame_range(ctx.options)?;
     let mut sprites = Vec::new();
     let mut manifest = Vec::new();
@@ -4345,6 +4390,18 @@ fn ep_basic_export(ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatError>
         title: &title,
         slots,
     })?;
+    // Enterprise 64 : la page graphique demande un segment libre entier
+    // (mesures de sprite-verify ep-basic-ep64, ADR-083).
+    let ep64_free = crate::basic::enterprise::ep64_estimate(g.text.len(), g.blob_len);
+    let ep64_min = crate::basic::enterprise::EP64_GRAPHICS_MIN as i64;
+    if model == sprite_hardware::profiles::enterprise::EpModel::Ep64 && ep64_free < ep64_min {
+        return Err(FormatError::Unsupported(tr!(
+            "programme de {} caractères avec un bloc de {} octets : sur un Enterprise 64, il resterait environ {ep64_free} octets libres avant GRAPHICS, qui en demande {ep64_min} (réduire le texte et le bloc d'au moins {} octets : frames, sprites, tampons de fond, exemple ; ou viser l'Enterprise 128 avec --opt memoire=128)",
+            g.text.len(),
+            g.blob_len,
+            ep64_min - ep64_free
+        )));
+    }
     manifest.insert(
         0,
         tr!(
@@ -4375,8 +4432,17 @@ fn ep_basic_export(ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatError>
             "fonds : {slots} tampon(s) de {size} octets en B+{at} ; POKE B+14,tampon avant Z=USR(B,0) sauve le fond puis affiche, POKE B+14,tampon : Z=USR(B+3,0) le restaure."
         ));
     }
+    manifest.push(if ep64_free >= ep64_min {
+        tr!(
+            "mémoire : tient sur l'Enterprise 64 et l'Enterprise 128 (Enterprise 64 : environ {ep64_free} octets libres avant GRAPHICS, au moins {ep64_min} demandés)."
+        )
+    } else {
+        tr!(
+            "mémoire : Enterprise 128 seulement (sur un Enterprise 64, environ {ep64_free} octets libres avant GRAPHICS, qui en demande {ep64_min} : « Insufficient memory »)."
+        )
+    });
     manifest.push(
-        tr!("chargement : Enterprise avec la cartouche IS-BASIC 2.1 (vérifié sur Enterprise 128 ; Enterprise 64 non vérifié) ; taper le texte (attendre après chaque retour chariot si le texte est collé), puis RUN."),
+        tr!("chargement : Enterprise 64 ou 128 avec la cartouche IS-BASIC 2.1 (vérifié sur les deux modèles dans MAME) ; taper le texte (attendre après chaque retour chariot si le texte est collé), puis RUN."),
     );
     if let Some(l) = g.example_line {
         manifest.push(tr!(
@@ -4436,6 +4502,32 @@ impl Exporter for EpLinear {
     }
 }
 
+/// Option `memoire` des exports Enterprise : `128` (défaut) ou `64`.
+const EP_ASM_OPTIONS: &[ExportOption] = &[ExportOption {
+    name: "memoire",
+    description: ts!(
+        "modèle visé par le programme d'exemple : 128 (Enterprise 128 seulement, image en &0000) ou 64 (Enterprise 64 et 128, image en &4000, hors de la page 0)"
+    ),
+    default: "128",
+}];
+
+/// Modèle d'Enterprise demandé par l'option `memoire` (`64` ou `128`).
+///
+/// # Erreurs
+/// Valeur autre que 64 ou 128.
+fn ep_model_option(
+    options: &ExportOptions,
+) -> Result<sprite_hardware::profiles::enterprise::EpModel, FormatError> {
+    use sprite_hardware::profiles::enterprise::EpModel;
+    match options.get("memoire").map(str::trim) {
+        None | Some("128") => Ok(EpModel::Ep128),
+        Some("64") => Ok(EpModel::Ep64),
+        Some(v) => Err(FormatError::Unsupported(tr!(
+            "option memoire : « {v} » (64 ou 128 attendu)"
+        ))),
+    }
+}
+
 /// Routine Z80 et programme d'exemple Enterprise.
 pub struct EpAsm;
 
@@ -4455,20 +4547,28 @@ impl Exporter for EpAsm {
         t(
             "ep_draw.asm : routines ep_draw_masked (IX = données ep-linear d'une frame, B = hauteur, C = largeur en \
          octets, HL = adresse Z80, DE = 80 ; écran = (écran AND masque) OR donnée ; détruit AF, BC, HL, IX) et \
-         ep_scr_addr (D = ligne, E = colonne d'octet → HL = &4000 + 80 D + E, segments vidéo &FC, &FD en pages \
+         ep_scr_addr (D = ligne, E = colonne d'octet → HL = &4000 + 80 D + E, segments de l'image en pages \
          1 et 2 ; détruit AF), ep_scr_addr40 (lignes de 40 octets : LPIXEL, DE = 40) et, en ATTRIBUTE, \
          ep_draw_attr (IX = données, B = hauteur, C = largeur en cellules, HL = adresse du motif ; attribut à \
          HL + &2800 ; détruit AF, BC, DE, HL, IX). Positionnement à l'octet près (à la cellule de 8 points en \
          ATTRIBUTE). Fichiers .eps et .pal : ceux d'ep-linear. exemple.asm → exemple.com (application EXOS de \
-         type 5, lancée en &0100, Enterprise 128) : interruptions coupées, LPT en &5000 (une entrée de 256 \
-         lignes, ou 256 entrées d'une ligne en ATTRIBUTE), FIXBIAS, fond, première frame affichée ; ne rend \
-         pas la main à EXOS. Vérifié dans MAME 0.264 (ep128, sprite-verify enterprise).",
+         type 5, lancée en &0100) : interruptions coupées, LPT (une entrée de 256 lignes, ou 256 entrées \
+         d'une ligne en ATTRIBUTE), FIXBIAS, fond, première frame affichée ; ne rend pas la main à EXOS. \
+         memoire=128 (défaut) : image en &0000, LPT en &5000, Enterprise 128 seulement ; memoire=64 : image \
+         en &4000, LPT en &9000 (segments &FD, &FE), hors de la page 0 qui est le segment vidéo &FC sur \
+         l'Enterprise 64, pour les deux modèles. Vérifié dans MAME 0.264 (ep128 et ep64, sprite-verify \
+         enterprise et enterprise-ep64).",
         )
     }
     fn supports(&self, machine: &str, mode: &str) -> bool {
         machine == "enterprise" && sprite_hardware::profiles::enterprise::layout(mode).is_some()
     }
+    fn options(&self) -> &'static [ExportOption] {
+        EP_ASM_OPTIONS
+    }
     fn export(&self, ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatError> {
+        use sprite_hardware::profiles::enterprise::EpModel;
+        let model = ep_model_option(ctx.options)?;
         let data = ep_data(ctx)?;
         let attr =
             data.layout.display == sprite_hardware::profiles::enterprise::NickDisplay::Attribute;
@@ -4496,10 +4596,10 @@ impl Exporter for EpAsm {
         });
         if let Some((name, wb, h)) = data.first {
             let frame_len = ((if attr { 3 } else { 2 }) * wb * h) as usize;
-            if frame_len > crate::asm::EP_COM_FRAME_MAX || wb > 255 || h > 255 {
+            let max = crate::asm::ep_com_frame_max(data.layout.display);
+            if frame_len > max || wb > 255 || h > 255 {
                 out.manifest.push(tr!(
-                    "Pas de programme d'exemple : la première frame ({frame_len} octets) ne tient pas dans la page 0 avec le programme (au plus {} octets, 255 lignes).",
-                    crate::asm::EP_COM_FRAME_MAX
+                    "Pas de programme d'exemple : la première frame ({frame_len} octets) ne tient pas dans la page 0 avec le programme (au plus {max} octets, 255 lignes)."
                 ));
                 return Ok(out);
             }
@@ -4513,6 +4613,7 @@ impl Exporter for EpAsm {
                 width_bytes: wb as u8,
                 height: h as u8,
                 positions: &[(100, 20)],
+                model,
             });
             out.files.push(OutputFile {
                 name: "exemple.asm".into(),
@@ -4524,6 +4625,14 @@ impl Exporter for EpAsm {
                     if attr { t("cellule") } else { t("octet") }
                 ),
             );
+            out.manifest.push(match model {
+                EpModel::Ep128 => tr!(
+                    "exemple.com : Enterprise 128 seulement (image en &0000, LPT en &5000) ; sur un Enterprise 64, EXOS le charge dans le segment vidéo &FC, que l'image écraserait : exporter avec --opt memoire=64."
+                ),
+                EpModel::Ep64 => tr!(
+                    "exemple.com : Enterprise 64 et 128 (image en &4000, LPT en &9000, segments &FD et &FE en pages 1 et 2 ; page 0 = segment &FC sur l'Enterprise 64, &F8 sur l'Enterprise 128)."
+                ),
+            });
         }
         Ok(out)
     }
@@ -15109,6 +15218,93 @@ mod tests {
         assert!(e.supports("enterprise", "sw-attr"));
     }
 
+    /// `ep-asm memoire=64` : sans option ou avec `memoire=128`, programme
+    /// d'exemple inchangé (Enterprise 128) ; avec `memoire=64`, segments &FD
+    /// et &FE, image en &4000 et LPT en &9000 ; frame à la limite de la page
+    /// 0 assemblée par sjasmplus dans les deux variantes et les neuf modes,
+    /// frame d'une ligne de plus refusée.
+    #[test]
+    fn enterprise_ep64_example() {
+        let opts_of = |list: &[&str]| ExportOptions::parse(list.iter().copied()).unwrap();
+        let p = project("enterprise", "sw-pixel4");
+        let example = |opts: &[&str]| {
+            let files =
+                run_export_with(&p, "ep-asm", &ExportScope::Project, &opts_of(opts)).unwrap();
+            let asm = files.iter().find(|f| f.name == "exemple.asm").unwrap();
+            String::from_utf8(asm.bytes.clone()).unwrap()
+        };
+        let default = example(&[]);
+        assert_eq!(default, example(&["memoire=128"]));
+        assert!(default.contains("ld a, 0xFC "));
+        assert!(default.contains("ld a, 0x05\n"));
+        let ep64 = example(&["memoire=64"]);
+        assert!(ep64.contains("ld a, 0xFD "));
+        assert!(ep64.contains("ld a, 0xFE\n"));
+        assert!(ep64.contains("0x00, 0x40, 0, 0 ; 256 lignes, image en &4000"));
+        assert!(ep64.contains("ld a, 0xC9\n"));
+        assert!(
+            run_export_with(
+                &p,
+                "ep-asm",
+                &ExportScope::Project,
+                &opts_of(&["memoire=32"])
+            )
+            .is_err()
+        );
+        let sjasm = std::process::Command::new("sjasmplus")
+            .arg("--version")
+            .output()
+            .is_ok();
+        for m in sprite_hardware::profiles::enterprise::MODES {
+            let l = sprite_hardware::profiles::enterprise::layout(m.id).unwrap();
+            let attr = l.display == sprite_hardware::profiles::enterprise::NickDisplay::Attribute;
+            let per = if attr { 3 } else { 2 };
+            let wb = l.bytes_per_line.min(255);
+            let h = (crate::asm::ep_com_frame_max(l.display) as u32 / (per * wb)).min(255);
+            for (lines, fits) in [(h, true), (h + 1, false)] {
+                let (_, mode) = find_mode("enterprise", m.id).unwrap();
+                let size = sprite_core::Size::new(wb * l.pixels_per_byte, lines);
+                let p = Project::new(
+                    "Limite",
+                    "enterprise",
+                    m.id,
+                    default_palette(mode),
+                    size,
+                    sprite_hardware::model::default_fill(mode),
+                )
+                .unwrap();
+                for memoire in ["memoire=64", "memoire=128"] {
+                    let files =
+                        run_export_with(&p, "ep-asm", &ExportScope::Project, &opts_of(&[memoire]))
+                            .unwrap();
+                    let has = files.iter().any(|f| f.name == "exemple.asm");
+                    assert_eq!(has, fits, "{} {lines} lignes {memoire}", m.id);
+                    if !has || !sjasm {
+                        continue;
+                    }
+                    let dir = std::env::temp_dir().join(format!(
+                        "ex-ep-{}-{memoire}-{}",
+                        m.id,
+                        std::process::id()
+                    ));
+                    write_outputs(&dir, &files).unwrap();
+                    let r = std::process::Command::new("sjasmplus")
+                        .args(["--nologo", "exemple.asm"])
+                        .current_dir(&dir)
+                        .output()
+                        .unwrap();
+                    assert!(
+                        r.status.success(),
+                        "{} {memoire} : {}",
+                        m.id,
+                        String::from_utf8_lossy(&r.stdout)
+                    );
+                    std::fs::remove_dir_all(&dir).unwrap();
+                }
+            }
+        }
+    }
+
     /// Mode ATTRIBUTE : cellules (masque, attribut, motif) relues par le
     /// décodeur inverse ; cellule partiellement transparente refusée.
     #[test]
@@ -18210,6 +18406,82 @@ mod tests {
                 "{bad}"
             );
         }
+    }
+
+    /// Option `memoire` d'`ep-basic` : estimation de la place sur
+    /// l'Enterprise 64, refus avec `memoire=64` au-delà, programme inchangé.
+    #[test]
+    fn ep_basic_ep64_memory() {
+        use crate::basic::enterprise::{EP64_GRAPHICS_MIN, ep64_estimate};
+        // Points mesurés dans MAME (pilote ep64) : FREE relevé avant
+        // GRAPHICS (texte, bloc, FREE) ; l'estimation ne doit jamais le
+        // dépasser.
+        for (text, blob, free) in [
+            (3_246, 760, 39_735),
+            (9_452, 3_192, 31_297),
+            (19_292, 7_032, 17_977),
+            (19_948, 7_288, 17_089),
+            (14_928, 3_192, 26_320),
+        ] {
+            assert!(ep64_estimate(text, blob) <= free, "{text} {blob}");
+        }
+        // 60 frames de 16×16 : « Insufficient memory » constaté.
+        assert!(ep64_estimate(22_572, 8_312) < EP64_GRAPHICS_MIN as i64);
+        let opts = |list: &[&str]| ExportOptions::parse(list.iter().copied()).unwrap();
+        let sized = |h: u32| {
+            let (_, mode) = find_mode("enterprise", "sw-pixel4").unwrap();
+            Project::new(
+                "G",
+                "enterprise",
+                "sw-pixel4",
+                default_palette(mode),
+                sprite_core::Size::new(128, h),
+                sprite_hardware::model::default_fill(mode),
+            )
+            .unwrap()
+        };
+        let manifest = |files: &[OutputFile]| {
+            let m = files
+                .iter()
+                .find(|f| f.name.ends_with(".manifest.txt"))
+                .unwrap();
+            String::from_utf8_lossy(&m.bytes).into_owned()
+        };
+        // 128×92 tient (environ 16 453 octets), 128×96 non (environ 15 437).
+        let small = sized(92);
+        let a = run_export_with(&small, "ep-basic", &ExportScope::Project, &opts(&[])).unwrap();
+        let b = run_export_with(
+            &small,
+            "ep-basic",
+            &ExportScope::Project,
+            &opts(&["memoire=64"]),
+        )
+        .unwrap();
+        assert_eq!(a[0].bytes, b[0].bytes);
+        assert!(manifest(&a).contains("mémoire : tient sur l'Enterprise 64 et l'Enterprise 128"));
+        let big = sized(96);
+        let a = run_export_with(&big, "ep-basic", &ExportScope::Project, &opts(&[])).unwrap();
+        assert!(manifest(&a).contains("mémoire : Enterprise 128 seulement"));
+        let err = run_export_with(
+            &big,
+            "ep-basic",
+            &ExportScope::Project,
+            &opts(&["memoire=64"]),
+        )
+        .unwrap_err()
+        .to_string();
+        assert!(err.contains("Enterprise 64"), "{err}");
+        assert!(err.contains("16393"), "{err}");
+        assert!(err.contains("memoire=128"), "{err}");
+        assert!(
+            run_export_with(
+                &big,
+                "ep-basic",
+                &ExportScope::Project,
+                &opts(&["memoire=48"])
+            )
+            .is_err()
+        );
     }
 
     /// Export BASIC du DAI : MODE et COLORG par mode, options, refus.
