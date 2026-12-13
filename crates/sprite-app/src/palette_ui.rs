@@ -791,6 +791,10 @@ fn rule_note(scope: &PaletteScope) -> String {
         Some(PaletteRule::SharedThenFixed { .. }) => notes.push(
             t("Plus/4 multicolore : les entrées 0 et 1 sont les registres communs $FF15 et $FF16 (Maj+clic pour les choisir) ; les entrées suivantes sont les 121 couleurs du TED.").to_owned(),
         ),
+        Some(PaletteRule::Slots(slots)) if slots.windows(2).all(|w| w[0] == w[1]) => notes.push(
+            t("Les entrées sont les registres de couleur communs à tout l'écran (Maj+clic pour en choisir la couleur).").to_owned(),
+        ),
+        Some(PaletteRule::Gtia(g)) => notes.push(tr!("Atari 8 bits : {}.", g.describe())),
         Some(PaletteRule::Slots(_)) => notes.push(
             t("Hector : les 4 entrées sont les registres de couleur communs à tout l'écran ; seule l'entrée 2 admet une demi-teinte (Maj+clic pour choisir).").to_owned(),
         ),

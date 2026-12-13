@@ -70,6 +70,9 @@
     rotation et son agrandissement s'appliquent à tout le groupe. Dans un
     sprite composé du Next, c'est la première tuile (\texttt{a} ou
     \texttt{u} dans la syntaxe de \id{layers}, section~\ref{sec:next-compose}).
+  \item[ANTIC] circuit de l'Atari 600XL et 800XL qui lit la mémoire de
+    l'écran (suivant une liste d'affichage) et les octets des joueurs,
+    puis les passe au GTIA (section~\ref{sec:atari8}).
   \item[Animation] suite ordonnée de frames d'un sprite, avec une cadence
     (FPS), un mode de répétition et un sens de lecture
     (chapitre~\ref{chap:animation}).
@@ -357,6 +360,10 @@
     MODE~3 un des registres 0 à 3 ; en MODE~1 et~2, l'attribut d'un bloc
     désigne deux registres de la même moitié. L'export \id{sam-linear}
     l'écrit dans un fichier \fichier{.clut} (chapitre~\ref{chap:tuto-sam}).
+  \item[Cinquième joueur (Atari)] les quatre missiles de l'Atari 600XL et
+    800XL réunis en un joueur de 8~pixels, de la couleur \texttt{COLPF3}
+    (bit~4 de \texttt{PRIOR}) ; le programme d'exemple de
+    \id{atari-pmg-asm} l'affiche (section~\ref{sec:sauv-atari8}).
   \item[Code indépendant de la position] code machine qui fonctionne à
     n'importe quelle adresse, sans relogement, parce qu'il n'emploie que
     des branchements et des adressages relatifs au compteur ordinal.
@@ -590,6 +597,10 @@
   \item[Générateur graphique programmable] circuit vidéo du DAI : il lit
     la liste d'affichage et, pour chaque ligne, applique sa résolution
     (88, 176, 352 ou 528 points), son nombre de couleurs et sa hauteur.
+  \item[GRAPHICS 7, 15, 8 (Atari)] modes bitmap de l'Atari 600XL et 800XL
+    (ANTIC D, E et F) : 160×96 et 160×192 en 4~couleurs, 320×192 en
+    2~luminances d'une même teinte ; modes \id{sw-gr7}, \id{sw-gr15},
+    \id{sw-gr8} (section~\ref{sec:atari8}).
   \item[Graphic 4 à 7] noms des modes bitmap du V9938 dans sa
     documentation, appelés SCREEN~5 à~8 en BASIC MSX ; voir \emph{SCREEN~5
     à~8}.
@@ -604,6 +615,9 @@
     256~couleurs, sur le canal~101 : 180~lignes au-dessus d'une fenêtre
     de texte, à une adresse que choisit EXOS ; \id{ep-basic} la relève
     ensuite par \texttt{Z=USR(B+6,101)} (section~\ref{sec:basic-ep}).
+  \item[GTIA] circuit de l'Atari 600XL et 800XL qui produit les
+    128~couleurs, les joueurs et les missiles, leurs priorités et la
+    couleur OU d'une paire multicolore (section~\ref{sec:atari8}).
   \item[Grille × couches] sprite composé plus grand qu'un sprite
     matériel : l'image est coupée en tuiles de la taille d'un sprite
     matériel et chaque tuile occupée d'une couche est un sprite matériel.
@@ -692,6 +706,11 @@
     (\enquote{Not understood}) et les numéros de ligne au-delà de 9\,999.
     Ces faits ont été relevés dans MAME avec la cartouche IS-BASIC~2.1
     (section~\ref{sec:basic-ep}).
+  \item[Joueur (Atari)] sprite matériel de l'Atari 600XL et 800XL
+    (\emph{player}) : 8~pixels de large, un octet par ligne, sur toute la
+    hauteur de l'écran ; quatre à la fois, chacun de sa couleur
+    (\texttt{COLPM0} à \texttt{COLPM3}), agrandi ×1, ×2 ou ×4 ; mode
+    \id{hw-player}, format \id{atari-pmg} (section~\ref{sec:atari8}).
   \item[LGR] basse résolution de l'Apple~//e : 40×48 blocs de 16 couleurs
     dans la page texte~1 (\texttt{\$0400}), chaque octet portant deux blocs
     superposés, quartet faible en haut (section~\ref{sec:a2-lores},
@@ -708,6 +727,10 @@
     604 balayages. Elles sont toujours en 88 points (24 octets), quelle
     que soit la résolution de l'image, pour économiser la mémoire
     (section~\ref{sec:sauv-dai}).
+  \item[Liste d'affichage (Atari)] programme d'ANTIC, en mémoire : une
+    instruction par ligne de mode, avec l'adresse de l'écran ; le
+    programme d'exemple de \id{atari-bitmap-asm} en écrit une par mode
+    (section~\ref{sec:sauv-atari8}).
   \item[Liste d'affichage (DAI)] suite de lignes en RAM, lue par le
     générateur graphique du DAI à adresses décroissantes depuis
     \texttt{\&BFFF} : pour chaque ligne, un octet de mode, un octet de
@@ -810,6 +833,9 @@
     avec QDOS ; la version 1.98, fournie avec sQLux, est celle qui a servi
     à vérifier les exports du QL, programmes SuperBASIC compris. La ROM
     d'origine de Sinclair (version JS) n'a pas été essayée.
+  \item[Missile (Atari)] objet de 2~pixels de large de l'Atari 600XL et
+    800XL, de la couleur de son joueur ; les quatre forment ensemble le
+    cinquième joueur.
   \item[MODE 1 à 4] modes graphiques du SAM Coupé, tous éditables : MODE~1
     (disposition et attributs 8×8 du Spectrum), MODE~2 (bitmap linéaire,
     attributs 8×1), MODE~3 (512×192, 2 bits par pixel, 4 couleurs) et
@@ -945,6 +971,10 @@
     couleur des sprites impairs (et de \emph{toutes} les paires attachées)
     et des sprites pairs ; \texttt{\$0011} redonne les registres 17 à 31 de
     l'OCS (sections~\ref{sec:aga-concepts} et~\ref{sec:aga-colonnes}).
+  \item[Paire multicolore (Atari)] deux joueurs de l'Atari 600XL et 800XL
+    superposés (0 et~1, ou 2 et~3) avec le bit~5 de \texttt{PRIOR} : là où
+    les deux sont allumés, la couleur est le OU de leurs registres ; mode
+    \id{hw-multicolor} (figure~\ref{fig:atari8-paire}).
   \item[Page zéro] sur les processeurs 6502 et 65816, les 256 premiers
     octets de la mémoire (\texttt{\$00}--\texttt{\$FF}), d'accès plus court
     et plus rapide. Les routines de l'Apple~//e y travaillent en
@@ -1040,10 +1070,18 @@
     (\texttt{\$FFE5}), puis chaque lecture ou écriture de \texttt{RW0}
     (\texttt{\$FFE4}) atteint l'octet courant et avance ; un second
     portail (\texttt{RW1}\ldots) existe aussi.
+  \item[PMBASE] registre d'ANTIC (\texttt{\$D407}) qui donne la page de
+    la mémoire des joueurs et des missiles : 2~Ko alignés sur 2~Ko en
+    simple ligne (1~Ko en double ligne) ; joueur~$n$ à partir de
+    \texttt{PMBASE}~×~256 + \texttt{\$400} + \texttt{\$100}~$n$
+    (section~\ref{sec:sauv-atari8}).
   \item[\fichier{.prg}] fichier de programme du Commodore~64 : adresse de
     chargement sur deux octets (\texttt{\$0801} pour un programme BASIC),
     puis le contenu de la mémoire. Celui des exports BASIC du C64 contient
     le programme tokenisé ; \lstinline{x64sc -autostart} le lance.
+  \item[PRIOR] registre du GTIA (fantôme \texttt{GPRIOR}, 623) : ordre
+    d'affichage des joueurs et du décor, cinquième joueur (bit~4), paires
+    multicolores (bit~5).
   \item[Priorité] ordre d'affichage des sprites qui se recouvrent : le
     placement~1 est devant, comme le sprite matériel~0 des VDP et du VIC-II.
     Au-delà d'une limite par ligne, ce sont les sprites de plus faible
@@ -1114,6 +1152,10 @@
     à \texttt{COLOR63} d'un mode HAM8 ; seule couleur permise en début de
     ligne d'un sprite et après un pixel transparent. Dans l'éditeur, ce
     sont les entrées de la palette du sprite.
+  \item[Registre fantôme (Atari)] copie en mémoire d'un registre du
+    matériel (\texttt{SDMCTL}, \texttt{PCOLR0}, \texttt{COLOR0}…) que l'OS de
+    l'Atari recopie dans le circuit à chaque image ; un programme qui
+    laisse l'OS tourner écrit le fantôme, pas le registre.
   \item[Registre partagé] registre de couleur commun à plusieurs sprites
     (\texttt{\$D025}, \texttt{\$D026} du C64 multicolore, couleurs 1 à 15
     des sprites du CPC Plus, trois couleurs d'une paire de sprites Amiga,
@@ -1502,6 +1544,11 @@
     $(\texttt{PEEK}(a) \oplus x) \wedge m$ soit non nul ; sur le
     Picocomputer, \texttt{WAIT 65522,128,128} attend la fin d'un appel
     \texttt{xreg} (bit~7 de \texttt{BUSY} à~0).
+  \item[\fichier{.xex}] binaire de l'Atari DOS~2 (Atari 8~bits) :
+    \texttt{\$FFFF}, puis des segments (adresse de début, de fin, octets) ;
+    un segment écrit en \texttt{RUNAD} (\texttt{\$02E0}) donne l'adresse
+    de lancement. Produit par vasm à partir de l'\fichier{exemple.s} de
+    \id{atari-pmg-asm} et \id{atari-bitmap-asm}.
   \item[XBIOS] fonctions du système TOS de l'Atari appelées par
     \texttt{trap \#14} (\texttt{Getrez}, \texttt{Setscreen},
     \texttt{Setpalette}, \texttt{Physbase}\ldots), utilisées par le

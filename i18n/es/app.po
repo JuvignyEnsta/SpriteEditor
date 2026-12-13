@@ -1778,3 +1778,9 @@ msgstr "Hector: las 4 entradas son los registros de color comunes a toda la pant
 
 msgid "registres communs à l'écran, couleurs admises propres à chacun"
 msgstr "registros comunes a la pantalla, cada uno con sus colores admitidos"
+
+msgid "Atari 8 bits : {}."
+msgstr "Atari 8 bits: {}."
+
+msgid "Les entrées sont les registres de couleur communs à tout l'écran (Maj+clic pour en choisir la couleur)."
+msgstr "Las entradas son los registros de color comunes a toda la pantalla (Mayús+clic para elegir su color)."

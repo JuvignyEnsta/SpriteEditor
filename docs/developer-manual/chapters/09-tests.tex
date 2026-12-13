@@ -1666,6 +1666,7 @@ cargo run -p sprite-verify -- hector     # MAME (hec2hrx, hec2mx40, hec2mx80, he
 cargo run -p sprite-verify -- hector-forth # MAME (hec2hrx, hec2mx40, hec2mx80), programmes Forth, cassette .for et clavier (ADR-082)
 cargo run -p sprite-verify -- lynx       # MAME (lynx48k, lynx96k, lynx128k), cassette .tap et MLOAD (ADR-084)
 cargo run -p sprite-verify -- lynx-basic # MAME (lynx48k, 48K réel simulé, lynx96k, lynx128k), Lynx BASIC : LOAD ou clavier, RUN (ADR-085)
+cargo run -p sprite-verify -- atari8     # MAME (a800xl, a600xl), programmes .xex de atari-pmg-asm et atari-bitmap-asm (ADR-086)
 # les cibles à fenêtre tournent dans un serveur Xephyr commun (capture::display)
 cargo run -p sprite-verify               # « all » par défaut
 # résultats : target/verify/<cible>/ (sources, binaires, captures, rapport.txt)
@@ -1722,10 +1723,11 @@ quarante cibles et \code{all}, \code{msx2-sw}, \code{dai},
 \code{a2-basic}, \code{oric-basic}, \code{sam-basic},
 \code{thomson-basic}, \code{dai-basic}, \code{ep-basic},
 \code{rp6502}, \code{rp6502-basic}, \code{cpcplus-basic}, \code{amos},
-\code{amos-tokens}, \code{gwbasic}, \code{tandy}, \code{plus4}, \code{plus4-basic}, \code{adam-smartbasic}, \code{hector}, \code{hector-forth}, \code{lynx} et \code{lynx-basic} compris ; \code{adam-smartbasic}, ajoutée le 12~décembre 2026, s'exécute juste après \code{adam}, avant \code{colecovision} ; \code{hector}, ajoutée le même jour, juste avant \code{adam}, suivie de \code{hector-forth} ; \code{lynx}, ajoutée le 13~décembre 2026, entre \code{hector-forth} et \code{adam}, suivie de \code{lynx-basic}, ajoutée le même jour).
+\code{amos-tokens}, \code{gwbasic}, \code{tandy}, \code{plus4}, \code{plus4-basic}, \code{adam-smartbasic}, \code{hector}, \code{hector-forth}, \code{lynx}, \code{lynx-basic} et \code{atari8} compris ; \code{adam-smartbasic}, ajoutée le 12~décembre 2026, s'exécute juste après \code{adam}, avant \code{colecovision} ; \code{hector}, ajoutée le même jour, juste avant \code{adam}, suivie de \code{hector-forth} ; \code{lynx}, ajoutée le 13~décembre 2026, entre \code{hector-forth} et \code{adam}, suivie de \code{lynx-basic}, ajoutée le même jour).
 La cible \code{hector} exige \code{mame} (0.264), \code{sjasmplus} et \fichier{hec2hrp.zip} de l'utilisateur (section~\ref{sec:verif-hector}). La cible \code{hector-forth} exige \code{mame} et \fichier{hec2hrp.zip}, sans assembleur (section~\ref{sec:verif-hector-forth}).
 La cible \code{lynx} exige \code{mame} (0.264), \code{sjasmplus} et \fichier{lynx48k.zip}, \fichier{lynx96k.zip}, \fichier{lynx128k.zip} de l'utilisateur (section~\ref{sec:verif-lynx}).
 La cible \code{lynx-basic} exige \code{mame} (0.264) et les mêmes ROM, sans assembleur (section~\ref{sec:basic-lynx-verif-dev}).
+La cible \code{atari8} exige \code{mame} (0.264), \code{vasm6502\_oldstyle} et trois ROM de l'utilisateur (\code{ATARI8\_ROMS}, CRC contrôlé ; section~\ref{sec:verif-atari8}).
 La cible \code{plus4} exige \code{xplus4} (VICE), \code{vasm6502\_oldstyle}, \code{unzip} pour une archive, et les ROM de l'utilisateur (section~\ref{sec:verif-plus4}) ; \code{plus4-basic} les mêmes, sans vasm (section~\ref{sec:verif-plus4-basic}).
 La cible \code{tandy} exige DOSBox-X (\code{dosbox-x} dans le \code{PATH}).
 La cible \code{gwbasic} exige la disquette de GW-BASIC~3.23 de
@@ -4073,6 +4075,94 @@ est obtenu par une sonde de lecture sur le test de la RAM de la ROM.
 Détails, cas et résultat : section~\ref{sec:basic-lynx-verif-dev}
 (tableau~\ref{tab:basic-lynx-verif}). Les captures \fichier{lynx-basic.png}
 et \fichier{lynx-basic-fond.png} du manuel utilisateur en viennent.
+
+\subsection{Atari 600XL et 800XL dans MAME (13~décembre 2026)}
+\label{sec:verif-atari8}
+
+\fichier{atari8.rs} (cible \code{atari8}, ADR-086) vérifie
+\code{atari-pmg-asm} et \code{atari-bitmap-asm}, donc \code{atari-pmg},
+\code{atari-bitmap}, \code{atari\_pm\_put} et les trois variantes de
+\code{atari\_draw}, dans MAME~0.264 \cite{mame-atari8}, sans fenêtre
+(\code{-video none}, \code{-sound none}, sans limitation de vitesse),
+pilotes \code{a800xl} et \code{a600xl}.
+
+\paragraph{ROM.} Seuls trois fichiers de l'utilisateur sont lus, dans
+\code{ATARI8\_ROMS} ou
+\fichier{\textasciitilde/Emulations/Retrobios/retrobios/bios/Atari/400-800} :
+\fichier{ROM\_BASIC\_B} (CRC \code{f0202fb3}), \fichier{ATARIXL.ROM}
+(\code{1f9cd270}) et \fichier{ROM\_OS\_BB00R1} (\code{643bcc98}).
+\code{RomLinks} contrôle leur CRC (\code{native::rp6502::crc32}), crée
+sous \fichier{target/verify/atari8/roms} des \textbf{liens symboliques}
+aux noms qu'attend MAME (\fichier{co60302a.rom}, \fichier{co61598b.rom},
+\fichier{co62024.rom}), passés en \code{-rompath}, et les supprime à la
+destruction (\code{Drop}) : aucune copie.
+
+\paragraph{Chargement.} MAME~0.264 n'a pas de chargement rapide de
+\code{.xex} pour ces pilotes ; le script Lua \code{XEX\_LUA} joue le rôle
+du DOS : à 6~s de temps émulé (l'OS a renoncé au démarrage sur disque) et
+quand \code{CRITIC} (\hex{\$42}) vaut 0, il écrit les segments du
+\code{.xex} (relus par \code{xex\_segments} et comptés : \enquote{octets
+mal relus}), efface les drapeaux I et D, et met PC à \code{RUNAD}. Il ne
+touche \emph{pas} au pointeur de pile : le remettre à \hex{\$FF} empêchait
+le VBI de l'OS de recopier les registres fantômes (relevé en mode sonde,
+\code{ATARI8\_PROBE}). Il attend ensuite la boucle finale
+(\code{A9 00 85 4D 4C}, adresse cherchée dans le programme), prend la
+capture (\code{snapshot}) et quitte.
+
+\paragraph{Comparaison.} La capture de 335×239 couvre les horloges
+couleur 44 à 211 (2~pixels par horloge : $x = 2(\text{hpos} - 44)$) et
+les lignes de balayage 15 à 253 ; les lignes 15 à 246 sont comparées
+(MAME laisse noire la ligne 247). Scène attendue (\code{Scene}) :
+bordure \code{COLBK} ; champ de jeu de \hex{\$30} à \hex{\$CF}, lignes 32
+à 223, écran du modèle \code{native::atari8::Screen} (frames posées par
+\code{draw}) ou motif seul pour les joueurs ; joueurs de
+\code{atari\_pm\_placements} par priorité 0 > 1 > 2 > 3 > cinquième >
+champ de jeu (figure~\ref{fig:atari8-priorite}) ; zone commune d'une paire
+: couleur \code{EOR} de MAME (\code{Pixel::Eor}, \hex{\#FFFF9D}). Couleurs :
+\code{profiles::atari8::PALETTE} (celle de MAME). Test sans émulateur :
+\code{test\_projects\_are\_compliant\_and\_scenes\_are\_consistent}
+(projets conformes ; écran du modèle = peinture directe de l'image
+éditée).
+
+\begin{table}[htbp]
+  \centering
+  \caption{Cas de \code{sprite-verify atari8} (13~décembre 2026).}
+  \label{tab:verif-atari8}
+  \small
+  \begin{tabularx}{\linewidth}{@{}lXl@{}}
+    \toprule
+    Cas & Contenu & Pilotes \\
+    \midrule
+    \code{joueurs-16k} & joueurs 0 à~3 (×1, ×2, ×4, ×1) et cinquième joueur, 8×24, simple ligne, \code{memoire=16} & \code{a800xl}, \code{a600xl} \\
+    \code{joueurs-double} & joueurs 8×24 en double ligne (48 lignes de balayage) & \code{a800xl} \\
+    \code{paires} & deux paires multicolores 8×24 (×1, ×2), \code{memoire=16} & \code{a800xl}, \code{a600xl} \\
+    \code{gr15-16k} & ANTIC E, 16×16 à 4~couleurs et trous, décalages 0 à~3, \code{memoire=16} & \code{a800xl}, \code{a600xl} \\
+    \code{gr15-bords} & ANTIC E, 13×9 en (0,~0), (147,~0), (0,~183), (147,~183), (142,~40) ; (148,~20) et (60,~184) refusées & \code{a800xl} \\
+    \code{gr7} & ANTIC D, 13×9 & \code{a800xl} \\
+    \code{gr8} & ANTIC F, 24×20, décalages 0, 3, 5, 7 & \code{a800xl} \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\paragraph{Tests automatisés (sans émulateur).}
+\fichier{sprite-hardware/tests/atari8.rs} (modèles et modes, tailles des
+joueurs, couleur propre et codes impairs, OU de la paire, teinte de
+GRAPHICS~8, registres communs et masque, conversions avec pertes),
+\code{profiles::atari8::tests}, \code{native::atari8::tests}
+(tableau~\ref{tab:vec-atari8}, décodage par le modèle, refus, lignes ANTIC
+dans un bloc de 4~Ko, lecture \code{.xex}),
+\code{export::tests::\{atari\_examples\_assemble\_into\_xex\_files,
+atari\_exports\_and\_statuses, atari\_example\_positions\_show\_every\_shift\}}
+(vasm s'il est installé), \code{atari\_xl\_full\_workflow}
+(\fichier{sprite-formats/tests/workflow.rs}) et
+\fichier{sprite-cli/tests/atari8.rs}.
+
+\paragraph{Résultat (13~décembre 2026).} \textbf{0~pixel différent} dans
+les 7~cas (10~exécutions de MAME, moins d'une seconde chacune ; 4,5~s en
+tout). Le répertoire de liens est supprimé ; aucun processus \code{mame}
+ne reste (contrôle par \code{ps}). Les captures \fichier{atari8-joueurs.png}
+et \fichier{atari8-gr15.png} du manuel utilisateur en viennent. Non
+vérifié : couleur OU d'une paire (MAME), matériel réel.
 
 \subsection{MSX1 : Graphic~II (\fichier{msx1\_g2.rs}, ADR-079)}
 \label{sec:verif-msx1-g2}

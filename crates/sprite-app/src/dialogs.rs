@@ -1046,7 +1046,8 @@ fn import_body(app: &mut EditorApp, ui: &mut egui::Ui, st: &mut ImportState) -> 
                     | PaletteRule::HalfBrite
                     | PaletteRule::BackgroundAndSet(_)
                     | PaletteRule::SharedThenFixed { .. }
-                    | PaletteRule::Slots(_),
+                    | PaletteRule::Slots(_)
+                    | PaletteRule::Gtia(_),
                 ..
             }
         ) || m.base_palette().is_some()

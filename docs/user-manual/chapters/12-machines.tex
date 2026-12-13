@@ -730,6 +730,75 @@ parce que l'écran du 128K est deux fois plus large :
     l'émulateur).
 \end{itemize}
 
+\subsection{Atari 600XL et 800XL (\id{atari-xl}) --- ANTIC, GTIA}
+\label{sec:atari8}
+
+Ajouté à la demande de l'utilisateur (13~décembre 2026) ; machine absente
+du cahier d'inception, à ne pas confondre avec l'Atari ST
+(section~\ref{sec:atari-st}). Deux modèles : le \textbf{600XL} (16~Ko de
+mémoire) et le \textbf{800XL} (64~Ko), même circuit vidéo : ANTIC lit
+l'écran, le GTIA produit les couleurs et les sprites matériels
+\cite{altirra-hrm,mame-atari8}.
+\begin{itemize}
+  \item \textbf{128 couleurs} : un registre de couleur donne la teinte
+    (16) et la luminance (8) ; son bit~0 est ignoré, d'où des codes pairs
+    \texttt{\$00}, \texttt{\$02}… \texttt{\$FE} (un code impair n'existe
+    pas). Le panneau de palette affiche chaque code et sa teinte.
+  \item \id{hw-player} : un \textbf{joueur} (\emph{player}) du
+    \emph{Player/Missile Graphics}, sprite matériel de \textbf{8~pixels de
+    large} et de 1 à \textbf{240~lignes} (il couvre toute la hauteur de
+    l'écran, sans limite par ligne). Index~0 transparent, index~1 =
+    couleur du joueur, propre au sprite. Quatre joueurs à la fois, plus un
+    cinquième formé des quatre missiles (couleur commune
+    \texttt{COLPF3}). L'agrandissement ×2 ou ×4 et la résolution
+    \enquote{double ligne} (un octet pour deux lignes) se règlent à
+    l'export, pas dans l'image. Un pixel de joueur est deux fois plus
+    large que haut (approximation, non mesurée).
+  \item \id{hw-multicolor} : une \textbf{paire} de joueurs superposés (0
+    et~1, ou 2 et~3). Là où les deux se recouvrent, le GTIA affiche le
+    \textbf{OU} de leurs deux couleurs (figure~\ref{fig:atari8-paire}) :
+    trois couleurs plus le transparent. L'entrée~3 de la palette est
+    \textbf{calculée} (entrée~1 OU entrée~2) : on ne la modifie pas
+    directement, l'éditeur la recalcule quand on change l'entrée 1 ou~2.
+    MAME~0.264 affiche une couleur fixe à la place du OU : ce mode est
+    seulement \enquote{validé par tests}.
+  \item \id{sw-gr7} (GRAPHICS~7, 160×96), \id{sw-gr15} (GRAPHICS~15,
+    160×192) : sprites \textbf{logiciels}, 4~couleurs, les quatre
+    registres communs à l'écran (\texttt{COLBK}, \texttt{COLPF0} à
+    \texttt{COLPF2}) ; la valeur du pixel est le numéro du registre.
+  \item \id{sw-gr8} (GRAPHICS~8, 320×192) : 2~couleurs ; entrée~0 = fond
+    (\texttt{COLPF2}), entrée~1 = \textbf{même teinte} que le fond avec
+    une autre luminance (\texttt{COLPF1}) : seule la luminance de
+    l'entrée~1 se choisit, l'éditeur corrige la teinte.
+  \item Transparence : index~0 pour les joueurs ; \textbf{masque} (outil
+    gomme) pour les sprites logiciels, posés \textbf{au pixel près}.
+  \item Conversion depuis une autre machine : couleurs ramenées aux
+    128~couleurs, palette du mode choisie au mieux (entrée calculée
+    refaite), sprite recadré à 8~pixels pour un joueur ; les pertes sont
+    signalées (chapitre~\ref{chap:conversion}).
+  \item Exports : \id{atari-pmg} et \id{atari-pmg-asm} (joueurs),
+    \id{atari-bitmap} et \id{atari-bitmap-asm} (sprites logiciels) ;
+    routines 6502 et programme d'exemple \fichier{.xex} produit par
+    l'assembleur, \textbf{validés par émulateur} (MAME 0.264, 800XL et
+    600XL, ROM de l'utilisateur ; section~\ref{sec:sauv-atari8}) ;
+    \id{png-atlas} et générateurs de code.
+  \item Non fait (prochaines versions) : export Atari BASIC ; modes 9 à~11
+    du GTIA ; sprite composé de plusieurs joueurs ; essai sur matériel ;
+    couleurs PAL et franges NTSC de GRAPHICS~8 (palette de MAME).
+\end{itemize}
+
+\begin{figure}[htbp]
+  \centering
+  \resizebox{0.85\linewidth}{!}{\input{figures/atari8-paire}}
+  \caption[Paire de joueurs multicolore de l'Atari 600XL et 800XL]{Atari
+    600XL et 800XL : une ligne d'une paire multicolore. Chaque joueur est
+    un octet par ligne (bit~7 = pixel de gauche) ; le joueur pair porte
+    les index 1 et~3, l'impair les index 2 et~3 ; là où les deux sont
+    allumés, le GTIA affiche le OU de leurs couleurs. Octets réels de
+    l'export \id{atari-pmg}.}
+  \label{fig:atari8-paire}
+\end{figure}
+
 \subsection{MSX2 (\id{msx2}) --- VDP V9938}
 \label{sec:msx2}
 
@@ -1580,6 +1649,7 @@ Oric Atmos.
 \end{itemize}
 
 \subsection{Atari ST (\id{atari-st}) et Atari STE (\id{atari-ste})}
+\label{sec:atari-st}
 
 Sprites \textbf{logiciels} en bitplans (jalon 4 ; tutoriel au
 chapitre~\ref{chap:tuto-atari}) \cite{atari-st-internals,tos-xbios,atari-hwregs}.

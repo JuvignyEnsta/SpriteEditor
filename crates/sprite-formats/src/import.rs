@@ -379,6 +379,29 @@ pub fn import_image(
                 sprite_hardware::quantize::slots_palette(physical, slots, &current.entries, &uniq),
             )
         }
+        (
+            ColorModel::Indexed {
+                physical,
+                rule: PaletteRule::Gtia(g),
+                ..
+            },
+            PaletteStrategy::Rebuild,
+        ) => {
+            // Atari 8 bits : registres choisis ensemble, l'entrée calculée
+            // par le GTIA refaite (OU de la paire, teinte du fond en
+            // GRAPHICS 8).
+            let uniq = unique_colors(
+                img.pixels
+                    .iter()
+                    .filter(|c| c.a >= opts.alpha_threshold)
+                    .copied(),
+            );
+            notes.push(tr!("palette du GTIA : {}", g.describe()));
+            Palette::new(
+                current.name.clone(),
+                sprite_hardware::quantize::gtia_palette(physical, g, &current.entries, &uniq),
+            )
+        }
         (ColorModel::Direct { .. }, PaletteStrategy::Rebuild) if mode.base_palette().is_some() => {
             // HAM : registres de base recalculés (median cut) ; SCREEN 10/11 :
             // 16 couleurs de palette (3 bits par composante). Les pixels non

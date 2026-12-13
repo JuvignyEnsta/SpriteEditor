@@ -5,9 +5,9 @@
 
 use crate::model::{MachineProfile, ModeProfile};
 use crate::profiles::{
-    adam, amiga, apple2, apple2gs, archimedes, atari, c64, cga, cpc, cpcplus, dai, ega, enterprise,
-    hector, lynx, msx1, msx2, msx2plus, next, oric, pc, planned, plus4, ql, rp6502, sam, spectrum,
-    tandy, thomson, ti99, vga,
+    adam, amiga, apple2, apple2gs, archimedes, atari, atari8, c64, cga, cpc, cpcplus, dai, ega,
+    enterprise, hector, lynx, msx1, msx2, msx2plus, next, oric, pc, planned, plus4, ql, rp6502,
+    sam, spectrum, tandy, thomson, ti99, vga,
 };
 use sprite_i18n::ts;
 use std::sync::OnceLock;
@@ -374,6 +374,20 @@ const IMPLEMENTED: &[MachineProfile] = &[
         notes: ts!("Sprites logiciels ; 320×240 sur moniteur VGA."),
     },
     MachineProfile {
+        id: "atari-xl",
+        name: ts!("Atari 600XL et 800XL"),
+        family: "Atari",
+        models: &[
+            ts!("Atari 600XL (16 Ko de RAM, OS XL révision 1, BASIC révision B intégré)"),
+            ts!("Atari 800XL (64 Ko de RAM, OS XL révision 2, BASIC révision B intégré)"),
+        ],
+        modes: atari8::MODES,
+        planned: &[],
+        notes: ts!(
+            "ANTIC et GTIA : 4 joueurs matériels de 8 pixels (plus les missiles), 128 couleurs ; sprites logiciels en GRAPHICS 7, 15 et 8."
+        ),
+    },
+    MachineProfile {
         id: "apple2e",
         name: "Apple //e",
         family: "Apple",
@@ -557,6 +571,11 @@ mod tests {
                             for (c, s) in d.iter().zip(slots) {
                                 assert!(s.contains(c), "{}/{} code {c}", m.id, mode.id);
                             }
+                        }
+                        PaletteRule::Gtia(g) => {
+                            let d = mode.default_palette;
+                            assert_eq!(d.len(), g.len(), "{}/{}", m.id, mode.id);
+                            assert_eq!(g.normalize(d), d, "{}/{}", m.id, mode.id);
                         }
                         PaletteRule::HalfBrite => {
                             let d = mode.default_palette;

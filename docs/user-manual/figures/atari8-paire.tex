@@ -1,0 +1,53 @@
+% Atari 600XL et 800XL : un joueur (un octet par ligne) et une paire de
+% joueurs multicolore (bit 5 de PRIOR : zone commune = OU des registres).
+% Règles : crates/sprite-hardware/src/profiles/atari8.rs,
+% crates/sprite-formats/src/native/atari8.rs (Altirra Hardware Reference
+% Manual §6.5 et §6.7 ; référence [atari8] de docs/hardware/verification.md).
+% Octets réels : test pair_reference_vector (ligne 0 = 0 1 2 3 3 2 1 0 :
+% joueur pair $5A, joueur impair $3C). Palette par défaut du mode
+% hw-multicolor : $46, $88 et $CE = $46 OU $88 ; RVB de la palette de MAME.
+\definecolor{atA}{HTML}{A44161}% $46
+\definecolor{atB}{HTML}{6B83F4}% $88
+\definecolor{atC}{HTML}{BFFFB4}% $CE
+\begin{tikzpicture}[font=\footnotesize\sffamily,x=0.6cm,y=0.6cm]
+  % Huit cases d'un octet (bits 7 à 0).
+  \newcommand{\octet}[3]{% #1 y, #2 bits, #3 couleur des 1
+    \foreach \b [count=\i from 0] in {#2} {
+      \ifnum\b=1 \fill[#3] (\i,#1) rectangle ++(1,1); \fi
+      \draw[gray] (\i,#1) rectangle ++(1,1);
+      \node[font=\scriptsize\ttfamily] at (\i+0.5,#1+0.5) {\b};
+    }
+  }
+  % Huit pixels de valeurs 0 à 3 (0 = transparent, damier).
+  \newcommand{\pixels}[2]{% #1 y, #2 valeurs
+    \foreach \v [count=\i from 0] in {#2} {
+      \ifnum\v=0
+        \fill[gray!12] (\i,#1) rectangle ++(1,1);
+        \fill[gray!35] (\i,#1) rectangle ++(0.5,0.5);
+        \fill[gray!35] (\i+0.5,#1+0.5) rectangle ++(0.5,0.5);
+      \else\ifnum\v=1 \fill[atA] (\i,#1) rectangle ++(1,1);
+      \else\ifnum\v=2 \fill[atB] (\i,#1) rectangle ++(1,1);
+      \else \fill[atC] (\i,#1) rectangle ++(1,1);
+      \fi\fi\fi
+      \draw[gray] (\i,#1) rectangle ++(1,1);
+      \node[font=\scriptsize] at (\i+0.5,#1+0.5) {\v};
+    }
+  }
+  \node[anchor=west,font=\small\bfseries\sffamily] at (-0.2,8.4)
+    {ligne d'une paire multicolore (\texttt{hw-multicolor})};
+  \pixels{6.6}{0,1,2,3,3,2,1,0}
+  \node[anchor=east] at (-0.2,7.1) {sprite (index)};
+  \octet{4.6}{0,1,0,1,1,0,1,0}{atA}
+  \node[anchor=east] at (-0.2,5.1) {joueur pair};
+  \node[anchor=west] at (8.3,5.1) {\texttt{\$5A} : index 1 et 3, couleur \texttt{\$46}};
+  \octet{3.2}{0,0,1,1,1,1,0,0}{atB}
+  \node[anchor=east] at (-0.2,3.7) {joueur impair};
+  \node[anchor=west] at (8.3,3.7) {\texttt{\$3C} : index 2 et 3, couleur \texttt{\$88}};
+  \pixels{1.2}{0,1,2,3,3,2,1,0}
+  \node[anchor=east] at (-0.2,1.7) {écran};
+  \node[anchor=west,align=left] at (8.3,1.7)
+    {les deux joueurs : \texttt{\$46} OU \texttt{\$88} = \texttt{\$CE}\\
+     (calculé par le GTIA, bit~5 de \texttt{PRIOR})};
+  \node[anchor=west,font=\scriptsize] at (-0.2,-0.5)
+    {bit~7 = pixel de gauche ; un pixel = une horloge couleur (×1), deux (×2) ou quatre (×4)};
+\end{tikzpicture}

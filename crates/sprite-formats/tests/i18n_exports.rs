@@ -196,6 +196,9 @@ const IDENTIFIERS: &[&str] = &[
     "mload \"exemple\"",
     "rem afficher",
     "EFFACE",
+    // Option `lignes=1|2` des exports `atari-pmg-asm`, écrite comme sur la
+    // ligne de commande (`--opt lignes=2`).
+    "lignes=",
 ];
 
 /// Mots de la liste [`FRENCH`] qui existent aussi dans la langue cible

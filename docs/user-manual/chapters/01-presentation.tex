@@ -7,7 +7,7 @@ L'\emph{Éditeur de sprites rétro} est une application de bureau écrite en
 Rust qui permet de dessiner, d'animer et d'exporter des sprites destinés à des
 machines anciennes (ZX Spectrum, ZX Spectrum Next, Commodore~64,
 Commodore Plus/4, C16 et C116, Amstrad
-CPC et CPC Plus, MSX1, MSX2, MSX2+ et turbo~R, TI-99/4A, Coleco ADAM, Micronique Hector, Camputers Lynx, SAM Coupé, Amiga
+CPC et CPC Plus, MSX1, MSX2, MSX2+ et turbo~R, TI-99/4A, Coleco ADAM, Micronique Hector, Camputers Lynx, Atari 600XL et 800XL, SAM Coupé, Amiga
 OCS/ECS et AGA, Atari ST, STE et Falcon 030, Acorn Archimedes, Oric-1 et
 Atmos, Thomson MO5, TO7, TO7/70, TO8 et TO9, PC CGA, PC EGA, Tandy 1000, PC MCGA/VGA, Enterprise
 64/128, DAI, Sinclair QL, Apple~//e, Apple IIGS, et une machine
@@ -40,10 +40,11 @@ Concrètement, l'éditeur :
     (DAI),
     68000 (Atari ST, STE et Falcon, Amiga en bitplans), 68008 (Sinclair
     QL), 6809 (Thomson),
-    6502 (Oric, Apple~//e, Commodore Plus/4 et C16), 65816 (Apple IIGS), ARM2 (Archimedes) et x86 16~bits (PC CGA, EGA et VGA, Tandy 1000) accompagnées d'un
+    6502 (Oric, Apple~//e, Commodore Plus/4 et C16, Atari 600XL et 800XL), 65816 (Apple IIGS), ARM2 (Archimedes) et x86 16~bits (PC CGA, EGA et VGA, Tandy 1000) accompagnées d'un
     programme d'exemple prêt à assembler, vers des cartouches ou programmes
     d'exemple (MSX1, MSX2, MSX2+, CPC Plus, Thomson, programme \fichier{.nex}
-    du Spectrum Next, application EXOS de l'Enterprise, binaire brut du
+    du Spectrum Next, application EXOS de l'Enterprise, binaire
+    \fichier{.xex} de l'Atari 600XL et 800XL, binaire brut du
     DAI, de l'Apple~//e et de l'Apple IIGS, code relogeable du Sinclair QL
     lancé depuis son BASIC, programme 65C02 et ROM \fichier{.rp6502} prête
     à lancer du Picocomputer 6502),
@@ -78,10 +79,10 @@ Concrètement, l'éditeur :
 \begin{verif}[État de la version 0.2.4 (jalon 5 en cours)]
 \begin{itemize}[leftmargin=*]
   \item \textbf{Les vingt-deux familles de machines du cahier d'inception
-    sont éditables}, ainsi que onze machines ajoutées à la demande de
+    sont éditables}, ainsi que douze machines ajoutées à la demande de
     l'utilisateur (Sinclair QL, Apple~//e, Apple IIGS, Picocomputer 6502,
     PC CGA, PC EGA, Tandy 1000, Commodore Plus/4, Coleco ADAM, Micronique
-    Hector, Camputers Lynx), soit 37 profils de machine et \textbf{148 modes} (décompte de
+    Hector, Camputers Lynx, Atari 600XL et 800XL), soit 38 profils de machine et \textbf{153 modes} (décompte de
     \lstinline{sprite-cli profiles} du 13 décembre 2026), tous au statut
     \enquote{export natif testé} : PC moderne (4 modes), ZX Spectrum
     (1 mode), Commodore~64 (2 modes de sprites matériels), Amstrad CPC
@@ -255,6 +256,17 @@ Concrètement, l'éditeur :
         \texttt{CALL} (\id{lynx-basic}, cassette du programme et du code),
         \textbf{validé par émulateur} sur les trois modèles
         (section~\ref{sec:basic-lynx}) ;
+      \item \textbf{Atari 600XL et 800XL} (13 décembre 2026, hors
+        cahier, à la demande de l'utilisateur) : \textbf{joueurs} du GTIA
+        (sprites matériels de 8~pixels de large sur 1 à 240~lignes, une
+        couleur propre parmi 128 ; paire multicolore à 3~couleurs dont la
+        troisième est le OU des deux autres) et sprites logiciels masqués
+        en GRAPHICS~7, 15 et~8, posés au pixel près ; routines 6502 et
+        binaire \fichier{.xex} d'exemple produit par l'assembleur,
+        \textbf{validés par émulateur} dans MAME sur le 800XL et le 600XL,
+        sauf la couleur de recouvrement de la paire multicolore, validée
+        par tests (section~\ref{sec:atari8}) ; l'export en Atari BASIC
+        est prévu pour une prochaine version ;
       \item \textbf{Graphic~II sur le MSX1 et le TI-99/4A} (12 décembre
         2026) : le mode logiciel de l'ADAM, SCREEN~2 du MSX, devient
         aussi un mode de ces deux machines (même VDP) ; cartouche
@@ -348,14 +360,15 @@ Concrètement, l'éditeur :
     mais ne sont ni éditables ni exportables.
   \item \textbf{Les exports natifs des machines rétro sont validés par
     émulateur}, sauf l'écran \id{zx-scr}, le TO7 d'origine en 8
-    couleurs et le mode 640 de l'Apple IIGS : Spectrum (Fuse), C64 (VICE), CPC et CPC Plus (cpcec),
+    couleurs, le mode 640 de l'Apple IIGS et la couleur de recouvrement
+    de la paire multicolore de l'Atari 600XL et 800XL : Spectrum (Fuse), C64 (VICE), CPC et CPC Plus (cpcec),
     MSX1 et MSX2 (msxec \emph{et} openMSX ; openMSX seul pour SCREEN~5
     à~8), MSX2+ et MSX turbo~R (openMSX, SCREEN~5 à~8 et~10/11 compris ;
     turbo~R en Z80 et en R800),
     SAM Coupé
     (SimCoupe, MODE~1 à~4), Amiga OCS (FS-UAE, A500) et AGA (FS-UAE, A1200),
     sprites comme bitplans, Commodore Plus/4 et C16 (VICE 3.7.1, ROM de
-    l'utilisateur), Coleco ADAM et ColecoVision (MAME 0.264, ROM de l'utilisateur), Micronique Hector HRX, MX40c et MX80c (MAME 0.264, ROM de l'utilisateur), Camputers Lynx 48K, 96K et 128K (MAME 0.264, ROM de l'utilisateur), Atari ST, STE et Falcon (Hatari 2.4.1), Acorn
+    l'utilisateur), Coleco ADAM et ColecoVision (MAME 0.264, ROM de l'utilisateur), Micronique Hector HRX, MX40c et MX80c (MAME 0.264, ROM de l'utilisateur), Camputers Lynx 48K, 96K et 128K (MAME 0.264, ROM de l'utilisateur), Atari 600XL et 800XL (MAME 0.264, ROM de l'utilisateur), Atari ST, STE et Falcon (Hatari 2.4.1), Acorn
     Archimedes (MAME 0.264), Enterprise 128 (MAME 0.264), DAI (MAME 0.264),
     Sinclair QL (sQLux 1.1.2, ROM Minerva 1.98), Apple~//e et Apple IIGS
     (MAME 0.264 ; ROM~01 et ROM~03 pour le IIGS), PC CGA, PC EGA et PC VGA (DOSBox 0.74-3), Spectrum Next (CSpect
@@ -364,7 +377,8 @@ Concrètement, l'éditeur :
     officiel). L'écran émulé est comparé pixel par pixel (et
     octet par octet pour SimCoupe) à l'écran attendu ; les émulateurs
     tournent dans un écran X imbriqué (Xephyr), isolé du bureau, sauf MAME
-    pour l'Enterprise, le DAI et les deux Apple, et RP6502-EMU, lancés
+    pour l'Enterprise, le DAI, les deux Apple et l'Atari 600XL et 800XL,
+    et RP6502-EMU, lancés
     sans fenêtre. Pour
     la haute et la double haute résolution de l'Apple~//e, l'écran émulé est
     comparé au rendu de la mémoire attendue par l'algorithme de MAME,

@@ -1232,3 +1232,39 @@
   urldate = {2026-12-13},
   note    = {« 256 x 252, 8 colours » ; Z80A à 4~MHz (6~MHz sur les modèles de 128 et 192~Ko) ; 48, 96 ou 128~Ko ; référence \texttt{[lynx]}}
 }
+
+% --- Atari 600XL et 800XL (ADR-086) ------------------------------------------
+
+@manual{altirra-hrm,
+  author  = {Avery Lee},
+  title   = {Altirra Hardware Reference Manual},
+  edition = {édition du 2 janvier 2026},
+  url     = {https://www.virtualdub.org/altirra.html},
+  urldate = {2026-12-13},
+  note    = {Ch.~4 (ANTIC : modes D, E, F, listes d'affichage, frontières de 1 et 4~Ko, DMA des joueurs, \texttt{PMBASE}) et ch.~6 (GTIA : positions, 128~couleurs, joueurs et missiles, \texttt{SIZEP}, priorités et OU multicolore du bit~5 de \texttt{PRIOR}, mode haute résolution) ; référence \texttt{[atari8]}}
+}
+
+@online{mame-atari8,
+  author  = {{MAMEdev}},
+  title   = {{MAME} 0.264 : pilotes Atari 8 bits (src/mame/atari/atari400.cpp, gtia.cpp, antic.cpp)},
+  url     = {https://github.com/mamedev/mame/blob/mame0264/src/mame/atari/atari400.cpp},
+  urldate = {2026-12-13},
+  note    = {Palette \texttt{atari\_colors}, pilotes \texttt{a600xl} et \texttt{a800xl} (\texttt{MACHINE\_IMPERFECT\_GRAPHICS}) utilisés par \texttt{sprite-verify atari8} ; désaccords relevés : couleur \texttt{EOR} au lieu du OU multicolore, \texttt{COLBK} au lieu de \texttt{COLPF2} en mode~F ; référence \texttt{[atari8]}}
+}
+
+@book{mapping-atari,
+  author    = {Ian Chadwick},
+  title     = {Mapping the Atari},
+  edition   = {édition révisée (XL)},
+  publisher = {COMPUTE! Books},
+  year      = {1985},
+  note      = {Registres fantômes de l'OS (\texttt{SDMCTL} 559, \texttt{SDLSTL} 560, \texttt{GPRIOR} 623, \texttt{PCOLR0} 704, \texttt{COLOR0} 708), \texttt{SAVMSC}, \texttt{ATRACT}, \texttt{CRITIC}, \texttt{RUNAD}, \texttt{RAMTOP} ; référence \texttt{[atari8]}}
+}
+
+@misc{atari8-rom,
+  author       = {{Atari}},
+  title        = {ROM de l'OS XL (révisions 1 et 2) et du BASIC révision~B des Atari 600XL et 800XL},
+  howpublished = {ROM d'origine de l'utilisateur, CRC contrôlé, lues par MAME~0.264 au travers de liens symboliques temporaires ; non diffusées},
+  year         = {1983},
+  note         = {Démarrage de l'OS et recopie des registres fantômes par le VBI, utilisés par \texttt{sprite-verify atari8} ; référence \texttt{[atari8]}}
+}

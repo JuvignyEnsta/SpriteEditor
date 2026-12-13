@@ -40,6 +40,11 @@
 //!   imposées ;
 //! - [`PaletteRule::Slots`] (Hector) : toutes les entrées, chacune ramenée
 //!   à la couleur la plus proche parmi celles que son registre admet ;
+//! - [`PaletteRule::Gtia`] (Atari 8 bits) : les registres ; l'entrée
+//!   calculée par le GTIA (OU de la paire multicolore) n'est jamais
+//!   modifiée, elle est refaite à chaque édition
+//!   ([`crate::model::GtiaPalette::normalize`]) ; en GRAPHICS 8, l'entrée 1
+//!   ne garde que la luminance choisie (sa teinte est celle de l'entrée 0) ;
 //! - [`PaletteRule::Roles`] : entrées partagées et registres propres au
 //!   sprite (modifiés dans `Sprite::own_colors` du sprite courant), jamais
 //!   l'entrée transparente ;
@@ -102,6 +107,9 @@ pub enum EntryAccess {
         /// Entrée dont elle dérive (`index − 32`).
         source: usize,
     },
+    /// Entrée calculée par le GTIA de l'Atari 8 bits
+    /// ([`crate::model::GtiaPalette::derived_entry`]) : pas de registre.
+    GtiaDerived,
     /// Entrée 1 et suivantes d'une règle [`PaletteRule::BackgroundAndSet`] :
     /// elles changent ensemble par [`PaletteScope::choose_set`].
     SetMember,
@@ -152,6 +160,8 @@ pub enum PaletteToolError {
     },
     /// Entrée d'un jeu de couleurs imposé (CGA 320×200).
     SetMember(usize),
+    /// Entrée calculée par le GTIA (Atari 8 bits).
+    GtiaDerived(usize),
     /// Jeu de couleurs inexistant.
     UnknownSet(usize),
     /// Registre propre au sprite sans sprite courant.
@@ -187,6 +197,9 @@ impl fmt::Display for PaletteToolError {
             ),
             PaletteToolError::SetMember(i) => tr!(
                 "l'entrée {i} appartient au jeu de couleurs fixes du matériel : choisir un autre jeu dans la liste « Palette du mode »"
+            ),
+            PaletteToolError::GtiaDerived(i) => tr!(
+                "l'entrée {i} est calculée par le GTIA (OU des couleurs des deux joueurs) : modifier les entrées 1 et 2"
             ),
             PaletteToolError::UnknownSet(i) => tr!("le jeu de couleurs {i} n'existe pas"),
             PaletteToolError::NoSprite(i) => {
@@ -315,6 +328,11 @@ impl PaletteScope {
             }
             Some(PaletteRule::NickFixBias) if index >= 8 => EntryAccess::FixBiasBlock,
             Some(PaletteRule::BackgroundAndSet(_)) if index >= 1 => EntryAccess::SetMember,
+            Some(PaletteRule::Gtia(g @ crate::model::GtiaPalette::PlayerOr))
+                if index == g.derived_entry() =>
+            {
+                EntryAccess::GtiaDerived
+            }
             Some(PaletteRule::SharedThenFixed { shared, .. }) if index >= usize::from(shared) => {
                 EntryAccess::Fixed
             }
@@ -333,6 +351,7 @@ impl PaletteScope {
                 Some(PaletteToolError::HalfBrite { index, source })
             }
             EntryAccess::SetMember => Some(PaletteToolError::SetMember(index)),
+            EntryAccess::GtiaDerived => Some(PaletteToolError::GtiaDerived(index)),
             EntryAccess::Fixed => Some(PaletteToolError::Fixed),
             EntryAccess::Missing => Some(PaletteToolError::Missing(index)),
         }
@@ -502,6 +521,7 @@ impl PaletteScope {
                 EntryAccess::Fixed => return Err(PaletteToolError::Fixed),
                 EntryAccess::Missing => return Err(PaletteToolError::Missing(index)),
                 EntryAccess::SetMember => return Err(PaletteToolError::SetMember(index)),
+                EntryAccess::GtiaDerived => return Err(PaletteToolError::GtiaDerived(index)),
                 EntryAccess::HalfBriteDerived { source } => {
                     return Err(PaletteToolError::HalfBrite { index, source });
                 }
@@ -530,6 +550,11 @@ impl PaletteScope {
                     }
                 }
             }
+        }
+        // Atari 8 bits : l'entrée calculée par le GTIA suit les registres.
+        if let Some(PaletteRule::Gtia(g)) = self.rule {
+            let codes: Vec<u32> = after.entries.iter().map(|c| c.0).collect();
+            after.entries = g.normalize(&codes).into_iter().map(HwColor).collect();
         }
         let mut edits = Vec::new();
         let diff: Vec<usize> = (0..before.entries.len())

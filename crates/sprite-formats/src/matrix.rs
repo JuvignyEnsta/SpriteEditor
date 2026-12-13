@@ -34,9 +34,13 @@ fn colors(m: &ModeProfile) -> String {
                         fixed.len()
                     )
                 }
+                PaletteRule::Slots(slots) if slots.windows(2).all(|w| w[0] == w[1]) => {
+                    t("(registres communs à l'écran)").to_owned()
+                }
                 PaletteRule::Slots(_) => {
                     t("(registres communs, couleurs admises propres à chacun)").to_owned()
                 }
+                PaletteRule::Gtia(g) => tr!("(GTIA : {})", g.describe()),
             };
             tr!("{max_entries} {kind} parmi {}", physical.len())
         }

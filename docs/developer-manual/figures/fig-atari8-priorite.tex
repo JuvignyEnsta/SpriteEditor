@@ -1,0 +1,29 @@
+% Atari 600XL et 800XL : composition de l'image attendue par sprite-verify
+% (PRIOR = 1, avec le bit 4 pour le cinquième joueur et le bit 5 pour les
+% paires multicolores) et désaccord de MAME 0.264.
+% Sources : crates/sprite-verify/src/atari8.rs (Scene::pixel, Pixel),
+% crates/sprite-hardware/src/model.rs (GtiaPalette::normalize) ; Altirra
+% Hardware Reference Manual §6.7 ; MAME 0.264 gtia.cpp (stylo EOR $FF).
+\begin{tikzpicture}[
+    lay/.style={draw, minimum width=5.0cm, minimum height=0.55cm, font=\scriptsize, align=center},
+    ttl/.style={font=\footnotesize\bfseries, anchor=west},
+    txt/.style={font=\scriptsize, anchor=west, align=left},
+    arr/.style={->, >=stealth}]
+  \node[ttl] at (-0.2,4.3) {ordre d'affichage (\texttt{PRIOR} = 1)};
+  \foreach \t/\c [count=\i from 0] in {joueur 0 (\texttt{COLPM0})/blue!25,joueur 1 (\texttt{COLPM1})/blue!20,joueur 2 (\texttt{COLPM2})/blue!15,joueur 3 (\texttt{COLPM3})/blue!10,cinquième joueur : missiles (\texttt{COLPF3}{,} bit~4)/orange!15,champ de jeu (\texttt{COLPF0}--\texttt{COLPF2})/yellow!20,fond et bordure (\texttt{COLBK})/gray!15}
+    \node[lay, fill=\c, anchor=north west] at (0,3.8-\i*0.6) {\t};
+  \node[txt] at (5.5,3.55) {avant};
+  \draw[arr, thick] (5.7,3.3) -- (5.7,-0.3) node[txt, below] {arrière};
+  % Paire multicolore
+  \begin{scope}[shift={(7.4,0)}]
+    \node[ttl] at (-0.2,4.3) {paire multicolore (bit~5 de \texttt{PRIOR})};
+    \node[lay, minimum width=2.4cm, fill=red!15, anchor=north west] at (0,3.8) {joueur pair\\(entrée 1, \texttt{\$46})};
+    \node[lay, minimum width=2.4cm, fill=blue!15, anchor=north west] at (2.8,3.8) {joueur impair\\(entrée 2, \texttt{\$88})};
+    \node[lay, minimum width=5.2cm, fill=green!12, anchor=north west] at (0,2.4) {zone commune : \texttt{\$46} OU \texttt{\$88} = \texttt{\$CE} (entrée 3)};
+    \draw[arr] (1.2,3.0) -- (1.2,2.45);
+    \draw[arr] (4.0,3.0) -- (4.0,2.45);
+    \node[txt, text width=5.6cm, anchor=north west] at (0,1.6)
+      {matériel (Altirra HRM §6.7) : OU des registres, recalculé par \texttt{GtiaPalette::normalize} et vérifié par les tests ;\\
+       MAME 0.264 : stylo \texttt{EOR} (\texttt{\$FF}, \texttt{\#FFFF9D}) ; la scène attendue de \texttt{sprite-verify} reprend cette couleur (\texttt{Pixel::Eor}) pour valider le reste de l'image};
+  \end{scope}
+\end{tikzpicture}

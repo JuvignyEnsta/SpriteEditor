@@ -1,8 +1,8 @@
 //! Test d'intégration : créer → dessiner → animer → sauvegarder → recharger
 //! → exporter → vérifier les métadonnées, pour un profil PC moderne et un
 //! profil rétro contraint (ZX Spectrum, Commodore Plus/4 multicolore, Coleco
-//! ADAM en Graphic II, Micronique Hector), plus la non-régression d'une
-//! conversion de machine.
+//! ADAM en Graphic II, Micronique Hector, Atari 600XL et 800XL), plus la
+//! non-régression d'une conversion de machine.
 
 // Fichier de test : les fonctions utilitaires (non marquées #[test]) peuvent
 // aussi utiliser unwrap (CLAUDE.md §4 autorise unwrap dans les tests).
@@ -458,6 +458,135 @@ fn lynx_full_workflow() {
     let files = run_export(&c.project, "lynx-planar", &ExportScope::Project).unwrap();
     let again = files.iter().find(|f| f.name.ends_with(".lyp")).unwrap();
     assert_eq!(again.bytes, lyp.bytes);
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+/// Atari 600XL et 800XL : sprite logiciel en GRAPHICS 15 (deux frames,
+/// annulation, sauvegarde et rechargement), export `atari-bitmap` relu par le
+/// modèle d'écran à chaque décalage, programme d'exemple, conversion vers
+/// GRAPHICS 7 ; joueur matériel exporté en `atari-player` et relu.
+#[test]
+fn atari_xl_full_workflow() {
+    use sprite_formats::native::atari8::{Bitmap, Screen, decode_player};
+    let (_, mode) = find_mode("atari-xl", "sw-gr15").unwrap();
+    let size = Size::new(13, 7);
+    let mut p = new_project("atari-xl", "sw-gr15", size);
+    let fr0 = SpriteRef::new(0, 0).anim(0).frame(0);
+    {
+        let f = p.frame_mut(fr0).unwrap();
+        for pt in size.rect().points() {
+            let ink = match (pt.x + 2 * pt.y) % 5 {
+                4 => Ink::Erase,
+                v => Ink::Color(v as u32),
+            };
+            f.paint(pt, ink, mode.transparency);
+        }
+    }
+    let copy =
+        sprite_core::tools::transform::shift(p.frame(fr0).unwrap(), 3, 2, true, mode.transparency)
+            .unwrap();
+    let mut h = History::default();
+    h.execute(
+        &mut p,
+        Edit::InsertFrame {
+            anim: fr0.anim,
+            index: 1,
+            frame: Box::new(copy),
+        },
+    )
+    .unwrap();
+    // Une troisième frame annulée ne doit rien laisser.
+    let extra = p.frame(fr0).unwrap().clone();
+    h.execute(
+        &mut p,
+        Edit::InsertFrame {
+            anim: fr0.anim,
+            index: 2,
+            frame: Box::new(extra),
+        },
+    )
+    .unwrap();
+    assert!(h.undo(&mut p).unwrap().is_some());
+    assert_eq!(
+        p.sprite(SpriteRef::new(0, 0)).unwrap().animations[0]
+            .frames
+            .len(),
+        2
+    );
+    let report = validate_project(&p);
+    assert!(!report.has_errors(), "{:?}", report.diagnostics);
+
+    let dir = temp_dir("atari-xl");
+    let path = dir.join("atari.rsprite");
+    save_project(&path, &p).unwrap();
+    let back = load_project(&path).unwrap();
+    assert_eq!(back, p);
+
+    let bitmap = Bitmap::of_mode("sw-gr15").unwrap();
+    let per_frame = bitmap.encoded_len(size);
+    let files = run_export(&back, "atari-bitmap", &ExportScope::Project).unwrap();
+    let a8b = files.iter().find(|f| f.name.ends_with(".a8b")).unwrap();
+    assert_eq!(a8b.bytes.len(), 2 * per_frame);
+    for k in 0..2 {
+        let bytes = &a8b.bytes[k * per_frame..(k + 1) * per_frame];
+        let f = back.frame(SpriteRef::new(0, 0).anim(0).frame(k)).unwrap();
+        // x = 20 à 23 : les quatre décalages du bloc.
+        for x0 in 20..24u32 {
+            let mut screen = Screen::filled(bitmap, [0x1B, 0xE4]);
+            let before = screen.clone();
+            let y0 = 50;
+            assert!(screen.draw(bytes, x0, y0).unwrap());
+            for pt in size.rect().points() {
+                let (x, y) = (x0 + pt.x as u32, y0 + pt.y as u32);
+                let got = screen.value(x, y);
+                if f.is_opaque(pt, mode.transparency) {
+                    assert_eq!(
+                        u32::from(got),
+                        f.pixels.get(pt).unwrap(),
+                        "frame {k} {pt:?}"
+                    );
+                } else {
+                    assert_eq!(got, before.value(x, y), "fond conservé, frame {k} {pt:?}");
+                }
+            }
+            // Hors de l'écran : refus, rien d'écrit.
+            let mut out = before.clone();
+            assert!(!out.draw(bytes, 160 - 12, 0).unwrap());
+            assert_eq!(out, before);
+        }
+    }
+    let files = run_export(&back, "atari-bitmap-asm", &ExportScope::Project).unwrap();
+    assert!(files.iter().any(|f| f.name == "atari_draw.s"));
+    assert!(files.iter().any(|f| f.name == "exemple.s"));
+
+    // GRAPHICS 15 → GRAPHICS 7 : même codage, mêmes octets.
+    let c = convert_project(&back, "atari-xl", "sw-gr7", ConversionOptions::default()).unwrap();
+    assert!(!c.report.has_errors(), "{:?}", c.report.diagnostics);
+    let files = run_export(&c.project, "atari-bitmap", &ExportScope::Project).unwrap();
+    let again = files.iter().find(|f| f.name.ends_with(".a8b")).unwrap();
+    assert_eq!(again.bytes, a8b.bytes);
+
+    // Joueur matériel : 8 pixels de large, bit 7 = pixel de gauche.
+    let (_, pm) = find_mode("atari-xl", "hw-player").unwrap();
+    let psize = Size::new(8, 10);
+    let mut q = new_project("atari-xl", "hw-player", psize);
+    {
+        let f = q.frame_mut(fr0).unwrap();
+        for pt in psize.rect().points() {
+            if (pt.x * pt.y + pt.x) % 3 == 0 {
+                f.paint(pt, Ink::Color(1), pm.transparency);
+            }
+        }
+    }
+    let files = run_export(&q, "atari-pmg", &ExportScope::Project).unwrap();
+    let apm = files.iter().find(|f| f.name.ends_with(".apm")).unwrap();
+    let (hh, rows) = decode_player(&apm.bytes).unwrap();
+    assert_eq!(hh, psize.height);
+    let f = q.frame(fr0).unwrap();
+    for pt in psize.rect().points() {
+        let bit = rows[pt.y as usize] >> (7 - pt.x) & 1;
+        assert_eq!(bit == 1, f.is_opaque(pt, pm.transparency), "{pt:?}");
+    }
     std::fs::remove_dir_all(&dir).unwrap();
 }
 

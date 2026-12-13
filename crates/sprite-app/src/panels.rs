@@ -609,6 +609,7 @@ impl EditorApp {
                             t("registres communs libres + couleurs imposées"),
                         PaletteRule::Slots(_) =>
                             t("registres communs à l'écran, couleurs admises propres à chacun"),
+                        PaletteRule::Gtia(g) => g.describe(),
                     },
                     shared_by
                 ));
@@ -711,6 +712,13 @@ impl EditorApp {
                                 _ => false,
                             };
                             let derived = rule == PaletteRule::HalfBrite && i >= 32;
+                            // Paire multicolore de l'Atari 8 bits : entrée 3 =
+                            // OU des entrées 1 et 2, calculée par le GTIA.
+                            let gtia_derived = matches!(
+                                rule,
+                                PaletteRule::Gtia(g) if g.derived_entry() == i
+                                    && g == sprite_hardware::model::GtiaPalette::PlayerOr
+                            );
                             let set_member =
                                 matches!(rule, PaletteRule::BackgroundAndSet(_)) && i >= 1;
                             if resp.clicked() {
@@ -727,6 +735,11 @@ impl EditorApp {
                                         "Demi-teinte calculée par Denise : modifier l'entrée {}.",
                                         i - 32
                                     ));
+                                } else if shift && gtia_derived {
+                                    self.notify(
+                                        sprite_hardware::palette_tools::PaletteToolError::GtiaDerived(i)
+                                            .to_string(),
+                                    );
                                 } else if shift {
                                     edit_entry = Some(i)
                                 } else if role != Some(SlotRole::Transparent) {

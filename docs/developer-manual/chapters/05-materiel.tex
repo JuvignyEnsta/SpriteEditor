@@ -1633,6 +1633,95 @@ section~\ref{sec:exp-lynx} ; vérification : section~\ref{sec:verif-lynx}.
   \label{fig:lynx-memoire}
 \end{figure}
 
+\subsection{Atari 600XL et 800XL (ajout de l'utilisateur, 2026-12-13)}
+\label{sec:mat-atari8}
+
+\fichier{profiles/atari8.rs} (référence \code{[atari8]}
+\cite{altirra-hrm,mame-atari8,mapping-atari}, ADR-086) décrit la machine
+\code{atari-xl}, placée avant l'Apple~//e dans \code{IMPLEMENTED} : 38~machines
+et 153~modes au décompte de \code{sprite-cli profiles} du 13~décembre 2026.
+Le module \fichier{profiles/atari.rs} reste celui de l'Atari ST : les deux
+familles ne partagent rien. Cinq modes (tableau~\ref{tab:modes-atari8}) :
+deux de sprites \textbf{matériels} (\code{SpriteKind::Hardware}, index~0
+transparent) et trois de sprites \textbf{logiciels} sur les écrans bitmap
+d'ANTIC (\code{Transparency::Mask}, \code{SizeRule::Any} jusqu'à
+l'écran, \code{bitmap\_of(mode)} rend pixels par octet, largeur, lignes et
+mode ANTIC).
+
+\paragraph{Palette.} \code{PALETTE} : 128 couleurs, codes \textbf{pairs}
+\hex{\$00} à \hex{\$FE} (teinte dans les bits 7--4, luminance dans les
+bits 3--1, bit~0 ignoré par le GTIA), RVB de la palette
+\code{atari\_colors} de MAME (stylo = valeur du registre) ; noms de teinte
+\code{H0} à \code{H15}. Un code impair n'existe pas
+(\code{palette.not-physical}).
+
+\begin{table}[htbp]
+  \centering
+  \caption{Modes de l'Atari 600XL et 800XL (\fichier{profiles/atari8.rs}).}
+  \label{tab:modes-atari8}
+  \begin{tabularx}{\linewidth}{@{}lllX@{}}
+    \toprule
+    Mode & Taille & Palette & Remarques \\
+    \midrule
+    \code{hw-player} & 8×1 à 8×240 & \code{Roles} [transparent, propre] & \code{SizeRule::Aligned}, 4 sprites au plus (\code{HardwareLimits}) ; ratio \code{WIDE} \\
+    \code{hw-multicolor} & 8×1 à 8×240 & \code{Gtia(PlayerOr)}, 4 entrées & entrée~3 = (1 OU 2) ; 2 paires au plus \\
+    \code{sw-gr7} & 160×96 (ANTIC D) & \code{Slots(SLOTS4)} & 2 lignes de balayage par ligne ; ratio \code{SQUARE} \\
+    \code{sw-gr15} & 160×192 (ANTIC E) & \code{Slots(SLOTS4)} & ratio \code{WIDE} \\
+    \code{sw-gr8} & 320×192 (ANTIC F) & \code{Gtia(HiresLuma)}, 2 entrées & entrée~1 = teinte de 0 + luminance choisie ; ratio \code{SQUARE} \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\paragraph{Couleurs calculées : \code{PaletteRule::Gtia}.} Deux modes ont
+une entrée qui n'est pas un registre. La règle
+\code{PaletteRule::Gtia(GtiaPalette)} (\fichier{model.rs}) les décrit :
+\code{len()} (4 ou~2), \code{derived\_entry()} (3 ou~1) et
+\code{normalize(codes)}, qui recalcule l'entrée déduite :
+\code{PlayerOr} : $e_3 = (e_1 \mathbin{|} e_2) \mathbin{\&} \hex{\$FE}$ ;
+\code{HiresLuma} : $e_1 = (e_0 \mathbin{\&} \hex{\$F0}) \mathbin{|}
+(e_1 \mathbin{\&} \hex{\$0E})$. Conséquences :
+\code{palette\_tools::PaletteScope::edit} normalise la palette avant de
+calculer la modification (une seule opération annulable) et refuse
+l'entrée~3 de \code{PlayerOr} (\code{EntryAccess::GtiaDerived},
+\code{PaletteToolError::GtiaDerived}) ; \code{validate} émet
+\code{palette.gtia} (nombre d'entrées, ou entrée déduite différente,
+localisée sur \code{palette\_entry}) ; \code{convert} et \code{import}
+choisissent les entrées libres par \code{quantize::gtia\_palette}
+(recherche exhaustive sur les codes, entrée déduite comprise dans
+l'erreur). \code{GRAPHICS~7} et~15 utilisent \code{Slots} avec quatre
+emplacements identiques (\code{SLOTS4}) : la conversion signale alors les
+pertes par un message propre (sans la demi-teinte de l'Hector).
+
+\paragraph{Joueurs et composition.} Un joueur est un octet par ligne
+(bit~7 = pixel de gauche, une horloge couleur par pixel), lu par ANTIC
+dans la zone que donne \code{PMBASE} (figure~\ref{fig:atari8-pm}) ;
+\code{native::atari8::pm\_area(base, double\_line, objet)} calcule cette
+zone. L'agrandissement (\code{SIZEPn}), la position (\code{HPOSPn}) et la
+résolution (simple ou double ligne) sont des registres : ils ne sont pas
+dans l'image et se règlent à l'export. Les priorités et le OU des paires
+sont résumés figure~\ref{fig:atari8-priorite}. Exports :
+section~\ref{sec:exp-atari8} ; vérification :
+section~\ref{sec:verif-atari8}.
+
+\begin{figure}[htbp]
+  \centering
+  \resizebox{\linewidth}{!}{\input{figures/fig-atari8-pm.tex}}
+  \caption{Atari 600XL et 800XL : mémoire des joueurs et des missiles à
+    partir de \code{PMBASE} (simple et double ligne), organisations de la
+    mémoire du programme d'exemple (\code{Memory::K64} et \code{K16}) et
+    en-tête réel d'une frame \code{atari-bitmap}.}
+  \label{fig:atari8-pm}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \resizebox{\linewidth}{!}{\input{figures/fig-atari8-priorite.tex}}
+  \caption{Atari 600XL et 800XL : ordre d'affichage utilisé par l'exemple
+    et par la scène attendue de \code{sprite-verify atari8}, et couleur de
+    la zone commune d'une paire multicolore (matériel et MAME~0.264).}
+  \label{fig:atari8-priorite}
+\end{figure}
+
 \subsection{Thomson TO9 : mode attributs (jalon~5)}
 \label{sec:mat-to9}
 

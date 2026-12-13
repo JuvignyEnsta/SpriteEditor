@@ -3482,6 +3482,126 @@ pendant la boucle finale ; interaction avec un programme de l'utilisateur
 plus long que l'exemple (la limite est recalculée à l'export) ;
 documentation imprimée du BASIC (syntaxe établie par la ROM seulement).
 
+### [atari8] Atari 600XL et 800XL — joueurs du GTIA et écrans bitmap d'ANTIC (demande de l'utilisateur, 2026-12-13, ADR-086)
+
+Machine absente du cahier d'inception : ajout demandé par l'utilisateur
+(« avec un export BASIC si possible »). Identifiant `atari-xl`, distinct de
+l'Atari ST (`atari`, `[atari-st]`). Première tranche : profil, sprites
+matériels et logiciels, exports natifs et 6502, vérification dans MAME ;
+l'export Atari BASIC fera l'objet d'une deuxième tranche (technique
+recommandée dans ADR-086).
+
+**Sources** (lues le 2026-12-13) :
+
+- **Altirra Hardware Reference Manual** (Avery Lee, édition du
+  2026-01-02, virtualdub.org) :
+  - § 4.3 et 4.5 : champ de jeu normal de 160 horloges couleur ; modes
+    bitmap D (160×96, 2 bits par pixel, 2 lignes de balayage par ligne), E
+    (160×192, 2 bits) et F (320×192, 1 bit), 40 octets par ligne ;
+  - § 4.6 : une liste d'affichage ne franchit pas une frontière de 1 Ko ;
+    une ligne d'écran ne franchit pas une frontière de 4 Ko (compteur
+    d'adresse de 12 bits : rechargement `LMS` nécessaire) ;
+  - § 4.13 : `PMBASE` (`$D407`) aligné sur **2 Ko** en simple ligne, **1 Ko**
+    en double ligne ; missiles en +`$300` (+`$180`), joueurs en +`$400`
+    (+`$200`) par pas de `$100` (`$80`) ; données lues sur les lignes de
+    balayage **8 à 247** ;
+  - § 6.2 : position horizontale en horloges couleur, zone visible
+    `$22`–`$DD`, champ de jeu normal `$30`–`$CF` ; position verticale par
+    ligne de balayage, 8 à 247 ;
+  - § 6.3 : registre de couleur = teinte (bits 7–4) et luminance
+    (bits 3–1), **bit 0 ignoré** : 16 × 8 = **128 couleurs** ;
+  - § 6.5 : joueur de 8 bits, un bit par horloge couleur ; `SIZEPn` :
+    `00` ×1, `01` ×2, `10` ×1, `11` ×4 ;
+  - § 6.7 : priorités (`PRIOR`) ; bit 4 : les missiles prennent la couleur
+    de `COLPF3` (cinquième joueur) ; bit 5 : « the resultant color is the
+    bitwise OR » des registres des joueurs 0 et 1 (2 et 3) qui se
+    recouvrent ;
+  - § 6.8 : mode F : fond `COLPF2`, pixel allumé = teinte de `COLPF2` et
+    luminance de `COLPF1`.
+- **MAME 0.264** (sources de la version installée) :
+  - `src/mame/atari/gtia.cpp` : couleurs des joueurs et du champ de jeu,
+    priorités ; la zone commune d'une paire multicolore reçoit le stylo
+    `EOR` (`$FF`, affiché `#FFFF9D`) et non le OU des registres ; en mode F,
+    fond et teinte lus dans `COLBK` ;
+  - `src/mame/atari/antic.cpp` : modes D, E, F, DMA des joueurs ;
+  - `src/mame/atari/atari400.cpp` : palette `atari_colors` (pen = valeur du
+    registre), pilotes `a600xl` (16 Ko) et `a800xl` (64 Ko, NTSC), tous deux
+    marqués `MACHINE_IMPERFECT_GRAPHICS` ; `-listmedia` : pas de
+    chargement direct de `.xex`.
+- **Mapping the Atari** (Ian Chadwick, édition XL) : registres fantômes de
+  l'OS recopiés à chaque VBI : `SDMCTL` 559 (→ `DMACTL`), `SDLSTL`
+  560/561, `GPRIOR` 623 (→ `PRIOR`), `PCOLR0`–`PCOLR3` 704–707,
+  `COLOR0`–`COLOR4` 708–712 ; `SAVMSC` (`$58`/`$59`), `ATRACT` (`$4D`),
+  `CRITIC` (`$42`), `RUNAD` (`$2E0`), `RAMTOP` (106).
+- **Format binaire de l'Atari DOS 2** (`.xex`) : `$FFFF`, puis segments
+  (début, fin, octets) ; un segment écrit en `RUNAD` donne l'adresse de
+  lancement.
+- **ROM de l'utilisateur** (lues en place, CRC contrôlé, liens
+  symboliques aux noms de MAME créés sous `target/verify/atari8/roms` et
+  supprimés après chaque exécution) : `ROM_BASIC_B` (BASIC révision B, CRC
+  `f0202fb3`, `co60302a.rom`), `ATARIXL.ROM` (OS du 800XL, révision 2,
+  `1f9cd270`, `co61598b.rom`), `ROM_OS_BB00R1` (OS du 600XL, révision 1,
+  `643bcc98`, `co62024.rom`).
+
+**Décisions** (`profiles::atari8`, `native::atari8`) :
+
+- palette physique de 128 codes **pairs** (`$00`, `$02`… `$FE`), RVB de la
+  palette de MAME ; un code impair n'existe pas (refusé) ;
+- `hw-player` : 8 pixels de large, 1 à 240 lignes, index 0 transparent,
+  index 1 = couleur du joueur (`COLPMn`, propre au sprite) ; au plus
+  4 joueurs plus le cinquième, aucune limite par ligne ; agrandissement et
+  résolution double ligne réglés à l'export ;
+- `hw-multicolor` : paire de joueurs superposés, index 1 (pair), 2
+  (impair), 3 (les deux) ; entrée 3 = (entrée 1 OU entrée 2), **recalculée**
+  par l'éditeur (`PaletteRule::Gtia(PlayerOr)`) ; écart signalé par
+  `palette.gtia` ;
+- `sw-gr7`, `sw-gr15` : 4 registres communs (`COLBK`, `COLPF0`–`COLPF2`),
+  valeur du pixel = index ; `sw-gr8` : 2 entrées, entrée 1 = teinte de
+  l'entrée 0 et luminance choisie (`PaletteRule::Gtia(HiresLuma)`) ;
+  transparence par masque ;
+- ratios des pixels (joueur et GRAPHICS 15 deux fois plus larges que hauts,
+  GRAPHICS 7 et 8 carrés) : approximations, **non mesurées** ;
+- organisations de mémoire de l'exemple : `memoire=64` (programme
+  `$2000`–`$77FF`, joueurs `$7800`, liste d'affichage `$8100`, écran
+  `$81F0`–`$9FEF`) et `memoire=16` (`$0800`–`$17FF`, `$1800`, `$2100`,
+  `$21F0`–`$3FEF`) ; rechargement `LMS` à la ligne d'écran qui commence en
+  `$9000` (`$3000`) ; chaque ligne reste dans un bloc de 4 Ko (test
+  `layouts_keep_antic_lines_inside_4k_blocks`).
+
+**Vérification** (`sprite-verify atari8`, 2026-12-13, MAME 0.264 sans
+fenêtre ; le script Lua attend 6 s de temps émulé et `CRITIC` = 0, écrit
+les segments du `.xex`, efface les drapeaux I et D, et part de `RUNAD` ; la
+pile n'est pas touchée, sans quoi le VBI de l'OS ne recopie plus les
+registres fantômes ; fin détectée sur la boucle finale ; capture de 335×239
+= horloges 44 à 211, 2 pixels par horloge, lignes de balayage 15 à 253 ;
+comparaison des lignes 15 à 246 à la scène attendue : bordure `COLBK`,
+écran du modèle `native::atari8::Screen` (concordant avec la peinture
+directe de l'image éditée), joueurs par priorité 0 > 1 > 2 > 3 >
+cinquième > champ de jeu) :
+
+| Cas | Contenu | Pilotes | Résultat |
+|---|---|---|---|
+| `joueurs-16k` | joueurs 0 à 3 (×1, ×2, ×4, ×1) et cinquième joueur, 8×24, simple ligne, `memoire=16` | `a800xl`, `a600xl` | **0 pixel différent** |
+| `joueurs-double` | joueurs 8×24 en double ligne (48 lignes de balayage), `memoire=64` | `a800xl` | **0 pixel différent** |
+| `paires` | deux paires multicolores 8×24 (×1, ×2), `memoire=16` ; zone commune comparée à la couleur `EOR` de MAME | `a800xl`, `a600xl` | **0 pixel différent** |
+| `gr15-16k` | ANTIC E, 16×16 à 4 couleurs et trous, décalages 0 à 3, `memoire=16` | `a800xl`, `a600xl` | **0 pixel différent** |
+| `gr15-bords` | ANTIC E, 13×9 aux bords de l'écran, deux positions refusées (rien d'écrit) | `a800xl` | **0 pixel différent** |
+| `gr7` | ANTIC D, 13×9 | `a800xl` | **0 pixel différent** |
+| `gr8` | ANTIC F, 24×20, décalages 0, 3, 5, 7 | `a800xl` | **0 pixel différent** |
+
+Aucun processus `mame` restant (`ps`), répertoire des liens supprimé.
+
+**Désaccords avec MAME 0.264** (documentés, contournés) : couleur de la
+zone commune multicolore (`EOR` au lieu du OU : le OU n'est validé que par
+les tests, statut `validé par tests` pour `hw-multicolor`) ; mode F :
+`COLBK` au lieu de `COLPF2` (l'exemple écrit la même valeur dans les deux
+registres) ; ligne de balayage 247 laissée noire (non comparée).
+
+**Non vérifié** : matériel réel ; ratios des pixels ; couleurs PAL ;
+artefacts NTSC de GRAPHICS 8 ; modes 9 à 11 du GTIA ; 600XL étendu à
+64 Ko (organisation `memoire=64` essayée seulement sur `a800xl`) ; export
+BASIC (deuxième tranche).
+
 ### [atari-st] Atari ST / STE — sprites logiciels en bitplans (jalon 4)
 
 | Point | Valeur retenue | Confiance |

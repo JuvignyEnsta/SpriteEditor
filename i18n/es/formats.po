@@ -7131,3 +7131,267 @@ msgstr "HL = 2: sprite o frame inexistente"
 
 msgid "table des sprites et frames lynx-planar (voir le manifeste)"
 msgstr "tabla de sprites y frames lynx-planar (véase el manifiesto)"
+
+msgid "$CB/$CC = masques du bloc"
+msgstr "$CB/$CC = máscaras del bloque"
+
+msgid "$CD/$CE = données (masques + L)"
+msgstr "$CD/$CE = datos (máscaras + L)"
+
+msgid "$CF = ligne y. Écran : SAVMSC ($58/$59), 40 octets par ligne."
+msgstr "$CF = línea y. Pantalla: SAVMSC ($58/$59), 40 bytes por línea."
+
+msgid "$D0/$D1 = SAVMSC + 40 y + x / P"
+msgstr "$D0/$D1 = SAVMSC + 40 y + x / P"
+
+msgid "Assemblage : vasm6502_oldstyle -Fbin -o exemple.xex exemple.s"
+msgstr "Ensamblado: vasm6502_oldstyle -Fbin -o exemple.xex exemple.s"
+
+msgid "atari_draw : sprite masqué sur l'écran bitmap ANTIC {antic} (format atari-bitmap)."
+msgstr "atari_draw: sprite enmascarado en la pantalla bitmap ANTIC {antic} (formato atari-bitmap)."
+
+msgid "atari_pm_put : copie d'une frame atari-player dans la zone d'un joueur ({bytes} octets)."
+msgstr "atari_pm_put: copia un frame atari-player en la zona de un jugador ({bytes} bytes)."
+
+msgid "ATRACT : pas d'économiseur d'écran"
+msgstr "ATRACT: sin salvapantallas"
+
+msgid "au-delà de la zone"
+msgstr "más allá de la zona"
+
+msgid "au-delà des 128 octets"
+msgstr "más allá de los 128 bytes"
+
+msgid "au-delà des 40 octets de la ligne"
+msgstr "más allá de los 40 bytes de la línea"
+
+msgid "colonne en octets = x / P"
+msgstr "columna en bytes = x / P"
+
+msgid "COLOR3 : couleur du cinquième joueur"
+msgstr "COLOR3: color del quinto jugador"
+
+msgid "CPU 6502C (SALLY), vasm6502_oldstyle ; Atari 600XL et 800XL."
+msgstr "CPU 6502C (SALLY), vasm6502_oldstyle; Atari 600XL y 800XL."
+
+msgid "décalage du bloc dans la frame"
+msgstr "desplazamiento del bloque en el frame"
+
+msgid "décalage s = x mod P"
+msgstr "desplazamiento s = x mod P"
+
+msgid "destination = zone + y"
+msgstr "destino = zona + y"
+
+msgid "Détruit A, X, Y, $CB-$D1 ; interruptions non modifiées."
+msgstr "Destruye A, X, Y, $CB-$D1; interrupciones sin cambios."
+
+msgid "Détruit A, Y, $CB-$CE ; interruptions non modifiées."
+msgstr "Destruye A, Y, $CB-$CE; interrupciones sin cambios."
+
+msgid "DMACTL : coupé tout de suite"
+msgstr "DMACTL: desactivado de inmediato"
+
+msgid "du joueur (PMBASE + ...), $CF = premier octet y dans la zone."
+msgstr "del jugador (PMBASE + ...), $CF = primer byte y en la zona."
+
+msgid "Écran : {range} (ANTIC {antic}, {lines} lignes)."
+msgstr "Pantalla: {range} (ANTIC {antic}, {lines} líneas)."
+
+msgid "écran : motif de fond"
+msgstr "pantalla: motivo de fondo"
+
+msgid "Effet : écran = (écran AND masque) OR données (bloc du décalage x mod {ppb})."
+msgstr "Efecto: pantalla = (pantalla AND máscara) OR datos (bloque del desplazamiento x mod {ppb})."
+
+msgid "Entrée (page zéro) : $CB/$CC = frame, $CD/$CE = colonne x en pixels,"
+msgstr "Entrada (página cero): $CB/$CC = frame, $CD/$CE = columna x en píxeles,"
+
+msgid "Entrée (page zéro) : $CB/$CC = frame (h puis h octets), $CD/$CE = zone"
+msgstr "Entrada (página cero): $CB/$CC = frame (h y luego h bytes), $CD/$CE = zona"
+
+msgid "Fichier .xex (binaire de l'Atari DOS 2) : $FFFF, segment du programme, segment RUNAD ($02E0)."
+msgstr "Fichero .xex (binario del Atari DOS 2): $FFFF, segmento del programa, segmento RUNAD ($02E0)."
+
+msgid "GPRIOR (ombre de PRIOR)"
+msgstr "GPRIOR (sombra de PRIOR)"
+
+msgid "GRACTL : joueurs et missiles coupés"
+msgstr "GRACTL: jugadores y misiles desactivados"
+
+msgid "GRACTL : joueurs et missiles reçus"
+msgstr "GRACTL: jugadores y misiles recibidos"
+
+msgid "ligne suivante du bloc : + 2 L"
+msgstr "línea siguiente del bloque: + 2 L"
+
+msgid "liste d'affichage copiée"
+msgstr "lista de visualización copiada"
+
+msgid "L = octets par ligne du bloc"
+msgstr "L = bytes por línea del bloque"
+
+msgid "mémoire des joueurs effacée (2 Ko)"
+msgstr "memoria de los jugadores borrada (2 KB)"
+
+msgid "octets du joueur : frame + 1"
+msgstr "bytes del jugador: frame + 1"
+
+msgid "pas d'une ligne du bloc : 2 L"
+msgstr "paso de una línea del bloque: 2 L"
+
+msgid "Programme Atari 600XL / 800XL d'exemple généré par l'éditeur de sprites rétro (joueurs, atari_pm_put)."
+msgstr "Programa de ejemplo Atari 600XL / 800XL generado por el editor de sprites retro (jugadores, atari_pm_put)."
+
+msgid "Programme Atari 600XL / 800XL d'exemple généré par l'éditeur de sprites rétro (sprite logiciel, atari_draw)."
+msgstr "Programa de ejemplo Atari 600XL / 800XL generado por el editor de sprites retro (sprite por software, atari_draw)."
+
+msgid "Programme et données : {code} ; joueurs : {pm} ; liste d'affichage : {dlist}."
+msgstr "Programa y datos: {code}; jugadores: {pm}; lista de visualización: {dlist}."
+
+msgid "SAVMSC : écran lu par atari_draw"
+msgstr "SAVMSC: pantalla leída por atari_draw"
+
+msgid "SDLSTL : liste d'affichage"
+msgstr "SDLSTL: lista de visualización"
+
+msgid "SDMCTL : DMA d'ANTIC"
+msgstr "SDMCTL: DMA de ANTIC"
+
+msgid "SDMCTL : DMA d'ANTIC coupé (ombre)"
+msgstr "SDMCTL: DMA de ANTIC desactivado (sombra)"
+
+msgid "SIZEM : missiles ×1"
+msgstr "SIZEM: misiles ×1"
+
+msgid "Sortie : C = 0 copié ; C = 1 et rien d'écrit si y + h > {bytes}."
+msgstr "Salida: C = 0 copiado; C = 1 y nada escrito si y + h > {bytes}."
+
+msgid "Sortie : C = 0 dessiné ; C = 1 et rien d'écrit si x + w > {width} ou y + h > {lines}."
+msgstr "Salida: C = 0 dibujado; C = 1 y nada escrito si x + w > {width} o y + h > {lines}."
+
+msgid "(sorties placées avant l'entrée : branches courtes)"
+msgstr "(salidas colocadas antes de la entrada: saltos cortos)"
+
+msgid "Y = 1 + 3 s : entrée du décalage"
+msgstr "Y = 1 + 3 s: entrada del desplazamiento"
+
+msgid "y + h au-delà de l'écran"
+msgstr "y + h más allá de la pantalla"
+
+msgid "frame en ({x}, {y})"
+msgstr "frame en ({x}, {y})"
+
+msgid "joueur {n} : zone {area}, octet {y}"
+msgstr "jugador {n}: zona {area}, byte {y}"
+
+msgid "missiles (cinquième joueur) : zone {area}, octet {y}"
+msgstr "misiles (quinto jugador): zona {area}, byte {y}"
+
+msgid "option memoire : « {v} » (16 ou 64 attendu)"
+msgstr "opción memoire: «{v}» (se espera 16 o 64)"
+
+msgid "option lignes : « {v} » (1 ou 2 attendu)"
+msgstr "opción lignes: «{v}» (se espera 1 o 2)"
+
+msgid "{name} : « {} » {}×{}, {} frame(s) de {} octets"
+msgstr "{name}: «{}» {}×{}, {} frame(s) de {} bytes"
+
+msgid "  couleurs : joueur pair ${:02X} (index 1), joueur impair ${:02X} (index 2), zone commune ${:02X} (OU, index 3) ; PRIOR bit 5 ($20)"
+msgstr "  colores: jugador par ${:02X} (índice 1), jugador impar ${:02X} (índice 2), zona común ${:02X} (O, índice 3); PRIOR bit 5 ($20)"
+
+msgid "  couleur du joueur (COLPMn, ombre 704 + n) : ${:02X} (index 1)"
+msgstr "  color del jugador (COLPMn, sombra 704 + n): ${:02X} (índice 1)"
+
+msgid "hauteur {h} : en double ligne, un joueur affiche au plus 120 octets (240 lignes de balayage)"
+msgstr "altura {h}: en doble línea, un jugador muestra como máximo 120 bytes (240 líneas de barrido)"
+
+msgid "mode sw-gr15 absent"
+msgstr "falta el modo sw-gr15"
+
+msgid "atari_pm.s : routine atari_pm_put ({})."
+msgstr "atari_pm.s: rutina atari_pm_put ({})."
+
+msgid "exemple.s : « {} », frame {}, mémoire {} Ko (programme en ${:04X}, joueurs en ${:04X}) ; objets : {}. vasm6502_oldstyle -Fbin -o exemple.xex exemple.s"
+msgstr "exemple.s: «{}», frame {}, memoria {} KB (programa en ${:04X}, jugadores en ${:04X}); objetos: {}. vasm6502_oldstyle -Fbin -o exemple.xex exemple.s"
+
+msgid "mode {} : pas un écran bitmap de l'Atari"
+msgstr "modo {}: no es una pantalla bitmap del Atari"
+
+msgid "{name} : « {} » {}×{}, {} frame(s) de {len} octets ({} décalages)"
+msgstr "{name}: «{}» {}×{}, {} frame(s) de {len} bytes ({} desplazamientos)"
+
+msgid "  registres de couleur (index 0, 1…) : {}"
+msgstr "  registros de color (índice 0, 1…): {}"
+
+msgid "atari_draw.s : routine atari_draw (ANTIC {:X}, {}×{}, {} pixels par octet)."
+msgstr "atari_draw.s: rutina atari_draw (ANTIC {:X}, {}×{}, {} píxeles por byte)."
+
+msgid "Pas de programme d'exemple : la première frame ({} octets) ne tient pas dans la mémoire du programme avec son code (au plus {room} octets ; essayer memoire=64)."
+msgstr "Sin programa de ejemplo: el primer frame ({} bytes) no cabe en la memoria del programa con su código (como máximo {room} bytes; probar memoire=64)."
+
+msgid "exemple.s : « {} », frame {}, aux positions {} ; mémoire {} Ko (programme en ${:04X}, écran en ${:04X}). vasm6502_oldstyle -Fbin -o exemple.xex exemple.s"
+msgstr "exemple.s: «{}», frame {}, en las posiciones {}; memoria {} KB (programa en ${:04X}, pantalla en ${:04X}). vasm6502_oldstyle -Fbin -o exemple.xex exemple.s"
+
+msgid "mémoire du programme d'exemple : 64 (800XL ou 600XL étendu, programme en $2000 au-dessus d'un DOS) ou 16 (600XL de base, programme en $0800, sans DOS)"
+msgstr "memoria del programa de ejemplo: 64 (800XL o 600XL ampliado, programa en $2000 por encima de un DOS) o 16 (600XL básico, programa en $0800, sin DOS)"
+
+msgid "résolution verticale des joueurs : 1 (un octet par ligne de balayage, 2 Ko) ou 2 (un octet pour deux lignes, 1 Ko)"
+msgstr "resolución vertical de los jugadores: 1 (un byte por línea de barrido, 2 KB) o 2 (un byte para dos líneas, 1 KB)"
+
+msgid "Atari 600XL et 800XL : joueurs (Player/Missile Graphics), un octet par ligne"
+msgstr "Atari 600XL y 800XL: jugadores (Player/Missile Graphics), un byte por línea"
+
+msgid "Par frame : hauteur h (1 octet, 1 à 240) puis h octets, un par ligne, bit 7 = pixel de gauche, 1 = couleur du joueur (index 1), 0 = transparent ; octets à copier dans la zone du joueur (PMBASE × 256 + $400 + $100 × n en simple ligne, + $200 + $80 × n en double ligne ; missiles en + $300 ou + $180 pour le cinquième joueur, même disposition). Paire multicolore : deux frames à la suite, joueur pair (index 1 et 3) puis joueur impair (index 2 et 3), superposées avec le bit 5 de PRIOR (zone commune = OU des deux couleurs, non émulé par MAME : validé par tests). Couleurs : COLPM0 à COLPM3 (ombres 704 à 707)."
+msgstr "Por frame: altura h (1 byte, de 1 a 240) y luego h bytes, uno por línea, bit 7 = píxel izquierdo, 1 = color del jugador (índice 1), 0 = transparente; bytes que se copian en la zona del jugador (PMBASE × 256 + $400 + $100 × n en línea simple, + $200 + $80 × n en doble línea; misiles en + $300 o + $180 para el quinto jugador, misma disposición). Par multicolor: dos frames seguidos, jugador par (índices 1 y 3) y luego jugador impar (índices 2 y 3), superpuestos con el bit 5 de PRIOR (zona común = O de los dos colores, no emulado por MAME: validado por pruebas). Colores: COLPM0 a COLPM3 (sombras 704 a 707)."
+
+msgid "Atari 600XL et 800XL : routine 6502 des joueurs (vasm) + programme d'exemple .xex"
+msgstr "Atari 600XL y 800XL: rutina 6502 de los jugadores (vasm) + programa de ejemplo .xex"
+
+msgid "atari_pm.s : routine atari_pm_put (6502, vasm6502_oldstyle) : page zéro $CB/$CC = frame atari-player, $CD/$CE = zone du joueur, $CF = premier octet ; C = 1 et rien d'écrit si la frame dépasse la zone (256 octets en simple ligne, 128 en double) ; détruit A, Y, $CB–$CE. exemple.s : vasm6502_oldstyle -Fbin -o exemple.xex exemple.s produit un binaire .xex de l'Atari DOS 2 (option memoire : 64 = programme en $2000, 16 = en $0800 pour le 600XL de base, sans DOS) : écran ANTIC E au motif de fond, joueurs 0 à 3 (×1, ×2, ×4, ×1) et cinquième joueur (missiles, couleur COLPF3), ou deux paires multicolores (×1, ×2) ; lignes=1 ou lignes=2."
+msgstr "atari_pm.s: rutina atari_pm_put (6502, vasm6502_oldstyle): página cero $CB/$CC = frame atari-player, $CD/$CE = zona del jugador, $CF = primer byte; C = 1 y nada escrito si el frame sobrepasa la zona (256 bytes en línea simple, 128 en doble); destruye A, Y, $CB–$CE. exemple.s: vasm6502_oldstyle -Fbin -o exemple.xex exemple.s produce un binario .xex del Atari DOS 2 (opción memoire: 64 = programa en $2000, 16 = en $0800 para el 600XL básico, sin DOS): pantalla ANTIC E con motivo de fondo, jugadores 0 a 3 (×1, ×2, ×4, ×1) y quinto jugador (misiles, color COLPF3), o dos pares multicolores (×1, ×2); lignes=1 o lignes=2."
+
+msgid "double ligne, zones de 128 octets"
+msgstr "doble línea, zonas de 128 bytes"
+
+msgid "simple ligne, zones de 256 octets"
+msgstr "línea simple, zonas de 256 bytes"
+
+msgid "Atari 600XL et 800XL : sprite logiciel masqué (GRAPHICS 7, 15, 8), décalages précalculés"
+msgstr "Atari 600XL y 800XL: sprite por software enmascarado (GRAPHICS 7, 15, 8), desplazamientos precalculados"
+
+msgid "Par frame : en-tête de 1 + 3P octets (P = pixels par octet : 4 en GRAPHICS 7 et 15, 8 en GRAPHICS 8) : hauteur h, puis pour chaque décalage s = 0 à P − 1 la largeur L_s = (w + s + P − 1) / P en octets et le décalage du bloc (2 octets, poids faible d'abord) ; puis P blocs : pour chaque ligne, L_s octets de masque puis L_s octets de données. Pixel de gauche dans les bits de poids fort (comme l'écran, 40 octets par ligne) ; masque 1 = écran conservé, 0 = pixel du sprite ; données = index du pixel (0 = COLBK, 1 = COLPF0, 2 = COLPF1, 3 = COLPF2 ; en GRAPHICS 8, 0 = fond, 1 = luminance de COLPF1). Affichage : écran = (écran AND masque) OR données."
+msgstr "Por frame: cabecera de 1 + 3P bytes (P = píxeles por byte: 4 en GRAPHICS 7 y 15, 8 en GRAPHICS 8): altura h y, para cada desplazamiento s = 0 a P − 1, la anchura L_s = (w + s + P − 1) / P en bytes y el desplazamiento del bloque (2 bytes, primero el de menor peso); luego P bloques: para cada línea, L_s bytes de máscara y luego L_s bytes de datos. Píxel izquierdo en los bits de mayor peso (como la pantalla, 40 bytes por línea); máscara 1 = pantalla conservada, 0 = píxel del sprite; datos = índice del píxel (0 = COLBK, 1 = COLPF0, 2 = COLPF1, 3 = COLPF2; en GRAPHICS 8, 0 = fondo, 1 = luminancia de COLPF1). Visualización: pantalla = (pantalla AND máscara) OR datos."
+
+msgid "Atari 600XL et 800XL : routine 6502 d'affichage masqué (vasm) + programme d'exemple .xex"
+msgstr "Atari 600XL y 800XL: rutina 6502 de dibujo enmascarado (vasm) + programa de ejemplo .xex"
+
+msgid "atari_draw.s : routine atari_draw (6502, vasm6502_oldstyle) du mode : page zéro $CB/$CC = frame atari-bitmap, $CD/$CE = colonne x en pixels, $CF = ligne y ; écran à l'adresse de SAVMSC ($58/$59), 40 octets par ligne ; C = 1 et rien d'écrit si x + w dépasse la largeur ou y + h la hauteur ; détruit A, X, Y, $CB–$D1. exemple.s : vasm6502_oldstyle -Fbin -o exemple.xex exemple.s produit un binaire .xex de l'Atari DOS 2 (option memoire : 64 = programme en $2000, 16 = en $0800 pour le 600XL de base, sans DOS) : liste d'affichage du mode, écran au motif de fond, couleurs de la palette, frame dessinée à quatre positions (décalages différents)."
+msgstr "atari_draw.s: rutina atari_draw (6502, vasm6502_oldstyle) del modo: página cero $CB/$CC = frame atari-bitmap, $CD/$CE = columna x en píxeles, $CF = línea y; pantalla en la dirección de SAVMSC ($58/$59), 40 bytes por línea; C = 1 y nada escrito si x + w sobrepasa la anchura o y + h la altura; destruye A, X, Y, $CB–$D1. exemple.s: vasm6502_oldstyle -Fbin -o exemple.xex exemple.s produce un binario .xex del Atari DOS 2 (opción memoire: 64 = programa en $2000, 16 = en $0800 para el 600XL básico, sin DOS): lista de visualización del modo, pantalla con motivo de fondo, colores de la paleta, frame dibujado en cuatro posiciones (desplazamientos distintos)."
+
+msgid "palette du GTIA : {}"
+msgstr "paleta del GTIA: {}"
+
+msgid "(GTIA : {})"
+msgstr "(GTIA: {})"
+
+msgid "pixel ({}, {}) : valeur hors des {} couleurs du mode"
+msgstr "píxel ({}, {}): valor fuera de los {} colores del modo"
+
+msgid "frame {}×{} : un joueur fait 8 pixels de large et 1 à {PLAYER_LINES} lignes"
+msgstr "frame {}×{}: un jugador mide 8 píxeles de ancho y de 1 a {PLAYER_LINES} líneas"
+
+msgid "frame Atari tronquée ou incohérente"
+msgstr "frame Atari truncado o incoherente"
+
+msgid "frame {}×{} : l'écran fait {}×{} pixels"
+msgstr "frame {}×{}: la pantalla mide {}×{} píxeles"
+
+msgid "frame {}×{} : {len} octets avec ses {} décalages, plus que les 65 535 adressables par le 6502"
+msgstr "frame {}×{}: {len} bytes con sus {} desplazamientos, más que los 65 535 direccionables por el 6502"
+
+msgid "fichier .xex tronqué ou incohérent"
+msgstr "fichero .xex truncado o incoherente"
+
+msgid "(registres communs à l'écran)"
+msgstr "(registros comunes a la pantalla)"

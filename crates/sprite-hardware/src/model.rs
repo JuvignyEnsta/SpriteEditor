@@ -340,6 +340,84 @@ pub enum PaletteRule {
     /// `profiles::hector`). Tous les sprites de l'écran partagent ces
     /// registres.
     Slots(&'static [&'static [u32]]),
+    /// Atari 8 bits (GTIA) : palette dont une entrée est **calculée** par le
+    /// circuit à partir des autres (voir [`GtiaPalette`]) ; toutes les
+    /// entrées sont des registres de couleur (valeurs paires, 128 couleurs).
+    Gtia(GtiaPalette),
+}
+
+/// Règle de palette du GTIA de l'Atari 8 bits ([`PaletteRule::Gtia`]) :
+/// une entrée n'a pas de registre propre, sa couleur est **déduite** des
+/// autres par le circuit (référence `atari8` de `verification.md`, voir
+/// `profiles::atari8`). [`GtiaPalette::normalize`] la recalcule ; la
+/// validation refuse une palette qui en diffère.
+///
+/// ```
+/// use sprite_hardware::model::GtiaPalette;
+/// // Paire multicolore : entrée 3 = OU des registres des deux joueurs.
+/// assert_eq!(GtiaPalette::PlayerOr.normalize(&[0, 0x46, 0x88, 0]), vec![0, 0x46, 0x88, 0xCE]);
+/// // GRAPHICS 8 : entrée 1 = teinte de COLPF2 + luminance de COLPF1.
+/// assert_eq!(GtiaPalette::HiresLuma.normalize(&[0x94, 0x0E]), vec![0x94, 0x9E]);
+/// ```
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum GtiaPalette {
+    /// Paire de joueurs superposés en multicolore (bit 5 de `PRIOR`) :
+    /// 4 entrées, 0 transparent, 1 = `COLPM` du joueur pair, 2 = `COLPM` du
+    /// joueur impair, 3 = **OU** des entrées 1 et 2 (zone commune).
+    PlayerOr,
+    /// ANTIC F (GRAPHICS 8) : 2 entrées, 0 = `COLPF2` (fond), 1 = teinte de
+    /// `COLPF2` (bits 7–4 de l'entrée 0) et luminance de `COLPF1` (bits 3–1
+    /// de l'entrée 1).
+    HiresLuma,
+}
+
+impl GtiaPalette {
+    /// Nombre d'entrées exigé.
+    pub fn len(self) -> usize {
+        match self {
+            GtiaPalette::PlayerOr => 4,
+            GtiaPalette::HiresLuma => 2,
+        }
+    }
+
+    /// Toujours faux (une règle a au moins deux entrées).
+    pub fn is_empty(self) -> bool {
+        false
+    }
+
+    /// Index de l'entrée calculée par le circuit.
+    pub fn derived_entry(self) -> usize {
+        match self {
+            GtiaPalette::PlayerOr => 3,
+            GtiaPalette::HiresLuma => 1,
+        }
+    }
+
+    /// Codes `codes` dont l'entrée calculée est refaite à partir des autres
+    /// (les entrées manquantes valent 0 ; les entrées en trop sont gardées).
+    pub fn normalize(self, codes: &[u32]) -> Vec<u32> {
+        let mut out = codes.to_vec();
+        if out.len() < self.len() {
+            out.resize(self.len(), 0);
+        }
+        match self {
+            GtiaPalette::PlayerOr => out[3] = (out[1] | out[2]) & 0xFE,
+            GtiaPalette::HiresLuma => out[1] = (out[0] & 0xF0) | (out[1] & 0x0E),
+        }
+        out
+    }
+
+    /// Description de la règle, traduite dans la langue courante.
+    pub fn describe(self) -> &'static str {
+        match self {
+            GtiaPalette::PlayerOr => t(
+                "entrée 0 transparente, 1 et 2 libres (registres des deux joueurs), 3 = OU des entrées 1 et 2 (calculée)",
+            ),
+            GtiaPalette::HiresLuma => t(
+                "entrée 0 libre (COLPF2), entrée 1 = teinte de l'entrée 0 et luminance choisie (COLPF1)",
+            ),
+        }
+    }
 }
 
 /// Jeu de couleurs imposé d'une règle [`PaletteRule::BackgroundAndSet`].

@@ -60,6 +60,10 @@
 //! - 6502 (vasm `vasm6502_oldstyle`) : [`ORIC_DRAW_MASKED`] et
 //!   [`oric_example_tap`] (Oric) ; [`PLUS4_DRAW_MASKED`] et
 //!   [`plus4_example_prg`] (Commodore Plus/4, C16 et C116, TED) ;
+//!   [`atari_draw_routine`], [`atari_pm_routine`] et
+//!   [`atari_example_xex`] (Atari 600XL et 800XL : sprite masqué sur un
+//!   écran bitmap d'ANTIC, joueurs ; binaire `.xex` de l'Atari DOS 2
+//!   produit par l'assembleur) ;
 //! - Intel 8080 (sjasmplus `--i8080`), DAI : [`dai_draw_routine`] et
 //!   [`dai_example_bin`] (liste d'affichage du générateur graphique) ;
 //! - Z80 (sjasmplus), Enterprise : [`EP_DRAW_MASKED`] et [`ep_example_com`]
@@ -7508,4 +7512,518 @@ mod tests {
         assert_eq!(sna.len(), 49179); // en-tête 27 octets + 48 Ko
         std::fs::remove_dir_all(&dir).unwrap();
     }
+}
+
+// ---------------------------------------------------------------------------
+// Atari 600XL et 800XL (ANTIC + GTIA)
+// ---------------------------------------------------------------------------
+
+/// Routine 6502 d'affichage masqué sur un écran bitmap d'ANTIC (modes D, E
+/// et F : GRAPHICS 7, 15 et 8), format `atari-bitmap` (voir
+/// `native::atari8`), au pixel près.
+///
+/// - **CPU** : 6502C (SALLY) ; **assembleur** : `vasm6502_oldstyle` ;
+/// - **entrée** (page zéro, libre sous l'OS et l'Atari BASIC selon
+///   *Mapping the Atari*) : `$CB`/`$CC` = adresse d'une frame,
+///   `$CD`/`$CE` = colonne `x` en pixels, `$CF` = ligne `y` ; l'écran est à
+///   l'adresse de `SAVMSC` (`$58`/`$59`), 40 octets par ligne, lignes
+///   consécutives (la liste d'affichage recharge l'adresse au passage
+///   d'une frontière de 4 Ko) ;
+/// - **effet** : avec le bloc du décalage `x mod P`, pour chaque octet
+///   `écran = (écran AND masque) OR données` ;
+/// - **sortie** : `C` = 0 si la frame est dessinée ; `C` = 1 et **rien**
+///   n'est écrit si elle dépasse la ligne (`x / P + L > 40`, soit `x + w`
+///   au-delà de la largeur) ou l'écran (`y + h` au-delà des lignes) ;
+/// - **détruit** : A, X, Y, `$CB`–`$D1` ; interruptions non modifiées ;
+///   variables internes dans la routine (elle doit être en RAM).
+pub fn atari_draw_routine(bitmap: crate::native::atari8::Bitmap) -> String {
+    let shifts = bitmap.ppb.trailing_zeros();
+    let lsr = "        lsr\n".repeat(shifts as usize - 1);
+    format!(
+        r#"; ---------------------------------------------------------------------------
+; atari_draw : sprite masqué sur l'écran bitmap ANTIC {antic:X} (format atari-bitmap).
+;   CPU 6502C (SALLY), vasm6502_oldstyle ; Atari 600XL et 800XL.
+;   Entrée (page zéro) : $CB/$CC = frame, $CD/$CE = colonne x en pixels,
+;   $CF = ligne y. Écran : SAVMSC ($58/$59), 40 octets par ligne.
+;   Sortie : C = 0 dessiné ; C = 1 et rien d'écrit si x + w > {width} ou y + h > {lines}.
+;   Effet : écran = (écran AND masque) OR données (bloc du décalage x mod {ppb}).
+;   Détruit A, X, Y, $CB-$D1 ; interruptions non modifiées.
+; ---------------------------------------------------------------------------
+ad_done:
+        clc                     ; (sorties placées avant l'entrée : branches courtes)
+        rts
+ad_out:
+        sec
+        rts
+atari_draw:
+        ldy #0
+        lda ($CB),y             ; hauteur h
+        beq ad_done
+        sta ad_h
+        clc
+        adc $CF
+        bcs ad_out
+        cmp #{lines_plus}
+        bcs ad_out              ; y + h au-delà de l'écran
+        lda $CE
+        cmp #2
+        bcs ad_out              ; x >= 512
+        lda $CD
+        and #{ppb_mask}
+        sta ad_s                ; décalage s = x mod P
+        lsr $CE                 ; colonne en octets = x / P
+        ror $CD
+        lda $CD
+{lsr}        sta ad_bx
+        lda ad_s                ; Y = 1 + 3 s : entrée du décalage
+        asl
+        adc ad_s
+        tay
+        iny
+        lda ($CB),y
+        sta ad_w                ; L = octets par ligne du bloc
+        clc
+        adc ad_bx
+        cmp #41
+        bcs ad_out              ; au-delà des 40 octets de la ligne
+        iny
+        lda ($CB),y             ; décalage du bloc dans la frame
+        sta ad_t
+        iny
+        lda ($CB),y
+        tax
+        clc                     ; $CB/$CC = masques du bloc
+        lda $CB
+        adc ad_t
+        sta $CB
+        txa
+        adc $CC
+        sta $CC
+        clc                     ; $CD/$CE = données (masques + L)
+        lda $CB
+        adc ad_w
+        sta $CD
+        lda $CC
+        adc #0
+        sta $CE
+        lda #0                  ; $D0/$D1 = SAVMSC + 40 y + x / P
+        sta $D1
+        lda $CF
+        asl
+        rol $D1
+        asl
+        rol $D1
+        asl
+        rol $D1
+        sta ad_t                ; 8 y
+        ldx $D1
+        stx ad_t2
+        asl
+        rol $D1
+        asl
+        rol $D1                 ; 32 y
+        clc
+        adc ad_t
+        sta $D0
+        lda $D1
+        adc ad_t2
+        sta $D1                 ; 40 y
+        clc
+        lda $D0
+        adc $58
+        sta $D0
+        lda $D1
+        adc $59
+        sta $D1
+        clc
+        lda $D0
+        adc ad_bx
+        sta $D0
+        lda $D1
+        adc #0
+        sta $D1
+        lda ad_w                ; pas d'une ligne du bloc : 2 L
+        asl
+        sta ad_t
+ad_row:
+        ldy #0
+ad_byte:
+        lda ($D0),y
+        and ($CB),y             ; masque
+        ora ($CD),y             ; données
+        sta ($D0),y
+        iny
+        cpy ad_w
+        bne ad_byte
+        clc                     ; ligne suivante du bloc : + 2 L
+        lda $CB
+        adc ad_t
+        sta $CB
+        lda $CC
+        adc #0
+        sta $CC
+        clc
+        lda $CD
+        adc ad_t
+        sta $CD
+        lda $CE
+        adc #0
+        sta $CE
+        clc                     ; ligne suivante de l'écran : + 40
+        lda $D0
+        adc #40
+        sta $D0
+        lda $D1
+        adc #0
+        sta $D1
+        dec ad_h
+        bne ad_row
+        clc
+        rts
+ad_h:   byte 0
+ad_s:   byte 0
+ad_bx:  byte 0
+ad_w:   byte 0
+ad_t:   byte 0
+ad_t2:  byte 0
+"#,
+        antic = bitmap.antic,
+        width = bitmap.width,
+        lines = bitmap.lines,
+        lines_plus = bitmap.lines + 1,
+        ppb = bitmap.ppb,
+        ppb_mask = bitmap.ppb - 1,
+        lsr = lsr,
+    )
+}
+
+/// Routine 6502 de copie d'une frame `atari-player` dans la mémoire d'un
+/// joueur (ou des missiles réunis en cinquième joueur).
+///
+/// - **CPU** : 6502C (SALLY) ; **assembleur** : `vasm6502_oldstyle` ;
+/// - **entrée** (page zéro) : `$CB`/`$CC` = frame (`h` puis `h` octets),
+///   `$CD`/`$CE` = début de la zone de l'objet (`native::atari8::pm_area`),
+///   `$CF` = premier octet `y` dans la zone (ligne de balayage `y` en
+///   simple ligne, `2y` et `2y + 1` en double ligne) ;
+/// - **effet** : copie des `h` octets en `zone + y` ; les autres octets de
+///   la zone ne changent pas (pour déplacer verticalement, effacer
+///   l'ancienne position ou prévoir des lignes vides autour du dessin) ;
+/// - **sortie** : `C` = 0 si copié ; `C` = 1 et rien d'écrit si `y + h`
+///   dépasse la zone (256 octets en simple ligne, 128 en double ligne) ;
+/// - **détruit** : A, Y, `$CB`–`$CE` ; interruptions non modifiées.
+pub fn atari_pm_routine(double_line: bool) -> String {
+    let (bytes, check) = if double_line {
+        (
+            128,
+            "        cmp #128\n        bcs apm_out             ; au-delà des 128 octets\n",
+        )
+    } else {
+        (256, "")
+    };
+    format!(
+        r#"; ---------------------------------------------------------------------------
+; atari_pm_put : copie d'une frame atari-player dans la zone d'un joueur ({bytes} octets).
+;   CPU 6502C (SALLY), vasm6502_oldstyle ; Atari 600XL et 800XL.
+;   Entrée (page zéro) : $CB/$CC = frame (h puis h octets), $CD/$CE = zone
+;   du joueur (PMBASE + ...), $CF = premier octet y dans la zone.
+;   Sortie : C = 0 copié ; C = 1 et rien d'écrit si y + h > {bytes}.
+;   Détruit A, Y, $CB-$CE ; interruptions non modifiées.
+; ---------------------------------------------------------------------------
+atari_pm_put:
+        ldy #0
+        lda ($CB),y             ; hauteur h
+        beq apm_done
+        sta apm_h
+        sec
+        sbc #1
+        clc
+        adc $CF                 ; y + h - 1
+        bcs apm_out             ; au-delà de la zone
+{check}        clc                     ; destination = zone + y
+        lda $CD
+        adc $CF
+        sta $CD
+        lda $CE
+        adc #0
+        sta $CE
+        inc $CB                 ; octets du joueur : frame + 1
+        bne apm_copy0
+        inc $CC
+apm_copy0:
+        ldy #0
+apm_copy:
+        lda ($CB),y
+        sta ($CD),y
+        iny
+        cpy apm_h
+        bne apm_copy
+apm_done:
+        clc
+        rts
+apm_out:
+        sec
+        rts
+apm_h:  byte 0
+"#
+    )
+}
+
+/// Objet placé par le programme d'exemple des joueurs.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct AtariPmPlacement {
+    /// Joueur 0 à 3 ou cinquième joueur (missiles).
+    pub object: crate::native::atari8::PmObject,
+    /// Décalage de la frame `atari-player` dans le fichier de données.
+    pub data_offset: u16,
+    /// Position horizontale (`HPOSP`, horloges couleur ; 48 = bord gauche
+    /// du champ de jeu normal).
+    pub hpos: u8,
+    /// Premier octet dans la zone de l'objet (ligne de balayage en simple
+    /// ligne, moitié en double ligne).
+    pub y: u8,
+    /// Largeur `SIZEP` : 0 (×1), 1 (×2) ou 3 (×4) ; ignorée pour le
+    /// cinquième joueur (×1).
+    pub size: u8,
+    /// Registre de couleur (`COLPMn`, ou `COLPF3` pour le cinquième joueur).
+    pub colour: u8,
+}
+
+/// Contenu du programme d'exemple Atari.
+#[derive(Debug, Clone, Copy)]
+pub enum AtariContent<'a> {
+    /// Sprite logiciel : frame `atari-bitmap` dessinée aux positions `(x, y)`.
+    Bitmap {
+        /// Positions en pixels.
+        positions: &'a [(u16, u8)],
+    },
+    /// Joueurs : objets copiés et placés.
+    Players {
+        /// Résolution double ligne (bit 4 de `DMACTL` à 0).
+        double_line: bool,
+        /// Multicolore (bit 5 de `PRIOR`).
+        multicolor: bool,
+        /// Objets.
+        objects: &'a [AtariPmPlacement],
+    },
+}
+
+/// Paramètres du programme d'exemple Atari 600XL / 800XL.
+#[derive(Debug, Clone, Copy)]
+pub struct AtariExample<'a> {
+    /// Organisation mémoire (option `memoire`).
+    pub memory: crate::native::atari8::Memory,
+    /// Écran bitmap affiché (fond des joueurs, ou écran du sprite).
+    pub bitmap: crate::native::atari8::Bitmap,
+    /// Fichier de données inclus (`incbin`).
+    pub data: &'a str,
+    /// Registres `COLBK`, `COLPF0`, `COLPF1`, `COLPF2`, `COLPF3`.
+    pub colours: [u8; 5],
+    /// Motif du fond : octets pairs et impairs de l'écran.
+    pub pattern: [u8; 2],
+    /// Contenu.
+    pub content: AtariContent<'a>,
+}
+
+/// Programme d'exemple Atari 600XL / 800XL : source `vasm6502_oldstyle`
+/// qui produit **directement** un fichier binaire `.xex` de l'Atari DOS 2
+/// (`vasm6502_oldstyle -Fbin -o exemple.xex exemple.s` : en-tête `$FFFF`,
+/// un segment pour le programme et ses données, un segment pour `RUNAD`).
+///
+/// Déroulement : DMA d'ANTIC coupé (`SDMCTL` et `DMACTL`), liste
+/// d'affichage copiée, écran rempli du motif, couleurs écrites dans les
+/// ombres de l'OS (`COLOR0`–`COLOR4`, `PCOLR0`–`PCOLR3`, `GPRIOR`, recopiées
+/// par l'interruption de balayage vertical), puis sprite dessiné
+/// (`atari_draw`) ou joueurs copiés (`atari_pm_put`) et placés (`HPOSP`,
+/// `SIZEP`, `HPOSM`, `PMBASE`, `GRACTL`), liste d'affichage (`SDLSTL`) et
+/// DMA (`SDMCTL`) en dernier ; boucle finale qui remet à zéro `ATRACT`
+/// (`$4D`) pour empêcher le changement de couleurs de l'économiseur
+/// d'écran. Le programme ne rend pas la main.
+pub fn atari_example_xex(e: &AtariExample<'_>) -> String {
+    use crate::native::atari8::{PmObject, display_list, pm_area};
+    let m = e.memory;
+    let b = e.bitmap;
+    let dl = display_list(b.antic, b.lines, m.screen(), m.dlist());
+    let mut dl_text = String::new();
+    for chunk in dl.chunks(16) {
+        let bytes: Vec<String> = chunk.iter().map(|v| format!("${v:02X}")).collect();
+        dl_text.push_str(&format!("        byte {}\n", bytes.join(",")));
+    }
+    let pages = b.screen_bytes() / 256;
+    let mut body = String::new();
+    let routine;
+    let (dmactl, prior) = match e.content {
+        AtariContent::Bitmap { positions } => {
+            routine = atari_draw_routine(b);
+            body.push_str(
+                "        lda #<ATR_SCREEN        ; SAVMSC : écran lu par atari_draw\n        sta $58\n        lda #>ATR_SCREEN\n        sta $59\n"
+            );
+            for &(x, y) in positions {
+                body.push_str(&format!(
+                    "        lda #<sprite            ; frame en ({x}, {y})\n        sta $CB\n        lda #>sprite\n        sta $CC\n        lda #<{x}\n        sta $CD\n        lda #>{x}\n        sta $CE\n        lda #{y}\n        sta $CF\n        jsr atari_draw\n"
+                ));
+            }
+            (0x22u8, 0x01u8)
+        }
+        AtariContent::Players {
+            double_line,
+            multicolor,
+            objects,
+        } => {
+            routine = atari_pm_routine(double_line);
+            body.push_str(
+                "        lda #<ATR_PM            ; mémoire des joueurs effacée (2 Ko)\n        sta $CB\n        lda #>ATR_PM\n        sta $CC\n        lda #8\n        sta $CD\n        lda #0\n        tay\nae_clr:\n        sta ($CB),y\n        iny\n        bne ae_clr\n        inc $CC\n        dec $CD\n        bne ae_clr\n"
+            );
+            let mut fifth = false;
+            for o in objects {
+                let area = pm_area(m.pm_base(), double_line, o.object);
+                let label = match o.object {
+                    PmObject::Player(n) => format!("joueur {n}"),
+                    PmObject::Fifth => "missiles (cinquième joueur)".to_owned(),
+                };
+                body.push_str(&format!(
+                    "        lda #<(sprite+{off})       ; {label} : zone ${area:04X}, octet {y}\n        sta $CB\n        lda #>(sprite+{off})\n        sta $CC\n        lda #${lo:02X}\n        sta $CD\n        lda #${hi:02X}\n        sta $CE\n        lda #{y}\n        sta $CF\n        jsr atari_pm_put\n",
+                    off = o.data_offset,
+                    y = o.y,
+                    lo = area & 0xFF,
+                    hi = area >> 8,
+                ));
+                match o.object {
+                    PmObject::Player(n) => {
+                        let n = n & 3;
+                        body.push_str(&format!(
+                            "        lda #{hpos}\n        sta ${hp:04X}               ; HPOSP{n}\n        lda #{size}\n        sta ${sp:04X}               ; SIZEP{n}\n        lda #${c:02X}\n        sta {pc}                 ; PCOLR{n}\n",
+                            hpos = o.hpos,
+                            hp = 0xD000 + u16::from(n),
+                            size = o.size,
+                            sp = 0xD008 + u16::from(n),
+                            c = o.colour,
+                            pc = 704 + u16::from(n),
+                        ));
+                    }
+                    PmObject::Fifth => {
+                        fifth = true;
+                        for k in 0..4u16 {
+                            body.push_str(&format!(
+                                "        lda #{}\n        sta ${:04X}               ; HPOSM{}\n",
+                                u16::from(o.hpos) + 2 * k,
+                                0xD007 - k,
+                                3 - k
+                            ));
+                        }
+                        body.push_str(&format!(
+                            "        lda #0\n        sta $D00C               ; SIZEM : missiles ×1\n        lda #${:02X}\n        sta 711                 ; COLOR3 : couleur du cinquième joueur\n",
+                            o.colour
+                        ));
+                    }
+                }
+            }
+            body.push_str(
+                "        lda #>ATR_PM\n        sta $D407               ; PMBASE\n        lda #3\n        sta $D01D               ; GRACTL : joueurs et missiles reçus\n"
+            );
+            let dmactl = if double_line { 0x2E } else { 0x3E };
+            let prior = 0x01 | if fifth { 0x10 } else { 0 } | if multicolor { 0x20 } else { 0 };
+            (dmactl, prior)
+        }
+    };
+    let what = match e.content {
+        AtariContent::Bitmap { .. } => {
+            "Programme Atari 600XL / 800XL d'exemple généré par l'éditeur de sprites rétro (sprite logiciel, atari_draw)."
+        }
+        AtariContent::Players { .. } => {
+            "Programme Atari 600XL / 800XL d'exemple généré par l'éditeur de sprites rétro (joueurs, atari_pm_put)."
+        }
+    };
+    let colour_lines: String = [
+        (712, "COLOR4 (COLBK)"),
+        (708, "COLOR0 (COLPF0)"),
+        (709, "COLOR1 (COLPF1)"),
+        (710, "COLOR2 (COLPF2)"),
+        (711, "COLOR3 (COLPF3)"),
+    ]
+    .iter()
+    .zip(e.colours)
+    .map(|(&(addr, name), c)| {
+        format!("        lda #${c:02X}\n        sta {addr}                 ; {name}\n")
+    })
+    .collect();
+    format!(
+        r#"; {what}
+; Assemblage : vasm6502_oldstyle -Fbin -o exemple.xex exemple.s
+; Fichier .xex (binaire de l'Atari DOS 2) : $FFFF, segment du programme, segment RUNAD ($02E0).
+; Programme et données : ${code:04X}-${code_end:04X} ; joueurs : ${pm:04X} ; liste d'affichage : ${dlist:04X}.
+; Écran : ${screen:04X}-${screen_end:04X} (ANTIC {antic:X}, {lines} lignes).
+ATR_SCREEN = ${screen:04X}
+ATR_DLIST = ${dlist:04X}
+ATR_PM = ${pm:04X}
+        org ${load:04X}
+        word $FFFF,start,fin-1
+start:  cld
+        lda #0
+        sta 559                 ; SDMCTL : DMA d'ANTIC coupé (ombre)
+        sta $D400               ; DMACTL : coupé tout de suite
+        sta $D01D               ; GRACTL : joueurs et missiles coupés
+        ldx #0                  ; liste d'affichage copiée
+ae_dl:  lda ae_dlist,x
+        sta ATR_DLIST,x
+        inx
+        cpx #ae_dlend-ae_dlist
+        bne ae_dl
+        lda #<ATR_SCREEN        ; écran : motif de fond
+        sta $CB
+        lda #>ATR_SCREEN
+        sta $CC
+        lda #{pages}
+        sta $CD
+        ldy #0
+ae_fill:
+        lda ae_pat
+        sta ($CB),y
+        iny
+        lda ae_pat+1
+        sta ($CB),y
+        iny
+        bne ae_fill
+        inc $CC
+        dec $CD
+        bne ae_fill
+{colour_lines}{body}        lda #${prior:02X}
+        sta 623                 ; GPRIOR (ombre de PRIOR)
+        lda #<ATR_DLIST
+        sta 560                 ; SDLSTL : liste d'affichage
+        lda #>ATR_DLIST
+        sta 561
+        lda #${dmactl:02X}
+        sta 559                 ; SDMCTL : DMA d'ANTIC
+ae_hang:
+        lda #0
+        sta $4D                 ; ATRACT : pas d'économiseur d'écran
+        jmp ae_hang
+ae_pat: byte ${p0:02X},${p1:02X}
+ae_dlist:
+{dl_text}ae_dlend:
+{routine}sprite:
+        incbin "{data}"
+fin:
+        word $02E0,$02E1,start
+"#,
+        code = m.code(),
+        code_end = m.code_end() - 1,
+        pm = m.pm_base(),
+        dlist = m.dlist(),
+        screen = m.screen(),
+        screen_end = u32::from(m.screen()) + b.screen_bytes() - 1,
+        antic = b.antic,
+        lines = b.lines,
+        load = m.code() - 6,
+        p0 = e.pattern[0],
+        p1 = e.pattern[1],
+        data = e.data,
+    )
+}
+
+/// Taille maximale du programme d'exemple Atari (code et données) pour
+/// l'organisation `memory` : de l'adresse de chargement à la mémoire des
+/// joueurs.
+pub fn atari_example_max(memory: crate::native::atari8::Memory) -> usize {
+    usize::from(memory.code_end() - memory.code())
 }

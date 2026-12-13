@@ -328,6 +328,89 @@ fn average(b: &[(Rgba8, usize)]) -> Rgba8 {
     Rgba8::rgb(sum(|c| c.r) as u8, sum(|c| c.g) as u8, sum(|c| c.b) as u8)
 }
 
+/// Palette d'une règle [`PaletteRule::Gtia`](crate::model::PaletteRule::Gtia)
+/// (Atari 8 bits) la plus proche de couleurs pondérées : recherche
+/// exhaustive des entrées libres (paire multicolore : les deux registres
+/// des joueurs, 128 × 128 combinaisons ; GRAPHICS 8 : le fond et la
+/// luminance, 128 × 8), l'entrée calculée étant refaite par
+/// [`GtiaPalette::normalize`](crate::model::GtiaPalette::normalize). Critère :
+/// somme pondérée des distances (au carré) de chaque couleur à l'entrée
+/// opaque la plus proche ; à égalité, le moins d'écarts à `default`, puis
+/// la première combinaison. Sans couleur, `default` complétée.
+///
+/// ```
+/// use sprite_core::{HwColor, Rgba8};
+/// use sprite_hardware::model::GtiaPalette;
+/// use sprite_hardware::profiles::atari8::PHYSICAL;
+/// use sprite_hardware::quantize::gtia_palette;
+/// let rgb = |c: u32| PHYSICAL.to_rgba(HwColor(c)).unwrap();
+/// let colours = [(rgb(0x46), 4), (rgb(0x88), 4), (rgb(0xCE), 2)];
+/// let d = [HwColor(0), HwColor(0x1A), HwColor(0x1A), HwColor(0x1A)];
+/// let p = gtia_palette(PHYSICAL, GtiaPalette::PlayerOr, &d, &colours);
+/// assert_eq!(p, vec![HwColor(0), HwColor(0x46), HwColor(0x88), HwColor(0xCE)]);
+/// ```
+pub fn gtia_palette(
+    physical: PhysicalPalette,
+    rule: crate::model::GtiaPalette,
+    default: &[HwColor],
+    colors: &[(Rgba8, usize)],
+) -> Vec<HwColor> {
+    use crate::model::GtiaPalette;
+    let rgb = |c: u32| physical.to_rgba(HwColor(c)).unwrap_or(Rgba8::BLACK);
+    let defaults: Vec<u32> = rule.normalize(&default.iter().map(|c| c.0).collect::<Vec<_>>());
+    if colors.is_empty() {
+        return defaults.into_iter().map(HwColor).collect();
+    }
+    // Entrées opaques de chaque règle (l'entrée 0 de la paire est
+    // transparente).
+    let opaque = |codes: &[u32]| -> Vec<u32> {
+        match rule {
+            GtiaPalette::PlayerOr => codes[1..4].to_vec(),
+            GtiaPalette::HiresLuma => codes[..2].to_vec(),
+        }
+    };
+    let cost = |codes: &[u32]| -> u64 {
+        let set = opaque(codes);
+        colors
+            .iter()
+            .map(|&(c, n)| {
+                set.iter()
+                    .map(|&k| u64::from(rgb(k).distance2(c)))
+                    .min()
+                    .unwrap_or(0)
+                    * n as u64
+            })
+            .sum()
+    };
+    let changes = |codes: &[u32]| codes.iter().zip(&defaults).filter(|(a, b)| a != b).count();
+    let mut best = defaults.clone();
+    let mut key = (cost(&best), changes(&best));
+    let mut consider = |codes: Vec<u32>| {
+        let k = (cost(&codes), changes(&codes));
+        if k < key {
+            key = k;
+            best = codes;
+        }
+    };
+    match rule {
+        GtiaPalette::PlayerOr => {
+            for a in (0..256).step_by(2) {
+                for b in (0..256).step_by(2) {
+                    consider(rule.normalize(&[defaults[0], a, b, 0]));
+                }
+            }
+        }
+        GtiaPalette::HiresLuma => {
+            for a in (0..256).step_by(2) {
+                for l in (0..16).step_by(2) {
+                    consider(rule.normalize(&[a, l]));
+                }
+            }
+        }
+    }
+    best.into_iter().map(HwColor).collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

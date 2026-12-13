@@ -1778,3 +1778,9 @@ msgstr "Hector: die 4 Einträge sind die Farbregister des ganzen Bildschirms; nu
 
 msgid "registres communs à l'écran, couleurs admises propres à chacun"
 msgstr "bildschirmweite Register, jedes mit eigenen zulässigen Farben"
+
+msgid "Atari 8 bits : {}."
+msgstr "Atari 8 Bit: {}."
+
+msgid "Les entrées sont les registres de couleur communs à tout l'écran (Maj+clic pour en choisir la couleur)."
+msgstr "Die Einträge sind die für den ganzen Bildschirm gemeinsamen Farbregister (Umschalt+Klick, um ihre Farbe zu wählen)."

@@ -40,15 +40,20 @@
 //! `archimedes-sprite` et `archimedes-asm` (MAME 0.264, aa310) ;
 //! `tms-graphic2`, `coleco-rom` et `msx1-patterns` pour le Coleco ADAM
 //! (MAME 0.264, pilote `adam`, 2026-12-12, ADR-078) ; `lynx-planar` et `lynx-asm`
-//! (MAME 0.264, pilotes `lynx48k`, `lynx96k` et `lynx128k`, 2026-12-13, ADR-084). Relancer `cargo run -p sprite-verify` après toute
-//! modification de ces encodeurs.
+//! (MAME 0.264, pilotes `lynx48k`, `lynx96k` et `lynx128k`, 2026-12-13, ADR-084) ;
+//! `atari-pmg`, `atari-pmg-asm` (joueurs simples), `atari-bitmap` et
+//! `atari-bitmap-asm` (MAME 0.264, pilotes `a800xl` et `a600xl`, 2026-12-13,
+//! ADR-086 ; la paire multicolore `hw-multicolor` n'est validée que par
+//! tests, MAME n'émulant pas le OU des couleurs). Relancer
+//! `cargo run -p sprite-verify` après toute modification de ces encodeurs.
 
 use crate::atlas::{self, AtlasOptions};
 use crate::error::FormatError;
 use crate::native::{
-    ScopedFrame, amiga, amiga_planar, apple2, apple2gs, archimedes, atari, c64, cga, cpc, cpcplus,
-    dai, ega, enterprise, hector, hex, lynx, msx1, msx2, msx2_bitmap, msx2plus, next, oric, pc,
-    plus4, ql, rp6502, sam, sanitize, scoped_frames, spectrum, tandy, thomson, tms_graphic2, vga,
+    ScopedFrame, amiga, amiga_planar, apple2, apple2gs, archimedes, atari, atari8, c64, cga, cpc,
+    cpcplus, dai, ega, enterprise, hector, hex, lynx, msx1, msx2, msx2_bitmap, msx2plus, next,
+    oric, pc, plus4, ql, rp6502, sam, sanitize, scoped_frames, spectrum, tandy, thomson,
+    tms_graphic2, vga,
 };
 use crate::png_io::encode_png;
 use sprite_core::{HwColor, Project, SpriteRef, Transparency};
@@ -368,6 +373,10 @@ static EXPORTERS: &[&dyn Exporter] = &[
     &LynxPlanar,
     &LynxAsm,
     &LynxBasic,
+    &AtariPmg,
+    &AtariPmgAsm,
+    &AtariBitmap,
+    &AtariBitmapAsm,
     &VgaLinear,
     &VgaAsm,
     &CgaLinear,
@@ -7125,6 +7134,609 @@ pub fn hector_example_positions(w: u32, h: u32) -> Vec<(u8, u8)> {
         out.push((0, 0));
     }
     out
+}
+
+// ---------------------------------------------------------------------------
+// Atari 600XL et 800XL (ANTIC + GTIA)
+// ---------------------------------------------------------------------------
+
+/// Statut des exports Atari 8 bits : vecteurs de référence, modèle de
+/// l'écran, programmes assemblés et `sprite-verify atari8` (MAME 0.264,
+/// pilotes `a800xl` et `a600xl` : écran entier identique au modèle). La
+/// paire multicolore n'est que **validée par tests** : MAME n'émule pas le
+/// OU des couleurs des joueurs superposés (`atari8_status`).
+const ATARI8_STATUS: ExportStatus = ExportStatus::EmulatorVerified;
+
+/// Statut d'un export Atari 8 bits pour `mode` : la couleur de la zone
+/// commune d'une paire multicolore n'est pas émulée par MAME.
+fn atari8_status(mode: &str) -> ExportStatus {
+    if mode == "hw-multicolor" {
+        ExportStatus::TestedByVectors
+    } else {
+        ATARI8_STATUS
+    }
+}
+
+/// Place réservée au code du programme d'exemple Atari (liste d'affichage,
+/// routine, appels) : la frame doit tenir dans le reste de la zone du
+/// programme ([`crate::asm::atari_example_max`]).
+pub const ATARI_EXAMPLE_CODE: usize = 1_200;
+
+/// Motif du fond des programmes d'exemple Atari (octets pairs et impairs
+/// de l'écran) : pixels 0, 1, 2, 3 puis 3, 2, 1, 0 en 4 couleurs.
+pub const ATARI_PATTERN4: [u8; 2] = [0x1B, 0xE4];
+
+/// Motif du fond de l'exemple en ANTIC F (1 bit par pixel).
+pub const ATARI_PATTERN2: [u8; 2] = [0x5A, 0xC3];
+
+/// Couleurs de l'écran de fond de l'exemple des joueurs (`COLBK`, `COLPF0`
+/// à `COLPF2` : couleurs de l'OS à la mise sous tension) ; `COLPF3` est
+/// celle du cinquième joueur.
+pub const ATARI_PLAYFIELD: [u8; 4] = [0x00, 0x28, 0xCA, 0x94];
+
+/// Options des exemples Atari.
+const ATARI_MEMORY_OPTION: ExportOption = ExportOption {
+    name: "memoire",
+    description: ts!(
+        "mémoire du programme d'exemple : 64 (800XL ou 600XL étendu, programme en $2000 au-dessus d'un DOS) ou 16 (600XL de base, programme en $0800, sans DOS)"
+    ),
+    default: "64",
+};
+
+const ATARI_PM_OPTIONS: &[ExportOption] = &[
+    ATARI_MEMORY_OPTION,
+    ExportOption {
+        name: "lignes",
+        description: ts!(
+            "résolution verticale des joueurs : 1 (un octet par ligne de balayage, 2 Ko) ou 2 (un octet pour deux lignes, 1 Ko)"
+        ),
+        default: "1",
+    },
+];
+
+const ATARI_BITMAP_OPTIONS: &[ExportOption] = &[ATARI_MEMORY_OPTION];
+
+/// Organisation mémoire choisie par l'option `memoire`.
+fn atari_memory(ctx: &ExportContext<'_>) -> Result<atari8::Memory, FormatError> {
+    match ctx.options.get("memoire").map(str::trim) {
+        None => Ok(atari8::Memory::K64),
+        Some(v) => atari8::Memory::parse(v).ok_or_else(|| {
+            FormatError::Unsupported(tr!("option memoire : « {v} » (16 ou 64 attendu)"))
+        }),
+    }
+}
+
+/// Résolution double ligne choisie par l'option `lignes`.
+fn atari_double_line(ctx: &ExportContext<'_>) -> Result<bool, FormatError> {
+    match ctx.options.get("lignes").map(str::trim) {
+        None | Some("1") => Ok(false),
+        Some("2") => Ok(true),
+        Some(v) => Err(FormatError::Unsupported(tr!(
+            "option lignes : « {v} » (1 ou 2 attendu)"
+        ))),
+    }
+}
+
+/// Frame `atari-player` d'un mode de joueurs (joueur, ou paire).
+fn atari_player_frame(
+    cc: &ColorContext,
+    frame: &sprite_core::Frame,
+) -> Result<Vec<u8>, FormatError> {
+    if cc.mode.id == "hw-multicolor" {
+        atari8::encode_pair(cc, frame)
+    } else {
+        atari8::encode_player(cc, frame)
+    }
+}
+
+/// Joueurs de l'Atari 600XL et 800XL : octets de chaque ligne.
+pub struct AtariPmg;
+
+impl Exporter for AtariPmg {
+    fn id(&self) -> &'static str {
+        "atari-pmg"
+    }
+    fn name(&self) -> &'static str {
+        t("Atari 600XL et 800XL : joueurs (Player/Missile Graphics), un octet par ligne")
+    }
+    fn status(&self) -> ExportStatus {
+        ATARI8_STATUS
+    }
+    fn status_for(&self, _machine: &str, mode: &str) -> ExportStatus {
+        atari8_status(mode)
+    }
+    fn description(&self) -> &'static str {
+        t(
+            "Par frame : hauteur h (1 octet, 1 à 240) puis h octets, un par ligne, bit 7 = pixel de gauche, \
+         1 = couleur du joueur (index 1), 0 = transparent ; octets à copier dans la zone du joueur (PMBASE × 256 \
+         + $400 + $100 × n en simple ligne, + $200 + $80 × n en double ligne ; missiles en + $300 ou + $180 \
+         pour le cinquième joueur, même disposition). Paire multicolore : deux frames à la suite, joueur pair \
+         (index 1 et 3) puis joueur impair (index 2 et 3), superposées avec le bit 5 de PRIOR (zone commune = \
+         OU des deux couleurs, non émulé par MAME : validé par tests). Couleurs : COLPM0 à COLPM3 (ombres 704 \
+         à 707).",
+        )
+    }
+    fn supports(&self, machine: &str, mode: &str) -> bool {
+        machine == "atari-xl" && sprite_hardware::profiles::atari8::is_player_mode(mode)
+    }
+    fn export(&self, ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatError> {
+        let mut files = Vec::new();
+        let mut manifest = Vec::new();
+        let mut records = Vec::new();
+        for &sref in &ctx.sprites {
+            let sprite = ctx.project.sprite(sref)?;
+            let cc = ColorContext::for_sprite(ctx.mode, ctx.project, sprite);
+            let frames = scoped_frames(ctx.project, &[sref]);
+            let mut bytes = Vec::new();
+            let mut sizes = Vec::new();
+            for f in &frames {
+                let b = atari_player_frame(&cc, f.frame)?;
+                sizes.push(b.len());
+                bytes.extend(b);
+            }
+            let name = format!("{}_{}.apm", ctx.base, sanitize(&sprite.name));
+            manifest.push(tr!(
+                "{name} : « {} » {}×{}, {} frame(s) de {} octets",
+                sprite.name,
+                sprite.size.width,
+                sprite.size.height,
+                frames.len(),
+                sizes.first().copied().unwrap_or(0)
+            ));
+            let code = |i: usize| cc.codes.get(i).map_or(0, |c| c.0);
+            if ctx.mode.id == "hw-multicolor" {
+                manifest.push(tr!(
+                    "  couleurs : joueur pair ${:02X} (index 1), joueur impair ${:02X} (index 2), zone commune ${:02X} (OU, index 3) ; PRIOR bit 5 ($20)",
+                    code(1),
+                    code(2),
+                    code(3)
+                ));
+            } else {
+                manifest.push(tr!(
+                    "  couleur du joueur (COLPMn, ombre 704 + n) : ${:02X} (index 1)",
+                    code(1)
+                ));
+            }
+            let len = sizes.first().copied().unwrap_or(0);
+            manifest.extend(frame_index_lines(&frames, |_| len));
+            if let Some(first) = bytes.get(..bytes.len().min(16)) {
+                manifest.push(tr!("  premiers octets : {}", hex(first)));
+            }
+            records.push((name.clone(), offsets(sizes.iter().copied())));
+            files.push(OutputFile { name, bytes });
+        }
+        Ok(ExportOutput {
+            files,
+            manifest,
+            records,
+        })
+    }
+}
+
+/// Objets du programme d'exemple des joueurs pour une frame de `h` lignes
+/// (`frame_len` octets) : joueurs 0 à 3 aux largeurs ×1, ×2, ×4, ×1 et
+/// cinquième joueur (`hw-player`), ou deux paires ×1 et ×2
+/// (`hw-multicolor`) ; couleurs `codes` (index 1, ou 1 et 2) ; lignes
+/// décalées de 12 en 12 (simple ligne) ou de 6 en 6 (double ligne) à partir
+/// de la ligne 40, sans dépasser la ligne 247.
+///
+/// # Erreurs
+/// En double ligne, frame de plus de 120 lignes.
+pub fn atari_pm_placements(
+    multicolor: bool,
+    double_line: bool,
+    h: u32,
+    frame_len: usize,
+    codes: &[u8],
+) -> Result<Vec<crate::asm::AtariPmPlacement>, FormatError> {
+    use crate::asm::AtariPmPlacement;
+    use atari8::PmObject;
+    if double_line && h > 120 {
+        return Err(FormatError::Unsupported(tr!(
+            "hauteur {h} : en double ligne, un joueur affiche au plus 120 octets (240 lignes de balayage)"
+        )));
+    }
+    let y = |i: u32| -> u8 {
+        let (first, step, last) = if double_line {
+            (20, 6, 124)
+        } else {
+            (40, 12, 248)
+        };
+        (first + step * i)
+            .min(last - h)
+            .max(if double_line { 4 } else { 8 }) as u8
+    };
+    let c = |i: usize| codes.get(i).copied().unwrap_or(0);
+    let mut out = Vec::new();
+    if multicolor {
+        let half = (frame_len / 2) as u16;
+        for (pair, hpos, size) in [(0u8, 64u8, 0u8), (2, 112, 1)] {
+            for k in 0..2u8 {
+                out.push(AtariPmPlacement {
+                    object: PmObject::Player(pair + k),
+                    data_offset: half * u16::from(k),
+                    hpos,
+                    y: y(u32::from(pair)),
+                    size,
+                    colour: c(1 + usize::from(k)),
+                });
+            }
+        }
+    } else {
+        for (n, hpos, size) in [(0u8, 56u8, 0u8), (1, 80, 1), (2, 112, 3), (3, 152, 0)] {
+            out.push(AtariPmPlacement {
+                object: PmObject::Player(n),
+                data_offset: 0,
+                hpos,
+                y: y(u32::from(n)),
+                size,
+                colour: c(1),
+            });
+        }
+        out.push(AtariPmPlacement {
+            object: PmObject::Fifth,
+            data_offset: 0,
+            hpos: 176,
+            y: y(4),
+            size: 0,
+            colour: c(1),
+        });
+    }
+    Ok(out)
+}
+
+/// Routine 6502 de copie des joueurs + programme d'exemple `.xex`.
+pub struct AtariPmgAsm;
+
+impl Exporter for AtariPmgAsm {
+    fn id(&self) -> &'static str {
+        "atari-pmg-asm"
+    }
+    fn name(&self) -> &'static str {
+        t("Atari 600XL et 800XL : routine 6502 des joueurs (vasm) + programme d'exemple .xex")
+    }
+    fn status(&self) -> ExportStatus {
+        ATARI8_STATUS
+    }
+    fn status_for(&self, _machine: &str, mode: &str) -> ExportStatus {
+        atari8_status(mode)
+    }
+    fn description(&self) -> &'static str {
+        t(
+            "atari_pm.s : routine atari_pm_put (6502, vasm6502_oldstyle) : page zéro $CB/$CC = frame atari-player, \
+         $CD/$CE = zone du joueur, $CF = premier octet ; C = 1 et rien d'écrit si la frame dépasse la zone (256 \
+         octets en simple ligne, 128 en double) ; détruit A, Y, $CB–$CE. exemple.s : vasm6502_oldstyle -Fbin -o \
+         exemple.xex exemple.s produit un binaire .xex de l'Atari DOS 2 (option memoire : 64 = programme en \
+         $2000, 16 = en $0800 pour le 600XL de base, sans DOS) : écran ANTIC E au motif de fond, joueurs 0 à 3 \
+         (×1, ×2, ×4, ×1) et cinquième joueur (missiles, couleur COLPF3), ou deux paires multicolores (×1, ×2) ; \
+         lignes=1 ou lignes=2.",
+        )
+    }
+    fn supports(&self, machine: &str, mode: &str) -> bool {
+        AtariPmg.supports(machine, mode)
+    }
+    fn options(&self) -> &'static [ExportOption] {
+        ATARI_PM_OPTIONS
+    }
+    fn export(&self, ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatError> {
+        let memory = atari_memory(ctx)?;
+        let double_line = atari_double_line(ctx)?;
+        let multicolor = ctx.mode.id == "hw-multicolor";
+        let f = scoped_frames(ctx.project, &ctx.sprites)
+            .into_iter()
+            .next()
+            .ok_or_else(|| FormatError::Unsupported(tr!("aucun sprite")))?;
+        let cc = ColorContext::for_sprite(ctx.mode, ctx.project, f.sprite);
+        let data = atari_player_frame(&cc, f.frame)?;
+        let codes: Vec<u8> = cc.codes.iter().map(|c| c.0 as u8).collect();
+        let h = f.frame.size().height;
+        let objects = atari_pm_placements(multicolor, double_line, h, data.len(), &codes)?;
+        let dn = format!("{}_exemple.apm", ctx.base);
+        let program = crate::asm::atari_example_xex(&crate::asm::AtariExample {
+            memory,
+            bitmap: atari8::Bitmap::of_mode("sw-gr15")
+                .ok_or_else(|| FormatError::Unsupported(tr!("mode sw-gr15 absent")))?,
+            data: &dn,
+            colours: [
+                ATARI_PLAYFIELD[0],
+                ATARI_PLAYFIELD[1],
+                ATARI_PLAYFIELD[2],
+                ATARI_PLAYFIELD[3],
+                codes.get(1).copied().unwrap_or(0),
+            ],
+            pattern: ATARI_PATTERN4,
+            content: crate::asm::AtariContent::Players {
+                double_line,
+                multicolor,
+                objects: &objects,
+            },
+        });
+        let places: Vec<String> = objects
+            .iter()
+            .map(|o| {
+                // Notation neutre (P0 à P3, M = missiles) : aucun mot à traduire.
+                let name = match o.object {
+                    atari8::PmObject::Player(n) => format!("P{n}"),
+                    atari8::PmObject::Fifth => "M".to_owned(),
+                };
+                format!("{name} (HPOS {}, y {})", o.hpos, o.y)
+            })
+            .collect();
+        let manifest = vec![
+            tr!(
+                "atari_pm.s : routine atari_pm_put ({}).",
+                if double_line {
+                    t("double ligne, zones de 128 octets")
+                } else {
+                    t("simple ligne, zones de 256 octets")
+                }
+            ),
+            tr!(
+                "exemple.s : « {} », frame {}, mémoire {} Ko (programme en ${:04X}, joueurs en ${:04X}) ; objets : {}. vasm6502_oldstyle -Fbin -o exemple.xex exemple.s",
+                f.sprite.name,
+                f.frame_index,
+                if memory == atari8::Memory::K16 {
+                    16
+                } else {
+                    64
+                },
+                memory.code(),
+                memory.pm_base(),
+                places.join(", ")
+            ),
+        ];
+        Ok(ExportOutput {
+            files: vec![
+                OutputFile {
+                    name: "atari_pm.s".into(),
+                    bytes: crate::asm::atari_pm_routine(double_line).into_bytes(),
+                },
+                OutputFile {
+                    name: dn,
+                    bytes: data,
+                },
+                OutputFile {
+                    name: "exemple.s".into(),
+                    bytes: program.into_bytes(),
+                },
+            ],
+            manifest,
+            records: Vec::new(),
+        })
+    }
+}
+
+/// Sprite logiciel masqué sur un écran bitmap d'ANTIC, décalages
+/// précalculés.
+pub struct AtariBitmap;
+
+impl Exporter for AtariBitmap {
+    fn id(&self) -> &'static str {
+        "atari-bitmap"
+    }
+    fn name(&self) -> &'static str {
+        t(
+            "Atari 600XL et 800XL : sprite logiciel masqué (GRAPHICS 7, 15, 8), décalages précalculés",
+        )
+    }
+    fn status(&self) -> ExportStatus {
+        ATARI8_STATUS
+    }
+    fn description(&self) -> &'static str {
+        t(
+            "Par frame : en-tête de 1 + 3P octets (P = pixels par octet : 4 en GRAPHICS 7 et 15, 8 en GRAPHICS 8) : \
+         hauteur h, puis pour chaque décalage s = 0 à P − 1 la largeur L_s = (w + s + P − 1) / P en octets et \
+         le décalage du bloc (2 octets, poids faible d'abord) ; puis P blocs : pour chaque ligne, L_s octets de \
+         masque puis L_s octets de données. Pixel de gauche dans les bits de poids fort (comme l'écran, 40 \
+         octets par ligne) ; masque 1 = écran conservé, 0 = pixel du sprite ; données = index du pixel (0 = \
+         COLBK, 1 = COLPF0, 2 = COLPF1, 3 = COLPF2 ; en GRAPHICS 8, 0 = fond, 1 = luminance de COLPF1). \
+         Affichage : écran = (écran AND masque) OR données.",
+        )
+    }
+    fn supports(&self, machine: &str, mode: &str) -> bool {
+        machine == "atari-xl" && atari8::Bitmap::of_mode(mode).is_some()
+    }
+    fn export(&self, ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatError> {
+        let bitmap = atari8::Bitmap::of_mode(ctx.mode.id).ok_or_else(|| {
+            FormatError::Unsupported(tr!("mode {} : pas un écran bitmap de l'Atari", ctx.mode.id))
+        })?;
+        let mut files = Vec::new();
+        let mut manifest = Vec::new();
+        let mut records = Vec::new();
+        for &sref in &ctx.sprites {
+            let sprite = ctx.project.sprite(sref)?;
+            let cc = ColorContext::for_sprite(ctx.mode, ctx.project, sprite);
+            let frames = scoped_frames(ctx.project, &[sref]);
+            let len = bitmap.encoded_len(sprite.size);
+            let mut bytes = Vec::new();
+            for f in &frames {
+                bytes.extend(atari8::encode_bitmap(&cc, f.frame, bitmap)?);
+            }
+            let name = format!("{}_{}.a8b", ctx.base, sanitize(&sprite.name));
+            manifest.push(tr!(
+                "{name} : « {} » {}×{}, {} frame(s) de {len} octets ({} décalages)",
+                sprite.name,
+                sprite.size.width,
+                sprite.size.height,
+                frames.len(),
+                bitmap.ppb
+            ));
+            let regs: Vec<String> = cc.codes.iter().map(|c| format!("${:02X}", c.0)).collect();
+            manifest.push(tr!(
+                "  registres de couleur (index 0, 1…) : {}",
+                regs.join(", ")
+            ));
+            manifest.extend(frame_index_lines(&frames, |_| len));
+            if let Some(first) = bytes.get(..bytes.len().min(16)) {
+                manifest.push(tr!("  premiers octets : {}", hex(first)));
+            }
+            records.push((name.clone(), offsets(frames.iter().map(|_| len))));
+            files.push(OutputFile { name, bytes });
+        }
+        Ok(ExportOutput {
+            files,
+            manifest,
+            records,
+        })
+    }
+}
+
+/// Positions (x, y) en pixels de la frame dans le programme d'exemple
+/// Atari (écran `bitmap`) : jusqu'à quatre copies aux décalages `x mod P`
+/// = 0, 1, 2, 3 (4 pixels par octet) ou 0, 3, 5, 7 (8 pixels par octet), de
+/// gauche à droite à partir de (8, 6), en passant à la rangée suivante
+/// quand la copie dépasse la ligne ; au moins (0, 0).
+pub fn atari_example_positions(bitmap: atari8::Bitmap, w: u32, h: u32) -> Vec<(u16, u8)> {
+    let shifts: &[u32] = if bitmap.ppb == 4 {
+        &[0, 1, 2, 3]
+    } else {
+        &[0, 3, 5, 7]
+    };
+    let (top, gap) = if bitmap.lines == 96 { (3, 2) } else { (6, 4) };
+    let mut out = Vec::new();
+    let (mut cx, mut y) = (8u32, top);
+    for &s in shifts {
+        let mut x = cx.next_multiple_of(bitmap.ppb) + s;
+        if x + w > bitmap.width {
+            y += h + gap;
+            x = 8 + s;
+        }
+        if y + h > bitmap.lines || x + w > bitmap.width {
+            break;
+        }
+        out.push((x as u16, y as u8));
+        cx = x + w + 4;
+    }
+    if out.is_empty() {
+        out.push((0, 0));
+    }
+    out
+}
+
+/// Registres `COLBK`, `COLPF0` à `COLPF3` de l'exemple d'un écran bitmap
+/// pour la palette `codes` : 4 couleurs dans l'ordre des index ; en
+/// GRAPHICS 8, `COLPF2` = `COLBK` = index 0 et `COLPF1` = index 1 (seule
+/// sa luminance compte).
+pub fn atari_bitmap_colours(bitmap: atari8::Bitmap, codes: &[u8]) -> [u8; 5] {
+    let c = |i: usize| codes.get(i).copied().unwrap_or(0);
+    if bitmap.ppb == 8 {
+        [c(0), 0, c(1), c(0), 0]
+    } else {
+        [c(0), c(1), c(2), c(3), 0]
+    }
+}
+
+/// Routine 6502 d'affichage masqué + programme d'exemple `.xex`.
+pub struct AtariBitmapAsm;
+
+impl Exporter for AtariBitmapAsm {
+    fn id(&self) -> &'static str {
+        "atari-bitmap-asm"
+    }
+    fn name(&self) -> &'static str {
+        t(
+            "Atari 600XL et 800XL : routine 6502 d'affichage masqué (vasm) + programme d'exemple .xex",
+        )
+    }
+    fn status(&self) -> ExportStatus {
+        ATARI8_STATUS
+    }
+    fn description(&self) -> &'static str {
+        t(
+            "atari_draw.s : routine atari_draw (6502, vasm6502_oldstyle) du mode : page zéro $CB/$CC = frame \
+         atari-bitmap, $CD/$CE = colonne x en pixels, $CF = ligne y ; écran à l'adresse de SAVMSC ($58/$59), \
+         40 octets par ligne ; C = 1 et rien d'écrit si x + w dépasse la largeur ou y + h la hauteur ; détruit \
+         A, X, Y, $CB–$D1. exemple.s : vasm6502_oldstyle -Fbin -o exemple.xex exemple.s produit un binaire .xex \
+         de l'Atari DOS 2 (option memoire : 64 = programme en $2000, 16 = en $0800 pour le 600XL de base, sans \
+         DOS) : liste d'affichage du mode, écran au motif de fond, couleurs de la palette, frame dessinée à \
+         quatre positions (décalages différents).",
+        )
+    }
+    fn supports(&self, machine: &str, mode: &str) -> bool {
+        AtariBitmap.supports(machine, mode)
+    }
+    fn options(&self) -> &'static [ExportOption] {
+        ATARI_BITMAP_OPTIONS
+    }
+    fn export(&self, ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatError> {
+        let bitmap = atari8::Bitmap::of_mode(ctx.mode.id).ok_or_else(|| {
+            FormatError::Unsupported(tr!("mode {} : pas un écran bitmap de l'Atari", ctx.mode.id))
+        })?;
+        let memory = atari_memory(ctx)?;
+        let f = scoped_frames(ctx.project, &ctx.sprites)
+            .into_iter()
+            .next()
+            .ok_or_else(|| FormatError::Unsupported(tr!("aucun sprite")))?;
+        let cc = ColorContext::for_sprite(ctx.mode, ctx.project, f.sprite);
+        let data = atari8::encode_bitmap(&cc, f.frame, bitmap)?;
+        let mut files = vec![OutputFile {
+            name: "atari_draw.s".into(),
+            bytes: crate::asm::atari_draw_routine(bitmap).into_bytes(),
+        }];
+        let mut manifest = vec![tr!(
+            "atari_draw.s : routine atari_draw (ANTIC {:X}, {}×{}, {} pixels par octet).",
+            bitmap.antic,
+            bitmap.width,
+            bitmap.lines,
+            bitmap.ppb
+        )];
+        let room = crate::asm::atari_example_max(memory).saturating_sub(ATARI_EXAMPLE_CODE);
+        if data.len() > room {
+            manifest.push(tr!(
+                "Pas de programme d'exemple : la première frame ({} octets) ne tient pas dans la mémoire du programme avec son code (au plus {room} octets ; essayer memoire=64).",
+                data.len()
+            ));
+            return Ok(ExportOutput {
+                files,
+                manifest,
+                records: Vec::new(),
+            });
+        }
+        let size = f.frame.size();
+        let positions = atari_example_positions(bitmap, size.width, size.height);
+        let codes: Vec<u8> = cc.codes.iter().map(|c| c.0 as u8).collect();
+        let dn = format!("{}_exemple.a8b", ctx.base);
+        let program = crate::asm::atari_example_xex(&crate::asm::AtariExample {
+            memory,
+            bitmap,
+            data: &dn,
+            colours: atari_bitmap_colours(bitmap, &codes),
+            pattern: if bitmap.ppb == 8 {
+                ATARI_PATTERN2
+            } else {
+                ATARI_PATTERN4
+            },
+            content: crate::asm::AtariContent::Bitmap {
+                positions: &positions,
+            },
+        });
+        let places: Vec<String> = positions
+            .iter()
+            .map(|(x, y)| format!("({x}, {y})"))
+            .collect();
+        manifest.push(tr!(
+            "exemple.s : « {} », frame {}, aux positions {} ; mémoire {} Ko (programme en ${:04X}, écran en ${:04X}). vasm6502_oldstyle -Fbin -o exemple.xex exemple.s",
+            f.sprite.name,
+            f.frame_index,
+            places.join(", "),
+            if memory == atari8::Memory::K16 { 16 } else { 64 },
+            memory.code(),
+            memory.screen()
+        ));
+        files.push(OutputFile {
+            name: dn,
+            bytes: data,
+        });
+        files.push(OutputFile {
+            name: "exemple.s".into(),
+            bytes: program.into_bytes(),
+        });
+        Ok(ExportOutput {
+            files,
+            manifest,
+            records: Vec::new(),
+        })
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -17750,6 +18362,164 @@ mod tests {
             assert!(prg.ends_with(&data.bytes), "{mode}");
             std::fs::remove_dir_all(&dir).unwrap();
         }
+    }
+
+    /// Projet Atari d'un mode avec un dessin utilisant toutes les couleurs.
+    fn atari_project(mode: &str, size: sprite_core::Size) -> Project {
+        let (_, m) = find_mode("atari-xl", mode).unwrap();
+        let mut p = Project::new("Atari", "atari-xl", mode, default_palette(m), size, 0).unwrap();
+        let colours = match m.color {
+            sprite_hardware::model::ColorModel::Indexed { max_entries, .. } => max_entries as i32,
+            _ => 2,
+        };
+        let f = p.frame_mut(SpriteRef::new(0, 0).anim(0).frame(0)).unwrap();
+        for pt in size.rect().points() {
+            let v = (pt.x + 2 * pt.y) % colours;
+            let ink = if (pt.x * 3 + pt.y) % 5 == 0 {
+                sprite_core::Ink::Erase
+            } else {
+                sprite_core::Ink::Color(v as u32)
+            };
+            f.paint(pt, ink, m.transparency);
+        }
+        assert!(
+            !sprite_hardware::validate::validate_project(&p).has_errors(),
+            "{mode}"
+        );
+        p
+    }
+
+    #[test]
+    fn atari_examples_assemble_into_xex_files() {
+        let Some(vasm) = find_vasm("VASM6502", "vasm6502_oldstyle") else {
+            eprintln!("vasm6502_oldstyle absent : assemblage non vérifié");
+            return;
+        };
+        use crate::native::atari8::{Memory, xex_segments};
+        let cases: &[(&str, &str, u32, u32, &[&str])] = &[
+            ("hw-player", "atari-pmg-asm", 8, 20, &[]),
+            (
+                "hw-player",
+                "atari-pmg-asm",
+                8,
+                20,
+                &["memoire=16", "lignes=2"],
+            ),
+            ("hw-multicolor", "atari-pmg-asm", 8, 24, &["memoire=16"]),
+            ("sw-gr15", "atari-bitmap-asm", 16, 16, &["memoire=16"]),
+            ("sw-gr7", "atari-bitmap-asm", 13, 9, &[]),
+            ("sw-gr8", "atari-bitmap-asm", 24, 20, &["memoire=64"]),
+        ];
+        for (k, &(mode, exporter, w, h, opts)) in cases.iter().enumerate() {
+            let p = atari_project(mode, sprite_core::Size::new(w, h));
+            let options = ExportOptions::parse(opts.iter().copied()).unwrap();
+            let files = run_export_with(&p, exporter, &ExportScope::Project, &options).unwrap();
+            let dir = std::env::temp_dir().join(format!("ex-atari8-{k}-{}", std::process::id()));
+            write_outputs(&dir, &files).unwrap();
+            let r = std::process::Command::new(&vasm)
+                .args(["-quiet", "-Fbin", "-o", "exemple.xex", "exemple.s"])
+                .current_dir(&dir)
+                .output()
+                .unwrap();
+            assert!(
+                r.status.success(),
+                "{mode} {opts:?} : {}",
+                String::from_utf8_lossy(&r.stderr)
+            );
+            let routine = files
+                .iter()
+                .find(|f| f.name.starts_with("atari_") && f.name.ends_with(".s"))
+                .unwrap();
+            let r = std::process::Command::new(&vasm)
+                .args(["-quiet", "-Fbin", "-o", "routine.bin", &routine.name])
+                .current_dir(&dir)
+                .output()
+                .unwrap();
+            assert!(r.status.success(), "{mode} routine");
+            let xex = std::fs::read(dir.join("exemple.xex")).unwrap();
+            let (segments, run) = xex_segments(&xex).unwrap();
+            let memory = if opts.contains(&"memoire=16") {
+                Memory::K16
+            } else {
+                Memory::K64
+            };
+            assert_eq!(run, Some(memory.code()), "{mode} {opts:?}");
+            assert_eq!(segments.len(), 2);
+            let (start, body) = &segments[0];
+            assert_eq!(*start, memory.code());
+            // Programme et données sous la mémoire des joueurs ; code dans
+            // la place réservée.
+            assert!(
+                usize::from(*start) + body.len() <= usize::from(memory.code_end()),
+                "{mode} {opts:?}"
+            );
+            let data = files.iter().find(|f| f.name.contains("_exemple.")).unwrap();
+            assert!(body.ends_with(&data.bytes), "{mode}");
+            assert!(
+                body.len() - data.bytes.len() <= ATARI_EXAMPLE_CODE,
+                "{mode}"
+            );
+            std::fs::remove_dir_all(&dir).unwrap();
+        }
+    }
+
+    #[test]
+    fn atari_exports_and_statuses() {
+        let p = atari_project("hw-player", sprite_core::Size::new(8, 3));
+        let files = run_export(&p, "atari-pmg", &ExportScope::Project).unwrap();
+        let data = files.iter().find(|f| f.name.ends_with(".apm")).unwrap();
+        // Index x mod 2 (bits 6, 4, 2, 0), trous en (3x + y) mod 5 = 0.
+        assert_eq!(&data.bytes[..4], &[3, 0x51, 0x45, 0x15]);
+        let ex = find_exporter("atari-pmg").unwrap();
+        assert_eq!(
+            ex.status_for("atari-xl", "hw-player"),
+            ExportStatus::EmulatorVerified
+        );
+        assert_eq!(
+            ex.status_for("atari-xl", "hw-multicolor"),
+            ExportStatus::TestedByVectors
+        );
+        assert!(!ex.supports("atari-xl", "sw-gr15"));
+        assert!(!ex.supports("atari-st", "hw-player"));
+        assert_eq!(
+            crate::codegen::base_exporter("atari-xl", "sw-gr8").map(|e| e.id()),
+            Some("atari-bitmap")
+        );
+        assert_eq!(
+            crate::codegen::base_exporter("atari-xl", "hw-multicolor").map(|e| e.id()),
+            Some("atari-pmg")
+        );
+        // Double ligne : 120 lignes au plus.
+        let tall = atari_project("hw-player", sprite_core::Size::new(8, 121));
+        let opts = ExportOptions::parse(["lignes=2"]).unwrap();
+        assert!(run_export_with(&tall, "atari-pmg-asm", &ExportScope::Project, &opts).is_err());
+        let bad = ExportOptions::parse(["memoire=32"]).unwrap();
+        assert!(run_export_with(&p, "atari-pmg-asm", &ExportScope::Project, &bad).is_err());
+        // Frame trop grande pour l'exemple en 16 Ko : routine seule.
+        let big = atari_project("sw-gr8", sprite_core::Size::new(64, 64));
+        let opts = ExportOptions::parse(["memoire=16"]).unwrap();
+        let files =
+            run_export_with(&big, "atari-bitmap-asm", &ExportScope::Project, &opts).unwrap();
+        assert!(files.iter().all(|f| f.name != "exemple.s"));
+        let files = run_export(&big, "atari-bitmap-asm", &ExportScope::Project).unwrap();
+        assert!(files.iter().any(|f| f.name == "exemple.s"));
+    }
+
+    #[test]
+    fn atari_example_positions_show_every_shift() {
+        use crate::native::atari8::Bitmap;
+        let b = Bitmap::of_mode("sw-gr15").unwrap();
+        let pos = atari_example_positions(b, 16, 16);
+        let shifts: Vec<u32> = pos.iter().map(|&(x, _)| u32::from(x) % 4).collect();
+        assert_eq!(shifts, vec![0, 1, 2, 3]);
+        let g8 = Bitmap::of_mode("sw-gr8").unwrap();
+        let pos = atari_example_positions(g8, 24, 20);
+        let shifts: Vec<u32> = pos.iter().map(|&(x, _)| u32::from(x) % 8).collect();
+        assert_eq!(shifts, vec![0, 3, 5, 7]);
+        for &(x, y) in &pos {
+            assert!(u32::from(x) + 24 <= 320 && u32::from(y) + 20 <= 192);
+        }
+        assert_eq!(atari_example_positions(b, 160, 192), vec![(0, 0)]);
     }
 
     #[test]

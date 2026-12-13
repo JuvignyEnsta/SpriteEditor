@@ -324,6 +324,10 @@ pub fn validate_project(project: &Project) -> Report {
             rule: PaletteRule::Slots(slots),
             ..
         } => Some(slots.len() as u8),
+        ColorModel::Indexed {
+            rule: PaletteRule::Gtia(crate::model::GtiaPalette::HiresLuma),
+            ..
+        } => Some(2),
         _ => None,
     };
     if let Some(shared) = shared_registers {
@@ -660,6 +664,41 @@ pub fn validate_palette(mode: &ModeProfile, palette: &Palette, index: usize) -> 
                         },
                     ));
                 }
+            }
+        }
+        PaletteRule::Gtia(g) => {
+            let codes: Vec<u32> = palette.entries.iter().map(|c| c.0).collect();
+            if codes.len() != g.len() {
+                out.push(diag(
+                    Severity::Error,
+                    "palette.gtia",
+                    tr!(
+                        "{} entrées : ce mode attend exactement {} entrées ({})",
+                        codes.len(),
+                        g.len(),
+                        g.describe()
+                    ),
+                    Some(t("rétablir la palette par défaut du mode")),
+                    loc,
+                ));
+            } else if g.normalize(&codes) != codes {
+                let e = g.derived_entry();
+                let want = HwColor(g.normalize(&codes)[e]);
+                out.push(diag(
+                    Severity::Error,
+                    "palette.gtia",
+                    tr!(
+                        "l'entrée {e} ({}) n'est pas la couleur que produit le GTIA ({}) : {}",
+                        physical.describe(palette.entries[e]),
+                        physical.describe(want),
+                        g.describe()
+                    ),
+                    Some(t("modifier les autres entrées : l'éditeur recalcule l'entrée déduite ; ou rétablir la palette par défaut du mode")),
+                    Location {
+                        palette_entry: Some(e),
+                        ..loc
+                    },
+                ));
             }
         }
         PaletteRule::Free => {}

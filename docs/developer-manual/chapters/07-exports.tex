@@ -453,6 +453,10 @@ compatible (section~\ref{sec:codegen}).
   \code{lynx-planar} & \code{lynx/sw-48k}, \code{sw-128k} (13~décembre 2026, ADR-084) & \code{base\_<sprite>.lyp} par sprite (en-tête de 4~octets, puis par ligne masque, bleu, rouge, vert ; section~\ref{sec:exp-lynx}) ; \code{EmulatorVerified} \\
   \code{lynx-asm} & idem & \code{lynx\_draw.asm} (routine Z80 du modèle du mode), \code{base\_exemple.lyp} (première frame), \code{exemple.asm} (→ \code{exemple.tap}, cassette écrite par sjasmplus, programme en \hex{\$7000}, \code{MLOAD} ; omis si la frame ne tient pas sous la pile ; section~\ref{sec:asm-lynx}) ; \code{EmulatorVerified} \\
   \code{lynx-basic} & idem (ADR-085) & \code{base.bas} (Lynx BASIC, une instruction par ligne : \texttt{RESERVE}, \texttt{MLOAD}, \texttt{PAPER}, \texttt{INK}, \texttt{CLS}, sous-programme \texttt{POKE}/\texttt{DPOKE}/\texttt{CALL}), \code{base.tap} (bloc \code{B} du programme tokenisé puis bloc \code{M} du code), \code{lynx\_bas.asm} ; bloc collé sous 40\,952 ou 57\,336 ; section~\ref{sec:basic-lynx-dev} ; \code{EmulatorVerified} \\
+  \code{atari-pmg} & \code{atari-xl/hw-player}, \code{hw-multicolor} (13~décembre 2026, ADR-086) & \code{base\_<sprite>.apm} par sprite (hauteur puis un octet par ligne ; paire : joueur pair puis impair ; section~\ref{sec:exp-atari8}) ; \code{EmulatorVerified}, \code{TestedByVectors} pour \code{hw-multicolor} (\code{atari8\_status}) \\
+  \code{atari-pmg-asm} & idem & \code{atari\_pm.s} (routine \code{atari\_pm\_put}), \code{base\_exemple.apm} (première frame), \code{exemple.s} (→ \code{exemple.xex}, binaire de l'Atari DOS~2 produit par vasm ; options \code{memoire} et \code{lignes} ; section~\ref{sec:asm-atari8}) ; même statut \\
+  \code{atari-bitmap} & \code{atari-xl/sw-gr7}, \code{sw-gr15}, \code{sw-gr8} & \code{base\_<sprite>.a8b} par sprite (en-tête de $1 + 3P$~octets, $P$ blocs pré-décalés de masque et données) ; \code{EmulatorVerified} \\
+  \code{atari-bitmap-asm} & idem & \code{atari\_draw.s} (routine \code{atari\_draw} du mode), \code{base\_exemple.a8b}, \code{exemple.s} (→ \code{exemple.xex} ; option \code{memoire} ; omis si la frame ne tient pas) ; \code{EmulatorVerified} \\
   \code{msx2-sprites} & \code{msx2/hw-sprite-m2}, \code{hw-composite} ; mêmes modes sur \code{msx2plus} et \code{msx-turbo-r} (ADR-045) & \code{base.pat} (motifs), \code{base.col} (16 octets par frame ; mode composé : par plan, bit CC posé, section~\ref{sec:compose-v9938}), \code{base.pal} (2 octets par entrée de la palette du premier sprite, au plus 32), \code{base-scene<k>.col} (table de couleurs d'une scène à OU ou à sprites composés) ; grille × couches : un motif et une table par tuile occupée, case par case (section~\ref{sec:export-v9938-grille}) ; mêmes octets sur les trois machines ; \code{EmulatorVerified} (MSX2, MSX2+ et turbo~R, modes simple et composé) \\
   \code{msx2-rom} & idem & \code{base.pat}, \code{base.col}, \code{base.pal}, \code{exemple.asm} (→ \code{exemple.rom} ; mode composé : plans superposés, 8 par rangée ; grille × couches : tuiles décalées, \code{grid\_rom\_layout} à 8 par ligne, R1 = \hex{40} en tuiles 8×8) ; \code{EmulatorVerified} (jalon~3 ; MSX2+ et turbo~R le 26~novembre 2026 ; mode composé le 4~décembre ; grille le 10~décembre) \\
   \code{msx-basic-}\allowbreak\code{sprites} & \code{msx1/hw-sprite} ; \code{hw-sprite-m2} du MSX2, du MSX2+ et du turbo~R (28~novembre 2026) & \code{base.bas} (MSX-BASIC : \code{SCREEN m,t}, chargeur des \code{DATA} vers \code{SPRITE\$(motif)} et, en mode~2, \code{C\$(motif)} ; palette par \code{COLOR=} ; exemple), \code{base.dsk} (720~Ko FAT12 : \code{AUTOEXEC.BAS}, \code{SPRITES.BAS}) ; options (tableau~\ref{tab:msx-basic-options}) ; \code{EmulatorVerified} (section~\ref{sec:basic-msx-archi}) \\
@@ -2212,6 +2216,70 @@ et \code{code-python}. Disposition : figure~\ref{fig:lynx-memoire}.
     ligne 1 & masque \hex{BF BF}, bleu \hex{00 40}, rouge \hex{40 00}, vert \hex{40 40} \\
     sprite 13×9 neuf & 76~octets, en-tête \hex{02 09 0D 00} (\code{sprite-cli}) \\
     couleur 8 ; hauteur 253 & refus \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\subsection{Atari 600XL et 800XL : \code{.apm} et \code{.a8b} (ajout de l'utilisateur, 2026-12-13)}
+\label{sec:exp-atari8}
+
+Référence \code{[atari8]} \cite{altirra-hrm,mame-atari8}. Module
+\fichier{native/atari8.rs}, exporteurs \code{atari-pmg}
+(\code{export::AtariPmg}) et \code{atari-bitmap}
+(\code{export::AtariBitmap}) (machine \code{atari-xl},
+section~\ref{sec:mat-atari8}) ; \code{atari8\_status(mode)} rend
+\code{EmulatorVerified}, sauf \code{TestedByVectors} pour
+\code{hw-multicolor} (OU non émulé par MAME). Ce sont aussi les sources de
+\code{code-c}, \code{code-rust} et \code{code-python}. Disposition :
+figure~\ref{fig:atari8-pm}.
+
+\begin{itemize}
+  \item \textbf{joueur} (\code{encode\_player(ctx, frame)}) : hauteur $h$
+    (1~octet, 1 à \code{PLAYER\_LINES} = 240), puis $h$~octets, bit~7 =
+    pixel de gauche, 1 = index~1 ; \code{encode\_pair} donne le joueur
+    pair (index 1 et~3) puis le joueur impair (index 2 et~3) ;
+    \code{decode\_player} relit hauteur et octets. Refus : largeur
+    $\neq 8$, hauteur hors de 1--240, valeur de pixel trop grande ;
+    en double ligne, l'export refuse en plus $h > 120$ ;
+  \item \textbf{bitmap} (\code{encode\_bitmap(ctx, frame, Bitmap)}) :
+    \code{Bitmap::of\_mode} donne $P$ (pixels par octet : 4 ou~8), la
+    largeur, les lignes et le mode ANTIC ; en-tête de \code{header\_len}
+    $= 1 + 3P$~octets : $h$, puis pour $s = 0$ à $P - 1$, $L_s$
+    (\code{block\_width}, $\lceil (w + s)/P \rceil$) et l'emplacement du
+    bloc (2~octets, poids faible d'abord) ; puis les $P$ blocs : par ligne,
+    $L_s$ octets de masque (1 = écran conservé) puis $L_s$ octets de
+    données ; pixel de gauche dans les bits de poids fort ; bits de
+    bourrage : masque~1, données~0. Refus : valeur hors du mode, frame
+    plus grande que l'écran, \code{encoded\_len} > 65\,535 ;
+  \item \textbf{modèle} : \code{Screen} (\code{filled(bitmap, motif)},
+    \code{draw(octets, x, y)}, \code{value(x, y)}) reproduit
+    \code{atari\_draw}, refus compris (\code{false}, rien d'écrit) ;
+    employé par les tests (décodage aux $P$ décalages), le parcours
+    complet et \crate{sprite-verify atari8} (où il est comparé à la
+    peinture directe de l'image éditée) ;
+  \item \textbf{mémoire} : \code{Memory::\{K16, K64\}} (\code{code},
+    \code{code\_end}, \code{pm\_base}, \code{dlist}, \code{screen}),
+    \code{display\_list(antic, lignes, écran, liste)} (24~lignes vides,
+    \code{LMS} sur la première ligne et sur celle qui commence à une
+    frontière de 4~Ko, saut \code{JVB}), \code{pm\_area} et
+    \code{xex\_segments} (lecture d'un \code{.xex}, employée par les tests
+    et par \crate{sprite-verify}).
+\end{itemize}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Vecteurs Atari (\code{native::atari8::tests} et
+    \code{export::tests::atari\_exports\_and\_statuses}).}
+  \label{tab:vec-atari8}
+  \small
+  \begin{tabularx}{\linewidth}{@{}lX@{}}
+    \toprule
+    Cas & Octets \\
+    \midrule
+    joueur 8×3 (ligne pleine, bords, pixel~2) & \hex{03 FF 81 20} \\
+    paire 8×2 (ligne 0 = 0 1 2 3 3 2 1 0, ligne 1 = 3) & \hex{02 5A FF} puis \hex{02 3C FF} \\
+    sprite 16×16 en GRAPHICS~15 (\code{sprite-cli new}) & en-tête \hex{10 04 0D 00 05 8D 00 05 2D 01 05 CD 01}, 621~octets \\
+    joueur de largeur 16, pixel~2 ; hauteur 121 en double ligne & refus \\
     \bottomrule
   \end{tabularx}
 \end{table}
@@ -6382,6 +6450,65 @@ calculée par l'assembleur dans un \code{DUP}, \code{E}, \code{dw debut},
 \code{lynx\_tap::read}, chargement et exécution en \hex{\$7000}, fin sous
 la pile, premiers octets \hex{F3 3E}, données en fin, routine seule
 assemblable) et \code{lynx\_asm\_without\_example\_when\_the\_frame\_is\_too\_large}.
+
+\subsection{Atari 600XL et 800XL : \code{atari\_pm\_put} et \code{atari\_draw}}
+\label{sec:asm-atari8}
+
+Exporteurs \code{atari-pmg-asm} (\code{export::AtariPmgAsm}) et
+\code{atari-bitmap-asm} (\code{export::AtariBitmapAsm}), ADR-086 ;
+générateurs \code{asm::atari\_pm\_routine(double\_line)},
+\code{asm::atari\_draw\_routine(Bitmap)} et
+\code{asm::atari\_example\_xex(\&AtariExample \{ memory, bitmap, data,
+colours, pattern, content \})}, où \code{content} vaut
+\code{AtariContent::Bitmap \{ positions \}} ou
+\code{AtariContent::Players \{ double\_line, multicolor, objects \}}
+(\code{AtariPmPlacement} : objet, emplacement de la frame, \code{HPOS},
+octet $y$, taille, couleur). Positions : \code{atari\_example\_positions}
+(quatre copies aux décalages 0, 3, 5, 7 ou 0 à~3) ; objets :
+\code{atari\_pm\_placements} (joueurs 0 à~3 en \code{HPOS} 56, 80, 112,
+152 aux largeurs ×1, ×2, ×4, ×1 et cinquième joueur en 176 ; paires en
+64 et~112) ; couleurs : \code{atari\_bitmap\_colours}. Assembleur :
+vasm6502\_oldstyle \cite{vasm}.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Contrats de \code{atari\_pm\_put} et \code{atari\_draw}
+    (commentaires d'en-tête des générateurs).}
+  \label{tab:asm-atari8}
+  \small
+  \begin{tabularx}{\linewidth}{@{}lX@{}}
+    \toprule
+    Élément & Valeur \\
+    \midrule
+    CPU, assembleur & 6502C (SALLY) ; vasm6502\_oldstyle \\
+    \code{atari\_pm\_put} & entrée en page zéro : \hex{\$CB}/\hex{\$CC} = frame \code{.apm}, \hex{\$CD}/\hex{\$CE} = zone du joueur, \hex{\$CF} = octet $y$ ; copie $h$~octets en zone~+~$y$ ; Cy = 1 et rien d'écrit si $y + h > 256$ (128 en double ligne) ; détruit A, Y, \hex{\$CB}--\hex{\$CE} \\
+    \code{atari\_draw} & \hex{\$CB}/\hex{\$CC} = frame \code{.a8b}, \hex{\$CD}/\hex{\$CE} = $x$ en pixels, \hex{\$CF} = $y$ ; écran à l'adresse de \code{SAVMSC} (\hex{\$58}/\hex{\$59}), 40~octets par ligne ; bloc $s = x \bmod P$, adresse \code{SAVMSC} + $40y + \lfloor x/P \rfloor$ ; écran = (écran AND masque) OR données ; Cy = 1 et rien d'écrit si $y + h$ dépasse les lignes, $x \geq 512$ ou $\lfloor x/P \rfloor + L_s > 40$ ; détruit A, X, Y, \hex{\$CB}--\hex{\$D1} \\
+    Interruptions & non modifiées : l'OS continue de tourner (VBI) \\
+    Granularité & 1~pixel en $x$ (blocs pré-décalés) et en $y$ ; aucun découpage \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\fichier{exemple.s} : \code{org} = début~$-$~6, mots \hex{\$FFFF},
+début, fin~$-$~1 (en-tête du segment), puis le programme : DMA d'ANTIC
+coupé (\code{SDMCTL}, \code{DMACTL}, \code{GRACTL}), liste d'affichage
+copiée, écran rempli du motif, couleurs écrites dans les registres
+fantômes \code{COLOR0}--\code{COLOR4} (708--712) ; pour les joueurs,
+mémoire des joueurs effacée, \code{atari\_pm\_put} par objet,
+\code{HPOSPn}, \code{SIZEPn}, \code{PCOLRn}, missiles (\code{HPOSMn},
+\code{SIZEM}), \code{PMBASE}, \code{GRACTL} ; pour un sprite logiciel,
+\code{SAVMSC} puis \code{atari\_draw} par position ; enfin
+\code{GPRIOR}, \code{SDLSTL}, \code{SDMCTL} et la boucle finale
+\code{lda \#0 / sta \$4D / jmp} (\code{ATRACT} remis à zéro : pas
+d'économiseur d'écran), reconnue par \crate{sprite-verify}. Dernier
+segment : \code{RUNAD} (\hex{\$02E0}--\hex{\$02E1}). Taille :
+\code{atari\_example\_max(memory)} (4\,096 ou 22\,528~octets) moins
+\code{ATARI\_EXAMPLE\_CODE} (1\,200) pour la frame ; au-delà, exemple omis
+avec une note. Tests : \code{atari\_examples\_assemble\_into\_xex\_files}
+(assemble chaque variante avec vasm s'il est installé, relit les segments,
+vérifie le chargement, \code{RUNAD} et la place du code),
+\code{atari\_exports\_and\_statuses},
+\code{atari\_example\_positions\_show\_every\_shift}.
 
 \subsection{Atari Falcon : \code{falcon\_draw\_masked} et \code{falcon\_tc\_draw} (jalon~5)}
 \label{sec:asm-falcon}

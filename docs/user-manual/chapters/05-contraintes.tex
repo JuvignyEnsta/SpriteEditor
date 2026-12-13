@@ -911,6 +911,38 @@ composante des registres 0--31, sans registre propre}, suggestion
 demi-teinte ; ou rétablir la palette par défaut}. Comme les autres erreurs
 de palette, elle n'est pas traitée par la réparation assistée.
 
+\section{Couleurs calculées par le GTIA (Atari 600XL et 800XL)}
+\label{sec:gtia-calculee}
+
+Deux modes de l'Atari 600XL et 800XL (section~\ref{sec:atari8}) ont une
+entrée de palette qui n'est pas un registre : c'est le GTIA qui la
+calcule \cite{altirra-hrm}.
+\begin{itemize}
+  \item \id{hw-multicolor} (paire de joueurs) : l'entrée~3, couleur des
+    pixels où les deux joueurs se recouvrent, vaut le \textbf{OU} des
+    entrées 1 et~2 (par exemple \texttt{\$46} OU \texttt{\$88} =
+    \texttt{\$CE}, figure~\ref{fig:atari8-paire}). Changer l'entrée 1 ou~2
+    recalcule l'entrée~3 dans la même opération annulable ; un
+    \kbd{Maj}+clic sur l'entrée~3 n'ouvre pas la fenêtre de couleur (la
+    barre d'état indique \enquote{l'entrée 3 est calculée par le GTIA (OU
+    des couleurs des deux joueurs) : modifier les entrées 1 et 2}).
+  \item \id{sw-gr8} (GRAPHICS~8) : l'entrée~1 a la \textbf{teinte} de
+    l'entrée~0 (le fond) ; seule sa luminance se choisit. D'une couleur
+    choisie pour l'entrée~1, l'éditeur ne garde que la luminance et y met
+    la teinte du fond ; changer le fond change aussi la teinte de
+    l'entrée~1.
+\end{itemize}
+Une palette incohérente (fichier modifié à la main, par exemple) reçoit le
+diagnostic \id{palette.gtia}, signalé sur l'entrée calculée :
+\enquote{l'entrée $e$ (\ldots) n'est pas la couleur que produit le GTIA
+(\ldots)}, suggestion \enquote{modifier les autres entrées : l'éditeur
+recalcule l'entrée déduite ; ou rétablir la palette par défaut du mode}.
+La conversion vers ces modes choisit les entrées libres de façon à
+rapprocher au mieux toutes les couleurs du sprite, entrée calculée
+comprise, et signale les couleurs remplacées. Sous MAME~0.264, la zone
+commune d'une paire n'apparaît pas avec le OU mais avec une couleur fixe :
+le OU est vérifié par les tests, pas par l'émulateur.
+
 \section{Les attributs série de l'Oric}
 \label{sec:oric-attributs}
 
@@ -948,6 +980,12 @@ références des placements (sprite logiciel, sans limite de nombre).
 \section{Contraintes des autres machines}
 
 \begin{description}
+  \item[Atari 600XL et 800XL] un joueur mesure 8~pixels de large et 1 à
+    240~lignes ; sa couleur (index~1) est propre au sprite ; un code de
+    couleur impair n'existe pas (bit~0 ignoré) ; paire multicolore et
+    GRAPHICS~8 : entrée calculée (section~\ref{sec:gtia-calculee}) ;
+    GRAPHICS~7 et~15 : 4~registres communs à l'écran, sans contrainte
+    locale (section~\ref{sec:atari8}).
   \item[Commodore 64] un sprite matériel mesure exactement 24×21 (haute
     résolution) ou 12×21 (multicolore) pixels ; ses index sont limités à 2 ou
     4, avec des rôles fixes (figure~\ref{fig:c64mc}) \cite{c64wiki-sprite}.
@@ -1152,6 +1190,7 @@ la fenêtre des scènes (\kbd{Ctrl+E}).
   \id{palette.fixbias} & erreur & Enterprise en 16 couleurs (PIXEL, LPIXEL, ATTRIBUTE) : les entrées 8 à 15 ne forment pas un bloc FIXBIAS (8 octets de couleur consécutifs, communs à tout l'écran) ; signalé sur l'entrée~8 de la palette ; section~\ref{sec:fixbias}. \\
   \id{palette.color-set} & erreur & PC CGA en 320×200 : la palette n'a pas exactement 4 entrées, ou ses entrées 1 à~3 ne forment, dans l'ordre, aucun des six jeux de couleurs de la carte ; signalé sur l'entrée~1 ; correction : choisir un jeu dans la liste \ui{Palette du mode} ; section~\ref{sec:cga}. \\
   \id{palette.half-brite} & erreur & Amiga en Extra Half-Brite : une entrée de 32 à 63 n'est pas la demi-teinte de l'entrée $n - 32$ ; signalé sur la première entrée fautive ; section~\ref{sec:ham-ehb}. \\
+  \id{palette.gtia} & erreur & Atari 600XL et 800XL, paire multicolore ou GRAPHICS~8 : la palette n'a pas le nombre d'entrées du mode (4 ou~2), ou l'entrée calculée par le GTIA (entrée~3 = OU des entrées 1 et~2 ; entrée~1 de GRAPHICS~8 = teinte de l'entrée~0) en diffère ; signalé sur l'entrée calculée ; section~\ref{sec:gtia-calculee}. \\
   \id{palette.ham-base} & erreur & Amiga en HAM6 ou HAM8 : plus de 16 (HAM6) ou de 64 (HAM8) registres de base, ou aucun ; section~\ref{sec:ham-ehb}. \\
   \id{project.uniform-size} & erreur & sprites de tailles différentes alors que le matériel impose une taille commune (MSX1, TI-99/4A, sprites du MSX2, du MSX2+ et du turbo~R) ; pour les sprites composés en grille du MSX1 et du TI-99/4A, c'est la taille des tuiles (8×8 ou 16×16) qui doit être commune. \\
   \id{palette.invisible-colour} & avert. & une entrée affichée (ou la couleur propre d'un sprite) utilise la couleur « transparent » du TMS9918 (MSX1, TI-99/4A) : le sprite serait invisible. \\

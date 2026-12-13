@@ -2815,3 +2815,105 @@ msgstr "Lynx 128K: software, 512×252, 8 colours (3 bitplanes)"
 
 msgid "Trois plans de bits (bleu, rouge, vert) de 64 octets par ligne, pixel de gauche dans le bit 7 : chaque pixel prend l'une des 8 couleurs, sans attribut. Palette imposée : index = numéro de couleur du BASIC. Pixels deux fois moins larges que sur le 48K pour la même durée de ligne (R0 du 6845 : 95 au lieu de 47) ; affichés deux fois plus hauts que larges (approximation, non mesurée)."
 msgstr "Three bitplanes (blue, red, green) of 64 bytes per line, leftmost pixel in bit 7: each pixel takes one of the 8 colours, no attributes. Fixed palette: index = BASIC colour number. Pixels half as wide as on the 48K for the same line duration (6845 R0: 95 instead of 47); shown twice as tall as wide (approximation, not measured)."
+
+msgid "Atari 600XL et 800XL"
+msgstr "Atari 600XL and 800XL"
+
+msgid "Atari 600XL (16 Ko de RAM, OS XL révision 1, BASIC révision B intégré)"
+msgstr "Atari 600XL (16 KB of RAM, XL OS revision 1, built-in BASIC revision B)"
+
+msgid "Atari 800XL (64 Ko de RAM, OS XL révision 2, BASIC révision B intégré)"
+msgstr "Atari 800XL (64 KB of RAM, XL OS revision 2, built-in BASIC revision B)"
+
+msgid "ANTIC et GTIA : 4 joueurs matériels de 8 pixels (plus les missiles), 128 couleurs ; sprites logiciels en GRAPHICS 7, 15 et 8."
+msgstr "ANTIC and GTIA: 4 hardware players 8 pixels wide (plus the missiles), 128 colors; software sprites in GRAPHICS 7, 15 and 8."
+
+msgid "palette « {name} » : {} couleurs pour {} registres communs à l'écran ; {missing} couleur(s) remplacée(s) par la plus proche"
+msgstr "palette \"{name}\": {} colors for {} registers shared by the screen; {missing} color(s) replaced by the nearest"
+
+msgid "palette « {name} » : {} couleurs pour une palette du GTIA ({}) ; {missing} couleur(s) remplacée(s) par la plus proche"
+msgstr "palette \"{name}\": {} colors for a GTIA palette ({}); {missing} color(s) replaced by the nearest"
+
+msgid "entrée 0 transparente, 1 et 2 libres (registres des deux joueurs), 3 = OU des entrées 1 et 2 (calculée)"
+msgstr "entry 0 transparent, 1 and 2 free (registers of the two players), 3 = OR of entries 1 and 2 (computed)"
+
+msgid "entrée 0 libre (COLPF2), entrée 1 = teinte de l'entrée 0 et luminance choisie (COLPF1)"
+msgstr "entry 0 free (COLPF2), entry 1 = hue of entry 0 and chosen luminance (COLPF1)"
+
+msgid "l'entrée {i} est calculée par le GTIA (OU des couleurs des deux joueurs) : modifier les entrées 1 et 2"
+msgstr "entry {i} is computed by the GTIA (OR of the colors of the two players): change entries 1 and 2"
+
+msgid "or"
+msgstr "gold"
+
+msgid "rouge orangé"
+msgstr "red-orange"
+
+msgid "bleu violet"
+msgstr "purple-blue"
+
+msgid "bleu 1"
+msgstr "blue 1"
+
+msgid "bleu 2"
+msgstr "blue 2"
+
+msgid "turquoise"
+msgstr "turquoise"
+
+msgid "vert bleuté"
+msgstr "green-blue"
+
+msgid "vert jaune"
+msgstr "yellow-green"
+
+msgid "vert orangé"
+msgstr "orange-green"
+
+msgid "orange clair"
+msgstr "light orange"
+
+msgid "4 joueurs, chacun sur toute la hauteur de l'écran (pas de limite par ligne) ; un cinquième joueur peut être formé des 4 missiles (couleur COLPF3, bit 4 de PRIOR). Largeur ×1, ×2 ou ×4 par joueur (SIZEPn)."
+msgstr "4 players, each covering the full screen height (no per-line limit); a fifth player can be formed from the 4 missiles (color COLPF3, PRIOR bit 4). Width ×1, ×2 or ×4 per player (SIZEPn)."
+
+msgid "2 paires de joueurs superposés (0 et 1, 2 et 3) en multicolore (bit 5 de PRIOR, commun à l'écran)."
+msgstr "2 pairs of overlapping players (0 and 1, 2 and 3) in multicolor (PRIOR bit 5, shared by the screen)."
+
+msgid "Joueur (Player/Missile Graphics) : 8 pixels de large, 1 couleur"
+msgstr "Player (Player/Missile Graphics): 8 pixels wide, 1 color"
+
+msgid "Un octet par ligne (bit 7 = pixel de gauche) : index 0 transparent, index 1 = couleur du joueur (COLPMn, propre au sprite). 8 pixels de large, 1 à 240 lignes (le joueur couvre toute la hauteur de l'écran). Pixel = une horloge couleur × une ligne (affiché deux fois plus large que haut : approximation, non mesurée). Agrandissement ×2/×4 (SIZEPn) et résolution double ligne réglés à l'export."
+msgstr "One byte per line (bit 7 = left pixel): index 0 transparent, index 1 = player color (COLPMn, specific to the sprite). 8 pixels wide, 1 to 240 lines (the player covers the full screen height). Pixel = one color clock × one line (shown twice as wide as high: approximation, not measured). ×2/×4 enlargement (SIZEPn) and double-line resolution are set at export."
+
+msgid "Paire de joueurs multicolore (OU des couleurs) : 8 pixels, 3 couleurs"
+msgstr "Multicolor player pair (OR of the colors): 8 pixels, 3 colors"
+
+msgid "Deux joueurs superposés (0 et 1, ou 2 et 3) avec le bit 5 de PRIOR : index 0 transparent, 1 = joueur pair seul (COLPM), 2 = joueur impair seul, 3 = les deux, couleur = OU des deux registres (calculée par le GTIA, recalculée par l'éditeur). MAME 0.264 affiche une couleur fixe à la place du OU."
+msgstr "Two overlapping players (0 and 1, or 2 and 3) with PRIOR bit 5: index 0 transparent, 1 = even player alone (COLPM), 2 = odd player alone, 3 = both, color = OR of the two registers (computed by the GTIA, recomputed by the editor). MAME 0.264 shows a fixed color instead of the OR."
+
+msgid "ANTIC D (GRAPHICS 7) : logiciel, 160×96, 4 couleurs"
+msgstr "ANTIC D (GRAPHICS 7): software, 160×96, 4 colors"
+
+msgid "2 bits par pixel, 40 octets par ligne, pixel de gauche dans les bits 7–6 ; chaque ligne est affichée sur 2 lignes de balayage. Index = valeur du pixel : 0 COLBK, 1 COLPF0, 2 COLPF1, 3 COLPF2, registres communs à l'écran (palette par défaut = couleurs de l'OS). Pixel carré (approximation, non mesurée)."
+msgstr "2 bits per pixel, 40 bytes per line, left pixel in bits 7–6; each line is shown on 2 scan lines. Index = pixel value: 0 COLBK, 1 COLPF0, 2 COLPF1, 3 COLPF2, registers shared by the screen (default palette = OS colors). Square pixel (approximation, not measured)."
+
+msgid "ANTIC E (GRAPHICS 15) : logiciel, 160×192, 4 couleurs"
+msgstr "ANTIC E (GRAPHICS 15): software, 160×192, 4 colors"
+
+msgid "2 bits par pixel, 40 octets par ligne, pixel de gauche dans les bits 7–6. Index = valeur du pixel : 0 COLBK, 1 COLPF0, 2 COLPF1, 3 COLPF2, registres communs à l'écran (palette par défaut = couleurs de l'OS). Pixel deux fois plus large que haut (approximation, non mesurée)."
+msgstr "2 bits per pixel, 40 bytes per line, left pixel in bits 7–6. Index = pixel value: 0 COLBK, 1 COLPF0, 2 COLPF1, 3 COLPF2, registers shared by the screen (default palette = OS colors). Pixel twice as wide as high (approximation, not measured)."
+
+msgid "ANTIC F (GRAPHICS 8) : logiciel, 320×192, fond et luminance"
+msgstr "ANTIC F (GRAPHICS 8): software, 320×192, background and luminance"
+
+msgid "1 bit par pixel, 40 octets par ligne, bit 7 = pixel de gauche. Index 0 = COLPF2 (fond), index 1 = teinte de COLPF2 et luminance de COLPF1 (calculée par le GTIA : seule la luminance de l'entrée 1 se choisit). Registres communs à l'écran. Pixel carré (approximation, non mesurée ; pas d'artefacts NTSC simulés)."
+msgstr "1 bit per pixel, 40 bytes per line, bit 7 = left pixel. Index 0 = COLPF2 (background), index 1 = hue of COLPF2 and luminance of COLPF1 (computed by the GTIA: only the luminance of entry 1 can be chosen). Registers shared by the screen. Square pixel (approximation, not measured; NTSC artefacts not simulated)."
+
+msgid "{} entrées : ce mode attend exactement {} entrées ({})"
+msgstr "{} entries: this mode expects exactly {} entries ({})"
+
+msgid "l'entrée {e} ({}) n'est pas la couleur que produit le GTIA ({}) : {}"
+msgstr "entry {e} ({}) is not the color the GTIA produces ({}): {}"
+
+msgid "modifier les autres entrées : l'éditeur recalcule l'entrée déduite ; ou rétablir la palette par défaut du mode"
+msgstr "change the other entries: the editor recomputes the derived entry; or restore the default palette of the mode"

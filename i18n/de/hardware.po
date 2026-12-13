@@ -2815,3 +2815,105 @@ msgstr "Lynx 128K: Software, 512×252, 8 Farben (3 Bitebenen)"
 
 msgid "Trois plans de bits (bleu, rouge, vert) de 64 octets par ligne, pixel de gauche dans le bit 7 : chaque pixel prend l'une des 8 couleurs, sans attribut. Palette imposée : index = numéro de couleur du BASIC. Pixels deux fois moins larges que sur le 48K pour la même durée de ligne (R0 du 6845 : 95 au lieu de 47) ; affichés deux fois plus hauts que larges (approximation, non mesurée)."
 msgstr "Drei Bitebenen (Blau, Rot, Grün) mit 64 Bytes pro Zeile, linkes Pixel in Bit 7: jedes Pixel nimmt eine der 8 Farben an, ohne Attribute. Feste Palette: Index = Farbnummer des BASIC. Pixel halb so breit wie beim 48K bei gleicher Zeilendauer (R0 des 6845: 95 statt 47); doppelt so hoch wie breit angezeigt (Näherung, nicht gemessen)."
+
+msgid "Atari 600XL et 800XL"
+msgstr "Atari 600XL und 800XL"
+
+msgid "Atari 600XL (16 Ko de RAM, OS XL révision 1, BASIC révision B intégré)"
+msgstr "Atari 600XL (16 KB RAM, XL-OS Revision 1, eingebautes BASIC Revision B)"
+
+msgid "Atari 800XL (64 Ko de RAM, OS XL révision 2, BASIC révision B intégré)"
+msgstr "Atari 800XL (64 KB RAM, XL-OS Revision 2, eingebautes BASIC Revision B)"
+
+msgid "ANTIC et GTIA : 4 joueurs matériels de 8 pixels (plus les missiles), 128 couleurs ; sprites logiciels en GRAPHICS 7, 15 et 8."
+msgstr "ANTIC und GTIA: 4 Hardware-Player mit 8 Pixeln (plus die Missiles), 128 Farben; Software-Sprites in GRAPHICS 7, 15 und 8."
+
+msgid "palette « {name} » : {} couleurs pour {} registres communs à l'écran ; {missing} couleur(s) remplacée(s) par la plus proche"
+msgstr "Palette „{name}“: {} Farben für {} gemeinsame Bildschirmregister; {missing} Farbe(n) durch die nächste ersetzt"
+
+msgid "palette « {name} » : {} couleurs pour une palette du GTIA ({}) ; {missing} couleur(s) remplacée(s) par la plus proche"
+msgstr "Palette „{name}“: {} Farben für eine GTIA-Palette ({}); {missing} Farbe(n) durch die nächste ersetzt"
+
+msgid "entrée 0 transparente, 1 et 2 libres (registres des deux joueurs), 3 = OU des entrées 1 et 2 (calculée)"
+msgstr "Eintrag 0 transparent, 1 und 2 frei (Register der beiden Player), 3 = ODER der Einträge 1 und 2 (berechnet)"
+
+msgid "entrée 0 libre (COLPF2), entrée 1 = teinte de l'entrée 0 et luminance choisie (COLPF1)"
+msgstr "Eintrag 0 frei (COLPF2), Eintrag 1 = Farbton von Eintrag 0 und gewählte Helligkeit (COLPF1)"
+
+msgid "l'entrée {i} est calculée par le GTIA (OU des couleurs des deux joueurs) : modifier les entrées 1 et 2"
+msgstr "Eintrag {i} wird vom GTIA berechnet (ODER der Farben der beiden Player): Einträge 1 und 2 ändern"
+
+msgid "or"
+msgstr "Gold"
+
+msgid "rouge orangé"
+msgstr "Rotorange"
+
+msgid "bleu violet"
+msgstr "Violettblau"
+
+msgid "bleu 1"
+msgstr "Blau 1"
+
+msgid "bleu 2"
+msgstr "Blau 2"
+
+msgid "turquoise"
+msgstr "Türkis"
+
+msgid "vert bleuté"
+msgstr "Blaugrün"
+
+msgid "vert jaune"
+msgstr "Gelbgrün"
+
+msgid "vert orangé"
+msgstr "Orangegrün"
+
+msgid "orange clair"
+msgstr "Hellorange"
+
+msgid "4 joueurs, chacun sur toute la hauteur de l'écran (pas de limite par ligne) ; un cinquième joueur peut être formé des 4 missiles (couleur COLPF3, bit 4 de PRIOR). Largeur ×1, ×2 ou ×4 par joueur (SIZEPn)."
+msgstr "4 Player, jeder über die ganze Bildschirmhöhe (keine Grenze pro Zeile); aus den 4 Missiles kann ein fünfter Player gebildet werden (Farbe COLPF3, Bit 4 von PRIOR). Breite ×1, ×2 oder ×4 je Player (SIZEPn)."
+
+msgid "2 paires de joueurs superposés (0 et 1, 2 et 3) en multicolore (bit 5 de PRIOR, commun à l'écran)."
+msgstr "2 Paare überlagerter Player (0 und 1, 2 und 3) im Mehrfarbmodus (Bit 5 von PRIOR, für den Bildschirm gemeinsam)."
+
+msgid "Joueur (Player/Missile Graphics) : 8 pixels de large, 1 couleur"
+msgstr "Player (Player/Missile Graphics): 8 Pixel breit, 1 Farbe"
+
+msgid "Un octet par ligne (bit 7 = pixel de gauche) : index 0 transparent, index 1 = couleur du joueur (COLPMn, propre au sprite). 8 pixels de large, 1 à 240 lignes (le joueur couvre toute la hauteur de l'écran). Pixel = une horloge couleur × une ligne (affiché deux fois plus large que haut : approximation, non mesurée). Agrandissement ×2/×4 (SIZEPn) et résolution double ligne réglés à l'export."
+msgstr "Ein Byte pro Zeile (Bit 7 = linkes Pixel): Index 0 transparent, Index 1 = Player-Farbe (COLPMn, eigen für das Sprite). 8 Pixel breit, 1 bis 240 Zeilen (der Player überdeckt die ganze Bildschirmhöhe). Pixel = ein Farbtakt × eine Zeile (doppelt so breit wie hoch angezeigt: Näherung, nicht gemessen). Vergrößerung ×2/×4 (SIZEPn) und Doppelzeilen-Auflösung werden beim Export eingestellt."
+
+msgid "Paire de joueurs multicolore (OU des couleurs) : 8 pixels, 3 couleurs"
+msgstr "Mehrfarbiges Player-Paar (ODER der Farben): 8 Pixel, 3 Farben"
+
+msgid "Deux joueurs superposés (0 et 1, ou 2 et 3) avec le bit 5 de PRIOR : index 0 transparent, 1 = joueur pair seul (COLPM), 2 = joueur impair seul, 3 = les deux, couleur = OU des deux registres (calculée par le GTIA, recalculée par l'éditeur). MAME 0.264 affiche une couleur fixe à la place du OU."
+msgstr "Zwei überlagerte Player (0 und 1, oder 2 und 3) mit Bit 5 von PRIOR: Index 0 transparent, 1 = nur gerader Player (COLPM), 2 = nur ungerader Player, 3 = beide, Farbe = ODER der beiden Register (vom GTIA berechnet, vom Editor nachgerechnet). MAME 0.264 zeigt statt des ODER eine feste Farbe."
+
+msgid "ANTIC D (GRAPHICS 7) : logiciel, 160×96, 4 couleurs"
+msgstr "ANTIC D (GRAPHICS 7): Software, 160×96, 4 Farben"
+
+msgid "2 bits par pixel, 40 octets par ligne, pixel de gauche dans les bits 7–6 ; chaque ligne est affichée sur 2 lignes de balayage. Index = valeur du pixel : 0 COLBK, 1 COLPF0, 2 COLPF1, 3 COLPF2, registres communs à l'écran (palette par défaut = couleurs de l'OS). Pixel carré (approximation, non mesurée)."
+msgstr "2 Bit pro Pixel, 40 Byte pro Zeile, linkes Pixel in den Bits 7–6; jede Zeile wird auf 2 Rasterzeilen angezeigt. Index = Pixelwert: 0 COLBK, 1 COLPF0, 2 COLPF1, 3 COLPF2, für den Bildschirm gemeinsame Register (Standardpalette = Farben des OS). Quadratisches Pixel (Näherung, nicht gemessen)."
+
+msgid "ANTIC E (GRAPHICS 15) : logiciel, 160×192, 4 couleurs"
+msgstr "ANTIC E (GRAPHICS 15): Software, 160×192, 4 Farben"
+
+msgid "2 bits par pixel, 40 octets par ligne, pixel de gauche dans les bits 7–6. Index = valeur du pixel : 0 COLBK, 1 COLPF0, 2 COLPF1, 3 COLPF2, registres communs à l'écran (palette par défaut = couleurs de l'OS). Pixel deux fois plus large que haut (approximation, non mesurée)."
+msgstr "2 Bit pro Pixel, 40 Byte pro Zeile, linkes Pixel in den Bits 7–6. Index = Pixelwert: 0 COLBK, 1 COLPF0, 2 COLPF1, 3 COLPF2, für den Bildschirm gemeinsame Register (Standardpalette = Farben des OS). Pixel doppelt so breit wie hoch (Näherung, nicht gemessen)."
+
+msgid "ANTIC F (GRAPHICS 8) : logiciel, 320×192, fond et luminance"
+msgstr "ANTIC F (GRAPHICS 8): Software, 320×192, Hintergrund und Helligkeit"
+
+msgid "1 bit par pixel, 40 octets par ligne, bit 7 = pixel de gauche. Index 0 = COLPF2 (fond), index 1 = teinte de COLPF2 et luminance de COLPF1 (calculée par le GTIA : seule la luminance de l'entrée 1 se choisit). Registres communs à l'écran. Pixel carré (approximation, non mesurée ; pas d'artefacts NTSC simulés)."
+msgstr "1 Bit pro Pixel, 40 Byte pro Zeile, Bit 7 = linkes Pixel. Index 0 = COLPF2 (Hintergrund), Index 1 = Farbton von COLPF2 und Helligkeit von COLPF1 (vom GTIA berechnet: nur die Helligkeit von Eintrag 1 ist wählbar). Für den Bildschirm gemeinsame Register. Quadratisches Pixel (Näherung, nicht gemessen; NTSC-Artefakte nicht simuliert)."
+
+msgid "{} entrées : ce mode attend exactement {} entrées ({})"
+msgstr "{} Einträge: dieser Modus erwartet genau {} Einträge ({})"
+
+msgid "l'entrée {e} ({}) n'est pas la couleur que produit le GTIA ({}) : {}"
+msgstr "Eintrag {e} ({}) ist nicht die Farbe, die der GTIA erzeugt ({}): {}"
+
+msgid "modifier les autres entrées : l'éditeur recalcule l'entrée déduite ; ou rétablir la palette par défaut du mode"
+msgstr "die anderen Einträge ändern: der Editor berechnet den abgeleiteten Eintrag neu; oder die Standardpalette des Modus wiederherstellen"

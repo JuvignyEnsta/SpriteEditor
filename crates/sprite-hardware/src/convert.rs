@@ -1534,11 +1534,46 @@ fn build_palette(
                     .iter()
                     .filter(|(c, _)| !kept.contains(&Some(*c)))
                     .count();
-                if missing > 0 {
+                if missing > 0 && slots.windows(2).all(|w| w[0] == w[1]) {
+                    // Registres équivalents (Atari 8 bits, GRAPHICS 7 et 15).
+                    losses.push(tr!(
+                        "palette « {name} » : {} couleurs pour {} registres communs à l'écran ; {missing} couleur(s) remplacée(s) par la plus proche",
+                        distinct.len(),
+                        slots.len()
+                    ));
+                } else if missing > 0 {
                     losses.push(tr!(
                         "palette « {name} » : {} couleurs pour {} registres communs à l'écran (demi-teinte sur le registre 2 seulement) ; {missing} couleur(s) remplacée(s) par la plus proche",
                         distinct.len(),
                         slots.len()
+                    ));
+                }
+                Palette::new(name, codes)
+            }
+            PaletteRule::Gtia(g) => {
+                // Atari 8 bits : registres libres choisis ensemble, entrée
+                // calculée par le GTIA refaite (OU de la paire multicolore,
+                // teinte du fond de GRAPHICS 8).
+                let uniq = unique_colors(samples.iter().copied());
+                let distinct = unique_colors(
+                    samples
+                        .iter()
+                        .map(|&c| physical.to_rgba(physical.nearest(c)).unwrap_or(c)),
+                );
+                let defaults: Vec<HwColor> =
+                    mode.default_palette.iter().map(|&c| HwColor(c)).collect();
+                let codes = crate::quantize::gtia_palette(physical, g, &defaults, &uniq);
+                let kept: Vec<Option<sprite_core::Rgba8>> =
+                    codes.iter().map(|&c| physical.to_rgba(c)).collect();
+                let missing = distinct
+                    .iter()
+                    .filter(|(c, _)| !kept.contains(&Some(*c)))
+                    .count();
+                if missing > 0 {
+                    losses.push(tr!(
+                        "palette « {name} » : {} couleurs pour une palette du GTIA ({}) ; {missing} couleur(s) remplacée(s) par la plus proche",
+                        distinct.len(),
+                        g.describe()
                     ));
                 }
                 Palette::new(name, codes)
