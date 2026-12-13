@@ -126,7 +126,7 @@ fn kind(name: &str, basic_exporter: bool) -> Kind {
         "lst" if basic_exporter => Kind::Container,
         "asm" | "s" => Kind::Asm,
         "txt" | "json" | "h" | "rs" | "py" | "cfg" => Kind::Text,
-        "tap" | "prg" | "mgt" | "dsk" | "AMOS" | "adf" | "BAS" | "ST" if basic_exporter => {
+        "tap" | "prg" | "mgt" | "dsk" | "AMOS" | "adf" | "BAS" | "ST" | "cas" if basic_exporter => {
             Kind::Container
         }
         _ => Kind::Binary,
@@ -136,11 +136,14 @@ fn kind(name: &str, basic_exporter: bool) -> Kind {
 /// Longueur maximale d'une ligne BASIC selon l'exporteur : éditeur d'écran
 /// du C64 et du Plus/4 (80), tampon de saisie de l'Oric (78), lignes générées du DAI, de
 /// l'Enterprise et du Picocomputer (100), Atari BASIC (104, avant la cloche
-/// de l'éditeur d'écran), Applesoft (239 exclus), tampon de saisie de 255
+/// de l'éditeur d'écran), Dragon BASIC (249 caractères gardés d'une ligne
+/// tapée, mesuré), Applesoft (239 exclus), tampon de saisie de 255
 /// caractères ailleurs.
 fn line_limit(exporter: &str) -> usize {
-    if exporter == "atari-basic" {
-        return 104;
+    match exporter {
+        "atari-basic" => return 104,
+        "dragon-basic" => return 249,
+        _ => {}
     }
     match exporter.split('-').next().unwrap_or("") {
         "c64" | "plus4" => 80,

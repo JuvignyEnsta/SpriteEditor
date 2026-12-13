@@ -51,6 +51,12 @@
 //!   et positions refusées, frame de 24 Ko en mode 64K ; mémoire chargée et
 //!   écran entier comparés au modèle ; MAME (ROM de l'utilisateur lues en
 //!   place, sans fenêtre, simulation PAL coupée ; voir [`dragon`]) ;
+//! - `dragon-basic` : programmes `dragon-basic` (Extended Color BASIC)
+//!   tapés au clavier ou chargés par `CLOAD`, puis lancés par `RUN` ;
+//!   programme en mémoire comparé au programme tokenisé par l'éditeur,
+//!   codes de `USR0` relevés, écran comparé au modèle ; PMODE 0 à 4, avec et
+//!   sans DragonDOS, mode 64K du Dragon 64, refus en 32K, programme à la
+//!   limite de la mémoire ; mêmes ROM que `dragon` (voir [`dragon_basic`]) ;
 //! - `atari8` : `atari-pmg-asm` et `atari-bitmap-asm` (Atari 600XL et
 //!   800XL, ANTIC et GTIA) : programmes `.xex` assemblés par vasm, injectés
 //!   par le script Lua (MAME n'a pas de chargement rapide de `.xex`) ;
@@ -176,7 +182,7 @@
 //!
 //! Tous les émulateurs à fenêtre tournent dans un serveur Xephyr dédié
 //! ([`capture::display`]) : rien n'apparaît ni n'est capturé sur le bureau
-//! de l'utilisateur ; les cibles `dai`, `enterprise`, `adam`, `hector`, `lynx`, `lynx-basic`, `atari8` et `atari-basic` n'ouvrent aucune fenêtre (MAME
+//! de l'utilisateur ; les cibles `dai`, `enterprise`, `adam`, `hector`, `lynx`, `lynx-basic`, `dragon`, `dragon-basic`, `atari8` et `atari-basic` n'ouvrent aucune fenêtre (MAME
 //! `-video none`, capture par `video:snapshot()`). Prérequis : Xephyr, ImageMagick (`import`),
 //! `xwininfo`, `xkill`, Python 3 (XTest), sjasmplus et les émulateurs des
 //! cibles demandées. Usage : `cargo run -p sprite-verify -- [cible|all]`. Les
@@ -213,6 +219,7 @@ mod cpcplus_composite;
 mod dai;
 mod dai_basic;
 mod dragon;
+mod dragon_basic;
 mod ega;
 mod enterprise;
 mod ep_basic;
@@ -367,6 +374,13 @@ fn main() -> ExitCode {
             name: "atari8",
             ok: false,
             details: vec![format!("erreur : {e}")],
+        }));
+    }
+    if what == "dragon-basic" || what == "all" {
+        results.push(dragon_basic::run_target().unwrap_or_else(|e| Outcome {
+            name: "dragon-basic",
+            ok: false,
+            details: vec![e],
         }));
     }
     if what == "atari-basic" || what == "all" {
@@ -827,7 +841,7 @@ fn main() -> ExitCode {
     capture::shutdown();
     if results.is_empty() {
         eprintln!(
-            "usage : sprite-verify [spectrum|zx-basic|zx-boriel|c64|c64-composite|c64-basic|c64-basic-composite|plus4|plus4-basic|hector|hector-forth|lynx|lynx-basic|atari8|atari-basic|cpc|cpc-basic|cpcplus|cpcplus-composite|cpcplus-basic|adam|adam-smartbasic|colecovision|msx1|msx1-composite|msx-basic|msx-basic-bitmap|msx-basic-composite|msx2|msx2-or|msx2-composite|msx2-sw|msx2plus|turbor|sam|sam-basic|amiga|amiga-composite|aga|aga-composite|amiga-sw|amos|amos-tokens|amospro|amospro-tokens|stos|stos-tokens|apple2|a2-basic|apple2gs|archimedes|dai|dai-basic|enterprise|enterprise-ep64|ep-basic|ep-basic-ep64|rp6502|rp6502-basic|rp6502-composite|atari|next|next-composite|oric|oric-basic|ql|ql-basic|thomson|thomson-basic|cga|ega|gwbasic|tandy|vga|all]"
+            "usage : sprite-verify [spectrum|zx-basic|zx-boriel|c64|c64-composite|c64-basic|c64-basic-composite|plus4|plus4-basic|hector|hector-forth|lynx|lynx-basic|dragon|dragon-basic|atari8|atari-basic|cpc|cpc-basic|cpcplus|cpcplus-composite|cpcplus-basic|adam|adam-smartbasic|colecovision|msx1|msx1-composite|msx-basic|msx-basic-bitmap|msx-basic-composite|msx2|msx2-or|msx2-composite|msx2-sw|msx2plus|turbor|sam|sam-basic|amiga|amiga-composite|aga|aga-composite|amiga-sw|amos|amos-tokens|amospro|amospro-tokens|stos|stos-tokens|apple2|a2-basic|apple2gs|archimedes|dai|dai-basic|enterprise|enterprise-ep64|ep-basic|ep-basic-ep64|rp6502|rp6502-basic|rp6502-composite|atari|next|next-composite|oric|oric-basic|ql|ql-basic|thomson|thomson-basic|cga|ega|gwbasic|tandy|vga|all]"
         );
         return ExitCode::from(2);
     }

@@ -18315,6 +18315,250 @@ le matériel.
   \end{tabularx}
 \end{table}
 
+\subsection{Dragon 32 et Dragon 64 : Dragon BASIC, \code{DATA} et \code{USR0} (famille~A)}
+\label{sec:basic-dragon-dev}
+% Sources : ADR-089, [dragon-basic] de verification.md,
+% crates/sprite-formats/src/basic/dragon.rs, export.rs (DragonBasic),
+% sprite-verify/src/dragon_basic.rs ; rapport de sprite-verify dragon-basic
+% du 13 décembre 2026 ; sortie réelle de sprite-cli.
+
+L'export \code{dragon-basic} (13~décembre 2026, ADR-089, F73, section
+\code{[dragon-basic]} de \fichier{verification.md}) produit un programme
+pour l'Extended Color BASIC des Dragon~32 et~64, dans les dix modes de
+\code{dragon} (section~\ref{sec:mat-dragon}). Famille~A : le bloc de code
+machine est écrit en \code{DATA}, copié par \code{READ}/\code{POKE} sous le
+haut de la mémoire du BASIC (au-dessus de la limite fixée par
+\code{CLEAR}), puis appelé par \code{USR0}. Sorties : texte
+(\fichier{.bas}, fins de ligne LF), cassette du programme
+\textbf{tokenisé par l'export} (\fichier{.cas}, type~0,
+\code{native::dragon::cas\_basic}), source du code
+(\fichier{dragon\_bas.s}) et manifeste.
+
+\paragraph{Faits relevés avant d'écrire le générateur.} Sondes Lua lancées
+par la cible \code{dragon} en mode sonde (\code{DRAGON\_PROBE},
+\code{DRAGON\_DRIVER}, \code{DRAGON\_EXT} ; texte tapé par
+\code{natkeyboard}, page~0, registres à l'entrée de la routine, copie de
+la RAM) dans MAME~0.264 \cite{mame-dragon}, ROM de l'utilisateur :
+\begin{itemize}
+  \item \textbf{Variables} (page~0) : \code{TXTTAB} \hex{\$19},
+    \code{VARTAB} \hex{\$1B}, \code{FRETOP} \hex{\$21}, \code{MEMSIZ}
+    \hex{\$27}, \code{CURLIN} \hex{\$68}, \code{HORBYT} \hex{\$B9},
+    \code{BEGGRP} \hex{\$BA} ; avec DragonDOS (branché par défaut),
+    pages graphiques à partir de \hex{\$0C00} et \code{TXTTAB} $=$
+    \hex{\$2401} ; sans (\code{-ext ""}), \hex{\$0600} et \hex{\$1E01} ;
+    \code{PCLEAR} déplace le programme, même pendant l'exécution.
+  \item \textbf{Mémoire} : \code{MEMSIZ} $=$ \hex{\$7FFE} au démarrage,
+    \hex{\$BFF0} sur le Dragon~64 après \code{EXEC 48000} (programme
+    conservé) ; \code{CLEAR n,h} donne $\code{MEMSIZ}=h-1$ et
+    $\code{FRETOP}=\code{MEMSIZ}-n$.
+  \item \textbf{\code{USR0}} : \code{JSR} avec \code{DP} $=0$, \code{X}
+    $=$ \hex{\$004F}, argument dans \code{FPA0} (\hex{\$4F} exposant,
+    \hex{\$50}--\hex{\$53} mantisse, \hex{\$54} signe), \code{VALTYP}
+    (\hex{\$06}) $=0$ pour un nombre ; la valeur rendue est ce que la
+    routine laisse dans \code{FPA0}.
+  \item \textbf{Couleurs} : \code{PCLS c}, \code{COLOR c} donnent la
+    valeur $(c-1)\bmod 4$ en 4~couleurs, $c\bmod 2$ en 2~couleurs.
+  \item \textbf{Programme} : lignes \code{[lien][numéro][texte]\$00}
+    (liens et numéros sur 2~octets, poids fort d'abord), fin \code{00 00} ;
+    jetons \hex{\$80}--\hex{\$CD} (\code{COMMANDS}) et
+    \hex{\$FF\,\$80}--\hex{\$FF\,\$A1} (\code{FUNCTIONS}), tous relevés en
+    tapant chaque mot ; \code{ELSE} et \code{'} rangés précédés de
+    \code{:} ; \code{DATA} et \code{REM} gardent leur texte. \code{CSAVE}
+    écrit un en-tête de type~0 puis \code{TXTTAB}--\code{VARTAB}$-1$ ;
+    \code{CLOAD} refait les liens.
+  \item \textbf{Frappe} : une ligne garde ses 249~premiers caractères
+    (\code{MAX\_TEXT\_LINE}) ; le clavier n'est lu que quand le BASIC
+    attend une saisie (touches perdues pendant l'analyse d'une ligne ou la
+    remise à jour des liens).
+\end{itemize}
+
+\paragraph{Technique retenue.} Bloc collé sous le \code{MEMSIZ} de
+départ (dernier octet en \hex{\$7FFE} ou \hex{\$BFF0}), protégé par
+\code{CLEAR 200,B-1} (valeur absolue). Disposition
+(figure~\ref{fig:basic-dragon-memoire}) : \code{BRA} vers l'entrée (+0),
+\code{S} (+2), \code{F} (+3), descripteur de l'écran de
+\code{dragon\_draw} (+4 : adresse, recopiée de \code{BEGGRP} à chaque
+appel ; +6 : octets par ligne et lignes, écrits par \code{block}), entrée
+(\code{ENTRY\_SOURCE}), routine \code{dragon\_draw} \textbf{inchangée}
+(\code{asm::DRAGON\_DRAW}), table (\code{N}, nombres de frames, rangs de
+première frame, positions des frames relatives au bloc) et frames
+\code{dragon-bitmap}. Le code est \textbf{relogeable} (adressage relatif
+au compteur ordinal) : \code{CODE} (300~octets, pré-assemblé par
+vasm6809\_oldstyle) sert à toute adresse, sans table de relogement ;
+\code{code\_matches\_vasm} le réassemble à deux adresses. L'entrée convertit
+\code{FPA0} en entier (0 à 65\,535 : sinon code~3), en tire $x$ (octet
+faible) et $y$, cherche la frame (code~2), appelle \code{dragon\_draw}
+($C=1$ : code~1, rien d'écrit) et écrit le code dans \code{FPA0} (table
+\code{db\_values} : exposant et premier octet de mantisse ; signe, garde
+et \code{VALTYP} à 0), sans appel à la ROM ; \code{Y} et \code{U} sont
+conservés.
+
+\begin{figure}[htbp]
+  \centering
+  \begin{tikzpicture}[
+      font=\footnotesize,
+      zone/.style={draw, minimum height=8mm, inner sep=2pt, anchor=west, align=center},
+      >=Stealth]
+    \node[zone, minimum width=16mm, fill=gray!8] (dos) at (0,0) {DOS\\\hex{\$0600}};
+    \node[zone, minimum width=20mm, fill=cyan!10] (pages) at (dos.east) {pages\\\code{PCLEAR n}};
+    \node[zone, minimum width=22mm, fill=blue!10] (prog) at (pages.east) {programme\\et variables};
+    \node[zone, minimum width=14mm, fill=gray!8] (stack) at (prog.east) {pile\\256~o};
+    \node[zone, minimum width=14mm, fill=yellow!20] (free) at (stack.east) {libre\\(\code{spare})};
+    \node[zone, minimum width=14mm, fill=orange!20] (str) at (free.east) {chaînes\\200~o};
+    \node[zone, minimum width=30mm, fill=green!12] (code) at (str.east) {\code{BRA}, S, F, descr.,\\entrée, routine, table, frames};
+    \node[below=1mm of pages.south west, anchor=north] {\hex{\$0C00}};
+    \node[below=1mm of code.south west, anchor=north] {\code{B}};
+    \node[below=1mm of code.south east, anchor=north] {\code{MEMSIZ}};
+    \draw[->] (prog.north) to[bend left=12] node[above, font=\scriptsize] {\code{READ}, \code{POKE B+I,A} ; \code{R=USR0(X+256*Y)}} (code.north);
+  \end{tikzpicture}
+  \caption[Dragon : mémoire d'un programme \code{dragon-basic}]{Mémoire
+    d'un programme \code{dragon-basic} avec DragonDOS (zone de travail
+    \hex{\$0600}--\hex{\$0BFF}) : pages graphiques réservées par
+    \code{PCLEAR}, programme juste après, variables, pile, chaînes
+    (\code{CLEAR 200,B-1}) puis le bloc \code{B}, dont le dernier octet est
+    le \code{MEMSIZ} de départ (\hex{\$7FFE}, ou \hex{\$BFF0} en mode 64K).
+    Sans DOS, tout ce qui précède le bloc descend de 1\,536~octets.
+    \code{program} refuse l'export quand programme, variables et
+    256~octets de pile dépassent $\code{FRETOP}=\code{B}-202$.}
+  \label{fig:basic-dragon-memoire}
+\end{figure}
+
+\paragraph{Programme engendré.} \code{basic::dragon::program} prend des
+\code{Params} (\code{Graphics}, \code{Memory}, sprites, numérotation,
+placements de l'exemple, titre, lignes d'aide, messages de mémoire et de
+\code{DATA}) et rend un \code{Generated} (texte, nombre de lignes,
+programme tokenisé pour \code{CAS\_TXTTAB} $=$ \hex{\$1E01}, \code{base},
+bloc, somme, pages, bandes, ligne de fin, première ligne \code{DATA},
+adresse du programme avec DragonDOS, octets libres). Le texte est écrit
+directement ; \code{crunch} et \code{tokenize} en font la mémoire du BASIC
+(\code{crunch\_matches\_the\_rom} : vecteurs relevés dans MAME, tables
+entières). Ordre des lignes : titre, aide, \code{PCLEAR}, test du mode
+64K (\code{memoire=64} : \code{POKE}/\code{PEEK} de 49\,136), \code{CLEAR},
+\code{B=\ldots:C=0}, chargement et somme, \code{DEFUSR0=B},
+\code{PMODE}/\code{SCREEN}/\code{PCLS}, exemple (bandes
+\code{COLOR}/\code{LINE}, affichages, boucle \code{N GOTO N}) ou
+\code{END}, \code{DATA}.
+
+\begin{lstlisting}[language=Rust, caption={Doc-test de \code{basic::dragon::program}.}, label={lst:basic-dragon-doctest}]
+use sprite_formats::basic::dragon::{Params, SpriteFrames, program};
+use sprite_formats::native::dragon::Memory;
+use sprite_hardware::profiles::dragon::graphics_of;
+let sprites = [SpriteFrames { name: "A".into(), frames: vec![vec![1, 4, 1, 0, 14, 1, 0, 16, 1, 0, 18, 1, 0, 20, 0x3F, 0xC0, 0x3F, 0xC0, 0x3F, 0xC0, 0x3F, 0xC0]] }];
+let g = program(&Params {
+    graphics: graphics_of("sw-pmode3-css0").unwrap(),
+    memory: Memory::K32,
+    sprites: &sprites,
+    start: 10,
+    step: 10,
+    example: None,
+    title: "DEMO",
+    help: &[],
+    memory_message: "64K",
+    data_message: "DATA",
+})?;
+assert_eq!(usize::from(g.base) + g.block.len() - 1, 0x7FFE); // fin au MEMSIZ de départ
+assert!(g.text.contains("PCLEAR 4\n"));
+assert!(g.text.contains(&format!("CLEAR 200,{}\n", g.base - 1)));
+\end{lstlisting}
+
+\paragraph{Exporteur.} \code{export::DragonBasic} (\code{dragon-basic},
+statut \code{EmulatorVerified}) accepte ce qu'accepte
+\code{dragon-bitmap}. Options : \code{ligne}, \code{pas} (numéros
+jusqu'à 63\,999), \code{exemple}, \code{frames}, \code{memoire}
+(\code{32} par défaut ou \code{64}), \code{nom} (nom sur la cassette,
+\code{SPRITES} par défaut). Les \code{REM} et messages sont traduits puis
+ramenés à l'ASCII majuscule (\code{dragon\_basic\_text}) : la taille du
+programme, donc la limite, dépend de la langue. Les commentaires de
+\fichier{dragon\_bas.s} sont traduits à l'export (\code{asm\_comments}).
+
+\subsection{Vérification du Dragon BASIC dans MAME}
+\label{sec:basic-dragon-verif-dev}
+
+La cible \code{dragon-basic} (\fichier{dragon\_basic.rs}) reprend les ROM,
+le lancement (\code{dragon::launch}, paramètre \code{extra} pour
+\code{-ext ""}) et la comparaison d'écran (\code{dragon::compare}) de la
+cible \code{dragon}. Le script Lua (\code{RUN\_LUA}) :
+\begin{enumerate}
+  \item à 4~s émulées, coupe la simulation PAL (\code{Artifacting}) et, en
+    mode 64K, tape \code{EXEC 48000} ;
+  \item tape le \fichier{.bas} ligne par ligne (après chaque ligne :
+    fin de la frappe, changement de \code{VARTAB}, puis 1,5~s) ou tape
+    \code{CLOAD"SPRITES"} et attend que \code{VARTAB}$-$\code{TXTTAB}
+    atteigne la taille du programme ;
+  \item copie \code{TXTTAB}--\code{VARTAB}$-1$ (\fichier{prog.bin}),
+    comparé à \code{tokenize} pour le \code{TXTTAB} relevé ;
+  \item tape les lignes de test (\code{POKE 1504+k,USR0(\ldots)} : codes
+    rangés en bas de l'écran texte, prérempli de \hex{\$FF}) juste avant la
+    boucle finale, puis \code{RUN} ;
+  \item quand \code{CURLIN} vaut la boucle finale pendant 30~images,
+    copie les codes et l'écran texte, capture et sort ; s'arrête plus tôt
+    sur une erreur affichée, sur le message attendu d'un cas de refus ou
+    sur un retour au mode direct.
+\end{enumerate}
+L'attendu vient d'une simulation du texte (\code{PCLS}, bandes,
+\code{POKE B+2}/\code{B+3}, argument de \code{USR0} évalué), du modèle
+\code{native::dragon::Screen} (validé par la cible \code{dragon}) et de
+codes calculés sans le bloc. Comparaison sur les 192~lignes actives de la
+capture (372×293), bordures comprises.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Cas de la cible \code{dragon-basic} et résultat (13~décembre
+    2026, MAME~0.264).}
+  \label{tab:basic-dragon-verif}
+  \begin{tabularx}{\linewidth}{@{}p{3cm}Xr@{}}
+    \toprule
+    Cas & Contenu & Écarts \\
+    \midrule
+    \code{manuel} & programme du manuel utilisateur (\fichier{spectrum-perso} converti en PMODE~3, 45~lignes, 8\,271~octets), tapé ; \code{dragon32} & 0 \\
+    \code{pmode4-css1} & 16×16 (2~frames) et 13×9, onze codes (0 à~3) ; tapé (\code{dragon32}), \code{CLOAD} (\code{dragon64}) & 0 \\
+    \code{pmode1-css0-}\allowbreak\code{sansdos} & 13×9 (2~frames), six codes ; tapé sans DragonDOS (\code{dragon32}), \code{CLOAD} (\code{dragon64}) & 0 \\
+    \code{pmode3-css1} & 16×16 et 13×9 (3~frames), \code{ligne=100}, \code{pas=5} ; \code{CLOAD} (\code{dragon32}) & 0 \\
+    \code{pmode0-css1} & 13×9 (2~frames) ; tapé (\code{dragon64}) & 0 \\
+    \code{pmode2-css0} & 16×16 (2~frames) ; \code{CLOAD} (\code{dragon32}) & 0 \\
+    \code{pmode4-64k} & 40×32 (2~frames, bloc de 6\,375~octets), \code{memoire=64}, deux codes ; \code{EXEC 48000} puis \code{CLOAD} (\code{dragon64}) & 0 \\
+    \code{refus-32k} & programme \code{memoire=64} en mode 32K ; tapé (\code{dragon32}), \code{CLOAD} (\code{dragon64}) & message \\
+    \code{limite} & PMODE~4, 5~octets libres annoncés ; \code{CLOAD} (\code{dragon32}) & 0 \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\noindent Chaque exécution compte aussi le programme relu (identique au
+texte tokenisé) et les codes (36~relevés, tous attendus).
+\code{DRAGON\_BASIC\_CASE=limite} limite les cas. Durée mesurée : 50~s
+pour les 14~exécutions de MAME (de moins d'une seconde à 12~s chacune,
+sans limitation de vitesse ; la frappe du programme de 45~lignes du cas
+\code{manuel} représente près de 16~minutes émulées) ; aucun \code{mame} ne reste (contrôle par \code{ps}). Non
+vérifiés : une disquette DragonDOS, la frappe en mode 64K, le matériel.
+
+\subsection{Tests de la tranche Dragon BASIC}
+\label{sec:basic-dragon-tests}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Tests ajoutés avec l'export Dragon BASIC.}
+  \label{tab:basic-dragon-tests}
+  \begin{tabularx}{\linewidth}{@{}p{5.6cm}X@{}}
+    \toprule
+    Test (fichier) & Vérifie \\
+    \midrule
+    \code{basic::dragon::}\allowbreak\code{tests::}\allowbreak\code{crunch\_matches\_the\_rom} & jetons et lignes relevés dans la mémoire de MAME, tables complètes \\
+    \code{\dots::}\allowbreak\code{crunch\_and\_tokenize\_}\allowbreak\code{refuse\_bad\_lines}, \code{tokenize\_links\_}\allowbreak\code{lines\_from\_txttab} & refus (minuscules, ligne trop longue, numéros), liens \\
+    \code{\dots::}\allowbreak\code{pages\_and\_text\_start\_follow\_pclear} & pages et adresse du programme, avec et sans DOS \\
+    \code{\dots::}\allowbreak\code{block\_table\_points\_}\allowbreak\code{to\_each\_frame}, \code{placements\_use\_every\_}\allowbreak\code{shift\_and\_stay\_on\_screen} & table du bloc, placements de l'exemple \\
+    \code{\dots::}\allowbreak\code{program\_lines\_and\_memory}, \code{program\_refuses\_}\allowbreak\code{what\_does\_not\_fit} & ordre des lignes, mémoire 32K et 64K, limite (place libre sous 16~octets), pistes du refus \\
+    \code{\dots::}\allowbreak\code{code\_matches\_vasm} & \code{CODE} réassemblé par vasm6809\_oldstyle à deux adresses (s'il est installé) \\
+    doc-tests de \code{basic::dragon::program} et \code{native::dragon::cas\_basic} & listing~\ref{lst:basic-dragon-doctest}, en-tête de cassette \\
+    \code{export::tests::}\allowbreak\code{dragon\_basic\_reference\_}\allowbreak\code{program\_and\_cassette} & texte de référence, \code{DATA} = code, table et frame, cassette = texte tokenisé, manifeste, options \\
+    \code{\dots::}\allowbreak\code{dragon\_basic\_refusals}, \code{dragon\_basic\_source\_}\allowbreak\code{matches\_vasm} & options, autre machine, projet non conforme, trop grand (piste \code{memoire=64}) ; \fichier{dragon\_bas.s} réassemblé \\
+    \code{workflow.rs} \code{dragon\_full\_workflow} & frames du projet en fin de bloc, cassette tokenisée \\
+    \code{sprite-cli/tests/dragon.rs} & export par la CLI, option \code{nom}, refus \\
+    \fichier{tests/i18n\_exports.rs} & programme (249~caractères), cassette et commentaires du bloc dans les quatre langues \\
+    \code{sprite-verify} \code{dragon\_basic::tests::*} & simulation du texte, codes attendus, cas 64K et limite \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
 \subsection{Suite}
 \label{sec:basic-next}
 

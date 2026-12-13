@@ -1667,6 +1667,7 @@ cargo run -p sprite-verify -- hector-forth # MAME (hec2hrx, hec2mx40, hec2mx80),
 cargo run -p sprite-verify -- lynx       # MAME (lynx48k, lynx96k, lynx128k), cassette .tap et MLOAD (ADR-084)
 cargo run -p sprite-verify -- lynx-basic # MAME (lynx48k, 48K réel simulé, lynx96k, lynx128k), Lynx BASIC : LOAD ou clavier, RUN (ADR-085)
 cargo run -p sprite-verify -- dragon     # MAME (dragon32, dragon64), cassette .cas de dragon-asm, CLOADM (ADR-088)
+cargo run -p sprite-verify -- dragon-basic # MAME (dragon32, dragon64), Dragon BASIC : clavier ou CLOAD, RUN, avec et sans DragonDOS (ADR-089)
 cargo run -p sprite-verify -- atari8     # MAME (a800xl, a600xl), programmes .xex de atari-pmg-asm et atari-bitmap-asm (ADR-086)
 cargo run -p sprite-verify -- atari-basic # MAME (a800xl, a600xl), Atari BASIC rév. B : programme tapé au clavier, SAVE "C:", RUN (ADR-087)
 # les cibles à fenêtre tournent dans un serveur Xephyr commun (capture::display)
@@ -4257,6 +4258,30 @@ Tests sans émulateur : \code{dragon::tests} (projets conformes, modèle et
 peinture directe concordants, toutes les couleurs présentes, cas 64K trop
 grand pour 32~Ko, positions des bords dont les deux dernières refusées).
 Après chaque exécution, aucun processus \code{mame} ne reste (\code{ps}).
+
+\paragraph{Mode sonde et option \code{extra}.} \code{launch} accepte des
+arguments supplémentaires pour MAME (\code{extra}) : la cible
+\code{dragon-basic} y passe \code{-ext ""} pour retirer la cartouche
+DragonDOS, et le mode sonde lit \code{DRAGON\_EXT}. Les sondes de
+l'export Dragon BASIC (pointeurs du BASIC, entrée de \code{USR0}, jetons,
+\code{CSAVE}) ont été faites ainsi (\code{verification.md},
+\code{[dragon-basic]}).
+
+\subsection{Dragon BASIC dans MAME (13~décembre 2026)}
+\label{sec:verif-dragon-basic}
+
+\fichier{dragon\_basic.rs} (cible \code{dragon-basic}, ADR-089) vérifie
+\code{dragon-basic} dans les mêmes conditions que la cible \code{dragon}
+(ROM lues en place, sans fenêtre, \code{Artifacting} coupé) : programme
+tapé au clavier ou chargé par \code{CLOAD} depuis la cassette exportée,
+mémoire du programme comparée au texte tokenisé, codes de \code{USR0}
+relevés par des lignes de test, capture comparée au modèle. Neuf cas,
+14~exécutions, 0~pixel différent et 36~codes conformes ; détail dans la
+section~\ref{sec:basic-dragon-verif-dev}. Tests sans émulateur :
+\code{basic::dragon::tests} (vecteurs relevés dans MAME),
+\code{dragon\_basic::tests} de \crate{sprite-verify} (simulation, cas 64K
+refusé en 32~Ko, cas limite), \code{dragon\_full\_workflow} et
+\fichier{sprite-cli/tests/dragon.rs}.
 
 \subsection{MSX1 : Graphic~II (\fichier{msx1\_g2.rs}, ADR-079)}
 \label{sec:verif-msx1-g2}

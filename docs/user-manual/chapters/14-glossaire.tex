@@ -198,6 +198,10 @@
     \id{c64-basic-sprites} et \id{c64-basic} abaissent la fin de sa
     mémoire par \texttt{poke 52} et \texttt{poke 56} suivis de
     \texttt{clr}, pour protéger les blocs (section~\ref{sec:basic-c64}).
+  \item[BEGGRP (Dragon)] variable du BASIC des Dragon (adresse
+    \texttt{\$BA}) : début de la page graphique affichée (3\,072 avec
+    DragonDOS, 1\,536 sans). La routine de \id{dragon-basic} la lit à
+    chaque appel (section~\ref{sec:basic-dragon}).
   \item[Bit 7 (Apple~//e)] bit de poids fort d'un octet de la haute
     résolution : il n'est pas affiché, mais retarde les 7 points de l'octet
     d'un demi-point, ce qui fait passer leurs couleurs du groupe
@@ -288,7 +292,9 @@
     enregistrés (amorce de \texttt{\$55}, puis blocs \texttt{\$55
     \$3C}, type, longueur, données, somme de contrôle) ; l'exemple de
     \id{dragon-asm} y place un fichier de code machine (type~2) chargé par
-    \texttt{CLOADM} (section~\ref{sec:sauv-dragon}).
+    \texttt{CLOADM} (section~\ref{sec:sauv-dragon}) ; \id{dragon-basic},
+    le programme BASIC tokenisé (type~0) chargé par \texttt{CLOAD}
+    (section~\ref{sec:basic-dragon}).
   \item[Cassette \fichier{.for}] fichier de cassette d'écrans du Forth
     de l'Hector (format lu par MAME) : suite d'écrans de 822~octets, un nom
     de 24~caractères puis 21~lignes de 38 ; \texttt{1 LOAD} lit le
@@ -366,7 +372,10 @@
     Thomson, \texttt{CLEAR 300,adresse} garde 300~octets pour les chaînes
     et fixe le haut de la mémoire du BASIC (au plus \texttt{\&H9FFF} sur
     MO5, \texttt{\&HDFFF} sur TO8 et TO9) ; \id{thomson-basic} y protège
-    son bloc (section~\ref{sec:basic-thomson-programme}).
+    son bloc (section~\ref{sec:basic-thomson-programme}). En Dragon
+    BASIC, \texttt{CLEAR 200,h} garde 200~octets pour les chaînes et
+    interdit au BASIC la mémoire à partir de \texttt{h+1} ;
+    \id{dragon-basic} y place son bloc (section~\ref{sec:basic-dragon}).
   \item[CLUT] (\emph{Colour Look-Up Table}) table de 16 registres de couleur
     du SAM Coupé ; chaque registre contient une valeur de 7 bits choisie
     parmi 128 couleurs. Un pixel du MODE~4 désigne un registre, un pixel du
@@ -470,7 +479,11 @@
     \texttt{U=USR(0)} l'exécute et range dans \texttt{U} la valeur
     rendue. \id{msx-basic} fait écrire le numéro de sprite, la position et
     la frame dans le bloc par \texttt{POKE} avant l'appel
-    (section~\ref{sec:basic-msx-bmp-appel}).
+    (section~\ref{sec:basic-msx-bmp-appel}). En Dragon BASIC,
+    \texttt{DEFUSR0=B} puis \texttt{R=USR0(X+256*Y)} : \id{dragon-basic}
+    y passe la position, le sprite et la frame étant écrits par
+    \texttt{POKE} en \texttt{B+2} et \texttt{B+3}
+    (section~\ref{sec:basic-dragon-appel}).
   \item[Demi-teinte] (1) bit~3 d'une valeur de CLUT du SAM Coupé, commun aux
     trois composantes : il ajoute un demi-niveau au rouge, au vert et au bleu.
     (2) En Extra Half-Brite sur Amiga, couleur des index 32 à 63 : celle du
@@ -518,6 +531,14 @@
     16 couleurs ; chaque colonne de la page texte montre un octet de la
     mémoire auxiliaire puis un octet de la mémoire principale
     (section~\ref{sec:a2-lores}, figure~\ref{fig:a2-lores}).
+  \item[Dragon BASIC] Extended Color BASIC de Microsoft, en ROM des
+    Dragon~32 et~64 (le Dragon~64 en a un second pour son mode 64K,
+    lancé par \texttt{EXEC 48000}) ; langage du programme de
+    \id{dragon-basic}. Instructions graphiques \texttt{PMODE},
+    \texttt{SCREEN}, \texttt{PCLS}, \texttt{COLOR}, \texttt{LINE},
+    \texttt{PCLEAR} ; lignes tapées de 249~caractères au plus ; la
+    cartouche DragonDOS déplace les pages graphiques de 1\,536 à 3\,072
+    (section~\ref{sec:basic-dragon}).
   \item[EF9369] circuit de palette du Thomson TO8 : 16 registres, chacun
     choisi parmi 4096 couleurs (4 bits par composante, niveaux non
     linéaires).

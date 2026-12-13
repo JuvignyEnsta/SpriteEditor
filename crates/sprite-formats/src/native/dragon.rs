@@ -42,7 +42,9 @@
 //! de 15 octets : nom (8 caractères complétés d'espaces), type de fichier
 //! (`$02` = code machine), `$00` (binaire), `$00` (sans pause), adresse
 //! d'exécution puis adresse de chargement (poids fort d'abord).
-//! [`cas_file`] l'écrit, [`read_cas`] le relit.
+//! [`cas_file`] l'écrit, [`read_cas`] le relit. Un programme BASIC tokenisé
+//! (`CLOAD`) porte le type `$00` et des adresses nulles ([`cas_basic`],
+//! export `dragon-basic`).
 
 use crate::error::FormatError;
 use sprite_core::{Frame, Point, Size, Transparency};
@@ -363,6 +365,39 @@ fn push_block(out: &mut Vec<u8>, kind: u8, data: &[u8]) {
 /// Nom vide, de plus de 8 caractères ou non ASCII ; données de plus de
 /// 65 535 octets.
 pub fn cas_file(name: &str, load: u16, exec: u16, data: &[u8]) -> Result<Vec<u8>, FormatError> {
+    cas_with_type(name, 2, load, exec, data)
+}
+
+/// Cassette `.cas` d'un programme BASIC tokenisé (`CLOAD"NOM"`) : en-tête
+/// de type 0 (programme BASIC), drapeau ASCII 0 (tokenisé), sans pause,
+/// adresses d'exécution et de chargement nulles, comme l'en-tête que
+/// `CSAVE` construit en `$01DA` (relevé dans MAME 0.264, voir
+/// `[dragon-basic]` dans `docs/hardware/verification.md`) ; `program` =
+/// octets de `TXTTAB` à `VARTAB` − 1 (lignes, puis les deux octets nuls de
+/// fin).
+///
+/// ```
+/// use sprite_formats::native::dragon::{cas_basic, read_cas};
+/// let f = read_cas(&cas_basic("PROG", &[0x1E, 0x09, 0, 10, 0x82, 0x20, 0x41, 0, 0, 0]).unwrap()).unwrap();
+/// assert_eq!((f.name.as_str(), f.file_type, f.load, f.exec), ("PROG", 0, 0, 0));
+/// assert_eq!(f.data.len(), 10);
+/// ```
+///
+/// # Erreurs
+/// Comme [`cas_file`].
+pub fn cas_basic(name: &str, program: &[u8]) -> Result<Vec<u8>, FormatError> {
+    cas_with_type(name, 0, 0, 0, program)
+}
+
+/// En-tête de type `file_type` (0 programme BASIC, 2 code machine), puis
+/// les données en blocs de 255 octets et le bloc de fin.
+fn cas_with_type(
+    name: &str,
+    file_type: u8,
+    load: u16,
+    exec: u16,
+    data: &[u8],
+) -> Result<Vec<u8>, FormatError> {
     if name.is_empty() || name.len() > 8 || !name.is_ascii() {
         return Err(FormatError::Unsupported(tr!(
             "nom de cassette « {name} » : 1 à 8 caractères ASCII"
@@ -376,7 +411,7 @@ pub fn cas_file(name: &str, load: u16, exec: u16, data: &[u8]) -> Result<Vec<u8>
     }
     let mut header = [b' '; 15];
     header[..name.len()].copy_from_slice(name.as_bytes());
-    header[8] = 2;
+    header[8] = file_type;
     header[9] = 0;
     header[10] = 0;
     header[11..13].copy_from_slice(&exec.to_be_bytes());

@@ -609,7 +609,8 @@ fn atari_xl_full_workflow() {
 /// Dragon 32 et 64 (ADR-088) : dessin aux 4 couleurs du PMODE 3 avec trous,
 /// deuxième frame décalée, sauvegarde et rechargement sans perte, export
 /// `dragon-bitmap` relu par le modèle de l'écran à chaque décalage,
-/// cassette d'exemple relue, conversion vers l'autre jeu de couleurs (CSS 1)
+/// cassette d'exemple relue, programme `dragon-basic` (frames en `DATA`,
+/// cassette tokenisée), conversion vers l'autre jeu de couleurs (CSS 1)
 /// avec les mêmes valeurs de pixels, puis vers PMODE 4.
 #[test]
 fn dragon_full_workflow() {
@@ -683,6 +684,25 @@ fn dragon_full_workflow() {
     let cas = files.iter().find(|f| f.name == "exemple.cas").unwrap();
     let tape = read_cas(&cas.bytes).unwrap();
     assert!(tape.data.ends_with(&dgb.bytes[..per_frame]));
+    // Programme Dragon BASIC (ADR-089) : les deux frames en DATA, à la fin
+    // du bloc ; cassette = texte tokenisé.
+    let files = run_export(&back, "dragon-basic", &ExportScope::Project).unwrap();
+    let bas = files.iter().find(|f| f.name.ends_with(".bas")).unwrap();
+    let text = String::from_utf8_lossy(&bas.bytes).into_owned();
+    let data: Vec<u8> = text
+        .lines()
+        .filter_map(|l| l.split_once(" DATA "))
+        .flat_map(|(_, d)| d.split(',').map(|v| v.parse::<u8>().unwrap()))
+        .collect();
+    assert!(data.ends_with(&dgb.bytes), "frames à la fin du bloc");
+    assert!(text.contains("R=USR0(") && text.contains("PMODE 3,1:SCREEN 1,0"));
+    let cas = files.iter().find(|f| f.name.ends_with(".cas")).unwrap();
+    let tape = read_cas(&cas.bytes).unwrap();
+    assert_eq!(
+        tape.data,
+        sprite_formats::basic::dragon::tokenize(&text, sprite_formats::basic::dragon::CAS_TXTTAB)
+            .unwrap()
+    );
 
     // Vers le CSS 1 : même codage, autres couleurs (pertes signalées).
     let c = convert_project(

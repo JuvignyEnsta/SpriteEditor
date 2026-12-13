@@ -135,15 +135,17 @@ pub(crate) fn rom_dir() -> Result<PathBuf, String> {
     Ok(dir)
 }
 
-/// Lance MAME (`driver`) sans fenêtre avec le script `lua` et la cassette
-/// `cass` éventuelle ; sortie standard dans `run/sortie.txt`, erreurs dans
-/// `run/erreurs.txt`.
+/// Lance MAME (`driver`) sans fenêtre avec le script `lua`, la cassette
+/// `cass` éventuelle et les arguments `extra` (par exemple `-ext ""` :
+/// port d'extension vide, sans DragonDOS) ; sortie standard dans
+/// `run/sortie.txt`, erreurs dans `run/erreurs.txt`.
 pub(crate) fn launch(
     run: &Path,
     roms: &Path,
     driver: &str,
     lua: &str,
     cass: Option<&Path>,
+    extra: &[&str],
 ) -> Result<std::process::ExitStatus, String> {
     for sub in ["cfg", "nvram", "snap", "home"] {
         std::fs::create_dir_all(run.join(sub)).map_err(|e| e.to_string())?;
@@ -179,7 +181,8 @@ pub(crate) fn launch(
             "none",
             "-skip_gameinfo",
             "-nothrottle",
-        ]);
+        ])
+        .args(extra);
     if let Some(c) = cass {
         cmd.arg("-cass")
             .arg(std::path::absolute(c).map_err(|e| e.to_string())?);
@@ -291,7 +294,11 @@ fn expected(p: &Project, positions: &[(u8, u8)]) -> Result<Vec<u32>, String> {
 /// Compare la capture `png` à l'écran attendu `screen` (codes) du mode `g` :
 /// lignes actives, bordures latérales comprises. Retourne le nombre de
 /// pixels différents et le premier écart.
-fn compare(png: &Path, g: Graphics, screen: &[u32]) -> Result<(usize, Option<String>), String> {
+pub(crate) fn compare(
+    png: &Path,
+    g: Graphics,
+    screen: &[u32],
+) -> Result<(usize, Option<String>), String> {
     let img = decode_png(&std::fs::read(png).map_err(|e| format!("capture MAME absente ({e})"))?)
         .map_err(|e| e.to_string())?;
     if (img.size.width, img.size.height) != (CAPTURE_W, CAPTURE_H) {
@@ -431,7 +438,14 @@ fn run_cas(
         .replace("@DUMP@", &dump.display().to_string())
         .replace("@LEN@", &bin.len().to_string());
     let start = std::time::Instant::now();
-    let status = launch(&run, roms, driver, &lua, Some(&dir.join("exemple.cas")))?;
+    let status = launch(
+        &run,
+        roms,
+        driver,
+        &lua,
+        Some(&dir.join("exemple.cas")),
+        &[],
+    )?;
     let text = std::fs::read_to_string(run.join("sortie.txt")).unwrap_or_default();
     let fin = text
         .lines()
@@ -590,7 +604,8 @@ fn cases() -> Result<Vec<Case>, String> {
     Ok(out)
 }
 
-/// Mode sonde : script Lua `DRAGON_PROBE` lancé tel quel.
+/// Mode sonde : script Lua `DRAGON_PROBE` lancé tel quel (`DRAGON_EXT` =
+/// carte du port d'extension, vide pour aucune ; DragonDOS par défaut).
 fn probe(roms: &Path, dir: &Path, lua_path: &str) -> Result<Outcome, String> {
     let lua = std::fs::read_to_string(lua_path).map_err(|e| e.to_string())?;
     let driver = match std::env::var("DRAGON_DRIVER").as_deref() {
@@ -599,7 +614,9 @@ fn probe(roms: &Path, dir: &Path, lua_path: &str) -> Result<Outcome, String> {
     };
     let cass = std::env::var("DRAGON_CASS").ok().map(PathBuf::from);
     let out = dir.join("sonde");
-    let status = launch(&out, roms, driver, &lua, cass.as_deref())?;
+    let ext = std::env::var("DRAGON_EXT").ok();
+    let extra: Vec<&str> = ext.as_deref().map_or_else(Vec::new, |e| vec!["-ext", e]);
+    let status = launch(&out, roms, driver, &lua, cass.as_deref(), &extra)?;
     let text = std::fs::read_to_string(out.join("sortie.txt")).unwrap_or_default();
     let mut details = vec![format!("sonde : {} ({status})", out.display())];
     details.extend(text.lines().map(str::to_owned));

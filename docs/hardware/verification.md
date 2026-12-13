@@ -3704,7 +3704,8 @@ Identifiant `dragon` (aucun profil MC6847/SAM n'existait ; le profil
 TRS-80 Color Computer). Tranche : profil, sprites logiciels masqués dans
 les cinq modes `PMODE` du BASIC, exports natifs et 6809, programme
 d'exemple sur cassette `.cas`, vérification dans MAME. Pas d'export BASIC
-dans cette tranche.
+dans cette tranche (fait ensuite : section `[dragon-basic]` ci-dessous,
+ADR-089).
 
 **Sources** (lues le 2026-12-13) :
 
@@ -3843,6 +3844,106 @@ mesurées** ; la simulation PAL de MAME est désactivée pour la comparaison.
 téléviseur ; Dragon 64 en mode 32K avec plus de 32 Ko de programme ;
 Dragon 32 sans DragonDOS (l'exemple n'en dépend pas : il règle le SAM
 lui-même) ; Dragon 200, Tano Dragon et CoCo (non visés).
+
+### [dragon-basic] Dragon 32 et Dragon 64 — programme Dragon BASIC avec code machine en `DATA` (`dragon-basic`, demande de l'utilisateur, 2026-12-13, ADR-089)
+
+**Sources** : ROM de l'utilisateur (jeux `dragon32.zip` et `dragon64.zip`
+de MAME, lus en place par `-rompath`, jamais copiés ni extraits ; voir
+`[dragon]`) ; MAME 0.264 (`dragon32`, `dragon64`, cartouche DragonDOS
+branchée par défaut, retirée par `-ext ""`) ; **mesures** par des sondes
+Lua lancées par `sprite-verify dragon` en mode sonde (`DRAGON_PROBE`,
+`DRAGON_EXT`) : texte tapé par `natkeyboard`, variables de la page 0,
+registres à l'entrée de `USR0`, copie de la RAM. Les noms des variables
+(`TXTTAB`, `BEGGRP`…) sont les noms usuels du Color BASIC du Color
+Computer, donnés pour la lisibilité ; aucune source n'a été lue pour eux :
+seules comptent les adresses et les valeurs, toutes relevées dans
+l'émulateur. Aucun manuel imprimé n'a été consulté pour les mesures
+ci-dessous.
+
+**Mémoire et écran** (mesurés) :
+
+| Fait | Mesure | Conséquence |
+|---|---|---|
+| Variables en page 0 | `TXTTAB` `$19`, `VARTAB` `$1B`, `ARYTAB` `$1D`, `ARYEND` `$1F`, `FRETOP` `$21`, `STRTAB` `$23`, `MEMSIZ` `$27`, `CURLIN` `$68`, `PMODE` `$B6`, `ENDGRP` `$B7`, `HORBYT` `$B9`, `BEGGRP` `$BA` | mêmes adresses sur `dragon32` et `dragon64` |
+| Pages graphiques | avec DragonDOS : `BEGGRP` = `$0C00`, `TXTTAB` = `$2401` (`PCLEAR 4`) ; sans DOS : `$0600`, `$1E01` ; PMODE 0 : 16 octets par ligne, `ENDGRP` `$1200` ; PMODE 1 : 32, `$1800` ; PMODE 2 : 16, `$1800` ; PMODE 3 : 32, `$2400` | `PCLEAR 1`, `2` ou `4` selon le mode ; écran lu dans `BEGGRP` à chaque appel |
+| `PCLEAR` dans un programme | `PCLEAR 2` : programme déplacé en `$1801`, exécution poursuivie ; `PCLEAR 4` : `$2401` | `PCLEAR` en tête du programme |
+| `MEMSIZ` | `$7FFE` au démarrage (Dragon 32, Dragon 64 en mode 32K) ; `$BFF0` après `EXEC 48000` sur le Dragon 64 (programme en mémoire conservé) | dernier octet du bloc en `$7FFE` ou `$BFF0` |
+| `CLEAR 200,&H6FFF` | `MEMSIZ` = `$6FFE`, `FRETOP` = `$6F36` | `CLEAR 200,B−1` laisse `B` et au-delà au code |
+| Mode 32K, `$BFF0` | ROM (écriture sans effet) | test `POKE 49136,85` / `170` et `PEEK` du programme `memoire=64` |
+
+**`USR0`** (mesuré) : après `DEFUSR0=&H7000`, `R=USR0(5)` appelle la
+routine par `JSR` avec `D` = `$0029`, `X` = `$004F` (adresse de `FPA0`),
+`DP` = 0 ; `FPA0` = `83 A0 00 00 00`, signe `00`, `VALTYP` (`$06`) = 0,
+octet de garde `$63` = 0 ; la valeur rendue est le contenu de `FPA0` au
+retour (`USR0(1234)` avec un simple `RTS` rend 1234).
+
+**Couleurs du BASIC** (mesurées par `PCLS`, `COLOR`, `LINE`, puis lecture
+de la page) : en PMODE 1 et 3, couleur `c` → valeur de pixel
+`(c − 1) AND 3` ; en PMODE 0, 2 et 4, `c AND 1` ; CSS ne change pas les
+valeurs. `COLOR 2,3:PCLS` remplit avec la couleur de fond 3.
+
+**Programme en mémoire et frappe** : lignes `[adresse de la suivante, 2
+octets, poids fort d'abord][numéro, 2 octets][texte tokenisé]$00`, fin
+`00 00` ; jetons `$80`–`$CD` (instructions, de `FOR` à `USING`) et
+`$FF $80`–`$FF $A1` (fonctions, de `SGN` à `USR`), relevés en tapant
+chaque mot ; `GOTO` = `$81 $BC`, `GOSUB` = `$81 $BD`, `DEFUSR0` =
+`$98 $FF $A1 '0'`, `<>` = `$CC $CA`, `ELSE` rangé `: $84`, `'` rangé
+`: $83`, `?` = `PRINT` ; `DATA` et `REM` gardent leur texte ; espaces
+conservés sauf après le numéro. Une ligne tapée garde ses **249**
+premiers caractères (ligne de 260 caractères : 249 rangés). Le clavier
+n'est lu que quand le BASIC attend une saisie : touches perdues si la
+ligne suivante arrive pendant l'analyse d'une ligne longue (environ
+0,12 s après la fin de la frappe) ou pendant la remise à jour des liens
+après une ligne insérée au milieu d'un programme de 20 Ko (observé : `RUN`
+tapé aussitôt après est devenu `N`). Après `END`, `CURLIN` garde le numéro
+de la ligne.
+
+**Cassette** (`CSAVE` relevé, `CLOAD` vérifié) : en-tête de 15 octets
+(`PROG    `, type 0, ASCII 0, trous 0, adresses d'exécution et de
+chargement 0) ; données = mémoire de `TXTTAB` à `VARTAB − 1` (par
+exemple `24 09 00 0A 82 20 41 00 00 00` pour `10 REM A`) ; `CLOAD` refait
+les liens pour le `TXTTAB` courant (fichier écrit pour `$1E01`, chargé en
+`$2401` avec DragonDOS : identique au texte tokenisé pour `$2401`).
+
+**Décisions** (`basic::dragon`, `export::DragonBasic`) : voir ADR-089 ;
+bloc = 300 octets de code relogeable (entrée + `dragon_draw` inchangée),
+table et frames `dragon-bitmap` ; `S` en `B+2`, `F` en `B+3`, position
+`X+256*Y` ; code rendu dans `FPA0` : 0 affiché, 1 hors de l'écran, 2
+sprite ou frame inexistant, 3 argument refusé (chaîne, négatif, non
+entier, 65 536 ou plus) ; mémoire : programme + 35 octets de variables +
+256 de pile sous `FRETOP` = `B − 202`, calculé avec DragonDOS.
+
+**Vérification** (`sprite-verify dragon-basic`, 2026-12-13, MAME 0.264
+sans fenêtre, `Artifacting` = `Off`) : programme `.bas` tapé (ligne par
+ligne, attente que `VARTAB` change puis 1,5 s) ou `.cas` chargé par
+`CLOAD"SPRITES"` (`EXEC 48000` d'abord en mode 64K) ; mémoire `TXTTAB`–
+`VARTAB` comparée au texte tokenisé par l'éditeur pour le `TXTTAB` mesuré ;
+lignes de test (codes rangés dans l'écran texte par
+`POKE 1504+k,USR0(…)`) tapées avant la boucle finale ; `RUN` ; attente de
+la boucle finale (`CURLIN`) ; codes et capture (372×293, 192 lignes
+actives sur toute la largeur) comparés au modèle (`PCLS`, bandes,
+`native::dragon::Screen`, codes calculés sans le bloc de code).
+
+| Cas | Contenu | Exécutions | Résultat |
+|---|---|---|---|
+| `manuel` | `examples/spectrum-perso.rsprite` converti en PMODE 3 CSS 0 (réparé), options par défaut : 45 lignes, 8 271 octets | `dragon32` tapé | programme identique, **0 pixel différent** (lecture des `DATA` : 29 s) |
+| `pmode4-css1` | 16×16 (2 frames) et 13×9, 11 codes (2, 2, 3, 3, 3, 3, 1, 1, 1, 0, 0 : S = 9, F = 9, −1, 0,5, 65 536, 1E9, 65 535, x = 250, y = 190, coins) | `dragon32` tapé, `dragon64` `CLOAD` | identique, codes conformes, **0 pixel différent** |
+| `pmode1-css0-sansdos` | PMODE 1 (128×96), 13×9 (2 frames), 6 codes (2, 1, 0, 1, 3 pour `USR0("A")`, 0) | `dragon32` tapé **sans DragonDOS** (`BEGGRP` = `$0600`), `dragon64` `CLOAD` | idem |
+| `pmode3-css1` | 16×16 et 13×9 (3 frames), `ligne=100`, `pas=5` | `dragon32` `CLOAD` | identique, **0 pixel différent** |
+| `pmode0-css1` | PMODE 0 (128×96, 2 couleurs), 13×9 (2 frames) | `dragon64` tapé | idem |
+| `pmode2-css0` | PMODE 2, 16×16 (2 frames) | `dragon32` `CLOAD` | idem |
+| `pmode4-64k` | PMODE 4, 40×32 (2 frames, bloc de 6 375 octets, refusé en `memoire=32`), `memoire=64`, codes 0, 1 | `dragon64` : `EXEC 48000` puis `CLOAD` (19 768 octets) | idem, `MEMSIZ` final `$A708` |
+| `refus-32k` | programme `memoire=64` en mode 32K | `dragon32` tapé, `dragon64` `CLOAD` | message `MODE 64K REQUIS (EXEC 48000)` affiché, arrêt (`END`) |
+| `limite` | PMODE 4, sprite le plus haut accepté pour chaque largeur de 8 à 64, celui qui laisse le moins de place : **5 octets** libres annoncés | `dragon32` `CLOAD` (17 233 octets) | identique, **0 pixel différent** |
+
+14 exécutions, tous les programmes identiques au texte tokenisé, 36 codes
+conformes. Aucun processus `mame` restant (`ps`) ; répertoires de travail
+sous `target/verify/dragon-basic/` seulement, sans ROM.
+
+**Non vérifié** : matériel réel ; frappe d'un programme en mode 64K
+(chargé par `CLOAD` seulement) ; DragonDOS avec un programme sur
+disquette ; programme modifié ou complété par l'utilisateur ; Dragon 200,
+Tano Dragon, CoCo.
 
 ### [atari-st] Atari ST / STE — sprites logiciels en bitplans (jalon 4)
 

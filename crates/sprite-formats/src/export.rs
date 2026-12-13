@@ -377,6 +377,7 @@ static EXPORTERS: &[&dyn Exporter] = &[
     &LynxAsm,
     &DragonBitmap,
     &DragonAsm,
+    &DragonBasic,
     &LynxBasic,
     &AtariPmg,
     &AtariPmgAsm,
@@ -8756,6 +8757,259 @@ impl Exporter for DragonAsm {
         });
         Ok(ExportOutput {
             files,
+            manifest,
+            records: Vec::new(),
+        })
+    }
+}
+
+/// Options de l'export Dragon BASIC.
+const DRAGON_BASIC_OPTIONS: &[ExportOption] = &[
+    ExportOption {
+        name: "ligne",
+        description: ts!("premier numéro de ligne"),
+        default: "10",
+    },
+    ExportOption {
+        name: "pas",
+        description: ts!("pas de numérotation"),
+        default: "10",
+    },
+    ExportOption {
+        name: "exemple",
+        description: ts!("ajouter le programme d'exemple (oui/non)"),
+        default: ts!("oui"),
+    },
+    ExportOption {
+        name: "frames",
+        description: ts!("frames exportées de chaque sprite, « a-b » (numéros à partir de 0)"),
+        default: ts!("toutes"),
+    },
+    ExportOption {
+        name: "memoire",
+        description: ts!(
+            "mémoire visée : 32 (Dragon 32, ou Dragon 64 en mode 32K ; bloc sous $7FFE) ou 64 (Dragon 64 en mode 64K après EXEC 48000 ; bloc sous $BFF0)"
+        ),
+        default: "32",
+    },
+    ExportOption {
+        name: "nom",
+        description: ts!("nom du programme sur la cassette (1 à 8 lettres majuscules ou chiffres)"),
+        default: "SPRITES",
+    },
+];
+
+/// Statut de `dragon-basic` : programme tokenisé comparé à la mémoire de
+/// l'émulateur après la frappe du texte et après `CLOAD` de la cassette,
+/// binaire comparé à vasm, et `sprite-verify dragon-basic` (MAME 0.264,
+/// `dragon32` et `dragon64`, modes 32K et 64K, avec et sans DragonDOS :
+/// codes de `USR0` et écran comparés au modèle).
+const DRAGON_BASIC_STATUS: ExportStatus = ExportStatus::EmulatorVerified;
+
+/// Texte d'un `REM` ou d'un message Dragon BASIC : ASCII, majuscules (le
+/// clavier n'a pas de minuscules), sans guillemet ni les caractères absents
+/// du clavier.
+fn dragon_basic_text(s: &str, max: usize) -> String {
+    crate::basic::basic_ascii(s)
+        .to_uppercase()
+        .chars()
+        .map(|c| match c {
+            '"' => '\'',
+            c if c.is_ascii_alphanumeric() || " !#$%&'()*+,-./:;<=>?@".contains(c) => c,
+            _ => '?',
+        })
+        .collect::<String>()
+        .trim()
+        .chars()
+        .take(max)
+        .collect()
+}
+
+/// Dragon 32 et Dragon 64 : programme Dragon BASIC qui lit le code machine
+/// et les frames depuis des `DATA` sous le haut de la mémoire et affiche par
+/// `USR0` (ADR-089).
+pub struct DragonBasic;
+
+impl Exporter for DragonBasic {
+    fn is_basic_program(&self) -> bool {
+        true
+    }
+    fn id(&self) -> &'static str {
+        "dragon-basic"
+    }
+    fn name(&self) -> &'static str {
+        t("Dragon 32 et 64 : programme Dragon BASIC (code machine en DATA, DEFUSR0 et USR0)")
+    }
+    fn status(&self) -> ExportStatus {
+        DRAGON_BASIC_STATUS
+    }
+    fn description(&self) -> &'static str {
+        t(
+            "Programme Extended Color BASIC du Dragon en texte (.bas, à taper ou à lire) et tokenisé sur \
+         cassette (.cas, CLOAD puis RUN). Le programme réserve les pages graphiques du mode (PCLEAR), \
+         vérifie le mode 64K (memoire=64), abaisse le haut de la mémoire du BASIC (CLEAR 200,B-1), lit le \
+         bloc de code machine depuis des DATA (READ, POKE, somme de contrôle) en B, sous $7FFE (32 Ko) ou \
+         $BFF0 (mode 64K), le déclare par DEFUSR0=B, ouvre l'écran (PMODE p,1 ; SCREEN 1,css ; PCLS) puis \
+         affiche : POKE B+2,S (sprite) ; POKE B+3,F (frame) ; R=USR0(X+256*Y). La routine dragon_draw de \
+         dragon-asm lit l'adresse de la page affichée dans BEGGRP ($BA) : écran = (écran AND masque) OR \
+         données. R = 0 affiché, 1 hors de l'écran (rien d'écrit), 2 sprite ou frame inexistant, 3 argument \
+         refusé (chaîne, négatif, non entier ou supérieur à 65535). Refus si le programme ne tient pas. \
+         Vérifié dans MAME : sprite-verify dragon-basic.",
+        )
+    }
+    fn supports(&self, machine: &str, mode: &str) -> bool {
+        DragonBitmap.supports(machine, mode)
+    }
+    fn options(&self) -> &'static [ExportOption] {
+        DRAGON_BASIC_OPTIONS
+    }
+    fn export(&self, ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatError> {
+        use crate::basic::dragon::{
+            FRAME_OFFSET, MAX_LINE, MAX_TEXT_LINE, Params, SPRITE_OFFSET, SpriteFrames, placements,
+            program,
+        };
+        let g = dragon_graphics(ctx)?;
+        let memory = dragon_memory(ctx)?;
+        let (start, step) = crate::basic::numbering(ctx.options, MAX_LINE)?;
+        let name = ctx
+            .options
+            .get("nom")
+            .unwrap_or("SPRITES")
+            .trim()
+            .to_owned();
+        if name.is_empty()
+            || name.len() > 8
+            || !name
+                .bytes()
+                .all(|b| b.is_ascii_uppercase() || b.is_ascii_digit())
+        {
+            return Err(FormatError::Unsupported(tr!(
+                "option nom : « {name} » (1 à 8 lettres majuscules ou chiffres)"
+            )));
+        }
+        let range = frame_range(ctx.options)?;
+        let mut sprites = Vec::new();
+        let mut sizes = Vec::new();
+        for &sref in &ctx.sprites {
+            let sprite = ctx.project.sprite(sref)?;
+            let cc = ColorContext::for_sprite(ctx.mode, ctx.project, sprite);
+            let frames = basic_frames(ctx, sref, sprite, range)?
+                .iter()
+                .map(|f| dragon::encode_frame(&cc, f.frame, g))
+                .collect::<Result<Vec<_>, _>>()?;
+            sizes.push((sprite.size.width, sprite.size.height, frames.len()));
+            sprites.push(SpriteFrames {
+                name: crate::basic::ascii_text(&sprite.name),
+                frames,
+            });
+        }
+        let shows = placements(g, &sizes);
+        let example = ctx.options.flag("exemple", true)?.then_some(&shows[..]);
+        let rem = |s: String| dragon_basic_text(&s, MAX_TEXT_LINE - 12);
+        let title = rem(format!(
+            "{} - {}",
+            crate::basic::ascii_text(&ctx.project.name),
+            t(ctx.machine.name)
+        ));
+        let help = vec![
+            rem(format!(
+                "POKE B+{SPRITE_OFFSET},S:POKE B+{FRAME_OFFSET},F:R=USR0(X+256*Y) X=0-{} Y=0-{}",
+                g.width - 1,
+                g.lines - 1
+            )),
+            rem(tr!(
+                "R : 0 AFFICHE, 1 HORS ECRAN, 2 INCONNU, 3 ARGUMENT REFUSE"
+            )),
+        ];
+        let memory_message = dragon_basic_text(&tr!("MODE 64K REQUIS (EXEC 48000)"), 60);
+        let data_message = dragon_basic_text(&tr!("ERREUR DANS LES DATA"), 60);
+        let res = program(&Params {
+            graphics: g,
+            memory,
+            sprites: &sprites,
+            start,
+            step,
+            example,
+            title: &title,
+            help: &help,
+            memory_message: &memory_message,
+            data_message: &data_message,
+        })?;
+        let cas = dragon::cas_basic(&name, &res.program)?;
+        let top = crate::basic::dragon::memsize(memory);
+        let mut manifest = vec![
+            tr!(
+                "{}.bas : programme Dragon BASIC ({} lignes de {} caractères au plus), à taper ou à lire ; {}.cas : programme tokenisé ({} octets) sur cassette, CLOAD\"{name}\" puis RUN.",
+                ctx.base,
+                res.line_count,
+                MAX_TEXT_LINE,
+                ctx.base,
+                res.program.len()
+            ),
+            tr!(
+                "Mémoire : PCLEAR {} ; programme en {} pendant l'exécution avec DragonDOS (1 536 octets plus bas sans DOS) ; CLEAR 200,{} ; bloc de {} octets en {} (B) jusqu'au MEMSIZ de départ {}, lu depuis les DATA à partir de la ligne {} (somme {}) ; {} octet(s) libre(s) avec DragonDOS.",
+                res.pages,
+                res.text_start,
+                res.base - 1,
+                res.block.len(),
+                res.base,
+                top,
+                res.data_line,
+                res.checksum,
+                res.spare
+            ),
+        ];
+        if memory == dragon::Memory::K64 {
+            manifest.push(tr!(
+                "Dragon 64 : EXEC 48000 (mode 64K) avant de taper ou de charger le programme ; il refuse de tourner en mode 32K (POKE et PEEK de 49136)."
+            ));
+        }
+        manifest.push(tr!(
+            "afficher : POKE B+{SPRITE_OFFSET},S (sprite) ; POKE B+{FRAME_OFFSET},F (frame) ; R=USR0(X+256*Y), X = 0–{}, Y = 0–{} ; R = 0 affiché, 1 hors de l'écran (rien d'écrit), 2 sprite ou frame inexistant, 3 argument refusé ; écran : PMODE {},1 ; SCREEN 1,{} (page en BEGGRP, $BA).",
+            g.width - 1,
+            g.lines - 1,
+            g.pmode,
+            g.css
+        ));
+        for (n, s) in sprites.iter().enumerate() {
+            manifest.push(tr!(
+                "sprite {n} : « {} », {} frame(s) de {} octets.",
+                s.name,
+                s.frames.len(),
+                s.frames.first().map_or(0, Vec::len)
+            ));
+        }
+        if example.is_some() {
+            let total: usize = sizes.iter().map(|s| s.2).sum();
+            let rows = res
+                .stripes
+                .map(|(a, b)| format!("{a}–{b}"))
+                .unwrap_or_else(|| "-".into());
+            manifest.push(tr!(
+                "exemple : {} affichage(s) sur {total} frame(s) ; fond : bandes de couleurs (COLOR, LINE) sur les lignes {rows} de l'écran ; boucle finale {}.",
+                shows.len(),
+                res.end_line
+            ));
+        }
+        manifest.push(tr!(
+            "dragon_bas.s : source vasm6809_oldstyle du préambule et de la routine (org {}), pour référence.",
+            res.base
+        ));
+        Ok(ExportOutput {
+            files: vec![
+                OutputFile {
+                    name: format!("{}.bas", ctx.base),
+                    bytes: res.text.into_bytes(),
+                },
+                OutputFile {
+                    name: format!("{}.cas", ctx.base),
+                    bytes: cas,
+                },
+                OutputFile {
+                    name: "dragon_bas.s".into(),
+                    bytes: crate::basic::dragon::block_source(res.base).into_bytes(),
+                },
+            ],
             manifest,
             records: Vec::new(),
         })
@@ -23877,5 +24131,181 @@ CONSTANT SN
             );
             std::fs::remove_dir_all(&dir).unwrap();
         }
+    }
+
+    // -----------------------------------------------------------------------
+    // Dragon BASIC (ADR-089)
+    // -----------------------------------------------------------------------
+
+    fn dragon_basic(p: &Project, opts: &[&str]) -> Result<Vec<OutputFile>, FormatError> {
+        let o = ExportOptions::parse(opts.iter().copied())?;
+        run_export_with(p, "dragon-basic", &ExportScope::Project, &o)
+    }
+
+    fn file_text(files: &[OutputFile], suffix: &str) -> String {
+        String::from_utf8_lossy(
+            &files
+                .iter()
+                .find(|f| f.name.ends_with(suffix))
+                .unwrap()
+                .bytes,
+        )
+        .into_owned()
+    }
+
+    #[test]
+    fn dragon_basic_reference_program_and_cassette() {
+        use crate::basic::dragon::{CAS_TXTTAB, CODE, tokenize};
+        // 4×2 en PMODE 1 : colonne 3 transparente.
+        let p = dragon_project("sw-pmode1-css0", 4, 2, |x, y| {
+            (x != 3).then_some(((x + y) % 4) as u32)
+        });
+        let files = dragon_basic(&p, &[]).unwrap();
+        let names: Vec<&str> = files.iter().map(|f| f.name.as_str()).collect();
+        assert_eq!(
+            names,
+            ["Demo.bas", "Demo.cas", "dragon_bas.s", "Demo.manifest.txt"]
+        );
+        let bas = file_text(&files, ".bas");
+        let head: Vec<&str> = bas.lines().take(13).collect();
+        assert_eq!(
+            head,
+            [
+                "10 REM DEMO - DRAGON 32 ET DRAGON 64",
+                "20 REM POKE B+2,S:POKE B+3,F:R=USR0(X+256*Y) X=0-127 Y=0-95",
+                "30 REM R : 0 AFFICHE, 1 HORS ECRAN, 2 INCONNU, 3 ARGUMENT REFUSE",
+                "40 PCLEAR 2",
+                "50 CLEAR 200,32419",
+                "60 B=32420:C=0",
+                "70 FOR I=0 TO 346:READ A:POKE B+I,A:C=C+A:NEXT I",
+                "80 IF C<>33509 THEN PRINT \"ERREUR DANS LES DATA\":END",
+                "90 DEFUSR0=B",
+                "100 PMODE 1,1:SCREEN 1,0:PCLS 1",
+                "110 FOR I=3 TO 4:COLOR (I AND 3)+1:LINE(0,2*I)-(255,2*I+1),PSET,BF:NEXT I",
+                "120 POKE B+2,0:POKE B+3,0:R=USR0(8+256*3)",
+                "130 GOTO 130",
+            ]
+        );
+        // DATA : bloc de 347 octets = code (descripteur : 32 octets par
+        // ligne, 96 lignes), table (N = 1, une frame, rang 0, position 305)
+        // et frame dragon-bitmap ; somme annoncée.
+        let data: Vec<u8> = bas
+            .lines()
+            .filter_map(|l| l.split_once(" DATA "))
+            .flat_map(|(_, d)| d.split(',').map(|v| v.parse::<u8>().unwrap()))
+            .collect();
+        assert_eq!(data.len(), 347);
+        assert_eq!(data.iter().map(|&b| u32::from(b)).sum::<u32>(), 33509);
+        assert_eq!(&data[..6], &CODE[..6]);
+        assert_eq!((data[6], data[7]), (32, 96));
+        assert_eq!(&data[8..300], &CODE[8..]);
+        assert_eq!(&data[300..305], &[1, 1, 0, 1, 49]);
+        let (_, m) = find_mode("dragon", "sw-pmode1-css0").unwrap();
+        let cc = ColorContext::for_sprite(m, &p, &p.sheets[0].sprites[0]);
+        let g = sprite_hardware::profiles::dragon::graphics_of("sw-pmode1-css0").unwrap();
+        let frame =
+            dragon::encode_frame(&cc, &p.sheets[0].sprites[0].animations[0].frames[0], g).unwrap();
+        assert_eq!(&data[305..], &frame[..]);
+        assert!(bas.lines().all(|l| l.len() <= 249));
+        // Cassette : programme de type 0 (BASIC), tokenisé en $1E01.
+        let cas = crate::native::dragon::read_cas(
+            &files.iter().find(|f| f.name == "Demo.cas").unwrap().bytes,
+        )
+        .unwrap();
+        assert_eq!(
+            (cas.name.as_str(), cas.file_type, cas.load, cas.exec),
+            ("SPRITES", 0, 0, 0)
+        );
+        assert_eq!(cas.data, tokenize(&bas, CAS_TXTTAB).unwrap());
+        // Source : en-tête et org.
+        let src = file_text(&files, "dragon_bas.s");
+        assert!(src.contains("org     $7EA4"), "{src}");
+        let manifest = file_text(&files, ".manifest.txt");
+        assert!(manifest.contains("CLOAD\"SPRITES\" puis RUN"), "{manifest}");
+        assert!(manifest.contains("24216 octet(s) libre(s)"), "{manifest}");
+        assert!(manifest.contains("validé par émulateur"), "{manifest}");
+        let e = find_exporter("dragon-basic").unwrap();
+        assert!(e.is_basic_program());
+        assert_eq!(e.status(), ExportStatus::EmulatorVerified);
+        // Sans exemple, autre numérotation, autre nom, mode 64K.
+        let files = dragon_basic(
+            &p,
+            &["exemple=non", "ligne=1000", "pas=5", "nom=A1", "memoire=64"],
+        )
+        .unwrap();
+        let bas = file_text(&files, ".bas");
+        assert!(bas.starts_with("1000 REM DEMO"), "{bas}");
+        assert!(
+            bas.contains("1015 PCLEAR 2\n1020 POKE 49136,85:A=PEEK(49136)"),
+            "{bas}"
+        );
+        // Bloc collé sous $BFF1 (MEMSIZ du mode 64K + 1).
+        assert!(bas.contains("CLEAR 200,48789\n1030 B=48790:C=0\n"), "{bas}");
+        assert!(
+            bas.contains("1050 PMODE 1,1:SCREEN 1,0:PCLS 1\n1055 END\n"),
+            "{bas}"
+        );
+        let manifest = file_text(&files, ".manifest.txt");
+        assert!(manifest.contains("CLOAD\"A1\"") && manifest.contains("EXEC 48000"));
+    }
+
+    #[test]
+    fn dragon_basic_refusals() {
+        let p = dragon_project("sw-pmode4-css0", 8, 8, |x, _| Some((x % 2) as u32));
+        for opt in [
+            "memoire=16",
+            "nom=",
+            "nom=trop-long",
+            "nom=minus",
+            "ligne=64000",
+            "frames=3-4",
+        ] {
+            assert!(dragon_basic(&p, &[opt]).is_err(), "{opt}");
+        }
+        assert!(
+            !find_exporter("dragon-basic")
+                .unwrap()
+                .supports("cpc", "sw-mode0")
+        );
+        // Projet non conforme (valeur hors du mode).
+        let mut bad = p.clone();
+        bad.sheets[0].sprites[0].animations[0].frames[0]
+            .pixels
+            .set(sprite_core::Point::new(0, 0), 5);
+        assert!(dragon_basic(&bad, &[]).is_err());
+        // 40×32 sur deux frames en PMODE 4 : refusé en 32 Ko avec le
+        // dépassement et les pistes, accepté en mode 64K.
+        let mut big = dragon_project("sw-pmode4-css0", 40, 32, |x, y| Some(((x ^ y) & 1) as u32));
+        let f0 = big.sheets[0].sprites[0].animations[0].frames[0].clone();
+        big.sheets[0].sprites[0].animations[0].frames.push(f0);
+        let e = dragon_basic(&big, &[]).unwrap_err().to_string();
+        assert!(
+            e.contains("octets de trop") && e.contains("memoire=64"),
+            "{e}"
+        );
+        assert!(dragon_basic(&big, &["memoire=64"]).is_ok());
+        assert!(dragon_basic(&big, &["frames=0-0"]).is_ok());
+    }
+
+    #[test]
+    fn dragon_basic_source_matches_vasm() {
+        use crate::basic::dragon::CODE;
+        let Some(vasm) = find_vasm("VASM6809", "vasm6809_oldstyle") else {
+            eprintln!("vasm6809_oldstyle absent : assemblage non vérifié");
+            return;
+        };
+        let p = dragon_project("sw-pmode3-css1", 16, 16, |x, y| Some(((x + y) % 4) as u32));
+        let files = dragon_basic(&p, &[]).unwrap();
+        let dir = std::env::temp_dir().join(format!("ex-dragon-bas-{}", std::process::id()));
+        write_outputs(&dir, &files).unwrap();
+        let r = std::process::Command::new(&vasm)
+            .args(["-quiet", "-Fbin", "-o", "bas.bin", "dragon_bas.s"])
+            .current_dir(&dir)
+            .output()
+            .unwrap();
+        assert!(r.status.success(), "{}", String::from_utf8_lossy(&r.stderr));
+        let bin = std::fs::read(dir.join("bas.bin")).unwrap();
+        assert_eq!(bin, CODE, "dragon_bas.s ≠ code des DATA");
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 }

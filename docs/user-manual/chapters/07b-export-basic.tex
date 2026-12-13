@@ -17,7 +17,7 @@ MX, dont le langage en ROM est un \textbf{Forth}, a de même un export de
 programme Forth (section~\ref{sec:basic-hector-forth}).
 
 \begin{verif}[État au 13 décembre 2026]
-Vingt et une machines sont traitées pour l'instant, avec trente exporteurs
+Vingt-deux machines sont traitées pour l'instant, avec trente et un exporteurs
 \textbf{validés par émulateur} (l'un d'eux restant \enquote{expérimental}
 sur le TO7/70 ; section~\ref{sec:basic-verif}) :
 \begin{itemize}
@@ -152,7 +152,15 @@ sur le TO7/70 ; section~\ref{sec:basic-verif}) :
     programme qui abaisse \texttt{RAMTOP}, lit le code machine depuis des
     \texttt{DATA} et l'appelle par \texttt{USR} (famille~A) ; texte
     \fichier{.lst} (ATASCII) et programme tokenisé \fichier{.BAS} ; MAME,
-    programme tapé au clavier ; section~\ref{sec:basic-atari}.
+    programme tapé au clavier ; section~\ref{sec:basic-atari} ;
+  \item le \textbf{Dragon~32} et le \textbf{Dragon~64} (PMODE~0 à~4,
+    jeux de couleurs CSS~0 et~1), en \textbf{Dragon BASIC} (Extended
+    Color BASIC en ROM, 13~décembre 2026) : \id{dragon-basic}, programme
+    qui réserve la mémoire par \texttt{CLEAR}, lit le code machine depuis
+    des \texttt{DATA} et l'appelle par \texttt{USR0} (famille~A) ; texte
+    \fichier{.bas} et cassette \fichier{.cas} du programme tokenisé ;
+    MAME, programme tapé au clavier ou chargé par \texttt{CLOAD} ;
+    section~\ref{sec:basic-dragon}.
 \end{itemize}
 Depuis la \textbf{seconde tranche} (même date), les exporteurs de sprites
 logiciels (CPC, Spectrum, modes bitmap du MSX, QL, Apple~//e)
@@ -193,6 +201,7 @@ de quatre façons, appelées \emph{familles} dans la suite
       Coleco ADAM : \id{adam-smartbasic} (\texttt{CALL}) ;
       Lynx : \id{lynx-basic} (\texttt{MLOAD}, pas de \texttt{DATA}) ;
       Atari 600XL et 800XL : \id{atari-basic} (\texttt{USR}) ;
+      Dragon~32 et~64 : \id{dragon-basic} (\texttt{USR0}) ;
       validés par émulateur
       (\id{thomson-basic} expérimental sur TO7/70) \\
     \textbf{B.} Extension du BASIC & même chargeur, mais la routine
@@ -237,7 +246,9 @@ pour le processeur vidéo, section~\ref{sec:basic-adam}) et le Camputers
 Lynx (son BASIC n'a pas de mécanisme d'extension connu ; le code machine
 y est chargé de la cassette, section~\ref{sec:basic-lynx}) et l'Atari
 600XL et 800XL (aucune famille~B n'y est proposée ;
-section~\ref{sec:basic-atari}), pour l'instant,
+section~\ref{sec:basic-atari}) et les Dragon~32 et~64 (leur BASIC n'a
+pas de mécanisme d'extension documenté ; section~\ref{sec:basic-dragon}),
+pour l'instant,
 le Picocomputer 6502 en
 famille~D seulement (son Microsoft BASIC n'a ni \texttt{USR} ni
 \texttt{CALL}), et le CPC Plus en famille~D aussi (ses sprites de
@@ -266,7 +277,8 @@ Tous les exports BASIC suivent les mêmes principes :
     \fichier{.mgt} pour le SAM Coupé, cassette \fichier{.tap} du
     programme puis du code machine pour le Lynx, programme tokenisé
     \fichier{.BAS} et texte ATASCII \fichier{.lst} pour l'Atari 600XL et
-    800XL) ; la famille~C ne produit que le
+    800XL, cassette \fichier{.cas} du programme tokenisé pour les
+    Dragon) ; la famille~C ne produit que le
     source, que le compilateur transforme lui-même en fichier chargeable,
     le QL que le texte, que le SuperBASIC charge directement
     (\texttt{LRUN}), l'Apple~//e que le texte, à taper ou à coller
@@ -296,7 +308,8 @@ Tous les exports BASIC suivent les mêmes principes :
     QL, \texttt{HIMEM:} sur Apple~//e, \texttt{HIMEM} sur Oric,
     \texttt{CLEAR} sur SAM Coupé, \texttt{CLEAR 300,\ldots} sur
     Thomson, \texttt{ALLOCATE} sur Enterprise, \texttt{RESERVE} sur
-    Lynx, \texttt{POKE 106} (\texttt{RAMTOP}) sur Atari 600XL et 800XL ;
+    Lynx, \texttt{POKE 106} (\texttt{RAMTOP}) sur Atari 600XL et 800XL,
+    \texttt{CLEAR 200,\ldots} sur Dragon ;
     sur CPC Plus,
     \texttt{MEMORY \&3FFF} garde tout le BASIC sous la page des
     registres de l'ASIC ; rien de tel sur le
@@ -7049,6 +7062,301 @@ essayé sur matériel, ni avec un DOS.
   \label{fig:basic-atari-joueurs}
 \end{figure}
 
+\section{Dragon 32 et Dragon 64 : Dragon BASIC, \id{dragon-basic}}
+\label{sec:basic-dragon}
+
+Le Dragon~32 et le Dragon~64 (section~\ref{sec:dragon}) démarrent dans
+l'\textbf{Extended Color BASIC} de Microsoft (le \enquote{Dragon BASIC})
+de leur ROM. L'exporteur \id{dragon-basic} (13~décembre 2026) produit un
+programme de la famille~A (section~\ref{sec:basic-familles}) : le code
+machine et les frames sont écrits en lignes \texttt{DATA}, placés par
+\texttt{READ} et \texttt{POKE} tout en haut de la mémoire, au-dessus de la
+limite que fixe \texttt{CLEAR}, puis appelés par la fonction
+\texttt{USR0}. Les dix modes de la machine (PMODE~0 à~4, jeux de
+couleurs CSS~0 et~1) sont pris en charge. Un projet non conforme est
+refusé, comme un projet d'une autre machine.
+
+\paragraph{Ce que fait le code machine.} Le bloc contient la routine
+\texttt{dragon\_draw} de l'export \id{dragon-asm}, sans changement
+(sprite masqué au pixel près, section~\ref{sec:dragon}), précédée d'un
+court préambule qui lit l'argument de \texttt{USR0}, cherche la frame dans
+la table des sprites, lit l'adresse de l'écran affiché dans la variable
+\texttt{BEGGRP} du BASIC et rend un code. Le code est
+\textbf{relogeable} : il fonctionne à toute adresse, ce qui permet de le
+coller sous le haut de la mémoire quelle que soit sa taille.
+
+\paragraph{Ce que la machine impose.} Les faits suivants ont été mesurés
+dans MAME~0.264 avec les ROM d'origine (\texttt{verification.md},
+section \texttt{[dragon-basic]}) :
+\begin{itemize}
+  \item le haut de la mémoire du BASIC est en 32\,766 au démarrage
+    (Dragon~32, et Dragon~64 en mode 32K) ; sur le Dragon~64,
+    \texttt{EXEC 48000} passe au mode 64K et le remonte en 49\,136 (un
+    programme déjà en mémoire y survit) ;
+  \item les pages graphiques commencent en 3\,072 avec la cartouche
+    DragonDOS, en 1\,536 sans elle ; \texttt{PCLEAR n} en réserve \texttt{n}
+    de 1\,536~octets et \textbf{déplace le programme} juste après, même
+    pendant qu'il tourne ;
+  \item \texttt{USR0(v)} passe à la routine un seul nombre, dans
+    l'accumulateur flottant du BASIC, et rend ce que la routine y laisse :
+    le programme y passe la position, \texttt{X+256*Y}, et met le sprite
+    et la frame en mémoire par \texttt{POKE} ;
+  \item une ligne tapée garde ses 249~premiers caractères : les lignes
+    produites en ont 249 au plus ;
+  \item dans les modes à 4~couleurs, \texttt{COLOR c} et \texttt{PCLS c}
+    donnent la valeur de pixel \texttt{(c-1) AND 3} ; dans les modes à
+    2~couleurs, \texttt{c AND 1}.
+\end{itemize}
+
+\subsection{Pas à pas}
+\label{sec:basic-dragon-pas}
+
+L'exemple part du personnage du tutoriel du Spectrum,
+\fichier{examples/spectrum-perso.rsprite}, converti en PMODE~3, CSS~0
+avec réparation (chapitre~\ref{chap:conversion}) ; toutes les sorties
+sont réelles.
+
+\paragraph{1. Convertir le projet.}
+\begin{lstlisting}
+$ sprite-cli convert spectrum-perso.rsprite perso-dragon.rsprite --machine dragon --mode sw-pmode3-css0 --repair
+perte : 434 pixel(s) ont changé de couleur (couleur cible la plus proche)
+perte : ratio de pixel différent (1:1 → 2:1) : l'image paraîtra déformée, aucun rééchantillonnage n'est appliqué
+projet converti : perso-dragon.rsprite
+$ sprite-cli validate perso-dragon.rsprite
+0 erreur(s), 0 avertissement(s)
+\end{lstlisting}
+
+\paragraph{2. Choisir l'exporteur.}
+\begin{lstlisting}
+$ sprite-cli exporters perso-dragon.rsprite
+png-atlas      Planche PNG + métadonnées TXT/JSON                           générique
+dragon-bitmap  Dragon 32 et 64 : sprite masqué à décalages précalculés (PMODE 0 à 4) validé par émulateur
+dragon-asm     Dragon 32 et 64 : routine 6809 d'affichage masqué (vasm) + cassette .cas d'exemple validé par émulateur
+dragon-basic   Dragon 32 et 64 : programme Dragon BASIC (code machine en DATA, DEFUSR0 et USR0) validé par émulateur
+code-c         Code C/C++ : données natives + fonction d'accès (en-tête .h) validé par tests (vecteurs)
+code-rust      Code Rust : données natives + fonction d'accès (module .rs)  validé par tests (vecteurs)
+code-python    Code Python : données natives + fonction d'accès (module .py) validé par tests (vecteurs)
+\end{lstlisting}
+
+\paragraph{3. Exporter.}
+\begin{lstlisting}
+$ sprite-cli export perso-dragon.rsprite --format dragon-basic --out bas
+bas/perso.bas (8435 octets)
+bas/perso.cas (8752 octets)
+bas/dragon_bas.s (6791 octets)
+bas/perso.manifest.txt (2634 octets)
+\end{lstlisting}
+\begin{description}
+  \item[\fichier{perso.bas}] le programme en texte, à lire, à imprimer ou
+    à taper ;
+  \item[\fichier{perso.cas}] le même programme \textbf{tokenisé} sur une
+    cassette, tel que l'écrirait \texttt{CSAVE"SPRITES"} ;
+  \item[\fichier{dragon\_bas.s}] le source du code (assembleur
+    vasm6809\_oldstyle), pour information : les \texttt{DATA} contiennent
+    déjà le code assemblé ;
+  \item[\fichier{perso.manifest.txt}] le manifeste
+    (section~\ref{sec:basic-dragon-manifeste}).
+\end{description}
+
+\paragraph{4. Lancer.} Dans un émulateur ou sur la machine, la cassette se
+charge par \texttt{CLOAD"SPRITES"}, puis \texttt{RUN} ; le programme se
+tape aussi au clavier tel quel. Au lancement, il réserve les pages
+graphiques, abaisse la mémoire du BASIC, lit les \texttt{DATA} (environ
+30~secondes ici, mesurées dans l'émulateur, pour un bloc de 2\,559~octets),
+ouvre l'écran, trace des bandes de couleur et pose le personnage en
+(8,~6) (figure~\ref{fig:basic-dragon-capture}), puis tourne sur sa
+dernière ligne, \texttt{130 GOTO 130}.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.6\textwidth]{figures/captures/dragon-basic.png}
+  \caption[Dragon : programme \id{dragon-basic} dans MAME]{Le programme
+    \fichier{perso.bas} de l'étape~3 tapé au clavier puis lancé par
+    \texttt{RUN} dans MAME~0.264 (pilote \texttt{dragon32}, ROM
+    d'origine, cartouche DragonDOS) : capture réelle de 372×293~pixels,
+    prise par \id{sprite-verify dragon-basic} une fois le programme sur
+    sa boucle finale ; elle est identique, pixel pour pixel, au modèle de
+    l'éditeur (simulation PAL de MAME coupée). Le personnage est posé,
+    masqué, sur les bandes des quatre couleurs de PMODE~3.}
+  \label{fig:basic-dragon-capture}
+\end{figure}
+
+\subsection{Le programme produit}
+\label{sec:basic-dragon-programme}
+
+Début de \fichier{perso.bas} (45~lignes en tout) :
+\begin{lstlisting}
+10 REM PERSO - DRAGON 32 ET DRAGON 64
+20 REM POKE B+2,S:POKE B+3,F:R=USR0(X+256*Y) X=0-127 Y=0-191
+30 REM R : 0 AFFICHE, 1 HORS ECRAN, 2 INCONNU, 3 ARGUMENT REFUSE
+40 PCLEAR 4
+50 CLEAR 200,30207
+60 B=30208:C=0
+70 FOR I=0 TO 2558:READ A:POKE B+I,A:C=C+A:NEXT I
+80 IF C<>268176 THEN PRINT "ERREUR DANS LES DATA":END
+90 DEFUSR0=B
+100 PMODE 3,1:SCREEN 1,0:PCLS 1
+110 FOR I=6 TO 37:COLOR (I AND 3)+1:LINE(0,I)-(255,I),PSET:NEXT I
+120 POKE B+2,0:POKE B+3,0:R=USR0(8+256*6)
+130 GOTO 130
+140 DATA 32,6,0,0,0,0,32,192,52,96,182,0,6,38,124,79,95,125,0,79,...
+...
+\end{lstlisting}
+Il se lit ainsi :
+\begin{description}
+  \item[Ligne 10] titre.
+  \item[Lignes 20 et 30] forme d'un affichage et codes de retour.
+  \item[Ligne 40] \texttt{PCLEAR 4} réserve les quatre pages graphiques
+    de PMODE~3 (une en PMODE~0, deux en PMODE~1 et~2, quatre en PMODE~3
+    et~4).
+  \item[Ligne 50] \texttt{CLEAR 200,30207} garde 200~octets pour les
+    chaînes et interdit au BASIC la mémoire à partir de 30\,208. La
+    valeur est absolue : relancer le programme donne la même mémoire.
+  \item[Lignes 60 à 80] lecture du bloc de 2\,559~octets en
+    \texttt{B} = 30\,208 depuis les \texttt{DATA}, avec somme de contrôle.
+  \item[Ligne 90] \texttt{DEFUSR0=B} : la fonction \texttt{USR0} appellera
+    le bloc.
+  \item[Ligne 100] écran : \texttt{PMODE 3,1} (mode et première page),
+    \texttt{SCREEN 1,0} (écran graphique, jeu de couleurs CSS~0),
+    \texttt{PCLS 1} (fond de la couleur~1, valeur de pixel~0).
+  \item[Lignes 110 à 130] l'exemple : bandes des quatre couleurs derrière
+    le sprite (pour montrer le masque), un affichage par frame, puis la
+    boucle finale.
+  \item[Lignes 140 et suivantes] les \texttt{DATA} du bloc.
+\end{description}
+Avec \texttt{memoire=64}, une ligne de plus vérifie, juste après
+\texttt{PCLEAR}, que la mémoire en 49\,136 est bien de la RAM (donc que le
+Dragon~64 est en mode 64K) ; sinon le programme s'arrête avec le message
+\texttt{MODE 64K REQUIS (EXEC 48000)}
+(figure~\ref{fig:basic-dragon-refus}).
+
+\subsection{Afficher : \texttt{USR0}}
+\label{sec:basic-dragon-appel}
+
+Pour afficher la frame \texttt{F} du sprite \texttt{S}, coin supérieur
+gauche en colonne \texttt{X} (0 à 127 ; 0 à 255 en PMODE~4) et ligne
+\texttt{Y} (0 à 191 ; 0 à 95 en PMODE~0 et~1) :
+\begin{lstlisting}
+1000 POKE B+2,S:POKE B+3,F:R=USR0(X+256*Y)
+\end{lstlisting}
+\texttt{S} et \texttt{F} restent en mémoire d'un appel à l'autre : pour
+déplacer la même frame, \texttt{R=USR0(X+256*Y)} suffit. Le sprite est
+posé \textbf{masqué} : l'écran garde ses pixels là où le sprite est
+transparent. Il doit tenir \textbf{entier} à l'écran. La routine lit à
+chaque appel l'adresse de la page affichée par le BASIC
+(\texttt{BEGGRP}) : elle marche avec ou sans DragonDOS.
+
+\paragraph{Code de retour.} \texttt{R} vaut 0 si la frame est affichée,
+1 si elle dépasse l'écran, 2 si le sprite ou la frame n'existe pas, 3 si
+l'argument est refusé (chaîne, nombre négatif, non entier ou supérieur à
+65\,535) ; dans ces trois derniers cas, rien n'est écrit. Les quatre
+valeurs ont été relevées dans l'émulateur (section~\ref{sec:basic-verif}).
+Rien n'est sauvé sous le sprite : pour animer, redessinez le fond
+vous-même.
+
+\subsection{Ajouter son propre programme}
+\label{sec:basic-dragon-ajout}
+
+Avec \texttt{exemple=non}, la ligne \texttt{END} suit les réglages ;
+remplacez-la par votre programme. Attention :
+\begin{itemize}
+  \item ne faites pas de \texttt{POKE} à partir de \texttt{B} (30\,208
+    ici), sauf en \texttt{B+2} et \texttt{B+3} ;
+  \item n'employez pas \texttt{PCLEAR} avec un nombre plus grand, ni
+    \texttt{CLEAR} : le premier déplace le programme dans la mémoire
+    libre, le second rendrait le bloc au BASIC ;
+  \item une ligne tapée au milieu d'un programme long fait recalculer au
+    BASIC les liens des lignes suivantes ; les touches frappées pendant ce
+    temps (une fraction de seconde) sont perdues : dans un émulateur qui
+    colle du texte, attendez après chaque ligne ;
+  \item \texttt{GOTO} et \texttt{GOSUB} ne doivent pas viser les lignes
+    \texttt{DATA}.
+\end{itemize}
+
+\paragraph{Mémoire et refus.} Le programme commence en 9\,217 pendant
+l'exécution avec DragonDOS après \texttt{PCLEAR 4} (1\,536~octets plus
+bas sans DOS) ; il doit laisser, sous les chaînes, la place de ses
+variables et 256~octets de pile. L'export calcule cette place avec
+DragonDOS et refuse ce qui ne tient pas, en donnant le dépassement. Les
+\texttt{DATA} prenant de 2,3 à 3,3~octets de programme par octet du bloc
+(selon les valeurs), un sprite
+de PMODE~4 de 64×64 ne tient pas en 32~Ko, mais tient en mode 64K
+(\texttt{memoire=64}, 8\,517~octets libres) :
+\begin{lstlisting}
+$ sprite-cli new --machine dragon --mode sw-pmode4-css0 --size 64x64 m64x64.rsprite
+projet créé : m64x64.rsprite
+$ sprite-cli export m64x64.rsprite --format dragon-basic --out m
+erreur : export non pris en charge : mémoire insuffisante : programme BASIC de 21396 octets en 9217 (avec DragonDOS, après PCLEAR 4), variables, 256 octets de pile et 200 de chaînes sous le bloc de 9419 octets en 23348 : 7758 octets de trop ; réduire les frames (option frames) ou viser 64 Ko (option memoire=64)
+$ sprite-cli export m64x64.rsprite --format dragon-basic --opt memoire=64 --out m
+m/Nouveau_projet.bas (21838 octets)
+m/Nouveau_projet.cas (22284 octets)
+m/dragon_bas.s (6791 octets)
+m/Nouveau_projet.manifest.txt (2813 octets)
+$ sprite-cli export perso-dragon.rsprite --format dragon-basic --opt memoire=16 --out x
+erreur : export non pris en charge : option memoire : « 16 » (32 ou 64 attendu)
+\end{lstlisting}
+La taille du programme dépend de la langue choisie (les \texttt{REM} et
+les messages sont traduits) : la limite est recalculée à chaque export.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.6\textwidth]{figures/captures/dragon-basic-refus.png}
+  \caption[Dragon : programme \texttt{memoire=64} en mode 32K]{Cas
+    \texttt{refus-32k} de \id{sprite-verify dragon-basic} (MAME~0.264,
+    pilote \texttt{dragon32}, capture réelle de 372×293~pixels) : un
+    programme exporté avec \texttt{memoire=64}, tapé au clavier puis
+    lancé par \texttt{RUN} sur un Dragon~32, s'arrête avec le message
+    \texttt{MODE 64K REQUIS (EXEC 48000)} avant de toucher à la mémoire.
+    On voit au-dessus la fin des lignes \texttt{DATA} tapées.}
+  \label{fig:basic-dragon-refus}
+\end{figure}
+
+\subsection{Options de \id{dragon-basic}}
+\label{sec:basic-dragon-options}
+
+\begin{center}
+\begin{tabular}{@{}lp{0.62\linewidth}l@{}}
+  \toprule
+  Option & Rôle & Défaut \\
+  \midrule
+  \id{ligne} & premier numéro de ligne & 10 \\
+  \id{pas} & pas de numérotation (numéros jusqu'à 63\,999) & 10 \\
+  \id{exemple} & ajouter le programme d'exemple (\texttt{oui}/\texttt{non}) & oui \\
+  \id{frames} & frames exportées de chaque sprite, \enquote{a-b} & toutes \\
+  \id{memoire} & \texttt{32} (Dragon~32, ou Dragon~64 en mode 32K : bloc sous 32\,766) ou \texttt{64} (Dragon~64 après \texttt{EXEC 48000} : bloc sous 49\,136) & 32 \\
+  \id{nom} & nom du programme sur la cassette (1 à 8 lettres majuscules ou chiffres) & SPRITES \\
+  \bottomrule
+\end{tabular}
+\end{center}
+
+\subsection{Le manifeste}
+\label{sec:basic-dragon-manifeste}
+
+Partie \texttt{Contenu} du manifeste de l'étape~3 (sortie réelle) :
+\begin{lstlisting}
+## Contenu
+perso.bas : programme Dragon BASIC (45 lignes de 249 caractères au plus), à taper ou à lire ; perso.cas : programme tokenisé (8271 octets) sur cassette, CLOAD"SPRITES" puis RUN.
+Mémoire : PCLEAR 4 ; programme en 9217 pendant l'exécution avec DragonDOS (1 536 octets plus bas sans DOS) ; CLEAR 200,30207 ; bloc de 2559 octets en 30208 (B) jusqu'au MEMSIZ de départ 32766, lu depuis les DATA à partir de la ligne 140 (somme 268176) ; 12227 octet(s) libre(s) avec DragonDOS.
+afficher : POKE B+2,S (sprite) ; POKE B+3,F (frame) ; R=USR0(X+256*Y), X = 0–127, Y = 0–191 ; R = 0 affiché, 1 hors de l'écran (rien d'écrit), 2 sprite ou frame inexistant, 3 argument refusé ; écran : PMODE 3,1 ; SCREEN 1,0 (page en BEGGRP, $BA).
+sprite 0 : « perso », 1 frame(s) de 2254 octets.
+exemple : 1 affichage(s) sur 1 frame(s) ; fond : bandes de couleurs (COLOR, LINE) sur les lignes 6–37 de l'écran ; boucle finale 130.
+dragon_bas.s : source vasm6809_oldstyle du préambule et de la routine (org 30208), pour référence.
+\end{lstlisting}
+
+\paragraph{Vérification.} \id{sprite-verify dragon-basic} lance MAME~0.264
+avec les ROM d'origine du Dragon~32 et du Dragon~64,
+\textbf{tape le programme au clavier} ou le \textbf{charge par
+\texttt{CLOAD}} depuis la cassette exportée, relit le programme en
+mémoire (identique, octet pour octet, au programme tokenisé par
+l'éditeur), tape des lignes de test qui rangent les codes de \texttt{USR0}
+en mémoire, puis \texttt{RUN}, attend la boucle finale et compare l'écran
+au modèle de l'éditeur : \textbf{0~pixel différent} et codes conformes
+dans les douze exécutions affichées (section~\ref{sec:basic-verif}), dont
+le programme de ce pas à pas (figure~\ref{fig:basic-dragon-capture}), un
+programme sans DragonDOS, le mode 64K du Dragon~64 et un programme à
+5~octets de la limite de mémoire. Statut : \textbf{validé par émulateur} ;
+non essayé sur matériel, ni depuis une disquette DragonDOS.
+
 \section{Sinclair QL : \id{ql-basic} et \id{ql-basic-ext}}
 \label{sec:basic-ql}
 
@@ -12996,11 +13304,36 @@ DOS dans la vérification), les révisions A et~C du BASIC et le matériel
 réel.
 \end{verif}
 
+\begin{verif}
+\id{dragon-basic} est \textbf{validé par émulateur} (13~décembre 2026,
+MAME~0.264, pilotes \texttt{dragon32} et \texttt{dragon64}, ROM de
+l'utilisateur lues en place). La commande
+\lstinline{cargo run -p sprite-verify -- dragon-basic} \textbf{tape le
+programme au clavier} ou le \textbf{charge par \texttt{CLOAD}} depuis la
+cassette exportée (après \texttt{EXEC 48000} pour le mode 64K), relit le
+programme en mémoire (identique, octet pour octet, au programme tokenisé
+par l'éditeur, pour l'adresse où le BASIC l'a placé), tape des lignes de
+test qui rangent les codes rendus par \texttt{USR0} en mémoire, tape
+\texttt{RUN}, attend la boucle finale et compare la capture au modèle de
+l'éditeur (simulation PAL de MAME coupée) : \textbf{0~pixel différent}
+et codes attendus (0, 1, 2 et~3, 36~relevés) dans les douze exécutions
+affichées : programme de la section~\ref{sec:basic-dragon} tapé
+(Dragon~32), PMODE~4 à deux sprites avec onze codes (tapé sur le
+Dragon~32, chargé sur le Dragon~64), PMODE~1 avec six codes tapé
+\textbf{sans DragonDOS} (écran en 1\,536) et chargé, PMODE~3 en CSS~1
+numéroté de 5 en~5, PMODE~0, PMODE~2, mode 64K du Dragon~64 avec un bloc
+de 6~Ko, et un programme à 5~octets de la limite de mémoire. Dans les deux
+dernières exécutions, un programme \texttt{memoire=64} lancé en mode 32K
+(Dragon~32 et Dragon~64) affiche son message et s'arrête. Ne sont pas
+exercés : une disquette DragonDOS, la frappe d'un programme en mode 64K
+et le matériel réel.
+\end{verif}
+
 \section{Limites}
 \label{sec:basic-limites}
 
 \begin{itemize}
-  \item \textbf{Vingt et une machines} : Amstrad CPC 464/664/6128, modes 0,
+  \item \textbf{Vingt-deux machines} : Amstrad CPC 464/664/6128, modes 0,
     1 et~2, ZX Spectrum 48K (128K en mode~48), MSX (sprites matériels
     du MSX1, du MSX2, du MSX2+ et du turbo~R ; modes bitmap SCREEN~5 à~8,
     10 et~12 du MSX2, du MSX2+ et du turbo~R), Commodore~64 (sprites
@@ -13018,8 +13351,9 @@ réel.
     (BASIC~3.5), Coleco ADAM (SmartBASIC v1.0 ; sprites matériels,
     composés et Graphic~II), Micronique Hector HRX, MX40c et MX80c
     (Forth en ROM, haute résolution), Camputers Lynx 48K, 96K et 128K
-    (Lynx BASIC) et Atari 600XL et 800XL (Atari BASIC ; joueurs,
-    paires multicolores, GRAPHICS~7, 15 et~8). La double haute résolution de l'Apple~//e n'est pas
+    (Lynx BASIC), Atari 600XL et 800XL (Atari BASIC ; joueurs,
+    paires multicolores, GRAPHICS~7, 15 et~8) et Dragon~32 et~64 (Dragon
+    BASIC ; PMODE~0 à~4). La double haute résolution de l'Apple~//e n'est pas
     proposée (page auxiliaire trop longue à effacer en BASIC, aucune
     instruction de tracé). Famille~B hors CPC, QL, Apple~//e, Atmos et SAM
     Coupé,
@@ -13073,6 +13407,13 @@ réel.
     mémoire de la révision~B ; pas de sauvegarde du fond ; OU des paires
     multicolores non visible sous MAME ; non essayé sur matériel
     (section~\ref{sec:basic-atari}).
+  \item \textbf{Dragon BASIC} (\id{dragon-basic}, Dragon~32 et~64) :
+    lecture des \texttt{DATA} lente (environ 30~secondes pour 2,5~Ko de
+    bloc) ; programme limité par la mémoire du mode 32K (le mode 64K du
+    Dragon~64 n'apporte que 16~Ko de plus) ; frappe : attendre après
+    chaque ligne dans un émulateur ; pas de sauvegarde du fond ; pas de
+    disquette DragonDOS ; non essayé sur matériel
+    (section~\ref{sec:basic-dragon}).
   \item \textbf{Pas de découpage} aux bords de l'écran : un sprite qui
     dépasserait n'est pas dessiné du tout (sauf les sprites matériels du
     Picocomputer 6502, que le VGA découpe lui-même).

@@ -1,7 +1,7 @@
-//! `sprite-cli` sur les Dragon 32 et Dragon 64 (ADR-088) : profil listé,
-//! création, validation, exports `dragon-bitmap` et `dragon-asm` (option
-//! `memoire`), conversions réparées depuis et vers d'autres machines avec
-//! pertes signalées.
+//! `sprite-cli` sur les Dragon 32 et Dragon 64 (ADR-088, ADR-089) : profil
+//! listé, création, validation, exports `dragon-bitmap`, `dragon-asm`
+//! (option `memoire`) et `dragon-basic` (option `nom`), conversions
+//! réparées depuis et vers d'autres machines avec pertes signalées.
 //!
 //! Le binaire est lancé avec `--lang fr` et un `XDG_CONFIG_HOME` propre au
 //! test (la configuration de l'utilisateur n'est jamais lue).
@@ -126,6 +126,47 @@ fn dragon_profile_new_validate_and_export() {
                 "{manifest}"
             );
         }
+        // Programme Dragon BASIC (ADR-089) : texte, cassette, source.
+        let out = format!("bas-{mode}");
+        let o = run(
+            &dir,
+            &[
+                "export",
+                &file,
+                "--format",
+                "dragon-basic",
+                "--out",
+                &out,
+                "--opt",
+                "nom=DEMO1",
+            ],
+        );
+        assert!(o.status.success(), "{o:?}");
+        let bas = std::fs::read_to_string(dir.join(&out).join("Nouveau_projet.bas")).unwrap();
+        assert!(
+            bas.contains("DEFUSR0=B") && bas.contains("R=USR0("),
+            "{bas}"
+        );
+        assert!(bas.lines().all(|l| l.len() <= 249));
+        assert!(dir.join(&out).join("Nouveau_projet.cas").exists());
+        assert!(dir.join(&out).join("dragon_bas.s").exists());
+        let manifest =
+            std::fs::read_to_string(dir.join(&out).join("Nouveau_projet.manifest.txt")).unwrap();
+        assert!(manifest.contains("CLOAD\"DEMO1\""), "{manifest}");
+        let o = run(
+            &dir,
+            &[
+                "export",
+                &file,
+                "--format",
+                "dragon-basic",
+                "--out",
+                "refus-nom",
+                "--opt",
+                "nom=demo",
+            ],
+        );
+        assert!(!o.status.success(), "{o:?}");
         // Mémoire inconnue : refus.
         let o = run(
             &dir,

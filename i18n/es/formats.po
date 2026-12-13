@@ -7818,3 +7818,179 @@ msgstr "bloque de tipo {kind}"
 
 msgid "bloc de fin absent"
 msgstr "falta el bloque final"
+
+msgid "ligne de plus de {MAX_TEXT_LINE} caractères : {line}"
+msgstr "línea de más de {MAX_TEXT_LINE} caracteres: {line}"
+
+msgid "ligne « {line} » : ASCII imprimable en majuscules attendu"
+msgstr "línea «{line}»: se esperaba ASCII imprimible en mayúsculas"
+
+msgid "ligne « {line} » : numéro de 0 à {MAX_LINE} attendu"
+msgstr "línea «{line}»: se esperaba un número de 0 a {MAX_LINE}"
+
+msgid "ligne {number} : numéros croissants attendus"
+msgstr "línea {number}: se esperaban números crecientes"
+
+msgid "programme au-delà de 64 Kio"
+msgstr "programa más allá de 64 KiB"
+
+msgid "bloc de {len} octets : plus que les 65 535 adressables par le 6809"
+msgstr "bloque de {len} bytes: más que los 65.535 que puede direccionar el 6809"
+
+
+
+msgid "option nom : « {name} » (1 à 8 lettres majuscules ou chiffres)"
+msgstr "opción nom: «{name}» (de 1 a 8 letras mayúsculas o cifras)"
+
+msgid "R : 0 AFFICHE, 1 HORS ECRAN, 2 INCONNU, 3 ARGUMENT REFUSE"
+msgstr "R: 0 MOSTRADO, 1 FUERA DE PANTALLA, 2 DESCONOCIDO, 3 ARGUMENTO RECHAZADO"
+
+msgid "MODE 64K REQUIS (EXEC 48000)"
+msgstr "SE REQUIERE MODO 64K (EXEC 48000)"
+
+msgid "{}.bas : programme Dragon BASIC ({} lignes de {} caractères au plus), à taper ou à lire ; {}.cas : programme tokenisé ({} octets) sur cassette, CLOAD\"{name}\" puis RUN."
+msgstr "{}.bas: programa Dragon BASIC ({} líneas de {} caracteres como máximo), para teclear o leer; {}.cas: programa tokenizado ({} bytes) en cinta, CLOAD\"{name}\" y luego RUN."
+
+msgid "Mémoire : PCLEAR {} ; programme en {} pendant l'exécution avec DragonDOS (1 536 octets plus bas sans DOS) ; CLEAR 200,{} ; bloc de {} octets en {} (B) jusqu'au MEMSIZ de départ {}, lu depuis les DATA à partir de la ligne {} (somme {}) ; {} octet(s) libre(s) avec DragonDOS."
+msgstr "Memoria: PCLEAR {}; programa en {} durante la ejecución con DragonDOS (1.536 bytes más abajo sin DOS); CLEAR 200,{}; bloque de {} bytes en {} (B) hasta el MEMSIZ inicial {}, leído de los DATA desde la línea {} (suma {}); {} byte(s) libre(s) con DragonDOS."
+
+msgid "Dragon 64 : EXEC 48000 (mode 64K) avant de taper ou de charger le programme ; il refuse de tourner en mode 32K (POKE et PEEK de 49136)."
+msgstr "Dragon 64: EXEC 48000 (modo 64K) antes de teclear o cargar el programa; se niega a ejecutarse en modo 32K (POKE y PEEK de 49136)."
+
+msgid "afficher : POKE B+{SPRITE_OFFSET},S (sprite) ; POKE B+{FRAME_OFFSET},F (frame) ; R=USR0(X+256*Y), X = 0–{}, Y = 0–{} ; R = 0 affiché, 1 hors de l'écran (rien d'écrit), 2 sprite ou frame inexistant, 3 argument refusé ; écran : PMODE {},1 ; SCREEN 1,{} (page en BEGGRP, $BA)."
+msgstr "mostrar: POKE B+{SPRITE_OFFSET},S (sprite); POKE B+{FRAME_OFFSET},F (frame); R=USR0(X+256*Y), X = 0–{}, Y = 0–{}; R = 0 mostrado, 1 fuera de la pantalla (no se escribe nada), 2 sprite o frame inexistente, 3 argumento rechazado; pantalla: PMODE {},1; SCREEN 1,{} (página en BEGGRP, $BA)."
+
+msgid "exemple : {} affichage(s) sur {total} frame(s) ; fond : bandes de couleurs (COLOR, LINE) sur les lignes {rows} de l'écran ; boucle finale {}."
+msgstr "ejemplo: {} visualización(es) de {total} frame(s); fondo: franjas de color (COLOR, LINE) en las líneas {rows} de la pantalla; bucle final {}."
+
+msgid "dragon_bas.s : source vasm6809_oldstyle du préambule et de la routine (org {}), pour référence."
+msgstr "dragon_bas.s: fuente vasm6809_oldstyle del preámbulo y de la rutina (org {}), como referencia."
+
+msgid "mémoire visée : 32 (Dragon 32, ou Dragon 64 en mode 32K ; bloc sous $7FFE) ou 64 (Dragon 64 en mode 64K après EXEC 48000 ; bloc sous $BFF0)"
+msgstr "memoria de destino: 32 (Dragon 32, o Dragon 64 en modo 32K; bloque bajo $7FFE) o 64 (Dragon 64 en modo 64K tras EXEC 48000; bloque bajo $BFF0)"
+
+msgid "nom du programme sur la cassette (1 à 8 lettres majuscules ou chiffres)"
+msgstr "nombre del programa en la cinta (de 1 a 8 letras mayúsculas o cifras)"
+
+msgid "Dragon 32 et 64 : programme Dragon BASIC (code machine en DATA, DEFUSR0 et USR0)"
+msgstr "Dragon 32 y 64: programa Dragon BASIC (código máquina en DATA, DEFUSR0 y USR0)"
+
+msgid "Programme Extended Color BASIC du Dragon en texte (.bas, à taper ou à lire) et tokenisé sur cassette (.cas, CLOAD puis RUN). Le programme réserve les pages graphiques du mode (PCLEAR), vérifie le mode 64K (memoire=64), abaisse le haut de la mémoire du BASIC (CLEAR 200,B-1), lit le bloc de code machine depuis des DATA (READ, POKE, somme de contrôle) en B, sous $7FFE (32 Ko) ou $BFF0 (mode 64K), le déclare par DEFUSR0=B, ouvre l'écran (PMODE p,1 ; SCREEN 1,css ; PCLS) puis affiche : POKE B+2,S (sprite) ; POKE B+3,F (frame) ; R=USR0(X+256*Y). La routine dragon_draw de dragon-asm lit l'adresse de la page affichée dans BEGGRP ($BA) : écran = (écran AND masque) OR données. R = 0 affiché, 1 hors de l'écran (rien d'écrit), 2 sprite ou frame inexistant, 3 argument refusé (chaîne, négatif, non entier ou supérieur à 65535). Refus si le programme ne tient pas. Vérifié dans MAME : sprite-verify dragon-basic."
+msgstr "Programa Extended Color BASIC del Dragon en texto (.bas, para teclear o leer) y tokenizado en cinta (.cas, CLOAD y luego RUN). El programa reserva las páginas gráficas del modo (PCLEAR), comprueba el modo 64K (memoire=64), baja el tope de la memoria del BASIC (CLEAR 200,B-1), lee el bloque de código máquina de los DATA (READ, POKE, suma de control) en B, bajo $7FFE (32 KB) o $BFF0 (modo 64K), lo declara con DEFUSR0=B, abre la pantalla (PMODE p,1; SCREEN 1,css; PCLS) y luego muestra: POKE B+2,S (sprite); POKE B+3,F (frame); R=USR0(X+256*Y). La rutina dragon_draw de dragon-asm lee la dirección de la página mostrada en BEGGRP ($BA): pantalla = (pantalla AND máscara) OR datos. R = 0 mostrado, 1 fuera de la pantalla (no se escribe nada), 2 sprite o frame inexistente, 3 argumento rechazado (cadena, negativo, no entero o mayor que 65535). Rechazado si el programa no cabe. Comprobado en MAME: sprite-verify dragon-basic."
+
+msgid "Bloc de code machine du programme Dragon BASIC, lu par READ/POKE en {base} (${hex})."
+msgstr "Bloque de código máquina del programa Dragon BASIC, leído con READ/POKE en {base} (${hex})."
+
+msgid "CPU 6809E, assembleur vasm6809_oldstyle ; Dragon 32 et Dragon 64 ; code relogeable."
+msgstr "CPU 6809E, ensamblador vasm6809_oldstyle; Dragon 32 y Dragon 64; código reubicable."
+
+msgid "dragon_bas : point d'entrée USR0 des sprites (Dragon BASIC), en tête du bloc."
+msgstr "dragon_bas: punto de entrada USR0 de los sprites (Dragon BASIC), al principio del bloque."
+
+msgid "DEFUSR0=B, POKE B+2,S, POKE B+3,F, puis R=USR0(X+256*Y)."
+msgstr "DEFUSR0=B, POKE B+2,S, POKE B+3,F, y luego R=USR0(X+256*Y)."
+
+msgid "Argument dans FPA0 ($4F exposant, $50-$53 mantisse, $54 signe), VALTYP ($06) = 0 si numérique."
+msgstr "Argumento en FPA0 ($4F exponente, $50-$53 mantisa, $54 signo), VALTYP ($06) = 0 si es numérico."
+
+msgid "Valeur rendue dans FPA0 : 0 affiché, 1 hors de l'écran (rien d'écrit),"
+msgstr "Valor devuelto en FPA0: 0 mostrado, 1 fuera de la pantalla (no se escribe nada),"
+
+msgid "2 sprite ou frame inexistant, 3 argument refusé (chaîne, négatif, non entier, > 65535)."
+msgstr "2 sprite o frame inexistente, 3 argumento rechazado (cadena, negativo, no entero, > 65535)."
+
+msgid "Écran : BEGGRP ($BA), page graphique affichée par le BASIC. Code relogeable."
+msgstr "Pantalla: BEGGRP ($BA), página gráfica mostrada por el BASIC. Código reubicable."
+
+msgid "+2 : S (POKE B+2,S)"
+msgstr "+2: S (POKE B+2,S)"
+
+msgid "+3 : F (POKE B+3,F)"
+msgstr "+3: F (POKE B+3,F)"
+
+msgid "+4 : adresse de l'écran (BEGGRP, recopiée à chaque appel)"
+msgstr "+4: dirección de la pantalla (BEGGRP, copiada en cada llamada)"
+
+msgid "+6 : octets par ligne, lignes (écrits par l'éditeur)"
+msgstr "+6: bytes por línea, líneas (escritos por el editor)"
+
+msgid "16 bits forts de la mantisse"
+msgstr "16 bits altos de la mantisa"
+
+msgid "65536 ou plus"
+msgstr "65536 o más"
+
+msgid "A = rang de la frame"
+msgstr "A = índice del frame"
+
+msgid "A = x, B = y"
+msgstr "A = x, B = y"
+
+msgid "BEGGRP : page graphique affichée"
+msgstr "BEGGRP: página gráfica mostrada"
+
+msgid "bit à 1 perdu : valeur non entière"
+msgstr "bit a 1 perdido: valor no entero"
+
+msgid "C = 1 : hors de l'écran"
+msgstr "C = 1: fuera de la pantalla"
+
+msgid "décalages : $90 - exposant (0 à 15)"
+msgstr "desplazamientos: $90 - exponente (0 a 15)"
+
+msgid "D = X + 256 Y : A = Y, B = X"
+msgstr "D = X + 256 Y: A = Y, B = X"
+
+msgid "exposant nul : valeur 0"
+msgstr "exponente nulo: valor 0"
+
+msgid "FPA0 = code : exposant et premier octet de mantisse"
+msgstr "FPA0 = código: exponente y primer byte de la mantisa"
+
+msgid "mantisse au-delà de 16 bits : partie fractionnaire"
+msgstr "mantisa más allá de 16 bits: parte fraccionaria"
+
+msgid "octet de garde de FPA0"
+msgstr "byte de guarda de FPA0"
+
+msgid "position de la frame depuis le début du bloc"
+msgstr "posición del frame desde el principio del bloque"
+
+msgid "signe"
+msgstr "signo"
+
+msgid "signe positif"
+msgstr "signo positivo"
+
+msgid "U = table : N, frames[N], premières[N], positions[T]"
+msgstr "U = tabla: N, frames[N], primeros[N], posiciones[T]"
+
+msgid "VALTYP : 0 = nombre"
+msgstr "VALTYP: 0 = número"
+
+msgid "VALTYP : nombre"
+msgstr "VALTYP: número"
+
+msgid "X = frame"
+msgstr "X = frame"
+
+msgid "X = nombre de frames du sprite S"
+msgstr "X = número de frames del sprite S"
+
+msgid "X = positions des frames (2 octets, poids fort d'abord)"
+msgstr "X = posiciones de los frames (2 bytes, el alto primero)"
+
+msgid "X = rang de la première frame du sprite S"
+msgstr "X = índice del primer frame del sprite S"
+
+msgid "réduire les frames (option frames) ou viser 64 Ko (option memoire=64)"
+msgstr "reduzca los frames (opción frames) o apunte a 64 KB (opción memoire=64)"
+
+msgid "réduire les frames (option frames)"
+msgstr "reduzca los frames (opción frames)"
+
+msgid "bloc de code de {len} octets : ne tient pas sous {top} ; {}"
+msgstr "bloque de código de {len} bytes: no cabe bajo {top}; {}"
+
+msgid "mémoire insuffisante : programme BASIC de {} octets en {} (avec DragonDOS, après PCLEAR {pages}), variables, {STACK_MARGIN} octets de pile et {STRING_SPACE} de chaînes sous le bloc de {len} octets en {base} : {} octets de trop ; {}"
+msgstr "memoria insuficiente: programa BASIC de {} bytes en {} (con DragonDOS, tras PCLEAR {pages}), variables, {STACK_MARGIN} bytes de pila y {STRING_SPACE} de cadenas bajo el bloque de {len} bytes en {base}: {} bytes de más; {}"

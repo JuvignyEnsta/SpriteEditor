@@ -280,8 +280,13 @@ Concrètement, l'éditeur :
         relogeable et cassette \fichier{.cas} d'exemple chargée par
         \texttt{CLOADM}, \textbf{validées par émulateur} dans MAME sur le
         Dragon~32 et le Dragon~64, mode 64K compris
-        (section~\ref{sec:dragon}) ; l'export en BASIC est prévu pour une
-        prochaine version ;
+        (section~\ref{sec:dragon}) ; programme \textbf{Dragon BASIC} qui
+        lit le code machine depuis des \texttt{DATA} et l'appelle par
+        \texttt{USR0} (\id{dragon-basic}, texte \fichier{.bas} et
+        cassette \fichier{.cas} du programme tokenisé), \textbf{validé
+        par émulateur} sur les deux modèles, avec et sans DragonDOS,
+        programme tapé au clavier ou chargé par \texttt{CLOAD}
+        (section~\ref{sec:basic-dragon}) ;
       \item \textbf{Graphic~II sur le MSX1 et le TI-99/4A} (12 décembre
         2026) : le mode logiciel de l'ADAM, SCREEN~2 du MSX, devient
         aussi un mode de ces deux machines (même VDP) ; cartouche

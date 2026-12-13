@@ -25,6 +25,7 @@ pub mod c64;
 pub mod cpc;
 pub mod cpcplus;
 pub mod dai;
+pub mod dragon;
 pub mod enterprise;
 pub mod gwbasic;
 pub mod lynx;
