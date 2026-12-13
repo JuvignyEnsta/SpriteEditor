@@ -15,6 +15,7 @@ pub mod cga;
 pub mod cpc;
 pub mod cpcplus;
 pub mod dai;
+pub mod dragon;
 pub mod ega;
 pub mod enterprise;
 pub mod hector;

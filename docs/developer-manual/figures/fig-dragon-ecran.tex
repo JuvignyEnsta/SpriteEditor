@@ -1,0 +1,72 @@
+% Dragon 32 et Dragon 64 : mémoire du programme d'exemple, registres du
+% VDG (PIA 1) et du SAM, ordre des bits d'un octet d'écran, frame
+% dragon-bitmap.
+% Sources : crates/sprite-hardware/src/profiles/dragon.rs (Graphics,
+% pia_bits), crates/sprite-formats/src/native/dragon.rs (SCREEN, Memory,
+% vecteur four_colour_reference_vector : sprite 3×2 en PMODE 3 →
+% 02 04 | 01 00 0E | 01 00 12 | 02 00 16 | 02 00 1E | 03 6C 33 0C …),
+% asm.rs (DRAGON_DRIVER) ; Dragon 32 Information for Machine Code Users
+% (1983) ; MAME 0.264 mc6847.cpp, 6883sam.cpp ; mesures de sprite-verify
+% dragon (mode sonde : S = $7F2A, $BF1C en mode 64K).
+\begin{tikzpicture}[
+    mem/.style={draw, minimum width=2.8cm, text width=2.7cm, anchor=south west, font=\scriptsize, inner sep=1pt, align=center},
+    adr/.style={font=\tiny\ttfamily, anchor=east},
+    byte/.style={draw, minimum width=0.85cm, minimum height=0.45cm, font=\scriptsize\ttfamily, inner sep=0pt},
+    bit/.style={draw, minimum width=0.55cm, minimum height=0.45cm, font=\scriptsize\ttfamily, inner sep=0pt},
+    ttl/.style={font=\footnotesize\bfseries, anchor=west},
+    txt/.style={font=\scriptsize, anchor=west, align=left}]
+  % --- Mémoire du programme d'exemple ----------------------------------------
+  \node[ttl] at (-1.2,8.0) {mémoire (exemple \texttt{dragon-asm})};
+  \node[mem, minimum height=0.6cm, fill=gray!15] at (0,0) {système, texte \texttt{\$0400}};
+  \node[mem, minimum height=0.6cm, fill=gray!8] at (0,0.6) {DragonDOS};
+  \node[mem, minimum height=1.2cm, fill=green!15] at (0,1.2) {\textbf{écran} (F = 6)\\ 1\,536 à 6\,144 octets};
+  \node[mem, minimum height=0.3cm, fill=white] at (0,2.4) {};
+  \node[mem, minimum height=1.9cm, fill=blue!10] at (0,2.7) {\textbf{programme} : code (226),\\ paramètres, frame};
+  \node[mem, minimum height=0.5cm, fill=white] at (0,4.6) {pile du BASIC};
+  \node[mem, minimum height=1.3cm, fill=gray!15] at (0,5.1) {ROM du BASIC\\ (RAM en mode 64K)};
+  \node[mem, minimum height=0.6cm, fill=gray!25] at (0,6.4) {E/S : PIA, SAM};
+  \foreach \y/\a in {0/0000,0.6/0600,1.2/0C00,2.7/2600,4.6/7B00,5.1/8000,6.4/FF00,7.0/FFFF}
+    \node[adr] at (-0.05,\y) {\$\a};
+  \node[txt, anchor=north west, text width=4.6cm] at (-1.2,-0.15) {\texttt{memoire=32} : fin avant \texttt{\$7B00} (pile en \texttt{\$7F2A}) ; \texttt{memoire=64} (Dragon~64 après \texttt{EXEC 48000}) : fin avant \texttt{\$BB00} (pile en \texttt{\$BF1C})};
+  % --- Registres -----------------------------------------------------------------
+  \begin{scope}[shift={(4.6,4.6)}]
+    \node[ttl] at (-0.2,3.4) {PIA 1, port B (\texttt{\$FF22})};
+    \foreach \n/\f/\c [count=\i from 0] in {7/{A/G}/orange!15,6/GM2/orange!15,5/GM1/orange!15,4/GM0/orange!15,3/CSS/orange!15,2/{}/gray!10,1/{}/gray!10,0/{}/gray!10} {
+      \node[bit, minimum width=0.75cm, fill=\c] at (0.4+\i*0.75,2.6) {\tiny\f};
+      \node[font=\tiny] at (0.4+\i*0.75,2.2) {b\n};
+    }
+    \node[txt] at (-0.2,1.6) {\texttt{lda \$FF22 ; anda \#\$07 ; ora bits ; sta \$FF22}\\
+      bits = \texttt{\$80} + 16 × GM + 8 × CSS (PMODE~4, CSS~1 : \texttt{\$F8})};
+    \node[ttl] at (-0.2,0.7) {SAM (\texttt{\$FFC0}--\texttt{\$FFD3})};
+    \node[txt] at (-0.2,0.0) {écrire en adresse paire = bit à 0, impaire = bit à 1\\
+      V0--V2 : \texttt{\$FFC0}--\texttt{\$FFC5} (PMODE 0 à 4 : 3, 4, 5, 6, 6)\\
+      F0--F6 : \texttt{\$FFC6}--\texttt{\$FFD3}, écran = F × 512};
+  \end{scope}
+  % --- Lignes et ordre des bits ---------------------------------------------------
+  \begin{scope}[shift={(4.6,0.2)}]
+    \node[ttl] at (-0.2,3.4) {un octet d'écran};
+    \foreach \t [count=\i from 0] in {x=0,x=1,x=2,x=3} {
+      \node[bit, minimum width=1.1cm] at (0.7+\i*1.1,2.7) {\tiny b\the\numexpr7-2*\i\relax\,b\the\numexpr6-2*\i\relax};
+      \node[font=\tiny] at (0.7+\i*1.1,2.3) {\t};
+    }
+    \node[txt] at (4.9,2.7) {4 couleurs\\ (PMODE 1, 3)};
+    \foreach \b [count=\i from 0] in {7,6,5,4,3,2,1,0} {
+      \node[bit] at (0.43+\i*0.55,1.5) {\tiny b\b};
+      \node[font=\tiny] at (0.43+\i*0.55,1.1) {$x$=\i};
+    }
+    \node[txt] at (4.9,1.5) {2 couleurs\\ (PMODE 0, 2, 4)};
+    \node[txt] at (-0.2,0.35) {pixel de gauche dans les bits de poids fort ; ligne $y$ à écran + $y$ × 16 ou 32 ;\\
+      couleur = jeu CSS [valeur] : 4 couleurs \{0, 1, 2, 3\} + 4 CSS ; 2 couleurs \{noir, vert ou chamois\}};
+  \end{scope}
+  % --- Format dragon-bitmap ---------------------------------------------------------
+  \begin{scope}[shift={(0,-2.9)}]
+    \node[ttl] at (-1.2,0.6) {frame \texttt{dragon-bitmap} (sprite 3×2 en PMODE 3 du vecteur de référence)};
+    \foreach \v/\c [count=\i from 0] in {02/gray!25,04/gray!25,01/yellow!20,00/yellow!20,0E/yellow!20,01/yellow!10,00/yellow!10,12/yellow!10,02/yellow!20,00/yellow!20,16/yellow!20,02/yellow!10,00/yellow!10,1E/yellow!10}
+      \node[byte, fill=\c, minimum width=0.62cm] at (-0.9+\i*0.62,0) {\v};
+    \node[txt] at (-1.2,-0.55) {$h$, $P$, puis pour $s$ = 0 à 3 : $L_s$ et position du bloc (poids fort d'abord)};
+    \foreach \v/\c [count=\i from 0] in {03/blue!10,6C/green!15,33/blue!10,0C/green!15}
+      \node[byte, fill=\c] at (8.0+\i*0.85,0) {\v};
+    \node[txt] at (7.6,-1.1) {bloc $s$ = 0 : masque, données (ligne 0, ligne 1)};
+    \node[txt] at (-1.2,-1.65) {affichage : écran = (écran AND masque) OR données, bloc $s = x \bmod P$, octet $\lfloor x / P \rfloor$ de la ligne $y$};
+  \end{scope}
+\end{tikzpicture}

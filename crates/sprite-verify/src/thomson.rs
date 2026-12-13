@@ -201,7 +201,7 @@ pub(crate) fn find_dcmoto() -> Option<PathBuf> {
 }
 
 /// vasm 6809 (syntaxe « oldstyle »).
-fn find_vasm6809() -> Option<String> {
+pub(crate) fn find_vasm6809() -> Option<String> {
     if let Ok(p) = std::env::var("VASM6809") {
         return Some(p);
     }

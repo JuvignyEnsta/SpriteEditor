@@ -56,7 +56,9 @@
 //!   (68000), [`AMIGA_BLIT_MASKED`] (blitter) et [`amiga_example`] (Amiga
 //!   OCS/AGA, bitplans, EHB, HAM6) ;
 //! - 6809 (vasm `vasm6809_oldstyle`) : [`thomson_draw_routine`] et
-//!   [`thomson_example_rom`] (MO5, TO7, TO8, TO9) ;
+//!   [`thomson_example_rom`] (MO5, TO7, TO8, TO9) ; [`DRAGON_DRAW`] et
+//!   [`dragon_example_source`] / [`dragon_example_binary`] (Dragon 32 et 64,
+//!   code relogeable, cassette `.cas` écrite par l'export) ;
 //! - 6502 (vasm `vasm6502_oldstyle`) : [`ORIC_DRAW_MASKED`] et
 //!   [`oric_example_tap`] (Oric) ; [`PLUS4_DRAW_MASKED`] et
 //!   [`plus4_example_prg`] (Commodore Plus/4, C16 et C116, TED) ;
@@ -8026,4 +8028,299 @@ fin:
 /// joueurs.
 pub fn atari_example_max(memory: crate::native::atari8::Memory) -> usize {
     usize::from(memory.code_end() - memory.code())
+}
+
+// ---------------------------------------------------------------------------
+// Dragon 32 et Dragon 64 (6809E, vasm6809_oldstyle)
+// ---------------------------------------------------------------------------
+
+/// Routine 6809 d'affichage masqué Dragon (`vasm6809_oldstyle`), pour le
+/// format `dragon-bitmap` de [`crate::native::dragon`] : **code
+/// relogeable** (aucune adresse absolue), indépendant du mode (pixels par
+/// octet lus dans l'en-tête de la frame, géométrie de l'écran lue dans un
+/// descripteur).
+///
+/// - Entrée : `X` = frame, `A` = colonne `x` en pixels (0–255), `B` =
+///   ligne `y`, `U` = descripteur de l'écran (adresse sur 2 octets, poids
+///   fort d'abord, octets par ligne, lignes) ;
+/// - sortie : `C` = 0 dessiné (ou hauteur nulle) ; `C` = 1 et rien d'écrit
+///   si `x / P + L > octets par ligne` ou `y + h > lignes` ;
+/// - effet : `écran = (écran AND masque) OR données` avec le bloc du
+///   décalage `x mod P` ;
+/// - détruit `X` et `CC` ; préserve `A`, `B`, `Y`, `U`, `DP` ; 12 octets de
+///   pile avec l'adresse de retour ; interruptions non modifiées.
+pub const DRAGON_DRAW: &str = r#"; ---------------------------------------------------------------------------
+; dragon_draw : sprite masqué sur un écran graphique du VDG (format dragon-bitmap).
+;   CPU 6809E, vasm6809_oldstyle ; Dragon 32 et Dragon 64 ; code relogeable.
+;   Entrée : X = frame, A = colonne x en pixels, B = ligne y,
+;   U = descripteur de l'écran : adresse (2 octets), octets par ligne, lignes.
+;   Sortie : C = 0 dessiné ; C = 1 et rien d'écrit si x / P + L > octets par ligne ou y + h > lignes.
+;   Effet : écran = (écran AND masque) OR données (bloc du décalage x mod P).
+;   Détruit X et CC ; préserve A, B, Y, U ; pile : 12 octets ; interruptions non modifiées.
+; ---------------------------------------------------------------------------
+dragon_draw:
+        pshs    u,y,d           ; x en 4,s et y en 5,s après les variables
+        leas    -4,s            ; 0,s = h ; 1,s = L ; 2,s = pas ; 3,s = colonne
+        ldb     ,x              ; hauteur h
+        beq     dd_ok
+        stb     ,s
+        addb    5,s             ; y + h
+        bcs     dd_out
+        cmpb    3,u
+        bhi     dd_out          ; au-delà des lignes de l'écran
+        lda     1,x             ; P = pixels par octet
+        deca
+        anda    4,s             ; décalage s = x mod P
+        ldb     #3
+        mul
+        addb    #2
+        leay    b,x             ; Y = entrée du décalage : frame + 2 + 3 s
+        lda     ,y
+        sta     1,s             ; L = octets par ligne du bloc
+        ldb     4,s             ; colonne en octets = x / P
+        lsrb
+        lsrb
+        lda     1,x
+        cmpa    #8
+        bne     dd_p4
+        lsrb
+dd_p4:
+        stb     3,s
+        tfr     b,a
+        adda    1,s
+        cmpa    2,u
+        bhi     dd_out          ; au-delà des octets de la ligne
+        lda     2,u             ; pas = octets par ligne - L
+        suba    1,s
+        sta     2,s
+        ldd     1,y             ; position du bloc dans la frame
+        leax    d,x             ; X = masques du bloc
+        lda     5,s             ; Y = écran + y × octets par ligne + colonne
+        ldb     2,u
+        mul
+        addd    ,u
+        addb    3,s
+        adca    #0
+        tfr     d,y
+        ldb     1,s             ; U = données (masques + L)
+        leau    b,x
+dd_row:
+        ldb     1,s
+dd_byte:
+        lda     ,y
+        anda    ,x+             ; masque
+        ora     ,u+             ; données
+        sta     ,y+
+        decb
+        bne     dd_byte
+        ldb     1,s             ; ligne suivante du bloc : + L
+        abx
+        leau    b,u
+        ldb     2,s             ; ligne suivante de l'écran
+        leay    b,y
+        dec     ,s
+        bne     dd_row
+dd_ok:
+        andcc   #$FE            ; C = 0
+        bra     dd_end
+dd_out:
+        orcc    #$01            ; C = 1 : refusé
+dd_end:
+        leas    4,s
+        puls    d,y,u,pc
+"#;
+
+/// Programme principal de l'exemple Dragon (après [`DRAGON_DRAW`]) : code
+/// constant et relogeable qui lit ses paramètres dans la table `params`
+/// placée juste après lui (voir [`dragon_example_params`]).
+const DRAGON_DRIVER: &str = r#"start:
+        orcc    #$50            ; IRQ et FIRQ masquées
+        leau    params,pcr      ; U = paramètres (descripteur de l'écran en tête)
+        lda     5,u             ; SAM : mode V2-V0 ($FFC0-$FFC5)
+        ldb     #3
+        ldx     #$FFC0
+        bsr     sam_bits
+        lda     ,u              ; SAM : F6-F0 = adresse de l'écran / 512 ($FFC6-$FFD3)
+        lsra
+        ldb     #7
+        ldx     #$FFC6
+        bsr     sam_bits
+        lda     $FF22           ; PIA 1, port B : bits 0 à 2 conservés
+        anda    #$07
+        ora     4,u             ; A/G, GM2-GM0, CSS
+        sta     $FF22
+        ldx     ,u              ; écran : motif de fond
+        lda     3,u
+        pshs    a               ; lignes restantes
+        ldd     6,u             ; motif : A puis B
+fill_line:
+        pshs    d
+        ldb     2,u             ; mots par ligne = octets par ligne / 2
+        lsrb
+        clra
+        tfr     d,y
+        puls    d
+fill_word:
+        std     ,x++
+        leay    -1,y
+        bne     fill_word
+        exg     a,b             ; motif décalé d'un octet à la ligne suivante
+        dec     ,s
+        bne     fill_line
+        leas    1,s
+        lda     8,u             ; nombre de positions
+        pshs    a
+        leay    9,u             ; Y = positions (x, y)
+draw_next:
+        leax    9,u             ; X = frame, après les positions
+        ldb     8,u
+        aslb
+        abx
+        lda     ,y+
+        ldb     ,y+
+        lbsr    dragon_draw
+        dec     ,s
+        bne     draw_next
+        leas    1,s
+done:
+        bra     done            ; boucle finale
+sam_bits:
+        lsra                    ; A = valeur, B = nombre de bits, X = adresse du bit 0
+        bcc     sam_clear
+        sta     1,x             ; adresse impaire : bit à 1
+        bra     sam_next
+sam_clear:
+        sta     ,x              ; adresse paire : bit à 0
+sam_next:
+        leax    2,x
+        decb
+        bne     sam_bits
+        rts
+"#;
+
+/// Octets produits par `vasm6809_oldstyle` pour [`DRAGON_DRAW`] suivi du
+/// programme principal de l'exemple (code relogeable, identique pour tous
+/// les modes et organisations mémoire) ; le test
+/// `dragon_example_matches_vasm` les compare à l'assemblage de
+/// `exemple.s` quand vasm est présent.
+#[rustfmt::skip]
+pub const DRAGON_EXAMPLE_CODE: &[u8] = &[
+    0x34, 0x66, 0x32, 0x7C, 0xE6, 0x84, 0x27, 0x64, 0xE7, 0xE4, 0xEB, 0x65,
+    0x25, 0x62, 0xE1, 0x43, 0x22, 0x5E, 0xA6, 0x01, 0x4A, 0xA4, 0x64, 0xC6,
+    0x03, 0x3D, 0xCB, 0x02, 0x31, 0x85, 0xA6, 0xA4, 0xA7, 0x61, 0xE6, 0x64,
+    0x54, 0x54, 0xA6, 0x01, 0x81, 0x08, 0x26, 0x01, 0x54, 0xE7, 0x63, 0x1F,
+    0x98, 0xAB, 0x61, 0xA1, 0x42, 0x22, 0x39, 0xA6, 0x42, 0xA0, 0x61, 0xA7,
+    0x62, 0xEC, 0x21, 0x30, 0x8B, 0xA6, 0x65, 0xE6, 0x42, 0x3D, 0xE3, 0xC4,
+    0xEB, 0x63, 0x89, 0x00, 0x1F, 0x02, 0xE6, 0x61, 0x33, 0x85, 0xE6, 0x61,
+    0xA6, 0xA4, 0xA4, 0x80, 0xAA, 0xC0, 0xA7, 0xA0, 0x5A, 0x26, 0xF5, 0xE6,
+    0x61, 0x3A, 0x33, 0xC5, 0xE6, 0x62, 0x31, 0xA5, 0x6A, 0xE4, 0x26, 0xE6,
+    0x1C, 0xFE, 0x20, 0x02, 0x1A, 0x01, 0x32, 0x64, 0x35, 0xE6, 0x1A, 0x50,
+    0x33, 0x8C, 0x67, 0xA6, 0x45, 0xC6, 0x03, 0x8E, 0xFF, 0xC0, 0x8D, 0x4F,
+    0xA6, 0xC4, 0x44, 0xC6, 0x07, 0x8E, 0xFF, 0xC6, 0x8D, 0x45, 0xB6, 0xFF,
+    0x22, 0x84, 0x07, 0xAA, 0x44, 0xB7, 0xFF, 0x22, 0xAE, 0xC4, 0xA6, 0x43,
+    0x34, 0x02, 0xEC, 0x46, 0x34, 0x06, 0xE6, 0x42, 0x54, 0x4F, 0x1F, 0x02,
+    0x35, 0x06, 0xED, 0x81, 0x31, 0x3F, 0x26, 0xFA, 0x1E, 0x89, 0x6A, 0xE4,
+    0x26, 0xEA, 0x32, 0x61, 0xA6, 0x48, 0x34, 0x02, 0x31, 0x49, 0x30, 0x49,
+    0xE6, 0x48, 0x58, 0x3A, 0xA6, 0xA0, 0xE6, 0xA0, 0x17, 0xFF, 0x35, 0x6A,
+    0xE4, 0x26, 0xEF, 0x32, 0x61, 0x20, 0xFE, 0x44, 0x24, 0x04, 0xA7, 0x01,
+    0x20, 0x02, 0xA7, 0x84, 0x30, 0x02, 0x5A, 0x26, 0xF2, 0x39,
+];
+
+/// Position de l'étiquette `start` (point d'entrée) dans
+/// [`DRAGON_EXAMPLE_CODE`].
+pub const DRAGON_EXAMPLE_START: u16 = 0x76;
+
+/// Paramètres du programme d'exemple Dragon.
+#[derive(Debug, Clone, Copy)]
+pub struct DragonExample<'a> {
+    /// Organisation mémoire (option `memoire`).
+    pub memory: crate::native::dragon::Memory,
+    /// Écran graphique.
+    pub graphics: sprite_hardware::profiles::dragon::Graphics,
+    /// Fichier de la frame inclus (`incbin`).
+    pub data: &'a str,
+    /// Motif du fond : octets pairs et impairs de la première ligne
+    /// (inversés d'une ligne à l'autre).
+    pub pattern: [u8; 2],
+    /// Positions (x, y) en pixels de la frame (1 à 255).
+    pub positions: &'a [(u8, u8)],
+}
+
+/// Table `params` du programme d'exemple : descripteur de l'écran de
+/// [`DRAGON_DRAW`] (adresse [`crate::native::dragon::SCREEN`], octets par
+/// ligne, lignes), bits du PIA (`$FF22`), mode `V` du SAM, motif (2
+/// octets), nombre de positions, positions (x, y).
+pub fn dragon_example_params(e: &DragonExample<'_>) -> Vec<u8> {
+    let g = e.graphics;
+    let mut out = crate::native::dragon::SCREEN.to_be_bytes().to_vec();
+    out.extend([
+        g.bytes_per_line() as u8,
+        g.lines as u8,
+        g.pia_bits(),
+        g.sam_v,
+        e.pattern[0],
+        e.pattern[1],
+        e.positions.len() as u8,
+    ]);
+    for &(x, y) in e.positions {
+        out.extend([x, y]);
+    }
+    out
+}
+
+/// Octets chargés en [`crate::native::dragon::Memory::ORG`] par le
+/// programme d'exemple : [`DRAGON_EXAMPLE_CODE`], table
+/// [`dragon_example_params`], frame `frame` (format `dragon-bitmap`).
+pub fn dragon_example_binary(e: &DragonExample<'_>, frame: &[u8]) -> Vec<u8> {
+    let mut out = DRAGON_EXAMPLE_CODE.to_vec();
+    out.extend(dragon_example_params(e));
+    out.extend_from_slice(frame);
+    out
+}
+
+/// Source `vasm6809_oldstyle` du programme d'exemple Dragon :
+/// `vasm6809_oldstyle -Fbin -o exemple.bin exemple.s` produit exactement
+/// les octets de [`dragon_example_binary`] (binaire brut à charger en
+/// [`crate::native::dragon::Memory::ORG`], entrée en `start`).
+pub fn dragon_example_source(e: &DragonExample<'_>) -> String {
+    use std::fmt::Write as _;
+    let g = e.graphics;
+    let org = crate::native::dragon::Memory::ORG;
+    let mut pos = String::new();
+    for &(x, y) in e.positions {
+        // Écriture dans une String : ne peut pas échouer.
+        let _ = writeln!(pos, "        fcb     {x},{y}");
+    }
+    format!(
+        r#"; Programme Dragon 32 / Dragon 64 d'exemple généré par l'éditeur de sprites rétro.
+; CPU 6809E ; assemblage : vasm6809_oldstyle -Fbin -o exemple.bin exemple.s
+; Binaire brut chargé en ${org:04X}, entrée en start ; exemple.cas contient ces octets (CLOADM puis EXEC).
+; Mémoire : {kib} Ko, programme et données de ${org:04X} à ${end:04X} au plus ; écran en ${screen:04X}.
+        org     ${org:04X}
+{draw}{driver}params:
+        fdb     ${screen:04X}           ; adresse de l'écran
+        fcb     {bpl},{lines}          ; octets par ligne, lignes
+        fcb     ${pia:02X}             ; PIA 1 : A/G, GM2-GM0, CSS (PMODE {pmode}, CSS {css})
+        fcb     {sam}               ; SAM : mode V2-V0
+        fcb     ${p0:02X},${p1:02X}         ; motif du fond
+        fcb     {n}               ; nombre de positions
+{pos}frame:
+        incbin  "{data}"
+"#,
+        kib = e.memory.kib(),
+        end = e.memory.end() - 1,
+        screen = crate::native::dragon::SCREEN,
+        draw = DRAGON_DRAW,
+        driver = DRAGON_DRIVER,
+        bpl = g.bytes_per_line(),
+        lines = g.lines,
+        pia = g.pia_bits(),
+        pmode = g.pmode,
+        css = g.css,
+        sam = g.sam_v,
+        p0 = e.pattern[0],
+        p1 = e.pattern[1],
+        n = e.positions.len(),
+        data = e.data,
+    )
 }

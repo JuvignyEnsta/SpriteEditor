@@ -1666,6 +1666,7 @@ cargo run -p sprite-verify -- hector     # MAME (hec2hrx, hec2mx40, hec2mx80, he
 cargo run -p sprite-verify -- hector-forth # MAME (hec2hrx, hec2mx40, hec2mx80), programmes Forth, cassette .for et clavier (ADR-082)
 cargo run -p sprite-verify -- lynx       # MAME (lynx48k, lynx96k, lynx128k), cassette .tap et MLOAD (ADR-084)
 cargo run -p sprite-verify -- lynx-basic # MAME (lynx48k, 48K réel simulé, lynx96k, lynx128k), Lynx BASIC : LOAD ou clavier, RUN (ADR-085)
+cargo run -p sprite-verify -- dragon     # MAME (dragon32, dragon64), cassette .cas de dragon-asm, CLOADM (ADR-088)
 cargo run -p sprite-verify -- atari8     # MAME (a800xl, a600xl), programmes .xex de atari-pmg-asm et atari-bitmap-asm (ADR-086)
 cargo run -p sprite-verify -- atari-basic # MAME (a800xl, a600xl), Atari BASIC rév. B : programme tapé au clavier, SAVE "C:", RUN (ADR-087)
 # les cibles à fenêtre tournent dans un serveur Xephyr commun (capture::display)
@@ -1724,10 +1725,11 @@ quarante cibles et \code{all}, \code{msx2-sw}, \code{dai},
 \code{a2-basic}, \code{oric-basic}, \code{sam-basic},
 \code{thomson-basic}, \code{dai-basic}, \code{ep-basic},
 \code{rp6502}, \code{rp6502-basic}, \code{cpcplus-basic}, \code{amos},
-\code{amos-tokens}, \code{gwbasic}, \code{tandy}, \code{plus4}, \code{plus4-basic}, \code{adam-smartbasic}, \code{hector}, \code{hector-forth}, \code{lynx}, \code{lynx-basic}, \code{atari8} et \code{atari-basic} compris ; \code{adam-smartbasic}, ajoutée le 12~décembre 2026, s'exécute juste après \code{adam}, avant \code{colecovision} ; \code{hector}, ajoutée le même jour, juste avant \code{adam}, suivie de \code{hector-forth} ; \code{lynx}, ajoutée le 13~décembre 2026, entre \code{hector-forth} et \code{adam}, suivie de \code{lynx-basic}, ajoutée le même jour ; \code{atari8} puis \code{atari-basic}, ajoutées le même jour, entre \code{lynx-basic} et \code{adam}).
+\code{amos-tokens}, \code{gwbasic}, \code{tandy}, \code{plus4}, \code{plus4-basic}, \code{adam-smartbasic}, \code{hector}, \code{hector-forth}, \code{lynx}, \code{lynx-basic}, \code{dragon}, \code{atari8} et \code{atari-basic} compris ; \code{adam-smartbasic}, ajoutée le 12~décembre 2026, s'exécute juste après \code{adam}, avant \code{colecovision} ; \code{hector}, ajoutée le même jour, juste avant \code{adam}, suivie de \code{hector-forth} ; \code{lynx}, ajoutée le 13~décembre 2026, entre \code{hector-forth} et \code{adam}, suivie de \code{lynx-basic}, ajoutée le même jour ; \code{atari8} puis \code{atari-basic}, ajoutées le même jour, entre \code{lynx-basic} et \code{adam} ; \code{dragon}, ajoutée le même jour, entre \code{lynx-basic} et \code{atari8}).
 La cible \code{hector} exige \code{mame} (0.264), \code{sjasmplus} et \fichier{hec2hrp.zip} de l'utilisateur (section~\ref{sec:verif-hector}). La cible \code{hector-forth} exige \code{mame} et \fichier{hec2hrp.zip}, sans assembleur (section~\ref{sec:verif-hector-forth}).
 La cible \code{lynx} exige \code{mame} (0.264), \code{sjasmplus} et \fichier{lynx48k.zip}, \fichier{lynx96k.zip}, \fichier{lynx128k.zip} de l'utilisateur (section~\ref{sec:verif-lynx}).
 La cible \code{lynx-basic} exige \code{mame} (0.264) et les mêmes ROM, sans assembleur (section~\ref{sec:basic-lynx-verif-dev}).
+La cible \code{dragon} exige \code{mame} (0.264), \code{vasm6809\_oldstyle} et \fichier{dragon32.zip}, \fichier{dragon64.zip} de l'utilisateur, lus en place (\code{DRAGON\_ROMPATH} ; section~\ref{sec:verif-dragon}).
 La cible \code{atari8} exige \code{mame} (0.264), \code{vasm6502\_oldstyle} et trois ROM de l'utilisateur (\code{ATARI8\_ROMS}, CRC contrôlé ; section~\ref{sec:verif-atari8}).
 La cible \code{atari-basic} exige \code{mame} (0.264) et les mêmes ROM, sans assembleur (section~\ref{sec:basic-atari-verif-dev}).
 La cible \code{plus4} exige \code{xplus4} (VICE), \code{vasm6502\_oldstyle}, \code{unzip} pour une archive, et les ROM de l'utilisateur (section~\ref{sec:verif-plus4}) ; \code{plus4-basic} les mêmes, sans vasm (section~\ref{sec:verif-plus4-basic}).
@@ -4184,6 +4186,77 @@ utilisateur en viennent. Tests sans émulateur :
 \code{basic::atari8::tests} (vecteurs relevés dans MAME), \code{atari\_basic::tests}
 de \crate{sprite-verify} (simulation), \code{atari\_xl\_full\_workflow} et
 \fichier{sprite-cli/tests/atari8.rs}.
+
+\subsection{Dragon 32 et Dragon 64 dans MAME (13~décembre 2026)}
+\label{sec:verif-dragon}
+
+\fichier{dragon.rs} (cible \code{dragon}, ADR-088) vérifie
+\code{dragon-asm}, donc \code{dragon-bitmap}, \code{dragon\_draw} et la
+cassette \code{.cas}, dans MAME~0.264 \cite{mame-dragon,mame-mc6847}, sans
+fenêtre (\code{crate::headless}, \code{-video none}, \code{-sound none},
+sans limitation de vitesse), pilotes \code{dragon32} et \code{dragon64}.
+
+\paragraph{ROM.} Les jeux complets de MAME \fichier{dragon32.zip} et
+\fichier{dragon64.zip} de l'utilisateur sont lus \textbf{en place} par
+\code{-rompath} (variable \code{DRAGON\_ROMPATH} ou
+\fichier{\textasciitilde/Emulations/Retrobios/retrobios/bios/Dragon/Dragon}) :
+ni copie, ni extraction, ni lien. \code{rom\_dir} vérifie seulement leur
+présence.
+
+\paragraph{Construction.} Pour chaque cas, le projet est exporté par
+\code{run\_export\_with(\dots, "dragon-asm", \dots, memoire=…)} (positions
+de l'export) ou, pour les cas des bords, construit par les mêmes
+générateurs (\code{dragon\_example\_source}, \code{dragon\_example\_binary},
+\code{cas\_file}) avec des positions imposées ; \fichier{exemple.s} est
+assemblé par \code{vasm6809\_oldstyle -Fbin} (\code{thomson::find\_vasm6809})
+et le binaire doit être identique aux octets de \fichier{exemple.cas}
+relus par \code{read\_cas} (nom, adresse de chargement).
+
+\paragraph{Exécution.} Script Lua \code{RUN\_LUA} : à 4~s de temps émulé,
+l'option \code{Artifacting} du port \code{:vdg:artifacting} est mise à 0
+(\code{Off}) ; en \code{memoire=64}, frappe de \code{EXEC 48000} et 6~s
+d'attente (\code{MEMSIZ} relu : \hex{\$BFF0}) ; frappe de
+\code{CLOADM"EXEMPLE":EXEC} (\code{natkeyboard}), la cassette étant
+montée par \code{-cass}. Fin : 10~images de suite avec PC sur la boucle
+finale \hex{20 FE} (cherchée de PC$-2$ à PC : le 6809 de MAME peut être
+arrêté au milieu d'une instruction) ; la mémoire chargée
+(\hex{\$2600}~+~longueur) est écrite dans un fichier et comparée au
+binaire ; capture (\code{snapshot}) ; sortie. Délai de garde : 400~s
+émulées. Mode sonde (\code{DRAGON\_PROBE}, \code{DRAGON\_DRIVER},
+\code{DRAGON\_CASS}) : script libre, qui a servi à relever les pointeurs du
+BASIC, la pile et la géométrie.
+
+\paragraph{Comparaison.} Capture de 372×293 : écran actif de 256~points à
+partir de la colonne 58, 192~lignes à partir de la ligne 50 ; les
+192~lignes actives sont comparées \textbf{sur toute la largeur}
+(71\,424~pixels) : bordure latérale = \code{border(css)}, écran = codes du
+modèle (\code{native::dragon::Screen} rempli du motif puis \code{draw} à
+chaque position, un pixel de 128 colonnes couvrant 2~points, une ligne de
+96 en couvrant 2), lui-même comparé à la peinture directe de l'image
+éditée (\code{expected}), avec la règle de refus de la routine. Succès :
+boucle finale atteinte, mémoire identique, 0~pixel différent.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Cas de \code{sprite-verify dragon} (2026-12-13, MAME 0.264).}
+  \label{tab:verif-dragon}
+  \small
+  \begin{tabularx}{\linewidth}{@{}lXll@{}}
+    \toprule
+    Cas & Contenu & Pilotes & Résultat \\
+    \midrule
+    10 modes \code{sw-pmode\{0..4\}-css\{0,1\}} & 16×16 (toutes les couleurs, trous) ou 13×9, positions de l'export (4 décalages) & \code{dragon32} et/ou \code{dragon64} (11 exécutions) & 0 pixel \\
+    \code{*-bords} (PMODE 3, 4, 1) & 13×9 aux coins et au bord droit, deux positions refusées & \code{dragon32} & 0 pixel \\
+    \code{sw-pmode4-64k} & 120×96, 24\,647~octets, \code{memoire=64} après \code{EXEC 48000} & \code{dragon64} & 0 pixel \\
+    contre-épreuve & \code{sw-pmode3-css0}, \code{Artifacting} = \code{Standard} & \code{dragon32} & 316 pixels (informatif) \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+Tests sans émulateur : \code{dragon::tests} (projets conformes, modèle et
+peinture directe concordants, toutes les couleurs présentes, cas 64K trop
+grand pour 32~Ko, positions des bords dont les deux dernières refusées).
+Après chaque exécution, aucun processus \code{mame} ne reste (\code{ps}).
 
 \subsection{MSX1 : Graphic~II (\fichier{msx1\_g2.rs}, ADR-079)}
 \label{sec:verif-msx1-g2}

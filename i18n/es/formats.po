@@ -7599,3 +7599,222 @@ msgstr "0 o 2 (pareja N, N + 1)"
 
 msgid "0 à 3 (joueur) ou 4 (missiles, cinquième joueur)"
 msgstr "0 a 3 (jugador) o 4 (misiles, quinto jugador)"
+
+msgid "dragon_draw : sprite masqué sur un écran graphique du VDG (format dragon-bitmap)."
+msgstr "dragon_draw: sprite enmascarado en una pantalla gráfica del VDG (formato dragon-bitmap)."
+
+msgid "CPU 6809E, vasm6809_oldstyle ; Dragon 32 et Dragon 64 ; code relogeable."
+msgstr "CPU 6809E, vasm6809_oldstyle; Dragon 32 y Dragon 64; código reubicable."
+
+msgid "Entrée : X = frame, A = colonne x en pixels, B = ligne y,"
+msgstr "Entrada: X = fotograma, A = columna x en píxeles, B = línea y,"
+
+msgid "U = descripteur de l'écran : adresse (2 octets), octets par ligne, lignes."
+msgstr "U = descriptor de la pantalla: dirección (2 bytes), bytes por línea, líneas."
+
+msgid "Sortie : C = 0 dessiné ; C = 1 et rien d'écrit si x / P + L > octets par ligne ou y + h > lignes."
+msgstr "Salida: C = 0 dibujado; C = 1 y nada escrito si x / P + L > bytes por línea o y + h > líneas."
+
+msgid "Effet : écran = (écran AND masque) OR données (bloc du décalage x mod P)."
+msgstr "Efecto: pantalla = (pantalla AND máscara) OR datos (bloque del desplazamiento x mod P)."
+
+msgid "Détruit X et CC ; préserve A, B, Y, U ; pile : 12 octets ; interruptions non modifiées."
+msgstr "Modifica X y CC; conserva A, B, Y, U; pila: 12 bytes; interrupciones sin cambios."
+
+msgid "x en 4,s et y en 5,s après les variables"
+msgstr "x en 4,s e y en 5,s tras las variables"
+
+msgid "0,s = h ; 1,s = L ; 2,s = pas ; 3,s = colonne"
+msgstr "0,s = h; 1,s = L; 2,s = paso; 3,s = columna"
+
+msgid "au-delà des lignes de l'écran"
+msgstr "más allá de las líneas de la pantalla"
+
+msgid "P = pixels par octet"
+msgstr "P = píxeles por byte"
+
+msgid "Y = entrée du décalage : frame + 2 + 3 s"
+msgstr "Y = entrada del desplazamiento: fotograma + 2 + 3 s"
+
+msgid "au-delà des octets de la ligne"
+msgstr "más allá de los bytes de la línea"
+
+msgid "pas = octets par ligne - L"
+msgstr "paso = bytes por línea - L"
+
+msgid "position du bloc dans la frame"
+msgstr "posición del bloque en el fotograma"
+
+msgid "X = masques du bloc"
+msgstr "X = máscaras del bloque"
+
+msgid "Y = écran + y × octets par ligne + colonne"
+msgstr "Y = pantalla + y × bytes por línea + columna"
+
+msgid "U = données (masques + L)"
+msgstr "U = datos (máscaras + L)"
+
+msgid "ligne suivante du bloc : + L"
+msgstr "siguiente línea del bloque: + L"
+
+msgid "ligne suivante de l'écran"
+msgstr "siguiente línea de la pantalla"
+
+msgid "C = 0"
+msgstr "C = 0"
+
+msgid "C = 1 : refusé"
+msgstr "C = 1: rechazado"
+
+msgid "IRQ et FIRQ masquées"
+msgstr "IRQ y FIRQ enmascaradas"
+
+msgid "U = paramètres (descripteur de l'écran en tête)"
+msgstr "U = parámetros (descriptor de la pantalla al principio)"
+
+msgid "SAM : mode V2-V0 ($FFC0-$FFC5)"
+msgstr "SAM: modo V2-V0 ($FFC0-$FFC5)"
+
+msgid "SAM : F6-F0 = adresse de l'écran / 512 ($FFC6-$FFD3)"
+msgstr "SAM: F6-F0 = dirección de la pantalla / 512 ($FFC6-$FFD3)"
+
+msgid "PIA 1, port B : bits 0 à 2 conservés"
+msgstr "PIA 1, puerto B: bits 0 a 2 conservados"
+
+msgid "A/G, GM2-GM0, CSS"
+msgstr "A/G, GM2-GM0, CSS"
+
+msgid "motif : A puis B"
+msgstr "patrón: A y luego B"
+
+msgid "mots par ligne = octets par ligne / 2"
+msgstr "palabras por línea = bytes por línea / 2"
+
+msgid "motif décalé d'un octet à la ligne suivante"
+msgstr "patrón desplazado un byte en la línea siguiente"
+
+msgid "nombre de positions"
+msgstr "número de posiciones"
+
+msgid "Y = positions (x, y)"
+msgstr "Y = posiciones (x, y)"
+
+msgid "X = frame, après les positions"
+msgstr "X = fotograma, tras las posiciones"
+
+msgid "boucle finale"
+msgstr "bucle final"
+
+msgid "A = valeur, B = nombre de bits, X = adresse du bit 0"
+msgstr "A = valor, B = número de bits, X = dirección del bit 0"
+
+msgid "adresse impaire : bit à 1"
+msgstr "dirección impar: bit a 1"
+
+msgid "adresse paire : bit à 0"
+msgstr "dirección par: bit a 0"
+
+msgid "Programme Dragon 32 / Dragon 64 d'exemple généré par l'éditeur de sprites rétro."
+msgstr "Programa de ejemplo para Dragon 32 / Dragon 64 generado por el editor de sprites retro."
+
+msgid "CPU 6809E ; assemblage : vasm6809_oldstyle -Fbin -o exemple.bin exemple.s"
+msgstr "CPU 6809E; ensamblado: vasm6809_oldstyle -Fbin -o exemple.bin exemple.s"
+
+msgid "Binaire brut chargé en ${org}, entrée en start ; exemple.cas contient ces octets (CLOADM puis EXEC)."
+msgstr "Binario en bruto cargado en ${org}, entrada en start; exemple.cas contiene estos bytes (CLOADM y luego EXEC)."
+
+msgid "Mémoire : {kib} Ko, programme et données de ${org} à ${end} au plus ; écran en ${screen}."
+msgstr "Memoria: {kib} KB, programa y datos de ${org} a ${end} como máximo; pantalla en ${screen}."
+
+msgid "adresse de l'écran"
+msgstr "dirección de la pantalla"
+
+msgid "octets par ligne, lignes"
+msgstr "bytes por línea, líneas"
+
+msgid "PIA 1 : A/G, GM2-GM0, CSS (PMODE {pmode}, CSS {css})"
+msgstr "PIA 1: A/G, GM2-GM0, CSS (PMODE {pmode}, CSS {css})"
+
+msgid "SAM : mode V2-V0"
+msgstr "SAM: modo V2-V0"
+
+msgid "motif du fond"
+msgstr "patrón del fondo"
+
+msgid "option memoire : « {v} » (32 ou 64 attendu)"
+msgstr "opción memoire: «{v}» (se esperaba 32 o 64)"
+
+msgid "mode {} : pas un écran graphique du Dragon"
+msgstr "modo {}: no es una pantalla gráfica del Dragon"
+
+msgid "PMODE {}, CSS {} : écran {}×{}, {} octets par ligne, {} pixels par octet."
+msgstr "PMODE {}, CSS {}: pantalla {}×{}, {} bytes por línea, {} píxeles por byte."
+
+msgid "dragon_draw.s : routine dragon_draw (relogeable ; descripteur de l'écran du PMODE {} : {} octets par ligne, {} lignes)."
+msgstr "dragon_draw.s: rutina dragon_draw (reubicable; descriptor de la pantalla del PMODE {}: {} bytes por línea, {} líneas)."
+
+msgid "Pas de programme d'exemple : avec son code, la première frame occupe {} octets, plus que les {room} disponibles de ${:04X} à ${:04X} (memoire={}{})."
+msgstr "Sin programa de ejemplo: con su código, el primer fotograma ocupa {} bytes, más que los {room} disponibles de ${:04X} a ${:04X} (memoire={}{})."
+
+msgid "exemple.s : « {} », frame {}, aux positions {} ; mémoire {} Ko : {} octets chargés de ${:04X} à ${:04X}, entrée en ${exec:04X}, écran en ${:04X}. vasm6809_oldstyle -Fbin -o exemple.bin exemple.s"
+msgstr "exemple.s: «{}», fotograma {}, en las posiciones {}; memoria {} KB: {} bytes cargados de ${:04X} a ${:04X}, entrada en ${exec:04X}, pantalla en ${:04X}. vasm6809_oldstyle -Fbin -o exemple.bin exemple.s"
+
+msgid "exemple.cas : sur un Dragon 64, EXEC 48000 (mode 64K), puis CLOADM\"{DRAGON_TAPE_NAME}\" et EXEC."
+msgstr "exemple.cas: en un Dragon 64, EXEC 48000 (modo 64K), luego CLOADM\"{DRAGON_TAPE_NAME}\" y EXEC."
+
+msgid "exemple.cas : CLOADM\"{DRAGON_TAPE_NAME}\" puis EXEC."
+msgstr "exemple.cas: CLOADM\"{DRAGON_TAPE_NAME}\" y luego EXEC."
+
+msgid "mémoire visée : 32 (Dragon 32, ou Dragon 64 en mode 32K) ou 64 (Dragon 64 en mode 64K, après EXEC 48000)"
+msgstr "memoria objetivo: 32 (Dragon 32, o Dragon 64 en modo 32K) o 64 (Dragon 64 en modo 64K, tras EXEC 48000)"
+
+msgid "Dragon 32 et 64 : sprite masqué à décalages précalculés (PMODE 0 à 4)"
+msgstr "Dragon 32 y 64: sprite enmascarado con desplazamientos precalculados (PMODE 0 a 4)"
+
+msgid "Par frame : en-tête de 2 + 3P octets (hauteur h, P = pixels par octet, 4 ou 8, puis pour chaque décalage s de 0 à P − 1 : largeur L du bloc en octets et position du bloc sur 2 octets, poids fort d'abord), puis P blocs : pour chaque ligne, L octets de masque (1 = écran conservé) et L octets de données. Pixel de gauche dans les bits de poids fort (2 bits par pixel en 4 couleurs, 1 bit en 2 couleurs), comme la mémoire de l'écran : affichage écran = (écran AND masque) OR données avec le bloc s = x mod P. Aucune couleur écrite : jeu imposé par le bit CSS du mode."
+msgstr "Por fotograma: cabecera de 2 + 3P bytes (altura h, P = píxeles por byte, 4 u 8, luego para cada desplazamiento s de 0 a P − 1: anchura L del bloque en bytes y posición del bloque en 2 bytes, byte alto primero), luego P bloques: para cada línea, L bytes de máscara (1 = pantalla conservada) y L bytes de datos. Píxel de la izquierda en los bits de mayor peso (2 bits por píxel con 4 colores, 1 bit con 2 colores), como la memoria de pantalla: visualización pantalla = (pantalla AND máscara) OR datos con el bloque s = x mod P. Ningún color escrito: juego impuesto por el bit CSS del modo."
+
+msgid "Dragon 32 et 64 : routine 6809 d'affichage masqué (vasm) + cassette .cas d'exemple"
+msgstr "Dragon 32 y 64: rutina 6809 de dibujo enmascarado (vasm) + casete .cas de ejemplo"
+
+msgid "dragon_draw.s : routine dragon_draw (6809E, vasm6809_oldstyle, code relogeable, la même pour tous les modes) : X = frame dragon-bitmap, A = colonne x en pixels, B = ligne y, U = descripteur de l'écran (adresse sur 2 octets, octets par ligne, lignes) ; C = 1 et rien d'écrit si x / P + L dépasse la ligne ou y + h l'écran ; détruit X et CC. exemple.s : vasm6809_oldstyle -Fbin -o exemple.bin exemple.s produit le binaire brut chargé en $2600 ; exemple.cas contient les mêmes octets pour CLOADM puis EXEC : le programme règle le SAM (écran en $0C00) et le PIA (PMODE et CSS du mode), remplit l'écran d'un motif et affiche la première frame à quatre positions au plus (décalages différents), interruptions masquées. Option memoire : 32 (fin avant $7B00) ou 64 (Dragon 64 en mode 64K, fin avant $BB00)."
+msgstr "dragon_draw.s: rutina dragon_draw (6809E, vasm6809_oldstyle, código reubicable, la misma para todos los modos): X = fotograma dragon-bitmap, A = columna x en píxeles, B = línea y, U = descriptor de la pantalla (dirección en 2 bytes, bytes por línea, líneas); C = 1 y nada escrito si x / P + L supera la línea o y + h la pantalla; modifica X y CC. exemple.s: vasm6809_oldstyle -Fbin -o exemple.bin exemple.s produce el binario en bruto cargado en $2600; exemple.cas contiene los mismos bytes para CLOADM y luego EXEC: el programa ajusta el SAM (pantalla en $0C00) y el PIA (PMODE y CSS del modo), llena la pantalla con un patrón y muestra el primer fotograma en hasta cuatro posiciones (desplazamientos distintos), interrupciones enmascaradas. Opción memoire: 32 (fin antes de $7B00) o 64 (Dragon 64 en modo 64K, fin antes de $BB00)."
+
+msgid " ; essayer memoire=64 sur un Dragon 64"
+msgstr "; probar memoire=64 en un Dragon 64"
+
+msgid "frame Dragon tronquée ou incohérente"
+msgstr "fotograma Dragon truncado o incoherente"
+
+msgid "frame {}×{} : {len} octets avec ses {} décalages, plus que les 65 535 adressables par le 6809"
+msgstr "fotograma {}×{}: {len} bytes con sus {} desplazamientos, más que los 65 535 direccionables por el 6809"
+
+msgid "nom de cassette « {name} » : 1 à 8 caractères ASCII"
+msgstr "nombre de casete «{name}»: de 1 a 8 caracteres ASCII"
+
+msgid "programme de {} octets : plus que les 65 535 adressables par le 6809"
+msgstr "programa de {} bytes: más que los 65 535 direccionables por el 6809"
+
+msgid "cassette Dragon : {what}"
+msgstr "casete Dragon: {what}"
+
+msgid "synchronisation absente à l'octet {i}"
+msgstr "sincronización ausente en el byte {i}"
+
+msgid "bloc tronqué"
+msgstr "bloque truncado"
+
+msgid "somme de contrôle fausse à l'octet {i}"
+msgstr "suma de control incorrecta en el byte {i}"
+
+msgid "aucun bloc"
+msgstr "ningún bloque"
+
+msgid "premier bloc autre qu'un en-tête"
+msgstr "el primer bloque no es una cabecera"
+
+msgid "bloc de type {kind}"
+msgstr "bloque de tipo {kind}"
+
+msgid "bloc de fin absent"
+msgstr "falta el bloque final"

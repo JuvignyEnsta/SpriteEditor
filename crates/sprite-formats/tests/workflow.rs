@@ -606,6 +606,107 @@ fn atari_xl_full_workflow() {
     std::fs::remove_dir_all(&dir).unwrap();
 }
 
+/// Dragon 32 et 64 (ADR-088) : dessin aux 4 couleurs du PMODE 3 avec trous,
+/// deuxième frame décalée, sauvegarde et rechargement sans perte, export
+/// `dragon-bitmap` relu par le modèle de l'écran à chaque décalage,
+/// cassette d'exemple relue, conversion vers l'autre jeu de couleurs (CSS 1)
+/// avec les mêmes valeurs de pixels, puis vers PMODE 4.
+#[test]
+fn dragon_full_workflow() {
+    use sprite_formats::native::dragon::{Screen, encoded_len, read_cas};
+    use sprite_hardware::profiles::dragon::graphics_of;
+    let (_, mode) = find_mode("dragon", "sw-pmode3-css0").unwrap();
+    let g = graphics_of(mode.id).unwrap();
+    let size = Size::new(11, 6);
+    let mut p = new_project("dragon", "sw-pmode3-css0", size);
+    let fr0 = SpriteRef::new(0, 0).anim(0).frame(0);
+    {
+        let f = p.frame_mut(fr0).unwrap();
+        for pt in size.rect().points() {
+            let ink = match (pt.x * 3 + pt.y) % 5 {
+                4 => Ink::Erase,
+                v => Ink::Color(v as u32),
+            };
+            f.paint(pt, ink, mode.transparency);
+        }
+    }
+    let copy =
+        sprite_core::tools::transform::shift(p.frame(fr0).unwrap(), 3, 1, true, mode.transparency)
+            .unwrap();
+    let mut h = History::default();
+    h.execute(
+        &mut p,
+        Edit::InsertFrame {
+            anim: fr0.anim,
+            index: 1,
+            frame: Box::new(copy),
+        },
+    )
+    .unwrap();
+    let report = validate_project(&p);
+    assert!(!report.has_errors(), "{:?}", report.diagnostics);
+
+    let dir = temp_dir("dragon");
+    let path = dir.join("dragon.rsprite");
+    save_project(&path, &p).unwrap();
+    let back = load_project(&path).unwrap();
+    assert_eq!(back, p);
+
+    let files = run_export(&back, "dragon-bitmap", &ExportScope::Project).unwrap();
+    let dgb = files.iter().find(|f| f.name.ends_with(".dgb")).unwrap();
+    let per_frame = encoded_len(g, size);
+    assert_eq!(dgb.bytes.len(), 2 * per_frame);
+    for k in 0..2 {
+        let bytes = &dgb.bytes[k * per_frame..(k + 1) * per_frame];
+        let f = back.frame(SpriteRef::new(0, 0).anim(0).frame(k)).unwrap();
+        for x0 in [40u32, 41, 42, 43] {
+            let mut screen = Screen::filled(g, [0xFF, 0xFF]); // valeur 3 partout
+            let y0 = 101;
+            assert!(screen.draw(bytes, x0, y0).unwrap());
+            for pt in size.rect().points() {
+                let got = screen.value(x0 + pt.x as u32, y0 + pt.y as u32);
+                if f.is_opaque(pt, mode.transparency) {
+                    assert_eq!(
+                        u32::from(got),
+                        f.pixels.get(pt).unwrap(),
+                        "frame {k} {pt:?}"
+                    );
+                } else {
+                    assert_eq!(got, 3, "fond conservé, frame {k} {pt:?}");
+                }
+            }
+        }
+    }
+    let files = run_export(&back, "dragon-asm", &ExportScope::Project).unwrap();
+    assert!(files.iter().any(|f| f.name == "dragon_draw.s"));
+    assert!(files.iter().any(|f| f.name == "exemple.s"));
+    let cas = files.iter().find(|f| f.name == "exemple.cas").unwrap();
+    let tape = read_cas(&cas.bytes).unwrap();
+    assert!(tape.data.ends_with(&dgb.bytes[..per_frame]));
+
+    // Vers le CSS 1 : même codage, autres couleurs (pertes signalées).
+    let c = convert_project(
+        &back,
+        "dragon",
+        "sw-pmode3-css1",
+        ConversionOptions::default(),
+    )
+    .unwrap();
+    assert!(!c.report.has_errors(), "{:?}", c.report.diagnostics);
+    assert!(!c.losses.is_empty());
+    // Vers PMODE 4 (2 couleurs) : conforme.
+    let c4 = convert_project(
+        &back,
+        "dragon",
+        "sw-pmode4-css0",
+        ConversionOptions::default(),
+    )
+    .unwrap();
+    assert!(!c4.report.has_errors(), "{:?}", c4.report.diagnostics);
+    assert!(run_export(&c4.project, "dragon-bitmap", &ExportScope::Project).is_ok());
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
 /// Coleco ADAM, Graphic II : dessin conforme (2 couleurs par segment de
 /// 8×1), deuxième frame, annulation, sauvegarde et rechargement sans perte,
 /// export natif relu par le modèle d'écran du VDP, cartouche d'exemple,

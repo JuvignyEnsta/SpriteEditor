@@ -45,6 +45,12 @@
 //!   couleurs, positions refusées et appels sans effet (`HL`), programmes
 //!   proches de la limite de mémoire, 48K réel (16 Ko) ; programme en
 //!   mémoire et écran entier comparés au modèle ; MAME (voir [`lynx_basic`]) ;
+//! - `dragon` : `dragon-asm` (Dragon 32 et Dragon 64, VDG MC6847) :
+//!   cassette `.cas` écrite par l'éditeur (binaire comparé à celui de
+//!   vasm), chargée par `CLOADM` ; dix modes `PMODE`/CSS, décalages, bords
+//!   et positions refusées, frame de 24 Ko en mode 64K ; mémoire chargée et
+//!   écran entier comparés au modèle ; MAME (ROM de l'utilisateur lues en
+//!   place, sans fenêtre, simulation PAL coupée ; voir [`dragon`]) ;
 //! - `atari8` : `atari-pmg-asm` et `atari-bitmap-asm` (Atari 600XL et
 //!   800XL, ANTIC et GTIA) : programmes `.xex` assemblés par vasm, injectés
 //!   par le script Lua (MAME n'a pas de chargement rapide de `.xex`) ;
@@ -206,6 +212,7 @@ mod cpcplus_basic;
 mod cpcplus_composite;
 mod dai;
 mod dai_basic;
+mod dragon;
 mod ega;
 mod enterprise;
 mod ep_basic;
@@ -344,6 +351,13 @@ fn main() -> ExitCode {
     if what == "lynx-basic" || what == "all" {
         results.push(lynx_basic::run().unwrap_or_else(|e| Outcome {
             name: "lynx-basic",
+            ok: false,
+            details: vec![format!("erreur : {e}")],
+        }));
+    }
+    if what == "dragon" || what == "all" {
+        results.push(dragon::run().unwrap_or_else(|e| Outcome {
+            name: "dragon",
             ok: false,
             details: vec![format!("erreur : {e}")],
         }));

@@ -802,6 +802,66 @@ l'écran, le GTIA produit les couleurs et les sprites matériels
   \label{fig:atari8-paire}
 \end{figure}
 
+\subsection{Dragon 32 et Dragon 64 (\id{dragon}) --- VDG MC6847}
+\label{sec:dragon}
+
+Ajoutés à la demande de l'utilisateur (13~décembre 2026) ; machines
+absentes du cahier d'inception. Le \textbf{Dragon~32} (32~Ko de mémoire)
+et le \textbf{Dragon~64} (64~Ko, port série, second BASIC pour le mode
+64K) de Dragon Data ont le même circuit vidéo : le VDG Motorola MC6847,
+dont l'adresse de l'écran est donnée par le SAM MC6883
+\cite{dragon32-mcode,mame-mc6847,mame-dragon}. Ils n'ont \textbf{aucun
+sprite matériel} : les sprites sont dessinés par un programme dans la
+mémoire de l'écran (sprites \textbf{logiciels}).
+\begin{itemize}
+  \item \textbf{Dix modes}, un par écran graphique \texttt{PMODE} du
+    BASIC et par \textbf{jeu de couleurs} (bit \texttt{CSS}, commun à
+    tout l'écran : le choisir revient à changer de mode) :
+
+    \begin{center}\small
+    \begin{tabular}{llp{5.2cm}l}
+      \toprule
+      Mode & Écran & Couleurs (CSS~0 / CSS~1) & Octet \\
+      \midrule
+      \id{sw-pmode4-css0}, \id{-css1} & 256×192 & noir, vert / noir, chamois & 8 pixels \\
+      \id{sw-pmode3-css0}, \id{-css1} & 128×192 & vert, jaune, bleu, rouge / chamois, cyan, magenta, orange & 4 pixels \\
+      \id{sw-pmode2-css0}, \id{-css1} & 128×192 & noir, vert / noir, chamois & 8 pixels \\
+      \id{sw-pmode1-css0}, \id{-css1} & 128×96 & comme PMODE~3 & 4 pixels \\
+      \id{sw-pmode0-css0}, \id{-css1} & 128×96 & comme PMODE~4 & 8 pixels \\
+      \bottomrule
+    \end{tabular}
+    \end{center}
+  \item La palette d'un sprite est \textbf{imposée} : les 2 ou 4 couleurs
+    du jeu, dans l'ordre du circuit (la valeur du pixel choisit la
+    couleur). Une palette modifiée, une couleur de l'autre jeu ou un
+    pixel hors du mode sont signalés et refusent l'export. Pour passer à
+    l'autre jeu de couleurs, convertir le projet vers l'autre mode
+    (chapitre~\ref{chap:conversion}) : les valeurs des pixels restent,
+    les couleurs changent, et la conversion le signale.
+  \item Transparence : \textbf{masque} (outil gomme) ; aucune couleur
+    n'est transparente (le noir et le vert sont de vraies couleurs). Le
+    sprite est posé \textbf{au pixel près}, sur un fond qu'il ne détruit
+    qu'à l'endroit de ses pixels opaques.
+  \item Taille libre jusqu'à l'écran. En PMODE~3 et~2, les pixels sont
+    deux fois plus larges que hauts (affichés ainsi dans l'éditeur) ;
+    ailleurs carrés ; approximations non mesurées.
+  \item Couleurs : celles de MAME~0.264 (le noir du VDG y est un vert
+    très sombre). Les couleurs \enquote{d'artefact} du Color Computer
+    américain (NTSC) en PMODE~4 et le mélange de couleurs entre lignes
+    d'un téléviseur PAL ne sont \textbf{pas} simulés : un PMODE~4 reste
+    un écran à 2~couleurs.
+  \item Non retenus : les modes semi-graphiques (texte en blocs de
+    couleur) et les trois petits modes graphiques du VDG que le BASIC
+    n'utilise pas (64×64, 128×64).
+  \item Exports : \id{dragon-bitmap} (données) et \id{dragon-asm}
+    (routine 6809 et cassette \fichier{.cas} d'exemple, \texttt{CLOADM}),
+    \textbf{validés par émulateur} (MAME 0.264 : Dragon~32 et Dragon~64,
+    ROM de l'utilisateur ; section~\ref{sec:sauv-dragon}) ;
+    \id{png-atlas} et générateurs de code.
+  \item Non fait (prochaines versions) : export en BASIC du Dragon ;
+    découpage d'un sprite au bord de l'écran ; essai sur matériel.
+\end{itemize}
+
 \subsection{MSX2 (\id{msx2}) --- VDP V9938}
 \label{sec:msx2}
 

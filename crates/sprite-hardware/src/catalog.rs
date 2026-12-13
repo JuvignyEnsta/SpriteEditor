@@ -5,9 +5,9 @@
 
 use crate::model::{MachineProfile, ModeProfile};
 use crate::profiles::{
-    adam, amiga, apple2, apple2gs, archimedes, atari, atari8, c64, cga, cpc, cpcplus, dai, ega,
-    enterprise, hector, lynx, msx1, msx2, msx2plus, next, oric, pc, planned, plus4, ql, rp6502,
-    sam, spectrum, tandy, thomson, ti99, vga,
+    adam, amiga, apple2, apple2gs, archimedes, atari, atari8, c64, cga, cpc, cpcplus, dai, dragon,
+    ega, enterprise, hector, lynx, msx1, msx2, msx2plus, next, oric, pc, planned, plus4, ql,
+    rp6502, sam, spectrum, tandy, thomson, ti99, vga,
 };
 use sprite_i18n::ts;
 use std::sync::OnceLock;
@@ -282,6 +282,20 @@ const IMPLEMENTED: &[MachineProfile] = &[
         modes: amiga::aga::MODES,
         planned: planned::AMIGA_AGA,
         notes: ts!("Sprites matériels larges (FMODE) et palette 24 bits."),
+    },
+    MachineProfile {
+        id: "dragon",
+        name: ts!("Dragon 32 et Dragon 64"),
+        family: "Dragon Data",
+        models: &[
+            ts!("Dragon 32 (32 Ko de RAM, BASIC Microsoft étendu en ROM)"),
+            ts!("Dragon 64 (64 Ko de RAM, deuxième BASIC pour le mode 64K, port série ACIA 6551)"),
+        ],
+        modes: dragon::MODES,
+        planned: &[],
+        notes: ts!(
+            "VDG MC6847 et SAM MC6883 : aucun sprite matériel ; sprites logiciels masqués dans les cinq modes PMODE du BASIC (2 ou 4 couleurs imposées par le bit CSS)."
+        ),
     },
     MachineProfile {
         id: "lynx",

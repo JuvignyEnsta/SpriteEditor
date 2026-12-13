@@ -1237,3 +1237,46 @@
   year      = {1983},
   note      = {Source commenté de l'Atari BASIC révision~A : jetons, tables des noms et des valeurs, format des lignes, routines \texttt{EXPAND} et \texttt{CONTRACT} de déplacement de la mémoire ; les valeurs de l'export \texttt{atari-basic} ont été relevées dans la mémoire de la révision~B (MAME) ; référence \texttt{[atari-basic]}}
 }
+
+@manual{dragon32-mcode,
+  author       = {{Dragon Data Ltd}},
+  title        = {Dragon 32 Information for Machine Code Users},
+  organization = {Dragon Data Ltd},
+  year         = {1983},
+  month        = {3},
+  url          = {https://colorcomputerarchive.com/repo/Documents/Books/Dragon/},
+  urldate      = {2026-12-13},
+  note         = {Carte mémoire (écrans graphiques à partir de \texttt{\$0600}, ROM du BASIC en \texttt{\$8000}--\texttt{\$BFFF}, PIA en \texttt{\$FF00} et \texttt{\$FF20}, SAM en \texttt{\$FFC0}--\texttt{\$FFDF}), port~B du PIA~1 (\texttt{\$FF22} : CSS, GM0--GM2, A/G), blocs de cassette ; document \emph{Dragon 32 Information for Machine Code Users (Dragon Data Ltd).pdf} ; référence \texttt{[dragon]}}
+}
+
+@online{mame-mc6847,
+  author  = {{MAMEdev}},
+  title   = {{MAME} 0.264 : VDG Motorola MC6847 et SAM MC6883 (src/devices/video/mc6847.cpp, src/devices/machine/6883sam.cpp)},
+  url     = {https://github.com/mamedev/mame/blob/mame0264/src/devices/video/mc6847.cpp},
+  urldate = {2026-12-13},
+  note    = {Modes graphiques (GM2--GM0), pixel de gauche dans les bits de poids fort, palette \texttt{s\_palette} (9~couleurs), jeux CSS, bordure, simulation du décodeur PAL (option \texttt{Artifacting}) ; registres V et F du SAM (adresse de l'écran par pas de 512~octets) ; référence \texttt{[dragon]}}
+}
+
+@online{mame-dragon,
+  author  = {{MAMEdev}},
+  title   = {{MAME} 0.264 : pilotes Dragon 32 et Dragon 64 (src/mame/dragon/dragon.cpp, src/mame/trs/coco12.cpp)},
+  url     = {https://github.com/mamedev/mame/blob/mame0264/src/mame/dragon/dragon.cpp},
+  urldate = {2026-12-13},
+  note    = {Recopie du port~B du PIA~1 vers le VDG, 6809E, 32 et 64~Ko, ACIA 6551 et banques de ROM du Dragon~64 ; pilotes \texttt{dragon32} et \texttt{dragon64} utilisés par \texttt{sprite-verify dragon} ; référence \texttt{[dragon]}}
+}
+
+@online{mame-coco-cas,
+  author  = {{MAMEdev}},
+  title   = {{MAME} 0.264 : format de cassette du Color Computer et des Dragon (src/lib/formats/coco\_cas.cpp)},
+  url     = {https://github.com/mamedev/mame/blob/mame0264/src/lib/formats/coco_cas.cpp},
+  urldate = {2026-12-13},
+  note    = {Fichier \texttt{.cas} : octets enregistrés (amorce, blocs \texttt{\$55 \$3C}, type, longueur, données, somme) ; cassette d'exemple de \texttt{dragon-asm} ; référence \texttt{[dragon]}}
+}
+
+@misc{dragon-rom,
+  author       = {{Dragon Data Ltd} and {Microsoft}},
+  title        = {ROM du BASIC des Dragon 32 et Dragon 64 et de DragonDOS (jeux \texttt{dragon32} et \texttt{dragon64} de MAME)},
+  howpublished = {ROM de l'utilisateur (\texttt{d32.rom}, \texttt{d64\_1.rom}, \texttt{d64\_2.rom}, \texttt{ddos10.rom}), lues en place par MAME~0.264 ; non diffusées},
+  year         = {1983},
+  note         = {BASIC (\texttt{CLOADM}, \texttt{EXEC}, \texttt{EXEC 48000} du Dragon~64), utilisé par \texttt{sprite-verify dragon} ; référence \texttt{[dragon]}}
+}

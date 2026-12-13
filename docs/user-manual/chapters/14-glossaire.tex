@@ -283,6 +283,12 @@
     cartouche Thomson MEMO5/MEMO7 (\fichier{exemple.rom}) produite par vasm
     à partir de l'\fichier{exemple.s} de \id{thomson-asm}
     (section~\ref{sec:exemples}).
+  \item[Cassette \fichier{.cas} (Dragon)] fichier de cassette des
+    Dragon et du Color Computer lu par les émulateurs : suite des octets
+    enregistrés (amorce de \texttt{\$55}, puis blocs \texttt{\$55
+    \$3C}, type, longueur, données, somme de contrôle) ; l'exemple de
+    \id{dragon-asm} y place un fichier de code machine (type~2) chargé par
+    \texttt{CLOADM} (section~\ref{sec:sauv-dragon}).
   \item[Cassette \fichier{.for}] fichier de cassette d'écrans du Forth
     de l'Hector (format lu par MAME) : suite d'écrans de 822~octets, un nom
     de 24~caractères puis 21~lignes de 38 ; \texttt{1 LOAD} lit le
@@ -310,6 +316,9 @@
     nom, \texttt{B}, longueur, programme, puis 3~octets de lancement
     automatique, sans somme ; \id{lynx-basic} écrit un bloc \texttt{B}
     suivi d'un bloc \texttt{M} (section~\ref{sec:basic-lynx}).
+  \item[CLOADM] instruction du BASIC des Dragon (et du Color Computer)
+    qui charge un fichier de code machine depuis la cassette à l'adresse
+    enregistrée ; \texttt{EXEC} le lance ensuite à son adresse d'entrée.
   \item[cc65] suite de développement libre pour les processeurs 6502 et
     65816 : l'assembleur \texttt{ca65} et l'éditeur de liens \texttt{ld65}
     produisent le programme d'exemple de \id{gs-asm}
@@ -430,6 +439,12 @@
     lit 2 octets en PIXEL (80 octets par ligne), 1 en LPIXEL (40 octets) et,
     en ATTRIBUTE, un octet d'attribut et un octet de motif à deux adresses
     distinctes (section~\ref{sec:nick-attr}).
+  \item[CSS (Dragon)] (\emph{Color Set Select}) bit du VDG MC6847, réglé
+    par le port~B du PIA~1 (\texttt{\$FF22}, bit~3), qui choisit le jeu de
+    couleurs de \textbf{tout} l'écran : vert, jaune, bleu, rouge ou
+    chamois, cyan, magenta, orange (4~couleurs) ; noir et vert ou noir et
+    chamois (2~couleurs). Un mode de l'éditeur par valeur
+    (section~\ref{sec:dragon}).
   \item[DAC] (\emph{Digital-to-Analog Converter}) sur le VGA, table de
     256 couleurs de 6~bits par composante (262\,144 couleurs possibles) ;
     l'export \id{vga-linear} l'écrit dans un fichier \fichier{.pal} de
@@ -1052,6 +1067,11 @@
     BASIC, \texttt{PUT SPRITE} prend un numéro de plan
     (section~\ref{sec:basic-msx-appel}).
   \item[Planche] groupe nommé de sprites d'un projet.
+  \item[PMODE (Dragon)] instruction du BASIC des Dragon qui choisit
+    l'écran graphique : 0 (128×96, 2~couleurs), 1 (128×96, 4), 2
+    (128×192, 2), 3 (128×192, 4), 4 (256×192, 2) ; le jeu de couleurs
+    vient du bit CSS (\texttt{SCREEN 1,css}). Un mode de l'éditeur par
+    \texttt{PMODE} et par jeu (section~\ref{sec:dragon}).
   \item[Point de remplissage] en mode remplissage de l'Apple IIGS, point
     d'index~0, affiché avec la couleur de son voisin de gauche ; dans
     l'éditeur, un point de remplissage en tête de suite est affiché en
@@ -1251,6 +1271,11 @@
     fonction \texttt{KL LOG EXT} (\texttt{\&BCD1}) du firmware ;
     \id{cpc-basic-ext} installe ainsi \texttt{|SPRITE}
     (section~\ref{sec:basic-appel}).
+  \item[SAM (Dragon)] (\emph{Synchronous Address Multiplexer}, MC6883)
+    circuit des Dragon qui gère la mémoire et fournit au VDG l'adresse de
+    l'écran, par pas de 512~octets, et son mode ; ses bits se règlent en
+    écrivant à des adresses de \texttt{\$FFC0} à \texttt{\$FFDF}.
+    Sans rapport avec le SAM Coupé.
   \item[SAM BASIC] BASIC en ROM du SAM Coupé (ROM~3.0), langage des
     programmes produits par \id{sam-basic} et \id{sam-basic-ext} : mots-clés
     tokenisés sur un ou deux octets, nombres suivis de leur forme binaire,
@@ -1503,6 +1528,11 @@
     \id{oric-asm} et d'\id{a2-asm}, \texttt{vasmx86\_std} (x86, syntaxe AT\&T) ceux de
     \id{vga-asm}, de \id{cga-asm}, d'\id{ega-asm} et de \id{tandy-asm}, et \texttt{vasmarm\_std} (ARM2) celui de
     \id{archimedes-asm}.
+  \item[VDG (MC6847)] (\emph{Video Display Generator}) circuit vidéo des
+    Dragon et du Color Computer : modes texte, semi-graphiques et
+    graphiques à 2 ou 4~couleurs choisis par les bits A/G, GM2--GM0 et
+    CSS ; 9~couleurs en tout ; aucun sprite matériel
+    (section~\ref{sec:dragon}).
   \item[VDU 19] commande de RISC OS qui fixe la couleur d'une entrée de la
     palette (\texttt{VDU 19,l,16,r,g,b}) ; le fichier \fichier{.pal} de
     \id{archimedes-sprite} en contient les valeurs.

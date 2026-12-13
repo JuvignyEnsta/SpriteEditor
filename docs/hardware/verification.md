@@ -3696,6 +3696,154 @@ révisions A et C ; programme modifié ou complété par l'utilisateur (une
 ligne insérée au milieu peut déclencher le défaut de la révision B) ;
 mêmes désaccords avec MAME que `[atari8]` (couleur `EOR`, ligne 247).
 
+### [dragon] Dragon 32 et Dragon 64 — écrans graphiques du VDG MC6847 (demande de l'utilisateur, 2026-12-13, ADR-088)
+
+Machine absente du cahier d'inception : ajout demandé par l'utilisateur.
+Identifiant `dragon` (aucun profil MC6847/SAM n'existait ; le profil
+`tandy` est le Tandy 1000, un compatible PC, sans rapport avec le
+TRS-80 Color Computer). Tranche : profil, sprites logiciels masqués dans
+les cinq modes `PMODE` du BASIC, exports natifs et 6809, programme
+d'exemple sur cassette `.cas`, vérification dans MAME. Pas d'export BASIC
+dans cette tranche.
+
+**Sources** (lues le 2026-12-13) :
+
+- **Dragon 32 Information for Machine Code Users** (Dragon Data Ltd,
+  mars 1983, copie de colorcomputerarchive.com) : carte mémoire (`$0400`–
+  `$05FF` écran texte, `$0600`–`$7FFF` écrans graphiques, programme et
+  variables, `$8000`–`$BFFF` ROM du BASIC, `$C000`–`$DFFF` cartouche,
+  `$FF00` PIA 0, `$FF20` PIA 1, `$FFC0`–`$FFDF` registres du SAM, vecteurs
+  lus en `$BFF0`–`$BFFF`) ; PIA 1, port B (`$FF22`) : bit 0 imprimante
+  occupée, bit 1 son 1 bit, bit 2 détection de la taille de la RAM, bit 3
+  **CSS**, bit 4 **GM0** (INT/EXT), bit 5 **GM1**, bit 6 **GM2**, bit 7
+  **A/G** ; blocs de cassette (`BLKIN`, `BLKOUT`, types 0 en-tête, 1
+  données, `$FF` fin, somme de contrôle) ; extension à 64 Ko (les 32 Ko
+  hauts exigent de couper les ROM du BASIC).
+- **MAME 0.264** (sources de la version installée, étiquette `mame0264`) :
+  - `src/devices/video/mc6847.cpp` : modes graphiques (GM2–GM0 : `000` CG1,
+    `001` RG1, `010` CG2, `011` RG2, `100` CG3, `101` RG3, `110` CG6, `111`
+    RG6) ; `emit_graphics` : **pixel de gauche dans les bits de poids
+    fort** ; palette `s_palette` : vert `#30D200`, jaune `#C1E500`, bleu
+    `#4C3AB4`, rouge `#9A3236`, chamois `#BFC8AD`, cyan `#41AF71`, magenta
+    `#C84EF0`, orange `#D47F00`, noir `#263016` ; 4 couleurs : index =
+    4 × CSS + valeur ; 2 couleurs : noir et vert (CSS 0) ou noir et chamois
+    (CSS 1) ; bordure des modes graphiques : vert (CSS 0) ou chamois
+    (CSS 1) ; `MC6847_PAL` : lignes de remplissage PAL noires et
+    **simulation du décodeur PAL** (`process_artifacts_pal` : mélange des
+    lignes paires et impaires dans les modes à 4 couleurs, option
+    `Artifacting` du port `:vdg:artifacting`, 0 `Off`, 1 `Standard` par
+    défaut, 2 `Reverse`) ;
+  - `src/devices/machine/6883sam.cpp` : écritures en `$FFC0`–`$FFDF`
+    (adresse paire = bit à 0, impaire = bit à 1) : V0–V2 (`$FFC0`–`$FFC5`),
+    F0–F6 = adresse de l'écran / **512** (`$FFC6`–`$FFD3`), P1, R0–R1,
+    M0–M1, TY ;
+  - `src/mame/dragon/dragon.cpp`, `src/mame/trs/coco12.cpp`,
+    `coco.cpp` : `pia1_pb_changed` recopie CSS (`$08`), GM0 (`$10`), GM1
+    (`$20`), GM2 (`$40`), A/G (`$80`) vers le VDG ; 6809E à
+    14,218 MHz / 16 ; pilote `dragon32` (32 Ko, cartouche DragonDOS
+    branchée par défaut), `dragon64` (64 Ko, ACIA 6551 en `$FF04`–`$FF07`,
+    deux ROM du BASIC choisies par le bit 2 du port B du PIA 1) ; aucun
+    drapeau d'émulation imparfaite ;
+  - `src/lib/formats/coco_cas.cpp` : cassette `.cas` = suite d'octets
+    (amorce de `$55`, blocs `$55 $3C` type longueur données somme `$55`) ;
+    `-listmedia` du `dragon32` : cassette (`.wav`, `.flac`, `.cas`),
+    cartouche, disquette ; pas de chargement rapide.
+- **Fiches techniques Motorola MC6847 et MC6883** : références d'origine des
+  deux circuits ; **non relues pour cette tranche** : les faits ci-dessus
+  viennent de MAME et du document de Dragon Data, et les mesures ci-dessous
+  les confirment.
+- **ROM de l'utilisateur** (jeux complets de MAME en zip, lus **en place**
+  par `-rompath`, sans copie ni extraction) : `dragon32.zip` (`d32.rom`
+  CRC `e3879310`, `ddos10.rom`), `dragon64.zip` (`d64_1.rom` `60a4634c`,
+  `d64_2.rom` `17893a42`, `ddos10.rom`).
+
+**Mesures** (sondes de `sprite-verify dragon`, MAME 0.264, 2026-12-13) :
+avec la cartouche DragonDOS, `TXTTAB` = `$2401`, page graphique du BASIC en
+`$0C00` (`$BA`), `MEMSIZ` = `$7FFE`, pile `S` = `$7F2A` (Dragon 32 et
+Dragon 64 au démarrage) ; sur le Dragon 64, après `EXEC 48000`, bannière du
+BASIC du mode 64K, `MEMSIZ` = `$BFF0`, `S` = `$BF1C`, `TXTTAB` inchangé ;
+capture de 372×293 : écran actif de 256 points à partir de la colonne 58,
+192 lignes à partir de la ligne 50 (25 lignes de remplissage PAL et 25 de
+bordure), bordure latérale de la couleur de CSS, remplissage noir.
+
+**Décisions** (`profiles::dragon`, `native::dragon`) :
+
+- palette physique de 9 codes (0 vert … 7 orange, 8 noir), RVB de MAME ;
+- 10 modes `sw-pmode{0..4}-css{0,1}`, un par **PMODE du BASIC et jeu de
+  couleurs** : PMODE 0 (RG2, 128×96, 2 couleurs, 16 octets par ligne),
+  1 (CG3, 128×96, 4 couleurs, 32), 2 (RG3, 128×192, 2 couleurs, 16),
+  3 (CG6, 128×192, 4 couleurs, 32), 4 (RG6, 256×192, 2 couleurs, 32) ;
+  mode SAM V = 3, 4, 5, 6, 6 ; palette **imposée** (`PaletteRule::Fixed`)
+  car CSS est commun à tout l'écran : changer de jeu = convertir vers
+  l'autre mode (pertes signalées) ;
+- aucun sprite matériel : sprites logiciels masqués, positionnés au pixel
+  près par P blocs **pré-décalés** (P = 4 ou 8 pixels par octet) ;
+  transparence par masque ; aucune couleur réservée ;
+- **exclus** : modes semi-graphiques (SG4, SG6 du VDG ; SG8, SG12, SG24 de
+  la combinaison SAM/VDG), car ce sont des modes texte à couleur par case
+  de caractère, et les modes CG1, RG1 et CG2 (64×64 ou 128×64), absents
+  des `PMODE` du BASIC ; possibles plus tard ;
+- **artefacts de couleur** : le Dragon est une machine PAL ; les couleurs
+  d'artefact NTSC du PMODE 4 (Color Computer) n'y existent pas sous cette
+  forme, et la simulation PAL de MAME (mélange vertical de chrominance) est
+  un effet du téléviseur : **non modélisés** (PMODE 4 = 2 couleurs) ;
+- ratios des pixels (carrés en PMODE 4, 1 et 0, deux fois plus larges en
+  PMODE 3 et 2) : approximations **non mesurées** ;
+- différences Dragon 32 / Dragon 64 : mêmes circuits vidéo et mêmes modes ;
+  seule la mémoire de l'exemple change : option `memoire=32` (Dragon 32,
+  ou Dragon 64 en mode 32K : programme de `$2600` à `$7B00` au plus,
+  1 Ko sous la pile mesurée) ou `memoire=64` (Dragon 64 après
+  `EXEC 48000` : jusqu'à `$BB00`) ; écran en `$0C00` (F = 6, au-dessus de
+  la zone de travail de DragonDOS) ; frame trop grande : pas d'exemple, le
+  manifeste le dit.
+
+**Formats** : `dragon-bitmap` (`.dgb`, en-tête 2 + 3P octets : h, P, puis
+pour chaque décalage L et position du bloc sur 2 octets, poids fort
+d'abord ; puis P blocs, masque et données par ligne ; écran = (écran AND
+masque) OR données) ; `dragon-asm` : routine `dragon_draw` (6809E,
+vasm6809_oldstyle, relogeable, la même pour tous les modes), programme
+d'exemple `exemple.s` dont le binaire (assemblé par
+`vasm6809_oldstyle -Fbin`) est **identique** aux octets de `exemple.cas`
+construite par l'éditeur (en-tête type 2 = code machine, chargement
+`$2600`, entrée `$2676`) ; le programme masque IRQ et FIRQ, règle le SAM
+(V, F) et le PIA (A/G, GM, CSS, bits 0–2 conservés), remplit l'écran d'un
+motif, pose la frame à quatre positions de décalages différents, puis
+boucle (`BRA *`).
+
+**Vérification** (`sprite-verify dragon`, 2026-12-13, MAME 0.264 sans
+fenêtre ; à 4 s de temps émulé, `Artifacting` = `Off`, frappe de
+`CLOADM"EXEMPLE":EXEC` (précédée de `EXEC 48000` en `memoire=64`) ; fin
+quand le 6809 tourne 10 images de suite sur la boucle finale ; mémoire
+chargée relue et comparée au binaire de vasm ; capture de 372×293,
+comparaison des 192 lignes actives sur toute la largeur (372 × 192 =
+71 424 pixels) : bordures de la couleur de CSS et écran du modèle
+`native::dragon::Screen`, concordant avec la peinture directe de l'image
+éditée) :
+
+| Cas | Contenu | Pilotes | Résultat |
+|---|---|---|---|
+| `sw-pmode4-css0`, `sw-pmode4-css1` | 16×16, 2 couleurs et trous, décalages 0, 3, 5, 7 | `dragon32` ; `dragon64` | **0 pixel différent** |
+| `sw-pmode3-css0` | 16×16, 4 couleurs et trous, décalages 0 à 3 | `dragon32`, `dragon64` | **0 pixel différent** |
+| `sw-pmode3-css1`, `sw-pmode2-css0`, `sw-pmode2-css1` | 13×9 (largeur impaire) ou 16×16 | `dragon32` ; `dragon32` ; `dragon64` | **0 pixel différent** |
+| `sw-pmode1-css0`, `sw-pmode1-css1`, `sw-pmode0-css0`, `sw-pmode0-css1` | 13×9 ou 16×16 sur 96 lignes (2 lignes de balayage par ligne) | `dragon32`, `dragon64` en alternance | **0 pixel différent** |
+| `sw-pmode3-css0-bords`, `sw-pmode4-css1-bords`, `sw-pmode1-css1-bords` | 13×9 aux quatre coins et au bord droit, deux positions refusées (rien d'écrit) | `dragon32` | **0 pixel différent** |
+| `sw-pmode4-64k` | 120×96 en PMODE 4 (24 647 octets chargés, refusé avec `memoire=32`), `memoire=64` après `EXEC 48000` | `dragon64` | **0 pixel différent** |
+
+15 exécutions comparées, mémoire chargée identique au binaire dans toutes.
+Contre-épreuve informative : `sw-pmode3-css0` avec `Artifacting` =
+`Standard` : **316 pixels changés** par la simulation PAL de MAME (non
+comptés ; montre que la comparaison voit l'effet). Aucun processus `mame`
+restant (`ps`).
+
+**Désaccords et réserves** : le noir de MAME est `#263016` (vert très
+sombre, valeur du circuit selon MAME), couleurs du signal réel **non
+mesurées** ; la simulation PAL de MAME est désactivée pour la comparaison.
+
+**Non vérifié** : matériel réel ; ratios des pixels ; couleurs PAL du
+téléviseur ; Dragon 64 en mode 32K avec plus de 32 Ko de programme ;
+Dragon 32 sans DragonDOS (l'exemple n'en dépend pas : il règle le SAM
+lui-même) ; Dragon 200, Tano Dragon et CoCo (non visés).
+
 ### [atari-st] Atari ST / STE — sprites logiciels en bitplans (jalon 4)
 
 | Point | Valeur retenue | Confiance |

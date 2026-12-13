@@ -44,21 +44,24 @@
 //! `atari-pmg`, `atari-pmg-asm` (joueurs simples), `atari-bitmap` et
 //! `atari-bitmap-asm` (MAME 0.264, pilotes `a800xl` et `a600xl`, 2026-12-13,
 //! ADR-086 ; la paire multicolore `hw-multicolor` n'est validée que par
-//! tests, MAME n'émulant pas le OU des couleurs). Relancer
+//! tests, MAME n'émulant pas le OU des couleurs) ; `dragon-bitmap` et `dragon-asm`
+//! (MAME 0.264, pilotes `dragon32` et `dragon64`, cassette chargée par
+//! `CLOADM`, 2026-12-13, ADR-088). Relancer
 //! `cargo run -p sprite-verify` après toute modification de ces encodeurs.
 
 use crate::atlas::{self, AtlasOptions};
 use crate::error::FormatError;
 use crate::native::{
     ScopedFrame, amiga, amiga_planar, apple2, apple2gs, archimedes, atari, atari8, c64, cga, cpc,
-    cpcplus, dai, ega, enterprise, hector, hex, lynx, msx1, msx2, msx2_bitmap, msx2plus, next,
-    oric, pc, plus4, ql, rp6502, sam, sanitize, scoped_frames, spectrum, tandy, thomson,
+    cpcplus, dai, dragon, ega, enterprise, hector, hex, lynx, msx1, msx2, msx2_bitmap, msx2plus,
+    next, oric, pc, plus4, ql, rp6502, sam, sanitize, scoped_frames, spectrum, tandy, thomson,
     tms_graphic2, vga,
 };
 use crate::png_io::encode_png;
 use sprite_core::{HwColor, Project, SpriteRef, Transparency};
 use sprite_hardware::catalog::find_mode;
 use sprite_hardware::model::{ModeProfile, PhysicalPalette};
+use sprite_hardware::profiles::dragon::Graphics as DragonGraphics;
 use sprite_hardware::validate::validate_project;
 use sprite_hardware::{ColorContext, MachineProfile};
 use sprite_i18n::{t, tr, ts};
@@ -372,6 +375,8 @@ static EXPORTERS: &[&dyn Exporter] = &[
     &HectorForth,
     &LynxPlanar,
     &LynxAsm,
+    &DragonBitmap,
+    &DragonAsm,
     &LynxBasic,
     &AtariPmg,
     &AtariPmgAsm,
@@ -8510,6 +8515,296 @@ pub fn lynx_example_positions(screen_w: u32, w: u32, h: u32) -> Vec<(u16, u8)> {
             break;
         }
         out.push((x as u16, y as u8));
+        cx = x + w + 4;
+    }
+    if out.is_empty() {
+        out.push((0, 0));
+    }
+    out
+}
+
+// ---------------------------------------------------------------------------
+// Dragon 32 et Dragon 64 (VDG MC6847, SAM MC6883)
+// ---------------------------------------------------------------------------
+
+/// Statut des exports Dragon : vecteurs de référence, décodeur inverse,
+/// modèle de l'écran, programme assemblé par vasm identique à la cassette,
+/// et `sprite-verify dragon` (MAME 0.264, pilotes `dragon32` et `dragon64`,
+/// `CLOADM` de la cassette : écran entier identique au modèle).
+const DRAGON_STATUS: ExportStatus = ExportStatus::EmulatorVerified;
+
+/// Option `memoire` des exports Dragon.
+const DRAGON_OPTIONS: &[ExportOption] = &[ExportOption {
+    name: "memoire",
+    description: ts!(
+        "mémoire visée : 32 (Dragon 32, ou Dragon 64 en mode 32K) ou 64 (Dragon 64 en mode 64K, après EXEC 48000)"
+    ),
+    default: "32",
+}];
+
+/// Organisation mémoire choisie par l'option `memoire`.
+fn dragon_memory(ctx: &ExportContext<'_>) -> Result<dragon::Memory, FormatError> {
+    match ctx.options.get("memoire").map(str::trim) {
+        None => Ok(dragon::Memory::K32),
+        Some(v) => dragon::Memory::parse(v).ok_or_else(|| {
+            FormatError::Unsupported(tr!("option memoire : « {v} » (32 ou 64 attendu)"))
+        }),
+    }
+}
+
+/// Géométrie du mode de l'export.
+fn dragon_graphics(ctx: &ExportContext<'_>) -> Result<DragonGraphics, FormatError> {
+    sprite_hardware::profiles::dragon::graphics_of(ctx.mode.id).ok_or_else(|| {
+        FormatError::Unsupported(tr!(
+            "mode {} : pas un écran graphique du Dragon",
+            ctx.mode.id
+        ))
+    })
+}
+
+/// Sprite logiciel masqué du Dragon, décalages précalculés.
+pub struct DragonBitmap;
+
+impl Exporter for DragonBitmap {
+    fn id(&self) -> &'static str {
+        "dragon-bitmap"
+    }
+    fn name(&self) -> &'static str {
+        t("Dragon 32 et 64 : sprite masqué à décalages précalculés (PMODE 0 à 4)")
+    }
+    fn status(&self) -> ExportStatus {
+        DRAGON_STATUS
+    }
+    fn description(&self) -> &'static str {
+        t(
+            "Par frame : en-tête de 2 + 3P octets (hauteur h, P = pixels par octet, 4 ou 8, puis pour chaque \
+         décalage s de 0 à P − 1 : largeur L du bloc en octets et position du bloc sur 2 octets, poids fort \
+         d'abord), puis P blocs : pour chaque ligne, L octets de masque (1 = écran conservé) et L octets de \
+         données. Pixel de gauche dans les bits de poids fort (2 bits par pixel en 4 couleurs, 1 bit en \
+         2 couleurs), comme la mémoire de l'écran : affichage écran = (écran AND masque) OR données avec le \
+         bloc s = x mod P. Aucune couleur écrite : jeu imposé par le bit CSS du mode.",
+        )
+    }
+    fn supports(&self, machine: &str, mode: &str) -> bool {
+        machine == "dragon" && sprite_hardware::profiles::dragon::graphics_of(mode).is_some()
+    }
+    fn export(&self, ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatError> {
+        let g = dragon_graphics(ctx)?;
+        let mut files = Vec::new();
+        let mut manifest = vec![tr!(
+            "PMODE {}, CSS {} : écran {}×{}, {} octets par ligne, {} pixels par octet.",
+            g.pmode,
+            g.css,
+            g.width,
+            g.lines,
+            g.bytes_per_line(),
+            g.ppb
+        )];
+        let mut records = Vec::new();
+        for &sref in &ctx.sprites {
+            let sprite = ctx.project.sprite(sref)?;
+            let cc = ColorContext::for_sprite(ctx.mode, ctx.project, sprite);
+            let frames = scoped_frames(ctx.project, &[sref]);
+            let len = dragon::encoded_len(g, sprite.size);
+            let mut bytes = Vec::new();
+            for f in &frames {
+                bytes.extend(dragon::encode_frame(&cc, f.frame, g)?);
+            }
+            let name = format!("{}_{}.dgb", ctx.base, sanitize(&sprite.name));
+            manifest.push(tr!(
+                "{name} : « {} » {}×{}, {} frame(s) de {len} octets ({} décalages)",
+                sprite.name,
+                sprite.size.width,
+                sprite.size.height,
+                frames.len(),
+                g.ppb
+            ));
+            manifest.extend(frame_index_lines(&frames, |_| len));
+            if let Some(first) = bytes.get(..bytes.len().min(16)) {
+                manifest.push(tr!("  premiers octets : {}", hex(first)));
+            }
+            records.push((name.clone(), offsets(frames.iter().map(|_| len))));
+            files.push(OutputFile { name, bytes });
+        }
+        Ok(ExportOutput {
+            files,
+            manifest,
+            records,
+        })
+    }
+}
+
+/// Routine 6809 d'affichage masqué + programme d'exemple (source vasm et
+/// cassette `.cas`).
+pub struct DragonAsm;
+
+impl Exporter for DragonAsm {
+    fn id(&self) -> &'static str {
+        "dragon-asm"
+    }
+    fn name(&self) -> &'static str {
+        t("Dragon 32 et 64 : routine 6809 d'affichage masqué (vasm) + cassette .cas d'exemple")
+    }
+    fn status(&self) -> ExportStatus {
+        DRAGON_STATUS
+    }
+    fn description(&self) -> &'static str {
+        t(
+            "dragon_draw.s : routine dragon_draw (6809E, vasm6809_oldstyle, code relogeable, la même pour \
+         tous les modes) : X = frame dragon-bitmap, A = colonne x en pixels, B = ligne y, U = descripteur \
+         de l'écran (adresse sur 2 octets, octets par ligne, lignes) ; C = 1 et rien d'écrit si x / P + L \
+         dépasse la ligne ou y + h l'écran ; détruit X et CC. exemple.s : vasm6809_oldstyle -Fbin -o \
+         exemple.bin exemple.s produit le binaire brut chargé en $2600 ; exemple.cas contient les mêmes \
+         octets pour CLOADM puis EXEC : le programme règle le SAM (écran en $0C00) et le PIA (PMODE et CSS \
+         du mode), remplit l'écran d'un motif et affiche la première frame à quatre positions au plus \
+         (décalages différents), interruptions masquées. Option memoire : 32 (fin avant $7B00) ou 64 \
+         (Dragon 64 en mode 64K, fin avant $BB00).",
+        )
+    }
+    fn supports(&self, machine: &str, mode: &str) -> bool {
+        DragonBitmap.supports(machine, mode)
+    }
+    fn options(&self) -> &'static [ExportOption] {
+        DRAGON_OPTIONS
+    }
+    fn export(&self, ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatError> {
+        let g = dragon_graphics(ctx)?;
+        let memory = dragon_memory(ctx)?;
+        let f = scoped_frames(ctx.project, &ctx.sprites)
+            .into_iter()
+            .next()
+            .ok_or_else(|| FormatError::Unsupported(tr!("aucun sprite")))?;
+        let cc = ColorContext::for_sprite(ctx.mode, ctx.project, f.sprite);
+        let data = dragon::encode_frame(&cc, f.frame, g)?;
+        let mut files = vec![OutputFile {
+            name: "dragon_draw.s".into(),
+            bytes: crate::asm::DRAGON_DRAW.to_owned().into_bytes(),
+        }];
+        let mut manifest = vec![tr!(
+            "dragon_draw.s : routine dragon_draw (relogeable ; descripteur de l'écran du PMODE {} : {} octets par ligne, {} lignes).",
+            g.pmode,
+            g.bytes_per_line(),
+            g.lines
+        )];
+        let size = f.frame.size();
+        let positions = dragon_example_positions(g, size.width, size.height);
+        let dn = format!("{}_exemple.dgb", ctx.base);
+        let example = crate::asm::DragonExample {
+            memory,
+            graphics: g,
+            data: &dn,
+            pattern: dragon_pattern(g),
+            positions: &positions,
+        };
+        let binary = crate::asm::dragon_example_binary(&example, &data);
+        let room = usize::from(memory.end() - dragon::Memory::ORG);
+        if binary.len() > room {
+            manifest.push(tr!(
+                "Pas de programme d'exemple : avec son code, la première frame occupe {} octets, plus que les {room} disponibles de ${:04X} à ${:04X} (memoire={}{}).",
+                binary.len(),
+                dragon::Memory::ORG,
+                memory.end() - 1,
+                memory.kib(),
+                if memory == dragon::Memory::K32 {
+                    t(" ; essayer memoire=64 sur un Dragon 64")
+                } else {
+                    ""
+                }
+            ));
+            return Ok(ExportOutput {
+                files,
+                manifest,
+                records: Vec::new(),
+            });
+        }
+        let source = crate::asm::dragon_example_source(&example);
+        let exec = dragon::Memory::ORG + crate::asm::DRAGON_EXAMPLE_START;
+        let cas = dragon::cas_file(DRAGON_TAPE_NAME, dragon::Memory::ORG, exec, &binary)?;
+        let places: Vec<String> = positions
+            .iter()
+            .map(|(x, y)| format!("({x}, {y})"))
+            .collect();
+        manifest.push(tr!(
+            "exemple.s : « {} », frame {}, aux positions {} ; mémoire {} Ko : {} octets chargés de ${:04X} à ${:04X}, entrée en ${exec:04X}, écran en ${:04X}. vasm6809_oldstyle -Fbin -o exemple.bin exemple.s",
+            f.sprite.name,
+            f.frame_index,
+            places.join(", "),
+            memory.kib(),
+            binary.len(),
+            dragon::Memory::ORG,
+            usize::from(dragon::Memory::ORG) + binary.len() - 1,
+            dragon::SCREEN
+        ));
+        manifest.push(if memory == dragon::Memory::K64 {
+            tr!(
+                "exemple.cas : sur un Dragon 64, EXEC 48000 (mode 64K), puis CLOADM\"{DRAGON_TAPE_NAME}\" et EXEC."
+            )
+        } else {
+            tr!("exemple.cas : CLOADM\"{DRAGON_TAPE_NAME}\" puis EXEC.")
+        });
+        files.push(OutputFile {
+            name: dn,
+            bytes: data,
+        });
+        files.push(OutputFile {
+            name: "exemple.s".into(),
+            bytes: source.into_bytes(),
+        });
+        files.push(OutputFile {
+            name: "exemple.cas".into(),
+            bytes: cas,
+        });
+        Ok(ExportOutput {
+            files,
+            manifest,
+            records: Vec::new(),
+        })
+    }
+}
+
+/// Nom du fichier de la cassette d'exemple Dragon (`CLOADM"EXEMPLE"`).
+pub const DRAGON_TAPE_NAME: &str = "EXEMPLE";
+
+/// Motif du fond de l'exemple Dragon en 4 couleurs : pixels 0, 1, 2, 3 puis
+/// 3, 2, 1, 0.
+pub const DRAGON_PATTERN4: [u8; 2] = [0x1B, 0xE4];
+
+/// Motif du fond de l'exemple Dragon en 2 couleurs.
+pub const DRAGON_PATTERN2: [u8; 2] = [0x5A, 0xC3];
+
+/// Motif du fond de l'exemple pour l'écran `g`.
+pub fn dragon_pattern(g: DragonGraphics) -> [u8; 2] {
+    if g.ppb == 4 {
+        DRAGON_PATTERN4
+    } else {
+        DRAGON_PATTERN2
+    }
+}
+
+/// Positions (x, y) en pixels de la frame dans le programme d'exemple
+/// Dragon (écran `g`) : jusqu'à quatre copies aux décalages `x mod P` = 0,
+/// 1, 2, 3 (4 couleurs) ou 0, 3, 5, 7 (2 couleurs), de gauche à droite à
+/// partir de (8, 6) (ou (8, 3) sur 96 lignes), en passant à la rangée
+/// suivante quand la copie dépasse la ligne ; au moins (0, 0).
+pub fn dragon_example_positions(g: DragonGraphics, w: u32, h: u32) -> Vec<(u8, u8)> {
+    let shifts: &[u32] = if g.ppb == 4 {
+        &[0, 1, 2, 3]
+    } else {
+        &[0, 3, 5, 7]
+    };
+    let (top, gap) = if g.lines == 96 { (3, 2) } else { (6, 4) };
+    let mut out = Vec::new();
+    let (mut cx, mut y) = (8u32, top);
+    for &s in shifts {
+        let mut x = cx.next_multiple_of(g.ppb) + s;
+        if x + w > g.width {
+            y += h + gap;
+            x = 8 + s;
+        }
+        if y + h > g.lines || x + w > g.width {
+            break;
+        }
+        out.push((x as u8, y as u8));
         cx = x + w + 4;
     }
     if out.is_empty() {
@@ -23383,6 +23678,204 @@ CONSTANT SN
             };
             let e = lynx_basic(&huge, opts).unwrap_err().to_string();
             assert!(e.contains("octets"), "{e}");
+        }
+    }
+
+    // -----------------------------------------------------------------------
+    // Dragon 32 et Dragon 64 (ADR-088)
+    // -----------------------------------------------------------------------
+
+    /// Projet Dragon `mode_id` d'un sprite `w`×`h`, pixels `paint(x, y)`.
+    fn dragon_project(
+        mode_id: &str,
+        w: u32,
+        h: u32,
+        paint: impl Fn(i32, i32) -> Option<u32>,
+    ) -> Project {
+        let (_, m) = find_mode("dragon", mode_id).unwrap();
+        let mut p = Project::new(
+            "Démo",
+            "dragon",
+            mode_id,
+            default_palette(m),
+            sprite_core::Size::new(w, h),
+            0,
+        )
+        .unwrap();
+        let f = p.frame_mut(SpriteRef::new(0, 0).anim(0).frame(0)).unwrap();
+        for pt in sprite_core::Size::new(w, h).rect().points() {
+            let ink = paint(pt.x, pt.y).map_or(sprite_core::Ink::Erase, sprite_core::Ink::Color);
+            f.paint(pt, ink, Transparency::Mask);
+        }
+        p
+    }
+
+    #[test]
+    fn dragon_bitmap_reference_vector_and_manifest() {
+        // 3×2 en PMODE 3 (vecteur de crate::native::dragon::tests).
+        let p = dragon_project("sw-pmode3-css1", 3, 2, |x, y| match (x, y) {
+            (1, 1) => None,
+            (0, 1) => Some(0),
+            (_, 1) => Some(3),
+            _ => Some(x as u32 + 1),
+        });
+        let files = run_export(&p, "dragon-bitmap", &ExportScope::Project).unwrap();
+        let data = files.iter().find(|f| f.name.ends_with(".dgb")).unwrap();
+        assert_eq!(data.bytes.len(), 38);
+        assert_eq!(&data.bytes[..6], &[2, 4, 1, 0, 14, 1]);
+        assert_eq!(
+            &data.bytes[14..18],
+            &[0x03, 0b01_10_11_00, 0x33, 0b00_00_11_00]
+        );
+        let manifest = files
+            .iter()
+            .find(|f| f.name.ends_with(".manifest.txt"))
+            .unwrap();
+        let text = String::from_utf8_lossy(&manifest.bytes);
+        assert!(text.contains("PMODE 3, CSS 1"), "{text}");
+        assert!(text.contains("38 octets"), "{text}");
+        let ids: Vec<&str> = exporters_for(&p).iter().map(|e| e.id()).collect();
+        assert!(ids.contains(&"dragon-bitmap") && ids.contains(&"dragon-asm"));
+        for id in ["dragon-bitmap", "dragon-asm"] {
+            assert_eq!(
+                find_exporter(id).unwrap().status(),
+                ExportStatus::EmulatorVerified
+            );
+        }
+    }
+
+    #[test]
+    fn dragon_export_refuses_a_non_compliant_project() {
+        let mut p = dragon_project("sw-pmode4-css0", 8, 2, |_, _| Some(1));
+        // Chamois dans le jeu noir et vert : palette imposée violée.
+        p.palettes[0].entries[1] = HwColor(4);
+        for id in ["dragon-bitmap", "dragon-asm"] {
+            assert!(matches!(
+                run_export(&p, id, &ExportScope::Project),
+                Err(FormatError::NotCompliant { .. })
+            ));
+        }
+        // Plus haut que l'écran de 96 lignes.
+        let tall = dragon_project("sw-pmode1-css0", 8, 97, |_, _| Some(0));
+        assert!(run_export(&tall, "dragon-bitmap", &ExportScope::Project).is_err());
+        // Option memoire inconnue.
+        let ok = dragon_project("sw-pmode4-css0", 8, 2, |_, _| Some(1));
+        let opts = ExportOptions::parse(["memoire=16"]).unwrap();
+        let e = run_export_with(&ok, "dragon-asm", &ExportScope::Project, &opts).unwrap_err();
+        assert!(e.to_string().contains("32 ou 64"), "{e}");
+    }
+
+    #[test]
+    fn dragon_example_positions_show_the_shifts() {
+        use sprite_hardware::profiles::dragon::graphics_of;
+        let g4 = graphics_of("sw-pmode3-css0").unwrap();
+        let pos = dragon_example_positions(g4, 13, 9);
+        assert_eq!(pos, vec![(8, 6), (29, 6), (50, 6), (71, 6)]);
+        for ((x, _), s) in pos.iter().zip([0, 1, 2, 3]) {
+            assert_eq!(u32::from(*x) % 4, s);
+        }
+        let g2 = graphics_of("sw-pmode4-css0").unwrap();
+        let pos = dragon_example_positions(g2, 16, 16);
+        assert_eq!(pos, vec![(8, 6), (35, 6), (61, 6), (95, 6)]);
+        let g1 = graphics_of("sw-pmode1-css1").unwrap();
+        assert_eq!(dragon_example_positions(g1, 128, 96), vec![(0, 0)]);
+        assert_eq!(dragon_example_positions(g1, 60, 40)[1], (8 + 1, 45));
+    }
+
+    #[test]
+    fn dragon_asm_memory_option_and_cassette() {
+        // 120×96 en PMODE 4 : 24 410 octets, trop pour memoire=32.
+        let big = dragon_project("sw-pmode4-css0", 120, 96, |x, y| Some(((x + y) % 2) as u32));
+        let files = run_export(&big, "dragon-asm", &ExportScope::Project).unwrap();
+        assert!(files.iter().any(|f| f.name == "dragon_draw.s"));
+        assert!(!files.iter().any(|f| f.name == "exemple.cas"));
+        let manifest = files
+            .iter()
+            .find(|f| f.name.ends_with(".manifest.txt"))
+            .unwrap();
+        assert!(String::from_utf8_lossy(&manifest.bytes).contains("memoire=64"));
+        let opts = ExportOptions::parse(["memoire=64"]).unwrap();
+        let files = run_export_with(&big, "dragon-asm", &ExportScope::Project, &opts).unwrap();
+        let cas = files.iter().find(|f| f.name == "exemple.cas").unwrap();
+        let f = crate::native::dragon::read_cas(&cas.bytes).unwrap();
+        assert_eq!((f.name.as_str(), f.file_type), (DRAGON_TAPE_NAME, 2));
+        assert_eq!(f.load, crate::native::dragon::Memory::ORG);
+        assert_eq!(f.exec, f.load + crate::asm::DRAGON_EXAMPLE_START);
+        assert!(
+            usize::from(f.load) + f.data.len()
+                <= usize::from(crate::native::dragon::Memory::K64.end())
+        );
+        assert!(f.data.starts_with(crate::asm::DRAGON_EXAMPLE_CODE));
+        let frame = files.iter().find(|f| f.name.ends_with(".dgb")).unwrap();
+        assert!(f.data.ends_with(&frame.bytes));
+        // Table des paramètres : écran $0C00, 32 octets, 192 lignes, PIA $F0,
+        // SAM 6, motif, une position.
+        let params = &f.data[crate::asm::DRAGON_EXAMPLE_CODE.len()..][..11];
+        assert_eq!(params, &[0x0C, 0x00, 32, 192, 0xF0, 6, 0x5A, 0xC3, 1, 8, 6]);
+    }
+
+    #[test]
+    fn dragon_example_matches_vasm() {
+        let Some(vasm) = find_vasm("VASM6809", "vasm6809_oldstyle") else {
+            eprintln!("vasm6809_oldstyle absent : assemblage non vérifié");
+            return;
+        };
+        for (tag, p, mem) in [
+            (
+                "p3",
+                dragon_project("sw-pmode3-css0", 16, 16, |x, y| Some(((x + y) % 4) as u32)),
+                "32",
+            ),
+            (
+                "p0",
+                dragon_project("sw-pmode0-css1", 13, 9, |x, _| (x % 3 != 0).then_some(1)),
+                "32",
+            ),
+            (
+                "p4",
+                dragon_project("sw-pmode4-css1", 120, 96, |x, y| Some(((x ^ y) & 1) as u32)),
+                "64",
+            ),
+        ] {
+            let opt = format!("memoire={mem}");
+            let opts = ExportOptions::parse([opt.as_str()]).unwrap();
+            let files = run_export_with(&p, "dragon-asm", &ExportScope::Project, &opts).unwrap();
+            let dir = std::env::temp_dir().join(format!("ex-dragon-{tag}-{}", std::process::id()));
+            write_outputs(&dir, &files).unwrap();
+            let r = std::process::Command::new(&vasm)
+                .args(["-quiet", "-Fbin", "-o", "exemple.bin", "exemple.s"])
+                .current_dir(&dir)
+                .output()
+                .unwrap();
+            assert!(
+                r.status.success(),
+                "{tag}: {}",
+                String::from_utf8_lossy(&r.stderr)
+            );
+            let bin = std::fs::read(dir.join("exemple.bin")).unwrap();
+            let cas =
+                crate::native::dragon::read_cas(&std::fs::read(dir.join("exemple.cas")).unwrap())
+                    .unwrap();
+            assert_eq!(bin, cas.data, "{tag} : binaire vasm ≠ cassette");
+            // Routine seule : assemblable et identique au début du code.
+            std::fs::write(
+                dir.join("seule.s"),
+                "        org     $4000\n        include \"dragon_draw.s\"\n",
+            )
+            .unwrap();
+            let r = std::process::Command::new(&vasm)
+                .args(["-quiet", "-Fbin", "-o", "seule.bin", "seule.s"])
+                .current_dir(&dir)
+                .output()
+                .unwrap();
+            assert!(r.status.success(), "{}", String::from_utf8_lossy(&r.stderr));
+            let alone = std::fs::read(dir.join("seule.bin")).unwrap();
+            assert_eq!(
+                &crate::asm::DRAGON_EXAMPLE_CODE[..alone.len()],
+                &alone[..],
+                "routine relogeable"
+            );
+            std::fs::remove_dir_all(&dir).unwrap();
         }
     }
 }

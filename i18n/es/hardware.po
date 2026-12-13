@@ -2917,3 +2917,54 @@ msgstr "la entrada {e} ({}) no es el color que produce el GTIA ({}): {}"
 
 msgid "modifier les autres entrées : l'éditeur recalcule l'entrée déduite ; ou rétablir la palette par défaut du mode"
 msgstr "modificar las otras entradas: el editor recalcula la entrada deducida; o restablecer la paleta por defecto del modo"
+
+msgid "Dragon 32 et Dragon 64"
+msgstr "Dragon 32 y Dragon 64"
+
+msgid "Dragon 32 (32 Ko de RAM, BASIC Microsoft étendu en ROM)"
+msgstr "Dragon 32 (32 KB de RAM, BASIC extendido de Microsoft en ROM)"
+
+msgid "Dragon 64 (64 Ko de RAM, deuxième BASIC pour le mode 64K, port série ACIA 6551)"
+msgstr "Dragon 64 (64 KB de RAM, segundo BASIC para el modo 64K, puerto serie ACIA 6551)"
+
+msgid "VDG MC6847 et SAM MC6883 : aucun sprite matériel ; sprites logiciels masqués dans les cinq modes PMODE du BASIC (2 ou 4 couleurs imposées par le bit CSS)."
+msgstr "VDG MC6847 y SAM MC6883: sin sprites por hardware; sprites por software enmascarados en los cinco modos PMODE del BASIC (2 o 4 colores impuestos por el bit CSS)."
+
+msgid "chamois"
+msgstr "beige"
+
+msgid "Mode graphique à 4 couleurs du VDG MC6847 : 2 bits par pixel, 4 pixels par octet, pixel de gauche dans les bits de poids fort, 32 octets par ligne. Palette imposée par le bit CSS (commun à l'écran) : l'autre jeu est un autre mode. Aucun sprite matériel : sprite logiciel masqué, positionné au pixel près (décalages précalculés). Ratio des pixels non mesuré."
+msgstr "Modo gráfico de 4 colores del VDG MC6847: 2 bits por píxel, 4 píxeles por byte, píxel de la izquierda en los bits de mayor peso, 32 bytes por línea. Paleta impuesta por el bit CSS (común a toda la pantalla): el otro juego es otro modo. Sin sprite por hardware: sprite por software enmascarado, posicionado al píxel (desplazamientos precalculados). Relación de aspecto del píxel no medida."
+
+msgid "Mode graphique à 2 couleurs du VDG MC6847 : 1 bit par pixel, 8 pixels par octet, pixel de gauche dans le bit 7. Palette imposée par le bit CSS (noir et vert, ou noir et chamois). Aucun sprite matériel : sprite logiciel masqué, positionné au pixel près (décalages précalculés). Ratio des pixels non mesuré."
+msgstr "Modo gráfico de 2 colores del VDG MC6847: 1 bit por píxel, 8 píxeles por byte, píxel de la izquierda en el bit 7. Paleta impuesta por el bit CSS (negro y verde, o negro y beige). Sin sprite por hardware: sprite por software enmascarado, posicionado al píxel (desplazamientos precalculados). Relación de aspecto del píxel no medida."
+
+msgid "PMODE 4, CSS 0 : logiciel, 256×192, noir et vert"
+msgstr "PMODE 4, CSS 0: software, 256×192, negro y verde"
+
+msgid "PMODE 4, CSS 1 : logiciel, 256×192, noir et chamois"
+msgstr "PMODE 4, CSS 1: software, 256×192, negro y beige"
+
+msgid "PMODE 3, CSS 0 : logiciel, 128×192, vert, jaune, bleu, rouge"
+msgstr "PMODE 3, CSS 0: software, 128×192, verde, amarillo, azul, rojo"
+
+msgid "PMODE 3, CSS 1 : logiciel, 128×192, chamois, cyan, magenta, orange"
+msgstr "PMODE 3, CSS 1: software, 128×192, beige, cian, magenta, naranja"
+
+msgid "PMODE 2, CSS 0 : logiciel, 128×192, noir et vert"
+msgstr "PMODE 2, CSS 0: software, 128×192, negro y verde"
+
+msgid "PMODE 2, CSS 1 : logiciel, 128×192, noir et chamois"
+msgstr "PMODE 2, CSS 1: software, 128×192, negro y beige"
+
+msgid "PMODE 1, CSS 0 : logiciel, 128×96, vert, jaune, bleu, rouge"
+msgstr "PMODE 1, CSS 0: software, 128×96, verde, amarillo, azul, rojo"
+
+msgid "PMODE 1, CSS 1 : logiciel, 128×96, chamois, cyan, magenta, orange"
+msgstr "PMODE 1, CSS 1: software, 128×96, beige, cian, magenta, naranja"
+
+msgid "PMODE 0, CSS 0 : logiciel, 128×96, noir et vert"
+msgstr "PMODE 0, CSS 0: software, 128×96, negro y verde"
+
+msgid "PMODE 0, CSS 1 : logiciel, 128×96, noir et chamois"
+msgstr "PMODE 0, CSS 1: software, 128×96, negro y beige"

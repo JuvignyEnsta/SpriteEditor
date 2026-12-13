@@ -431,6 +431,11 @@ sections~\ref{sec:sauv-vga} à~\ref{sec:sauv-to9}.
     \fichier{<nom>\_<sprite>.a8b} : par frame, en-tête puis un bloc
     pré-décalé par position dans l'octet (4 ou~8), lignes de masque et de
     données (section~\ref{sec:sauv-atari8}). \\
+  \id{dragon-bitmap} & Dragon 32 et Dragon 64 (PMODE 0 à 4) &
+    \fichier{<nom>\_<sprite>.dgb} : par frame, en-tête puis un bloc
+    pré-décalé par position dans l'octet (4 ou~8), lignes de masque et de
+    données ; pixel de gauche dans les bits de poids fort
+    (section~\ref{sec:sauv-dragon}). \\
   \id{msx2-sprites} & MSX2, MSX2+, MSX turbo~R (sprites matériels) &
     \fichier{<nom>.pat} : motifs au format TMS9918 ; \fichier{<nom>.col} :
     16 octets par frame, un par ligne (bits 3–0 = index de couleur, EC, CC, IC
@@ -952,6 +957,14 @@ commandes du tableau.
     joueur, ou deux paires multicolores ; ou frame à quatre positions ; ne
     rend pas la main (section~\ref{sec:sauv-atari8}). Vérifié dans MAME
     0.264 (800XL, 600XL). \\
+  \id{dragon-asm} (Dragon 32 et Dragon 64) &
+    \fichier{dragon\_draw.s}, \fichier{<nom>\_exemple.dgb} (première
+    frame), \fichier{exemple.s} → binaire brut (vasm) et
+    \fichier{exemple.cas} (mêmes octets, en \texttt{\$2600}) &
+    \texttt{CLOADM"EXEMPLE"} puis \texttt{EXEC} : écran au motif de fond,
+    frame à quatre positions ; ne rend pas la main
+    (section~\ref{sec:sauv-dragon}). Vérifié dans MAME 0.264 (Dragon~32,
+    Dragon~64). \\
   \id{msx2-rom} (MSX2, MSX2+, turbo~R) & \fichier{<nom>.pat}, \fichier{.col},
     \fichier{.pal}, \fichier{exemple.asm} → \fichier{exemple.rom} &
     Graphic~4 (SCREEN~5), palette du V9938, motifs, couleurs par ligne et
@@ -2244,6 +2257,142 @@ cd xex && vasm6502_oldstyle -Fbin -o exemple.xex exemple.s
     quatre décalages dans l'octet), $y$ = 6 ; ses trous laissent voir le
     fond.}
   \label{fig:atari8-gr15}
+\end{figure}
+
+\subsection{Dragon 32 et Dragon 64 (\id{dragon-bitmap}, \id{dragon-asm})}
+\label{sec:sauv-dragon}
+
+Les deux exports des dix modes des Dragon~32 et~64
+(section~\ref{sec:dragon}) sont \enquote{validés par émulateur} :
+\id{sprite-verify dragon} assemble le programme d'exemple avec vasm
+\cite{vasm}, vérifie que le binaire obtenu est identique au contenu de la
+cassette exportée, fait charger cette cassette par \texttt{CLOADM} dans
+MAME~0.264 (Dragon~32 et Dragon~64, ROM d'origine
+\cite{mame-dragon,dragon-rom}) puis compare l'écran entier, bordures
+comprises, à l'écran attendu : 0~pixel différent dans les quinze
+exécutions (les dix modes, les bords de l'écran avec deux positions
+refusées dans trois modes, et une frame de 24~Ko sur le Dragon~64 en
+mode 64K ; section~\ref{sec:verif-emulateur}). Les ROM ne sont pas
+fournies : la vérification lit les jeux \fichier{dragon32.zip} et
+\fichier{dragon64.zip} de MAME là où ils sont (variable
+\texttt{DRAGON\_ROMPATH} ou répertoire
+\fichier{\textasciitilde/Emulations/Retrobios/retrobios/bios/Dragon/Dragon}),
+sans les copier.
+
+\paragraph{\ui{Dragon 32 et 64 : sprite masqué à décalages précalculés
+(PMODE 0 à 4)} (\id{dragon-bitmap}).} Un fichier
+\fichier{<nom>\_<sprite>.dgb} par sprite, toutes ses frames à la suite.
+L'écran range $P$~pixels par octet ($P$ = 4 dans les modes à 4~couleurs,
+2~bits par pixel ; $P$ = 8 dans les modes à 2~couleurs), 16 ou 32~octets
+par ligne, \textbf{pixel de gauche dans les bits de poids fort}. Comme
+pour l'Atari, chaque frame contient \textbf{$P$~versions pré-décalées} :
+\begin{itemize}
+  \item un en-tête de $2 + 3P$~octets : la hauteur $h$, $P$, puis, pour
+    chaque décalage $s = 0$ à $P-1$, la largeur du bloc $L_s$ en octets
+    et l'emplacement du bloc dans la frame (2~octets, \textbf{poids fort
+    d'abord}, l'ordre du 6809) ;
+  \item $P$~blocs : pour chaque ligne, $L_s$ octets de \textbf{masque}
+    (1 = écran conservé) puis $L_s$ octets de \textbf{données}.
+\end{itemize}
+Affichage : écran = (écran AND masque) OR données, avec le bloc
+$s = x \bmod P$, à l'adresse écran $+ y \times$ octets par ligne $+
+\lfloor x / P \rfloor$. Aucune couleur n'est écrite : elles viennent du
+jeu choisi par le bit CSS. Exemple réel : un sprite de 16×16 en PMODE~3
+commence par \texttt{10 04 04 00 0E 05 00 8E 05 01 2E 05 01 CE} (hauteur
+16, $P$ = 4, puis largeurs 4, 5, 5, 5 et emplacements des quatre blocs)
+et occupe 622~octets.
+
+\paragraph{\ui{Dragon 32 et 64 : routine 6809 d'affichage masqué (vasm) +
+cassette .cas d'exemple} (\id{dragon-asm}).} Quatre fichiers :
+\begin{itemize}
+  \item \fichier{dragon\_draw.s} : routine \texttt{dragon\_draw} (6809E,
+    vasm6809\_oldstyle \cite{vasm}), la même pour tous les modes et
+    \textbf{relogeable} (elle s'exécute à n'importe quelle adresse).
+    Entrée : X = frame \id{dragon-bitmap}, A = colonne $x$ en pixels,
+    B = ligne $y$, U = descripteur de l'écran (adresse sur 2~octets,
+    octets par ligne, lignes). Sortie : retenue à~0 si dessiné ; à~1 et
+    \textbf{rien d'écrit} si le sprite dépasse la ligne ou l'écran.
+    Détruit X et CC, conserve A, B, Y, U ; 12~octets de pile ; ne touche
+    pas aux interruptions ;
+  \item \fichier{<nom>\_exemple.dgb} : la première frame du premier
+    sprite ;
+  \item \fichier{exemple.s} : programme d'exemple ;
+    \lstinline{vasm6809_oldstyle -Fbin -o exemple.bin exemple.s} produit
+    le binaire brut chargé en \texttt{\$2600} ;
+  \item \fichier{exemple.cas} : cassette (format des fichiers
+    \fichier{.cas} des émulateurs \cite{mame-coco-cas}) qui contient
+    \textbf{les mêmes octets}, nom \texttt{EXEMPLE}, à charger par
+    \lstinline{CLOADM"EXEMPLE"} puis lancer par \texttt{EXEC}. Le
+    programme masque les interruptions, place l'écran en \texttt{\$0C00}
+    (registres du SAM), choisit le PMODE et le jeu de couleurs du mode
+    (port du PIA), remplit l'écran d'un motif et pose la frame à quatre
+    positions de décalages différents (par exemple $x$ = 8, 29, 54 et~79
+    en PMODE~3 pour un sprite de 16~pixels). Il ne rend pas la main.
+\end{itemize}
+Option (\lstinline{--opt}, ou boîte d'export) : \texttt{memoire=32} (par
+défaut : programme et frame de \texttt{\$2600} à \texttt{\$7B00} au plus ;
+Dragon~32, ou Dragon~64 tel qu'il démarre) ou \texttt{memoire=64} (Dragon~64
+passé en mode 64K par \texttt{EXEC 48000} : jusqu'à \texttt{\$BB00}). Une
+frame trop grande (plus de 21\,500~octets environ avec \texttt{memoire=32},
+avec ses $P$ blocs) n'a pas d'exemple : le manifeste le dit et propose
+\texttt{memoire=64}.
+
+\paragraph{Essai dans MAME (tutoriel).}
+\begin{enumerate}
+  \item Créer un projet \ui{Dragon 32 et Dragon 64}, mode
+    \id{sw-pmode3-css0} (4~couleurs : vert, jaune, bleu, rouge), et
+    dessiner, en gommant les pixels qui doivent laisser voir le fond ; ou,
+    en ligne de commande :
+\begin{lstlisting}
+sprite-cli new --machine dragon --mode sw-pmode3-css0 --size 16x16 dragon.rsprite
+\end{lstlisting}
+  \item Exporter avec \id{dragon-asm} :
+\begin{lstlisting}
+sprite-cli export dragon.rsprite --format dragon-asm --out cas
+\end{lstlisting}
+    Pour retravailler le programme, l'assembler :
+    \lstinline{cd cas && vasm6809_oldstyle -Fbin -o exemple.bin exemple.s}
+    (le binaire obtenu est celui de la cassette).
+  \item Lancer MAME avec la cassette (ROM de l'utilisateur) :
+\begin{lstlisting}
+mame dragon32 -cass cas/exemple.cas
+\end{lstlisting}
+    puis taper \lstinline{CLOADM"EXEMPLE"} (MAME fait défiler la
+    cassette ; le BASIC affiche \texttt{OK}), puis \texttt{EXEC}. Avec
+    \texttt{memoire=64}, sur \texttt{dragon64}, taper d'abord
+    \texttt{EXEC 48000}. Le résultat attendu est celui de la
+    figure~\ref{fig:dragon-pmode3} (ou~\ref{fig:dragon-64k} pour une
+    grande frame en mode 64K).
+\end{enumerate}
+MAME simule par défaut le mélange des couleurs d'un téléviseur PAL dans
+les modes à 4~couleurs (réglage \ui{Artifacting} du menu des réglages de
+la machine) : les bords des pixels de couleur y sont légèrement teintés ;
+la vérification met ce réglage à \ui{Off}.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.6\textwidth]{figures/captures/dragon-pmode3.png}
+  \caption[Dragon~32 : programme d'exemple \id{dragon-asm} en PMODE~3 dans
+    MAME]{Cassette \fichier{exemple.cas} d'un sprite de 16×16 en PMODE~3,
+    CSS~0, chargée par \texttt{CLOADM} et exécutée par MAME~0.264 en
+    Dragon~32 (\texttt{dragon32}, ROM d'origine, réglage
+    \ui{Artifacting} à \ui{Off}) : capture réelle de 372×293 pixels prise
+    par \id{sprite-verify dragon}. La frame est posée en $x$ = 8, 29, 54
+    et~79 (les quatre décalages dans l'octet), $y$ = 6, sur le fond rayé
+    du programme ; ses trous laissent voir le fond ; bordure verte (CSS~0).}
+  \label{fig:dragon-pmode3}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.6\textwidth]{figures/captures/dragon-64k.png}
+  \caption[Dragon~64 en mode 64K : grande frame en PMODE~4]{Frame de
+    120×96 en PMODE~4, CSS~0 (damier à bord transparent ; 24\,647~octets
+    chargés, trop pour \texttt{memoire=32}), exportée avec
+    \texttt{memoire=64} et exécutée par MAME~0.264 en Dragon~64 après
+    \texttt{EXEC 48000} : capture réelle prise par
+    \id{sprite-verify dragon} (cas \texttt{sw-pmode4-64k}).}
+  \label{fig:dragon-64k}
 \end{figure}
 
 \subsection{Atari Falcon 030 (\id{falcon-sprite}, \id{falcon-asm})}
@@ -5624,6 +5773,7 @@ Du moins au plus sûr :
   \id{hector-forth} & validé par émulateur & MAME 0.264 \cite{mame-hector} (pilotes \texttt{hec2hrx}, \texttt{hec2mx40}, \texttt{hec2mx80}, ROM de l'utilisateur lues sur place, 12 décembre 2026) : programme exporté chargé par \texttt{1 LOAD} depuis la cassette \fichier{.for} \cite{mame-hector-k7} ou tapé au clavier, mot de test ou \texttt{DEMO} ; mémoire vidéo et capture 244×228 : 0~octet et 0~pixel différent dans les neuf chargements ; fin du dictionnaire relue = calcul de l'éditeur (chapitre~\ref{chap:basic}) \\
   \id{atari-pmg}, \id{atari-pmg-asm}, \id{atari-bitmap}, \id{atari-bitmap-asm} & validé par émulateur (paire multicolore : validé par tests) & MAME 0.264 \cite{mame-atari8} (pilotes \texttt{a800xl} et \texttt{a600xl}, ROM de l'utilisateur présentées par des liens temporaires, 13 décembre 2026), programme \fichier{.xex} d'exemple assemblé par vasm et injecté en mémoire par un script : joueurs en simple et double ligne, paires multicolores, GRAPHICS~15 aux quatre décalages et aux bords (positions refusées), GRAPHICS~7, GRAPHICS~8 ; lignes 15 à~246 de la capture comparées, 0~pixel différent dans les sept cas ; la couleur de recouvrement d'une paire (OU des registres) n'est pas émulée par MAME (section~\ref{sec:sauv-atari8}) \\
   \id{atari-basic} & validé par émulateur (paire multicolore : validé par tests) & MAME 0.264 \cite{mame-atari8} (pilotes \texttt{a800xl} et \texttt{a600xl}, BASIC révision~B intégré, ROM de l'utilisateur présentées par des liens temporaires, 13 décembre 2026) : programme exporté \textbf{tapé au clavier}, relu en mémoire (identique au \fichier{.BAS}, comme les octets d'un \texttt{SAVE "C:"}), complété de lignes de test qui relèvent les codes de \texttt{USR}, puis lancé ; GRAPHICS~15, 7 et~8, joueurs en simple et double ligne, cinquième joueur, paires multicolores, 16 et 64~Ko ; 0~pixel différent et codes attendus dans les onze exécutions ; \texttt{LOAD} et \texttt{ENTER} depuis une disquette non essayés (chapitre~\ref{chap:basic}) \\
+  \id{dragon-bitmap}, \id{dragon-asm} & validé par émulateur & MAME 0.264 \cite{mame-dragon} (pilotes \texttt{dragon32} et \texttt{dragon64}, ROM de l'utilisateur lues sur place, 13 décembre 2026), cassette \fichier{.cas} d'exemple (binaire identique à celui de vasm) chargée par \texttt{CLOADM}, réglage \ui{Artifacting} à \ui{Off} : dix modes, bords avec positions refusées, frame de 24~Ko en mode 64K ; image entière (bordures comprises) comparée, 0~pixel différent dans les quinze exécutions (section~\ref{sec:sauv-dragon}) \\
   \id{tms-graphic2}, \id{msx1-g2-rom} (MSX1, Graphic~II) & validé par émulateur & msxec 20241224 \emph{et} openMSX 19.1 (C-BIOS MSX1), 12 décembre 2026 : cartouche d'exemple assemblée, sprite 24×16 et sprite 8×56 à cheval sur deux tiers, chacun deux fois sur un fond rayé ; 0~pixel différent, à une permutation de palette près (les deux émulateurs n'ont pas la palette de MAME) ; TI-99/4A : même format, non émulé, validé par tests \\
   \id{cpc-linear}, \id{cpc-asm} & validé par émulateur & cpcec 20241224, modes 0, 1 et 2, via la routine \id{cpc\_draw\_masked} ; sur CPC Plus (cpcec \texttt{-m3}, 23 novembre 2026), modes logiciels 0, 1 et 2 avec des encres de 12~bits hors des 27 couleurs du CPC, cartouche \fichier{exemple.cpr} \\
   \id{cpc-basic}, \id{cpc-basic-ext} & validé par émulateur & cpcec 20241224 (28 novembre 2026), modes 0, 1 et 2, familles A (\texttt{CALL}) et B (RSX \texttt{|SPRITE}) : programme exporté placé sur une disquette \fichier{.dsk} lancée par cpcec, frames 0 et 1 en deux positions sur un fond à motif et appel hors de l'écran ; 0 pixel différent dans les six cas (chapitre~\ref{chap:basic}) \\

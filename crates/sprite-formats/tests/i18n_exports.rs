@@ -202,6 +202,9 @@ const IDENTIFIERS: &[&str] = &[
     // Nom de la cassette du Lynx (`lynx-asm`), tapé tel quel par
     // `sprite-verify lynx`.
     "mload \"exemple\"",
+    // Commande du Dragon (`dragon-asm`), tapée telle quelle par
+    // `sprite-verify dragon`.
+    "cloadm\"exemple\"",
     "rem afficher",
     "EFFACE",
     // Option `lignes=1|2` des exports `atari-pmg-asm`, écrite comme sur la

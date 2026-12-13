@@ -1722,6 +1722,79 @@ section~\ref{sec:verif-atari8}.
   \label{fig:atari8-priorite}
 \end{figure}
 
+\subsection{Dragon 32 et Dragon 64 (ajout de l'utilisateur, 2026-12-13)}
+\label{sec:mat-dragon}
+
+\fichier{profiles/dragon.rs} (référence \code{[dragon]}
+\cite{dragon32-mcode,mame-mc6847,mame-dragon}, ADR-088) décrit la machine
+\code{dragon}, placée avant le Lynx dans \code{IMPLEMENTED} : 39~machines
+et 163~modes au décompte de \code{sprite-cli profiles} du 13~décembre
+2026. Le VDG MC6847 n'a aucun sprite matériel : dix modes logiciels, un
+par \code{PMODE} du BASIC et par valeur du bit CSS
+(tableau~\ref{tab:modes-dragon}) ; \code{SpriteKind::Software},
+\code{Transparency::Mask}, \code{SizeRule::Any} jusqu'à l'écran,
+\code{constraints: \&[]}, \code{limits: None}. Le profil \code{tandy} est
+le Tandy~1000 (compatible PC) : rien de commun.
+
+\paragraph{Palette.} \code{PALETTE} : les 9~couleurs du VDG, codes 0
+(vert) à 7 (orange) dans l'ordre de \code{s\_palette} de MAME, 8 = noir
+(\code{BLACK}) ; RVB de MAME. Le jeu de couleurs (CSS) est commun à tout
+l'écran : un mode par jeu, règle \code{PaletteRule::Fixed}. Les codes du
+mode sont \code{SETS4[css]} (\code{[0, 1, 2, 3]} ou \code{[4, 5, 6, 7]})
+ou \code{SETS2[css]} (\code{[8, 0]} ou \code{[8, 4]}) : la valeur d'un
+pixel est la valeur écrite en mémoire, si bien que les exports n'ont pas
+de table de couleurs. \code{border(css)} donne la couleur de la bordure
+(0 vert ou 4 chamois), utilisée par la vérification.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Modes des Dragon 32 et 64 (\fichier{profiles/dragon.rs}) ;
+    chaque ligne vaut pour \code{-css0} et \code{-css1}.}
+  \label{tab:modes-dragon}
+  \begin{tabularx}{\linewidth}{@{}lllllX@{}}
+    \toprule
+    Mode & VDG & SAM V & Écran & Octets/ligne & Remarques \\
+    \midrule
+    \code{sw-pmode0-css*} & RG2 (GM = 3) & 3 & 128×96 & 16 & 2 couleurs, 8 pixels par octet ; \code{SQUARE} \\
+    \code{sw-pmode1-css*} & CG3 (GM = 4) & 4 & 128×96 & 32 & 4 couleurs, 4 pixels par octet ; \code{SQUARE} \\
+    \code{sw-pmode2-css*} & RG3 (GM = 5) & 5 & 128×192 & 16 & 2 couleurs ; \code{WIDE} \\
+    \code{sw-pmode3-css*} & CG6 (GM = 6) & 6 & 128×192 & 32 & 4 couleurs ; \code{WIDE} \\
+    \code{sw-pmode4-css*} & RG6 (GM = 7) & 6 & 256×192 & 32 & 2 couleurs ; \code{SQUARE} \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\paragraph{Description d'un mode : \code{Graphics}.} \code{graphics\_of(id)}
+analyse l'identifiant \code{sw-pmode\{p\}-css\{c\}} et rend un
+\code{Graphics} : \code{pmode}, \code{css}, pixels par octet \code{ppb},
+\code{width}, \code{lines}, bits \code{vdg\_gm} et mode \code{sam\_v} ;
+méthodes \code{bytes\_per\_line()}, \code{screen\_bytes()}, \code{bpp()},
+\code{codes()} et \code{pia\_bits()} (octet à combiner avec les bits 0--2
+du port~B du PIA~1 : \code{0x80 | gm << 4 | css << 3}). Les exports, le
+modèle de l'écran et \code{sprite-verify} s'appuient tous sur cette
+description, si bien qu'une seule table encode les règles du circuit.
+
+\paragraph{Mémoire.} L'écran est une suite de lignes de 16 ou 32~octets,
+\textbf{pixel de gauche dans les bits de poids fort}, à une adresse
+multiple de 512 donnée au SAM (registres F0--F6) ; le mode du SAM (V0--V2)
+et celui du VDG (A/G, GM, CSS par le PIA) doivent concorder
+(figure~\ref{fig:dragon-ecran}). Le modèle de la mémoire est
+\code{sprite\_formats::native::dragon::Screen}. Exclus et documentés
+(\code{verification.md} \code{[dragon]}) : modes semi-graphiques, CG1,
+RG1, CG2, couleurs d'artefact et simulation PAL de MAME. Exports :
+section~\ref{sec:exp-dragon} ; vérification :
+section~\ref{sec:verif-dragon}.
+
+\begin{figure}[htbp]
+  \centering
+  \resizebox{\linewidth}{!}{\input{figures/fig-dragon-ecran.tex}}
+  \caption{Dragon 32 et 64 : mémoire du programme d'exemple
+    (\code{Memory::K32} et \code{K64}), registres du PIA~1 et du SAM,
+    ordre des bits d'un octet d'écran et frame \code{dragon-bitmap}
+    (octets réels du vecteur de référence).}
+  \label{fig:dragon-ecran}
+\end{figure}
+
 \subsection{Thomson TO9 : mode attributs (jalon~5)}
 \label{sec:mat-to9}
 
