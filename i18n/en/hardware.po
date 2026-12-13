@@ -2788,3 +2788,30 @@ msgstr "restore the mode's default palette, then choose the color of each regist
 
 msgid "choisir une couleur admise par ce registre (sur l'Hector, la demi-teinte n'existe que pour l'entrée 2)"
 msgstr "choose a color accepted by this register (on the Hector, half tones exist only for entry 2)"
+
+msgid "Camputers Lynx 48K, 96K et 128K"
+msgstr "Camputers Lynx 48K, 96K and 128K"
+
+msgid "Lynx 48K (ROM d'origine, jeux 1 et 2 de MAME)"
+msgstr "Lynx 48K (original ROM, MAME sets 1 and 2)"
+
+msgid "Lynx 96K (même écran que le 48K ; ROM d'origine)"
+msgstr "Lynx 96K (same screen as the 48K; original ROM)"
+
+msgid "Lynx 128K (écran de 512 pixels par ligne)"
+msgstr "Lynx 128K (512-pixel lines)"
+
+msgid "Sprites logiciels uniquement (aucun sprite matériel) ; 8 couleurs à la fois sur trois plans de bits, sans attribut."
+msgstr "Software sprites only (no hardware sprites); 8 colours at once on three bitplanes, no attributes."
+
+msgid "Lynx 48K et 96K : logiciel, 256×252, 8 couleurs (3 plans de bits)"
+msgstr "Lynx 48K and 96K: software, 256×252, 8 colours (3 bitplanes)"
+
+msgid "Trois plans de bits (bleu, rouge, vert), 32 octets par ligne, pixel de gauche dans le bit 7 : chaque pixel prend l'une des 8 couleurs, sans attribut. Palette imposée : index = numéro de couleur du BASIC. Position au pixel près ; la routine d'affichage masqué passe par la ROM (seule à pouvoir lire la mémoire vidéo). Ratio de pixel non mesuré (affiché carré)."
+msgstr "Three bitplanes (blue, red, green), 32 bytes per line, leftmost pixel in bit 7: each pixel takes one of the 8 colours, no attributes. Fixed palette: index = BASIC colour number. Pixel-accurate positioning; the masked drawing routine goes through the ROM (the only code able to read video memory). Pixel aspect ratio not measured (shown square)."
+
+msgid "Lynx 128K : logiciel, 512×252, 8 couleurs (3 plans de bits)"
+msgstr "Lynx 128K: software, 512×252, 8 colours (3 bitplanes)"
+
+msgid "Trois plans de bits (bleu, rouge, vert) de 64 octets par ligne, pixel de gauche dans le bit 7 : chaque pixel prend l'une des 8 couleurs, sans attribut. Palette imposée : index = numéro de couleur du BASIC. Pixels deux fois moins larges que sur le 48K pour la même durée de ligne (R0 du 6845 : 95 au lieu de 47) ; affichés deux fois plus hauts que larges (approximation, non mesurée)."
+msgstr "Three bitplanes (blue, red, green) of 64 bytes per line, leftmost pixel in bit 7: each pixel takes one of the 8 colours, no attributes. Fixed palette: index = BASIC colour number. Pixels half as wide as on the 48K for the same line duration (6845 R0: 95 instead of 47); shown twice as tall as wide (approximation, not measured)."

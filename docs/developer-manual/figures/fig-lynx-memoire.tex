@@ -1,0 +1,75 @@
+% Camputers Lynx : plans de la mémoire vidéo (48K/96K et 128K), ordre des
+% bits et format lynx-planar.
+% Sources : crates/sprite-hardware/src/profiles/lynx.rs,
+% crates/sprite-formats/src/native/lynx.rs (encode_frame, Screen, vecteur
+% reference_vector : sprite 10×2 → 02 02 0A 00 | 00 3F 55 C0 33 80 0F 80 |
+% BF BF 00 40 40 00 40 40), asm.rs (lynx_draw_routine) ; MAME 0.264
+% camplynx.cpp ; ROM des trois modèles (table du 6845 en $0056, OUTB,
+% routines $08B6, $0AF2, $0AF7) ; mesures de sprite-verify (mode sonde).
+\begin{tikzpicture}[
+    mem/.style={draw, minimum width=2.6cm, text width=2.5cm, anchor=south west, font=\scriptsize, inner sep=1pt, align=center},
+    adr/.style={font=\tiny\ttfamily, anchor=east},
+    byte/.style={draw, minimum width=0.85cm, minimum height=0.45cm, font=\scriptsize\ttfamily, inner sep=0pt},
+    bit/.style={draw, minimum width=0.55cm, minimum height=0.45cm, font=\scriptsize\ttfamily, inner sep=0pt},
+    ttl/.style={font=\footnotesize\bfseries, anchor=west},
+    txt/.style={font=\scriptsize, anchor=west, align=left}]
+  % --- 48K et 96K : vue du processeur ---------------------------------------
+  \node[ttl] at (-1.2,7.6) {48K, 96K : processeur};
+  \node[mem, minimum height=1.8cm, fill=gray!15] at (0,0) {ROM (BASIC)\\ lue si port \texttt{\$7F} bit 4 = 0};
+  \node[mem, minimum height=1.9cm, fill=green!12] at (0,1.8) {RAM : variables,\\ programme \texttt{\$7000},\\ pile (\texttt{\$9FF8} sur un 48K)};
+  \node[mem, minimum height=1.7cm, fill=blue!12] at (0,3.7) {banque 2 : \textbf{bleu}\\ (\texttt{\$7F} = \texttt{\$03})};
+  \node[mem, minimum height=1.7cm, fill=red!12] at (0,5.4) {banque 2 : \textbf{rouge}\\ banque 3 : \textbf{vert}\\ (\texttt{\$7F} = \texttt{\$05})};
+  \foreach \y/\a in {0/0000,1.8/6000,3.7/8000,5.4/C000,7.1/FFFF}
+    \node[adr] at (-0.05,\y) {\$\a};
+  \node[txt, anchor=north west, text width=4.6cm] at (-1.2,-0.15) {écriture : port \texttt{\$80} bit 5 (accès), ports remis à 0 ensuite ; lecture de la vidéo : depuis la ROM seulement (\texttt{\$08B6})};
+  % --- 128K : plans -----------------------------------------------------------
+  \begin{scope}[shift={(4.3,0)}]
+    \node[ttl] at (-0.6,7.6) {128K : plans (port \texttt{\$82})};
+    \node[mem, minimum height=1.7cm, fill=red!12] at (0,0) {\textbf{rouge}};
+    \node[mem, minimum height=1.7cm, fill=blue!12] at (0,1.7) {\textbf{bleu}};
+    \node[mem, minimum height=1.7cm, fill=green!15] at (0,3.4) {\textbf{vert}};
+    \node[mem, minimum height=1.7cm, fill=green!5] at (0,5.1) {vert alternatif};
+    \foreach \y/\a in {0/0000,1.7/4000,3.4/8000,5.1/C000,6.8/FFFF}
+      \node[adr] at (-0.05,\y) {\$\a};
+    \node[txt, anchor=north west, text width=4.2cm] at (-0.6,-0.15) {ligne $y$ à \texttt{\$100} + $64y$ du plan ; \texttt{\$00}--\texttt{\$FF} cachés (copie de la ROM)};
+  \end{scope}
+  % --- Lignes et ordre des bits ------------------------------------------------
+  \begin{scope}[shift={(8.6,3.0)}]
+    \node[ttl] at (-0.2,4.6) {un plan : lignes et bits};
+    \foreach \l/\a [count=\i from 0] in {0/+0,1/+32,2/+64} {
+      \node[adr] at (-0.05,3.9-\i*0.55) {\a};
+      \foreach \k in {0,1,2} \node[byte] at (0.45+\k*0.85,3.9-\i*0.55) {};
+      \node[font=\scriptsize] at (3.0,3.9-\i*0.55) {\dots};
+      \node[byte] at (3.7,3.9-\i*0.55) {};
+      \node[font=\tiny] at (4.7,3.9-\i*0.55) {ligne \l};
+    }
+    \node[font=\tiny] at (0.45,4.3) {octet 0};
+    \node[font=\tiny] at (3.7,4.3) {octet 31};
+    \node[txt] at (-0.2,1.9) {48K, 96K : 32 octets par ligne, 252 lignes ;\\
+      128K : 64 octets par ligne (offsets \texttt{\$100} + $64y$)};
+    \foreach \b [count=\i from 0] in {7,6,5,4,3,2,1,0} {
+      \node[bit] at (0.3+\i*0.55,0.9) {b\b};
+      \node[font=\tiny] at (0.3+\i*0.55,0.5) {$x$=\i};
+    }
+    \node[txt] at (-0.2,0.0) {pixel de gauche dans le bit 7 ; couleur =\\
+      bleu + 2 × rouge + 4 × vert (0 noir \dots{} 7 blanc)};
+  \end{scope}
+  % --- Format lynx-planar ---------------------------------------------------------
+  \begin{scope}[shift={(0,-2.7)}]
+    \node[ttl] at (-1.2,0.6) {frame \texttt{lynx-planar} (sprite 10×2 du vecteur de référence)};
+    \foreach \v/\c [count=\i from 0] in {02/gray!25,02/gray!25,0A/gray!25,00/gray!25,
+        00/white,3F/white,55/blue!12,C0/blue!12,33/red!12,80/red!12,0F/green!15,80/green!15} {
+      \node[byte, fill=\c] at (\i*0.9,0) {\v};
+    }
+    \node[font=\tiny] at (1.35,-0.45) {$W$, $h$, $w$ (2 octets)};
+    \node[font=\tiny] at (4.05,-0.45) {masque};
+    \node[font=\tiny] at (5.85,-0.45) {bleu};
+    \node[font=\tiny] at (7.65,-0.45) {rouge};
+    \node[font=\tiny] at (9.45,-0.45) {vert};
+    \node[font=\scriptsize] at (10.6,0) {\dots};
+    \node[txt] at (-1.2,-1.0) {ligne 0 : couleurs 0 à 7 puis 7, 1 ; masque 1 = écran conservé (bourrage à 1) ;
+      la routine décale chaque ligne de $x \bmod 8$ bits sur $W + 1$ octets,\\
+      puis, pour chaque octet de masque $\neq$ \texttt{\$FF} et chaque plan :
+      écran = (écran AND masque) OR plan, par la routine de la ROM};
+  \end{scope}
+\end{tikzpicture}

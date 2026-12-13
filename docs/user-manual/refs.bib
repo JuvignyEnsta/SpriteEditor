@@ -1182,3 +1182,45 @@
   urldate = {2026-12-12},
   note    = {Jeu amateur (GPL-3.0, lu sans copie) : ordre des pixels, registres de couleur et en-têtes \texttt{.k7} \texttt{\$FF}/\texttt{\$FD} concordants ; référence \texttt{[hector]}}
 }
+
+% --- Camputers Lynx (ADR-084) ------------------------------------------------
+
+@online{mame-lynx,
+  author  = {{MAMEdev}},
+  title   = {{MAME} 0.264 : pilotes Camputers Lynx (src/mame/camputers/camplynx.cpp)},
+  url     = {https://github.com/mamedev/mame/blob/mame0264/src/mame/camputers/camplynx.cpp},
+  urldate = {2026-12-13},
+  note    = {Trois plans d'un bit (pixel de gauche dans le bit~7), palette \texttt{RGB\_3BIT}, ports \texttt{\$7F}, \texttt{\$80} et \texttt{\$82}, banques vidéo du 48K et du 128K, horloges ; pilotes \texttt{lynx48k}, \texttt{lynx96k}, \texttt{lynx128k} utilisés par \texttt{sprite-verify lynx} ; référence \texttt{[lynx]}}
+}
+
+@online{mame-lynx-tap,
+  author  = {{MAMEdev}},
+  title   = {{MAME} 0.264 : format de cassette Camputers Lynx (src/lib/formats/camplynx\_cas.cpp)},
+  url     = {https://github.com/mamedev/mame/blob/mame0264/src/lib/formats/camplynx_cas.cpp},
+  urldate = {2026-12-13},
+  note    = {Fichier \texttt{.tap} : nom entre guillemets, type \texttt{B} ou \texttt{M}, bloc ; amorces de synchronisation ajoutées par MAME ; référence \texttt{[lynx]}}
+}
+
+@online{chibi-lynx,
+  author  = {{Keith (ChibiAkumas)}},
+  title   = {Z80 Assembly programming for the Camputers Lynx},
+  url     = {https://www.chibiakumas.com/z80/CamputersLynx.php},
+  urldate = {2026-12-13},
+  note    = {256×252 en 8~couleurs, trois plans et vert alternatif, ports d'écriture de chaque plan, lecture de la vidéo réservée à la ROM, attente du retour de trame conseillée ; référence \texttt{[lynx]}}
+}
+
+@online{z88dk-lynx,
+  author  = {{z88dk}},
+  title   = {z88dk : cible Camputers Lynx (lib/target/lynx, src/appmake/lynx.c)},
+  url     = {https://github.com/z88dk/z88dk/tree/master/lib/target/lynx},
+  urldate = {2026-12-13},
+  note    = {Points d'entrée de la ROM d'après la lettre \emph{Lynx User} (\texttt{INBLUE}, \texttt{INGREEN}), programme en \texttt{\$7000}, fichier \texttt{.tap} ; référence \texttt{[lynx]}}
+}
+
+@online{wiki-lynx,
+  author  = {{Wikipedia}},
+  title   = {Camputers Lynx},
+  url     = {https://en.wikipedia.org/wiki/Camputers_Lynx},
+  urldate = {2026-12-13},
+  note    = {« 256 x 252, 8 colours » ; Z80A à 4~MHz (6~MHz sur les modèles de 128 et 192~Ko) ; 48, 96 ou 128~Ko ; référence \texttt{[lynx]}}
+}

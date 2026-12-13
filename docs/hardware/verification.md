@@ -3203,6 +3203,173 @@ comparée au pixel (l'écho de la saisie s'y écrit).
 programme au-delà de `FIRST` (refusé par l'exporteur avant ; message de la
 ROM lu dans le désassemblage) ; lecture depuis disquette.
 
+### [lynx] Camputers Lynx 48K, 96K et 128K — écran à trois plans de bits (demande de l'utilisateur, 2026-12-13, ADR-084)
+
+Machine absente du cahier d'inception : ajout demandé par l'utilisateur.
+Le Lynx n'a **aucun sprite matériel** : le profil ne propose que des
+sprites logiciels dessinés dans la mémoire vidéo. Le BASIC du Lynx n'a pas
+d'export dans cette tranche (voir « BASIC » plus bas).
+
+**Sources** (lues le 2026-12-13) :
+
+- **MAME 0.264**, `src/mame/camputers/camplynx.cpp` : `lynx48k_update_row`
+  et `lynx128k_update_row` (trois plans d'un bit par pixel, **pixel de
+  gauche dans le bit 7**, couleur = bleu, rouge, vert ; plan « vert
+  alternatif » affiché à la place du vert si le bit 4 du port `$80` est à
+  1) ; palette `RGB_3BIT` (8 couleurs pleines) ; `port7f_w` (48K, 96K :
+  valeur XOR `$31`, bits d'écriture des banques 1 à 4 et de lecture de la
+  ROM, de la RAM et de la vidéo), `port82_w` (128K : XOR `$8C`), `port80_w`
+  (bits 2 et 3 : banques vidéo protégées en écriture ; bit 5 : accès du
+  processeur à la vidéo ; bit 4 : vert alternatif) ; `bank6_w` (48K :
+  adresse `A & $5FFF`, bit 14 : rouge ou bleu ; banque 3 : vert ou vert
+  alternatif) et `bank1_w` (128K : rouge en `$0000`–`$3FFF`, bleu
+  `$4000`–`$7FFF`, vert `$8000`–`$BFFF`, vert alternatif `$C000`–`$FFFF`
+  de la RAM vidéo) ; horloges : Z80A à 4 MHz (48K, 96K : 24 MHz / 6) ou
+  6 MHz (128K : 24 MHz / 4) ; pilotes `lynx48k` (jeux de ROM 1 et 2),
+  `lynx96k`, `lynx128k` ;
+- **MAME 0.264**, `src/lib/formats/camplynx_cas.cpp` : fichier `.tap` =
+  nom entre guillemets, type (`B` BASIC, `M` code machine), puis le bloc ;
+  pour `M`, longueur, adresse, octets, somme, `E`, adresse d'exécution ;
+  MAME ajoute lui-même les amorces de synchronisation (zéros et `$A5`) ;
+  4 000 Hz (48K, 96K) ou 8 000 Hz (128K) ;
+- **ROM de l'utilisateur**, lues en place sans copie
+  (`~/Emulations/Retrobios/retrobios/bios/Camputers/Lynx`,
+  `-verifyroms` : bonnes ; désassemblage d'extraits temporaires sous
+  `target/verify/rom-tmp`, supprimés ensuite) : 48K jeu 1 `lynx48-1.ic46`
+  SHA-1 `7ded5184561168e159a30fa8e9d3fde5e52aa91a`, `lynx48-2.ic45`
+  `c08a78ecb4eb05baa4c52488fce3648cd2688744` ; jeu 2 `lynx4811.ic46`
+  `c7b30a28d99b38dbe63a1314c78e3e614287143b`, `lynx4812.ic45`
+  `259d124f05367a96f891790f9418cc9c7798e2f8` ; 96K `lynx9646.ic46`
+  `77a4af7557382003d697d08f364839e2dc28f063`, `lynx9645.ic45`
+  `3fca46bd68422d34c6cd801dd904507e52bd8846`, `lynx9644.ic44`
+  `c372a8d26399b9b45e615b674d61ccda76491b8b` ; 128K `lynx128-1.ic1`
+  `36567c2fbd9cf72f758e8cb80c21cb4d82040752`, `lynx128-2.ic2`
+  `e12a7ebea3fae5eb375c03e848dbb81070d9d189`, `lynx128-3.ic3`
+  `1092367b2af51c72ce9be367179240d692aeb131`. Relevé :
+  - table du 6845 en `$0056` (48K, 96K) : `2F 20 26 33 4D 02 3F 44 00 03
+    03 03 00 00 07 DF` (R1 = 32 octets par ligne, R6 = 63 rangées de
+    R9 + 1 = 4 lignes : **252 lignes**) ;
+  - affichage d'un caractère `OUTB` (`$085E` sur le 48K et le 96K, `$0851`
+    sur le 128K) : bit 0 de l'encre → plan dont l'adresse est en `$628E`
+    (bleu), bit 1 → `$6290` (rouge), bit 2 → `$6292` (vert) : **numéro de
+    couleur = bleu + 2 × rouge + 4 × vert** ;
+  - **lecture-modification-écriture de la vidéo par la ROM** : le
+    processeur ne peut lire la mémoire vidéo que pendant que la ROM est
+    lue (aucune combinaison du port `$7F` ne rend lisibles à la fois la
+    vidéo et la RAM de l'utilisateur ; sur le 128K, la lecture vidéo
+    remplace toute la mémoire, et la ROM survit par une copie de ses
+    routines `$0030`–`$005F` dans les 256 premiers octets, non affichés,
+    du plan rouge) ; routine `$08B6` du 48K et du 96K (`A` = port `$7F`,
+    `A'` = port `$80`, `HL + BC` = adresse, `(HL) = ((HL) AND E) OR D`,
+    puis ports remis à 0 ; préserve `HL`, `DE`), octets identiques dans
+    les jeux 1 et 2 du 48K et dans le 96K ; routines `$0AF2` (rouge, bleu)
+    et `$0AF7` (vert) du 128K (`HL` = adresse, `E`, `D` ; préservent `BC`,
+    `DE`, `HL` ; interruptions masquées pendant l'accès, rétablies si
+    `$61E3` = 0) ;
+  - effacement `CLS` (`$08E5` sur le 48K) : port `$80` = `$20`, port `$7F`
+    = `$23` (banque 2 : bleu en `$8000`, rouge en `$C000`) ou `$25`
+    (banque 3 : vert en `$C000`) depuis la ROM ;
+  - mémoire de l'utilisateur (`$0DCB`) : pile en `$9FF8` si la RAM
+    s'arrête en `$9FFF` (48K réel), sinon jusqu'à `$DFF8` ;
+  - sauvegarde du code machine (`$3F15`) et `MLOAD` (`$3F6A`–`$3FC3` ;
+    `$5ECD`/`$5F32` sur le 128K) : format `.tap` ci-dessus ; `MLOAD` vérifie la somme, lit `E`
+    ou `N` (bloc suivant), puis saute à l'adresse d'exécution (0 : retour
+    au BASIC) ;
+  - points d'entrée `INBLUE` (`$0069`) et `INGREEN` (`$0070`) aux mêmes
+    adresses sur les trois modèles (vecteurs vers `$0B2C`/`$0B31` sur le
+    128K) ;
+- **z88dk** (<https://github.com/z88dk/z88dk>, `lib/target/lynx/def/lynx.def`, `src/appmake/lynx.c`,
+  `lib/target/lynx/classic/lynx_crt0.asm`) : adresses de la ROM d'après la
+  lettre *Lynx User* (`INBLUE`, `INGREEN`…), programme chargé en `$7000`,
+  fichier `.tap` de même structure (le checksum y est écrit sur 2 octets :
+  le second serait lu par `MLOAD` comme l'octet de fin) ;
+- **ChibiAkumas**, *Z80 Assembly programming for the Camputers Lynx*
+  (<https://www.chibiakumas.com/z80/CamputersLynx.php>) : 256×252 en 8
+  couleurs, trois plans plus un vert alternatif dans 32 Ko de RAM vidéo,
+  rouge et bleu dans une banque, vert et vert alternatif dans l'autre ;
+  valeurs des ports pour écrire chaque plan ; lire la vidéo depuis la RAM
+  hors de la ROM est « virtually impossible » ; recommande d'attendre le
+  retour de trame (bit 6 du port `$80`) avant d'écrire, sans quoi des
+  pixels noirs apparaissent sur le matériel ; concorde avec MAME ;
+- **Wikipedia (en), *Camputers Lynx*** : « 256 x 252, 8 colours » ; Z80A à
+  4 MHz, 6 MHz sur les modèles de 128 et 192 Ko ; 48, 96 ou 128 Ko
+  (mars 1983 pour le 48K).
+
+**Mesures en émulateur** (sondes Lua du mode sonde de `sprite-verify
+lynx`, 2026-12-13) :
+
+- registres du 6845 écrits par la ROM : 48K et 96K R0 = 47, R1 = 32, R4 =
+  77, R5 = 2, R6 = 63, R9 = 3, R12:R13 = 0 → **256×252** (capture de MAME
+  256×252) ; 128K R0 = 95, R1 = 64, R4 = 70, R5 = 28, R6 = 63, R9 = 3,
+  R12:R13 = 64 → **512×252** (capture 512×252) : sur le 128K, la ligne `y`
+  commence à l'octet `$100 + 64y` de chaque plan ;
+- variables : 48K et 96K `$628E` = `$8000` (bleu), `$6290` = `$C000`
+  (rouge), `$6292` = `$C000` (vert) ; 128K `$6290` = `$0100` (rouge),
+  `$628E` = `$4100` (bleu), `$6292` = `$8100` (vert), `$61DF` = `$C100`
+  (vert alternatif), copies des ports `$61E4` (port `$80`) = 0 et `$61E5`
+  (port `$82`) = 0, `$61E3` = 1 ;
+- sur le 128K, les octets `$0030`–`$005F` lus avec le port `$82` à `$EE`,
+  `$CE`, `$2E` ou `$0E` sont ceux de la ROM : copie dans la zone cachée
+  du plan rouge confirmée ;
+- BASIC prêt : interruptions masquées (IFF1 = 0) sur les trois modèles ;
+  pile `$DFDA` (MAME a plus de RAM qu'un 48K réel : la règle de `$0DCB`
+  place la pile haut) ;
+- jeu de ROM 2 du 48K (`-bios 2`) : le BASIC affiche en boucle
+  « NOT YET IMPLEMENTED » dès la mise sous tension, sans frappe (capture à
+  5 s) ; jeu non utilisé pour la vérification.
+
+| Point | Valeur retenue | Source | Confiance |
+|---|---|---|---|
+| Sprites | aucun sprite matériel : logiciel seulement | MAME, ChibiAkumas | haute |
+| Plans, pixels | 3 plans (bleu, rouge, vert) d'un bit, pixel de gauche dans le bit 7 | MAME ; **validé par émulateur** | haute |
+| Couleurs | 8 à la fois sans attribut ; numéro = bleu + 2 × rouge + 4 × vert (numéros de `INK`/`PAPER`) | ROM (`OUTB`), MAME | haute |
+| Couleurs d'affichage | celles de MAME (0 ou 255 par composante) ; signal réel non mesuré | MAME | moyenne |
+| Écran 48K, 96K | 256×252, 32 octets par ligne, ligne `y` à `32y` ; bleu en `$8000`, rouge et vert en `$C000` (banques 2 et 3) | ROM (6845), MAME, mesure | haute |
+| Écran 128K | 512×252, 64 octets par ligne, ligne `y` à `$100 + 64y` ; rouge `$0000`, bleu `$4000`, vert `$8000` (port `$82`) | MAME, mesure | haute |
+| Accès du processeur | écriture directe (ports) ; lecture par la ROM seulement : routines `$08B6`, `$0AF2`, `$0AF7` | ROM, MAME, ChibiAkumas | haute |
+| Écriture pendant l'affichage | pixels noirs possibles sur le matériel (ChibiAkumas) ; pas d'attente du retour de trame dans la routine | ChibiAkumas | faible (non mesuré) |
+| Ratio des pixels | 48K et 96K : **non mesuré**, affiché carré ; 128K : deux fois plus étroits que ceux du 48K (R0 = 95 contre 47 pour une même durée de ligne) | MAME | faible (48K), moyenne (128K, relatif) |
+| Modèles | 48K (jeu 1) et 96K : même écran, **validés par émulateur** ; 128K : écran de 512 pixels, **validé par émulateur** ; 48K jeu 2 : non vérifié | MAME | haute |
+| Cassette | `.tap` « `"NOM"` `M` longueur adresse octets somme `E` exécution » | ROM, MAME, z88dk | haute |
+
+**Désaccords** : aucun sur l'écran (ROM, MAME, ChibiAkumas et Wikipedia :
+256×252). z88dk écrit la somme sur 2 octets ; la ROM n'en lit qu'un :
+l'export écrit un octet. Attente du retour de trame : ChibiAkumas signale
+des pixels noirs si l'on écrit pendant l'affichage ; MAME ne reproduit pas
+cet effet et la routine n'attend pas (la routine de la ROM `$08B6` non
+plus) : non vérifié sur matériel.
+
+**Vérification** (`sprite-verify lynx`, 2026-12-13, MAME 0.264, ROM de
+l'utilisateur lues en place par `-rompath`, sans fenêtre ; cassettes de
+`lynx-asm` assemblées par sjasmplus 1.21.0, chargées par `MLOAD
+"EXEMPLE"` tapé au clavier ; capture de l'écran entier comparée exactement
+au modèle, lui-même vérifié contre une peinture directe de l'image
+éditée ; fond : motif aux 8 couleurs) :
+
+| Cas | Contenu | Pilotes | Résultat |
+|---|---|---|---|
+| 1 | 16×16, 8 couleurs, trous ; 4 copies en x = 8, 35, 61, 95 (décalages 0, 3, 5, 7) | `lynx48k`, `lynx96k` (256×252) ; `lynx128k` (512×252) | **0 pixel différent** |
+| 2 | 13×9 (2 octets par ligne), 8 couleurs, trous | `lynx48k`, `lynx96k` ; `lynx128k` | **0 pixel différent** |
+| 3 | 13×9 aux quatre coins, en x + w = largeur avec décalage 3, en (largeur − 21, 120) ; positions refusées (largeur − 12, 40) et (100, 244) | `lynx48k` ; `lynx128k` | **0 pixel différent** (rien de dessiné aux positions refusées) |
+| 4 | 96×64 (4 copies ; deux rangées sur le 48K) | `lynx48k` ; `lynx128k` | **0 pixel différent** |
+
+**BASIC** (non exporté ; table des mots-clés relue dans la ROM du 48K) :
+le BASIC du Lynx a `INK`, `PAPER`, `DOT`, `PLOT`, `MOVE`, `DRAW`, `POKE`,
+`DPOKE`, `PEEK`, `DPEEK`, `CALL`, `CODE`, `RESERVE`, `MLOAD`, et les
+constantes `BLACK`, `BLUE`, `RED`, `MAGENTA`, `GREEN`, `CYAN`, `YELLOW`,
+`WHITE` dans l'ordre des numéros de couleur 0 à 7 (ce qui corrobore la
+numérotation retenue). Un programme BASIC pourrait tracer un sprite point
+par point (`INK` puis `DOT` pour chaque pixel opaque : masque respecté en
+ne traçant pas les pixels transparents, mais lent), ou réserver de la
+mémoire (`RESERVE`), y placer la routine `lynx_draw` et les frames
+(`MLOAD`, ou `POKE`/`DPOKE` depuis des `DATA`) et l'appeler par `CALL`
+(passage des paramètres à établir). Rien de cela n'a été essayé.
+
+**Non vérifié** : matériel réel ; jeu de ROM 2 du 48K (MAME n'y démarre
+pas un BASIC utilisable) ; ROM danoise et Scorpion du 96K ; disquette du
+128K ; ratio des pixels ; couleurs du signal réel ; plan vert alternatif
+(non proposé) ; artefacts d'écriture pendant l'affichage.
+
 ### [atari-st] Atari ST / STE — sprites logiciels en bitplans (jalon 4)
 
 | Point | Valeur retenue | Confiance |

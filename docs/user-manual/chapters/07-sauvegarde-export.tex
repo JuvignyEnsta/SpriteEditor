@@ -417,6 +417,11 @@ sections~\ref{sec:sauv-vga} à~\ref{sec:sauv-to9}.
     quatre blocs décalés ($x \bmod 4$ = 0 à~3) de paires (masque, données),
     4~pixels de 2~bits par octet, pixel de gauche dans les bits 1--0
     (section~\ref{sec:sauv-hector}). \\
+  \id{lynx-planar} & Camputers Lynx 48K, 96K, 128K &
+    \fichier{<nom>\_<sprite>.lyp} : par frame, en-tête de 4~octets puis,
+    pour chaque ligne, masque, plan bleu, plan rouge, plan vert ; 8~pixels
+    par octet, pixel de gauche dans le bit~7
+    (section~\ref{sec:sauv-lynx}). \\
   \id{msx2-sprites} & MSX2, MSX2+, MSX turbo~R (sprites matériels) &
     \fichier{<nom>.pat} : motifs au format TMS9918 ; \fichier{<nom>.col} :
     16 octets par frame, un par ligne (bits 3–0 = index de couleur, EC, CC, IC
@@ -921,6 +926,14 @@ commandes du tableau.
     remplit l'écran d'un motif et affiche la frame aux quatre décalages ;
     ne rend pas la main (section~\ref{sec:sauv-hector}). Vérifié dans MAME
     0.264 (HRX, MX40c, MX80c). \\
+  \id{lynx-asm} (Camputers Lynx) & \fichier{lynx\_draw.asm},
+    \fichier{<nom>\_exemple.lyp} (première frame), \fichier{exemple.asm}
+    → \fichier{exemple.tap} (cassette produite par sjasmplus, programme en
+    \texttt{\$7000}) &
+    \texttt{MLOAD "EXEMPLE"} : remplit l'écran d'un motif aux 8~couleurs
+    et affiche la frame à quatre positions ; ne rend pas la main
+    (section~\ref{sec:sauv-lynx}). Vérifié dans MAME 0.264 (48K, 96K,
+    128K). \\
   \id{msx2-rom} (MSX2, MSX2+, turbo~R) & \fichier{<nom>.pat}, \fichier{.col},
     \fichier{.pal}, \fichier{exemple.asm} → \fichier{exemple.rom} &
     Graphic~4 (SCREEN~5), palette du V9938, motifs, couleurs par ligne et
@@ -1963,6 +1976,105 @@ la lancer : la routine reste utilisable depuis un autre programme.
     50 et~75 (les quatre décalages) sur le motif de fond ; les pixels
     transparents laissent voir le fond.}
   \label{fig:hector-capture}
+\end{figure}
+
+\subsection{Camputers Lynx (\id{lynx-planar}, \id{lynx-asm})}
+\label{sec:sauv-lynx}
+
+Les deux exports des modes \id{sw-48k} et \id{sw-128k}
+(section~\ref{sec:lynx}) sont \enquote{validés par émulateur} :
+\id{sprite-verify lynx} assemble la cassette d'exemple, la fait charger
+par \texttt{MLOAD} dans MAME~0.264 (48K, 96K, 128K) et compare l'écran
+entier (256×252 ou 512×252) à l'écran attendu : 0~pixel différent dans
+les quatre cas de chaque mode (8~couleurs et trous à quatre décalages,
+largeur impaire, bords de l'écran et positions refusées, sprite de 96×64 ;
+section~\ref{sec:verif-emulateur}). Les ROM ne sont pas fournies : la
+vérification lit \fichier{lynx48k.zip}, \fichier{lynx96k.zip} et
+\fichier{lynx128k.zip} sur place (variable \texttt{LYNX\_ROMPATH} ou
+répertoire \fichier{\textasciitilde/Emulations/Lynx}), sans les copier.
+
+\paragraph{\ui{Camputers Lynx : sprite masqué en trois plans (bleu, rouge,
+vert)} (\id{lynx-planar}).} Un fichier \fichier{<nom>\_<sprite>.lyp} par
+sprite, toutes ses frames à la suite, de même taille. Chaque frame :
+\begin{itemize}
+  \item un en-tête de \textbf{4~octets} : $W = \lceil w/8 \rceil$ (octets
+    par ligne), la hauteur $h$, la largeur $w$ en pixels (2~octets, poids
+    faible d'abord) ;
+  \item pour chaque ligne, de haut en bas : $W$ octets de \textbf{masque},
+    puis $W$ octets du plan \textbf{bleu}, $W$ du \textbf{rouge}, $W$ du
+    \textbf{vert}, dans l'ordre de la mémoire vidéo : pixel de gauche dans
+    le bit~7. Masque : bit à~1 = pixel transparent (l'écran est conservé),
+    0 = pixel du sprite ; plans : bits de la couleur (bleu = 1, rouge = 2,
+    vert = 4 dans le numéro de couleur).
+\end{itemize}
+Taille d'une frame : $4 + 4Wh$ octets ; même format sur les trois modèles.
+Les données ne sont pas décalées : la routine décale chaque ligne de
+$x \bmod 8$ bits avant de l'écrire. Exemple réel : un sprite de 10×2 dont
+la ligne~0 contient les couleurs 0 à~7 puis 7 et~1 donne l'en-tête
+\texttt{02 02 0A 00} puis, pour la ligne~0, le masque \texttt{00 3F}, le
+bleu \texttt{55 C0}, le rouge \texttt{33 80} et le vert \texttt{0F 80}.
+
+\paragraph{\ui{Camputers Lynx : routine Z80 d'affichage masqué (sjasmplus)
++ cassette .tap d'exemple} (\id{lynx-asm}).} Trois fichiers :
+\begin{itemize}
+  \item \fichier{lynx\_draw.asm} : la routine \texttt{lynx\_draw} (Z80A,
+    sjasmplus \cite{sjasmplus}) \emph{du modèle du mode} : la variante du
+    48K et du 96K et celle du 128K diffèrent. Entrée : \texttt{HL} =
+    adresse de la frame, \texttt{DE} = colonne $x$ en pixels (0--255 ;
+    0--511 sur le 128K), \texttt{C} = ligne $y$ (0--251). Sortie :
+    retenue à~0 si le sprite est dessiné ; retenue à~1 et \textbf{rien
+    d'écrit} s'il dépasse la ligne ou le bas de l'écran. Détruit AF, AF',
+    BC, DE, HL. Elle appelle la ROM d'origine (\texttt{\$08B6} sur le 48K
+    et le 96K, \texttt{\$0AF2} et \texttt{\$0AF7} sur le 128K), seule à
+    pouvoir lire la mémoire vidéo ;
+  \item \fichier{<nom>\_exemple.lyp} : la première frame du premier
+    sprite ;
+  \item \fichier{exemple.asm} : \lstinline{sjasmplus --nologo exemple.asm}
+    produit \textbf{directement la cassette} \fichier{exemple.tap} (nom
+    \texttt{EXEMPLE}, programme en code machine chargé et lancé en
+    \texttt{\$7000} \cite{mame-lynx-tap}). Le programme remplit l'écran
+    d'un motif où chaque groupe de 8~pixels montre les 8~couleurs, puis
+    affiche la frame jusqu'à quatre fois, à des colonnes de décalages 0,
+    3, 5 et~7 (par exemple $x$ = 8, 35, 61 et~95 pour un sprite de
+    16~pixels de large) ; il ne rend pas la main. Une frame trop grande
+    pour tenir sous la pile du BASIC (plus de 10\,776~octets sur le 48K,
+    27\,160 sur le 128K) n'est pas incluse (le manifeste le dit).
+\end{itemize}
+
+\paragraph{Essai dans MAME (tutoriel).}
+\begin{enumerate}
+  \item Créer un projet \ui{Camputers Lynx 48K, 96K et 128K}, mode
+    \id{sw-48k} (ou \id{sw-128k} pour le 128K), dessiner un sprite (les
+    pixels gommés seront transparents) ; ou, en ligne de commande :
+\begin{lstlisting}
+sprite-cli new --machine lynx --mode sw-48k --size 16x16 lynx.rsprite
+\end{lstlisting}
+  \item Exporter avec \id{lynx-asm}, puis assembler :
+\begin{lstlisting}
+sprite-cli export lynx.rsprite --format lynx-asm --out tap
+cd tap && sjasmplus --nologo exemple.asm
+\end{lstlisting}
+  \item Lancer MAME avec la ROM du 48K (ou \texttt{lynx96k} ; pour le
+    mode \id{sw-128k}, \texttt{lynx128k}) et la cassette :
+    \lstinline{mame lynx48k -cass exemple.tap}. Quand le BASIC affiche
+    son invite, taper \lstinline{MLOAD "EXEMPLE"} puis Entrée : la ROM met
+    elle-même la cassette en marche ; le programme se charge en
+    vingt à soixante secondes selon sa taille (deux fois plus vite sur le
+    128K) et démarre seul
+    (figure~\ref{fig:lynx-capture}).
+\end{enumerate}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.6\textwidth]{figures/captures/lynx-tap.png}
+  \caption[Lynx : cassette d'exemple \id{lynx-asm} dans MAME]{Cassette
+    \fichier{exemple.tap} d'un sprite de 96×64 (damier des 8~couleurs,
+    bord transparent) exécutée par MAME~0.264 en Lynx 48K
+    (\texttt{lynx48k}, ROM d'origine) : capture réelle de 256×252 pixels,
+    prise par \id{sprite-verify lynx} (cas~4). Le sprite est posé en
+    (8,~6), (115,~6), (13,~74) et (127,~74) sur le motif de fond aux
+    8~couleurs ; le bord transparent laisse voir le fond.}
+  \label{fig:lynx-capture}
 \end{figure}
 
 \subsection{Atari Falcon 030 (\id{falcon-sprite}, \id{falcon-asm})}

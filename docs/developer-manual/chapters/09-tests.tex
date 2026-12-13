@@ -1664,6 +1664,7 @@ cargo run -p sprite-verify -- plus4-basic # VICE (xplus4), programmes BASIC 3.5 
 cargo run -p sprite-verify -- adam-smartbasic # MAME (adam), programmes SmartBASIC v1.0, disquette EOS et clavier (ADR-080)
 cargo run -p sprite-verify -- hector     # MAME (hec2hrx, hec2mx40, hec2mx80, hec2mdhrx), cassette .k7 (ADR-081)
 cargo run -p sprite-verify -- hector-forth # MAME (hec2hrx, hec2mx40, hec2mx80), programmes Forth, cassette .for et clavier (ADR-082)
+cargo run -p sprite-verify -- lynx       # MAME (lynx48k, lynx96k, lynx128k), cassette .tap et MLOAD (ADR-084)
 # les cibles à fenêtre tournent dans un serveur Xephyr commun (capture::display)
 cargo run -p sprite-verify               # « all » par défaut
 # résultats : target/verify/<cible>/ (sources, binaires, captures, rapport.txt)
@@ -1720,8 +1721,9 @@ quarante cibles et \code{all}, \code{msx2-sw}, \code{dai},
 \code{a2-basic}, \code{oric-basic}, \code{sam-basic},
 \code{thomson-basic}, \code{dai-basic}, \code{ep-basic},
 \code{rp6502}, \code{rp6502-basic}, \code{cpcplus-basic}, \code{amos},
-\code{amos-tokens}, \code{gwbasic}, \code{tandy}, \code{plus4}, \code{plus4-basic}, \code{adam-smartbasic}, \code{hector} et \code{hector-forth} compris ; \code{adam-smartbasic}, ajoutée le 12~décembre 2026, s'exécute juste après \code{adam}, avant \code{colecovision} ; \code{hector}, ajoutée le même jour, juste avant \code{adam}, suivie de \code{hector-forth}).
+\code{amos-tokens}, \code{gwbasic}, \code{tandy}, \code{plus4}, \code{plus4-basic}, \code{adam-smartbasic}, \code{hector}, \code{hector-forth} et \code{lynx} compris ; \code{adam-smartbasic}, ajoutée le 12~décembre 2026, s'exécute juste après \code{adam}, avant \code{colecovision} ; \code{hector}, ajoutée le même jour, juste avant \code{adam}, suivie de \code{hector-forth} ; \code{lynx}, ajoutée le 13~décembre 2026, entre \code{hector-forth} et \code{adam}).
 La cible \code{hector} exige \code{mame} (0.264), \code{sjasmplus} et \fichier{hec2hrp.zip} de l'utilisateur (section~\ref{sec:verif-hector}). La cible \code{hector-forth} exige \code{mame} et \fichier{hec2hrp.zip}, sans assembleur (section~\ref{sec:verif-hector-forth}).
+La cible \code{lynx} exige \code{mame} (0.264), \code{sjasmplus} et \fichier{lynx48k.zip}, \fichier{lynx96k.zip}, \fichier{lynx128k.zip} de l'utilisateur (section~\ref{sec:verif-lynx}).
 La cible \code{plus4} exige \code{xplus4} (VICE), \code{vasm6502\_oldstyle}, \code{unzip} pour une archive, et les ROM de l'utilisateur (section~\ref{sec:verif-plus4}) ; \code{plus4-basic} les mêmes, sans vasm (section~\ref{sec:verif-plus4-basic}).
 La cible \code{tandy} exige DOSBox-X (\code{dosbox-x} dans le \code{PATH}).
 La cible \code{gwbasic} exige la disquette de GW-BASIC~3.23 de
@@ -3976,6 +3978,86 @@ de la limite, \hex{\$6E28}) ; environ 45~s réelles pour plus de
 40~minutes émulées (MAME sans limite de vitesse, \code{-nothrottle} ;
 le plus long : 15~minutes émulées pour le plus grand programme). Aucun processus \code{mame} ni
 \code{Xephyr} ne reste (\code{ps}).
+
+\subsection{Camputers Lynx dans MAME (13~décembre 2026)}
+\label{sec:verif-lynx}
+
+\fichier{lynx.rs} (cible \code{lynx}, ADR-084) vérifie \code{lynx-asm},
+donc \code{lynx-planar} et les deux variantes de \code{lynx\_draw}, dans
+MAME~0.264 \cite{mame-lynx}, sans fenêtre, avec les mêmes options que la
+cible \code{hector} (\code{crate::headless}, \code{-video none}, répertoires
+propres au cas, \code{-noreadconfig}, \code{-nothrottle},
+\code{timeout -k 5 600}) : \code{-cass exemple.tap -autoboot\_script
+run.lua}. Le script Lua (\code{RUN\_LUA}) attend 6~s de temps émulé (BASIC
+prêt), active le clavier naturel (\code{natkeyboard.in\_use = true} : sans
+cela, rien n'est tapé sur le Lynx) et tape \texttt{MLOAD "EXEMPLE"} puis
+Entrée ; la ROM démarre le moteur, charge la cassette et lance le
+programme ; le script attend que le compteur ordinal reste 10~images sur
+la boucle finale (\hex{18 FE} dans \hex{\$6000}--\hex{\$DFFF}), puis
+\code{video:snapshot()} et sortie ; la ligne \texttt{fin : t = \dots, PC =
+\dots} de la sortie standard est reprise dans le rapport.
+
+\paragraph{ROM.} Aucune ROM n'est dans le dépôt ni copiée :
+\code{rom\_dir} cherche \fichier{lynx48k.zip} dans \code{LYNX\_ROMPATH},
+\fichier{\textasciitilde/Emulations/Retrobios/retrobios/bios/Camputers/Lynx},
+\fichier{\textasciitilde/Emulations/Lynx}, \fichier{\textasciitilde/.mame/roms}
+puis \fichier{\textasciitilde/mame/roms} et passe ce répertoire à
+\code{-rompath} ; rien n'est extrait.
+
+\paragraph{Mode sonde.} Avec \code{LYNX\_PROBE} = un script Lua, la cible
+lance ce script tel quel (pilote \code{LYNX\_DRIVER}, jeu de ROM 2 du 48K
+si \code{LYNX\_BIOS=2}, cassette \code{LYNX\_CASS}) et écrit dans
+\fichier{target/verify/lynx/sonde/} : c'est par ce mode, et non par un
+script à part, que les registres du 6845, les variables de la ROM, la
+copie des routines du 128K et le démarrage du jeu 2 ont été relevés
+(\code{verification.md}, \code{[lynx]}).
+
+\paragraph{Cas.} Pour chacun des deux modes, chaque cas valide le
+projet, exporte \code{lynx-asm} (cas 1, 2 et~4) ou produit la même
+cassette avec des positions choisies (cas~3, \code{build\_custom}),
+assemble avec sjasmplus et relit la cassette (\code{lynx\_tap::read}) :
+(1)~16×16 aux 8~couleurs avec trous, copies en $x$ = 8, 35, 61, 95
+(décalages 0, 3, 5, 7) ; (2)~13×9 (deux octets par ligne) ; (3)~le sprite
+du cas~2 aux quatre coins, en $x + w$ = largeur avec $x \bmod 8 = 3$, en
+(largeur~$-$~21, 120), et à deux positions refusées ($x + w$ > largeur,
+$y + h > 252$, \code{edge\_positions}) ; (4)~96×64. Pilotes :
+\code{lynx48k} (tous les cas) et \code{lynx96k} (cas 1 et~2) pour
+\code{sw-48k}, \code{lynx128k} (tous les cas) pour \code{sw-128k}. Le jeu
+de ROM 2 du 48K n'est pas lancé (son BASIC affiche en boucle
+\enquote{NOT YET IMPLEMENTED} sous MAME).
+
+\paragraph{Comparaison.} La capture fait 256×252 (48K, 96K) ou 512×252
+(128K) : l'écran entier. L'écran attendu est calculé deux fois
+(\code{expected}) : par \code{native::lynx::Screen} rempli de
+\code{LYNX\_PATTERN} auquel on applique les octets exportés, et par
+peinture directe de l'image éditée aux positions acceptées ; chaque pixel
+de la capture doit être \emph{exactement} la couleur de
+\code{profiles::lynx::PALETTE} (celle de MAME). Test sans émulateur :
+\code{test\_projects\_are\_compliant\_and\_models\_agree} (deux largeurs,
+positions refusées sans effet, 8~couleurs présentes dans chaque sprite).
+
+\paragraph{Tests automatisés (sans émulateur).}
+\fichier{sprite-hardware/tests/lynx.rs} (profil, 8~couleurs, palette fixe,
+valeur de pixel, tailles des deux modes, conversions depuis le CPC avec
+pertes, vers le CPC, le Spectrum, l'Hector, le PC moderne et du 48K au
+128K, seule perte signalée : le ratio des pixels),
+\code{profiles::lynx::tests}, \code{native::lynx::tests} (vecteur du
+tableau~\ref{tab:vec-lynx}, décodeur inverse, \code{Screen} aux décalages
+0 à~7 et au bord droit sur les deux largeurs, bornes, refus),
+\code{native::lynx\_tap::tests},
+\code{export::tests::\{lynx\_planar\_reference\_vector\_and\_manifest,
+lynx\_export\_refuses\_a\_non\_compliant\_project,
+lynx\_example\_positions\_show\_the\_shifts,
+lynx\_asm\_without\_example\_when\_the\_frame\_is\_too\_large,
+lynx\_example\_tap\_assembles\}} (sjasmplus s'il est installé),
+\code{lynx\_full\_workflow} (\fichier{sprite-formats/tests/workflow.rs})
+et \fichier{sprite-cli/tests/lynx.rs}.
+
+\paragraph{Résultat (13~décembre 2026).} ROM de l'utilisateur lues sur
+place ; \textbf{0~pixel différent} sur l'écran entier dans les 4~cas de
+chaque mode et sur les trois pilotes lancés (10~exécutions de MAME,
+une à deux secondes chacune). Aucun processus \code{mame} ni \code{Xephyr} lancé
+par la cible ne reste après l'exécution (contrôle par \code{ps}).
 
 \subsection{MSX1 : Graphic~II (\fichier{msx1\_g2.rs}, ADR-079)}
 \label{sec:verif-msx1-g2}

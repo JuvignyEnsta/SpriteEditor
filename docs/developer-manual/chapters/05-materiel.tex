@@ -1573,6 +1573,66 @@ vérification : section~\ref{sec:verif-hector}.
   \label{fig:hector-memoire}
 \end{figure}
 
+\subsection{Camputers Lynx 48K, 96K et 128K (ajout de l'utilisateur, 2026-12-13)}
+\label{sec:mat-lynx}
+
+\fichier{profiles/lynx.rs} (référence \code{[lynx]}
+\cite{mame-lynx,chibi-lynx,z88dk-lynx,wiki-lynx}, ADR-084) décrit la
+machine \code{lynx}, placée avant le DAI dans \code{IMPLEMENTED} :
+37~machines et 148~modes au décompte de \code{sprite-cli profiles} du
+13~décembre 2026. Le Lynx n'a aucun sprite matériel : deux modes
+logiciels, parce que la largeur de l'écran diffère selon le modèle
+(tableau~\ref{tab:modes-lynx}) ; \code{SpriteKind::Software},
+\code{Transparency::Mask}, \code{SizeRule::Any} jusqu'à l'écran,
+\code{constraints: \&[]}, \code{limits: None}.
+
+\paragraph{Palette.} \code{PALETTE} : 8 couleurs, codes = numéros de
+couleur du BASIC (\code{INK}, \code{PAPER}, constantes \code{BLACK} à
+\code{WHITE}) : bit~0 bleu, bit~1 rouge, bit~2 vert, composantes à 0 ou
+255 comme la palette \code{RGB\_3BIT} de MAME. La règle est
+\code{PaletteRule::Fixed(\&CODES)} : la palette d'un sprite est
+exactement \code{CODES = [0, \dots, 7]}, si bien que l'index d'un pixel
+est son numéro de couleur et que les exports n'ont pas de table de
+couleurs. Aucune couleur n'est transparente : le noir (0) est une vraie
+couleur, la transparence est le masque.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Modes du Lynx (\fichier{profiles/lynx.rs}).}
+  \label{tab:modes-lynx}
+  \begin{tabularx}{\linewidth}{@{}llllX@{}}
+    \toprule
+    Mode & Modèles & Écran & Pixels & Remarques \\
+    \midrule
+    \code{sw-48k} & 48K, 96K & 256×252 & \code{SQUARE} & ratio non mesuré ; 32 octets par ligne ; grille 8×4, 16×16 par défaut \\
+    \code{sw-128k} & 128K & 512×252 & \code{TALL} & deux fois plus étroits que ceux du 48K ; 64 octets par ligne \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\paragraph{Mémoire.} Trois plans d'un bit par pixel, pixel de gauche dans
+le bit~7 (figure~\ref{fig:lynx-memoire}). 48K et 96K : bleu en
+\hex{\$8000} (banque~2), rouge en \hex{\$C000} (banque~2), vert en
+\hex{\$C000} (banque~3), ligne $y$ à l'octet $32y$ ; le port \hex{\$7F}
+choisit les banques écrites et lues, le port \hex{\$80} (bit~5) ouvre
+l'accès du processeur. 128K : rouge, bleu, vert, vert alternatif dans
+quatre quarts de 16~Ko choisis par le port \hex{\$82}, ligne $y$ à
+\hex{\$100}~+~$64y$. Le processeur ne peut \textbf{lire} la vidéo que
+depuis la ROM : la routine passe donc par les routines de la ROM
+(section~\ref{sec:exp-lynx}). \code{screen\_of(mode)} rend la largeur et
+les octets par ligne ; le modèle de la mémoire vidéo est
+\code{sprite\_formats::native::lynx::Screen}. Exports :
+section~\ref{sec:exp-lynx} ; vérification : section~\ref{sec:verif-lynx}.
+
+\begin{figure}[htbp]
+  \centering
+  \resizebox{\linewidth}{!}{\input{figures/fig-lynx-memoire.tex}}
+  \caption{Camputers Lynx : banques du 48K et du 96K vues du processeur,
+    plans du 128K, ordre des bits d'un plan et frame \code{lynx-planar}
+    (octets réels du vecteur de référence).}
+  \label{fig:lynx-memoire}
+\end{figure}
+
 \subsection{Thomson TO9 : mode attributs (jalon~5)}
 \label{sec:mat-to9}
 

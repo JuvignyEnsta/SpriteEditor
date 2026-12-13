@@ -6657,3 +6657,327 @@ msgstr "IS-BASIC program as text (.bas, uppercase, lines 1 to 9999) to type in: 
 
 msgid "ep_draw.asm : routines ep_draw_masked (IX = données ep-linear d'une frame, B = hauteur, C = largeur en octets, HL = adresse Z80, DE = 80 ; écran = (écran AND masque) OR donnée ; détruit AF, BC, HL, IX) et ep_scr_addr (D = ligne, E = colonne d'octet → HL = &4000 + 80 D + E, segments de l'image en pages 1 et 2 ; détruit AF), ep_scr_addr40 (lignes de 40 octets : LPIXEL, DE = 40) et, en ATTRIBUTE, ep_draw_attr (IX = données, B = hauteur, C = largeur en cellules, HL = adresse du motif ; attribut à HL + &2800 ; détruit AF, BC, DE, HL, IX). Positionnement à l'octet près (à la cellule de 8 points en ATTRIBUTE). Fichiers .eps et .pal : ceux d'ep-linear. exemple.asm → exemple.com (application EXOS de type 5, lancée en &0100) : interruptions coupées, LPT (une entrée de 256 lignes, ou 256 entrées d'une ligne en ATTRIBUTE), FIXBIAS, fond, première frame affichée ; ne rend pas la main à EXOS. memoire=128 (défaut) : image en &0000, LPT en &5000, Enterprise 128 seulement ; memoire=64 : image en &4000, LPT en &9000 (segments &FD, &FE), hors de la page 0 qui est le segment vidéo &FC sur l'Enterprise 64, pour les deux modèles. Vérifié dans MAME 0.264 (ep128 et ep64, sprite-verify enterprise et enterprise-ep64)."
 msgstr "ep_draw.asm: ep_draw_masked routines (IX = ep-linear data of a frame, B = height, C = width in bytes, HL = Z80 address, DE = 80; screen = (screen AND mask) OR data; clobbers AF, BC, HL, IX) and ep_scr_addr (D = line, E = byte column → HL = &4000 + 80 D + E, image segments in pages 1 and 2; clobbers AF), ep_scr_addr40 (40-byte lines: LPIXEL, DE = 40) and, in ATTRIBUTE, ep_draw_attr (IX = data, B = height, C = width in cells, HL = pattern address; attribute at HL + &2800; clobbers AF, BC, DE, HL, IX). Byte-accurate positioning (to the 8-dot cell in ATTRIBUTE). .eps and .pal files: those of ep-linear. exemple.asm → exemple.com (EXOS type 5 application, started at &0100): interrupts off, LPT (one 256-line entry, or 256 one-line entries in ATTRIBUTE), FIXBIAS, background, first frame drawn; does not return to EXOS. memoire=128 (default): image at &0000, LPT at &5000, Enterprise 128 only; memoire=64: image at &4000, LPT at &9000 (segments &FD, &FE), outside page 0, which is video segment &FC on the Enterprise 64, for both models. Checked in MAME 0.264 (ep128 and ep64, sprite-verify enterprise and enterprise-ep64)."
+
+msgid "Sortie : Cy = 0 si dessiné ; Cy = 1 et rien d'écrit si x + w > LYNX_WIDTH ou y + h > 252."
+msgstr "Output: Cy = 0 if drawn; Cy = 1 and nothing written if x + w > LYNX_WIDTH or y + h > 252."
+
+msgid "Détruit : AF, AF', BC, DE, HL. Pile en RAM ; appels de la ROM (adresses ci-dessous)."
+msgstr "Clobbers: AF, AF', BC, DE, HL. Stack in RAM; ROM calls (addresses below)."
+
+msgid "W = octets par ligne"
+msgstr "W = bytes per line"
+
+msgid "largeur w en pixels"
+msgstr "width w in pixels"
+
+msgid "x + w"
+msgstr "x + w"
+
+msgid "x + w > LYNX_WIDTH"
+msgstr "x + w > LYNX_WIDTH"
+
+msgid "première ligne de la frame"
+msgstr "first line of the frame"
+
+msgid "décalage s = x mod 8"
+msgstr "shift s = x mod 8"
+
+msgid "DE = x / 8"
+msgstr "DE = x / 8"
+
+msgid "copie de la ligne : masque, bleu, rouge, vert"
+msgstr "copy the line: mask, blue, red, green"
+
+msgid "octet de bourrage du masque : transparent"
+msgstr "mask padding byte: transparent"
+
+msgid "octet de bourrage des plans : 0"
+msgstr "plane padding byte: 0"
+
+msgid "masque : des 1 entrent à gauche"
+msgstr "mask: 1s shift in from the left"
+
+msgid "plans : des 0 entrent à gauche"
+msgstr "planes: 0s shift in from the left"
+
+msgid "W + 1 octets à écrire"
+msgstr "W + 1 bytes to write"
+
+msgid "masque $FF : rien à dessiner"
+msgstr "mask $FF: nothing to draw"
+
+msgid "W octets de HL vers DE, puis l'octet A ; DE : tampon suivant"
+msgstr "W bytes from HL to DE, then byte A; DE: next buffer"
+
+msgid "W + 1 octets de HL décalés d'un bit à droite (Cy entrant)"
+msgstr "W + 1 bytes at HL shifted one bit right (Cy shifted in)"
+
+msgid "masque, bleu, rouge, vert d'une ligne décalée"
+msgstr "mask, blue, red, green of a shifted line"
+
+msgid "lynx_draw : sprite masqué sur l'écran du Camputers Lynx 48K et 96K (format lynx-planar)."
+msgstr "lynx_draw: masked sprite on the Camputers Lynx 48K and 96K screen (lynx-planar format)."
+
+msgid "CPU Z80A, sjasmplus ; ROM d'origine du 48K (jeux 1 et 2) et du 96K."
+msgstr "CPU Z80A, sjasmplus; original 48K ROM (sets 1 and 2) and 96K ROM."
+
+msgid "Entrée : HL = frame lynx-planar, DE = colonne x (pixels, 0-255), C = ligne y (0-251)."
+msgstr "Input: HL = lynx-planar frame, DE = column x (pixels, 0-255), C = line y (0-251)."
+
+msgid "Écran : (écran AND masque) OR plan (bleu, rouge, vert), ligne décalée de x mod 8 bits,"
+msgstr "Screen: (screen AND mask) OR plane (blue, red, green), line shifted by x mod 8 bits,"
+
+msgid "par la routine de la ROM en $08B6 (seule la ROM peut lire la mémoire vidéo)."
+msgstr "through the ROM routine at $08B6 (only the ROM can read video memory)."
+
+msgid "Interruptions masquées pendant le dessin, rétablies si elles l'étaient."
+msgstr "Interrupts disabled while drawing, re-enabled if they were enabled."
+
+msgid "lynx_draw : sprite masqué sur l'écran du Camputers Lynx 128K (format lynx-planar)."
+msgstr "lynx_draw: masked sprite on the Camputers Lynx 128K screen (lynx-planar format)."
+
+msgid "CPU Z80A, sjasmplus ; ROM d'origine du 128K."
+msgstr "CPU Z80A, sjasmplus; original 128K ROM."
+
+msgid "Entrée : HL = frame lynx-planar, DE = colonne x (pixels, 0-511), C = ligne y (0-251)."
+msgstr "Input: HL = lynx-planar frame, DE = column x (pixels, 0-511), C = line y (0-251)."
+
+msgid "par les routines de la ROM en $0AF2 et $0AF7 (seule la ROM peut lire la mémoire vidéo)."
+msgstr "through the ROM routines at $0AF2 and $0AF7 (only the ROM can read video memory)."
+
+msgid "Interruptions : la ROM les masque pendant chaque accès."
+msgstr "Interrupts: the ROM disables them during each access."
+
+msgid "adresse = 32 × y + x / 8"
+msgstr "address = 32 × y + x / 8"
+
+msgid "adresse = $100 + 64 × y + x / 8"
+msgstr "address = $100 + 64 × y + x / 8"
+
+msgid "P/V = état des interruptions"
+msgstr "P/V = interrupt state"
+
+msgid "interruptions rétablies si elles l'étaient"
+msgstr "interrupts re-enabled if they were enabled"
+
+msgid "E = masque"
+msgstr "E = mask"
+
+msgid "D = plan bleu"
+msgstr "D = blue plane"
+
+msgid "plan bleu en $8000 (banque 2)"
+msgstr "blue plane at $8000 (bank 2)"
+
+msgid "port $80 de la ROM : banque 3 protégée"
+msgstr "ROM's port $80 value: bank 3 protected"
+
+msgid "port $7F de la ROM : ROM et vidéo lues, banque 2 écrite"
+msgstr "ROM's port $7F value: ROM and video read, bank 2 written"
+
+msgid "ROM : (écran AND E) OR D en HL + BC"
+msgstr "ROM: (screen AND E) OR D at HL + BC"
+
+msgid "D = plan rouge"
+msgstr "D = red plane"
+
+msgid "plan rouge en $C000 (banque 2)"
+msgstr "red plane at $C000 (bank 2)"
+
+msgid "D = plan vert"
+msgstr "D = green plane"
+
+msgid "plan vert en $C000 (banque 3)"
+msgstr "green plane at $C000 (bank 3)"
+
+msgid "port $80 de la ROM : banque 2 protégée"
+msgstr "ROM's port $80 value: bank 2 protected"
+
+msgid "port $7F de la ROM : ROM et vidéo lues, banque 3 écrite"
+msgstr "ROM's port $7F value: ROM and video read, bank 3 written"
+
+msgid "plan bleu en $4000"
+msgstr "blue plane at $4000"
+
+msgid "ROM : (écran AND E) OR D en HL"
+msgstr "ROM: (screen AND E) OR D at HL"
+
+msgid "plan rouge en $0000"
+msgstr "red plane at $0000"
+
+msgid "plan vert en $8000"
+msgstr "green plane at $8000"
+
+msgid "ROM : idem, port $82 du plan vert"
+msgstr "ROM: same, green-plane port $82 value"
+
+msgid "Assemblage : sjasmplus <ce fichier>.asm  -> {tap}"
+msgstr "Assembly: sjasmplus <this file>.asm  -> {tap}"
+
+msgid "Chargement : MLOAD \"{name}\" puis lecture de la cassette ; le programme démarre seul en $7000."
+msgstr "Loading: MLOAD \"{name}\" then play the tape; the program starts by itself at $7000."
+
+msgid "Fichier .tap (MLOAD) : nom, type M, longueur, adresse, octets, somme, E, exécution."
+msgstr ".tap file (MLOAD): name, type M, length, address, bytes, sum, E, execution."
+
+msgid "nom, type M : code machine"
+msgstr "name, type M: machine code"
+
+msgid "longueur, adresse de chargement"
+msgstr "length, load address"
+
+msgid "somme des octets, fin (un seul bloc)"
+msgstr "byte sum, end (single block)"
+
+msgid "exécution en $7000"
+msgstr "execution at $7000"
+
+msgid "octet final écrit par la ROM (sauvegarde)"
+msgstr "final byte written by the ROM (save)"
+
+msgid "Programme Lynx 48K / 96K d'exemple généré par l'éditeur de sprites rétro."
+msgstr "Lynx 48K / 96K example program generated by the retro sprite editor."
+
+msgid "CPU Z80A, assembleur sjasmplus ; écran 256×252, trois plans (ROM d'origine)."
+msgstr "CPU Z80A, sjasmplus assembler; 256×252 screen, three planes (original ROM)."
+
+msgid "Programme Lynx 128K d'exemple généré par l'éditeur de sprites rétro."
+msgstr "Lynx 128K example program generated by the retro sprite editor."
+
+msgid "CPU Z80A, assembleur sjasmplus ; écran 512×252, trois plans (ROM d'origine)."
+msgstr "CPU Z80A, sjasmplus assembler; 512×252 screen, three planes (original ROM)."
+
+msgid "port $7F : banque 2 écrite (bleu, rouge), RAM lue"
+msgstr "port $7F: bank 2 written (blue, red), RAM read"
+
+msgid "plan bleu"
+msgstr "blue plane"
+
+msgid "plan rouge"
+msgstr "red plane"
+
+msgid "port $7F : banque 3 écrite (vert), RAM lue"
+msgstr "port $7F: bank 3 written (green), RAM read"
+
+msgid "plan vert"
+msgstr "green plane"
+
+msgid "port $82, bits 7-4 : plans rouge et bleu écrits"
+msgstr "port $82, bits 7-4: red and blue planes written"
+
+msgid "port $82, bits 7-4 : plan vert écrit"
+msgstr "port $82, bits 7-4: green plane written"
+
+msgid "remplir : A = port $7F, HL = plan, D = octet des lignes paires, E = des impaires."
+msgstr "remplir: A = port $7F, HL = plane, D = byte for even lines, E = for odd ones."
+
+msgid "Ni appel ni empilement pendant l'écriture : la RAM n'est pas écrite."
+msgstr "No call and no push while writing: RAM is not written."
+
+msgid "port $80 : accès du processeur à la mémoire vidéo"
+msgstr "port $80: CPU access to video memory"
+
+msgid "port $7F : RAM lue et écrite"
+msgstr "port $7F: RAM read and written"
+
+msgid "remplir : A = bits 7-4 du port $82, HL = plan, D = octet des lignes paires, E = des impaires."
+msgstr "remplir: A = bits 7-4 of port $82, HL = plane, D = byte for even lines, E = for odd ones."
+
+msgid "port $82 du BASIC : lecture de la ROM et de la RAM"
+msgstr "BASIC's port $82 value: ROM and RAM read"
+
+msgid "port $82 du BASIC rétabli"
+msgstr "BASIC's port $82 value restored"
+
+msgid "{name} : « {} » {}×{}, {} frame(s) de {len} octets ({} octets par ligne et par plan)"
+msgstr "{name}: \"{}\" {}×{}, {} frame(s) of {len} bytes ({} bytes per line and per plane)"
+
+msgid "mode {} : pas un mode du Lynx"
+msgstr "mode {}: not a Lynx mode"
+
+msgid "lynx_draw.asm : routine lynx_draw ({}) ; appelle la ROM d'origine ({})."
+msgstr "lynx_draw.asm: lynx_draw routine ({}); calls the original ROM ({})."
+
+msgid "Pas de programme d'exemple : la première frame ({} octets) ne tient pas entre $7000 et la pile du BASIC avec le programme (au plus {} octets)."
+msgstr "No example program: the first frame ({} bytes) does not fit between $7000 and the BASIC stack together with the program (at most {} bytes)."
+
+msgid "exemple.asm : « {} », frame {}, aux positions {} ; fond : 8 couleurs (motif des plans bleu, rouge, vert). sjasmplus exemple.asm produit exemple.tap ; chargement : MLOAD \"{LYNX_TAPE_NAME}\" puis lecture de la cassette."
+msgstr "exemple.asm: \"{}\", frame {}, at positions {}; background: 8 colours (pattern of the blue, red, green planes). sjasmplus exemple.asm produces exemple.tap; loading: MLOAD \"{LYNX_TAPE_NAME}\" then play the tape."
+
+msgid "Camputers Lynx : sprite masqué en trois plans (bleu, rouge, vert)"
+msgstr "Camputers Lynx: masked sprite in three planes (blue, red, green)"
+
+msgid "Par frame : en-tête de 4 octets (W = largeur en octets (w + 7) / 8, hauteur h, largeur w en pixels sur 2 octets, poids faible d'abord), puis pour chaque ligne W octets de masque, W du plan bleu, W du rouge, W du vert. Pixel p de la ligne dans l'octet p / 8, bit 7 − p mod 8 (pixel de gauche dans le bit 7, comme la mémoire vidéo) ; masque 1 = pixel transparent (écran conservé), 0 = pixel du sprite ; plans : bits de la couleur (bleu = bit 0, rouge = bit 1, vert = bit 2 du numéro de couleur du BASIC). Données non décalées : la routine de lynx-asm décale chaque ligne de x mod 8 bits. Même format sur le 48K, le 96K et le 128K."
+msgstr "Per frame: 4-byte header (W = width in bytes (w + 7) / 8, height h, width w in pixels on 2 bytes, low byte first), then for each line W mask bytes, W of the blue plane, W of the red, W of the green. Pixel p of the line in byte p / 8, bit 7 − p mod 8 (leftmost pixel in bit 7, as in video memory); mask 1 = transparent pixel (screen kept), 0 = sprite pixel; planes: colour bits (blue = bit 0, red = bit 1, green = bit 2 of the BASIC colour number). Unshifted data: the lynx-asm routine shifts each line by x mod 8 bits. Same format on the 48K, 96K and 128K."
+
+msgid "Camputers Lynx : routine Z80 d'affichage masqué (sjasmplus) + cassette .tap d'exemple"
+msgstr "Camputers Lynx: Z80 masked drawing routine (sjasmplus) + example .tap tape"
+
+msgid "lynx_draw.asm : routine lynx_draw (Z80A, sjasmplus) du modèle du mode (48K et 96K, ou 128K) : HL = frame lynx-planar, DE = colonne x en pixels, C = ligne y (0–251) ; Cy = 1 et rien d'écrit si x + w dépasse la ligne (256 ou 512 pixels) ou y + h > 252 ; détruit AF, AF', BC, DE, HL. Chaque ligne est décalée de x mod 8 bits, puis chaque octet de chaque plan est écrit par la routine de la ROM qu'utilise l'affichage des caractères ($08B6 sur le 48K et le 96K, $0AF2 et $0AF7 sur le 128K), seule à pouvoir lire la mémoire vidéo : ROM d'origine requise. exemple.asm : sjasmplus exemple.asm produit exemple.tap (programme en $7000) ; MLOAD \"EXEMPLE\" puis lecture de la cassette : le programme remplit l'écran d'un motif aux 8 couleurs et affiche la première frame à quatre positions (décalages 0, 3, 5 et 7)."
+msgstr "lynx_draw.asm: lynx_draw routine (Z80A, sjasmplus) for the mode's model (48K and 96K, or 128K): HL = lynx-planar frame, DE = column x in pixels, C = line y (0–251); Cy = 1 and nothing written if x + w exceeds the line (256 or 512 pixels) or y + h > 252; clobbers AF, AF', BC, DE, HL. Each line is shifted by x mod 8 bits, then each byte of each plane is written by the ROM routine used for character output ($08B6 on the 48K and 96K, $0AF2 and $0AF7 on the 128K), the only code able to read video memory: original ROM required. exemple.asm: sjasmplus exemple.asm produces exemple.tap (program at $7000); MLOAD \"EXEMPLE\" then play the tape: the program fills the screen with an 8-colour pattern and draws the first frame at four positions (shifts 0, 3, 5 and 7)."
+
+msgid "Lynx 48K et 96K"
+msgstr "Lynx 48K and 96K"
+
+msgid "Lynx 128K"
+msgstr "Lynx 128K"
+
+msgid "largeur {} : 512 pixels au plus (écran du Lynx 128K)"
+msgstr "width {}: 512 pixels at most (Lynx 128K screen)"
+
+msgid "hauteur {} : l'écran du Lynx compte {LINES} lignes"
+msgstr "height {}: the Lynx screen has {LINES} lines"
+
+msgid "pixel ({}, {}) : couleur hors des 8 couleurs du Lynx"
+msgstr "pixel ({}, {}): colour outside the Lynx's 8 colours"
+
+msgid "frame Lynx incohérente : {why}"
+msgstr "inconsistent Lynx frame: {why}"
+
+msgid "en-tête tronqué"
+msgstr "truncated header"
+
+msgid "largeur {width}, {w} octets par ligne, hauteur {h}"
+msgstr "width {width}, {w} bytes per line, height {h}"
+
+msgid "couleur sous le pixel transparent ({x}, {y})"
+msgstr "colour under the transparent pixel ({x}, {y})"
+
+msgid "frame Lynx tronquée ou incohérente"
+msgstr "truncated or inconsistent Lynx frame"
+
+msgid "nom de cassette « {} » : ASCII, sans guillemet, non vide"
+msgstr "tape name \"{}\": ASCII, no quote, not empty"
+
+msgid "programme de {} octets : 1 à 65 535 octets"
+msgstr "program of {} bytes: 1 to 65,535 bytes"
+
+msgid "cassette Lynx : {why}"
+msgstr "Lynx tape: {why}"
+
+msgid "nom absent"
+msgstr "missing name"
+
+msgid "nom non fermé"
+msgstr "unterminated name"
+
+msgid "type autre que M (code machine)"
+msgstr "type other than M (machine code)"
+
+msgid "fichier tronqué"
+msgstr "truncated file"
+
+msgid "programme tronqué"
+msgstr "truncated program"
+
+msgid "fin tronquée"
+msgstr "truncated end"
+
+msgid "somme ${:02X} au lieu de ${:02X}"
+msgstr "sum ${:02X} instead of ${:02X}"
+
+msgid "un seul bloc attendu (octet ${:02X})"
+msgstr "a single block expected (byte ${:02X})"
+
+msgid "octets en trop après l'adresse d'exécution"
+msgstr "extra bytes after the execution address"

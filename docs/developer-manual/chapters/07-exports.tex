@@ -450,6 +450,8 @@ compatible (section~\ref{sec:codegen}).
   \code{hector-hr} & \code{hector/sw-hr} (12~décembre 2026, ADR-081) & \code{base\_<sprite>.hhr} par sprite (en-tête de 13~octets, quatre blocs décalés de paires masque/données ; section~\ref{sec:exp-hector}) ; manifeste : registres \hex{\$1000}/\hex{\$1800} ; \code{EmulatorVerified} \\
   \code{hector-asm} & idem & \code{hector\_draw.asm} (routine Z80), \code{base\_exemple.hhr} (première frame), \code{exemple.asm} (→ \code{exemple.k7}, cassette écrite par sjasmplus, programme en \hex{\$6000} ; omis au-delà de 24\,000~octets de frame ; section~\ref{sec:asm-hector}) ; \code{EmulatorVerified} \\
   \code{hector-forth} & idem (ADR-082) & \code{base.fth} (Forth Pampuk : frames \code{hector-hr} compilées par \texttt{H,}, mots \texttt{AFFICHE}, \texttt{RESTAURE}, \texttt{COULEURS}, exemple \texttt{DEMO}), \code{base.for} (écrans de 822~octets pour \texttt{1 LOAD}) ; refus au-delà de \hex{\$DD3C} ; section~\ref{sec:forth-hector-dev} ; \code{EmulatorVerified} \\
+  \code{lynx-planar} & \code{lynx/sw-48k}, \code{sw-128k} (13~décembre 2026, ADR-084) & \code{base\_<sprite>.lyp} par sprite (en-tête de 4~octets, puis par ligne masque, bleu, rouge, vert ; section~\ref{sec:exp-lynx}) ; \code{EmulatorVerified} \\
+  \code{lynx-asm} & idem & \code{lynx\_draw.asm} (routine Z80 du modèle du mode), \code{base\_exemple.lyp} (première frame), \code{exemple.asm} (→ \code{exemple.tap}, cassette écrite par sjasmplus, programme en \hex{\$7000}, \code{MLOAD} ; omis si la frame ne tient pas sous la pile ; section~\ref{sec:asm-lynx}) ; \code{EmulatorVerified} \\
   \code{msx2-sprites} & \code{msx2/hw-sprite-m2}, \code{hw-composite} ; mêmes modes sur \code{msx2plus} et \code{msx-turbo-r} (ADR-045) & \code{base.pat} (motifs), \code{base.col} (16 octets par frame ; mode composé : par plan, bit CC posé, section~\ref{sec:compose-v9938}), \code{base.pal} (2 octets par entrée de la palette du premier sprite, au plus 32), \code{base-scene<k>.col} (table de couleurs d'une scène à OU ou à sprites composés) ; grille × couches : un motif et une table par tuile occupée, case par case (section~\ref{sec:export-v9938-grille}) ; mêmes octets sur les trois machines ; \code{EmulatorVerified} (MSX2, MSX2+ et turbo~R, modes simple et composé) \\
   \code{msx2-rom} & idem & \code{base.pat}, \code{base.col}, \code{base.pal}, \code{exemple.asm} (→ \code{exemple.rom} ; mode composé : plans superposés, 8 par rangée ; grille × couches : tuiles décalées, \code{grid\_rom\_layout} à 8 par ligne, R1 = \hex{40} en tuiles 8×8) ; \code{EmulatorVerified} (jalon~3 ; MSX2+ et turbo~R le 26~novembre 2026 ; mode composé le 4~décembre ; grille le 10~décembre) \\
   \code{msx-basic-}\allowbreak\code{sprites} & \code{msx1/hw-sprite} ; \code{hw-sprite-m2} du MSX2, du MSX2+ et du turbo~R (28~novembre 2026) & \code{base.bas} (MSX-BASIC : \code{SCREEN m,t}, chargeur des \code{DATA} vers \code{SPRITE\$(motif)} et, en mode~2, \code{C\$(motif)} ; palette par \code{COLOR=} ; exemple), \code{base.dsk} (720~Ko FAT12 : \code{AUTOEXEC.BAS}, \code{SPRITES.BAS}) ; options (tableau~\ref{tab:msx-basic-options}) ; \code{EmulatorVerified} (section~\ref{sec:basic-msx-archi}) \\
@@ -2141,6 +2143,77 @@ figure~\ref{fig:hector-memoire}.
 Lecture de $s = 1$, ligne~0 : les pixels 1, 2, 3 tombent dans les bits
 3--2, 5--4, 7--6 (données \hex{E4} = \code{11 10 01 00}) et seul le pixel
 de gauche de l'octet (bits 1--0) est conservé (masque \hex{03}).
+
+\subsection{Camputers Lynx : \code{.lyp} (ajout de l'utilisateur, 2026-12-13)}
+\label{sec:exp-lynx}
+
+Référence \code{[lynx]} \cite{mame-lynx,chibi-lynx}. Module
+\fichier{native/lynx.rs}, exporteurs \code{lynx-planar}
+(\code{export::LynxPlanar}) et \code{lynx-asm} (\code{export::LynxAsm})
+(machine \code{lynx}, modes \code{sw-48k} et \code{sw-128k},
+section~\ref{sec:mat-lynx}), statut \code{EmulatorVerified} ;
+\code{lynx-planar} est aussi la source de \code{code-c}, \code{code-rust}
+et \code{code-python}. Disposition : figure~\ref{fig:lynx-memoire}.
+
+\begin{itemize}
+  \item \textbf{frame} (\code{encode\_frame(ctx, frame)}, fichier
+    \code{base\_<sprite>.lyp}, frames à la suite) : en-tête de 4~octets
+    (\code{HEADER}) : $W = \lceil w/8 \rceil$ (\code{row\_bytes}), $h$,
+    $w$ sur 2~octets (poids faible d'abord) ; puis, ligne par ligne, $W$
+    octets de masque, $W$ du plan bleu, $W$ du rouge, $W$ du vert. Pixel
+    $p$ dans l'octet $\lfloor p/8 \rfloor$, bit $7 - p \bmod 8$ ; masque
+    à~1 = transparent ou bourrage, 0 = pixel ; plan $k$ = bit $k$ du
+    numéro de couleur (\code{ctx.codes}). Longueur : \code{encoded\_len}
+    $= 4 + 4Wh$. Même format pour les deux modes ;
+  \item \textbf{pas de décalage précalculé} (contrairement à
+    \code{hector-hr}) : la routine décale la ligne de $x \bmod 8$ bits ;
+    chaque octet d'écran coûte de toute façon trois appels à la ROM
+    (ADR-084) ;
+  \item \textbf{refus} : couleur hors de 0--7, largeur hors de 1--512,
+    hauteur hors de 1--252 ; \code{run\_export} refuse d'abord tout projet
+    non conforme (palette modifiée : \code{palette.fixed}) ;
+  \item \textbf{décodeur inverse} : \code{decode\_frame(octets)} rend la
+    taille et la couleur de chaque pixel (\code{None} = transparent) ;
+    refuse un en-tête incohérent, des données tronquées ou un bit de plan
+    sous un pixel transparent ;
+  \item \textbf{modèle} : \code{Screen} (\code{bpl} = 32 ou 64, trois
+    plans de 252 lignes ; \code{filled(bpl, motif)}, \code{draw(octets,
+    x, y)} qui reproduit \code{lynx\_draw} — tampons de $W + 1$ octets
+    décalés, 1 entrant dans le masque, 0 dans les plans, octet de masque
+    \hex{FF} sauté — et rend \code{false} sans rien écrire si $x + w$
+    dépasse la ligne ou $y + h > 252$ ; \code{value(x, y)}) ; employé par
+    les tests (colonnes 0, 1, 3, 5, 7, 8, 101 et le bord droit, sur les
+    deux largeurs), \code{lynx\_full\_workflow} et \crate{sprite-verify
+    lynx} ;
+  \item \textbf{cassette} : \fichier{native/lynx\_tap.rs} (\code{write},
+    \code{read}, \code{checksum}, \code{MachineCode}) écrit et relit le
+    \code{.tap} de \code{MLOAD} : \code{"NOM"}, \code{M}, longueur,
+    adresse, octets, somme sur un octet, \code{E}, exécution, poids fort de
+    l'exécution \cite{mame-lynx-tap} ; employé par les tests et par
+    \crate{sprite-verify} pour contrôler la cassette produite par
+    l'assembleur.
+\end{itemize}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Vecteur Lynx (\code{native::lynx::tests::reference\_vector}
+    et \code{lynx\_planar\_reference\_vector\_and\_manifest}) : sprite
+    10×2, ligne~0 = couleurs 0 à~7 puis 7, 1 ; ligne~1 = jaune en~1, cyan
+    en~9, le reste transparent.}
+  \label{tab:vec-lynx}
+  \small
+  \begin{tabularx}{\linewidth}{@{}lX@{}}
+    \toprule
+    Partie & Octets \\
+    \midrule
+    en-tête & \hex{02 02 0A 00} \\
+    ligne 0 & masque \hex{00 3F}, bleu \hex{55 C0}, rouge \hex{33 80}, vert \hex{0F 80} \\
+    ligne 1 & masque \hex{BF BF}, bleu \hex{00 40}, rouge \hex{40 00}, vert \hex{40 40} \\
+    sprite 13×9 neuf & 76~octets, en-tête \hex{02 09 0D 00} (\code{sprite-cli}) \\
+    couleur 8 ; hauteur 253 & refus \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
 
 \subsection{Coleco ADAM : Graphic~II, \code{.g2s} (ajout de l'utilisateur, 2026-12-12)}
 \label{sec:exp-adam}
@@ -6251,6 +6324,63 @@ ROM du HRX, en \hex{\$021C}, met \code{SP} = \hex{\$C000} et saute en
 relus, en-têtes, longueur, premiers octets du programme
 \hex{F3 31 00 C0 32 00 08 3E 38 32 00 10 3E 19 32 00}, données en fin,
 routine seule assemblable avec les deux constantes).
+
+\subsection{Camputers Lynx : \code{lynx\_draw} et cassette \code{.tap} (2026-12-13)}
+\label{sec:asm-lynx}
+
+Exporteur \code{lynx-asm} (\code{export::LynxAsm}, ADR-084) ;
+générateurs \code{asm::lynx\_draw\_routine(LynxModel)} et
+\code{asm::lynx\_example\_tap(\&LynxExample \{ model, tap, name, data,
+pattern, positions \})} ; \code{LynxModel::of\_mode} donne
+\code{Lynx48} (\code{sw-48k}) ou \code{Lynx128} (\code{sw-128k}) ; motif
+\code{LYNX\_PATTERN} = bleu \hex{55}/\hex{AA}, rouge \hex{33}/\hex{CC}, vert
+\hex{0F}/\hex{F0} (lignes paires/impaires : les 8 couleurs dans chaque
+octet), positions \code{lynx\_example\_positions(largeur, w, h)} (jusqu'à
+quatre copies en $x \equiv 0, 3, 5, 7 \pmod 8$ à partir de (8,~6),
+rangée suivante au besoin ; (0,~0) à défaut). Assembleur : sjasmplus
+\cite{sjasmplus}.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Contrat de \code{lynx\_draw} (commentaires d'en-tête de
+    \code{asm::lynx\_draw\_routine}).}
+  \label{tab:asm-lynx}
+  \small
+  \begin{tabularx}{\linewidth}{@{}lX@{}}
+    \toprule
+    Élément & Valeur \\
+    \midrule
+    CPU, assembleur & Z80A (4~MHz sur le 48K et le 96K, 6~MHz sur le 128K dans MAME) ; sjasmplus 1.21 \\
+    Entrée & HL = frame \code{.lyp} ; DE = $x$ en pixels (0--255 ; 0--511 sur le 128K) ; C = $y$ (0--251) \\
+    Effet & par ligne : copie dans \code{lyd\_buf} (4 tampons de \code{LYNX\_BPL}~+~1 octets), décalage de $x \bmod 8$ bits (\code{RR (HL)}, Cy = 1 pour le masque, 0 pour les plans) ; pour chaque octet dont le masque n'est pas \hex{FF}, trois appels à la ROM : 48K/96K \code{CALL \$08B6} (A = port \hex{\$7F} \hex{\$63} ou \hex{\$65}, A' = port \hex{\$80} \hex{\$E8} ou \hex{\$E4}, BC = \hex{\$8000} ou \hex{\$C000}, HL = $32y + \lfloor x/8 \rfloor$, E = masque, D = plan) ; 128K \code{CALL \$0AF2} (bleu à HL~+~\hex{\$4000}, rouge à HL) et \code{CALL \$0AF7} (vert à HL~+~\hex{\$8000}), HL = \hex{\$100} + $64y + \lfloor x/8 \rfloor$ \\
+    Sortie & Cy = 0 dessiné ; Cy = 1, rien d'écrit si $y + h > 252$ ou $x + w$ > 256 (512) ; $h = 0$ : Cy = 0, rien \\
+    Détruit & AF, AF', BC, DE, HL ; variables et tampons après la routine ; pile de l'appelant en RAM \\
+    Interruptions & 48K/96K : \code{LD A,I}, \code{DI}, rétablies à la fin si elles étaient permises ; 128K : la ROM masque chaque accès et ne fait \code{EI} que si \hex{\$61E3} = 0 \\
+    Conditions & ROM d'origine en place (BASIC), ports dans l'état du BASIC ; aucune attente du retour de trame \\
+    Granularité & 1~pixel en $x$ et en $y$ ; aucun découpage \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\fichier{exemple.asm} : \code{DEVICE NOSLOT64K}, \code{ORG \$7000}
+(\code{LYNX\_ORG}) ; \code{DI} ; trois appels à \code{remplir}, qui écrit
+un plan entier \emph{sans appel ni empilement} pendant que la RAM n'est
+pas écrite (48K : \code{OUT (\$7F)} = \hex{\$03} ou \hex{\$05},
+\code{OUT (\$80)} = \hex{\$20}, puis 0 ; 128K : port \hex{\$82} =
+\hex{\$E0} ou \hex{\$C0} | bits bas de \hex{\$61E5}, port \hex{\$80} =
+\hex{\$61E4} | \hex{\$20}, puis valeurs du BASIC) ; \code{call lynx\_draw}
+par position, \code{JR \$} ; routine et données (\code{INCBIN}) ;
+\code{ASSERT fin <= \$9E00} (48K : pile en \hex{\$9FF8} sur un vrai 48K)
+ou \code{\$DE00} (128K) ; \code{LynxModel::example\_frame\_max} (frame de
+10\,776 ou 27\,160~octets au plus), sinon exemple omis avec une note.
+Puis \code{OUTPUT "exemple.tap"} et \code{ORG 0} : nom, \code{M},
+\code{dw LONGUEUR, debut}, octets relus par \code{\{b pointeur\}}, somme
+calculée par l'assembleur dans un \code{DUP}, \code{E}, \code{dw debut},
+\code{db HIGH debut}. Tests : \code{lynx\_example\_tap\_assembles}
+(petit sprite et 96×64 sur les deux modèles : cassette relue par
+\code{lynx\_tap::read}, chargement et exécution en \hex{\$7000}, fin sous
+la pile, premiers octets \hex{F3 3E}, données en fin, routine seule
+assemblable) et \code{lynx\_asm\_without\_example\_when\_the\_frame\_is\_too\_large}.
 
 \subsection{Atari Falcon : \code{falcon\_draw\_masked} et \code{falcon\_tc\_draw} (jalon~5)}
 \label{sec:asm-falcon}

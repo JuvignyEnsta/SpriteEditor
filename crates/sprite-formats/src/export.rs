@@ -39,15 +39,16 @@
 //! `falcon-sprite` et `falcon-asm` (Hatari 2.4.1, Falcon) ;
 //! `archimedes-sprite` et `archimedes-asm` (MAME 0.264, aa310) ;
 //! `tms-graphic2`, `coleco-rom` et `msx1-patterns` pour le Coleco ADAM
-//! (MAME 0.264, pilote `adam`, 2026-12-12, ADR-078). Relancer `cargo run -p sprite-verify` après toute
+//! (MAME 0.264, pilote `adam`, 2026-12-12, ADR-078) ; `lynx-planar` et `lynx-asm`
+//! (MAME 0.264, pilotes `lynx48k`, `lynx96k` et `lynx128k`, 2026-12-13, ADR-084). Relancer `cargo run -p sprite-verify` après toute
 //! modification de ces encodeurs.
 
 use crate::atlas::{self, AtlasOptions};
 use crate::error::FormatError;
 use crate::native::{
     ScopedFrame, amiga, amiga_planar, apple2, apple2gs, archimedes, atari, c64, cga, cpc, cpcplus,
-    dai, ega, enterprise, hector, hex, msx1, msx2, msx2_bitmap, msx2plus, next, oric, pc, plus4,
-    ql, rp6502, sam, sanitize, scoped_frames, spectrum, tandy, thomson, tms_graphic2, vga,
+    dai, ega, enterprise, hector, hex, lynx, msx1, msx2, msx2_bitmap, msx2plus, next, oric, pc,
+    plus4, ql, rp6502, sam, sanitize, scoped_frames, spectrum, tandy, thomson, tms_graphic2, vga,
 };
 use crate::png_io::encode_png;
 use sprite_core::{HwColor, Project, SpriteRef, Transparency};
@@ -364,6 +365,8 @@ static EXPORTERS: &[&dyn Exporter] = &[
     &HectorHr,
     &HectorAsm,
     &HectorForth,
+    &LynxPlanar,
+    &LynxAsm,
     &VgaLinear,
     &VgaAsm,
     &CgaLinear,
@@ -7115,6 +7118,219 @@ pub fn hector_example_positions(w: u32, h: u32) -> Vec<(u8, u8)> {
             break;
         }
         out.push((x as u8, y as u8));
+        cx = x + w + 4;
+    }
+    if out.is_empty() {
+        out.push((0, 0));
+    }
+    out
+}
+
+// ---------------------------------------------------------------------------
+// Camputers Lynx 48K, 96K et 128K (trois plans de bits)
+// ---------------------------------------------------------------------------
+
+/// Statut des exports Lynx : vecteur de référence, décodeur inverse, modèle
+/// de l'écran, programme assemblé, et `sprite-verify lynx` (MAME 0.264,
+/// pilotes `lynx48k` avec ses deux jeux de ROM, `lynx96k` et `lynx128k` :
+/// écran entier identique au modèle).
+const LYNX_STATUS: ExportStatus = ExportStatus::EmulatorVerified;
+
+/// Sprite logiciel masqué du Lynx : masque et trois plans par ligne.
+pub struct LynxPlanar;
+
+impl Exporter for LynxPlanar {
+    fn id(&self) -> &'static str {
+        "lynx-planar"
+    }
+    fn name(&self) -> &'static str {
+        t("Camputers Lynx : sprite masqué en trois plans (bleu, rouge, vert)")
+    }
+    fn status(&self) -> ExportStatus {
+        LYNX_STATUS
+    }
+    fn description(&self) -> &'static str {
+        t(
+            "Par frame : en-tête de 4 octets (W = largeur en octets (w + 7) / 8, hauteur h, largeur w en \
+         pixels sur 2 octets, poids faible d'abord), puis pour chaque ligne W octets de masque, W du plan \
+         bleu, W du rouge, W du vert. Pixel p de la ligne dans l'octet p / 8, bit 7 − p mod 8 (pixel de \
+         gauche dans le bit 7, comme la mémoire vidéo) ; masque 1 = pixel transparent (écran conservé), \
+         0 = pixel du sprite ; plans : bits de la couleur (bleu = bit 0, rouge = bit 1, vert = bit 2 du \
+         numéro de couleur du BASIC). Données non décalées : la routine de lynx-asm décale chaque ligne \
+         de x mod 8 bits. Même format sur le 48K, le 96K et le 128K.",
+        )
+    }
+    fn supports(&self, machine: &str, mode: &str) -> bool {
+        machine == "lynx" && crate::asm::LynxModel::of_mode(mode).is_some()
+    }
+    fn export(&self, ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatError> {
+        let mut files = Vec::new();
+        let mut manifest = Vec::new();
+        let mut records = Vec::new();
+        for &sref in &ctx.sprites {
+            let sprite = ctx.project.sprite(sref)?;
+            let cc = ColorContext::for_sprite(ctx.mode, ctx.project, sprite);
+            let frames = scoped_frames(ctx.project, &[sref]);
+            let len = lynx::encoded_len(sprite.size);
+            let mut bytes = Vec::new();
+            for f in &frames {
+                bytes.extend(lynx::encode_frame(&cc, f.frame)?);
+            }
+            let name = format!("{}_{}.lyp", ctx.base, sanitize(&sprite.name));
+            manifest.push(tr!(
+                "{name} : « {} » {}×{}, {} frame(s) de {len} octets ({} octets par ligne et par plan)",
+                sprite.name,
+                sprite.size.width,
+                sprite.size.height,
+                frames.len(),
+                lynx::row_bytes(sprite.size.width)
+            ));
+            manifest.extend(frame_index_lines(&frames, |_| len));
+            if let Some(first) = bytes.get(..bytes.len().min(16)) {
+                manifest.push(tr!("  premiers octets : {}", hex(first)));
+            }
+            records.push((name.clone(), offsets(frames.iter().map(|_| len))));
+            files.push(OutputFile { name, bytes });
+        }
+        Ok(ExportOutput {
+            files,
+            manifest,
+            records,
+        })
+    }
+}
+
+/// Routine Z80 d'affichage masqué Lynx + programme d'exemple (cassette
+/// `.tap` produite par sjasmplus).
+pub struct LynxAsm;
+
+impl Exporter for LynxAsm {
+    fn id(&self) -> &'static str {
+        "lynx-asm"
+    }
+    fn name(&self) -> &'static str {
+        t("Camputers Lynx : routine Z80 d'affichage masqué (sjasmplus) + cassette .tap d'exemple")
+    }
+    fn status(&self) -> ExportStatus {
+        LYNX_STATUS
+    }
+    fn description(&self) -> &'static str {
+        t(
+            "lynx_draw.asm : routine lynx_draw (Z80A, sjasmplus) du modèle du mode (48K et 96K, ou 128K) : \
+         HL = frame lynx-planar, DE = colonne x en pixels, C = ligne y (0–251) ; Cy = 1 et rien d'écrit si \
+         x + w dépasse la ligne (256 ou 512 pixels) ou y + h > 252 ; détruit AF, AF', BC, DE, HL. Chaque \
+         ligne est décalée de x mod 8 bits, puis chaque octet de chaque plan est écrit par la routine de la \
+         ROM qu'utilise l'affichage des caractères ($08B6 sur le 48K et le 96K, $0AF2 et $0AF7 sur le \
+         128K), seule à pouvoir lire la mémoire vidéo : ROM d'origine requise. exemple.asm : sjasmplus \
+         exemple.asm produit exemple.tap (programme en $7000) ; MLOAD \"EXEMPLE\" puis lecture de la \
+         cassette : le programme remplit l'écran d'un motif aux 8 couleurs et affiche la première frame à \
+         quatre positions (décalages 0, 3, 5 et 7).",
+        )
+    }
+    fn supports(&self, machine: &str, mode: &str) -> bool {
+        LynxPlanar.supports(machine, mode)
+    }
+    fn export(&self, ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatError> {
+        let model = crate::asm::LynxModel::of_mode(ctx.mode.id).ok_or_else(|| {
+            FormatError::Unsupported(tr!("mode {} : pas un mode du Lynx", ctx.mode.id))
+        })?;
+        let f = scoped_frames(ctx.project, &ctx.sprites)
+            .into_iter()
+            .next()
+            .ok_or_else(|| FormatError::Unsupported(tr!("aucun sprite")))?;
+        let cc = ColorContext::for_sprite(ctx.mode, ctx.project, f.sprite);
+        let data = lynx::encode_frame(&cc, f.frame)?;
+        let mut files = vec![OutputFile {
+            name: "lynx_draw.asm".into(),
+            bytes: crate::asm::lynx_draw_routine(model).into_bytes(),
+        }];
+        let mut manifest = vec![tr!(
+            "lynx_draw.asm : routine lynx_draw ({}) ; appelle la ROM d'origine ({}).",
+            match model {
+                crate::asm::LynxModel::Lynx48 => t("Lynx 48K et 96K"),
+                crate::asm::LynxModel::Lynx128 => t("Lynx 128K"),
+            },
+            match model {
+                crate::asm::LynxModel::Lynx48 => "$08B6",
+                crate::asm::LynxModel::Lynx128 => "$0AF2, $0AF7",
+            }
+        )];
+        if data.len() > model.example_frame_max() {
+            manifest.push(tr!(
+                "Pas de programme d'exemple : la première frame ({} octets) ne tient pas entre $7000 et la pile du BASIC avec le programme (au plus {} octets).",
+                data.len(),
+                model.example_frame_max()
+            ));
+            return Ok(ExportOutput {
+                files,
+                manifest,
+                records: Vec::new(),
+            });
+        }
+        let size = f.frame.size();
+        let positions = lynx_example_positions(model.width(), size.width, size.height);
+        let dn = format!("{}_exemple.lyp", ctx.base);
+        let program = crate::asm::lynx_example_tap(&crate::asm::LynxExample {
+            model,
+            tap: "exemple.tap",
+            name: LYNX_TAPE_NAME,
+            data: &dn,
+            pattern: LYNX_PATTERN,
+            positions: &positions,
+        });
+        let places: Vec<String> = positions
+            .iter()
+            .map(|(x, y)| format!("({x}, {y})"))
+            .collect();
+        manifest.push(tr!(
+            "exemple.asm : « {} », frame {}, aux positions {} ; fond : 8 couleurs (motif des plans bleu, rouge, vert). sjasmplus exemple.asm produit exemple.tap ; chargement : MLOAD \"{LYNX_TAPE_NAME}\" puis lecture de la cassette.",
+            f.sprite.name,
+            f.frame_index,
+            places.join(", ")
+        ));
+        files.push(OutputFile {
+            name: dn,
+            bytes: data,
+        });
+        files.push(OutputFile {
+            name: "exemple.asm".into(),
+            bytes: program.into_bytes(),
+        });
+        Ok(ExportOutput {
+            files,
+            manifest,
+            records: Vec::new(),
+        })
+    }
+}
+
+/// Nom de la cassette du programme d'exemple Lynx (`MLOAD "EXEMPLE"`).
+pub const LYNX_TAPE_NAME: &str = "EXEMPLE";
+
+/// Motif du fond du programme d'exemple Lynx : octets (bleu, rouge, vert)
+/// des lignes paires et impaires. Chaque groupe de 8 pixels montre les 8
+/// couleurs (0 à 7 sur les lignes paires, 7 à 0 sur les impaires).
+pub const LYNX_PATTERN: [[u8; 3]; 2] = [[0x55, 0x33, 0x0F], [0xAA, 0xCC, 0xF0]];
+
+/// Positions (x, y) en pixels de la frame dans le programme d'exemple Lynx
+/// (écran de `screen_w` pixels) : jusqu'à quatre copies, la copie `k` en
+/// colonne `x ≡ [0, 3, 5, 7][k] (mod 8)` pour montrer les décalages, de
+/// gauche à droite à partir de (8, 6), en passant à la rangée suivante
+/// quand la copie dépasse la ligne ; au moins (0, 0).
+pub fn lynx_example_positions(screen_w: u32, w: u32, h: u32) -> Vec<(u16, u8)> {
+    const SHIFTS: [u32; 4] = [0, 3, 5, 7];
+    let mut out = Vec::new();
+    let (mut cx, mut y) = (8u32, 6u32);
+    for s in SHIFTS {
+        let mut x = cx.next_multiple_of(8) + s;
+        if x + w > screen_w {
+            y += h + 4;
+            x = 8 + s;
+        }
+        if y + h > lynx::LINES || x + w > screen_w {
+            break;
+        }
+        out.push((x as u16, y as u8));
         cx = x + w + 4;
     }
     if out.is_empty() {
@@ -21445,6 +21661,198 @@ CONSTANT SN
             // Routine seule : assemblable avec les deux constantes.
             let alone = "HEC_VRAM EQU 0xC000\nHEC_LINES EQU 228\n        OUTPUT \"r.bin\"\n\
                          \x20       ORG 0x8000\n        INCLUDE \"hector_draw.asm\"\n";
+            std::fs::write(dir.join("seule.asm"), alone).unwrap();
+            let r = std::process::Command::new("sjasmplus")
+                .args(["--nologo", "seule.asm"])
+                .current_dir(&dir)
+                .output()
+                .unwrap();
+            assert!(r.status.success(), "{}", String::from_utf8_lossy(&r.stdout));
+            std::fs::remove_dir_all(&dir).unwrap();
+        }
+    }
+
+    // -----------------------------------------------------------------------
+    // Camputers Lynx 48K, 96K et 128K (ADR-084)
+    // -----------------------------------------------------------------------
+
+    /// 10×2 du mode `mode_id` : ligne 0 = couleurs 0 à 7 puis 7, 1 ; ligne 1
+    /// = jaune en 1, cyan en 9, le reste transparent (vecteur de
+    /// `native::lynx::tests::reference_vector`).
+    fn lynx_project(mode_id: &str) -> Project {
+        let (_, m) = find_mode("lynx", mode_id).unwrap();
+        let mut p = Project::new(
+            "Démo",
+            "lynx",
+            mode_id,
+            default_palette(m),
+            sprite_core::Size::new(10, 2),
+            0,
+        )
+        .unwrap();
+        let f = p.frame_mut(SpriteRef::new(0, 0).anim(0).frame(0)).unwrap();
+        for (x, v) in [0, 1, 2, 3, 4, 5, 6, 7, 7, 1].into_iter().enumerate() {
+            f.paint(
+                sprite_core::Point::new(x as i32, 0),
+                sprite_core::Ink::Color(v),
+                Transparency::Mask,
+            );
+        }
+        for x in 0..10 {
+            let ink = match x {
+                1 => sprite_core::Ink::Color(6),
+                9 => sprite_core::Ink::Color(5),
+                _ => sprite_core::Ink::Erase,
+            };
+            f.paint(sprite_core::Point::new(x, 1), ink, Transparency::Mask);
+        }
+        p
+    }
+
+    #[test]
+    fn lynx_planar_reference_vector_and_manifest() {
+        for mode_id in ["sw-48k", "sw-128k"] {
+            let p = lynx_project(mode_id);
+            let files = run_export(&p, "lynx-planar", &ExportScope::Project).unwrap();
+            let data = files.iter().find(|f| f.name.ends_with(".lyp")).unwrap();
+            #[rustfmt::skip]
+            let want: &[u8] = &[
+                2, 2, 10, 0,
+                0x00, 0x3F, 0x55, 0xC0, 0x33, 0x80, 0x0F, 0x80,
+                0xBF, 0xBF, 0x00, 0x40, 0x40, 0x00, 0x40, 0x40,
+            ];
+            assert_eq!(data.bytes, want, "{mode_id}");
+            let manifest = files
+                .iter()
+                .find(|f| f.name.ends_with(".manifest.txt"))
+                .unwrap();
+            let text = String::from_utf8_lossy(&manifest.bytes);
+            assert!(text.contains("20 octets"), "{text}");
+            let ids: Vec<&str> = exporters_for(&p).iter().map(|e| e.id()).collect();
+            assert!(ids.contains(&"lynx-planar") && ids.contains(&"lynx-asm"));
+        }
+        assert_eq!(
+            find_exporter("lynx-asm").unwrap().status(),
+            ExportStatus::EmulatorVerified
+        );
+    }
+
+    #[test]
+    fn lynx_export_refuses_a_non_compliant_project() {
+        let mut p = lynx_project("sw-48k");
+        p.palettes[0].entries[0] = HwColor(9); // hors des 8 couleurs
+        assert!(matches!(
+            run_export(&p, "lynx-planar", &ExportScope::Project),
+            Err(FormatError::NotCompliant { .. })
+        ));
+        assert!(run_export(&p, "lynx-asm", &ExportScope::Project).is_err());
+        // Plus haut que l'écran.
+        let (_, m) = find_mode("lynx", "sw-48k").unwrap();
+        let tall = Project::new(
+            "Haut",
+            "lynx",
+            "sw-48k",
+            default_palette(m),
+            sprite_core::Size::new(8, 253),
+            1,
+        )
+        .unwrap();
+        assert!(run_export(&tall, "lynx-planar", &ExportScope::Project).is_err());
+    }
+
+    #[test]
+    fn lynx_example_positions_show_the_shifts() {
+        let pos = lynx_example_positions(256, 10, 2);
+        assert_eq!(pos, vec![(8, 6), (27, 6), (53, 6), (79, 6)]);
+        for ((x, _), s) in pos.iter().zip([0, 3, 5, 7]) {
+            assert_eq!(x % 8, s);
+        }
+        assert_eq!(
+            lynx_example_positions(256, 96, 64),
+            vec![(8, 6), (115, 6), (13, 74), (127, 74)]
+        );
+        assert_eq!(
+            lynx_example_positions(512, 96, 64),
+            vec![(8, 6), (115, 6), (221, 6), (335, 6)]
+        );
+        assert_eq!(lynx_example_positions(256, 256, 252), vec![(0, 0)]);
+        assert_eq!(lynx_example_positions(256, 248, 10), vec![(8, 6)]);
+        assert_eq!(
+            lynx_example_positions(256, 240, 10),
+            vec![(8, 6), (11, 20), (13, 34), (15, 48)]
+        );
+    }
+
+    #[test]
+    fn lynx_asm_without_example_when_the_frame_is_too_large() {
+        let (_, m) = find_mode("lynx", "sw-128k").unwrap();
+        let p = Project::new(
+            "Plein",
+            "lynx",
+            "sw-128k",
+            default_palette(m),
+            sprite_core::Size::new(512, 252),
+            1,
+        )
+        .unwrap();
+        let files = run_export(&p, "lynx-asm", &ExportScope::Project).unwrap();
+        assert!(files.iter().any(|f| f.name == "lynx_draw.asm"));
+        assert!(!files.iter().any(|f| f.name == "exemple.asm"));
+    }
+
+    #[test]
+    fn lynx_example_tap_assembles() {
+        if std::process::Command::new("sjasmplus")
+            .arg("--version")
+            .output()
+            .is_err()
+        {
+            eprintln!("sjasmplus absent : assemblage non vérifié");
+            return;
+        }
+        let big = |mode_id: &str| {
+            let (_, m) = find_mode("lynx", mode_id).unwrap();
+            Project::new(
+                "Grand",
+                "lynx",
+                mode_id,
+                default_palette(m),
+                sprite_core::Size::new(96, 64),
+                1,
+            )
+            .unwrap()
+        };
+        for (tag, p, end) in [
+            ("48-petit", lynx_project("sw-48k"), 0x9E00),
+            ("48-grand", big("sw-48k"), 0x9E00),
+            ("128-petit", lynx_project("sw-128k"), 0xDE00),
+            ("128-grand", big("sw-128k"), 0xDE00),
+        ] {
+            let files = run_export(&p, "lynx-asm", &ExportScope::Project).unwrap();
+            let dir = std::env::temp_dir().join(format!("ex-lynx-{tag}-{}", std::process::id()));
+            write_outputs(&dir, &files).unwrap();
+            let r = std::process::Command::new("sjasmplus")
+                .args(["--nologo", "exemple.asm"])
+                .current_dir(&dir)
+                .output()
+                .unwrap();
+            assert!(
+                r.status.success(),
+                "{tag}: {}",
+                String::from_utf8_lossy(&r.stdout)
+            );
+            let tap = std::fs::read(dir.join("exemple.tap")).unwrap();
+            let prog = crate::native::lynx_tap::read(&tap).unwrap();
+            assert_eq!(prog.name, LYNX_TAPE_NAME);
+            assert_eq!((prog.load, prog.exec), (0x7000, 0x7000), "{tag}");
+            assert!(0x7000 + prog.data.len() <= end, "{tag}");
+            // DI, puis LD A,n du premier remplissage.
+            assert_eq!(&prog.data[..2], &[0xF3, 0x3E], "{tag}");
+            let data = files.iter().find(|f| f.name.ends_with(".lyp")).unwrap();
+            assert!(prog.data.ends_with(&data.bytes), "{tag} : données à la fin");
+            // Routine seule : assemblable sans le programme.
+            let alone =
+                "        OUTPUT \"r.bin\"\n        ORG 0x8000\n        INCLUDE \"lynx_draw.asm\"\n";
             std::fs::write(dir.join("seule.asm"), alone).unwrap();
             let r = std::process::Command::new("sjasmplus")
                 .args(["--nologo", "seule.asm"])

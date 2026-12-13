@@ -66,6 +66,9 @@
 //!   (application EXOS de type 5, mode PIXEL de Nick) ;
 //! - Z80 (sjasmplus), Micronique Hector : [`HECTOR_DRAW`] et
 //!   [`hector_example_k7`] (cassette `.k7` produite par l'assembleur) ;
+//! - Z80 (sjasmplus), Camputers Lynx 48K, 96K et 128K :
+//!   [`lynx_draw_routine`] et [`lynx_example_tap`] (cassette `.tap`
+//!   produite par l'assembleur, routines d'accès à la vidéo de la ROM) ;
 //! - 8086 (vasm `vasmx86_std`) : [`VGA_DRAW_MASKED`] et [`vga_example_com`]
 //!   (PC MCGA/VGA, mode 13h) ; [`CGA_DRAW_MASKED`], [`CGA_TEXT_DRAW_MASKED`]
 //!   et [`cga_example_com`] (PC CGA, 320×200 et 160×100) ;
@@ -3269,6 +3272,560 @@ pointeur = pointeur + 1
         data = e.data,
     )
 }
+
+/// Corps commun de la routine `lynx_draw` ; `@…@` = parties propres au
+/// modèle (voir [`lynx_draw_routine`]).
+const LYNX_DRAW_TEMPLATE: &str = r#"; ---------------------------------------------------------------------------
+@TITLE@
+;   Sortie : Cy = 0 si dessiné ; Cy = 1 et rien d'écrit si x + w > LYNX_WIDTH ou y + h > 252.
+;   Détruit : AF, AF', BC, DE, HL. Pile en RAM ; appels de la ROM (adresses ci-dessous).
+; ---------------------------------------------------------------------------
+LYNX_LINES  EQU 252
+LYNX_WIDTH  EQU @WIDTH@
+LYNX_BPL    EQU @BPL@
+LYD_STRIDE  EQU LYNX_BPL + 1
+lynx_draw:
+        ld a, (hl)              ; W = octets par ligne
+        ld (lyd_w), a
+        inc hl
+        ld a, (hl)              ; hauteur h
+        or a
+        ret z                   ; h = 0 : rien à dessiner (Cy = 0)
+        ld (lyd_h), a
+        add a, c                ; y + h
+        jp c, .hors
+        cp LYNX_LINES + 1
+        jp nc, .hors
+        inc hl
+        push hl
+        ld a, (hl)              ; largeur w en pixels
+        inc hl
+        ld h, (hl)
+        ld l, a
+        add hl, de              ; x + w
+        jp c, .hors_pile
+        ld a, l
+        sub LOW (LYNX_WIDTH + 1)
+        ld a, h
+        sbc a, HIGH (LYNX_WIDTH + 1)
+        jp nc, .hors_pile       ; x + w > LYNX_WIDTH
+        pop hl
+        inc hl
+        inc hl
+        ld (lyd_src), hl        ; première ligne de la frame
+        ld a, e
+        and 7
+        ld (lyd_s), a           ; décalage s = x mod 8
+        srl d                   ; DE = x / 8
+        rr e
+        srl d
+        rr e
+        srl d
+        rr e
+@ADDRESS@        ld (lyd_off), hl
+@IRQ_OFF@.ligne:
+        ld hl, (lyd_src)        ; copie de la ligne : masque, bleu, rouge, vert
+        ld de, lyd_buf
+        ld a, 0xFF              ; octet de bourrage du masque : transparent
+        call .copie
+        xor a                   ; octet de bourrage des plans : 0
+        call .copie
+        xor a
+        call .copie
+        xor a
+        call .copie
+        ld (lyd_src), hl
+        ld a, (lyd_s)
+        or a
+        jr z, .sortie
+        ld c, a
+.decale:
+        ld hl, lyd_buf          ; masque : des 1 entrent à gauche
+        scf
+        call .rot
+        ld hl, lyd_buf + LYD_STRIDE
+        or a                    ; plans : des 0 entrent à gauche
+        call .rot
+        ld hl, lyd_buf + 2 * LYD_STRIDE
+        or a
+        call .rot
+        ld hl, lyd_buf + 3 * LYD_STRIDE
+        or a
+        call .rot
+        dec c
+        jr nz, .decale
+.sortie:
+        ld a, (lyd_w)
+        inc a
+        ld (lyd_n), a           ; W + 1 octets à écrire
+        ld hl, lyd_buf
+        ld (lyd_p), hl
+        ld hl, (lyd_off)
+        ld (lyd_a), hl
+.octet: ld hl, (lyd_p)
+        ld a, (hl)              ; masque
+        inc a
+        jr z, .suivant          ; masque $FF : rien à dessiner
+        dec a
+@PLOT@.suivant:
+        ld hl, (lyd_p)
+        inc hl
+        ld (lyd_p), hl
+        ld hl, (lyd_a)
+        inc hl
+        ld (lyd_a), hl
+        ld a, (lyd_n)
+        dec a
+        ld (lyd_n), a
+        jr nz, .octet
+        ld hl, (lyd_off)        ; ligne suivante
+        ld bc, LYNX_BPL
+        add hl, bc
+        ld (lyd_off), hl
+        ld a, (lyd_h)
+        dec a
+        ld (lyd_h), a
+        jp nz, .ligne
+@IRQ_ON@.fini:  or a                    ; Cy = 0 : dessiné
+        ret
+.hors_pile:
+        pop hl
+.hors:  scf                     ; Cy = 1 : hors de l'écran, rien d'écrit
+        ret
+.copie:                         ; W octets de HL vers DE, puis l'octet A ; DE : tampon suivant
+        push de
+        ex af, af'
+        ld a, (lyd_w)
+        ld c, a
+        ld b, 0
+        ex af, af'
+        ldir
+        ld (de), a
+        pop de
+        ex de, hl
+        ld bc, LYD_STRIDE
+        add hl, bc
+        ex de, hl
+        ret
+.rot:                           ; W + 1 octets de HL décalés d'un bit à droite (Cy entrant)
+        ld a, (lyd_w)
+        inc a
+        ld b, a
+.rot1:  rr (hl)
+        inc hl
+        djnz .rot1
+        ret
+lyd_w:  db 0
+lyd_h:  db 0
+lyd_s:  db 0
+lyd_n:  db 0
+lyd_src: dw 0
+lyd_off: dw 0
+lyd_p:  dw 0
+lyd_a:  dw 0
+lyd_buf: ds 4 * LYD_STRIDE      ; masque, bleu, rouge, vert d'une ligne décalée
+"#;
+
+/// Modèle de Lynx d'un mode : 48K et 96K (`sw-48k`), ou 128K (`sw-128k`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LynxModel {
+    /// Lynx 48K et 96K : 256 pixels par ligne, ports `$7F` et `$80`.
+    Lynx48,
+    /// Lynx 128K : 512 pixels par ligne, ports `$82` et `$80`.
+    Lynx128,
+}
+
+impl LynxModel {
+    /// Modèle d'un mode de la machine `lynx` (`None` pour un autre mode).
+    pub fn of_mode(mode_id: &str) -> Option<Self> {
+        match mode_id {
+            "sw-48k" => Some(Self::Lynx48),
+            "sw-128k" => Some(Self::Lynx128),
+            _ => None,
+        }
+    }
+
+    /// Octets par ligne de la mémoire vidéo (32 ou 64).
+    pub fn bytes_per_line(self) -> u32 {
+        match self {
+            Self::Lynx48 => 32,
+            Self::Lynx128 => 64,
+        }
+    }
+
+    /// Largeur de l'écran en pixels (256 ou 512).
+    pub fn width(self) -> u32 {
+        8 * self.bytes_per_line()
+    }
+
+    /// Fin (exclue) du programme d'exemple : `$9E00` sur le 48K (la ROM
+    /// place la pile en `$9FF8` quand la RAM s'arrête en `$9FFF`, test de
+    /// `$0DCB`), `$DE00` sur le 128K (pile du BASIC en `$DFDA`).
+    pub fn example_end(self) -> u32 {
+        match self {
+            Self::Lynx48 => 0x9E00,
+            Self::Lynx128 => 0xDE00,
+        }
+    }
+
+    /// Taille maximale d'une frame incluse dans le programme d'exemple
+    /// (programme de moins de 1 000 octets chargé en `$7000`).
+    pub fn example_frame_max(self) -> usize {
+        self.example_end() as usize - LYNX_ORG as usize - 1_000
+    }
+}
+
+/// Adresse de chargement et d'exécution du programme d'exemple Lynx.
+pub const LYNX_ORG: u32 = 0x7000;
+
+/// Routine Z80 `lynx_draw` d'affichage masqué au pixel près sur l'écran du
+/// Lynx, format `lynx-planar` (`.lyp`, voir `native::lynx`).
+///
+/// - **CPU** : Z80A ; **assembleur** : sjasmplus (testé en 1.21.0) ;
+/// - **entrée** : `HL` = adresse d'une frame `lynx-planar`, `DE` = colonne
+///   `x` en pixels (0 à 255 ; 0 à 511 sur le 128K), `C` = ligne `y` (0 à
+///   251) ;
+/// - **effet** : chaque ligne est copiée et décalée de `x mod 8` bits dans
+///   un tampon de `W + 1` octets par plan ; pour chaque octet dont le masque
+///   n'est pas `$FF`, et pour les plans bleu, rouge et vert, `écran =
+///   (écran AND masque) OR plan`, **par la routine de la ROM** que BASIC
+///   utilise pour afficher les caractères (le processeur ne peut lire la
+///   mémoire vidéo que depuis la ROM) : `$08B6` sur le 48K et le 96K (`A` =
+///   port `$7F`, `A'` = port `$80`, `HL + BC` = adresse, `E` = masque, `D` =
+///   plan ; ROM d'origine, jeux 1 et 2 du 48K, ROM du 96K : octets
+///   identiques), `$0AF2` (bleu, rouge) et `$0AF7` (vert) sur le 128K (`HL`
+///   = adresse, `E`, `D`) ;
+/// - **sortie** : `Cy` = 0 si la frame est dessinée ; `Cy` = 1 et **rien**
+///   n'est écrit si elle dépasse la ligne (`x + w` > 256 ou 512) ou l'écran
+///   (`y + h > 252`) : aucun découpage ;
+/// - **détruit** : AF, AF', BC, DE, HL ; variables et tampons à la suite
+///   de la routine (`4 × (BPL + 1)` octets) ; pile : 4 octets en plus de
+///   l'adresse de retour, en RAM de l'utilisateur ;
+/// - **interruptions** : sur le 48K et le 96K, masquées pendant le dessin
+///   et rétablies si elles l'étaient (`LD A, I`) ; sur le 128K, la ROM les
+///   masque pendant chaque accès (puis `EI` seulement si `$61E3` = 0 ; 1
+///   sous BASIC) ;
+/// - **prérequis** : ROM d'origine en `$0000`–`$5FFF` (BASIC) ; ports `$7F`
+///   (ou `$82`) et `$80` dans l'état du BASIC.
+pub fn lynx_draw_routine(model: LynxModel) -> String {
+    let (title, address, irq_off, irq_on, plot) = match model {
+        LynxModel::Lynx48 => (
+            LYNX48_TITLE,
+            LYNX48_ADDRESS,
+            LYNX48_IRQ_OFF,
+            LYNX48_IRQ_ON,
+            LYNX48_PLOT,
+        ),
+        LynxModel::Lynx128 => (LYNX128_TITLE, LYNX128_ADDRESS, "", "", LYNX128_PLOT),
+    };
+    LYNX_DRAW_TEMPLATE
+        .replace("@TITLE@\n", title)
+        .replace("@WIDTH@", &model.width().to_string())
+        .replace("@BPL@", &model.bytes_per_line().to_string())
+        .replace("@ADDRESS@", address)
+        .replace("@IRQ_OFF@", irq_off)
+        .replace("@IRQ_ON@", irq_on)
+        .replace("@PLOT@", plot)
+}
+
+const LYNX48_TITLE: &str = r#"; lynx_draw : sprite masqué sur l'écran du Camputers Lynx 48K et 96K (format lynx-planar).
+;   CPU Z80A, sjasmplus ; ROM d'origine du 48K (jeux 1 et 2) et du 96K.
+;   Entrée : HL = frame lynx-planar, DE = colonne x (pixels, 0-255), C = ligne y (0-251).
+;   Écran : (écran AND masque) OR plan (bleu, rouge, vert), ligne décalée de x mod 8 bits,
+;   par la routine de la ROM en $08B6 (seule la ROM peut lire la mémoire vidéo).
+;   Interruptions masquées pendant le dessin, rétablies si elles l'étaient.
+"#;
+
+const LYNX128_TITLE: &str = r#"; lynx_draw : sprite masqué sur l'écran du Camputers Lynx 128K (format lynx-planar).
+;   CPU Z80A, sjasmplus ; ROM d'origine du 128K.
+;   Entrée : HL = frame lynx-planar, DE = colonne x (pixels, 0-511), C = ligne y (0-251).
+;   Écran : (écran AND masque) OR plan (bleu, rouge, vert), ligne décalée de x mod 8 bits,
+;   par les routines de la ROM en $0AF2 et $0AF7 (seule la ROM peut lire la mémoire vidéo).
+;   Interruptions : la ROM les masque pendant chaque accès.
+"#;
+
+const LYNX48_ADDRESS: &str = r#"        ld l, c                 ; adresse = 32 × y + x / 8
+        ld h, 0
+        add hl, hl
+        add hl, hl
+        add hl, hl
+        add hl, hl
+        add hl, hl
+        add hl, de
+"#;
+
+const LYNX128_ADDRESS: &str = r#"        ld l, c                 ; adresse = $100 + 64 × y + x / 8
+        ld h, 0
+        add hl, hl
+        add hl, hl
+        add hl, hl
+        add hl, hl
+        add hl, hl
+        add hl, hl
+        add hl, de
+        inc h
+"#;
+
+const LYNX48_IRQ_OFF: &str = r#"        ld a, i                 ; P/V = état des interruptions
+        push af
+        di
+"#;
+
+const LYNX48_IRQ_ON: &str = r#"        pop af
+        jp po, .fini            ; interruptions rétablies si elles l'étaient
+        ei
+"#;
+
+const LYNX48_PLOT: &str = r#"        ld e, a                 ; E = masque
+        ld bc, LYD_STRIDE
+        add hl, bc
+        ld d, (hl)              ; D = plan bleu
+        push hl
+        ld hl, (lyd_a)
+        ld bc, 0x8000           ; plan bleu en $8000 (banque 2)
+        ld a, 0xE8              ; port $80 de la ROM : banque 3 protégée
+        ex af, af'
+        ld a, 0x63              ; port $7F de la ROM : ROM et vidéo lues, banque 2 écrite
+        call 0x08B6             ; ROM : (écran AND E) OR D en HL + BC
+        pop hl
+        ld bc, LYD_STRIDE
+        add hl, bc
+        ld d, (hl)              ; D = plan rouge
+        push hl
+        ld hl, (lyd_a)
+        ld bc, 0xC000           ; plan rouge en $C000 (banque 2)
+        ld a, 0xE8
+        ex af, af'
+        ld a, 0x63
+        call 0x08B6
+        pop hl
+        ld bc, LYD_STRIDE
+        add hl, bc
+        ld d, (hl)              ; D = plan vert
+        ld hl, (lyd_a)
+        ld bc, 0xC000           ; plan vert en $C000 (banque 3)
+        ld a, 0xE4              ; port $80 de la ROM : banque 2 protégée
+        ex af, af'
+        ld a, 0x65              ; port $7F de la ROM : ROM et vidéo lues, banque 3 écrite
+        call 0x08B6
+"#;
+
+const LYNX128_PLOT: &str = r#"        ld e, a                 ; E = masque
+        ld bc, LYD_STRIDE
+        add hl, bc
+        ld d, (hl)              ; D = plan bleu
+        push hl
+        ld hl, (lyd_a)
+        ld bc, 0x4000           ; plan bleu en $4000
+        add hl, bc
+        call 0x0AF2             ; ROM : (écran AND E) OR D en HL
+        pop hl
+        ld bc, LYD_STRIDE
+        add hl, bc
+        ld d, (hl)              ; D = plan rouge
+        push hl
+        ld hl, (lyd_a)          ; plan rouge en $0000
+        call 0x0AF2
+        pop hl
+        ld bc, LYD_STRIDE
+        add hl, bc
+        ld d, (hl)              ; D = plan vert
+        ld hl, (lyd_a)
+        ld bc, 0x8000           ; plan vert en $8000
+        add hl, bc
+        call 0x0AF7             ; ROM : idem, port $82 du plan vert
+"#;
+
+/// Paramètres du programme d'exemple Lynx.
+pub struct LynxExample<'a> {
+    /// Modèle (48K et 96K, ou 128K).
+    pub model: LynxModel,
+    /// Fichier `.tap` produit par sjasmplus (`OUTPUT`).
+    pub tap: &'a str,
+    /// Nom de la cassette (`MLOAD "nom"`).
+    pub name: &'a str,
+    /// Fichier de données (une frame `lynx-planar`).
+    pub data: &'a str,
+    /// Motif du fond : octets (bleu, rouge, vert) des lignes paires et
+    /// impaires.
+    pub pattern: [[u8; 3]; 2],
+    /// Positions (x, y) en pixels de la frame.
+    pub positions: &'a [(u16, u8)],
+}
+
+/// Programme d'exemple Lynx (sjasmplus, Z80) qui produit **directement la
+/// cassette `.tap`** chargeable par `MLOAD "nom"` (format : voir
+/// `native::lynx_tap`) : programme assemblé en `$7000` puis relu dans la
+/// mémoire de l'assembleur (`DEVICE NOSLOT64K`, `{b adresse}`) pour écrire
+/// le nom, le type `M`, la longueur, l'adresse, les octets, leur somme, `E`
+/// et l'adresse d'exécution `$7000`. Le programme masque les interruptions,
+/// remplit les trois plans du motif en écrivant directement la mémoire
+/// vidéo (comme le CLS de la ROM : port `$80` = `$20` ; 48K et 96K : port
+/// `$7F` = `$03` pour le bleu en `$8000` et le rouge en `$C000`, `$05` pour
+/// le vert en `$C000` ; 128K : port `$82` = `$E0` ou `$C0` avec les bits
+/// bas de la variable `$61E5`, plans en `$0100`, `$4100` et `$8100`), sans
+/// appel ni empilement pendant l'écriture (la RAM n'est alors pas écrite),
+/// dessine la frame aux positions par `lynx_draw` et boucle (`JR $`).
+pub fn lynx_example_tap(e: &LynxExample<'_>) -> String {
+    let mut calls = String::new();
+    for &(x, y) in e.positions {
+        calls.push_str(&format!(
+            "        ld hl, sprite           ; position ({x}, {y})\n        ld de, {x}\n        ld c, {y}\n        call lynx_draw\n"
+        ));
+    }
+    let word = |k: usize| format!("0x{:02X}{:02X}", e.pattern[0][k], e.pattern[1][k]);
+    let (header, fills, fill_routine) = match e.model {
+        LynxModel::Lynx48 => (
+            LYNX48_EXAMPLE_HEADER,
+            LYNX48_FILLS
+                .replace("@B@", &word(0))
+                .replace("@R@", &word(1))
+                .replace("@G@", &word(2)),
+            LYNX48_FILL_ROUTINE,
+        ),
+        LynxModel::Lynx128 => (
+            LYNX128_EXAMPLE_HEADER,
+            LYNX128_FILLS
+                .replace("@B@", &word(0))
+                .replace("@R@", &word(1))
+                .replace("@G@", &word(2)),
+            LYNX128_FILL_ROUTINE,
+        ),
+    };
+    format!(
+        r#"{header}; Assemblage : sjasmplus <ce fichier>.asm  -> {tap}
+; Chargement : MLOAD "{name}" puis lecture de la cassette ; le programme démarre seul en $7000.
+        DEVICE NOSLOT64K
+        ORG 0x{org:04X}
+debut:
+        di
+{fills}{calls}fin_boucle:
+        jr fin_boucle
+{fill_routine}{routine}sprite:
+        INCBIN "{data}"
+fin:
+        ASSERT fin <= 0x{end:04X}, "programme et données trop grands pour la RAM du Lynx"
+LONGUEUR = fin - debut
+
+; Fichier .tap (MLOAD) : nom, type M, longueur, adresse, octets, somme, E, exécution.
+somme = 0
+pointeur = debut
+        DUP LONGUEUR
+somme = (somme + {{b pointeur}}) & 0xFF
+pointeur = pointeur + 1
+        EDUP
+        OUTPUT "{tap}"
+        ORG 0x0000
+        db 0x22, "{name}", 0x22, "M"    ; nom, type M : code machine
+        dw LONGUEUR, debut      ; longueur, adresse de chargement
+pointeur = debut
+        DUP LONGUEUR
+        db {{b pointeur}}
+pointeur = pointeur + 1
+        EDUP
+        db somme, "E"           ; somme des octets, fin (un seul bloc)
+        dw debut                ; exécution en $7000
+        db HIGH debut           ; octet final écrit par la ROM (sauvegarde)
+        OUTEND
+"#,
+        tap = e.tap,
+        name = e.name,
+        org = LYNX_ORG,
+        end = e.model.example_end(),
+        routine = lynx_draw_routine(e.model),
+        data = e.data,
+    )
+}
+
+const LYNX48_EXAMPLE_HEADER: &str = r#"; Programme Lynx 48K / 96K d'exemple généré par l'éditeur de sprites rétro.
+; CPU Z80A, assembleur sjasmplus ; écran 256×252, trois plans (ROM d'origine).
+"#;
+
+const LYNX128_EXAMPLE_HEADER: &str = r#"; Programme Lynx 128K d'exemple généré par l'éditeur de sprites rétro.
+; CPU Z80A, assembleur sjasmplus ; écran 512×252, trois plans (ROM d'origine).
+"#;
+
+const LYNX48_FILLS: &str = r#"        ld a, 0x03              ; port $7F : banque 2 écrite (bleu, rouge), RAM lue
+        ld hl, 0x8000           ; plan bleu
+        ld de, @B@
+        call remplir
+        ld a, 0x03
+        ld hl, 0xC000           ; plan rouge
+        ld de, @R@
+        call remplir
+        ld a, 0x05              ; port $7F : banque 3 écrite (vert), RAM lue
+        ld hl, 0xC000           ; plan vert
+        ld de, @G@
+        call remplir
+"#;
+
+const LYNX128_FILLS: &str = r#"        ld a, 0xE0              ; port $82, bits 7-4 : plans rouge et bleu écrits
+        ld hl, 0x4100           ; plan bleu
+        ld de, @B@
+        call remplir
+        ld a, 0xE0
+        ld hl, 0x0100           ; plan rouge
+        ld de, @R@
+        call remplir
+        ld a, 0xC0              ; port $82, bits 7-4 : plan vert écrit
+        ld hl, 0x8100           ; plan vert
+        ld de, @G@
+        call remplir
+"#;
+
+const LYNX48_FILL_ROUTINE: &str = r#"; remplir : A = port $7F, HL = plan, D = octet des lignes paires, E = des impaires.
+;   Ni appel ni empilement pendant l'écriture : la RAM n'est pas écrite.
+remplir:
+        ld bc, 0xFF7F
+        out (c), a
+        ld a, 0x20              ; port $80 : accès du processeur à la mémoire vidéo
+        out (0x80), a
+        ld c, LYNX_LINES / 2
+.paire: ld b, LYNX_BPL
+.p1:    ld (hl), d
+        inc hl
+        djnz .p1
+        ld b, LYNX_BPL
+.p2:    ld (hl), e
+        inc hl
+        djnz .p2
+        dec c
+        jr nz, .paire
+        xor a
+        out (0x80), a
+        ld bc, 0xFF7F
+        out (c), a              ; port $7F : RAM lue et écrite
+        ret
+"#;
+
+const LYNX128_FILL_ROUTINE: &str = r#"; remplir : A = bits 7-4 du port $82, HL = plan, D = octet des lignes paires, E = des impaires.
+;   Ni appel ni empilement pendant l'écriture : la RAM n'est pas écrite.
+remplir:
+        ld b, a
+        ld a, (0x61E5)          ; port $82 du BASIC : lecture de la ROM et de la RAM
+        and 0x0F
+        or b
+        out (0x82), a
+        ld a, (0x61E4)
+        or 0x20                 ; port $80 : accès du processeur à la mémoire vidéo
+        out (0x80), a
+        ld c, LYNX_LINES / 2
+.paire: ld b, LYNX_BPL
+.p1:    ld (hl), d
+        inc hl
+        djnz .p1
+        ld b, LYNX_BPL
+.p2:    ld (hl), e
+        inc hl
+        djnz .p2
+        dec c
+        jr nz, .paire
+        ld a, (0x61E5)
+        out (0x82), a           ; port $82 du BASIC rétabli
+        ld a, (0x61E4)
+        out (0x80), a
+        ret
+"#;
 
 /// Routine x86 16 bits d'affichage masqué VGA mode 13h (vasm
 /// `vasmx86_std`, syntaxe AT&T de GNU as).

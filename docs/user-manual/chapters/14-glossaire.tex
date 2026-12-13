@@ -285,7 +285,7 @@
     256~octets) ; un en-tête de 5~octets donne l'adresse, la longueur et le
     type (\texttt{\$FF} : données ; \texttt{\$FD} : lancer le programme)
     (section~\ref{sec:sauv-hector}).
-  \item[Cassette \fichier{.tap}] deux formats distincts portent ce nom.
+  \item[Cassette \fichier{.tap}] trois formats distincts portent ce nom.
     Sur Oric : en-tête
     (synchronisation \texttt{\$16}, \texttt{\$24}, type, démarrage
     automatique, adresses, nom) suivi du code ; l'exemple de \id{oric-asm}
@@ -294,6 +294,11 @@
     17~octets, puis données), chacun avec un octet d'indicateur et un octet
     de contrôle ; \id{zx-basic} y place son programme tokenisé, lancé à la
     première ligne par \texttt{LOAD ""} (section~\ref{sec:basic-zx-charger}).
+    Sur Camputers Lynx (format lu par MAME) : nom entre guillemets, type
+    \texttt{M} (code machine), longueur, adresse, octets, somme des
+    octets, \texttt{E}, adresse d'exécution ; \texttt{MLOAD "nom"} le
+    charge et le lance ; l'exemple de \id{lynx-asm} est écrit dans ce
+    format par sjasmplus (section~\ref{sec:sauv-lynx}).
   \item[cc65] suite de développement libre pour les processeurs 6502 et
     65816 : l'assembleur \texttt{ca65} et l'éditeur de liens \texttt{ld65}
     produisent le programme d'exemple de \id{gs-asm}
@@ -997,6 +1002,11 @@
     superposées, donnent la valeur (0 à~15) de chaque pixel de l'EGA ; le
     format \id{ega-planar} donne, pour chaque octet d'écran, le masque puis
     un octet par plan.
+  \item[Plan de bits (Lynx)] l'une des trois images d'un bit par pixel
+    (bleu, rouge, vert) de l'écran du Camputers Lynx ; superposées, elles
+    donnent le numéro de couleur (0 à~7) de chaque pixel ; le format
+    \id{lynx-planar} donne, pour chaque ligne, le masque puis les trois
+    plans (section~\ref{sec:lynx}).
   \item[Plan de sprite] sur MSX (TMS9918, V9938, V9958), l'une des 32
     entrées de la table des attributs des sprites (0 à 31) : position,
     motif et, sur MSX1, couleur ; le plan~0 passe devant les autres. En

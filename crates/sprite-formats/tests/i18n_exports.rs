@@ -191,6 +191,9 @@ const IDENTIFIERS: &[&str] = &[
     "exemple_",
     "-o exemple ",
     "*load exemple ",
+    // Nom de la cassette du Lynx (`lynx-asm`), tapé tel quel par
+    // `sprite-verify lynx`.
+    "mload \"exemple\"",
     "rem afficher",
     "EFFACE",
 ];

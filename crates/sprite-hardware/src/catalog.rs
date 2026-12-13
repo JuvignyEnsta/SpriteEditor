@@ -6,8 +6,8 @@
 use crate::model::{MachineProfile, ModeProfile};
 use crate::profiles::{
     adam, amiga, apple2, apple2gs, archimedes, atari, c64, cga, cpc, cpcplus, dai, ega, enterprise,
-    hector, msx1, msx2, msx2plus, next, oric, pc, planned, plus4, ql, rp6502, sam, spectrum, tandy,
-    thomson, ti99, vga,
+    hector, lynx, msx1, msx2, msx2plus, next, oric, pc, planned, plus4, ql, rp6502, sam, spectrum,
+    tandy, thomson, ti99, vga,
 };
 use sprite_i18n::ts;
 use std::sync::OnceLock;
@@ -282,6 +282,21 @@ const IMPLEMENTED: &[MachineProfile] = &[
         modes: amiga::aga::MODES,
         planned: planned::AMIGA_AGA,
         notes: ts!("Sprites matériels larges (FMODE) et palette 24 bits."),
+    },
+    MachineProfile {
+        id: "lynx",
+        name: ts!("Camputers Lynx 48K, 96K et 128K"),
+        family: "Camputers",
+        models: &[
+            ts!("Lynx 48K (ROM d'origine, jeux 1 et 2 de MAME)"),
+            ts!("Lynx 96K (même écran que le 48K ; ROM d'origine)"),
+            ts!("Lynx 128K (écran de 512 pixels par ligne)"),
+        ],
+        modes: lynx::MODES,
+        planned: &[],
+        notes: ts!(
+            "Sprites logiciels uniquement (aucun sprite matériel) ; 8 couleurs à la fois sur trois plans de bits, sans attribut."
+        ),
     },
     MachineProfile {
         id: "dai",

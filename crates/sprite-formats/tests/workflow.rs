@@ -354,6 +354,90 @@ fn hector_full_workflow() {
     std::fs::remove_dir_all(dir).unwrap();
 }
 
+/// Camputers Lynx (ADR-084) : dessin aux 8 couleurs avec trous, deuxième
+/// frame décalée, sauvegarde et rechargement sans perte, export natif relu
+/// par le décodeur inverse et par le modèle de la mémoire vidéo à une
+/// colonne non multiple de 8 (48K et 128K), programme d'exemple, puis
+/// conversion du 48K au 128K.
+#[test]
+fn lynx_full_workflow() {
+    use sprite_formats::native::lynx::{Screen, decode_frame, encoded_len};
+    let (_, mode) = find_mode("lynx", "sw-48k").unwrap();
+    let size = Size::new(11, 6);
+    let mut p = new_project("lynx", "sw-48k", size);
+    let fr0 = SpriteRef::new(0, 0).anim(0).frame(0);
+    {
+        let f = p.frame_mut(fr0).unwrap();
+        for pt in size.rect().points() {
+            let ink = match (pt.x * 3 + pt.y) % 9 {
+                8 => Ink::Erase,
+                v => Ink::Color(v as u32),
+            };
+            f.paint(pt, ink, mode.transparency);
+        }
+    }
+    let copy =
+        sprite_core::tools::transform::shift(p.frame(fr0).unwrap(), 5, 1, true, mode.transparency)
+            .unwrap();
+    let mut h = History::default();
+    h.execute(
+        &mut p,
+        Edit::InsertFrame {
+            anim: fr0.anim,
+            index: 1,
+            frame: Box::new(copy),
+        },
+    )
+    .unwrap();
+    let report = validate_project(&p);
+    assert!(!report.has_errors(), "{:?}", report.diagnostics);
+
+    let dir = temp_dir("lynx");
+    let path = dir.join("lynx.rsprite");
+    save_project(&path, &p).unwrap();
+    let back = load_project(&path).unwrap();
+    assert_eq!(back, p);
+
+    let files = run_export(&back, "lynx-planar", &ExportScope::Project).unwrap();
+    let lyp = files.iter().find(|f| f.name.ends_with(".lyp")).unwrap();
+    let per_frame = encoded_len(size);
+    assert_eq!(lyp.bytes.len(), 2 * per_frame);
+    for k in 0..2 {
+        let bytes = &lyp.bytes[k * per_frame..(k + 1) * per_frame];
+        let f = back.frame(SpriteRef::new(0, 0).anim(0).frame(k)).unwrap();
+        let (dsize, px) = decode_frame(bytes).unwrap();
+        assert_eq!(dsize, size);
+        for (bpl, x0) in [(32, 37u32), (64, 413)] {
+            let mut screen = Screen::filled(bpl, &[[0xFF, 0x00, 0xFF]]); // magenta
+            let y0 = 101;
+            assert!(screen.draw(bytes, x0, y0).unwrap());
+            for pt in size.rect().points() {
+                let got = screen.value(x0 + pt.x as u32, y0 + pt.y as u32);
+                let i = (pt.y as u32 * size.width + pt.x as u32) as usize;
+                if f.is_opaque(pt, mode.transparency) {
+                    let v = f.pixels.get(pt).unwrap();
+                    assert_eq!(u32::from(got), v, "frame {k} {pt:?}");
+                    assert_eq!(px[i], Some(got));
+                } else {
+                    assert_eq!(got, 5, "fond conservé, frame {k} {pt:?}");
+                    assert_eq!(px[i], None);
+                }
+            }
+        }
+    }
+    let files = run_export(&back, "lynx-asm", &ExportScope::Project).unwrap();
+    assert!(files.iter().any(|f| f.name == "exemple.asm"));
+    assert!(files.iter().any(|f| f.name == "lynx_draw.asm"));
+
+    // Du 48K au 128K : mêmes octets (le format ne dépend pas du modèle).
+    let c = convert_project(&back, "lynx", "sw-128k", ConversionOptions::default()).unwrap();
+    assert!(!c.report.has_errors(), "{:?}", c.report.diagnostics);
+    let files = run_export(&c.project, "lynx-planar", &ExportScope::Project).unwrap();
+    let again = files.iter().find(|f| f.name.ends_with(".lyp")).unwrap();
+    assert_eq!(again.bytes, lyp.bytes);
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
 /// Coleco ADAM, Graphic II : dessin conforme (2 couleurs par segment de
 /// 8×1), deuxième frame, annulation, sauvegarde et rechargement sans perte,
 /// export natif relu par le modèle d'écran du VDP, cartouche d'exemple,

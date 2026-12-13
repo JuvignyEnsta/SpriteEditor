@@ -681,6 +681,51 @@ au MX80c (et, d'après MAME, au 2HR et au 2HR+) :
   \label{fig:hector-octet}
 \end{figure}
 
+\subsection{Camputers Lynx (\id{lynx}) --- 48K, 96K, 128K}
+\label{sec:lynx}
+
+Ajouté à la demande de l'utilisateur (13~décembre 2026) ; machine absente
+du cahier d'inception. Le Lynx n'a \textbf{aucun sprite matériel} : les
+sprites sont dessinés par un programme dans la mémoire vidéo (sprites
+\textbf{logiciels}) \cite{mame-lynx,chibi-lynx,wiki-lynx}. Deux modes,
+parce que l'écran du 128K est deux fois plus large :
+\begin{itemize}
+  \item \id{sw-48k} : Lynx 48K et 96K, écran de \textbf{256×252} ;
+    \id{sw-128k} : Lynx 128K, écran de \textbf{512×252}, pixels deux fois
+    plus étroits (affichés deux fois plus hauts que larges dans
+    l'éditeur). Le rapport largeur/hauteur des pixels du 48K n'a pas été
+    mesuré : ils sont affichés carrés.
+  \item \textbf{Trois plans de bits} : chaque pixel a un bit dans le plan
+    bleu, un dans le rouge, un dans le vert. D'où \textbf{8 couleurs à la
+    fois, partout}, sans attribut ni contrainte de bloc : noir~(0),
+    bleu~(1), rouge~(2), magenta~(3), vert~(4), cyan~(5), jaune~(6),
+    blanc~(7), les numéros de couleur du BASIC (\texttt{INK},
+    \texttt{PAPER}).
+  \item La palette d'un sprite est donc \textbf{fixe} : les 8 couleurs,
+    dans cet ordre. Elle ne se modifie pas (une palette réordonnée ou
+    une couleur qui n'existe pas est signalée et refuse l'export).
+  \item Transparence : \textbf{masque} (outil gomme) ; aucune couleur
+    n'est transparente, le noir est une vraie couleur.
+  \item Taille libre jusqu'à l'écran, grille de 8×4 ; le sprite est posé
+    \textbf{au pixel près}.
+  \item Le processeur ne peut lire la mémoire vidéo que depuis la ROM :
+    la routine d'affichage passe par la routine de la ROM qui affiche les
+    caractères, ce qui la rend sûre mais pas rapide (trois appels par
+    octet d'écran couvert).
+  \item Conversion depuis une autre machine : chaque couleur est
+    remplacée par la plus proche des 8 ; les couleurs changées sont
+    signalées comme pertes (chapitre~\ref{chap:conversion}). Du 48K au
+    128K, rien ne change sauf la forme des pixels, signalée.
+  \item Exports : \id{lynx-planar} (données) et \id{lynx-asm} (routine Z80
+    et cassette \fichier{.tap} d'exemple), \textbf{validés par émulateur}
+    (MAME 0.264 : 48K, 96K, 128K, ROM de l'utilisateur ;
+    section~\ref{sec:sauv-lynx}) ; \id{png-atlas} et générateurs de code.
+  \item Non fait : export BASIC, plan \enquote{vert alternatif},
+    découpage d'un sprite au bord de l'écran, essai sur matériel, second
+    jeu de ROM du 48K dans MAME (son BASIC ne démarre pas normalement dans
+    l'émulateur).
+\end{itemize}
+
 \subsection{MSX2 (\id{msx2}) --- VDP V9938}
 \label{sec:msx2}
 
