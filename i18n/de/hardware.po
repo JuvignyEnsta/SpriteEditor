@@ -2968,3 +2968,39 @@ msgstr "PMODE 0, CSS 0: Software, 128×96, Schwarz und Grün"
 
 msgid "PMODE 0, CSS 1 : logiciel, 128×96, noir et chamois"
 msgstr "PMODE 0, CSS 1: Software, 128×96, Schwarz und Chamois"
+
+msgid "Acorn Electron (32 Ko de RAM partagée avec l'écran, BBC BASIC II en ROM ; extensions Plus 1 et Plus 3)"
+msgstr "Acorn Electron (32 KB RAM, mit dem Bildschirm geteilt, BBC BASIC II im ROM; Erweiterungen Plus 1 und Plus 3)"
+
+msgid "ULA de l'Electron : aucun sprite matériel ; sprites logiciels masqués dans les modes 0, 1, 2, 4 et 5 (2, 4 ou 16 couleurs logiques parmi 8, cellules de caractère de 8 lignes) ; modes 3 et 6 exclus."
+msgstr "ULA des Electron: keine Hardware-Sprites; maskierte Software-Sprites in den Modi 0, 1, 2, 4 und 5 (2, 4 oder 16 logische Farben aus 8, Zeichenzellen zu 8 Zeilen); Modi 3 und 6 ausgeschlossen."
+
+msgid "Mode 0 de l'ULA : 1 bit par pixel, 8 pixels par octet (pixel de gauche dans le bit 7), cellules de caractère de 8 lignes (octets consécutifs = lignes d'une colonne), 80 octets par ligne, 20 Ko en &3000. Deux couleurs logiques choisies parmi 8 (registres de palette communs à l'écran). Sprite logiciel masqué, positionné au pixel près (décalages précalculés). Ratio des pixels calculé, non mesuré."
+msgstr "ULA-Modus 0: 1 Bit pro Pixel, 8 Pixel pro Byte (linkes Pixel in Bit 7), Zeichenzellen zu 8 Zeilen (aufeinanderfolgende Bytes = Zeilen einer Spalte), 80 Bytes pro Zeile, 20 KB ab &3000. Zwei logische Farben aus 8 (Palettenregister für den ganzen Bildschirm). Maskiertes Software-Sprite, pixelgenau positioniert (vorberechnete Verschiebungen). Pixelseitenverhältnis berechnet, nicht gemessen."
+
+msgid "Mode 1 de l'ULA : 2 bits par pixel, 4 pixels par octet entrelacés (pixel p : bits 7 − p et 3 − p), cellules de caractère de 8 lignes, 80 octets par ligne, 20 Ko en &3000. Quatre couleurs logiques choisies parmi 8 (registres de palette communs à l'écran). Sprite logiciel masqué, positionné au pixel près (décalages précalculés). Ratio des pixels calculé, non mesuré."
+msgstr "ULA-Modus 1: 2 Bits pro Pixel, 4 verschränkte Pixel pro Byte (Pixel p: Bits 7 − p und 3 − p), Zeichenzellen zu 8 Zeilen, 80 Bytes pro Zeile, 20 KB ab &3000. Vier logische Farben aus 8 (Palettenregister für den ganzen Bildschirm). Maskiertes Software-Sprite, pixelgenau positioniert (vorberechnete Verschiebungen). Pixelseitenverhältnis berechnet, nicht gemessen."
+
+msgid "Mode 2 de l'ULA : 4 bits par pixel, 2 pixels par octet entrelacés (pixel de gauche : bits 7, 5, 3, 1), cellules de caractère de 8 lignes, 80 octets par ligne, 20 Ko en &3000. Seize couleurs logiques prises parmi 8 couleurs physiques (pas de clignotement matériel). Sprite logiciel masqué, positionné au pixel près (décalages précalculés). Ratio des pixels calculé, non mesuré."
+msgstr "ULA-Modus 2: 4 Bits pro Pixel, 2 verschränkte Pixel pro Byte (linkes Pixel: Bits 7, 5, 3, 1), Zeichenzellen zu 8 Zeilen, 80 Bytes pro Zeile, 20 KB ab &3000. Sechzehn logische Farben aus 8 physischen Farben (kein Hardware-Blinken). Maskiertes Software-Sprite, pixelgenau positioniert (vorberechnete Verschiebungen). Pixelseitenverhältnis berechnet, nicht gemessen."
+
+msgid "Mode 4 de l'ULA : 1 bit par pixel, 8 pixels par octet, cellules de caractère de 8 lignes, 40 octets par ligne, 10 Ko en &5800. Deux couleurs logiques choisies parmi 8. Sprite logiciel masqué, positionné au pixel près (décalages précalculés). Ratio des pixels calculé, non mesuré."
+msgstr "ULA-Modus 4: 1 Bit pro Pixel, 8 Pixel pro Byte, Zeichenzellen zu 8 Zeilen, 40 Bytes pro Zeile, 10 KB ab &5800. Zwei logische Farben aus 8. Maskiertes Software-Sprite, pixelgenau positioniert (vorberechnete Verschiebungen). Pixelseitenverhältnis berechnet, nicht gemessen."
+
+msgid "Mode 5 de l'ULA : 2 bits par pixel, 4 pixels par octet entrelacés, cellules de caractère de 8 lignes, 40 octets par ligne, 10 Ko en &5800. Quatre couleurs logiques choisies parmi 8. Sprite logiciel masqué, positionné au pixel près (décalages précalculés). Ratio des pixels calculé, non mesuré."
+msgstr "ULA-Modus 5: 2 Bits pro Pixel, 4 verschränkte Pixel pro Byte, Zeichenzellen zu 8 Zeilen, 40 Bytes pro Zeile, 10 KB ab &5800. Vier logische Farben aus 8. Maskiertes Software-Sprite, pixelgenau positioniert (vorberechnete Verschiebungen). Pixelseitenverhältnis berechnet, nicht gemessen."
+
+msgid "Mode 0 : logiciel, 640×256, 2 couleurs parmi 8"
+msgstr "Modus 0: Software, 640×256, 2 Farben aus 8"
+
+msgid "Mode 1 : logiciel, 320×256, 4 couleurs parmi 8"
+msgstr "Modus 1: Software, 320×256, 4 Farben aus 8"
+
+msgid "Mode 2 : logiciel, 160×256, 16 couleurs logiques (8 physiques)"
+msgstr "Modus 2: Software, 160×256, 16 logische Farben (8 physische)"
+
+msgid "Mode 4 : logiciel, 320×256, 2 couleurs parmi 8"
+msgstr "Modus 4: Software, 320×256, 2 Farben aus 8"
+
+msgid "Mode 5 : logiciel, 160×256, 4 couleurs parmi 8"
+msgstr "Modus 5: Software, 160×256, 4 Farben aus 8"

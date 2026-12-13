@@ -2968,3 +2968,39 @@ msgstr "PMODE 0, CSS 0: software, 128×96, negro y verde"
 
 msgid "PMODE 0, CSS 1 : logiciel, 128×96, noir et chamois"
 msgstr "PMODE 0, CSS 1: software, 128×96, negro y beige"
+
+msgid "Acorn Electron (32 Ko de RAM partagée avec l'écran, BBC BASIC II en ROM ; extensions Plus 1 et Plus 3)"
+msgstr "Acorn Electron (32 KB de RAM compartida con la pantalla, BBC BASIC II en ROM; ampliaciones Plus 1 y Plus 3)"
+
+msgid "ULA de l'Electron : aucun sprite matériel ; sprites logiciels masqués dans les modes 0, 1, 2, 4 et 5 (2, 4 ou 16 couleurs logiques parmi 8, cellules de caractère de 8 lignes) ; modes 3 et 6 exclus."
+msgstr "ULA del Electron: ningún sprite por hardware; sprites por software con máscara en los modos 0, 1, 2, 4 y 5 (2, 4 o 16 colores lógicos entre 8, celdas de carácter de 8 líneas); modos 3 y 6 excluidos."
+
+msgid "Mode 0 de l'ULA : 1 bit par pixel, 8 pixels par octet (pixel de gauche dans le bit 7), cellules de caractère de 8 lignes (octets consécutifs = lignes d'une colonne), 80 octets par ligne, 20 Ko en &3000. Deux couleurs logiques choisies parmi 8 (registres de palette communs à l'écran). Sprite logiciel masqué, positionné au pixel près (décalages précalculés). Ratio des pixels calculé, non mesuré."
+msgstr "Modo 0 de la ULA: 1 bit por píxel, 8 píxeles por byte (píxel izquierdo en el bit 7), celdas de carácter de 8 líneas (bytes consecutivos = líneas de una columna), 80 bytes por línea, 20 KB en &3000. Dos colores lógicos elegidos entre 8 (registros de paleta comunes a toda la pantalla). Sprite por software con máscara, posicionado al píxel (desplazamientos precalculados). Proporción de los píxeles calculada, no medida."
+
+msgid "Mode 1 de l'ULA : 2 bits par pixel, 4 pixels par octet entrelacés (pixel p : bits 7 − p et 3 − p), cellules de caractère de 8 lignes, 80 octets par ligne, 20 Ko en &3000. Quatre couleurs logiques choisies parmi 8 (registres de palette communs à l'écran). Sprite logiciel masqué, positionné au pixel près (décalages précalculés). Ratio des pixels calculé, non mesuré."
+msgstr "Modo 1 de la ULA: 2 bits por píxel, 4 píxeles entrelazados por byte (píxel p: bits 7 − p y 3 − p), celdas de carácter de 8 líneas, 80 bytes por línea, 20 KB en &3000. Cuatro colores lógicos elegidos entre 8 (registros de paleta comunes a toda la pantalla). Sprite por software con máscara, posicionado al píxel (desplazamientos precalculados). Proporción de los píxeles calculada, no medida."
+
+msgid "Mode 2 de l'ULA : 4 bits par pixel, 2 pixels par octet entrelacés (pixel de gauche : bits 7, 5, 3, 1), cellules de caractère de 8 lignes, 80 octets par ligne, 20 Ko en &3000. Seize couleurs logiques prises parmi 8 couleurs physiques (pas de clignotement matériel). Sprite logiciel masqué, positionné au pixel près (décalages précalculés). Ratio des pixels calculé, non mesuré."
+msgstr "Modo 2 de la ULA: 4 bits por píxel, 2 píxeles entrelazados por byte (píxel izquierdo: bits 7, 5, 3, 1), celdas de carácter de 8 líneas, 80 bytes por línea, 20 KB en &3000. Dieciséis colores lógicos tomados de 8 colores físicos (sin parpadeo por hardware). Sprite por software con máscara, posicionado al píxel (desplazamientos precalculados). Proporción de los píxeles calculada, no medida."
+
+msgid "Mode 4 de l'ULA : 1 bit par pixel, 8 pixels par octet, cellules de caractère de 8 lignes, 40 octets par ligne, 10 Ko en &5800. Deux couleurs logiques choisies parmi 8. Sprite logiciel masqué, positionné au pixel près (décalages précalculés). Ratio des pixels calculé, non mesuré."
+msgstr "Modo 4 de la ULA: 1 bit por píxel, 8 píxeles por byte, celdas de carácter de 8 líneas, 40 bytes por línea, 10 KB en &5800. Dos colores lógicos elegidos entre 8. Sprite por software con máscara, posicionado al píxel (desplazamientos precalculados). Proporción de los píxeles calculada, no medida."
+
+msgid "Mode 5 de l'ULA : 2 bits par pixel, 4 pixels par octet entrelacés, cellules de caractère de 8 lignes, 40 octets par ligne, 10 Ko en &5800. Quatre couleurs logiques choisies parmi 8. Sprite logiciel masqué, positionné au pixel près (décalages précalculés). Ratio des pixels calculé, non mesuré."
+msgstr "Modo 5 de la ULA: 2 bits por píxel, 4 píxeles entrelazados por byte, celdas de carácter de 8 líneas, 40 bytes por línea, 10 KB en &5800. Cuatro colores lógicos elegidos entre 8. Sprite por software con máscara, posicionado al píxel (desplazamientos precalculados). Proporción de los píxeles calculada, no medida."
+
+msgid "Mode 0 : logiciel, 640×256, 2 couleurs parmi 8"
+msgstr "Modo 0: software, 640×256, 2 colores entre 8"
+
+msgid "Mode 1 : logiciel, 320×256, 4 couleurs parmi 8"
+msgstr "Modo 1: software, 320×256, 4 colores entre 8"
+
+msgid "Mode 2 : logiciel, 160×256, 16 couleurs logiques (8 physiques)"
+msgstr "Modo 2: software, 160×256, 16 colores lógicos (8 físicos)"
+
+msgid "Mode 4 : logiciel, 320×256, 2 couleurs parmi 8"
+msgstr "Modo 4: software, 320×256, 2 colores entre 8"
+
+msgid "Mode 5 : logiciel, 160×256, 4 couleurs parmi 8"
+msgstr "Modo 5: software, 160×256, 4 colores entre 8"

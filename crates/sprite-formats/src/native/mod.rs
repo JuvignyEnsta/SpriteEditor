@@ -34,6 +34,7 @@ pub mod cpcplus;
 pub mod dai;
 pub mod dragon;
 pub mod ega;
+pub mod electron;
 pub mod enterprise;
 pub mod fat12;
 pub mod hector;

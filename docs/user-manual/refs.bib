@@ -1319,3 +1319,60 @@
   year         = {1983},
   note         = {BASIC (\texttt{CLOADM}, \texttt{EXEC}, \texttt{EXEC 48000} du Dragon~64), utilisé par \texttt{sprite-verify dragon} ; référence \texttt{[dragon]}}
 }
+
+@book{electron-aug,
+  author    = {Dickens, Adrian C. and Holmes, Mark A.},
+  title     = {The Advanced User Guide for the Acorn Electron},
+  publisher = {Adder Publishing (pour Acornsoft)},
+  address   = {Cambridge},
+  year      = {1984},
+  edition   = {2},
+  note      = {Deuxième édition, juin 2008, ISBN 0~947929~03~7 ; PDF \url{https://www.rigpix.com/vcomp/acorn_electron_advanced_manual.pdf} (consulté le 2026-12-13). Chapitre 14.1 : registres de l'ULA (\texttt{\&FE02}/\texttt{\&FE03} début de l'écran, \texttt{\&FE07} mode en bits 5--3, \texttt{\&FE08}--\texttt{\&FE0F} palette en logique négative, figures 14.7a--c ; couleurs clignotantes produites par logiciel) ; chapitre 11.5 : blocs avec CRC ; \texttt{OSBYTE \&84} et \texttt{\&F2} ; référence \texttt{[electron]}}
+}
+
+@online{electron-ug-ch20,
+  author  = {{Acorn Computers}},
+  title   = {Electron User Guide, chapitre 20 : Graphics},
+  url     = {https://www.acornelectron.co.uk/ugs/electron/acorn_computers/ug-english/chapter020_eng.html},
+  urldate = {2026-12-13},
+  note    = {Modes 0 à 6 (résolutions, couleurs, 20, 16, 10 ou 8~Ko d'écran), modes 3 et 6 textes seuls, couleurs logiques et physiques, \texttt{VDU 19} ; référence \texttt{[electron]}}
+}
+
+@online{pastraiser-electron,
+  title   = {Acorn Electron Hardware},
+  url     = {https://pastraiser.com/computers/acornelectron/acornelectron.html},
+  urldate = {2026-12-13},
+  note    = {Tableau des modes, début câblé de l'écran (\texttt{\&3000}, \texttt{\&4000}, \texttt{\&5800}, \texttt{\&6000}), ordre des pixels, adresse de début / 2 multiple de 64, lignes vides des modes 3 et 6 ; référence \texttt{[electron]}}
+}
+
+@online{harte-electron,
+  author  = {Harte, Thomas},
+  title   = {Electron Technical Information},
+  url     = {https://mdfs.net/Docs/Comp/Electron/Techinfo.htm},
+  urldate = {2026-12-13},
+  note    = {Registres de l'ULA, minimums du début de l'écran par mode ; référence \texttt{[electron]}}
+}
+
+@online{mame-electron,
+  author  = {{MAMEdev}},
+  title   = {{MAME} 0.264 : pilote Acorn Electron (src/mame/acorn/electron.cpp, electron\_v.cpp, electron\_m.cpp)},
+  url     = {https://github.com/mamedev/mame/blob/mame0264/src/mame/acorn/electron.cpp},
+  urldate = {2026-12-13},
+  note    = {Palette de 8~couleurs en logique négative, écran de 640×256 sans bordure, pixels entrelacés (\texttt{m\_map4}, \texttt{m\_map16}), cellules de 8~lignes, extensions Plus~1 et Plus~3 ; pilote \texttt{electron} utilisé par \texttt{sprite-verify electron} ; référence \texttt{[electron]}}
+}
+
+@online{mame-uef,
+  author  = {{MAMEdev}},
+  title   = {{MAME} 0.264 : format de cassette UEF (src/lib/formats/uef\_cas.cpp)},
+  url     = {https://github.com/mamedev/mame/blob/mame0264/src/lib/formats/uef_cas.cpp},
+  urldate = {2026-12-13},
+  note    = {Morceaux \texttt{0x0100} (données) et \texttt{0x0110} (porteuse), 1\,200~bauds ; cassette d'exemple de \texttt{electron-asm} ; référence \texttt{[electron]}}
+}
+
+@misc{electron-rom,
+  author       = {{Acorn Computers}},
+  title        = {ROM du système et du BBC BASIC~II de l'Electron (jeu \texttt{electron} de MAME) et ROM des Plus~1 et Plus~3},
+  howpublished = {ROM de l'utilisateur (\texttt{electron.zip}, \texttt{electron\_plus1.zip}, \texttt{electron\_plus3.zip}), lues en place par MAME~0.264 ; non diffusées},
+  year         = {1983},
+  note         = {Système de fichiers cassette (\texttt{*RUN}, \texttt{*TAPE}), \texttt{PAGE} et \texttt{HIMEM} mesurés, utilisé par \texttt{sprite-verify electron} ; référence \texttt{[electron]}}
+}

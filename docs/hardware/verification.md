@@ -3945,6 +3945,163 @@ sous `target/verify/dragon-basic/` seulement, sans ROM.
 disquette ; programme modifié ou complété par l'utilisateur ; Dragon 200,
 Tano Dragon, CoCo.
 
+### [electron] Acorn Electron — écrans graphiques de l'ULA (demande de l'utilisateur, 2026-12-13, ADR-090)
+
+Machine absente du cahier d'inception : ajout demandé par l'utilisateur.
+Identifiant `electron` (aucun profil BBC Micro ni Electron n'existait ; le
+profil `archimedes` est l'Archimedes, VIDC1, sans rapport). Tranche :
+profil, sprites logiciels masqués dans les modes graphiques 0, 1, 2, 4 et
+5, exports natifs et 6502, programme d'exemple sur cassette `.uef`,
+vérification dans MAME. Pas d'export BBC BASIC dans cette tranche
+(technique recommandée : ADR-090).
+
+**Sources** (lues le 2026-12-13) :
+
+- **The Advanced User Guide for the Acorn Electron** (A. C. Dickens et
+  M. A. Holmes, Adder Publishing pour Acornsoft, 1984, 2e édition 2008,
+  ISBN 0 947929 03 7 ; PDF de rigpix.com, texte extrait par `pdftotext`) :
+  chapitre 14.1 « The ULA and its registers » : `&FE02`/`&FE03` (figure
+  14.2, adresse du début de l'écran, incrémentée ou décrémentée d'une
+  ligne de texte au défilement) ; `&FE07` (figure 14.6 et texte : bits 1–2
+  cassette ou son, bits 3–5 **mode 0 à 6**, « l'autre mode (7) n'existe
+  que sur le BBC Micro », bit 6 moteur, bit 7 voyant CAPS LOCK) ;
+  `&FE08`–`&FE0F` (figures 14.7a, b, c : bits des couleurs logiques 0 et 8
+  en 2 couleurs, 0, 2, 8 et 10 en 4 couleurs, 0 à 15 en 16 couleurs,
+  **logique négative** ; « le curseur et les couleurs clignotantes sont
+  entièrement produits par logiciel ») ; chapitre 11.5 (blocs de données
+  avec CRC de 16 bits) ; `OSBYTE &84` (`HIMEM`), `OSBYTE &F2` (copie de
+  `&FE07` en mémoire).
+- **Electron User Guide** (Acorn, chapitre 20 « Graphics », copie de
+  acornelectron.co.uk) : modes 0 à 6, résolutions, couleurs, mémoire de
+  l'écran (20, 20, 20, 16, 10, 10, 8 Ko), **modes 3 et 6 textes seuls**,
+  palette du démarrage, 16 « couleurs physiques » du BASIC dont 8
+  clignotantes.
+- **Acorn Electron Hardware** (pastraiser.com) : tableau des modes, début
+  câblé de l'écran (`&3000`, `&3000`, `&3000`, `&4000`, `&5800`, `&5800`,
+  `&6000`), ordre des pixels, adresse de début / 2, multiple de 64 ; lignes
+  vides des modes 3 et 6 toujours noires.
+- **Electron Technical Information** (Thomas Harte, mdfs.net) : carte des
+  registres de l'ULA, minimums du début de l'écran par mode, renvoi au
+  guide avancé pour les registres de palette.
+- **MAME 0.264** (sources de la version installée, étiquette
+  `mame0264`) :
+  - `src/mame/acorn/electron.cpp` : 6502 à 2 ou 1 MHz, 32 Ko de RAM ;
+    palette de 8 couleurs `set_pen_color(i ^ 7, R = bit 0, V = bit 1,
+    B = bit 2)` (composantes 0 ou 255, logique négative) ; écran
+    `set_raw(16 MHz, 1024, 0, 640, 312, 0, 256)` : **640×256 sans
+    bordure** (la version avec bordure est en commentaire) ; carte
+    d'extension `plus3` par défaut, qui porte elle-même un `plus1` ;
+    pilotes marqués `MACHINE_IMPERFECT_GRAPHICS` ;
+  - `src/mame/acorn/electron_v.cpp` : tables `m_map4` (bits 4 et 0) et
+    `m_map16` (bits 6, 4, 2, 0) : **pixels entrelacés** ; cellules de
+    8 lignes ; débordement en `&8000` ramené au début câblé ; changements
+    de mode et de palette immédiats ;
+  - `src/mame/acorn/electron_m.cpp` : décodage de `&FE02`, `&FE03`,
+    `&FE07` (mode = bits 5–3, cassette ou son = bits 2–1) et des registres
+    de palette (bits des figures 14.7, logique négative) ;
+  - `src/lib/formats/uef_cas.cpp` : UEF (`UEF File!`, version, morceaux
+    `0x0100` données, `0x0110` porteuse en cycles de 2 400 Hz, gzip
+    accepté), octets à 1 200 bauds, bit de départ 0, 8 bits poids faible
+    d'abord, bit d'arrêt 1.
+- **ROM de l'utilisateur** (jeux complets de MAME en zip, lus **en place**
+  par `-rompath`, sans copie ni extraction) : `electron.zip`
+  (`os_basic.ic2`, CRC `b997f9cb`, système et BBC BASIC II),
+  `electron_plus1.zip`, `electron_plus3.zip`.
+
+**Mesures** (sondes de `sprite-verify electron` en mode sonde, MAME 0.264,
+2026-12-13 ; `PAGE` lu en `&18`, `HIMEM` en `&06`/`&07`, mode, type de
+carte de l'écran et octets par rangée dans la mémoire de travail du
+système en `&355`, `&356`, `&352`) : `PAGE` = `&0E00` sans extension et
+avec le Plus 1, `&1D00` avec le Plus 3 (ADFS) ; au démarrage (mode 6)
+`HIMEM` = `&6000` ; après `MODE 1` et `MODE 2`, `HIMEM` = `&3000`, 640
+octets par rangée ; après `MODE 5`, `&5800`, 320 octets par rangée ;
+capture de 640×256 (les 256 lignes actives, sans bordure) ; MAME tourne
+à environ 3 800 % de la vitesse réelle.
+
+**Décisions** (`profiles::electron`, `native::electron`) :
+
+- palette physique de **8 codes** (code = R + 2V + 4B : 0 noir, 1 rouge,
+  2 vert, 3 jaune, 4 bleu, 5 magenta, 6 cyan, 7 blanc), RVB de MAME ;
+- 5 modes `sw-mode0` (640×256, 2 couleurs, 80 octets par ligne),
+  `sw-mode1` (320×256, 4 couleurs, 80), `sw-mode2` (160×256,
+  16 couleurs logiques, 80), `sw-mode4` (320×256, 2 couleurs, 40),
+  `sw-mode5` (160×256, 4 couleurs, 40) ; palette **libre**
+  (`PaletteRule::Free`) de 2, 4 ou 16 entrées parmi les 8 couleurs, car
+  les registres de palette associent n'importe quelle couleur physique à
+  chaque couleur logique ; une palette par projet (les registres sont
+  communs à tout l'écran) ; palettes par défaut = palettes du démarrage
+  (en mode 2, couleurs 8 à 15 ramenées à 0 à 7) ;
+- aucun sprite matériel : sprites logiciels masqués, positionnés au pixel
+  près par P blocs **pré-décalés** (P = 8, 4 ou 2 pixels par octet) ;
+  transparence par masque ; aucune couleur réservée ;
+- **exclus** : modes 3 et 6 (deux lignes noires après chaque rangée de
+  8 lignes, textes seuls pour le BASIC ; un sprite y serait coupé) ;
+  couleurs clignotantes (logicielles) ; défilement matériel (l'exemple
+  remet le début de l'écran au début câblé ; la routine n'enroule pas en
+  `&8000`) ;
+- ratios des pixels calculés à partir des résolutions (mode 0 : 1:2 ;
+  modes 1 et 4 : 1:1 ; modes 2 et 5 : 2:1), **non mesurés** ;
+- mémoire de l'exemple : option `memoire=cassette` (`PAGE` = `&E00`,
+  Electron seul ou avec le Plus 1) ou `memoire=plus3` (`&1D00`) ; le
+  programme doit finir sous l'écran du mode (`&3000` ou `&5800`) ; sinon
+  pas d'exemple, le manifeste le dit.
+
+**Formats** : `electron-bitmap` (`.elk`, en-tête 3 + 3P octets : h sur
+2 octets, P, puis pour chaque décalage L et position du bloc sur 2 octets,
+poids faible d'abord ; puis P blocs rangés **par colonne d'octets** : pour
+chaque colonne, h octets de masque puis h octets de données ; écran =
+(écran AND masque) OR données) ; `electron-asm` : routine
+`electron_draw` (6502, vasm6502_oldstyle, relogeable, la même pour tous
+les modes ; parcours d'une colonne cellule par cellule : `+ 1` dans la
+cellule, `+ rangée` à la cellule suivante), programme d'exemple
+`exemple.s` dont le binaire (assemblé par `vasm6502_oldstyle -Fbin`) est
+**identique** aux octets de `exemple.uef` construite par l'éditeur
+(fichier CFS `EXEMPLE`, blocs de 256 octets, CRC CCITT de valeur initiale
+0, chargement `&FFFF0E00` ou `&FFFF1D00`, entrée `+ &186`) ; le programme
+lit la copie de `&FE07` (`OSBYTE &F2`), masque les interruptions, écrit
+le mode (bits 5–3, autres bits conservés), le début de l'écran
+(`&FE02`/`&FE03`), les 8 registres de palette, remplit l'écran d'un
+motif de toutes les couleurs logiques, pose la frame à quatre positions
+(décalages et lignes dans la cellule différents), puis boucle (`JMP *`).
+
+**Vérification** (`sprite-verify electron`, 2026-12-13, MAME 0.264 sans
+fenêtre ; à 4 s de temps émulé, frappe de `*RUN EXEMPLE` (précédée de
+`*TAPE` avec le Plus 3) ; fin quand le 6502 tourne 10 images de suite sur
+la boucle finale ; mémoire chargée relue et comparée au binaire de vasm ;
+capture de 640×256 comparée **entièrement** (163 840 pixels) à l'écran du
+modèle `native::electron::Screen`, concordant avec la peinture directe de
+l'image éditée ; couleur attendue = couleur physique de l'entrée de la
+palette du sprite) :
+
+| Cas | Contenu | Configurations | Résultat |
+|---|---|---|---|
+| `sw-mode0-16-cassette`, `sw-mode0-13-plus3` | 16×16, 2 couleurs et trous ; 13×11, palette (bleu, jaune) | Electron seul ; Plus 3 | **0 pixel différent** |
+| `sw-mode1-16-cassette`, `sw-mode1-13-plus3` | 16×16, 4 couleurs et trous ; 13×11, palette (bleu, cyan, rouge, jaune) | Electron seul et Plus 1 ; Plus 3 | **0 pixel différent** |
+| `sw-mode2-16-cassette`, `sw-mode2-13-cassette` | 16×16, 16 couleurs logiques ; 13×11, 16 entrées toutes réaffectées | Electron seul ; Plus 1 | **0 pixel différent** |
+| `sw-mode4-16-plus3`, `sw-mode4-13-cassette` | 16×16 et 13×11, 2 couleurs | Plus 3 ; Electron seul | **0 pixel différent** |
+| `sw-mode5-16-cassette`, `sw-mode5-13-plus3` | 16×16, palette (vert, noir, blanc, magenta) ; 13×11 | Electron seul ; Plus 3 | **0 pixel différent** |
+| `sw-mode1-bords`, `sw-mode2-bords`, `sw-mode4-bords` | 13×11 aux quatre coins et au bord droit (ligne 7 d'une cellule), deux positions refusées (une colonne de trop, une ligne de trop : rien d'écrit) | Electron seul | **0 pixel différent** |
+| `sw-mode1-grand` | 40×64 en mode 1 (6 088 octets chargés, refusé avec `memoire=plus3`), `memoire=cassette` | Electron seul | **0 pixel différent** |
+
+15 exécutions comparées, mémoire chargée identique au binaire dans toutes,
+boucle finale atteinte dans toutes (de 23,7 à 92,3 s de temps émulé, surtout
+le chargement de la cassette). Contre-épreuve informative :
+`sw-mode2-13-cassette` comparé avec la palette du démarrage au lieu de la
+palette écrite : **163 840 pixels différents** (montre que la comparaison
+voit les registres de palette). Aucun processus `mame` restant (`ps`) ;
+répertoires de travail sous `target/verify/electron/` seulement, sans ROM.
+
+**Désaccords et réserves** : le *User Guide* parle de 16 couleurs
+physiques ; le guide avancé et MAME n'en ont que 8, les 8 autres étant des
+alternances produites par le système : le profil suit le matériel (8).
+MAME marque l'Electron « graphismes imparfaits » (`MACHINE_IMPERFECT_GRAPHICS`)
+et capture l'écran sans bordure ; ses couleurs sont des composantes
+pleines (0 ou 255), couleurs du signal réel **non mesurées**.
+
+**Non vérifié** : matériel réel ; ratios des pixels ; modes 3 et 6 ;
+défilement matériel ; disquette ADFS ; Electron à 64 Ko (Slogger) ;
+BBC Micro et Master (non visés).
+
 ### [atari-st] Atari ST / STE — sprites logiciels en bitplans (jalon 4)
 
 | Point | Valeur retenue | Confiance |

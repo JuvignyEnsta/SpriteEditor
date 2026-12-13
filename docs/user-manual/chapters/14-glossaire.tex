@@ -322,9 +322,21 @@
     nom, \texttt{B}, longueur, programme, puis 3~octets de lancement
     automatique, sans somme ; \id{lynx-basic} écrit un bloc \texttt{B}
     suivi d'un bloc \texttt{M} (section~\ref{sec:basic-lynx}).
+  \item[Cassette \fichier{.uef} (Electron)] (\emph{Unified Emulator
+    Format}) fichier de cassette des émulateurs de l'Acorn Electron et du
+    BBC Micro (lu par MAME \cite{mame-uef}) : en-tête \texttt{UEF File!},
+    puis des morceaux numérotés (porteuse, données à 1\,200~bauds) ; les
+    données sont les blocs du système de fichiers cassette d'Acorn (nom,
+    adresses de chargement et d'entrée, 256~octets au plus, CRC).
+    L'exemple de \id{electron-asm} y place un fichier lancé par
+    \texttt{*RUN EXEMPLE} (section~\ref{sec:sauv-electron}).
   \item[CLOADM] instruction du BASIC des Dragon (et du Color Computer)
     qui charge un fichier de code machine depuis la cassette à l'adresse
     enregistrée ; \texttt{EXEC} le lance ensuite à son adresse d'entrée.
+  \item[Cellule de caractère (Electron)] groupe de 8~octets consécutifs
+    de l'écran de l'Acorn Electron : les 8~lignes d'une colonne d'octets
+    (8, 4 ou 2~pixels de large) ; les cellules d'une rangée de
+    caractères se suivent de gauche à droite (figure~\ref{fig:electron-cellules}).
   \item[cc65] suite de développement libre pour les processeurs 6502 et
     65816 : l'assembleur \texttt{ca65} et l'éditeur de liens \texttt{ld65}
     produisent le programme d'exemple de \id{gs-asm}
@@ -1022,6 +1034,11 @@
     \texttt{\$F0}--\texttt{\$FB} ; dans les programmes de \id{a2-basic},
     ces octets, dont l'Applesoft emploie une partie, sont sauvegardés
     avant chaque appel et restaurés après (section~\ref{sec:basic-a2-appel}).
+  \item[PAGE (Electron)] variable du BBC BASIC : adresse où commence le
+    programme BASIC, au-dessus de la mémoire du système. \texttt{\&E00}
+    sur l'Electron seul ou avec le Plus~1, \texttt{\&1D00} avec le
+    Plus~3 (mesuré dans MAME) ; l'exemple de \id{electron-asm} est chargé
+    à cette adresse (option \texttt{memoire}, section~\ref{sec:sauv-electron}).
   \item[Paire de canaux attachée] voir \emph{sprite attaché}.
   \item[Paire de sprites] sur Amiga, deux canaux de sprites consécutifs (0/1,
     2/3, 4/5, 6/7) qui partagent leurs trois registres de couleur.
@@ -1088,6 +1105,11 @@
     BASIC, \texttt{PUT SPRITE} prend un numéro de plan
     (section~\ref{sec:basic-msx-appel}).
   \item[Planche] groupe nommé de sprites d'un projet.
+  \item[Plus~1, Plus~3 (Electron)] extensions d'Acorn pour l'Electron :
+    le Plus~1 ajoute des ports (imprimante, manettes, cartouches), le
+    Plus~3 un lecteur de disquettes (ADFS), qui réserve de la mémoire et
+    remonte \texttt{PAGE} ; avec lui, taper \texttt{*TAPE} avant de lire
+    une cassette.
   \item[PMODE (Dragon)] instruction du BASIC des Dragon qui choisit
     l'écran graphique : 0 (128×96, 2~couleurs), 1 (128×96, 4), 2
     (128×192, 2), 3 (128×192, 4), 4 (256×192, 2) ; le jeu de couleurs
@@ -1202,6 +1224,12 @@
     à \texttt{COLOR63} d'un mode HAM8 ; seule couleur permise en début de
     ligne d'un sprite et après un pixel transparent. Dans l'éditeur, ce
     sont les entrées de la palette du sprite.
+  \item[Registres de palette (Electron)] les 8~registres
+    \texttt{\&FE08}--\texttt{\&FE0F} de l'ULA de l'Electron qui donnent
+    une couleur physique (parmi 8) à chaque couleur logique du mode ;
+    communs à tout l'écran ; bits en logique négative (1 = composante
+    éteinte). Le BASIC les règle par \texttt{VDU 19} ; le manifeste
+    d'\id{electron-bitmap} donne leurs valeurs (section~\ref{sec:sauv-electron}).
   \item[Registre fantôme (Atari)] copie en mémoire d'un registre du
     matériel (\texttt{SDMCTL}, \texttt{PCOLR0}, \texttt{COLOR0}…) que l'OS de
     l'Atari recopie dans le circuit à chaque image ; un programme qui
@@ -1522,7 +1550,10 @@
     caractères redéfinissables, rangés en haut de la mémoire à partir de
     65\,368 sur 48K ; le bloc de \id{zx-basic} est placé dessous
     (figure~\ref{fig:basic-zx}).
-  \item[ULA] circuit du ZX Spectrum qui produit l'image.
+  \item[ULA] circuit du ZX Spectrum qui produit l'image. Sur l'Acorn
+    Electron, circuit d'Acorn qui réunit l'image, le son, la cassette et
+    la gestion de la mémoire : sept modes d'écran, dont cinq graphiques
+    éditables (section~\ref{sec:electron}).
   \item[USR (IS-BASIC)] fonction de l'IS-BASIC de l'Enterprise :
     \texttt{USR(adresse,valeur)} appelle une routine en langage machine
     avec \texttt{HL} = valeur et rend la valeur de \texttt{HL} au retour.

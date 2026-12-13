@@ -727,6 +727,98 @@ fn dragon_full_workflow() {
     std::fs::remove_dir_all(&dir).unwrap();
 }
 
+/// Acorn Electron, mode 2 (16 couleurs logiques parmi 8) : dessin, frame
+/// décalée, palette modifiée, sauvegarde et rechargement sans perte,
+/// export natif relu par le modèle d'écran pour chaque décalage, routine
+/// et cassette `.uef` d'exemple, conversions vers les modes 1 et 0.
+#[test]
+fn electron_full_workflow() {
+    use sprite_core::HwColor;
+    use sprite_formats::native::electron::{Screen, encoded_len, read_uef};
+    use sprite_hardware::profiles::electron::graphics_of;
+    let (_, mode) = find_mode("electron", "sw-mode2").unwrap();
+    let g = graphics_of(mode.id).unwrap();
+    let size = Size::new(11, 6);
+    let mut p = new_project("electron", "sw-mode2", size);
+    let fr0 = SpriteRef::new(0, 0).anim(0).frame(0);
+    {
+        let f = p.frame_mut(fr0).unwrap();
+        for pt in size.rect().points() {
+            let ink = match (pt.x * 3 + pt.y) % 17 {
+                16 => Ink::Erase,
+                v => Ink::Color(v as u32),
+            };
+            f.paint(pt, ink, mode.transparency);
+        }
+    }
+    let copy =
+        sprite_core::tools::transform::shift(p.frame(fr0).unwrap(), 3, 1, true, mode.transparency)
+            .unwrap();
+    let mut h = History::default();
+    h.execute(
+        &mut p,
+        Edit::InsertFrame {
+            anim: fr0.anim,
+            index: 1,
+            frame: Box::new(copy),
+        },
+    )
+    .unwrap();
+    // Couleurs logiques 8 à 15 : autres couleurs physiques (la palette du
+    // démarrage les rend clignotantes ; ici fixes).
+    p.palettes[0].entries = (0..16).map(|i| HwColor((i * 5) % 8)).collect();
+    let report = validate_project(&p);
+    assert!(!report.has_errors(), "{:?}", report.diagnostics);
+
+    let dir = temp_dir("electron");
+    let path = dir.join("electron.rsprite");
+    save_project(&path, &p).unwrap();
+    let back = load_project(&path).unwrap();
+    assert_eq!(back, p);
+
+    let files = run_export(&back, "electron-bitmap", &ExportScope::Project).unwrap();
+    let elk = files.iter().find(|f| f.name.ends_with(".elk")).unwrap();
+    let per_frame = encoded_len(g, size);
+    assert_eq!(elk.bytes.len(), 2 * per_frame);
+    for k in 0..2 {
+        let bytes = &elk.bytes[k * per_frame..(k + 1) * per_frame];
+        let f = back.frame(SpriteRef::new(0, 0).anim(0).frame(k)).unwrap();
+        for (x0, y0) in [(40u32, 101u32), (41, 102), (148, 7)] {
+            let mut screen = Screen::filled(g, [0xFF; 8]); // valeur 15 partout
+            assert!(screen.draw(bytes, x0, y0).unwrap());
+            for pt in size.rect().points() {
+                let got = screen.value(x0 + pt.x as u32, y0 + pt.y as u32);
+                if f.is_opaque(pt, mode.transparency) {
+                    assert_eq!(got, f.pixels.get(pt).unwrap(), "frame {k} {pt:?}");
+                } else {
+                    assert_eq!(got, 15, "fond conservé, frame {k} {pt:?}");
+                }
+            }
+        }
+        // Une colonne de trop : refusée, écran intact.
+        let mut screen = Screen::filled(g, [0; 8]);
+        assert!(!screen.draw(bytes, 150, 0).unwrap());
+        assert!((0..160).all(|x| screen.value(x, 0) == 0));
+    }
+    let files = run_export(&back, "electron-asm", &ExportScope::Project).unwrap();
+    assert!(files.iter().any(|f| f.name == "electron_draw.s"));
+    assert!(files.iter().any(|f| f.name == "exemple.s"));
+    let uef = files.iter().find(|f| f.name == "exemple.uef").unwrap();
+    let tape = read_uef(&uef.bytes).unwrap();
+    assert!(tape.data.ends_with(&elk.bytes[..per_frame]));
+    assert_eq!(tape.load, 0xFFFF_0E00);
+
+    // Vers le mode 1 (4 couleurs) et le mode 0 (2 couleurs) : pertes
+    // signalées, résultats conformes et exportables.
+    for target in ["sw-mode1", "sw-mode0"] {
+        let c = convert_project(&back, "electron", target, ConversionOptions::default()).unwrap();
+        assert!(!c.report.has_errors(), "{:?}", c.report.diagnostics);
+        assert!(!c.losses.is_empty(), "{target}");
+        assert!(run_export(&c.project, "electron-bitmap", &ExportScope::Project).is_ok());
+    }
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
 /// Coleco ADAM, Graphic II : dessin conforme (2 couleurs par segment de
 /// 8×1), deuxième frame, annulation, sauvegarde et rechargement sans perte,
 /// export natif relu par le modèle d'écran du VDP, cartouche d'exemple,

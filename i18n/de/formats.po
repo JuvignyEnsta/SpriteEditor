@@ -7994,3 +7994,246 @@ msgstr "Codeblock von {len} Bytes: passt nicht unter {top}; {}"
 
 msgid "mémoire insuffisante : programme BASIC de {} octets en {} (avec DragonDOS, après PCLEAR {pages}), variables, {STACK_MARGIN} octets de pile et {STRING_SPACE} de chaînes sous le bloc de {len} octets en {base} : {} octets de trop ; {}"
 msgstr "Speicher reicht nicht: BASIC-Programm von {} Bytes bei {} (mit DragonDOS, nach PCLEAR {pages}), Variablen, {STACK_MARGIN} Bytes Stapel und {STRING_SPACE} für Zeichenketten unter dem Block von {len} Bytes bei {base}: {} Bytes zu viel; {}"
+
+msgid "electron_draw : sprite masqué sur un écran graphique de l'ULA (format electron-bitmap)."
+msgstr "electron_draw: maskiertes Sprite auf einem Grafikbildschirm der ULA (Format electron-bitmap)."
+
+msgid "CPU 6502, vasm6502_oldstyle ; Acorn Electron, modes 0, 1, 2, 4 et 5 ; code relogeable."
+msgstr "CPU 6502, vasm6502_oldstyle; Acorn Electron, Modi 0, 1, 2, 4 und 5; verschiebbarer Code."
+
+msgid "Entrée (page zéro, zone &70-&8F de l'utilisateur du BASIC) : &70/&71 = frame,"
+msgstr "Eingabe (Zero Page, BASIC-Benutzerbereich &70-&8F): &70/&71 = Frame,"
+
+msgid "&72/&73 = colonne x en pixels, &74 = ligne y, &75/&76 = descripteur de l'écran :"
+msgstr "&72/&73 = Spalte x in Pixeln, &74 = Zeile y, &75/&76 = Bildschirmbeschreibung:"
+
+msgid "début (2 octets), octets par rangée de caractères (2 octets), octets par ligne, rangées."
+msgstr "Anfang (2 Bytes), Bytes pro Zeichenzeile (2 Bytes), Bytes pro Rasterzeile, Zeichenzeilen."
+
+msgid "Détruit A, X, Y et &77-&8B ; préserve &70-&76 ; pile : 2 octets ; interruptions non modifiées."
+msgstr "Verändert A, X, Y und &77-&8B; erhält &70-&76; Stapel: 2 Bytes; Interrupts unverändert."
+
+msgid "hauteur h (2 octets, poids faible d'abord)"
+msgstr "Höhe h (2 Bytes, niederwertiges zuerst)"
+
+msgid "h = 0 : rien à dessiner"
+msgstr "h = 0: nichts zu zeichnen"
+
+msgid "2h = pas d'une colonne du bloc"
+msgstr "2h = Schrittweite einer Blockspalte"
+
+msgid "t = y + h"
+msgstr "t = y + h"
+
+msgid "lignes = rangées × 8"
+msgstr "Rasterzeilen = Zeichenzeilen × 8"
+
+msgid "s = x mod P"
+msgstr "s = x mod P"
+
+msgid "entrée du décalage : 3 + 3 s"
+msgstr "Eintrag der Verschiebung: 3 + 3 s"
+
+msgid "src = frame + position du bloc"
+msgstr "src = Frame + Blockposition"
+
+msgid "colonne = x / P"
+msgstr "Spalte = x / P"
+
+msgid "colonne > 255"
+msgstr "Spalte > 255"
+
+msgid "colonne + L"
+msgstr "Spalte + L"
+
+msgid "cellule = début + (y / 8) × rangée + 8 × colonne"
+msgstr "Zelle = Anfang + (y / 8) × Zeichenzeile + 8 × Spalte"
+
+msgid "colonnes restantes"
+msgstr "verbleibende Spalten"
+
+msgid "colonne suivante du bloc : + 2h"
+msgstr "nächste Blockspalte: + 2h"
+
+msgid "colonne suivante de l'écran : + 8"
+msgstr "nächste Bildschirmspalte: + 8"
+
+msgid "écran = cellule de la colonne"
+msgstr "Bildschirm = Zelle der Spalte"
+
+msgid "ligne dans la cellule = y mod 8"
+msgstr "Zeile in der Zelle = y mod 8"
+
+msgid "masques = src - (y mod 8)"
+msgstr "Masken = src - (y mod 8)"
+
+msgid "données = masques + h"
+msgstr "Daten = Masken + h"
+
+msgid "lignes restantes = h"
+msgstr "verbleibende Zeilen = h"
+
+msgid "cellule suivante : masques et données + fin, écran + rangée"
+msgstr "nächste Zelle: Masken und Daten + Ende, Bildschirm + Zeichenzeile"
+
+msgid "première ligne du segment dans la cellule"
+msgstr "erste Zeile des Abschnitts in der Zelle"
+
+msgid "n = 8 - première ligne"
+msgstr "n = 8 - erste Zeile"
+
+msgid "n = lignes restantes"
+msgstr "n = verbleibende Zeilen"
+
+msgid "fin du segment"
+msgstr "Ende des Abschnitts"
+
+msgid "lignes restantes - n"
+msgstr "verbleibende Zeilen - n"
+
+msgid "OSBYTE &F2 : copie en mémoire de &FE07"
+msgstr "OSBYTE &F2: Kopie von &FE07 im Speicher"
+
+msgid "interruptions masquées (curseur et clignotement logiciels arrêtés)"
+msgstr "Interrupts gesperrt (Software-Cursor und -Blinken angehalten)"
+
+msgid "mode (bits 5-3) remplacé, autres bits conservés"
+msgstr "Modus (Bits 5-3) ersetzt, andere Bits erhalten"
+
+msgid "début de l'écran : &FE02, &FE03"
+msgstr "Bildschirmanfang: &FE02, &FE03"
+
+msgid "registres de palette &FE08-&FE0F"
+msgstr "Palettenregister &FE08-&FE0F"
+
+msgid "remplissage : octet i = motif((i / 8 + i) mod 8)"
+msgstr "Füllen: Byte i = Muster((i / 8 + i) mod 8)"
+
+msgid "jusqu'à &7FFF"
+msgstr "bis &7FFF"
+
+msgid "descripteur de l'écran"
+msgstr "Bildschirmbeschreibung"
+
+msgid "position courante dans la table"
+msgstr "aktuelle Position in der Tabelle"
+
+msgid "x (2 octets) puis y"
+msgstr "x (2 Bytes), dann y"
+
+msgid "Programme Acorn Electron d'exemple généré par l'éditeur de sprites rétro."
+msgstr "Acorn-Electron-Beispielprogramm, erzeugt vom Retro-Sprite-Editor."
+
+msgid "CPU 6502 ; assemblage : vasm6502_oldstyle -Fbin -o exemple.bin exemple.s"
+msgstr "CPU 6502; Assemblierung: vasm6502_oldstyle -Fbin -o exemple.bin exemple.s"
+
+msgid "Binaire brut chargé en ${org}, entrée en start ; exemple.uef contient ces octets (*RUN EXEMPLE)."
+msgstr "Rohes Binärprogramm, geladen ab ${org}, Einsprung bei start; exemple.uef enthält diese Bytes (*RUN EXEMPLE)."
+
+msgid "Mémoire : PAGE = ${org} (memoire={mem}), programme et données sous l'écran en ${base}."
+msgstr "Speicher: PAGE = ${org} (memoire={mem}), Programm und Daten unterhalb des Bildschirms ab ${base}."
+
+msgid "début de l'écran"
+msgstr "Bildschirmanfang"
+
+msgid "octets par rangée de caractères"
+msgstr "Bytes pro Zeichenzeile"
+
+msgid "octets par ligne, rangées"
+msgstr "Bytes pro Rasterzeile, Zeichenzeilen"
+
+msgid "&FE02, &FE03 : début de l'écran / 2"
+msgstr "&FE02, &FE03: Bildschirmanfang / 2"
+
+msgid "&FE07 : mode {m} (bits 5-3)"
+msgstr "&FE07: Modus {m} (Bits 5-3)"
+
+msgid "option memoire : « {v} » (cassette ou plus3 attendu)"
+msgstr "Option memoire: „{v}“ (cassette oder plus3 erwartet)"
+
+msgid "mode {} : pas un écran graphique de l'Electron"
+msgstr "Modus {}: kein Grafikbildschirm des Electron"
+
+msgid "Mode {} : écran {}×256 en &{:04X}, {} octets par ligne, rangées de caractères de {} octets, {} pixels par octet."
+msgstr "Modus {}: Bildschirm {}×256 ab &{:04X}, {} Bytes pro Rasterzeile, Zeichenzeilen zu {} Bytes, {} Pixel pro Byte."
+
+msgid "  registres de palette &FE08–&FE0F : {}"
+msgstr "  Palettenregister &FE08–&FE0F: {}"
+
+msgid "electron_draw.s : routine electron_draw (relogeable ; descripteur de l'écran du mode {} : début &{:04X}, {} octets par rangée, {} octets par ligne, 32 rangées)."
+msgstr "electron_draw.s: Routine electron_draw (verschiebbar; Bildschirmbeschreibung von Modus {}: Anfang &{:04X}, {} Bytes pro Zeichenzeile, {} Bytes pro Rasterzeile, 32 Zeichenzeilen)."
+
+msgid "Pas de programme d'exemple : avec son code, la première frame occupe {} octets, plus que les {room} disponibles de &{:04X} à &{:04X} (memoire={}, écran du mode {} en &{:04X}){}."
+msgstr "Kein Beispielprogramm: mit seinem Code belegt der erste Frame {} Bytes, mehr als die {room} verfügbaren von &{:04X} bis &{:04X} (memoire={}, Bildschirm von Modus {} ab &{:04X}){}."
+
+msgid "exemple.s : « {} », frame {}, aux positions {} ; memoire={} : {} octets chargés de &{:04X} à &{:04X}, entrée en &{exec:04X}, écran du mode {} en &{:04X} ; registres de palette {}. vasm6502_oldstyle -Fbin -o exemple.bin exemple.s"
+msgstr "exemple.s: „{}“, Frame {}, an den Positionen {}; memoire={}: {} Bytes geladen von &{:04X} bis &{:04X}, Einsprung bei &{exec:04X}, Bildschirm von Modus {} ab &{:04X}; Palettenregister {}. vasm6502_oldstyle -Fbin -o exemple.bin exemple.s"
+
+msgid "exemple.uef : avec le Plus 3, *TAPE puis *RUN {ELECTRON_TAPE_NAME}."
+msgstr "exemple.uef: mit dem Plus 3 *TAPE, dann *RUN {ELECTRON_TAPE_NAME}."
+
+msgid "exemple.uef : *RUN {ELECTRON_TAPE_NAME} (système de fichiers cassette)."
+msgstr "exemple.uef: *RUN {ELECTRON_TAPE_NAME} (Kassettendateisystem)."
+
+msgid "adresse de chargement de l'exemple (PAGE) : cassette (Electron seul ou avec le Plus 1, &E00) ou plus3 (avec le Plus 3, &1D00)"
+msgstr "Ladeadresse des Beispiels (PAGE): cassette (Electron allein oder mit dem Plus 1, &E00) oder plus3 (mit dem Plus 3, &1D00)"
+
+msgid "Acorn Electron : sprite masqué à décalages précalculés (modes 0, 1, 2, 4, 5)"
+msgstr "Acorn Electron: maskiertes Sprite mit vorberechneten Verschiebungen (Modi 0, 1, 2, 4, 5)"
+
+msgid "Par frame : en-tête de 3 + 3P octets (hauteur h sur 2 octets, P = pixels par octet, 8, 4 ou 2, puis pour chaque décalage s de 0 à P − 1 : largeur L du bloc en octets et position du bloc sur 2 octets), mots de poids faible d'abord ; puis P blocs rangés par colonne d'octets comme les cellules de caractère de l'écran : pour chaque colonne, h octets de masque (1 = écran conservé) puis h octets de données. Pixels entrelacés comme la mémoire de l'écran (2 couleurs : bit 7 − p ; 4 couleurs : bits 7 − p et 3 − p ; 16 couleurs : bits 7, 5, 3, 1 pour le pixel de gauche) : affichage écran = (écran AND masque) OR données avec le bloc s = x mod P. Le manifeste donne les 8 valeurs des registres de palette &FE08–&FE0F (couleurs logiques communes à l'écran)."
+msgstr "Pro Frame: Kopf von 3 + 3P Bytes (Höhe h in 2 Bytes, P = Pixel pro Byte, 8, 4 oder 2, dann für jede Verschiebung s von 0 bis P − 1: Blockbreite L in Bytes und Blockposition in 2 Bytes), niederwertiges Byte zuerst; dann P Blöcke, nach Bytespalten geordnet wie die Zeichenzellen des Bildschirms: pro Spalte h Maskenbytes (1 = Bildschirm bleibt) und dann h Datenbytes. Pixel verschränkt wie im Bildschirmspeicher (2 Farben: Bit 7 − p; 4 Farben: Bits 7 − p und 3 − p; 16 Farben: Bits 7, 5, 3, 1 für das linke Pixel): Zeichnen = (Bildschirm AND Maske) OR Daten mit Block s = x mod P. Das Manifest nennt die 8 Werte der Palettenregister &FE08–&FE0F (logische Farben für den ganzen Bildschirm)."
+
+msgid "Acorn Electron : routine 6502 d'affichage masqué (vasm) + cassette .uef d'exemple"
+msgstr "Acorn Electron: 6502-Routine für maskiertes Zeichnen (vasm) + Beispielkassette .uef"
+
+msgid "electron_draw.s : routine electron_draw (6502, vasm6502_oldstyle, code relogeable, la même pour tous les modes) ; paramètres en page zéro : &70/&71 = frame electron-bitmap, &72/&73 = colonne x en pixels, &74 = ligne y, &75/&76 = descripteur de l'écran (début, octets par rangée de caractères, octets par ligne, rangées) ; C = 1 et rien d'écrit si x / P + L dépasse la ligne ou y + h l'écran ; détruit A, X, Y et &77–&8B. exemple.s : vasm6502_oldstyle -Fbin -o exemple.bin exemple.s produit le binaire brut chargé à PAGE ; exemple.uef contient les mêmes octets pour *RUN EXEMPLE (cassette) : le programme masque les interruptions, règle l'ULA (mode, début de l'écran, registres de palette), remplit l'écran d'un motif et affiche la première frame à quatre positions au plus (décalages et lignes dans la cellule différents). Option memoire : cassette (PAGE = &E00) ou plus3 (&1D00, *TAPE avant *RUN)."
+msgstr "electron_draw.s: Routine electron_draw (6502, vasm6502_oldstyle, verschiebbarer Code, für alle Modi gleich); Parameter in der Zero Page: &70/&71 = electron-bitmap-Frame, &72/&73 = Spalte x in Pixeln, &74 = Zeile y, &75/&76 = Bildschirmbeschreibung (Anfang, Bytes pro Zeichenzeile, Bytes pro Rasterzeile, Zeichenzeilen); C = 1 und nichts geschrieben, wenn x / P + L über die Zeile oder y + h über den Bildschirm hinausgeht; verändert A, X, Y und &77–&8B. exemple.s: vasm6502_oldstyle -Fbin -o exemple.bin exemple.s erzeugt das rohe Binärprogramm, geladen ab PAGE; exemple.uef enthält dieselben Bytes für *RUN EXEMPLE (Kassette): das Programm sperrt die Interrupts, stellt die ULA ein (Modus, Bildschirmanfang, Palettenregister), füllt den Bildschirm mit einem Muster und zeichnet den ersten Frame an bis zu vier Positionen (verschiedene Verschiebungen und Zeilen in der Zelle). Option memoire: cassette (PAGE = &E00) oder plus3 (&1D00, *TAPE vor *RUN)."
+
+msgid " ; essayer memoire=cassette sur un Electron sans Plus 3"
+msgstr "; memoire=cassette auf einem Electron ohne Plus 3 versuchen"
+
+msgid "frame Electron tronquée ou incohérente"
+msgstr "Electron-Frame abgeschnitten oder inkonsistent"
+
+msgid "nom de cassette « {name} » : 1 à 10 caractères ASCII sans espace"
+msgstr "Kassettenname „{name}“: 1 bis 10 ASCII-Zeichen ohne Leerzeichen"
+
+msgid "fichier de {} octets : 1 à 32 768 octets (mémoire de l'Electron)"
+msgstr "Datei mit {} Bytes: 1 bis 32 768 Bytes (Speicher des Electron)"
+
+msgid "cassette Electron : {what}"
+msgstr "Electron-Kassette: {what}"
+
+msgid "en-tête UEF absent"
+msgstr "UEF-Kopf fehlt"
+
+msgid "morceau tronqué"
+msgstr "abgeschnittener Block"
+
+msgid "bloc après le dernier"
+msgstr "Block nach dem letzten"
+
+msgid "bloc sans octet de synchronisation &2A"
+msgstr "Block ohne Synchronisationsbyte &2A"
+
+msgid "nom sans fin"
+msgstr "Name ohne Ende"
+
+msgid "en-tête de bloc tronqué"
+msgstr "abgeschnittener Blockkopf"
+
+msgid "CRC d'en-tête faux"
+msgstr "falsche Kopf-CRC"
+
+msgid "données de bloc tronquées"
+msgstr "abgeschnittene Blockdaten"
+
+msgid "CRC des données faux (bloc {number})"
+msgstr "falsche Daten-CRC (Block {number})"
+
+msgid "bloc {number} inattendu"
+msgstr "unerwarteter Block {number}"
+
+msgid "dernier bloc absent"
+msgstr "letzter Block fehlt"

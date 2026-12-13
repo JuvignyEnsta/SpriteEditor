@@ -867,6 +867,80 @@ mémoire de l'écran (sprites \textbf{logiciels}).
     l'écran ; disquette DragonDOS ; essai sur matériel.
 \end{itemize}
 
+\subsection{Acorn Electron (\id{electron}) --- ULA}
+\label{sec:electron}
+
+Ajouté à la demande de l'utilisateur (13~décembre 2026) ; machine absente
+du cahier d'inception. L'\textbf{Acorn Electron} (1983) partage ses 32~Ko
+de mémoire entre les programmes et l'écran, produit par un seul circuit
+d'Acorn, l'ULA, et contient le BBC BASIC~II en ROM
+\cite{electron-aug,electron-ug-ch20,mame-electron}. Il n'a \textbf{aucun
+sprite matériel} : les sprites sont dessinés par un programme dans la
+mémoire de l'écran (sprites \textbf{logiciels}). L'Archimedes
+(section~\ref{sec:archimedes}) est une autre machine.
+\begin{itemize}
+  \item \textbf{Cinq modes}, les écrans graphiques du BASIC :
+
+    \begin{center}\small
+    \begin{tabular}{llllll}
+      \toprule
+      Mode & Écran & Couleurs logiques & Octet & Mémoire & Début \\
+      \midrule
+      \id{sw-mode0} & 640×256 & 2  & 8 pixels & 20~Ko & \texttt{\&3000} \\
+      \id{sw-mode1} & 320×256 & 4  & 4 pixels & 20~Ko & \texttt{\&3000} \\
+      \id{sw-mode2} & 160×256 & 16 & 2 pixels & 20~Ko & \texttt{\&3000} \\
+      \id{sw-mode4} & 320×256 & 2  & 8 pixels & 10~Ko & \texttt{\&5800} \\
+      \id{sw-mode5} & 160×256 & 4  & 4 pixels & 10~Ko & \texttt{\&5800} \\
+      \bottomrule
+    \end{tabular}
+    \end{center}
+  \item \textbf{8 couleurs physiques} : noir, rouge, vert, jaune, bleu,
+    magenta, cyan, blanc. Chaque couleur logique du mode reçoit
+    n'importe laquelle (registres de palette de l'ULA) : la palette d'un
+    sprite est donc \textbf{libre}, de 2, 4 ou 16 entrées, une même
+    couleur pouvant revenir plusieurs fois en mode~2. Les registres sont
+    \textbf{communs à tout l'écran} : deux sprites affichés ensemble
+    doivent partager la même palette. Un code de couleur au-delà de~7,
+    une entrée de trop ou un pixel hors du mode sont signalés et refusent
+    l'export.
+  \item Les couleurs \enquote{clignotantes} 8 à 15 du BASIC n'existent pas
+    dans l'ULA : le système les produit en réécrivant la palette
+    \cite{electron-aug}. Elles ne sont pas proposées ; la palette par
+    défaut du mode~2 les remplace par leur première couleur.
+  \item Transparence : \textbf{masque} (outil gomme) ; aucune couleur
+    n'est transparente. Le sprite est posé \textbf{au pixel près}, sur un
+    fond qu'il ne détruit qu'à l'endroit de ses pixels opaques.
+  \item Taille libre jusqu'à l'écran. Pixels deux fois plus hauts que
+    larges en mode~0, carrés en modes~1 et~4, deux fois plus larges en
+    modes~2 et~5 (calcul, non mesuré). La grille de l'éditeur montre les
+    octets (8, 4 ou 2 pixels) et les cellules de 8~lignes
+    (figure~\ref{fig:electron-cellules}).
+  \item Non retenus : les modes 3 et~6 (texte seul pour le BASIC ; deux
+    lignes noires entre les rangées de caractères couperaient les
+    sprites) ; le défilement matériel de l'écran.
+  \item Exports : \id{electron-bitmap} (données) et \id{electron-asm}
+    (routine 6502 et cassette \fichier{.uef} d'exemple, \texttt{*RUN}),
+    \textbf{validés par émulateur} (MAME 0.264 : Electron seul, avec
+    Plus~1 et avec Plus~3, ROM de l'utilisateur ;
+    section~\ref{sec:sauv-electron}) ; \id{png-atlas} et générateurs de
+    code.
+  \item Non fait (prochaines versions) : programme BBC BASIC ; découpage
+    d'un sprite au bord de l'écran ; disquette ADFS ; essai sur matériel.
+\end{itemize}
+
+\begin{figure}[htbp]
+  \centering
+  \resizebox{\linewidth}{!}{\input{figures/electron-cellules}}
+  \caption[Écran de l'Acorn Electron : cellules et pixels entrelacés]{Acorn
+    Electron : (a) la mémoire de l'écran est rangée par cellules de
+    caractère de 8~lignes, les 8~octets d'une colonne se suivant ; (b)
+    les bits d'un pixel sont répartis dans l'octet (entrelacés) ; (c) un
+    sprite masqué (format \id{electron-bitmap}) ne change que ses propres
+    pixels, ses couleurs venant des registres de palette communs à
+    l'écran. Octets réels de l'export.}
+  \label{fig:electron-cellules}
+\end{figure}
+
 \subsection{MSX2 (\id{msx2}) --- VDP V9938}
 \label{sec:msx2}
 

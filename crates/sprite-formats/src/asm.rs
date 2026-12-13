@@ -62,6 +62,10 @@
 //! - 6502 (vasm `vasm6502_oldstyle`) : [`ORIC_DRAW_MASKED`] et
 //!   [`oric_example_tap`] (Oric) ; [`PLUS4_DRAW_MASKED`] et
 //!   [`plus4_example_prg`] (Commodore Plus/4, C16 et C116, TED) ;
+//!   [`ELECTRON_DRAW`] et [`electron_example_source`] /
+//!   [`electron_example_binary`] (Acorn Electron, routine relogeable,
+//!   programme relogé à la page de chargement, cassette `.uef` écrite par
+//!   l'export) ;
 //!   [`atari_draw_routine`], [`atari_pm_routine`] et
 //!   [`atari_example_xex`] (Atari 600XL et 800XL : sprite masqué sur un
 //!   écran bitmap d'ANTIC, joueurs ; binaire `.xex` de l'Atari DOS 2
@@ -8320,6 +8324,558 @@ pub fn dragon_example_source(e: &DragonExample<'_>) -> String {
         sam = g.sam_v,
         p0 = e.pattern[0],
         p1 = e.pattern[1],
+        n = e.positions.len(),
+        data = e.data,
+    )
+}
+
+// ---------------------------------------------------------------------------
+// Acorn Electron (6502, vasm6502_oldstyle)
+// ---------------------------------------------------------------------------
+
+/// Routine 6502 d'affichage masqué Electron (`vasm6502_oldstyle`), pour le
+/// format `electron-bitmap` de [`crate::native::electron`] : **code
+/// relogeable** (branchements relatifs seulement, aucune adresse absolue),
+/// indépendant du mode (pixels par octet et hauteur lus dans l'en-tête de la
+/// frame, géométrie de l'écran lue dans un descripteur).
+///
+/// - Entrée (page zéro, zone `&70`–`&8F` laissée à l'utilisateur par le
+///   BASIC) : `&70`/`&71` = frame, `&72`/`&73` = colonne `x` en pixels,
+///   `&74` = ligne `y`, `&75`/`&76` = descripteur de l'écran (début sur
+///   2 octets, octets par rangée de caractères sur 2 octets, octets par
+///   ligne, rangées de 8 lignes), mots de poids faible d'abord ;
+/// - sortie : `C` = 0 dessiné (ou hauteur nulle) ; `C` = 1 et rien d'écrit
+///   si `x / P + L > octets par ligne` ou `y + h > 8 × rangées` ;
+/// - effet : `écran = (écran AND masque) OR données` avec le bloc du
+///   décalage `x mod P`, cellule de caractère par cellule (passage à la
+///   rangée suivante après la ligne 7 d'une cellule) ;
+/// - détruit `A`, `X`, `Y` et `&77`–`&8B` ; préserve `&70`–`&76` ;
+///   2 octets de pile (adresse de retour) ; interruptions non modifiées.
+pub const ELECTRON_DRAW: &str = r#"; ---------------------------------------------------------------------------
+; electron_draw : sprite masqué sur un écran graphique de l'ULA (format electron-bitmap).
+;   CPU 6502, vasm6502_oldstyle ; Acorn Electron, modes 0, 1, 2, 4 et 5 ; code relogeable.
+;   Entrée (page zéro, zone &70-&8F de l'utilisateur du BASIC) : &70/&71 = frame,
+;   &72/&73 = colonne x en pixels, &74 = ligne y, &75/&76 = descripteur de l'écran :
+;   début (2 octets), octets par rangée de caractères (2 octets), octets par ligne, rangées.
+;   Sortie : C = 0 dessiné ; C = 1 et rien d'écrit si x / P + L > octets par ligne ou y + h > lignes.
+;   Effet : écran = (écran AND masque) OR données (bloc du décalage x mod P).
+;   Détruit A, X, Y et &77-&8B ; préserve &70-&76 ; pile : 2 octets ; interruptions non modifiées.
+; ---------------------------------------------------------------------------
+electron_draw:
+        ldy     #0
+        lda     ($70),y         ; hauteur h (2 octets, poids faible d'abord)
+        sta     $77
+        iny
+        lda     ($70),y
+        sta     $78
+        ora     $77
+        bne     ed_go
+        clc                     ; h = 0 : rien à dessiner
+        rts
+ed_out:
+        sec                     ; C = 1 : refusé
+        rts
+ed_go:
+        lda     $77             ; 2h = pas d'une colonne du bloc
+        asl     a
+        sta     $79
+        lda     $78
+        rol     a
+        sta     $7A
+        clc                     ; t = y + h
+        lda     $74
+        adc     $77
+        sta     $8A
+        lda     #0
+        adc     $78
+        sta     $8B
+        ldy     #5              ; lignes = rangées × 8
+        lda     ($75),y
+        asl     a
+        asl     a
+        asl     a
+        tax
+        lda     #0
+        rol     a
+        cmp     $8B
+        bcc     ed_out          ; au-delà des lignes de l'écran
+        bne     ed_hok
+        cpx     $8A
+        bcc     ed_out
+ed_hok:
+        ldy     #2
+        lda     ($70),y         ; P = pixels par octet
+        tax
+        dex
+        txa
+        and     $72             ; s = x mod P
+        sta     $8A
+        asl     a
+        adc     $8A
+        adc     #3              ; entrée du décalage : 3 + 3 s
+        tay
+        lda     ($70),y
+        sta     $7B             ; L = octets par ligne du bloc
+        iny
+        clc
+        lda     ($70),y         ; src = frame + position du bloc
+        adc     $70
+        sta     $7D
+        iny
+        lda     ($70),y
+        adc     $71
+        sta     $7E
+        lda     $72             ; colonne = x / P
+        sta     $81
+        lda     $73
+        sta     $82
+        ldy     #2
+        lda     ($70),y
+ed_shift:
+        lsr     a
+        beq     ed_col
+        lsr     $82
+        ror     $81
+        clc
+        bcc     ed_shift
+ed_col:
+        lda     $82
+        bne     ed_out          ; colonne > 255
+        clc
+        lda     $81
+        adc     $7B             ; colonne + L
+        bcs     ed_out
+        ldy     #4
+        cmp     ($75),y
+        beq     ed_wok
+        bcs     ed_out          ; au-delà des octets de la ligne
+ed_wok:
+        ldy     #0              ; cellule = début + (y / 8) × rangée + 8 × colonne
+        lda     ($75),y
+        sta     $7F
+        iny
+        lda     ($75),y
+        sta     $80
+        lda     $74
+        lsr     a
+        lsr     a
+        lsr     a
+        tax
+        beq     ed_rows
+ed_rowadd:
+        ldy     #2
+        clc
+        lda     $7F
+        adc     ($75),y
+        sta     $7F
+        iny
+        lda     $80
+        adc     ($75),y
+        sta     $80
+        dex
+        bne     ed_rowadd
+ed_rows:
+        lda     #0
+        sta     $82
+        lda     $81
+        asl     a
+        rol     $82
+        asl     a
+        rol     $82
+        asl     a
+        rol     $82
+        clc
+        adc     $7F
+        sta     $7F
+        lda     $82
+        adc     $80
+        sta     $80
+        lda     $7B             ; colonnes restantes
+        sta     $7C
+        sec
+        bcs     ed_column
+ed_nextcol:
+        clc                     ; colonne suivante du bloc : + 2h
+        lda     $7D
+        adc     $79
+        sta     $7D
+        lda     $7E
+        adc     $7A
+        sta     $7E
+        clc                     ; colonne suivante de l'écran : + 8
+        lda     $7F
+        adc     #8
+        sta     $7F
+        bcc     ed_column
+        inc     $80
+ed_column:
+        lda     $7F             ; écran = cellule de la colonne
+        sta     $81
+        lda     $80
+        sta     $82
+        lda     $74
+        and     #7
+        sta     $8A             ; ligne dans la cellule = y mod 8
+        sec                     ; masques = src - (y mod 8)
+        lda     $7D
+        sbc     $8A
+        sta     $83
+        lda     $7E
+        sbc     #0
+        sta     $84
+        clc                     ; données = masques + h
+        lda     $83
+        adc     $77
+        sta     $85
+        lda     $84
+        adc     $78
+        sta     $86
+        lda     $77             ; lignes restantes = h
+        sta     $87
+        lda     $78
+        sta     $88
+        ldy     $8A
+        sec
+        bcs     ed_seg
+ed_hop:
+        bne     ed_nextcol
+ed_advance:
+        clc                     ; cellule suivante : masques et données + fin, écran + rangée
+        lda     $83
+        adc     $89
+        sta     $83
+        bcc     ed_a1
+        inc     $84
+ed_a1:
+        clc
+        lda     $85
+        adc     $89
+        sta     $85
+        bcc     ed_a2
+        inc     $86
+ed_a2:
+        ldy     #2
+        clc
+        lda     $81
+        adc     ($75),y
+        sta     $81
+        iny
+        lda     $82
+        adc     ($75),y
+        sta     $82
+        ldy     #0
+ed_seg:
+        sty     $8A             ; première ligne du segment dans la cellule
+        lda     #8
+        sec
+        sbc     $8A             ; n = 8 - première ligne
+        ldx     $88
+        bne     ed_n
+        cmp     $87
+        bcc     ed_n
+        lda     $87             ; n = lignes restantes
+ed_n:
+        sta     $8B
+        clc
+        adc     $8A
+        sta     $89             ; fin du segment
+        sec                     ; lignes restantes - n
+        lda     $87
+        sbc     $8B
+        sta     $87
+        bcs     ed_byte
+        dec     $88
+ed_byte:
+        lda     ($81),y
+        and     ($83),y         ; masque
+        ora     ($85),y         ; données
+        sta     ($81),y
+        iny
+        cpy     $89
+        bne     ed_byte
+        lda     $87
+        ora     $88
+        bne     ed_advance
+        dec     $7C
+        bne     ed_hop
+        clc                     ; C = 0
+        rts
+"#;
+
+/// Programme principal de l'exemple Electron (après [`ELECTRON_DRAW`]) :
+/// lit la copie de `&FE07` par `OSBYTE &F2`, masque les interruptions,
+/// règle l'ULA (mode, début de l'écran, 8 registres de palette), remplit
+/// l'écran d'un motif, affiche la frame aux positions de la table `params`
+/// (voir [`electron_example_params`]) et boucle (`JMP *`).
+const ELECTRON_DRIVER: &str = r#"start:
+        lda     #$F2            ; OSBYTE &F2 : copie en mémoire de &FE07
+        ldx     #0
+        ldy     #$FF
+        jsr     $FFF4
+        sei                     ; interruptions masquées (curseur et clignotement logiciels arrêtés)
+        txa
+        and     #$C7            ; mode (bits 5-3) remplacé, autres bits conservés
+        ora     params+8
+        sta     $FE07
+        lda     params+6        ; début de l'écran : &FE02, &FE03
+        sta     $FE02
+        lda     params+7
+        sta     $FE03
+        ldx     #7              ; registres de palette &FE08-&FE0F
+el_pal:
+        lda     params+9,x
+        sta     $FE08,x
+        dex
+        bpl     el_pal
+        lda     #0              ; remplissage : octet i = motif((i / 8 + i) mod 8)
+        sta     $70
+        lda     params+1
+        sta     $71
+        ldy     #0
+el_fill:
+        tya
+        lsr     a
+        lsr     a
+        lsr     a
+        sta     $72
+        tya
+        clc
+        adc     $72
+        and     #7
+        tax
+        lda     params+17,x
+        sta     ($70),y
+        iny
+        bne     el_fill
+        inc     $71
+        bpl     el_fill         ; jusqu'à &7FFF
+        lda     #<params        ; descripteur de l'écran
+        sta     $75
+        lda     #>params
+        sta     $76
+        lda     params+27       ; nombre de positions
+        sta     $8E
+        lda     #0
+        sta     $8F             ; position courante dans la table
+el_next:
+        lda     params+25       ; frame
+        sta     $70
+        lda     params+26
+        sta     $71
+        ldx     $8F
+        lda     params+28,x     ; x (2 octets) puis y
+        sta     $72
+        lda     params+29,x
+        sta     $73
+        lda     params+30,x
+        sta     $74
+        jsr     electron_draw
+        clc
+        lda     $8F
+        adc     #3
+        sta     $8F
+        dec     $8E
+        bne     el_next
+el_done:
+        jmp     el_done         ; boucle finale
+"#;
+
+/// Octets produits par `vasm6502_oldstyle` pour [`ELECTRON_DRAW`] suivi du
+/// programme principal de l'exemple, **assemblés en `$0000`** ; les octets
+/// de poids fort des adresses absolues internes (positions
+/// [`ELECTRON_RELOCATIONS`]) reçoivent la page de chargement dans
+/// [`electron_example_code`]. Le test `electron_example_matches_vasm` les
+/// compare à l'assemblage de `exemple.s` quand vasm est présent.
+#[rustfmt::skip]
+pub const ELECTRON_EXAMPLE_CODE: &[u8] = &[
+    0xA0, 0x00, 0xB1, 0x70, 0x85, 0x77, 0xC8, 0xB1, 0x70, 0x85, 0x78, 0x05,
+    0x77, 0xD0, 0x04, 0x18, 0x60, 0x38, 0x60, 0xA5, 0x77, 0x0A, 0x85, 0x79,
+    0xA5, 0x78, 0x2A, 0x85, 0x7A, 0x18, 0xA5, 0x74, 0x65, 0x77, 0x85, 0x8A,
+    0xA9, 0x00, 0x65, 0x78, 0x85, 0x8B, 0xA0, 0x05, 0xB1, 0x75, 0x0A, 0x0A,
+    0x0A, 0xAA, 0xA9, 0x00, 0x2A, 0xC5, 0x8B, 0x90, 0xD8, 0xD0, 0x04, 0xE4,
+    0x8A, 0x90, 0xD2, 0xA0, 0x02, 0xB1, 0x70, 0xAA, 0xCA, 0x8A, 0x25, 0x72,
+    0x85, 0x8A, 0x0A, 0x65, 0x8A, 0x69, 0x03, 0xA8, 0xB1, 0x70, 0x85, 0x7B,
+    0xC8, 0x18, 0xB1, 0x70, 0x65, 0x70, 0x85, 0x7D, 0xC8, 0xB1, 0x70, 0x65,
+    0x71, 0x85, 0x7E, 0xA5, 0x72, 0x85, 0x81, 0xA5, 0x73, 0x85, 0x82, 0xA0,
+    0x02, 0xB1, 0x70, 0x4A, 0xF0, 0x07, 0x46, 0x82, 0x66, 0x81, 0x18, 0x90,
+    0xF6, 0xA5, 0x82, 0xD0, 0x94, 0x18, 0xA5, 0x81, 0x65, 0x7B, 0xB0, 0x8D,
+    0xA0, 0x04, 0xD1, 0x75, 0xF0, 0x02, 0xB0, 0x85, 0xA0, 0x00, 0xB1, 0x75,
+    0x85, 0x7F, 0xC8, 0xB1, 0x75, 0x85, 0x80, 0xA5, 0x74, 0x4A, 0x4A, 0x4A,
+    0xAA, 0xF0, 0x13, 0xA0, 0x02, 0x18, 0xA5, 0x7F, 0x71, 0x75, 0x85, 0x7F,
+    0xC8, 0xA5, 0x80, 0x71, 0x75, 0x85, 0x80, 0xCA, 0xD0, 0xED, 0xA9, 0x00,
+    0x85, 0x82, 0xA5, 0x81, 0x0A, 0x26, 0x82, 0x0A, 0x26, 0x82, 0x0A, 0x26,
+    0x82, 0x18, 0x65, 0x7F, 0x85, 0x7F, 0xA5, 0x82, 0x65, 0x80, 0x85, 0x80,
+    0xA5, 0x7B, 0x85, 0x7C, 0x38, 0xB0, 0x18, 0x18, 0xA5, 0x7D, 0x65, 0x79,
+    0x85, 0x7D, 0xA5, 0x7E, 0x65, 0x7A, 0x85, 0x7E, 0x18, 0xA5, 0x7F, 0x69,
+    0x08, 0x85, 0x7F, 0x90, 0x02, 0xE6, 0x80, 0xA5, 0x7F, 0x85, 0x81, 0xA5,
+    0x80, 0x85, 0x82, 0xA5, 0x74, 0x29, 0x07, 0x85, 0x8A, 0x38, 0xA5, 0x7D,
+    0xE5, 0x8A, 0x85, 0x83, 0xA5, 0x7E, 0xE9, 0x00, 0x85, 0x84, 0x18, 0xA5,
+    0x83, 0x65, 0x77, 0x85, 0x85, 0xA5, 0x84, 0x65, 0x78, 0x85, 0x86, 0xA5,
+    0x77, 0x85, 0x87, 0xA5, 0x78, 0x85, 0x88, 0xA4, 0x8A, 0x38, 0xB0, 0x2A,
+    0xD0, 0xB1, 0x18, 0xA5, 0x83, 0x65, 0x89, 0x85, 0x83, 0x90, 0x02, 0xE6,
+    0x84, 0x18, 0xA5, 0x85, 0x65, 0x89, 0x85, 0x85, 0x90, 0x02, 0xE6, 0x86,
+    0xA0, 0x02, 0x18, 0xA5, 0x81, 0x71, 0x75, 0x85, 0x81, 0xC8, 0xA5, 0x82,
+    0x71, 0x75, 0x85, 0x82, 0xA0, 0x00, 0x84, 0x8A, 0xA9, 0x08, 0x38, 0xE5,
+    0x8A, 0xA6, 0x88, 0xD0, 0x06, 0xC5, 0x87, 0x90, 0x02, 0xA5, 0x87, 0x85,
+    0x8B, 0x18, 0x65, 0x8A, 0x85, 0x89, 0x38, 0xA5, 0x87, 0xE5, 0x8B, 0x85,
+    0x87, 0xB0, 0x02, 0xC6, 0x88, 0xB1, 0x81, 0x31, 0x83, 0x11, 0x85, 0x91,
+    0x81, 0xC8, 0xC4, 0x89, 0xD0, 0xF3, 0xA5, 0x87, 0x05, 0x88, 0xD0, 0xA2,
+    0xC6, 0x7C, 0xD0, 0x9C, 0x18, 0x60, 0xA9, 0xF2, 0xA2, 0x00, 0xA0, 0xFF,
+    0x20, 0xF4, 0xFF, 0x78, 0x8A, 0x29, 0xC7, 0x0D, 0x19, 0x02, 0x8D, 0x07,
+    0xFE, 0xAD, 0x17, 0x02, 0x8D, 0x02, 0xFE, 0xAD, 0x18, 0x02, 0x8D, 0x03,
+    0xFE, 0xA2, 0x07, 0xBD, 0x1A, 0x02, 0x9D, 0x08, 0xFE, 0xCA, 0x10, 0xF7,
+    0xA9, 0x00, 0x85, 0x70, 0xAD, 0x12, 0x02, 0x85, 0x71, 0xA0, 0x00, 0x98,
+    0x4A, 0x4A, 0x4A, 0x85, 0x72, 0x98, 0x18, 0x65, 0x72, 0x29, 0x07, 0xAA,
+    0xBD, 0x22, 0x02, 0x91, 0x70, 0xC8, 0xD0, 0xEB, 0xE6, 0x71, 0x10, 0xE7,
+    0xA9, 0x11, 0x85, 0x75, 0xA9, 0x02, 0x85, 0x76, 0xAD, 0x2C, 0x02, 0x85,
+    0x8E, 0xA9, 0x00, 0x85, 0x8F, 0xAD, 0x2A, 0x02, 0x85, 0x70, 0xAD, 0x2B,
+    0x02, 0x85, 0x71, 0xA6, 0x8F, 0xBD, 0x2D, 0x02, 0x85, 0x72, 0xBD, 0x2E,
+    0x02, 0x85, 0x73, 0xBD, 0x2F, 0x02, 0x85, 0x74, 0x20, 0x00, 0x00, 0x18,
+    0xA5, 0x8F, 0x69, 0x03, 0x85, 0x8F, 0xC6, 0x8E, 0xD0, 0xD7, 0x4C, 0x0E,
+    0x02,
+];
+
+/// Positions, dans [`ELECTRON_EXAMPLE_CODE`], des octets de poids fort des
+/// adresses absolues internes au programme (`params`, `el_done`,
+/// `electron_draw`) : ils reçoivent `org >> 8` (chargement à une adresse
+/// multiple de 256, les octets de poids faible ne changent donc pas).
+pub const ELECTRON_RELOCATIONS: &[usize] = &[
+    405, 411, 417, 425, 438, 458, 473, 478, 487, 492, 499, 504, 509, 514, 528,
+];
+
+/// Position de l'étiquette `start` (point d'entrée) dans
+/// [`ELECTRON_EXAMPLE_CODE`].
+pub const ELECTRON_EXAMPLE_START: u16 = 0x186;
+
+/// Position de la boucle finale (`JMP *`) dans [`ELECTRON_EXAMPLE_CODE`].
+pub const ELECTRON_EXAMPLE_LOOP: u16 = 0x20E;
+
+/// Code de l'exemple Electron chargé en `org` (multiple de 256) :
+/// [`ELECTRON_EXAMPLE_CODE`] relogé.
+pub fn electron_example_code(org: u16) -> Vec<u8> {
+    let mut code = ELECTRON_EXAMPLE_CODE.to_vec();
+    let page = (org >> 8) as u8;
+    for &at in ELECTRON_RELOCATIONS {
+        code[at] = code[at].wrapping_add(page);
+    }
+    code
+}
+
+/// Paramètres du programme d'exemple Electron.
+#[derive(Debug, Clone, Copy)]
+pub struct ElectronExample<'a> {
+    /// Organisation mémoire (option `memoire`) : adresse de chargement.
+    pub memory: crate::native::electron::Memory,
+    /// Écran graphique.
+    pub graphics: sprite_hardware::profiles::electron::Graphics,
+    /// Fichier de la frame inclus (`incbin`).
+    pub data: &'a str,
+    /// Valeurs des registres de palette `&FE08`–`&FE0F`.
+    pub palette: [u8; 8],
+    /// Motif du fond : octet de décalage `i` de l'écran = `pattern[(i / 8 +
+    /// i) mod 8]`.
+    pub pattern: [u8; 8],
+    /// Positions (x, y) en pixels de la frame (1 à 255).
+    pub positions: &'a [(u16, u8)],
+}
+
+/// Table `params` du programme d'exemple : descripteur de l'écran de
+/// [`ELECTRON_DRAW`] (début, octets par rangée, octets par ligne, rangées),
+/// valeurs de `&FE02` et `&FE03` (début de l'écran / 2, voir le guide
+/// avancé, figure 14.2), bits du mode de `&FE07`, 8 registres de palette,
+/// motif (8 octets), adresse de la frame, nombre de positions, positions
+/// (x sur 2 octets, y), mots de poids faible d'abord.
+pub fn electron_example_params(e: &ElectronExample<'_>) -> Vec<u8> {
+    let g = e.graphics;
+    let base = g.base();
+    let frame = electron_example_frame_address(e);
+    let mut out = base.to_le_bytes().to_vec();
+    out.extend((g.row_bytes() as u16).to_le_bytes());
+    out.extend([
+        g.columns as u8,
+        (sprite_hardware::profiles::electron::Graphics::LINES / 8) as u8,
+        ((base >> 1) & 0xE0) as u8,
+        (base >> 9) as u8,
+        g.ula_mode_bits(),
+    ]);
+    out.extend(e.palette);
+    out.extend(e.pattern);
+    out.extend(frame.to_le_bytes());
+    out.push(e.positions.len() as u8);
+    for &(x, y) in e.positions {
+        out.extend(x.to_le_bytes());
+        out.push(y);
+    }
+    out
+}
+
+/// Adresse de la frame dans le programme d'exemple (après le code et la
+/// table `params`).
+pub fn electron_example_frame_address(e: &ElectronExample<'_>) -> u16 {
+    e.memory.org() + (ELECTRON_EXAMPLE_CODE.len() + 28 + 3 * e.positions.len()) as u16
+}
+
+/// Octets chargés en [`crate::native::electron::Memory::org`] par le
+/// programme d'exemple : code relogé ([`electron_example_code`]), table
+/// [`electron_example_params`], frame `frame` (format `electron-bitmap`).
+pub fn electron_example_binary(e: &ElectronExample<'_>, frame: &[u8]) -> Vec<u8> {
+    let mut out = electron_example_code(e.memory.org());
+    out.extend(electron_example_params(e));
+    out.extend_from_slice(frame);
+    out
+}
+
+/// Source `vasm6502_oldstyle` du programme d'exemple Electron :
+/// `vasm6502_oldstyle -Fbin -o exemple.bin exemple.s` produit exactement les
+/// octets de [`electron_example_binary`] (binaire brut à charger en
+/// `org`, entrée en `start`).
+pub fn electron_example_source(e: &ElectronExample<'_>) -> String {
+    use std::fmt::Write as _;
+    let g = e.graphics;
+    let org = e.memory.org();
+    let base = g.base();
+    let mut pos = String::new();
+    for &(x, y) in e.positions {
+        // Écriture dans une String : ne peut pas échouer.
+        let _ = writeln!(pos, "        word    {x}\n        byte    {y}");
+    }
+    let hex = |b: &[u8]| {
+        b.iter()
+            .map(|v| format!("${v:02X}"))
+            .collect::<Vec<_>>()
+            .join(",")
+    };
+    format!(
+        r#"; Programme Acorn Electron d'exemple généré par l'éditeur de sprites rétro.
+; CPU 6502 ; assemblage : vasm6502_oldstyle -Fbin -o exemple.bin exemple.s
+; Binaire brut chargé en ${org:04X}, entrée en start ; exemple.uef contient ces octets (*RUN EXEMPLE).
+; Mémoire : PAGE = ${org:04X} (memoire={mem}), programme et données sous l'écran en ${base:04X}.
+        org     ${org:04X}
+{draw}{driver}params:
+        word    ${base:04X}           ; début de l'écran
+        word    {rb}             ; octets par rangée de caractères
+        byte    {cols},{rows}           ; octets par ligne, rangées
+        byte    ${fe02:02X},${fe03:02X}         ; &FE02, &FE03 : début de l'écran / 2
+        byte    ${mode:02X}             ; &FE07 : mode {m} (bits 5-3)
+        byte    {pal}  ; registres de palette &FE08-&FE0F
+        byte    {pat}  ; motif du fond
+        word    frame
+        byte    {n}               ; nombre de positions
+{pos}frame:
+        incbin  "{data}"
+"#,
+        mem = e.memory.name(),
+        draw = ELECTRON_DRAW,
+        driver = ELECTRON_DRIVER,
+        rb = g.row_bytes(),
+        cols = g.columns,
+        rows = sprite_hardware::profiles::electron::Graphics::LINES / 8,
+        fe02 = (base >> 1) & 0xE0,
+        fe03 = base >> 9,
+        mode = g.ula_mode_bits(),
+        m = g.mode,
+        pal = hex(&e.palette),
+        pat = hex(&e.pattern),
         n = e.positions.len(),
         data = e.data,
     )

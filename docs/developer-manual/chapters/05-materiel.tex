@@ -1727,9 +1727,8 @@ section~\ref{sec:verif-atari8}.
 
 \fichier{profiles/dragon.rs} (référence \code{[dragon]}
 \cite{dragon32-mcode,mame-mc6847,mame-dragon}, ADR-088) décrit la machine
-\code{dragon}, placée avant le Lynx dans \code{IMPLEMENTED} : 39~machines
-et 163~modes au décompte de \code{sprite-cli profiles} du 13~décembre
-2026. Le VDG MC6847 n'a aucun sprite matériel : dix modes logiciels, un
+\code{dragon}, placée avant le Lynx dans \code{IMPLEMENTED} (39~machines
+et 163~modes au 13~décembre 2026 avant l'Electron). Le VDG MC6847 n'a aucun sprite matériel : dix modes logiciels, un
 par \code{PMODE} du BASIC et par valeur du bit CSS
 (tableau~\ref{tab:modes-dragon}) ; \code{SpriteKind::Software},
 \code{Transparency::Mask}, \code{SizeRule::Any} jusqu'à l'écran,
@@ -1793,6 +1792,90 @@ section~\ref{sec:verif-dragon}.
     ordre des bits d'un octet d'écran et frame \code{dragon-bitmap}
     (octets réels du vecteur de référence).}
   \label{fig:dragon-ecran}
+\end{figure}
+
+\subsection{Acorn Electron (ajout de l'utilisateur, 2026-12-13)}
+\label{sec:mat-electron}
+
+\fichier{profiles/electron.rs} (référence \code{[electron]}
+\cite{electron-aug,electron-ug-ch20,pastraiser-electron,harte-electron,mame-electron},
+ADR-090) décrit la machine \code{electron}, placée après le Dragon dans
+\code{IMPLEMENTED} : 40~machines et 168~modes au décompte de
+\code{sprite-cli profiles} du 13~décembre 2026. L'ULA n'a aucun sprite
+matériel : cinq modes logiciels, les modes graphiques 0, 1, 2, 4 et~5
+(tableau~\ref{tab:modes-electron}) ; \code{SpriteKind::Software},
+\code{Transparency::Mask}, \code{SizeRule::Any} jusqu'à l'écran,
+\code{constraints: \&[]}, \code{limits: None}. L'Archimedes
+(\fichier{profiles/archimedes.rs}, VIDC1) est une autre machine.
+
+\paragraph{Palette.} \code{PALETTE} : les 8~couleurs physiques, code =
+R + 2V + 4B (0 noir \ldots{} 7 blanc), RVB 0 ou 255 comme MAME. Chaque
+couleur logique reçoit une couleur physique quelconque par les registres
+\texttt{\&FE08}--\texttt{\&FE0F} : règle \code{PaletteRule::Free}, 2, 4 ou
+16~entrées (\code{max\_entries} = couleurs du mode). Palettes par défaut :
+\code{DEFAULT2} (\code{[0, 7]}), \code{DEFAULT4} (\code{[0, 1, 3, 7]}),
+\code{DEFAULT16} (0 à 7 deux fois : les couleurs 8 à 15 du BASIC sont
+des alternances produites par logiciel, ramenées à leur première
+couleur). \code{ula\_palette(g, codes)} calcule les 8~octets des
+registres (figures 14.7a--c du guide avancé \cite{electron-aug},
+\textbf{logique négative}) : la paire $r$ (\texttt{\&FE08}$+2r$,
+\texttt{\&FE09}$+2r$) règle les index $i$, $i+2$, $i+8$, $i+10$ avec
+$i$ = \code{PALETTE\_PAIR\_BASE[r]} = 0, 4, 5, 1 ; en 2 et 4~couleurs,
+\code{Graphics::logical\_of\_index} ramène ces 16~index aux couleurs du
+mode (index 0 et~8 ; 0, 2, 8 et~10), ce que fait l'ULA en ne lisant que
+ces bits.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Modes de l'Acorn Electron (\fichier{profiles/electron.rs}).}
+  \label{tab:modes-electron}
+  \begin{tabularx}{\linewidth}{@{}llllllX@{}}
+    \toprule
+    Mode & ULA & Écran & Pixels/octet & Octets/ligne & Début & Remarques \\
+    \midrule
+    \code{sw-mode0} & 0 & 640×256 & 8 & 80 & \texttt{\&3000} & 2 couleurs ; \code{TALL} \\
+    \code{sw-mode1} & 1 & 320×256 & 4 & 80 & \texttt{\&3000} & 4 couleurs ; \code{SQUARE} \\
+    \code{sw-mode2} & 2 & 160×256 & 2 & 80 & \texttt{\&3000} & 16 couleurs logiques ; \code{WIDE} \\
+    \code{sw-mode4} & 4 & 320×256 & 8 & 40 & \texttt{\&5800} & 2 couleurs ; \code{SQUARE} \\
+    \code{sw-mode5} & 5 & 160×256 & 4 & 40 & \texttt{\&5800} & 4 couleurs ; \code{WIDE} \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\paragraph{Description d'un mode : \code{Graphics}.}
+\code{graphics\_of(id)} rend un \code{Graphics} : numéro de mode de
+l'ULA, pixels par octet \code{ppb}, \code{width}, colonnes d'octets
+\code{columns} ; \code{LINES} = 256 ; méthodes \code{bpp()},
+\code{colours()}, \code{row\_bytes()} ($8 \times$ colonnes),
+\code{screen\_bytes()}, \code{base()} (\texttt{\&8000} moins la taille),
+\code{ula\_mode\_bits()} (mode $\ll 3$, bits 5--3 de \texttt{\&FE07}),
+\code{offset(colonne, y)} = $\lfloor y/8 \rfloor \times$ rangée $+ 8
+\times$ colonne $+ y \bmod 8$, \code{pixel\_mask}, \code{pixel\_bits},
+\code{pixel\_value}. Règle d'entrelacement : le bit $j$ de la valeur du
+pixel $p$ (sur $b$ bits, $P$ pixels par octet) est le bit
+$7 - p - (b - 1 - j) P$ de l'octet, ce qui redonne les tables
+\code{m\_map4} et \code{m\_map16} de MAME (test
+\code{pixel\_bits\_are\_interleaved\_like\_mame}).
+
+\paragraph{Mémoire.} L'écran occupe le haut des 32~Ko, rangé par
+\textbf{cellules de caractère} de 8~lignes (figure~\ref{fig:electron-ecran}) ;
+le début écrit dans \texttt{\&FE02}/\texttt{\&FE03} vaut adresse / 2
+(\texttt{\&FE02} = (adresse $\gg$ 1) AND \texttt{\&E0},
+\texttt{\&FE03} = adresse $\gg$ 9 : granularité de 64~octets). Le modèle
+de la mémoire est \code{sprite\_formats::native::electron::Screen}.
+Exclus et documentés (\code{verification.md} \code{[electron]}) : modes 3
+et~6 (deux lignes noires après chaque rangée), couleurs clignotantes,
+défilement matériel. Exports : section~\ref{sec:exp-electron} ;
+vérification : section~\ref{sec:verif-electron}.
+
+\begin{figure}[htbp]
+  \centering
+  \resizebox{\linewidth}{!}{\input{figures/fig-electron-ecran.tex}}
+  \caption{Acorn Electron : mémoire du programme d'exemple
+    (\code{Memory::Cassette} et \code{Plus3}), registres de l'ULA,
+    cellules de caractère, ordre des bits d'un octet d'écran et frame
+    \code{electron-bitmap} (octets réels du vecteur de référence).}
+  \label{fig:electron-ecran}
 \end{figure}
 
 \subsection{Thomson TO9 : mode attributs (jalon~5)}

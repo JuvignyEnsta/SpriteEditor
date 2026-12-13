@@ -461,6 +461,8 @@ compatible (section~\ref{sec:codegen}).
   \code{dragon-bitmap} & \code{dragon}, dix modes \code{sw-pmode\{0..4\}-css\{0,1\}} (13~décembre 2026, ADR-088) & \code{base\_<sprite>.dgb} par sprite (en-tête de $2 + 3P$~octets, $P$ blocs pré-décalés de masque et données ; section~\ref{sec:exp-dragon}) ; \code{EmulatorVerified} \\
   \code{dragon-asm} & idem & \code{dragon\_draw.s} (routine 6809 relogeable), \code{base\_exemple.dgb} (première frame), \code{exemple.s} (→ binaire brut en \hex{\$2600} par vasm), \code{exemple.cas} (mêmes octets, écrits par l'export ; \code{CLOADM}) ; option \code{memoire} (32, 64) ; omis si la frame ne tient pas ; section~\ref{sec:asm-dragon} ; \code{EmulatorVerified} \\
   \code{dragon-basic} & idem (ADR-089) & \code{base.bas} (Extended Color BASIC, lignes de 249~caractères au plus : \texttt{PCLEAR}, \texttt{CLEAR 200,B-1}, \texttt{DATA}, \texttt{DEFUSR0}, \texttt{R=USR0(X+256*Y)}), \code{base.cas} (programme tokenisé, type~0, \texttt{CLOAD}), \code{dragon\_bas.s} ; code machine relogeable collé sous le \texttt{MEMSIZ} de départ ; options \code{memoire} (32, 64), \code{nom} ; section~\ref{sec:basic-dragon-dev} ; \code{EmulatorVerified} \\
+  \code{electron-bitmap} & \code{electron}, cinq modes \code{sw-mode\{0,1,2,4,5\}} (13~décembre 2026, ADR-090) & \code{base\_<sprite>.elk} par sprite (en-tête de $3 + 3P$~octets, $P$ blocs pré-décalés rangés par colonne d'octets, masques puis données ; registres de palette au manifeste ; section~\ref{sec:exp-electron}) ; \code{EmulatorVerified} \\
+  \code{electron-asm} & idem & \code{electron\_draw.s} (routine 6502 relogeable), \code{base\_exemple.elk} (première frame), \code{exemple.s} (→ binaire brut à \texttt{PAGE} par vasm), \code{exemple.uef} (mêmes octets, écrits par l'export ; \texttt{*RUN EXEMPLE}) ; option \code{memoire} (\code{cassette}, \code{plus3}) ; omis si le programme ne tient pas sous l'écran ; section~\ref{sec:asm-electron} ; \code{EmulatorVerified} \\
   \code{msx2-sprites} & \code{msx2/hw-sprite-m2}, \code{hw-composite} ; mêmes modes sur \code{msx2plus} et \code{msx-turbo-r} (ADR-045) & \code{base.pat} (motifs), \code{base.col} (16 octets par frame ; mode composé : par plan, bit CC posé, section~\ref{sec:compose-v9938}), \code{base.pal} (2 octets par entrée de la palette du premier sprite, au plus 32), \code{base-scene<k>.col} (table de couleurs d'une scène à OU ou à sprites composés) ; grille × couches : un motif et une table par tuile occupée, case par case (section~\ref{sec:export-v9938-grille}) ; mêmes octets sur les trois machines ; \code{EmulatorVerified} (MSX2, MSX2+ et turbo~R, modes simple et composé) \\
   \code{msx2-rom} & idem & \code{base.pat}, \code{base.col}, \code{base.pal}, \code{exemple.asm} (→ \code{exemple.rom} ; mode composé : plans superposés, 8 par rangée ; grille × couches : tuiles décalées, \code{grid\_rom\_layout} à 8 par ligne, R1 = \hex{40} en tuiles 8×8) ; \code{EmulatorVerified} (jalon~3 ; MSX2+ et turbo~R le 26~novembre 2026 ; mode composé le 4~décembre ; grille le 10~décembre) \\
   \code{msx-basic-}\allowbreak\code{sprites} & \code{msx1/hw-sprite} ; \code{hw-sprite-m2} du MSX2, du MSX2+ et du turbo~R (28~novembre 2026) & \code{base.bas} (MSX-BASIC : \code{SCREEN m,t}, chargeur des \code{DATA} vers \code{SPRITE\$(motif)} et, en mode~2, \code{C\$(motif)} ; palette par \code{COLOR=} ; exemple), \code{base.dsk} (720~Ko FAT12 : \code{AUTOEXEC.BAS}, \code{SPRITES.BAS}) ; options (tableau~\ref{tab:msx-basic-options}) ; \code{EmulatorVerified} (section~\ref{sec:basic-msx-archi}) \\
@@ -2346,6 +2348,82 @@ figure~\ref{fig:dragon-ecran}.
     16×16 en PMODE~3 & en-tête \hex{10 04 04 00 0E 05 00 8E 05 01 2E 05 01 CE}, 622~octets \\
     120×96 en PMODE~4 & 24\,410~octets : pas d'exemple avec \code{memoire=32} \\
     pixel de valeur 2 en 2~couleurs ; 8×97 en PMODE~1 ; \code{memoire=16} & refus \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\subsection{Acorn Electron : \code{.elk} (ajout de l'utilisateur, 2026-12-13)}
+\label{sec:exp-electron}
+
+Référence \code{[electron]} \cite{electron-aug,mame-electron}. Module
+\fichier{native/electron.rs}, exporteur \code{electron-bitmap}
+(\code{export::ElectronBitmap}) (machine \code{electron},
+section~\ref{sec:mat-electron}) ; statut \code{EmulatorVerified} pour les
+cinq modes (\code{ELECTRON\_STATUS}). C'est aussi la source de
+\code{code-c}, \code{code-rust} et \code{code-python}. Disposition :
+figure~\ref{fig:electron-ecran}.
+
+\begin{itemize}
+  \item \textbf{frame} (\code{encode\_frame(ctx, frame, Graphics)}) :
+    en-tête de \code{header\_len} $= 3 + 3P$~octets : $h$ sur 2~octets
+    (jusqu'à 256 lignes), $P$ (\code{Graphics::ppb}, 8, 4 ou~2), puis pour
+    $s = 0$ à $P - 1$, $L_s$ (\code{block\_width}, $\lceil (w + s)/P
+    \rceil$) et l'emplacement du bloc (2~octets, \textbf{poids faible
+    d'abord}, l'ordre du 6502) ; puis les $P$ blocs \textbf{par colonne
+    d'octets} : pour chaque colonne, $h$ octets de masque (1 = écran
+    conservé) puis $h$ octets de données, de sorte que la routine avance
+    d'un octet par ligne dans une cellule comme dans le bloc ; pixels
+    \textbf{entrelacés} (\code{Graphics::pixel\_bits}) ; bits de
+    bourrage : masque~1, données~0. Refus : valeur hors du mode, taille
+    nulle, plus de 256 lignes ou plus large que l'écran,
+    \code{encoded\_len} > 65\,535. \code{decode\_header} relit $h$, $P$
+    et les blocs ;
+  \item \textbf{palette} : les données ne portent que des couleurs
+    logiques ; le manifeste donne les 8~registres
+    \texttt{\&FE08}--\texttt{\&FE0F} calculés par
+    \code{profiles::electron::ula\_palette} à partir de la palette du
+    sprite ;
+  \item \textbf{modèle} : \code{Screen} (\code{filled(graphics, motif)} :
+    octet $i$ = motif$[(\lfloor i/8 \rfloor + i) \bmod 8]$, comme
+    l'exemple ; \code{draw(octets, x, y)} ; \code{value(x, y)} en
+    parcourant les cellules) reproduit \code{electron\_draw}, refus
+    compris (\code{false}, rien d'écrit) ; employé par les tests, le
+    parcours complet et \crate{sprite-verify electron} (comparé à la
+    peinture directe de l'image éditée) ;
+  \item \textbf{mémoire et cassette} : \code{Memory::\{Cassette, Plus3\}}
+    (\code{org()} = \hex{\&0E00} ou \hex{\&1D00}, \code{end(g)} = début de
+    l'écran du mode, \code{parse("cassette" | "plus3")}) ;
+    \code{uef\_file(nom, chargement, entrée, octets)} écrit une cassette
+    UEF~0.10 \cite{mame-uef} : morceau \hex{0x0110} (porteuse,
+    \code{LEADER\_FIRST} = 12\,000 cycles de 2\,400~Hz, 5~s), puis pour
+    chaque bloc du système de fichiers cassette (\code{cfs\_blocks}) un
+    morceau \hex{0x0100} suivi d'une porteuse de \code{LEADER\_BLOCK}
+    cycles ; bloc : \hex{\&2A}, nom (1 à 10~caractères) et \hex{\&00},
+    chargement et entrée sur 4~octets (\hex{\&FFFF} en poids fort :
+    mémoire de l'Electron), numéro de bloc et longueur sur 2, drapeau
+    (\hex{\&80} sur le dernier bloc), 4~octets libres, CRC de l'en-tête,
+    256~octets de données au plus, CRC des données ; CRC
+    \code{cfs\_crc} (polynôme \hex{\&1021}, valeur initiale 0, poids fort
+    d'abord \cite{electron-aug}) ; \code{read\_uef} la relit en contrôlant
+    synchronisation, CRC et numéros.
+\end{itemize}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Vecteurs Electron (\code{native::electron::tests} et
+    \code{export::tests::electron\_*}).}
+  \label{tab:vec-electron}
+  \small
+  \begin{tabularx}{\linewidth}{@{}lX@{}}
+    \toprule
+    Cas & Octets \\
+    \midrule
+    3×2 en mode~1 (ligne 0 = 1 2 3 ; ligne 1 = 0, trou, 3) & en-tête \hex{02 00 04 01 0F 00 01 13 00 02 17 00 02 1F 00}, bloc $s = 0$ : \hex{11 55 6A 22}, 39~octets ; palette (rouge, vert, bleu, blanc) : registres \hex{34 16 34 16 34 16 34 16} \\
+    2×1 en mode~2 (\hex{9}, \hex{6}) & en-tête \hex{01 00 02 01 09 00 02 0B 00} ; $s = 0$ : \hex{00 96} \\
+    16×16 en mode~1 & en-tête \hex{10 00 04 04 0F 00 05 8F 00 05 2F 01 05 CF 01}, 623~octets \\
+    40×64 en mode~1 & pas d'exemple avec \code{memoire=plus3} (6\,088~octets > 4\,864) \\
+    code 8 ; troisième couleur en mode~0 ; 160×256 en mode~5 (> 65\,535) ; \code{memoire=64} & refus \\
+    CRC de \texttt{123456789} & \hex{31C3} (doc-test de \code{cfs\_crc}) \\
     \bottomrule
   \end{tabularx}
 \end{table}
@@ -6636,6 +6714,74 @@ dragon} refait cette comparaison sur chaque cas. Taille : de \hex{\$2600}
 à \code{Memory::end()} ; au-delà, exemple omis avec une note qui propose
 \code{memoire=64}. Tests : \code{dragon\_asm\_memory\_option\_and\_cassette},
 \code{dragon\_example\_positions\_show\_the\_shifts}.
+
+\subsection{Acorn Electron : \code{electron\_draw} et cassette \code{.uef}}
+\label{sec:asm-electron}
+
+Exporteur \code{electron-asm} (\code{export::ElectronAsm}), ADR-090 ;
+\code{asm::ELECTRON\_DRAW} (texte de la routine, la même pour tous les
+modes), \code{asm::electron\_example\_source(\&ElectronExample \{ memory,
+graphics, data, palette, pattern, positions \})} et
+\code{asm::electron\_example\_binary(\&ElectronExample, frame)}.
+Positions : \code{export::electron\_example\_positions} (quatre copies aux
+décalages 0, 3, 5, 7 ; 0, 1, 2, 3 ; ou 0, 1, 0, 1 ; copie $i$ à la ligne
+$5 + 3i$, donc aux lignes 5, 0, 3, 6 de la cellule) ; motif :
+\code{electron\_pattern(graphics)} (toutes les couleurs logiques).
+Assembleur : vasm6502\_oldstyle \cite{vasm}.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Contrat de \code{electron\_draw} (commentaires d'en-tête de
+    \code{asm::ELECTRON\_DRAW}).}
+  \label{tab:asm-electron}
+  \small
+  \begin{tabularx}{\linewidth}{@{}lX@{}}
+    \toprule
+    Élément & Valeur \\
+    \midrule
+    CPU, assembleur & 6502 (Acorn Electron) ; vasm6502\_oldstyle ; code relogeable (branchements relatifs seulement, aucun \code{JSR} ni \code{JMP} interne) \\
+    Entrée & page zéro : \hex{\&70}/\hex{\&71} = frame \code{.elk}, \hex{\&72}/\hex{\&73} = $x$ en pixels (0 à 639), \hex{\&74} = $y$, \hex{\&75}/\hex{\&76} = descripteur de l'écran : début (2~octets), octets par rangée (2), octets par ligne, rangées \\
+    Effet & bloc $s = x \bmod P$ ; pour chaque colonne $k$ du bloc, cellule = début $+ \lfloor y/8 \rfloor \times$ rangée $+ 8(\lfloor x/P \rfloor + k)$, segments de $8 - (y \bmod 8)$ puis 8~lignes ; écran = (écran AND masque) OR données \\
+    Sortie & C = 0 dessiné ; C = 1 et rien d'écrit si $\lfloor x/P \rfloor + L_s$ dépasse les octets par ligne ou $y + h$ les $8 \times$ rangées lignes \\
+    Registres & détruit A, X, Y et \hex{\&77}--\hex{\&8B} (zone de l'utilisateur du BASIC) ; conserve \hex{\&70}--\hex{\&76} ; 2~octets de pile ; interruptions non modifiées \\
+    Granularité & 1~pixel en $x$ (blocs pré-décalés) et en $y$ ; aucun découpage ; pas d'enroulement en \hex{\&8000} (début de l'écran au début câblé) \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\fichier{exemple.s} : \code{org} = \code{Memory::org()} (\texttt{PAGE}),
+la routine, puis le pilote \code{start} : \code{OSBYTE \&F2} (X = 0,
+Y = \hex{\&FF} : copie de \hex{\&FE07} en mémoire), \code{sei} ;
+\hex{\&FE07} = (copie AND \hex{\&C7}) OR mode $\times 8$ (moteur, son et
+voyant conservés) ; \hex{\&FE02}/\hex{\&FE03} = début de l'écran / 2 ;
+8~registres de palette \hex{\&FE08}--\hex{\&FE0F} ; écran rempli jusqu'à
+\hex{\&7FFF} (octet $i$ = motif$[(\lfloor i/8 \rfloor + i) \bmod 8]$) ;
+un appel par position ; boucle finale \code{jmp *}, reconnue par
+\crate{sprite-verify}. Table des paramètres : descripteur (6~octets),
+\hex{\&FE02}, \hex{\&FE03}, bits du mode, 8~registres, 8~octets de motif,
+adresse de la frame, nombre et positions ($x$ sur 2~octets, $y$) ; puis
+\code{incbin} de la frame.
+
+Le code (routine et pilote) ne dépend pas du mode : il est assemblé une
+fois et rangé dans \code{asm::ELECTRON\_EXAMPLE\_CODE} (529~octets,
+entrée \code{ELECTRON\_EXAMPLE\_START} = \hex{\&186}, boucle finale
+\code{ELECTRON\_EXAMPLE\_LOOP} = \hex{\&20E}) ; les 15~octets de
+\code{ELECTRON\_RELOCATIONS} (poids forts des adresses absolues du pilote
+: registres, table, sous-programmes) reçoivent la page de chargement
+(\code{electron\_example\_code(org)}) ; \code{electron\_example\_binary} y
+ajoute la table et la frame, et l'export écrit \fichier{exemple.uef} par
+\code{uef\_file} (chargement \texttt{PAGE}, entrée \texttt{PAGE} +
+\hex{\&186}, nom \code{ELECTRON\_TAPE\_NAME} = \texttt{EXEMPLE})
+\textbf{sans assembleur}. Le test \code{electron\_example\_matches\_vasm}
+assemble \fichier{exemple.s} (trois modes, \code{memoire=cassette} et
+\code{plus3}) et vérifie que le binaire est identique aux octets de la
+cassette, puis que \fichier{electron\_draw.s} assemblé seul à une autre
+adresse donne le début de \code{ELECTRON\_EXAMPLE\_CODE} (routine
+relogeable) ; \crate{sprite-verify electron} refait cette comparaison sur
+chaque cas. Taille : de \texttt{PAGE} au début de l'écran ; au-delà,
+exemple omis avec une note qui propose \code{memoire=cassette}. Tests :
+\code{electron\_asm\_memory\_option\_and\_cassette},
+\code{electron\_example\_positions\_show\_the\_shifts\_and\_cell\_lines}.
 
 \subsection{Atari Falcon : \code{falcon\_draw\_masked} et \code{falcon\_tc\_draw} (jalon~5)}
 \label{sec:asm-falcon}

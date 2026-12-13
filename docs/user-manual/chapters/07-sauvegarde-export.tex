@@ -436,6 +436,11 @@ sections~\ref{sec:sauv-vga} à~\ref{sec:sauv-to9}.
     pré-décalé par position dans l'octet (4 ou~8), lignes de masque et de
     données ; pixel de gauche dans les bits de poids fort
     (section~\ref{sec:sauv-dragon}). \\
+  \id{electron-bitmap} & Acorn Electron (modes 0, 1, 2, 4, 5) &
+    \fichier{<nom>\_<sprite>.elk} : par frame, en-tête puis un bloc
+    pré-décalé par position dans l'octet (8, 4 ou~2), rangé par colonne
+    d'octets comme l'écran (masque puis données) ; pixels entrelacés
+    (section~\ref{sec:sauv-electron}). \\
   \id{msx2-sprites} & MSX2, MSX2+, MSX turbo~R (sprites matériels) &
     \fichier{<nom>.pat} : motifs au format TMS9918 ; \fichier{<nom>.col} :
     16 octets par frame, un par ligne (bits 3–0 = index de couleur, EC, CC, IC
@@ -965,6 +970,15 @@ commandes du tableau.
     frame à quatre positions ; ne rend pas la main
     (section~\ref{sec:sauv-dragon}). Vérifié dans MAME 0.264 (Dragon~32,
     Dragon~64). \\
+  \id{electron-asm} (Acorn Electron) &
+    \fichier{electron\_draw.s}, \fichier{<nom>\_exemple.elk} (première
+    frame), \fichier{exemple.s} → binaire brut (vasm) et
+    \fichier{exemple.uef} (mêmes octets, en \texttt{\&E00} ou
+    \texttt{\&1D00}) &
+    \texttt{*RUN EXEMPLE} : écran au motif de fond, palette du sprite,
+    frame à quatre positions ; ne rend pas la main
+    (section~\ref{sec:sauv-electron}). Vérifié dans MAME 0.264 (Electron
+    seul, Plus~1, Plus~3). \\
   \id{msx2-rom} (MSX2, MSX2+, turbo~R) & \fichier{<nom>.pat}, \fichier{.col},
     \fichier{.pal}, \fichier{exemple.asm} → \fichier{exemple.rom} &
     Graphic~4 (SCREEN~5), palette du V9938, motifs, couleurs par ligne et
@@ -2393,6 +2407,152 @@ la vérification met ce réglage à \ui{Off}.
     \texttt{EXEC 48000} : capture réelle prise par
     \id{sprite-verify dragon} (cas \texttt{sw-pmode4-64k}).}
   \label{fig:dragon-64k}
+\end{figure}
+
+\subsection{Acorn Electron (\id{electron-bitmap}, \id{electron-asm})}
+\label{sec:sauv-electron}
+
+Les deux exports des cinq modes de l'Electron (section~\ref{sec:electron})
+sont \enquote{validés par émulateur} : \id{sprite-verify electron}
+assemble le programme d'exemple avec vasm \cite{vasm}, vérifie que le
+binaire obtenu est identique au contenu de la cassette exportée, fait
+charger cette cassette par \texttt{*RUN} dans MAME~0.264 (Electron seul,
+avec Plus~1 et avec Plus~3, ROM d'origine
+\cite{mame-electron,electron-rom}) puis compare l'écran entier à l'écran
+attendu : 0~pixel différent dans les quinze exécutions (les cinq modes,
+des palettes modifiées, les bords de l'écran avec deux positions refusées
+dans trois modes, et une frame de 40×64 qui ne tient qu'avec
+\texttt{memoire=cassette} ; section~\ref{sec:verif-emulateur}). Les ROM ne
+sont pas fournies : la vérification lit les jeux \fichier{electron.zip},
+\fichier{electron\_plus1.zip} et \fichier{electron\_plus3.zip} de MAME là
+où ils sont (variable \texttt{ELECTRON\_ROMPATH} ou répertoire
+\fichier{\textasciitilde/Emulations/Retrobios/retrobios/bios/Acorn/Electron}),
+sans les copier.
+
+\paragraph{\ui{Acorn Electron : sprite masqué à décalages précalculés
+(modes 0, 1, 2, 4, 5)} (\id{electron-bitmap}).} Un fichier
+\fichier{<nom>\_<sprite>.elk} par sprite, toutes ses frames à la suite.
+L'écran range $P$~pixels par octet ($P$ = 8 en 2~couleurs, 4 en
+4~couleurs, 2 en 16~couleurs), mais \textbf{pas ligne par ligne} : par
+\textbf{cellules de caractère} de 8~lignes, les 8~octets d'une cellule
+se suivant en mémoire (figure~\ref{fig:electron-cellules}). Les pixels
+d'un octet sont \textbf{entrelacés} : en 4~couleurs, le pixel de gauche
+a ses deux bits en~7 et en~3 ; en 16~couleurs, en~7, 5, 3 et~1. Chaque
+frame contient \textbf{$P$~versions pré-décalées} :
+\begin{itemize}
+  \item un en-tête de $3 + 3P$~octets : la hauteur $h$ (2~octets), $P$,
+    puis, pour chaque décalage $s = 0$ à $P-1$, la largeur du bloc $L_s$
+    en octets et l'emplacement du bloc dans la frame (2~octets,
+    \textbf{poids faible d'abord}, l'ordre du 6502) ;
+  \item $P$~blocs rangés \textbf{par colonne d'octets}, comme l'écran :
+    pour chaque colonne, les $h$ octets de \textbf{masque} (1 = écran
+    conservé) puis les $h$ octets de \textbf{données}.
+\end{itemize}
+Affichage : écran = (écran AND masque) OR données, avec le bloc
+$s = x \bmod P$, à partir de la cellule de la colonne
+$\lfloor x / P \rfloor$ et de la ligne $y$. Aucune couleur n'est écrite
+dans l'ULA par les données : le manifeste donne les 8~valeurs des
+\textbf{registres de palette} \texttt{\&FE08}--\texttt{\&FE0F} qui
+donnent au sprite ses couleurs. Exemple réel : un sprite de 16×16 en
+mode~1 commence par \texttt{10 00 04 04 0F 00 05 8F 00 05 2F 01 05 CF 01}
+(hauteur 16, $P$ = 4, puis largeurs 4, 5, 5, 5 et emplacements des quatre
+blocs) et occupe 623~octets.
+
+\paragraph{\ui{Acorn Electron : routine 6502 d'affichage masqué (vasm) +
+cassette .uef d'exemple} (\id{electron-asm}).} Quatre fichiers :
+\begin{itemize}
+  \item \fichier{electron\_draw.s} : routine \texttt{electron\_draw}
+    (6502, vasm6502\_oldstyle \cite{vasm}), la même pour tous les modes et
+    \textbf{relogeable}. Paramètres en page zéro (zone laissée à
+    l'utilisateur par le BASIC) : \texttt{\&70}/\texttt{\&71} = frame
+    \id{electron-bitmap}, \texttt{\&72}/\texttt{\&73} = colonne $x$ en
+    pixels (0 à 639), \texttt{\&74} = ligne $y$,
+    \texttt{\&75}/\texttt{\&76} = descripteur de l'écran (début, octets
+    par rangée de caractères, octets par ligne, rangées). Sortie :
+    retenue à~0 si dessiné ; à~1 et \textbf{rien d'écrit} si le sprite
+    dépasse la ligne ou l'écran. Détruit A, X, Y et
+    \texttt{\&77}--\texttt{\&8B} ; ne touche pas aux interruptions ;
+  \item \fichier{<nom>\_exemple.elk} : la première frame du premier
+    sprite ;
+  \item \fichier{exemple.s} : programme d'exemple ;
+    \lstinline{vasm6502_oldstyle -Fbin -o exemple.bin exemple.s} produit
+    le binaire brut chargé à \texttt{PAGE} ;
+  \item \fichier{exemple.uef} : cassette au format UEF des émulateurs
+    \cite{mame-uef} qui contient \textbf{les mêmes octets}, nom
+    \texttt{EXEMPLE}, à charger et lancer par \lstinline{*RUN EXEMPLE}.
+    Le programme masque les interruptions, choisit le mode, remet le
+    début de l'écran à sa place, écrit les registres de palette, remplit
+    l'écran d'un motif de toutes les couleurs et pose la frame à quatre
+    positions de décalages et de lignes de cellule différents (par
+    exemple $(8, 5)$, $(29, 8)$, $(54, 11)$ et $(79, 14)$ en mode~1 pour
+    un sprite de 16~pixels). Il ne rend pas la main.
+\end{itemize}
+Option (\lstinline{--opt}, ou boîte d'export) : \texttt{memoire=cassette}
+(par défaut : programme chargé en \texttt{\&E00}, Electron seul ou avec
+le Plus~1) ou \texttt{memoire=plus3} (en \texttt{\&1D00} : avec le
+Plus~3, le système de disquette occupe la mémoire jusque-là). Le
+programme doit finir sous l'écran (\texttt{\&3000} en modes 0, 1 et~2,
+\texttt{\&5800} en modes 4 et~5) : avec le Plus~3 en mode~1, il reste
+4\,864~octets. Une frame trop grande n'a pas d'exemple : le manifeste le
+dit et propose \texttt{memoire=cassette} (Electron sans Plus~3).
+
+\paragraph{Essai dans MAME (tutoriel).}
+\begin{enumerate}
+  \item Créer un projet \ui{Acorn Electron}, mode \id{sw-mode1}
+    (4~couleurs, par défaut noir, rouge, jaune, blanc), choisir les
+    couleurs dans la palette (n'importe lesquelles des 8) et dessiner, en
+    gommant les pixels qui doivent laisser voir le fond ; ou, en ligne de
+    commande :
+\begin{lstlisting}
+sprite-cli new --machine electron --mode sw-mode1 --size 16x16 elk.rsprite
+\end{lstlisting}
+  \item Exporter avec \id{electron-asm} :
+\begin{lstlisting}
+sprite-cli export elk.rsprite --format electron-asm --out uef
+\end{lstlisting}
+    Pour retravailler le programme, l'assembler :
+    \lstinline{cd uef && vasm6502_oldstyle -Fbin -o exemple.bin exemple.s}
+    (le binaire obtenu est celui de la cassette).
+  \item Lancer MAME avec la cassette, sans extension (ROM de
+    l'utilisateur) :
+\begin{lstlisting}
+mame electron -exp "" -cass uef/exemple.uef
+\end{lstlisting}
+    puis taper \lstinline{*RUN EXEMPLE} : le système allume le moteur,
+    MAME fait défiler la cassette (une vingtaine de secondes de temps
+    émulé pour 1~Ko ; touche \ui{Insert} pour accélérer) et le programme
+    démarre. Sans \texttt{-exp ""}, MAME branche un Plus~3 : exporter
+    alors avec \texttt{memoire=plus3} et taper d'abord \texttt{*TAPE}.
+    Le résultat attendu est celui des figures~\ref{fig:electron-mode1}
+    et~\ref{fig:electron-mode2}.
+\end{enumerate}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.75\textwidth]{figures/captures/electron-mode1-grand.png}
+  \caption[Acorn Electron : programme d'exemple \id{electron-asm} en
+    mode~1 dans MAME]{Cassette \fichier{exemple.uef} d'un sprite de 40×64
+    en mode~1 (damier de rouge, vert, bleu et blanc à bord transparent ;
+    6\,088~octets chargés en \texttt{\&E00}), chargée par
+    \texttt{*RUN EXEMPLE} et exécutée par MAME~0.264 sur un Electron sans
+    extension : capture réelle de 640×256 pixels prise par
+    \id{sprite-verify electron} (cas \texttt{sw-mode1-grand}). La frame
+    est posée en $x$ = 8, 53, 102 et~151 (les quatre décalages dans
+    l'octet), $y$ = 5, 8, 11 et~14, sur le fond rayé du programme.}
+  \label{fig:electron-mode1}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.75\textwidth]{figures/captures/electron-mode2.png}
+  \caption[Acorn Electron : mode~2, 16~couleurs logiques]{Sprite de
+    16×16 en mode~2 (16~couleurs logiques, palette du démarrage : 0 à~7
+    puis 0 à~7), à quatre positions sur un fond qui montre toutes les
+    couleurs : capture réelle de MAME~0.264 (Electron sans extension)
+    prise par \id{sprite-verify electron} (cas
+    \texttt{sw-mode2-16-cassette}). Les pixels du mode~2 sont quatre fois
+    plus larges que ceux de la capture.}
+  \label{fig:electron-mode2}
 \end{figure}
 
 \subsection{Atari Falcon 030 (\id{falcon-sprite}, \id{falcon-asm})}
@@ -5774,6 +5934,7 @@ Du moins au plus sûr :
   \id{atari-pmg}, \id{atari-pmg-asm}, \id{atari-bitmap}, \id{atari-bitmap-asm} & validé par émulateur (paire multicolore : validé par tests) & MAME 0.264 \cite{mame-atari8} (pilotes \texttt{a800xl} et \texttt{a600xl}, ROM de l'utilisateur présentées par des liens temporaires, 13 décembre 2026), programme \fichier{.xex} d'exemple assemblé par vasm et injecté en mémoire par un script : joueurs en simple et double ligne, paires multicolores, GRAPHICS~15 aux quatre décalages et aux bords (positions refusées), GRAPHICS~7, GRAPHICS~8 ; lignes 15 à~246 de la capture comparées, 0~pixel différent dans les sept cas ; la couleur de recouvrement d'une paire (OU des registres) n'est pas émulée par MAME (section~\ref{sec:sauv-atari8}) \\
   \id{atari-basic} & validé par émulateur (paire multicolore : validé par tests) & MAME 0.264 \cite{mame-atari8} (pilotes \texttt{a800xl} et \texttt{a600xl}, BASIC révision~B intégré, ROM de l'utilisateur présentées par des liens temporaires, 13 décembre 2026) : programme exporté \textbf{tapé au clavier}, relu en mémoire (identique au \fichier{.BAS}, comme les octets d'un \texttt{SAVE "C:"}), complété de lignes de test qui relèvent les codes de \texttt{USR}, puis lancé ; GRAPHICS~15, 7 et~8, joueurs en simple et double ligne, cinquième joueur, paires multicolores, 16 et 64~Ko ; 0~pixel différent et codes attendus dans les onze exécutions ; \texttt{LOAD} et \texttt{ENTER} depuis une disquette non essayés (chapitre~\ref{chap:basic}) \\
   \id{dragon-bitmap}, \id{dragon-asm} & validé par émulateur & MAME 0.264 \cite{mame-dragon} (pilotes \texttt{dragon32} et \texttt{dragon64}, ROM de l'utilisateur lues sur place, 13 décembre 2026), cassette \fichier{.cas} d'exemple (binaire identique à celui de vasm) chargée par \texttt{CLOADM}, réglage \ui{Artifacting} à \ui{Off} : dix modes, bords avec positions refusées, frame de 24~Ko en mode 64K ; image entière (bordures comprises) comparée, 0~pixel différent dans les quinze exécutions (section~\ref{sec:sauv-dragon}) \\
+  \id{electron-bitmap}, \id{electron-asm} & validé par émulateur & MAME 0.264 \cite{mame-electron} (pilote \texttt{electron} sans extension, avec Plus~1 et avec Plus~3, ROM de l'utilisateur lues sur place, 13 décembre 2026), cassette \fichier{.uef} d'exemple (binaire identique à celui de vasm) chargée par \texttt{*RUN} : cinq modes, palettes modifiées, bords avec positions refusées, frame de 40×64 ; image entière (640×256) comparée, 0~pixel différent dans les quinze exécutions (section~\ref{sec:sauv-electron}) \\
   \id{dragon-basic} & validé par émulateur & MAME 0.264 \cite{mame-dragon} (pilotes \texttt{dragon32} et \texttt{dragon64}, Extended Color BASIC en ROM, ROM de l'utilisateur lues sur place, 13 décembre 2026) : programme exporté \textbf{tapé au clavier} ou chargé par \texttt{CLOAD} depuis la cassette \fichier{.cas}, relu en mémoire (identique au programme tokenisé par l'éditeur), complété de lignes de test qui relèvent les codes de \texttt{USR0}, puis lancé ; PMODE~0 à~4, avec et sans DragonDOS, mode 64K du Dragon~64, refus en mode 32K, programme à 5~octets de la limite ; 0~pixel différent et codes attendus dans les douze exécutions affichées (chapitre~\ref{chap:basic}) \\
   \id{tms-graphic2}, \id{msx1-g2-rom} (MSX1, Graphic~II) & validé par émulateur & msxec 20241224 \emph{et} openMSX 19.1 (C-BIOS MSX1), 12 décembre 2026 : cartouche d'exemple assemblée, sprite 24×16 et sprite 8×56 à cheval sur deux tiers, chacun deux fois sur un fond rayé ; 0~pixel différent, à une permutation de palette près (les deux émulateurs n'ont pas la palette de MAME) ; TI-99/4A : même format, non émulé, validé par tests \\
   \id{cpc-linear}, \id{cpc-asm} & validé par émulateur & cpcec 20241224, modes 0, 1 et 2, via la routine \id{cpc\_draw\_masked} ; sur CPC Plus (cpcec \texttt{-m3}, 23 novembre 2026), modes logiciels 0, 1 et 2 avec des encres de 12~bits hors des 27 couleurs du CPC, cartouche \fichier{exemple.cpr} \\

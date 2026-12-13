@@ -1,0 +1,83 @@
+% Acorn Electron : rangement de l'écran par cellules de caractère de
+% 8 lignes, ordre des bits d'un octet en 4 et 16 couleurs, et frame
+% electron-bitmap d'un petit sprite.
+% Règles : crates/sprite-hardware/src/profiles/electron.rs (Graphics :
+% offset, pixel_bits) et crates/sprite-formats/src/native/electron.rs ;
+% Advanced User Guide for the Acorn Electron, chap. 14.1 ; MAME 0.264
+% electron_v.cpp (m_map4, m_map16) ; référence [electron] de
+% docs/hardware/verification.md.
+% Octets réels de l'export (test four_colour_reference_vector, sprite 3×2
+% en mode 1, palette rouge, vert, bleu, blanc ; bloc s = 0, colonne 0) :
+% masques &11, &55 puis données &6A, &22.
+\definecolor{elkrouge}{HTML}{FF0000}
+\definecolor{elkvert}{HTML}{00FF00}
+\definecolor{elkbleu}{HTML}{0000FF}
+\definecolor{elkblanc}{HTML}{FFFFFF}
+\begin{tikzpicture}[font=\footnotesize\sffamily,x=0.5cm,y=0.5cm]
+  % (a) Cellules de caractère du mode 1 (rangée de 640 octets).
+  \node[anchor=west,font=\small\bfseries\sffamily] at (-0.2,13.2)
+    {(a) mode~1 : cellules de 8~lignes};
+  \foreach \c in {0,1,2} {
+    \foreach \l in {0,...,7} {
+      \pgfmathtruncatemacro{\off}{8*\c+\l}
+      \draw[gray, fill=blue!\the\numexpr 6+4*\c\relax] (4*\c,11.5-0.6*\l) rectangle ++(4,0.6);
+      \node[font=\tiny\ttfamily] at (4*\c+2,11.8-0.6*\l) {+\off};
+    }
+    \draw[thick] (4*\c,7.3) rectangle ++(4,4.8);
+    \node[font=\scriptsize] at (4*\c+2,12.45) {colonne \c};
+  }
+  \foreach \c in {0,1,2} {
+    \pgfmathtruncatemacro{\off}{640+8*\c}
+    \draw[thick, fill=orange!10] (4*\c,5.3) rectangle ++(4,1.8);
+    \node[font=\tiny\ttfamily] at (4*\c+2,6.8) {+\off};
+    \node[font=\tiny] at (4*\c+2,6.0) {\dots};
+  }
+  \node[font=\scriptsize, anchor=west] at (12.3,11.8) {ligne 0};
+  \node[font=\scriptsize, anchor=west] at (12.3,7.6) {ligne 7};
+  \node[font=\scriptsize, anchor=west] at (12.3,6.8) {ligne 8 (rangée 1)};
+  \node[font=\scriptsize, anchor=west, align=left, text width=6.5cm] at (-0.2,4.3)
+    {octet de la colonne $k$, ligne $y$ :\\
+     début $+ \lfloor y/8 \rfloor \times 640 + 8k + (y \bmod 8)$\\
+     (320 au lieu de 640 en modes 4 et~5)};
+
+  % (b) Ordre des bits.
+  \begin{scope}[shift={(15.5,7.6)}]
+    \node[anchor=west,font=\small\bfseries\sffamily] at (-0.2,5.6)
+      {(b) un octet : pixels entrelacés};
+    \foreach \t/\c [count=\i from 0] in {p0\,h/blue!15,p1\,h/green!15,p2\,h/orange!20,p3\,h/red!15,p0\,b/blue!15,p1\,b/green!15,p2\,b/orange!20,p3\,b/red!15} {
+      \draw[fill=\c] (\i*1.4,3.6) rectangle ++(1.4,0.9);
+      \node[font=\tiny] at (\i*1.4+0.7,4.05) {\t};
+      \node[font=\tiny] at (\i*1.4+0.7,3.3) {b\the\numexpr7-\i\relax};
+    }
+    \node[anchor=west, font=\scriptsize] at (11.4,4.05) {4 couleurs (modes 1, 5)};
+    \foreach \t/\c [count=\i from 0] in {p0:3/blue!15,p1:3/green!15,p0:2/blue!15,p1:2/green!15,p0:1/blue!15,p1:1/green!15,p0:0/blue!15,p1:0/green!15} {
+      \draw[fill=\c] (\i*1.4,1.4) rectangle ++(1.4,0.9);
+      \node[font=\tiny] at (\i*1.4+0.7,1.85) {\t};
+      \node[font=\tiny] at (\i*1.4+0.7,1.1) {b\the\numexpr7-\i\relax};
+    }
+    \node[anchor=west, font=\scriptsize] at (11.4,1.85) {16 couleurs (mode 2)};
+    \node[anchor=west, font=\scriptsize, align=left] at (-0.2,0.2)
+      {p0 = pixel de gauche ; h, b = bit fort, bit faible de la couleur ;\\
+       2 couleurs (modes 0, 4) : pixel $p$ dans le bit $7-p$};
+  \end{scope}
+
+  % (c) Frame electron-bitmap d'un sprite 3×2 en mode 1.
+  \begin{scope}[shift={(15.5,0)}]
+    \node[anchor=west,font=\small\bfseries\sffamily] at (-0.2,5.4)
+      {(c) sprite 3×2 (rouge, vert, bleu, blanc)};
+    % Ligne 0 : valeurs 1, 2, 3 ; ligne 1 : 0, transparent, 3.
+    \foreach \c/\x/\y in {elkvert/0/3.6,elkbleu/1/3.6,elkblanc/2/3.6,elkrouge/0/2.6,elkblanc/2/2.6}
+      \fill[\c] (\x*1.2,\y) rectangle ++(1.2,1);
+    \fill[gray!12] (1.2,2.6) rectangle ++(1.2,1);
+    \fill[gray!35] (1.2,2.6) rectangle ++(0.6,0.5);
+    \fill[gray!35] (1.8,3.1) rectangle ++(0.6,0.5);
+    \draw[gray] (0,2.6) grid[xstep=1.2,ystep=1] (3.6,4.6);
+    \node[anchor=west, font=\scriptsize, align=left] at (4.4,3.6)
+      {colonne d'octets 0, bloc $s = 0$ :\\
+       masques \texttt{\&11} \texttt{\&55}, puis données \texttt{\&6A} \texttt{\&22}};
+    \node[anchor=west, font=\scriptsize, align=left] at (-0.2,1.3)
+      {écran = (écran AND masque) OR données ;\\
+       les couleurs viennent des registres de palette (\texttt{\&FE08}--\texttt{\&FE0F}),\\
+       communs à tout l'écran};
+  \end{scope}
+\end{tikzpicture}

@@ -208,6 +208,9 @@ const IDENTIFIERS: &[&str] = &[
     // Commande du Dragon (`dragon-asm`), tapée telle quelle par
     // `sprite-verify dragon`.
     "cloadm\"exemple\"",
+    // Commande de l'Electron (`electron-asm`), tapée telle quelle par
+    // `sprite-verify electron`.
+    "*run exemple",
     "rem afficher",
     "EFFACE",
     // Option `lignes=1|2` des exports `atari-pmg-asm`, écrite comme sur la

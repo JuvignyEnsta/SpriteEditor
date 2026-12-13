@@ -2968,3 +2968,39 @@ msgstr "PMODE 0, CSS 0: software, 128×96, black and green"
 
 msgid "PMODE 0, CSS 1 : logiciel, 128×96, noir et chamois"
 msgstr "PMODE 0, CSS 1: software, 128×96, black and buff"
+
+msgid "Acorn Electron (32 Ko de RAM partagée avec l'écran, BBC BASIC II en ROM ; extensions Plus 1 et Plus 3)"
+msgstr "Acorn Electron (32 KB of RAM shared with the screen, BBC BASIC II in ROM; Plus 1 and Plus 3 expansions)"
+
+msgid "ULA de l'Electron : aucun sprite matériel ; sprites logiciels masqués dans les modes 0, 1, 2, 4 et 5 (2, 4 ou 16 couleurs logiques parmi 8, cellules de caractère de 8 lignes) ; modes 3 et 6 exclus."
+msgstr "Electron ULA: no hardware sprites; masked software sprites in modes 0, 1, 2, 4 and 5 (2, 4 or 16 logical colours out of 8, 8-line character cells); modes 3 and 6 excluded."
+
+msgid "Mode 0 de l'ULA : 1 bit par pixel, 8 pixels par octet (pixel de gauche dans le bit 7), cellules de caractère de 8 lignes (octets consécutifs = lignes d'une colonne), 80 octets par ligne, 20 Ko en &3000. Deux couleurs logiques choisies parmi 8 (registres de palette communs à l'écran). Sprite logiciel masqué, positionné au pixel près (décalages précalculés). Ratio des pixels calculé, non mesuré."
+msgstr "ULA mode 0: 1 bit per pixel, 8 pixels per byte (leftmost pixel in bit 7), 8-line character cells (consecutive bytes = lines of one column), 80 bytes per line, 20 KB at &3000. Two logical colours chosen out of 8 (palette registers shared by the whole screen). Masked software sprite, positioned to the pixel (pre-shifted copies). Pixel aspect ratio computed, not measured."
+
+msgid "Mode 1 de l'ULA : 2 bits par pixel, 4 pixels par octet entrelacés (pixel p : bits 7 − p et 3 − p), cellules de caractère de 8 lignes, 80 octets par ligne, 20 Ko en &3000. Quatre couleurs logiques choisies parmi 8 (registres de palette communs à l'écran). Sprite logiciel masqué, positionné au pixel près (décalages précalculés). Ratio des pixels calculé, non mesuré."
+msgstr "ULA mode 1: 2 bits per pixel, 4 interleaved pixels per byte (pixel p: bits 7 − p and 3 − p), 8-line character cells, 80 bytes per line, 20 KB at &3000. Four logical colours chosen out of 8 (palette registers shared by the whole screen). Masked software sprite, positioned to the pixel (pre-shifted copies). Pixel aspect ratio computed, not measured."
+
+msgid "Mode 2 de l'ULA : 4 bits par pixel, 2 pixels par octet entrelacés (pixel de gauche : bits 7, 5, 3, 1), cellules de caractère de 8 lignes, 80 octets par ligne, 20 Ko en &3000. Seize couleurs logiques prises parmi 8 couleurs physiques (pas de clignotement matériel). Sprite logiciel masqué, positionné au pixel près (décalages précalculés). Ratio des pixels calculé, non mesuré."
+msgstr "ULA mode 2: 4 bits per pixel, 2 interleaved pixels per byte (leftmost pixel: bits 7, 5, 3, 1), 8-line character cells, 80 bytes per line, 20 KB at &3000. Sixteen logical colours taken from 8 physical colours (no hardware flashing). Masked software sprite, positioned to the pixel (pre-shifted copies). Pixel aspect ratio computed, not measured."
+
+msgid "Mode 4 de l'ULA : 1 bit par pixel, 8 pixels par octet, cellules de caractère de 8 lignes, 40 octets par ligne, 10 Ko en &5800. Deux couleurs logiques choisies parmi 8. Sprite logiciel masqué, positionné au pixel près (décalages précalculés). Ratio des pixels calculé, non mesuré."
+msgstr "ULA mode 4: 1 bit per pixel, 8 pixels per byte, 8-line character cells, 40 bytes per line, 10 KB at &5800. Two logical colours chosen out of 8. Masked software sprite, positioned to the pixel (pre-shifted copies). Pixel aspect ratio computed, not measured."
+
+msgid "Mode 5 de l'ULA : 2 bits par pixel, 4 pixels par octet entrelacés, cellules de caractère de 8 lignes, 40 octets par ligne, 10 Ko en &5800. Quatre couleurs logiques choisies parmi 8. Sprite logiciel masqué, positionné au pixel près (décalages précalculés). Ratio des pixels calculé, non mesuré."
+msgstr "ULA mode 5: 2 bits per pixel, 4 interleaved pixels per byte, 8-line character cells, 40 bytes per line, 10 KB at &5800. Four logical colours chosen out of 8. Masked software sprite, positioned to the pixel (pre-shifted copies). Pixel aspect ratio computed, not measured."
+
+msgid "Mode 0 : logiciel, 640×256, 2 couleurs parmi 8"
+msgstr "Mode 0: software, 640×256, 2 colours out of 8"
+
+msgid "Mode 1 : logiciel, 320×256, 4 couleurs parmi 8"
+msgstr "Mode 1: software, 320×256, 4 colours out of 8"
+
+msgid "Mode 2 : logiciel, 160×256, 16 couleurs logiques (8 physiques)"
+msgstr "Mode 2: software, 160×256, 16 logical colours (8 physical)"
+
+msgid "Mode 4 : logiciel, 320×256, 2 couleurs parmi 8"
+msgstr "Mode 4: software, 320×256, 2 colours out of 8"
+
+msgid "Mode 5 : logiciel, 160×256, 4 couleurs parmi 8"
+msgstr "Mode 5: software, 160×256, 4 colours out of 8"

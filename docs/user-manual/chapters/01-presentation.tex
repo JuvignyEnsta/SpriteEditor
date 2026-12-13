@@ -7,7 +7,7 @@ L'\emph{Éditeur de sprites rétro} est une application de bureau écrite en
 Rust qui permet de dessiner, d'animer et d'exporter des sprites destinés à des
 machines anciennes (ZX Spectrum, ZX Spectrum Next, Commodore~64,
 Commodore Plus/4, C16 et C116, Amstrad
-CPC et CPC Plus, MSX1, MSX2, MSX2+ et turbo~R, TI-99/4A, Coleco ADAM, Micronique Hector, Camputers Lynx, Atari 600XL et 800XL, Dragon~32 et Dragon~64, SAM Coupé, Amiga
+CPC et CPC Plus, MSX1, MSX2, MSX2+ et turbo~R, TI-99/4A, Coleco ADAM, Micronique Hector, Camputers Lynx, Atari 600XL et 800XL, Dragon~32 et Dragon~64, Acorn Electron, SAM Coupé, Amiga
 OCS/ECS et AGA, Atari ST, STE et Falcon 030, Acorn Archimedes, Oric-1 et
 Atmos, Thomson MO5, TO7, TO7/70, TO8 et TO9, PC CGA, PC EGA, Tandy 1000, PC MCGA/VGA, Enterprise
 64/128, DAI, Sinclair QL, Apple~//e, Apple IIGS, et une machine
@@ -40,12 +40,13 @@ Concrètement, l'éditeur :
     (DAI),
     68000 (Atari ST, STE et Falcon, Amiga en bitplans), 68008 (Sinclair
     QL), 6809 (Thomson, Dragon~32 et~64),
-    6502 (Oric, Apple~//e, Commodore Plus/4 et C16, Atari 600XL et 800XL), 65816 (Apple IIGS), ARM2 (Archimedes) et x86 16~bits (PC CGA, EGA et VGA, Tandy 1000) accompagnées d'un
+    6502 (Oric, Apple~//e, Commodore Plus/4 et C16, Atari 600XL et 800XL, Acorn Electron), 65816 (Apple IIGS), ARM2 (Archimedes) et x86 16~bits (PC CGA, EGA et VGA, Tandy 1000) accompagnées d'un
     programme d'exemple prêt à assembler, vers des cartouches ou programmes
     d'exemple (MSX1, MSX2, MSX2+, CPC Plus, Thomson, programme \fichier{.nex}
     du Spectrum Next, application EXOS de l'Enterprise, binaire
     \fichier{.xex} de l'Atari 600XL et 800XL, cassette \fichier{.cas}
-    des Dragon~32 et~64, binaire brut du
+    des Dragon~32 et~64, cassette \fichier{.uef} de l'Acorn Electron,
+    binaire brut du
     DAI, de l'Apple~//e et de l'Apple IIGS, code relogeable du Sinclair QL
     lancé depuis son BASIC, programme 65C02 et ROM \fichier{.rp6502} prête
     à lancer du Picocomputer 6502),
@@ -80,10 +81,11 @@ Concrètement, l'éditeur :
 \begin{verif}[État de la version 0.2.4 (jalon 5 en cours)]
 \begin{itemize}[leftmargin=*]
   \item \textbf{Les vingt-deux familles de machines du cahier d'inception
-    sont éditables}, ainsi que treize machines ajoutées à la demande de
+    sont éditables}, ainsi que quatorze machines ajoutées à la demande de
     l'utilisateur (Sinclair QL, Apple~//e, Apple IIGS, Picocomputer 6502,
     PC CGA, PC EGA, Tandy 1000, Commodore Plus/4, Coleco ADAM, Micronique
-    Hector, Camputers Lynx, Atari 600XL et 800XL, Dragon~32 et Dragon~64), soit 39 profils de machine et \textbf{163 modes} (décompte de
+    Hector, Camputers Lynx, Atari 600XL et 800XL, Dragon~32 et Dragon~64,
+    Acorn Electron), soit 40 profils de machine et \textbf{168 modes} (décompte de
     \lstinline{sprite-cli profiles} du 13 décembre 2026), tous au statut
     \enquote{export natif testé} : PC moderne (4 modes), ZX Spectrum
     (1 mode), Commodore~64 (2 modes de sprites matériels), Amstrad CPC
@@ -287,6 +289,15 @@ Concrètement, l'éditeur :
         par émulateur} sur les deux modèles, avec et sans DragonDOS,
         programme tapé au clavier ou chargé par \texttt{CLOAD}
         (section~\ref{sec:basic-dragon}) ;
+      \item \textbf{Acorn Electron} (13 décembre 2026, hors cahier, à la
+        demande de l'utilisateur) : aucun sprite matériel ; sprites
+        logiciels masqués posés au pixel près dans les modes graphiques
+        0, 1, 2, 4 et~5 de l'ULA (640×256 à 160×256, 2, 4 ou 16~couleurs
+        logiques choisies librement parmi 8) ; routine 6502 relogeable et
+        cassette \fichier{.uef} d'exemple chargée par \texttt{*RUN},
+        \textbf{validées par émulateur} dans MAME sur l'Electron seul,
+        avec Plus~1 et avec Plus~3 (section~\ref{sec:electron}) ; pas
+        encore de programme BBC BASIC ;
       \item \textbf{Graphic~II sur le MSX1 et le TI-99/4A} (12 décembre
         2026) : le mode logiciel de l'ADAM, SCREEN~2 du MSX, devient
         aussi un mode de ces deux machines (même VDP) ; cartouche
@@ -388,7 +399,7 @@ Concrètement, l'éditeur :
     SAM Coupé
     (SimCoupe, MODE~1 à~4), Amiga OCS (FS-UAE, A500) et AGA (FS-UAE, A1200),
     sprites comme bitplans, Commodore Plus/4 et C16 (VICE 3.7.1, ROM de
-    l'utilisateur), Coleco ADAM et ColecoVision (MAME 0.264, ROM de l'utilisateur), Micronique Hector HRX, MX40c et MX80c (MAME 0.264, ROM de l'utilisateur), Camputers Lynx 48K, 96K et 128K (MAME 0.264, ROM de l'utilisateur), Atari 600XL et 800XL (MAME 0.264, ROM de l'utilisateur), Dragon~32 et Dragon~64 (MAME 0.264, ROM de l'utilisateur), Atari ST, STE et Falcon (Hatari 2.4.1), Acorn
+    l'utilisateur), Coleco ADAM et ColecoVision (MAME 0.264, ROM de l'utilisateur), Micronique Hector HRX, MX40c et MX80c (MAME 0.264, ROM de l'utilisateur), Camputers Lynx 48K, 96K et 128K (MAME 0.264, ROM de l'utilisateur), Atari 600XL et 800XL (MAME 0.264, ROM de l'utilisateur), Dragon~32 et Dragon~64 (MAME 0.264, ROM de l'utilisateur), Acorn Electron (MAME 0.264, ROM de l'utilisateur), Atari ST, STE et Falcon (Hatari 2.4.1), Acorn
     Archimedes (MAME 0.264), Enterprise 128 (MAME 0.264), DAI (MAME 0.264),
     Sinclair QL (sQLux 1.1.2, ROM Minerva 1.98), Apple~//e et Apple IIGS
     (MAME 0.264 ; ROM~01 et ROM~03 pour le IIGS), PC CGA, PC EGA et PC VGA (DOSBox 0.74-3), Spectrum Next (CSpect
@@ -398,7 +409,7 @@ Concrètement, l'éditeur :
     octet par octet pour SimCoupe) à l'écran attendu ; les émulateurs
     tournent dans un écran X imbriqué (Xephyr), isolé du bureau, sauf MAME
     pour l'Enterprise, le DAI, les deux Apple, l'Atari 600XL et 800XL et
-    les Dragon,
+    les Dragon, l'Electron,
     et RP6502-EMU, lancés
     sans fenêtre. Pour
     la haute et la double haute résolution de l'Apple~//e, l'écran émulé est

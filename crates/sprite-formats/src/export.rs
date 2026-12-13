@@ -46,22 +46,25 @@
 //! ADR-086 ; la paire multicolore `hw-multicolor` n'est validée que par
 //! tests, MAME n'émulant pas le OU des couleurs) ; `dragon-bitmap` et `dragon-asm`
 //! (MAME 0.264, pilotes `dragon32` et `dragon64`, cassette chargée par
-//! `CLOADM`, 2026-12-13, ADR-088). Relancer
+//! `CLOADM`, 2026-12-13, ADR-088) ; `electron-bitmap` et `electron-asm`
+//! (MAME 0.264, pilote `electron` seul, avec Plus 1 et avec Plus 3, cassette
+//! `.uef` chargée par `*RUN`, 2026-12-13, ADR-090). Relancer
 //! `cargo run -p sprite-verify` après toute modification de ces encodeurs.
 
 use crate::atlas::{self, AtlasOptions};
 use crate::error::FormatError;
 use crate::native::{
     ScopedFrame, amiga, amiga_planar, apple2, apple2gs, archimedes, atari, atari8, c64, cga, cpc,
-    cpcplus, dai, dragon, ega, enterprise, hector, hex, lynx, msx1, msx2, msx2_bitmap, msx2plus,
-    next, oric, pc, plus4, ql, rp6502, sam, sanitize, scoped_frames, spectrum, tandy, thomson,
-    tms_graphic2, vga,
+    cpcplus, dai, dragon, ega, electron, enterprise, hector, hex, lynx, msx1, msx2, msx2_bitmap,
+    msx2plus, next, oric, pc, plus4, ql, rp6502, sam, sanitize, scoped_frames, spectrum, tandy,
+    thomson, tms_graphic2, vga,
 };
 use crate::png_io::encode_png;
 use sprite_core::{HwColor, Project, SpriteRef, Transparency};
 use sprite_hardware::catalog::find_mode;
 use sprite_hardware::model::{ModeProfile, PhysicalPalette};
 use sprite_hardware::profiles::dragon::Graphics as DragonGraphics;
+use sprite_hardware::profiles::electron::Graphics as ElectronGraphics;
 use sprite_hardware::validate::validate_project;
 use sprite_hardware::{ColorContext, MachineProfile};
 use sprite_i18n::{t, tr, ts};
@@ -377,6 +380,8 @@ static EXPORTERS: &[&dyn Exporter] = &[
     &LynxAsm,
     &DragonBitmap,
     &DragonAsm,
+    &ElectronBitmap,
+    &ElectronAsm,
     &DragonBasic,
     &LynxBasic,
     &AtariPmg,
@@ -9059,6 +9064,319 @@ pub fn dragon_example_positions(g: DragonGraphics, w: u32, h: u32) -> Vec<(u8, u
             break;
         }
         out.push((x as u8, y as u8));
+        cx = x + w + 4;
+    }
+    if out.is_empty() {
+        out.push((0, 0));
+    }
+    out
+}
+
+// ---------------------------------------------------------------------------
+// Acorn Electron (ULA)
+// ---------------------------------------------------------------------------
+
+/// Statut des exports Electron : vecteurs de référence, décodeur inverse,
+/// modèle de l'écran, programme assemblé par vasm identique à la cassette,
+/// et `sprite-verify electron` (MAME 0.264, pilote `electron`, cassette
+/// `.uef` chargée par `*RUN` : écran entier identique au modèle).
+const ELECTRON_STATUS: ExportStatus = ExportStatus::EmulatorVerified;
+
+/// Option `memoire` des exports Electron.
+const ELECTRON_OPTIONS: &[ExportOption] = &[ExportOption {
+    name: "memoire",
+    description: ts!(
+        "adresse de chargement de l'exemple (PAGE) : cassette (Electron seul ou avec le Plus 1, &E00) ou plus3 (avec le Plus 3, &1D00)"
+    ),
+    default: "cassette",
+}];
+
+/// Organisation mémoire choisie par l'option `memoire`.
+fn electron_memory(ctx: &ExportContext<'_>) -> Result<electron::Memory, FormatError> {
+    match ctx.options.get("memoire").map(str::trim) {
+        None => Ok(electron::Memory::Cassette),
+        Some(v) => electron::Memory::parse(v).ok_or_else(|| {
+            FormatError::Unsupported(tr!("option memoire : « {v} » (cassette ou plus3 attendu)"))
+        }),
+    }
+}
+
+/// Géométrie du mode de l'export.
+fn electron_graphics(ctx: &ExportContext<'_>) -> Result<ElectronGraphics, FormatError> {
+    sprite_hardware::profiles::electron::graphics_of(ctx.mode.id).ok_or_else(|| {
+        FormatError::Unsupported(tr!(
+            "mode {} : pas un écran graphique de l'Electron",
+            ctx.mode.id
+        ))
+    })
+}
+
+/// Codes physiques (0 à 7) des couleurs logiques d'un sprite.
+fn electron_codes(cc: &ColorContext) -> Vec<u32> {
+    cc.codes.iter().map(|c| c.0).collect()
+}
+
+/// Sprite logiciel masqué de l'Electron, décalages précalculés.
+pub struct ElectronBitmap;
+
+impl Exporter for ElectronBitmap {
+    fn id(&self) -> &'static str {
+        "electron-bitmap"
+    }
+    fn name(&self) -> &'static str {
+        t("Acorn Electron : sprite masqué à décalages précalculés (modes 0, 1, 2, 4, 5)")
+    }
+    fn status(&self) -> ExportStatus {
+        ELECTRON_STATUS
+    }
+    fn description(&self) -> &'static str {
+        t(
+            "Par frame : en-tête de 3 + 3P octets (hauteur h sur 2 octets, P = pixels par octet, 8, 4 ou 2, \
+         puis pour chaque décalage s de 0 à P − 1 : largeur L du bloc en octets et position du bloc sur \
+         2 octets), mots de poids faible d'abord ; puis P blocs rangés par colonne d'octets comme les \
+         cellules de caractère de l'écran : pour chaque colonne, h octets de masque (1 = écran conservé) \
+         puis h octets de données. Pixels entrelacés comme la mémoire de l'écran (2 couleurs : bit 7 − p ; \
+         4 couleurs : bits 7 − p et 3 − p ; 16 couleurs : bits 7, 5, 3, 1 pour le pixel de gauche) : \
+         affichage écran = (écran AND masque) OR données avec le bloc s = x mod P. Le manifeste donne les \
+         8 valeurs des registres de palette &FE08–&FE0F (couleurs logiques communes à l'écran).",
+        )
+    }
+    fn supports(&self, machine: &str, mode: &str) -> bool {
+        machine == "electron" && sprite_hardware::profiles::electron::graphics_of(mode).is_some()
+    }
+    fn export(&self, ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatError> {
+        let g = electron_graphics(ctx)?;
+        let mut files = Vec::new();
+        let mut manifest = vec![tr!(
+            "Mode {} : écran {}×256 en &{:04X}, {} octets par ligne, rangées de caractères de {} octets, {} pixels par octet.",
+            g.mode,
+            g.width,
+            g.base(),
+            g.columns,
+            g.row_bytes(),
+            g.ppb
+        )];
+        let mut records = Vec::new();
+        for &sref in &ctx.sprites {
+            let sprite = ctx.project.sprite(sref)?;
+            let cc = ColorContext::for_sprite(ctx.mode, ctx.project, sprite);
+            let frames = scoped_frames(ctx.project, &[sref]);
+            let len = electron::encoded_len(g, sprite.size);
+            let mut bytes = Vec::new();
+            for f in &frames {
+                bytes.extend(electron::encode_frame(&cc, f.frame, g)?);
+            }
+            let name = format!("{}_{}.elk", ctx.base, sanitize(&sprite.name));
+            manifest.push(tr!(
+                "{name} : « {} » {}×{}, {} frame(s) de {len} octets ({} décalages)",
+                sprite.name,
+                sprite.size.width,
+                sprite.size.height,
+                frames.len(),
+                g.ppb
+            ));
+            let regs = sprite_hardware::profiles::electron::ula_palette(g, &electron_codes(&cc));
+            manifest.push(tr!("  registres de palette &FE08–&FE0F : {}", hex(&regs)));
+            manifest.extend(frame_index_lines(&frames, |_| len));
+            if let Some(first) = bytes.get(..bytes.len().min(16)) {
+                manifest.push(tr!("  premiers octets : {}", hex(first)));
+            }
+            records.push((name.clone(), offsets(frames.iter().map(|_| len))));
+            files.push(OutputFile { name, bytes });
+        }
+        Ok(ExportOutput {
+            files,
+            manifest,
+            records,
+        })
+    }
+}
+
+/// Routine 6502 d'affichage masqué + programme d'exemple (source vasm et
+/// cassette `.uef`).
+pub struct ElectronAsm;
+
+impl Exporter for ElectronAsm {
+    fn id(&self) -> &'static str {
+        "electron-asm"
+    }
+    fn name(&self) -> &'static str {
+        t("Acorn Electron : routine 6502 d'affichage masqué (vasm) + cassette .uef d'exemple")
+    }
+    fn status(&self) -> ExportStatus {
+        ELECTRON_STATUS
+    }
+    fn description(&self) -> &'static str {
+        t(
+            "electron_draw.s : routine electron_draw (6502, vasm6502_oldstyle, code relogeable, la même pour \
+         tous les modes) ; paramètres en page zéro : &70/&71 = frame electron-bitmap, &72/&73 = colonne x \
+         en pixels, &74 = ligne y, &75/&76 = descripteur de l'écran (début, octets par rangée de caractères, \
+         octets par ligne, rangées) ; C = 1 et rien d'écrit si x / P + L dépasse la ligne ou y + h l'écran ; \
+         détruit A, X, Y et &77–&8B. exemple.s : vasm6502_oldstyle -Fbin -o exemple.bin exemple.s produit \
+         le binaire brut chargé à PAGE ; exemple.uef contient les mêmes octets pour *RUN EXEMPLE (cassette) : \
+         le programme masque les interruptions, règle l'ULA (mode, début de l'écran, registres de palette), \
+         remplit l'écran d'un motif et affiche la première frame à quatre positions au plus (décalages et \
+         lignes dans la cellule différents). Option memoire : cassette (PAGE = &E00) ou plus3 (&1D00, \
+         *TAPE avant *RUN).",
+        )
+    }
+    fn supports(&self, machine: &str, mode: &str) -> bool {
+        ElectronBitmap.supports(machine, mode)
+    }
+    fn options(&self) -> &'static [ExportOption] {
+        ELECTRON_OPTIONS
+    }
+    fn export(&self, ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatError> {
+        let g = electron_graphics(ctx)?;
+        let memory = electron_memory(ctx)?;
+        let f = scoped_frames(ctx.project, &ctx.sprites)
+            .into_iter()
+            .next()
+            .ok_or_else(|| FormatError::Unsupported(tr!("aucun sprite")))?;
+        let cc = ColorContext::for_sprite(ctx.mode, ctx.project, f.sprite);
+        let data = electron::encode_frame(&cc, f.frame, g)?;
+        let palette = sprite_hardware::profiles::electron::ula_palette(g, &electron_codes(&cc));
+        let mut files = vec![OutputFile {
+            name: "electron_draw.s".into(),
+            bytes: crate::asm::ELECTRON_DRAW.to_owned().into_bytes(),
+        }];
+        let mut manifest = vec![tr!(
+            "electron_draw.s : routine electron_draw (relogeable ; descripteur de l'écran du mode {} : début &{:04X}, {} octets par rangée, {} octets par ligne, 32 rangées).",
+            g.mode,
+            g.base(),
+            g.row_bytes(),
+            g.columns
+        )];
+        let size = f.frame.size();
+        let positions = electron_example_positions(g, size.width, size.height);
+        let dn = format!("{}_exemple.elk", ctx.base);
+        let example = crate::asm::ElectronExample {
+            memory,
+            graphics: g,
+            data: &dn,
+            palette,
+            pattern: electron_pattern(g),
+            positions: &positions,
+        };
+        let binary = crate::asm::electron_example_binary(&example, &data);
+        let org = memory.org();
+        let room = usize::from(memory.end(g) - org);
+        if binary.len() > room {
+            manifest.push(tr!(
+                "Pas de programme d'exemple : avec son code, la première frame occupe {} octets, plus que les {room} disponibles de &{:04X} à &{:04X} (memoire={}, écran du mode {} en &{:04X}){}.",
+                binary.len(),
+                org,
+                memory.end(g) - 1,
+                memory.name(),
+                g.mode,
+                g.base(),
+                if memory == electron::Memory::Plus3 {
+                    t(" ; essayer memoire=cassette sur un Electron sans Plus 3")
+                } else {
+                    ""
+                }
+            ));
+            return Ok(ExportOutput {
+                files,
+                manifest,
+                records: Vec::new(),
+            });
+        }
+        let source = crate::asm::electron_example_source(&example);
+        let exec = org + crate::asm::ELECTRON_EXAMPLE_START;
+        let uef = electron::uef_file(ELECTRON_TAPE_NAME, org, exec, &binary)?;
+        let places: Vec<String> = positions
+            .iter()
+            .map(|(x, y)| format!("({x}, {y})"))
+            .collect();
+        manifest.push(tr!(
+            "exemple.s : « {} », frame {}, aux positions {} ; memoire={} : {} octets chargés de &{:04X} à &{:04X}, entrée en &{exec:04X}, écran du mode {} en &{:04X} ; registres de palette {}. vasm6502_oldstyle -Fbin -o exemple.bin exemple.s",
+            f.sprite.name,
+            f.frame_index,
+            places.join(", "),
+            memory.name(),
+            binary.len(),
+            org,
+            usize::from(org) + binary.len() - 1,
+            g.mode,
+            g.base(),
+            hex(&palette)
+        ));
+        manifest.push(if memory == electron::Memory::Plus3 {
+            tr!("exemple.uef : avec le Plus 3, *TAPE puis *RUN {ELECTRON_TAPE_NAME}.")
+        } else {
+            tr!("exemple.uef : *RUN {ELECTRON_TAPE_NAME} (système de fichiers cassette).")
+        });
+        files.push(OutputFile {
+            name: dn,
+            bytes: data,
+        });
+        files.push(OutputFile {
+            name: "exemple.s".into(),
+            bytes: source.into_bytes(),
+        });
+        files.push(OutputFile {
+            name: "exemple.uef".into(),
+            bytes: uef,
+        });
+        Ok(ExportOutput {
+            files,
+            manifest,
+            records: Vec::new(),
+        })
+    }
+}
+
+/// Nom du fichier de la cassette d'exemple Electron (`*RUN EXEMPLE`).
+pub const ELECTRON_TAPE_NAME: &str = "EXEMPLE";
+
+/// Motif du fond de l'exemple Electron (8 octets, voir
+/// [`crate::native::electron::Screen::filled`]) : l'octet `k` porte, pour
+/// ses pixels `p`, la couleur `k + p` (4 couleurs) ou `2k + p`
+/// (16 couleurs) modulo le nombre de couleurs, de sorte que toutes les
+/// couleurs logiques apparaissent ; en 2 couleurs, 8 octets fixes de motifs
+/// variés.
+pub fn electron_pattern(g: ElectronGraphics) -> [u8; 8] {
+    if g.colours() == 2 {
+        return [0x5A, 0xC3, 0x0F, 0x3C, 0xA5, 0x99, 0xF0, 0x66];
+    }
+    let mut out = [0u8; 8];
+    for (k, b) in out.iter_mut().enumerate() {
+        for p in 0..g.ppb {
+            let step = if g.colours() == 16 { 2 } else { 1 };
+            *b |= g.pixel_bits(p, (k as u32 * step + p) % g.colours());
+        }
+    }
+    out
+}
+
+/// Positions (x, y) en pixels de la frame dans le programme d'exemple
+/// Electron (écran `g`) : jusqu'à quatre copies aux décalages `x mod P` =
+/// 0, 3, 5, 7 (8 pixels par octet), 0, 1, 2, 3 (4) ou 0, 1, 0, 1 (2), de
+/// gauche à droite à partir de x = 8, la copie `i` à la ligne `haut + 3i`
+/// (lignes de départ 5, 0, 3, 6 dans la cellule de caractère pour la
+/// première rangée, `haut` = 5), en passant à la rangée de copies suivante
+/// quand la copie dépasse la ligne ; au moins (0, 0).
+pub fn electron_example_positions(g: ElectronGraphics, w: u32, h: u32) -> Vec<(u16, u8)> {
+    let shifts: &[u32] = match g.ppb {
+        8 => &[0, 3, 5, 7],
+        4 => &[0, 1, 2, 3],
+        _ => &[0, 1, 0, 1],
+    };
+    let lines = sprite_hardware::profiles::electron::Graphics::LINES;
+    let mut out = Vec::new();
+    let (mut cx, mut top) = (8u32, 5u32);
+    for (i, &s) in shifts.iter().enumerate() {
+        let mut x = cx.next_multiple_of(g.ppb) + s;
+        if x + w > g.width {
+            top += h + 13;
+            x = 8 + s;
+        }
+        let y = top + 3 * i as u32;
+        if y + h > lines || x + w > g.width {
+            break;
+        }
+        out.push((x as u16, y as u8));
         cx = x + w + 4;
     }
     if out.is_empty() {
@@ -24307,5 +24625,231 @@ CONSTANT SN
         let bin = std::fs::read(dir.join("bas.bin")).unwrap();
         assert_eq!(bin, CODE, "dragon_bas.s ≠ code des DATA");
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    // -----------------------------------------------------------------------
+    // Acorn Electron (ADR-090)
+    // -----------------------------------------------------------------------
+
+    /// Projet Electron `mode_id` d'un sprite `w`×`h`, pixels `paint(x, y)`.
+    fn electron_project(
+        mode_id: &str,
+        w: u32,
+        h: u32,
+        paint: impl Fn(i32, i32) -> Option<u32>,
+    ) -> Project {
+        let (_, m) = find_mode("electron", mode_id).unwrap();
+        let mut p = Project::new(
+            "Démo",
+            "electron",
+            mode_id,
+            default_palette(m),
+            sprite_core::Size::new(w, h),
+            0,
+        )
+        .unwrap();
+        let f = p.frame_mut(SpriteRef::new(0, 0).anim(0).frame(0)).unwrap();
+        for pt in sprite_core::Size::new(w, h).rect().points() {
+            let ink = paint(pt.x, pt.y).map_or(sprite_core::Ink::Erase, sprite_core::Ink::Color);
+            f.paint(pt, ink, Transparency::Mask);
+        }
+        p
+    }
+
+    #[test]
+    fn electron_bitmap_reference_vector_and_manifest() {
+        // 3×2 en mode 1 (vecteur de crate::native::electron::tests).
+        let mut p = electron_project("sw-mode1", 3, 2, |x, y| match (x, y) {
+            (1, 1) => None,
+            (0, 1) => Some(0),
+            (_, 1) => Some(3),
+            _ => Some(x as u32 + 1),
+        });
+        p.palettes[0].entries = [1, 2, 4, 7].map(HwColor).to_vec();
+        let files = run_export(&p, "electron-bitmap", &ExportScope::Project).unwrap();
+        let data = files.iter().find(|f| f.name.ends_with(".elk")).unwrap();
+        assert_eq!(data.bytes.len(), 39);
+        assert_eq!(&data.bytes[..6], &[2, 0, 4, 1, 15, 0]);
+        assert_eq!(&data.bytes[15..19], &[0x11, 0x55, 0b0110_1010, 0b0010_0010]);
+        let manifest = files
+            .iter()
+            .find(|f| f.name.ends_with(".manifest.txt"))
+            .unwrap();
+        let text = String::from_utf8_lossy(&manifest.bytes);
+        assert!(text.contains("Mode 1 : écran 320×256 en &3000"), "{text}");
+        assert!(text.contains("39 octets"), "{text}");
+        // Rouge, vert, bleu, blanc : &FE08 = 34, &FE09 = 16 (figure 14.7b).
+        assert!(text.contains("&FE08–&FE0F : 34 16 34 16"), "{text}");
+        let ids: Vec<&str> = exporters_for(&p).iter().map(|e| e.id()).collect();
+        assert!(ids.contains(&"electron-bitmap") && ids.contains(&"electron-asm"));
+        for id in ["electron-bitmap", "electron-asm"] {
+            assert_eq!(
+                find_exporter(id).unwrap().status(),
+                ExportStatus::EmulatorVerified
+            );
+        }
+    }
+
+    #[test]
+    fn electron_export_refuses_a_non_compliant_project() {
+        let mut p = electron_project("sw-mode4", 8, 2, |_, _| Some(1));
+        // Code 8 : l'Electron n'a que 8 couleurs (0 à 7).
+        p.palettes[0].entries[1] = HwColor(8);
+        for id in ["electron-bitmap", "electron-asm"] {
+            assert!(matches!(
+                run_export(&p, id, &ExportScope::Project),
+                Err(FormatError::NotCompliant { .. })
+            ));
+        }
+        // Troisième couleur logique en mode 2 couleurs.
+        let mut q = electron_project("sw-mode0", 8, 2, |_, _| Some(1));
+        q.palettes[0].entries.push(HwColor(2));
+        assert!(run_export(&q, "electron-bitmap", &ExportScope::Project).is_err());
+        // Option memoire inconnue.
+        let ok = electron_project("sw-mode4", 8, 2, |_, _| Some(1));
+        let opts = ExportOptions::parse(["memoire=64"]).unwrap();
+        let e = run_export_with(&ok, "electron-asm", &ExportScope::Project, &opts).unwrap_err();
+        assert!(e.to_string().contains("cassette ou plus3"), "{e}");
+        // Frame de plus de 65 535 octets.
+        let big = electron_project("sw-mode5", 160, 256, |_, _| Some(1));
+        assert!(run_export(&big, "electron-bitmap", &ExportScope::Project).is_err());
+    }
+
+    #[test]
+    fn electron_example_positions_show_the_shifts_and_cell_lines() {
+        use sprite_hardware::profiles::electron::graphics_of;
+        let g1 = graphics_of("sw-mode1").unwrap();
+        let pos = electron_example_positions(g1, 13, 11);
+        assert_eq!(pos, vec![(8, 5), (29, 8), (50, 11), (71, 14)]);
+        for ((x, y), (s, l)) in pos.iter().zip([(0, 5), (1, 0), (2, 3), (3, 6)]) {
+            assert_eq!((u32::from(*x) % 4, y % 8), (s, l));
+        }
+        let g0 = graphics_of("sw-mode0").unwrap();
+        let pos = electron_example_positions(g0, 16, 16);
+        assert_eq!(pos, vec![(8, 5), (35, 8), (61, 11), (95, 14)]);
+        let g2 = graphics_of("sw-mode2").unwrap();
+        let pos = electron_example_positions(g2, 60, 40);
+        assert_eq!(pos[..2], [(8, 5), (73, 8)]);
+        assert_eq!(pos[2], (8, 5 + 53 + 6));
+        assert_eq!(electron_example_positions(g2, 160, 256), vec![(0, 0)]);
+        // Motifs : toutes les couleurs du mode dans les 8 octets.
+        for g in [g1, g2] {
+            let pat = electron_pattern(g);
+            let mut seen: Vec<u32> = pat
+                .iter()
+                .flat_map(|&b| (0..g.ppb).map(move |p| g.pixel_value(b, p)))
+                .collect();
+            seen.sort_unstable();
+            seen.dedup();
+            assert_eq!(seen, (0..g.colours()).collect::<Vec<_>>());
+        }
+    }
+
+    #[test]
+    fn electron_asm_memory_option_and_cassette() {
+        // 40×64 en mode 1 : trop grand sous l'écran avec le Plus 3.
+        let big = electron_project("sw-mode1", 40, 64, |x, y| Some(((x + y) % 4) as u32));
+        let opts = ExportOptions::parse(["memoire=plus3"]).unwrap();
+        let files = run_export_with(&big, "electron-asm", &ExportScope::Project, &opts).unwrap();
+        assert!(files.iter().any(|f| f.name == "electron_draw.s"));
+        assert!(!files.iter().any(|f| f.name == "exemple.uef"));
+        let manifest = files
+            .iter()
+            .find(|f| f.name.ends_with(".manifest.txt"))
+            .unwrap();
+        assert!(String::from_utf8_lossy(&manifest.bytes).contains("memoire=cassette"));
+        let files = run_export(&big, "electron-asm", &ExportScope::Project).unwrap();
+        let uef = files.iter().find(|f| f.name == "exemple.uef").unwrap();
+        let f = crate::native::electron::read_uef(&uef.bytes).unwrap();
+        assert_eq!(f.name, ELECTRON_TAPE_NAME);
+        assert_eq!(f.load, 0xFFFF_0E00);
+        assert_eq!(
+            f.exec,
+            0xFFFF_0E00 + u32::from(crate::asm::ELECTRON_EXAMPLE_START)
+        );
+        assert!(0x0E00 + f.data.len() <= 0x3000);
+        assert!(
+            f.data
+                .starts_with(&crate::asm::electron_example_code(0x0E00))
+        );
+        let frame = files.iter().find(|f| f.name.ends_with(".elk")).unwrap();
+        assert!(f.data.ends_with(&frame.bytes));
+        // Table des paramètres : écran &3000, rangée de 640 octets,
+        // 80 octets par ligne, 32 rangées, &FE02 = 0, &FE03 = &18, mode 1.
+        let params = &f.data[crate::asm::ELECTRON_EXAMPLE_CODE.len()..][..9];
+        assert_eq!(params, &[0x00, 0x30, 0x80, 0x02, 80, 32, 0x00, 0x18, 0x08]);
+        // Adresse de la frame dans la table.
+        let at = crate::asm::ELECTRON_EXAMPLE_CODE.len() + 25;
+        let frame_addr = u16::from_le_bytes([f.data[at], f.data[at + 1]]);
+        assert_eq!(
+            usize::from(frame_addr - 0x0E00),
+            f.data.len() - frame.bytes.len()
+        );
+    }
+
+    #[test]
+    fn electron_example_matches_vasm() {
+        let Some(vasm) = find_vasm("VASM6502", "vasm6502_oldstyle") else {
+            eprintln!("vasm6502_oldstyle absent : assemblage non vérifié");
+            return;
+        };
+        for (tag, p, mem) in [
+            (
+                "m1",
+                electron_project("sw-mode1", 16, 16, |x, y| Some(((x + y) % 4) as u32)),
+                "cassette",
+            ),
+            (
+                "m0",
+                electron_project("sw-mode0", 13, 9, |x, _| (x % 3 != 0).then_some(1)),
+                "plus3",
+            ),
+            (
+                "m2",
+                electron_project("sw-mode2", 24, 20, |x, y| Some(((x ^ y) & 15) as u32)),
+                "cassette",
+            ),
+        ] {
+            let opt = format!("memoire={mem}");
+            let opts = ExportOptions::parse([opt.as_str()]).unwrap();
+            let files = run_export_with(&p, "electron-asm", &ExportScope::Project, &opts).unwrap();
+            let dir = std::env::temp_dir().join(format!("ex-elk-{tag}-{}", std::process::id()));
+            write_outputs(&dir, &files).unwrap();
+            let r = std::process::Command::new(&vasm)
+                .args(["-quiet", "-Fbin", "-o", "exemple.bin", "exemple.s"])
+                .current_dir(&dir)
+                .output()
+                .unwrap();
+            assert!(
+                r.status.success(),
+                "{tag}: {}",
+                String::from_utf8_lossy(&r.stderr)
+            );
+            let bin = std::fs::read(dir.join("exemple.bin")).unwrap();
+            let tape =
+                crate::native::electron::read_uef(&std::fs::read(dir.join("exemple.uef")).unwrap())
+                    .unwrap();
+            assert_eq!(bin, tape.data, "{tag} : binaire vasm ≠ cassette");
+            // Routine seule, assemblée à une adresse quelconque : identique
+            // au début du code (relogeable).
+            std::fs::write(
+                dir.join("seule.s"),
+                "        org     $4321\n        include \"electron_draw.s\"\n",
+            )
+            .unwrap();
+            let r = std::process::Command::new(&vasm)
+                .args(["-quiet", "-Fbin", "-o", "seule.bin", "seule.s"])
+                .current_dir(&dir)
+                .output()
+                .unwrap();
+            assert!(r.status.success(), "{}", String::from_utf8_lossy(&r.stderr));
+            let alone = std::fs::read(dir.join("seule.bin")).unwrap();
+            assert_eq!(
+                &crate::asm::ELECTRON_EXAMPLE_CODE[..alone.len()],
+                &alone[..],
+                "routine relogeable"
+            );
+            std::fs::remove_dir_all(&dir).unwrap();
+        }
     }
 }

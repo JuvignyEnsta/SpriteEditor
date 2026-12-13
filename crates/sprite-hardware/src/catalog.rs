@@ -6,8 +6,8 @@
 use crate::model::{MachineProfile, ModeProfile};
 use crate::profiles::{
     adam, amiga, apple2, apple2gs, archimedes, atari, atari8, c64, cga, cpc, cpcplus, dai, dragon,
-    ega, enterprise, hector, lynx, msx1, msx2, msx2plus, next, oric, pc, planned, plus4, ql,
-    rp6502, sam, spectrum, tandy, thomson, ti99, vga,
+    ega, electron, enterprise, hector, lynx, msx1, msx2, msx2plus, next, oric, pc, planned, plus4,
+    ql, rp6502, sam, spectrum, tandy, thomson, ti99, vga,
 };
 use sprite_i18n::ts;
 use std::sync::OnceLock;
@@ -295,6 +295,19 @@ const IMPLEMENTED: &[MachineProfile] = &[
         planned: &[],
         notes: ts!(
             "VDG MC6847 et SAM MC6883 : aucun sprite matériel ; sprites logiciels masqués dans les cinq modes PMODE du BASIC (2 ou 4 couleurs imposées par le bit CSS)."
+        ),
+    },
+    MachineProfile {
+        id: "electron",
+        name: "Acorn Electron",
+        family: "Acorn",
+        models: &[ts!(
+            "Acorn Electron (32 Ko de RAM partagée avec l'écran, BBC BASIC II en ROM ; extensions Plus 1 et Plus 3)"
+        )],
+        modes: electron::MODES,
+        planned: &[],
+        notes: ts!(
+            "ULA de l'Electron : aucun sprite matériel ; sprites logiciels masqués dans les modes 0, 1, 2, 4 et 5 (2, 4 ou 16 couleurs logiques parmi 8, cellules de caractère de 8 lignes) ; modes 3 et 6 exclus."
         ),
     },
     MachineProfile {
