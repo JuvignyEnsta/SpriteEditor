@@ -7395,3 +7395,207 @@ msgstr "fichero .xex truncado o incoherente"
 
 msgid "(registres communs à l'écran)"
 msgstr "(registros comunes a la pantalla)"
+
+msgid "Bloc de code machine du programme Atari BASIC, lu par READ/POKE en {base}."
+msgstr "Bloque de código máquina del programa Atari BASIC, cargado con READ/POKE en {base}."
+
+msgid "CPU 6502C (SALLY), assembleur vasm6502_oldstyle ; Atari 600XL et 800XL."
+msgstr "CPU 6502C (SALLY), ensamblador vasm6502_oldstyle; Atari 600XL y 800XL."
+
+msgid "table des sprites et frames (voir le manifeste)"
+msgstr "tabla de sprites y frames (véase el manifiesto)"
+
+msgid "atari_bas : point d'entrée USR des sprites (Atari BASIC), en tête du bloc."
+msgstr "atari_bas: punto de entrada USR de los sprites (Atari BASIC), al principio del bloque."
+
+msgid "Pile à l'entrée : arguments (octet fort puis faible, le premier en premier),"
+msgstr "Pila a la entrada: argumentos (byte alto y luego bajo, el primero primero),"
+
+msgid "nombre d'arguments au sommet ; valeur de USR rendue dans $D4/$D5."
+msgstr "número de argumentos en la cima; valor de USR devuelto en $D4/$D5."
+
+msgid "+3 : page de PMBASE (joueurs)"
+msgstr "+3: página de PMBASE (jugadores)"
+
+msgid "+4 : bit 0 = double ligne, bit 1 = paire multicolore"
+msgstr "+4: bit 0 = doble línea, bit 1 = pareja multicolor"
+
+msgid "abu_find : $CB/$CC = frame F du sprite S ; C = 1 si elle n'existe pas."
+msgstr "abu_find: $CB/$CC = frame F del sprite S; C = 1 si no existe."
+
+msgid "Table : N, T, N nombres de frames, N rangs de première frame,"
+msgstr "Tabla: N, T, N números de frames, N índices del primer frame,"
+
+msgid "T octets faibles puis T octets forts des adresses des frames."
+msgstr "T bytes bajos y luego T bytes altos de las direcciones de los frames."
+
+msgid "F >= nombre de frames du sprite"
+msgstr "F >= número de frames del sprite"
+
+msgid "$D4/$D5 = rangs de première frame"
+msgstr "$D4/$D5 = índices del primer frame"
+
+msgid "Y = rang de la frame"
+msgstr "Y = índice del frame"
+
+msgid "octets faibles"
+msgstr "bytes bajos"
+
+msgid "octets forts"
+msgstr "bytes altos"
+
+msgid "R = 1 : hors de l'écran ou de la zone, rien d'écrit"
+msgstr "R = 1: fuera de la pantalla o de la zona, nada escrito"
+
+msgid "R = 2 : sprite ou frame inexistant"
+msgstr "R = 2: sprite o frame inexistente"
+
+msgid "mauvais nombre d'arguments : tous dépilés"
+msgstr "número de argumentos incorrecto: todos desapilados"
+
+msgid "R = 3 : arguments refusés"
+msgstr "R = 3: argumentos rechazados"
+
+msgid "valeur de USR"
+msgstr "valor de USR"
+
+msgid "R=USR(B,S,F,X,Y) : frame F du sprite S en (X, Y) par atari_draw."
+msgstr "R=USR(B,S,F,X,Y): frame F del sprite S en (X, Y) mediante atari_draw."
+
+msgid "R = 0 : dessiné"
+msgstr "R = 0: dibujado"
+
+msgid "R=USR(B) : mémoire des joueurs effacée."
+msgstr "R=USR(B): memoria de los jugadores borrada."
+
+msgid "R=USR(B,S,F,N,X,Y) : zone de l'objet N (joueur 0-3, 4 = missiles) effacée,"
+msgstr "R=USR(B,S,F,N,X,Y): zona del objeto N (jugador 0-3, 4 = misiles) borrada,"
+
+msgid "frame copiée à l'octet Y, position horizontale X ; paire : N = 0 ou 2."
+msgstr "frame copiado en el byte Y, posición horizontal X; pareja: N = 0 o 2."
+
+msgid "paire : N = 0 ou 2"
+msgstr "pareja: N = 0 o 2"
+
+msgid "N = 0 à 4"
+msgstr "N = 0 a 4"
+
+msgid "double ligne : zones de 128 octets"
+msgstr "doble línea: zonas de 128 bytes"
+
+msgid "joueur impair : frame + 1 + h"
+msgstr "jugador impar: frame + 1 + h"
+
+msgid "R = 0 : copié"
+msgstr "R = 0: copiado"
+
+msgid "2 Ko en simple ligne"
+msgstr "2 KB en línea simple"
+
+msgid "1 Ko en double ligne"
+msgstr "1 KB en doble línea"
+
+msgid "apu_object : X = objet n, $CB/$CC = frame, $CF = y : zone effacée,"
+msgstr "apu_object: X = objeto n, $CB/$CC = frame, $CF = y: zona borrada,"
+
+msgid "position horizontale écrite, frame copiée par atari_pm_put."
+msgstr "posición horizontal escrita, frame copiado mediante atari_pm_put."
+
+msgid "$CD/$CE = zone de l'objet"
+msgstr "$CD/$CE = zona del objeto"
+
+msgid "simple ligne : +$300 (missiles), +$400 + $100 n"
+msgstr "línea simple: +$300 (misiles), +$400 + $100 n"
+
+msgid "double ligne : +$180, +$200 + $80 n"
+msgstr "doble línea: +$180, +$200 + $80 n"
+
+msgid "texte « {t} » : ASCII imprimable sans guillemet attendu"
+msgstr "texto «{t}»: se espera ASCII imprimible sin comillas"
+
+msgid "chaîne de plus de 255 caractères"
+msgstr "cadena de más de 255 caracteres"
+
+msgid "ligne {} : numéros croissants de 0 à {MAX_LINE} et au moins une instruction attendus"
+msgstr "línea {}: se esperan números crecientes de 0 a {MAX_LINE} y al menos una instrucción"
+
+msgid "ligne {} : REM et DATA en dernier, IF suivi d'une instruction"
+msgstr "línea {}: REM y DATA al final, IF seguido de una instrucción"
+
+msgid "{} variables : 128 au plus"
+msgstr "{} variables: 128 como máximo"
+
+msgid "ligne {n} : plus de 255 octets une fois tokenisée"
+msgstr "línea {n}: más de 255 bytes una vez tokenizada"
+
+msgid "{} sprite(s) et {total} frame(s) : 1 à 255 de chaque attendus"
+msgstr "{} sprite(s) y {total} frame(s): se esperan de 1 a 255 de cada"
+
+msgid "sprite « {} » : aucune frame"
+msgstr "sprite «{}»: ningún frame"
+
+msgid "bloc de code de {len} octets (et {pm} octets de joueurs) : ne tient pas sous {room} avec l'écran ; réduire les frames (option frames) ou viser 64 Ko (option memoire=64)"
+msgstr "bloque de código de {len} bytes (y {pm} bytes de jugadores): no cabe por debajo de {room} con la pantalla; reduzca los frames (opción frames) o apunte a 64 KB (opción memoire=64)"
+
+msgid "mémoire insuffisante : programme BASIC de {} octets en {} (et {STACK_MARGIN} octets de pile) au-delà de l'écran GRAPHICS {} en {} ({} octets de trop, bloc de {len} octets en {base}) ; réduire les frames (option frames) ou viser 64 Ko (option memoire=64)"
+msgstr "memoria insuficiente: programa BASIC de {} bytes en {} (y {STACK_MARGIN} bytes de pila) sobrepasa la pantalla GRAPHICS {} en {} ({} bytes de más, bloque de {len} bytes en {base}); reduzca los frames (opción frames) o apunte a 64 KB (opción memoire=64)"
+
+msgid "sprite « {} » : hauteur {} ; en double ligne, un joueur affiche au plus 120 octets (240 lignes de balayage)"
+msgstr "sprite «{}»: altura {}; en doble línea, un jugador muestra como máximo 120 bytes (240 líneas de barrido)"
+
+msgid "R : 0 AFFICHE, 1 HORS ECRAN, 2 INCONNU, 3 ARGUMENTS"
+msgstr "R: 0 MOSTRADO, 1 FUERA DE PANTALLA, 2 DESCONOCIDO, 3 ARGUMENTOS"
+
+msgid "R=USR(B,S,F,N,X,Y) N=0 OU 2 (PAIRE)"
+msgstr "R=USR(B,S,F,N,X,Y) N=0 O 2 (PAREJA)"
+
+msgid "R=USR(B,S,F,N,X,Y) N=0-3 JOUEUR, 4 MISSILES"
+msgstr "R=USR(B,S,F,N,X,Y) N=0-3 JUGADOR, 4 MISILES"
+
+msgid "R=USR(B) EFFACE LES JOUEURS"
+msgstr "R=USR(B) BORRA LOS JUGADORES"
+
+msgid "R : 0 AFFICHE, 1 HORS ZONE, 2 INCONNU, 3 ARGUMENTS"
+msgstr "R: 0 MOSTRADO, 1 FUERA DE ZONA, 2 DESCONOCIDO, 3 ARGUMENTOS"
+
+msgid "{k} KO DE MEMOIRE REQUIS"
+msgstr "SE REQUIEREN {k} KB DE MEMORIA"
+
+msgid "ERREUR DANS LES DATA"
+msgstr "ERROR EN LOS DATA"
+
+msgid "{}.lst : programme Atari BASIC ({} lignes, fins de ligne ATASCII $9B), lu par ENTER \"D:{up}.LST\" ; {}_lst.txt : même texte (fins de ligne LF), à lire ou à taper ; {}.BAS : programme tokenisé (format de SAVE, {} octets en mémoire), lu par LOAD \"D:{up}.BAS\" puis RUN."
+msgstr "{}.lst: programa Atari BASIC ({} líneas, finales de línea ATASCII $9B), leído con ENTER \"D:{up}.LST\"; {}_lst.txt: el mismo texto (finales de línea LF), para leer o teclear; {}.BAS: programa tokenizado (formato de SAVE, {} bytes en memoria), leído con LOAD \"D:{up}.BAS\" y luego RUN."
+
+msgid "Mémoire : RAMSIZ ≥ {top} exigé (IF PEEK(740)<{top}) ; POKE 106,{} abaisse RAMTOP de {} Ko ; GRAPHICS {}+16 (liste d'affichage en {}) ; bloc de {} octets en {} (B) lu depuis les DATA à partir de la ligne {} (somme {}) ; programme de {} à {} sans DOS ; {} octet(s) libre(s) avant l'écran (un DOS en prend davantage)."
+msgstr "Memoria: se exige RAMSIZ ≥ {top} (IF PEEK(740)<{top}); POKE 106,{} baja RAMTOP {} KB; GRAPHICS {}+16 (lista de visualización en {}); bloque de {} bytes en {} (B) leído de los DATA a partir de la línea {} (suma {}); programa de {} a {} sin DOS; {} byte(s) libre(s) antes de la pantalla (un DOS ocupa más)."
+
+msgid "afficher : R=USR(B,S,F,X,Y), S = sprite, F = frame, X = 0–{}, Y = 0–{} ; R = 0 affiché, 1 hors de l'écran (rien d'écrit), 2 sprite ou frame inexistant, 3 arguments refusés ; écran : (écran AND masque) OR données (atari_draw, SAVMSC)."
+msgstr "mostrar: R=USR(B,S,F,X,Y), S = sprite, F = frame, X = 0–{}, Y = 0–{}; R = 0 mostrado, 1 fuera de la pantalla (nada escrito), 2 sprite o frame inexistente, 3 argumentos rechazados; pantalla: (pantalla AND máscara) OR datos (atari_draw, SAVMSC)."
+
+msgid "afficher : R=USR(B,S,F,N,X,Y), N = {} ; zone de l'objet effacée puis frame copiée à l'octet Y ({}), HPOS = X ; R=USR(B) efface la mémoire des joueurs ; couleurs POKE 704+N (cinquième joueur : POKE 711), largeurs POKE 53256+N ; PMBASE = {} (POKE 54279), GPRIOR = {} (POKE 623), SDMCTL = {} (POKE 559), GRACTL = 3 (POKE 53277)."
+msgstr "mostrar: R=USR(B,S,F,N,X,Y), N = {}; zona del objeto borrada y luego frame copiado en el byte Y ({}), HPOS = X; R=USR(B) borra la memoria de los jugadores; colores POKE 704+N (quinto jugador: POKE 711), anchuras POKE 53256+N; PMBASE = {} (POKE 54279), GPRIOR = {} (POKE 623), SDMCTL = {} (POKE 559), GRACTL = 3 (POKE 53277)."
+
+msgid "sprite {n} : « {} », {} frame(s) de {} octets."
+msgstr "sprite {n}: «{}», {} frame(s) de {} bytes."
+
+msgid "exemple : {} affichage(s) sur {total} frame(s) ; fond : bandes de couleurs (COLOR, PLOT, DRAWTO) sur les lignes {rows} de l'écran ; boucle finale {} (POKE 77,0 : pas d'économiseur d'écran)."
+msgstr "ejemplo: {} visualización(es) de {total} frame(s); fondo: franjas de colores (COLOR, PLOT, DRAWTO) en las líneas {rows} de la pantalla; bucle final {} (POKE 77,0: sin salvapantallas)."
+
+msgid "atari_bas.s : source vasm6502_oldstyle du préambule et de la routine (org {}), pour référence."
+msgstr "atari_bas.s: fuente vasm6502_oldstyle del preámbulo y de la rutina (org {}), como referencia."
+
+msgid "mémoire visée : 64 (800XL ou 600XL étendu, RAMSIZ 160) ou 16 (600XL de base, RAMSIZ 64 ; le programme marche aussi sur le 800XL)"
+msgstr "memoria objetivo: 64 (800XL o 600XL ampliado, RAMSIZ 160) o 16 (600XL de serie, RAMSIZ 64; el programa también funciona en el 800XL)"
+
+msgid "Atari 600XL et 800XL : programme Atari BASIC (code machine en DATA sous RAMTOP, USR)"
+msgstr "Atari 600XL y 800XL: programa Atari BASIC (código máquina en DATA bajo RAMTOP, USR)"
+
+msgid "Programme Atari BASIC en texte (.lst, fins de ligne ATASCII $9B, lu par ENTER ; _lst.txt, même texte en fins de ligne LF) et tokenisé (.BAS, format de SAVE, lu par LOAD). Le programme vérifie la mémoire (PEEK(740)), abaisse RAMTOP d'un multiple de 4 Ko (POKE 106), ouvre l'écran (GRAPHICS 7, 15 ou 8 + 16 ; GRAPHICS 7 sous les joueurs), lit le bloc de code machine depuis des DATA (READ, POKE, somme de contrôle), règle les couleurs (POKE 708 à 712) puis affiche par USR. Sprites logiciels : R=USR(B,S,F,X,Y) (routine atari_draw de atari-bitmap-asm). Joueurs : R=USR(B) efface la mémoire des joueurs ; R=USR(B,S,F,N,X,Y) efface la zone de l'objet N (0 à 3 = joueur, 4 = missiles ; paire multicolore : 0 ou 2), y copie la frame à l'octet Y (routine atari_pm_put) et écrit la position horizontale X ; couleurs (POKE 704+N, 711) et largeurs (POKE 53256+N) par le programme. R = 0 affiché, 1 hors de l'écran ou de la zone (rien d'écrit), 2 sprite ou frame inexistant, 3 arguments refusés. Refus si le programme ne tient pas sous l'écran. Vérifié dans MAME : sprite-verify atari-basic."
+msgstr "Programa Atari BASIC en texto (.lst, finales de línea ATASCII $9B, leído con ENTER; _lst.txt, el mismo texto con finales de línea LF) y tokenizado (.BAS, formato de SAVE, leído con LOAD). El programa comprueba la memoria (PEEK(740)), baja RAMTOP un múltiplo de 4 KB (POKE 106), abre la pantalla (GRAPHICS 7, 15 u 8 + 16; GRAPHICS 7 bajo los jugadores), lee el bloque de código máquina de los DATA (READ, POKE, suma de control), ajusta los colores (POKE 708 a 712) y luego muestra con USR. Sprites por software: R=USR(B,S,F,X,Y) (rutina atari_draw de atari-bitmap-asm). Jugadores: R=USR(B) borra la memoria de los jugadores; R=USR(B,S,F,N,X,Y) borra la zona del objeto N (0 a 3 = jugador, 4 = misiles; pareja multicolor: 0 o 2), copia en ella el frame en el byte Y (rutina atari_pm_put) y escribe la posición horizontal X; colores (POKE 704+N, 711) y anchuras (POKE 53256+N) por el programa. R = 0 mostrado, 1 fuera de la pantalla o de la zona (nada escrito), 2 sprite o frame inexistente, 3 argumentos rechazados. Rechazado si el programa no cabe por debajo de la pantalla. Verificado en MAME: sprite-verify atari-basic."
+
+msgid "0 ou 2 (paire N, N + 1)"
+msgstr "0 o 2 (pareja N, N + 1)"
+
+msgid "0 à 3 (joueur) ou 4 (missiles, cinquième joueur)"
+msgstr "0 a 3 (jugador) o 4 (misiles, quinto jugador)"

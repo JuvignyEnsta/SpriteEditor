@@ -17,7 +17,7 @@ MX, dont le langage en ROM est un \textbf{Forth}, a de même un export de
 programme Forth (section~\ref{sec:basic-hector-forth}).
 
 \begin{verif}[État au 13 décembre 2026]
-Vingt machines sont traitées pour l'instant, avec vingt-neuf exporteurs
+Vingt et une machines sont traitées pour l'instant, avec trente exporteurs
 \textbf{validés par émulateur} (l'un d'eux restant \enquote{expérimental}
 sur le TO7/70 ; section~\ref{sec:basic-verif}) :
 \begin{itemize}
@@ -145,7 +145,14 @@ sur le TO7/70 ; section~\ref{sec:basic-verif}) :
     \texttt{POKE} et \texttt{DPOKE} (famille~A, sans \texttt{DATA}) ;
     texte et cassette \fichier{.tap} (programme puis code) ; MAME,
     programme chargé par \texttt{LOAD} ou tapé au clavier ;
-    section~\ref{sec:basic-lynx}.
+    section~\ref{sec:basic-lynx} ;
+  \item l'\textbf{Atari 600XL et 800XL} (joueurs, cinquième joueur,
+    paires multicolores, GRAPHICS~7, 15 et~8), en \textbf{Atari BASIC}
+    révision~B (le BASIC intégré, 13~décembre 2026) : \id{atari-basic},
+    programme qui abaisse \texttt{RAMTOP}, lit le code machine depuis des
+    \texttt{DATA} et l'appelle par \texttt{USR} (famille~A) ; texte
+    \fichier{.lst} (ATASCII) et programme tokenisé \fichier{.BAS} ; MAME,
+    programme tapé au clavier ; section~\ref{sec:basic-atari}.
 \end{itemize}
 Depuis la \textbf{seconde tranche} (même date), les exporteurs de sprites
 logiciels (CPC, Spectrum, modes bitmap du MSX, QL, Apple~//e)
@@ -185,6 +192,7 @@ de quatre façons, appelées \emph{familles} dans la suite
       (\texttt{CALLM}) ; Enterprise : \id{ep-basic} (\texttt{USR}) ;
       Coleco ADAM : \id{adam-smartbasic} (\texttt{CALL}) ;
       Lynx : \id{lynx-basic} (\texttt{MLOAD}, pas de \texttt{DATA}) ;
+      Atari 600XL et 800XL : \id{atari-basic} (\texttt{USR}) ;
       validés par émulateur
       (\id{thomson-basic} expérimental sur TO7/70) \\
     \textbf{B.} Extension du BASIC & même chargeur, mais la routine
@@ -227,7 +235,9 @@ d'extension, le BASIC~V1.1 du DAI pas de point d'extension documenté),
 l'Enterprise et le Coleco ADAM aussi (SmartBASIC n'a aucune instruction
 pour le processeur vidéo, section~\ref{sec:basic-adam}) et le Camputers
 Lynx (son BASIC n'a pas de mécanisme d'extension connu ; le code machine
-y est chargé de la cassette, section~\ref{sec:basic-lynx}), pour l'instant,
+y est chargé de la cassette, section~\ref{sec:basic-lynx}) et l'Atari
+600XL et 800XL (aucune famille~B n'y est proposée ;
+section~\ref{sec:basic-atari}), pour l'instant,
 le Picocomputer 6502 en
 famille~D seulement (son Microsoft BASIC n'a ni \texttt{USR} ni
 \texttt{CALL}), et le CPC Plus en famille~D aussi (ses sprites de
@@ -254,7 +264,9 @@ Tous les exports BASIC suivent les mêmes principes :
     \fichier{.tap} pour le Spectrum, programme tokenisé \fichier{.prg}
     pour le C64, cassette \fichier{.tap} pour l'Oric, disquette
     \fichier{.mgt} pour le SAM Coupé, cassette \fichier{.tap} du
-    programme puis du code machine pour le Lynx) ; la famille~C ne produit que le
+    programme puis du code machine pour le Lynx, programme tokenisé
+    \fichier{.BAS} et texte ATASCII \fichier{.lst} pour l'Atari 600XL et
+    800XL) ; la famille~C ne produit que le
     source, que le compilateur transforme lui-même en fichier chargeable,
     le QL que le texte, que le SuperBASIC charge directement
     (\texttt{LRUN}), l'Apple~//e que le texte, à taper ou à coller
@@ -284,7 +296,8 @@ Tous les exports BASIC suivent les mêmes principes :
     QL, \texttt{HIMEM:} sur Apple~//e, \texttt{HIMEM} sur Oric,
     \texttt{CLEAR} sur SAM Coupé, \texttt{CLEAR 300,\ldots} sur
     Thomson, \texttt{ALLOCATE} sur Enterprise, \texttt{RESERVE} sur
-    Lynx ; sur CPC Plus,
+    Lynx, \texttt{POKE 106} (\texttt{RAMTOP}) sur Atari 600XL et 800XL ;
+    sur CPC Plus,
     \texttt{MEMORY \&3FFF} garde tout le BASIC sous la page des
     registres de l'ASIC ; rien de tel sur le
     Picocomputer 6502, dont les données vont dans la XRAM, hors de la
@@ -6706,6 +6719,336 @@ sur un 48K de 16~Ko simulé (figure~\ref{fig:basic-lynx-fond}). Statut :
   \label{fig:basic-lynx-fond}
 \end{figure}
 
+\section{Atari 600XL et 800XL : Atari BASIC, \id{atari-basic}}
+\label{sec:basic-atari}
+
+L'Atari 600XL et le 800XL (section~\ref{sec:atari8}) démarrent dans
+l'\textbf{Atari BASIC révision~B} intégré à leur ROM. L'exporteur
+\id{atari-basic} (13~décembre 2026) produit un programme Atari BASIC de
+la famille~A (section~\ref{sec:basic-familles}) : le code machine et les
+frames sont écrits en lignes \texttt{DATA}, placés en mémoire par
+\texttt{READ} et \texttt{POKE} au-dessus de la limite du BASIC
+(\texttt{RAMTOP}), puis appelés par la fonction \texttt{USR}. Les cinq
+modes de la machine sont pris en charge : joueurs (\id{hw-player}, avec
+le cinquième joueur formé des missiles), paires multicolores
+(\id{hw-multicolor}) et sprites logiciels en GRAPHICS~7, 15 et~8
+(\id{sw-gr7}, \id{sw-gr15}, \id{sw-gr8}). Un projet non conforme est
+refusé, comme un projet d'une autre machine.
+
+\paragraph{Ce que fait le code machine.} Le bloc contient la routine de
+l'export assembleur correspondant, sans changement : \texttt{atari\_draw}
+(\id{atari-bitmap-asm}, sprite masqué au pixel près, écran lu dans
+\texttt{SAVMSC}) ou \texttt{atari\_pm\_put} (\id{atari-pmg-asm}, copie
+d'une frame dans la zone d'un joueur), précédée d'un court préambule qui
+lit les arguments de \texttt{USR}, cherche la frame dans la table des
+sprites, contrôle les bornes et rend un code. Les frames sont aux formats
+\id{atari-bitmap} et \id{atari-player} (section~\ref{sec:atari8}).
+
+\paragraph{Ce que la machine impose.} Les faits suivants ont été mesurés
+dans MAME~0.264 avec les ROM d'origine (\texttt{verification.md},
+section \texttt{[atari-basic]}) :
+\begin{itemize}
+  \item sans DOS, le programme commence en 2\,048 ; \texttt{PEEK(740)}
+    (\texttt{RAMSIZ}) vaut 160 sur le 800XL et 64 sur le 600XL de base
+    (16~Ko) ;
+  \item \texttt{GRAPHICS n+16} place l'écran juste sous \texttt{RAMTOP}
+    (adresse~106) ; pour que chaque ligne d'écran reste dans un bloc de
+    4~Ko, comme l'exige le processeur vidéo ANTIC, le programme abaisse
+    \texttt{RAMTOP} d'un \textbf{multiple de 4~Ko} (avec 2~Ko seulement,
+    deux lignes de GRAPHICS~15 s'affichent mal) ;
+  \item \texttt{USR(adresse, a1, \ldots)} passe ses arguments à la
+    routine sur la pile du processeur et rend un nombre de 0 à 65\,535 ;
+  \item l'éditeur d'écran perd des caractères d'une ligne tapée de plus
+    de 108~caractères : les lignes produites en ont 104 au plus ;
+  \item la révision~B du BASIC corrompt le programme quand l'ajout d'une
+    ligne ou d'une variable déplace en mémoire un bloc d'une taille
+    multiple de 256~octets (observé ; ces déplacements sont décrits dans
+    \cite{atari-basic-source}) : le programme crée donc toutes ses
+    variables dès sa deuxième ligne (voir \enquote{Ajouter son propre
+    programme}).
+\end{itemize}
+
+\subsection{Pas à pas}
+\label{sec:basic-atari-pas}
+
+L'exemple part du personnage du tutoriel du Spectrum,
+\fichier{examples/spectrum-perso.rsprite}, converti en GRAPHICS~15 avec
+réparation (chapitre~\ref{chap:conversion}) ; toutes les sorties sont
+réelles.
+
+\paragraph{1. Convertir le projet.}
+\begin{lstlisting}
+$ sprite-cli convert spectrum-perso.rsprite perso-atari.rsprite --machine atari-xl --mode sw-gr15 --repair
+perte : 334 pixel(s) ont changé de couleur (couleur cible la plus proche)
+perte : ratio de pixel différent (1:1 → 2:1) : l'image paraîtra déformée, aucun rééchantillonnage n'est appliqué
+projet converti : perso-atari.rsprite
+$ sprite-cli validate perso-atari.rsprite
+0 erreur(s), 0 avertissement(s)
+\end{lstlisting}
+
+\paragraph{2. Choisir l'exporteur.}
+\begin{lstlisting}
+$ sprite-cli exporters perso-atari.rsprite
+png-atlas      Planche PNG + métadonnées TXT/JSON                           générique
+atari-bitmap   Atari 600XL et 800XL : sprite logiciel masqué (GRAPHICS 7, 15, 8), décalages précalculés validé par émulateur
+atari-bitmap-asm Atari 600XL et 800XL : routine 6502 d'affichage masqué (vasm) + programme d'exemple .xex validé par émulateur
+atari-basic    Atari 600XL et 800XL : programme Atari BASIC (code machine en DATA sous RAMTOP, USR) validé par émulateur
+code-c         Code C/C++ : données natives + fonction d'accès (en-tête .h) validé par tests (vecteurs)
+code-rust      Code Rust : données natives + fonction d'accès (module .rs)  validé par tests (vecteurs)
+code-python    Code Python : données natives + fonction d'accès (module .py) validé par tests (vecteurs)
+\end{lstlisting}
+
+\paragraph{3. Exporter.}
+\begin{lstlisting}
+$ sprite-cli export perso-atari.rsprite --format atari-basic --out bas
+bas/perso.lst (9291 octets)
+bas/perso_lst.txt (9291 octets)
+bas/perso.BAS (9096 octets)
+bas/atari_bas.s (6878 octets)
+bas/perso.manifest.txt (2985 octets)
+\end{lstlisting}
+\begin{description}
+  \item[\fichier{perso.lst}] le programme en texte \textbf{ATASCII} (fins
+    de ligne \texttt{\$9B}), tel que le lit \texttt{ENTER} ;
+  \item[\fichier{perso\_lst.txt}] le même texte avec des fins de ligne
+    ordinaires, à lire, à imprimer ou à taper ;
+  \item[\fichier{perso.BAS}] le programme \textbf{tokenisé}, au format
+    qu'écrit \texttt{SAVE} et que lit \texttt{LOAD} ;
+  \item[\fichier{atari\_bas.s}] le source du bloc de code (assembleur
+    vasm6502\_oldstyle), pour information : les \texttt{DATA} contiennent
+    déjà le code assemblé ;
+  \item[\fichier{perso.manifest.txt}] le manifeste
+    (section~\ref{sec:basic-atari-manifeste}).
+\end{description}
+
+\paragraph{4. Lancer.} Le programme se tape au clavier tel quel
+(\fichier{perso\_lst.txt}), puis \texttt{RUN}. Avec un DOS sur
+disquette, \texttt{ENTER "D:PERSO.LST"} ou \texttt{LOAD "D:PERSO.BAS"}
+le chargent sans le taper ; ces deux voies \textbf{n'ont pas été
+essayées} (la vérification n'emploie ni DOS ni disquette, voir plus bas),
+mais le fichier \fichier{.BAS} est identique, octet pour octet, à la
+mémoire du programme tapé et à ce qu'écrit \texttt{SAVE "C:"}. Au
+lancement, le programme vérifie la mémoire, ouvre l'écran, lit les
+\texttt{DATA} (environ une dizaine de secondes par kilo-octet de bloc :
+ici 36~secondes jusqu'à la fin de l'affichage, mesurées dans l'émulateur), trace des bandes de couleur et pose le personnage
+en (8,~6) (figure~\ref{fig:basic-atari-capture}), puis tourne sur sa
+dernière ligne, \texttt{120 POKE 77,0:GOTO 120} (\texttt{POKE 77,0}
+empêche l'économiseur d'écran de l'OS de changer les couleurs).
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.6\textwidth]{figures/captures/atari-basic.png}
+  \caption[Atari : programme \id{atari-basic} dans MAME]{Le programme
+    \fichier{perso\_lst.txt} de l'étape~3 tapé au clavier puis lancé par
+    \texttt{RUN} dans MAME~0.264 (pilote \texttt{a800xl}, BASIC
+    révision~B, ROM d'origine) : capture réelle de 335×239~pixels, prise
+    par \id{sprite-verify atari-basic} une fois le programme sur sa
+    boucle finale ; elle est identique, pixel pour pixel, au modèle de
+    l'éditeur. Le personnage est posé, masqué, sur les bandes des quatre
+    couleurs de GRAPHICS~15.}
+  \label{fig:basic-atari-capture}
+\end{figure}
+
+\subsection{Le programme produit}
+\label{sec:basic-atari-programme}
+
+Début de \fichier{perso\_lst.txt} (97~lignes en tout) :
+\begin{lstlisting}
+10 REM PERSO - ATARI 600XL ET 800XL
+20 B=36864:C=0:I=0:A=0:R=0
+30 REM R=USR(B,S,F,X,Y) X=0-159 Y=0-191
+40 REM R : 0 AFFICHE, 1 HORS ECRAN, 2 INCONNU, 3 ARGUMENTS
+50 IF PEEK(740)<160 THEN PRINT "64 KO DE MEMOIRE REQUIS":END
+60 POKE 106,144:GRAPHICS 15+16
+70 FOR I=0 TO 2688:READ A:POKE B+I,A:C=C+A:NEXT I
+80 IF C<>269666 THEN PRINT "ERREUR DANS LES DATA":END
+90 POKE 712,0:POKE 708,26:POKE 709,116:POKE 710,148
+100 FOR I=6 TO 37:COLOR I-INT(I/4)*4:PLOT 0,I:DRAWTO 159,I:NEXT I
+110 R=USR(B,0,0,8,6)
+120 POKE 77,0:GOTO 120
+130 DATA 76,126,144,0,0,173,91,144,13,93,144,208,73,172,90,144,204,174,145,176,65,173,92,144,217,176,145
+...
+\end{lstlisting}
+Il se lit ainsi :
+\begin{description}
+  \item[Ligne 10] titre.
+  \item[Ligne 20] crée \textbf{toutes} les variables : \texttt{B},
+    adresse du bloc ; \texttt{C}, somme de contrôle ; \texttt{I} et
+    \texttt{A}, boucle de chargement ; \texttt{R}, code rendu par
+    \texttt{USR}.
+  \item[Lignes 30 et 40] forme d'un affichage et codes de retour.
+  \item[Ligne 50] le programme s'arrête avec un message si la machine a
+    moins de mémoire que prévu (\texttt{memoire=64} : 800XL ; voir
+    l'option \id{memoire}).
+  \item[Ligne 60] \texttt{POKE 106,144} abaisse \texttt{RAMTOP} de 4~Ko
+    (de 160 à 144~pages) ; \texttt{GRAPHICS 15+16} ouvre l'écran plein
+    (sans fenêtre de texte) sous cette nouvelle limite. La valeur est
+    absolue : relancer le programme donne la même mémoire.
+  \item[Lignes 70 et 80] lecture du bloc de 2\,689~octets en 36\,864
+    depuis les \texttt{DATA}, avec somme de contrôle.
+  \item[Ligne 90] couleurs : \texttt{COLBK} (712, fond et bord),
+    \texttt{COLPF0} à \texttt{COLPF2} (708 à 710), d'après la palette du
+    projet.
+  \item[Lignes 100 à 120] l'exemple : bandes des quatre couleurs derrière
+    le sprite (pour montrer le masque), un affichage par frame, puis la
+    boucle finale.
+  \item[Lignes 130 et suivantes] les \texttt{DATA} du bloc.
+\end{description}
+
+\subsection{Afficher : \texttt{USR}}
+\label{sec:basic-atari-appel}
+
+\paragraph{Sprites logiciels (GRAPHICS 7, 15 et 8).} Pour afficher la
+frame \texttt{F} du sprite \texttt{S}, coin supérieur gauche en colonne
+\texttt{X} (0 à 159 ; 0 à 319 en GRAPHICS~8) et ligne \texttt{Y} (0 à 191 ;
+0 à 95 en GRAPHICS~7) :
+\begin{lstlisting}
+1000 R=USR(B,S,F,X,Y)
+\end{lstlisting}
+Le sprite est posé \textbf{masqué} : l'écran garde ses pixels là où le
+sprite est transparent. Il doit tenir \textbf{entier} à l'écran.
+
+\paragraph{Joueurs et missiles.} Pour un projet \id{hw-player}, le
+programme règle lui-même le processeur vidéo (ligne de la forme
+\texttt{POKE 54279,144:R=USR(B):POKE 623,17:POKE 53277,3:POKE 559,62} :
+adresse de la mémoire des joueurs, effacement de cette mémoire, priorité
+et cinquième joueur, activation, accès direct à la mémoire) ; puis :
+\begin{lstlisting}
+1000 POKE 704,26:POKE 53256,0:R=USR(B,S,F,N,X,Y)
+\end{lstlisting}
+\texttt{N} = 0 à~3 désigne un joueur, \texttt{N} = 4 le cinquième joueur
+(les quatre missiles côte à côte, couleur \texttt{POKE 711}) ; la zone de
+l'objet est effacée, la frame y est copiée à partir de la ligne~\texttt{Y}
+(ligne de balayage ; une ligne sur deux avec \texttt{lignes=2}) et la
+position horizontale \texttt{X} est écrite (48 = bord gauche de l'écran
+normal). La couleur (\texttt{POKE 704+N}) et la largeur (\texttt{POKE
+53256+N} : 0, 1 ou~3 pour ×1, ×2, ×4) sont à la charge du programme ;
+\texttt{R=USR(B)} efface la mémoire des quatre joueurs et des missiles.
+Pour une paire multicolore (\id{hw-multicolor}), \texttt{N} vaut 0 ou~2
+et la frame remplit les joueurs \texttt{N} et \texttt{N+1} (couleurs
+\texttt{POKE 704+N} et \texttt{705+N}). Un joueur occupe toute la
+hauteur de l'écran : pour le déplacer verticalement, rappelez
+\texttt{USR} avec un autre \texttt{Y} ; horizontalement, il suffit
+d'écrire \texttt{X} dans \texttt{53248+N} (\texttt{HPOSP}).
+
+\paragraph{Code de retour.} \texttt{R} vaut 0 si la frame est affichée,
+1 si elle dépasse l'écran (ou la zone du joueur), 2 si le sprite ou la
+frame n'existe pas, 3 si le nombre ou la valeur des arguments est refusé ;
+dans ces trois derniers cas, rien n'est écrit. Les quatre valeurs ont été
+relevées dans l'émulateur (section~\ref{sec:basic-verif}). Rien n'est
+sauvé sous un sprite logiciel : pour animer, redessinez le fond
+vous-même.
+
+\subsection{Ajouter son propre programme}
+\label{sec:basic-atari-ajout}
+
+Avec \texttt{exemple=non}, la ligne \texttt{END} suit les réglages ;
+remplacez-la par votre programme. Attention :
+\begin{itemize}
+  \item gardez la ligne~20 : elle crée les variables avant tout le reste.
+    Le BASIC révision~B corrompt le programme si l'ajout d'une ligne ou
+    d'une variable déplace en mémoire un bloc d'une taille multiple de
+    256~octets. Tapé \emph{dans l'ordre}, le programme exporté n'en
+    déplace jamais un ; une ligne insérée au \emph{milieu} d'un programme
+    déjà long, ou une nouvelle variable, peut le faire (une chance sur 256
+    environ) : sauvez avant de modifier, et vérifiez le programme
+    (\texttt{LIST}) après une insertion ;
+  \item ne faites pas de \texttt{POKE} au-dessus de \texttt{RAMTOP}
+    (36\,864 et au-delà ici) : c'est le bloc de code (et, pour les joueurs,
+    leur mémoire) ;
+  \item n'appelez pas \texttt{GRAPHICS} avec une autre valeur sans
+    connaître la place qu'il prend : l'écran doit rester sous
+    \texttt{RAMTOP} et au-dessus du programme (le manifeste donne la place
+    libre) ;
+  \item un DOS occupe le bas de la mémoire et réduit d'autant la place du
+    programme.
+\end{itemize}
+
+\paragraph{Mémoire et refus.} Le programme va de 2\,048 à la liste
+d'affichage de l'écran, avec 64~octets de pile ; le bloc est au-dessus de
+\texttt{RAMTOP}. Par défaut, l'export vise 64~Ko (800XL ou 600XL étendu) ;
+\texttt{memoire=16} vise le 600XL de base (et fonctionne aussi sur le
+800XL) : \texttt{RAMTOP} passe alors de 64 à 48~pages, ce qui laisse
+environ 6~Ko au programme sous GRAPHICS~7 et sous les joueurs, mais
+seulement 2~Ko sous GRAPHICS~8 et~15. Comme les \texttt{DATA} prennent
+environ 3,4~caractères par octet du bloc, le personnage du pas à pas
+ne tient pas en 16~Ko ; l'export refuse ce qui ne tient pas, en donnant le
+dépassement :
+\begin{lstlisting}
+$ sprite-cli export perso-atari.rsprite --format atari-basic --opt memoire=16 --out b16
+erreur : export non pris en charge : mémoire insuffisante : programme BASIC de 9032 octets en 2048 (et 64 octets de pile) au-delà de l'écran GRAPHICS 15 en 4150 (6994 octets de trop, bloc de 2689 octets en 12288) ; réduire les frames (option frames) ou viser 64 Ko (option memoire=64)
+$ sprite-cli export perso-atari.rsprite --format atari-basic --opt memoire=32 --out x
+erreur : export non pris en charge : option memoire : « 32 » (16 ou 64 attendu)
+\end{lstlisting}
+Un joueur de plus de 120~lignes est refusé avec \texttt{lignes=2}. La
+taille du programme dépend de la langue choisie (les \texttt{REM} et les
+messages sont traduits) : la limite est recalculée à chaque export.
+
+\subsection{Options de \id{atari-basic}}
+\label{sec:basic-atari-options}
+
+\begin{center}
+\begin{tabular}{@{}lp{0.62\linewidth}l@{}}
+  \toprule
+  Option & Rôle & Défaut \\
+  \midrule
+  \id{ligne} & premier numéro de ligne & 10 \\
+  \id{pas} & pas de numérotation (numéros jusqu'à 32\,767) & 10 \\
+  \id{exemple} & ajouter le programme d'exemple (\texttt{oui}/\texttt{non}) & oui \\
+  \id{frames} & frames exportées de chaque sprite, \enquote{a-b} & toutes \\
+  \id{memoire} & \texttt{64} (800XL, \texttt{PEEK(740)} = 160) ou \texttt{16} (600XL de base, 64 ; fonctionne aussi sur le 800XL) & 64 \\
+  \id{lignes} & joueurs : \texttt{1} (un octet par ligne de balayage, 2~Ko) ou \texttt{2} (un octet pour deux lignes, 1~Ko) & 1 \\
+  \bottomrule
+\end{tabular}
+\end{center}
+
+\subsection{Le manifeste}
+\label{sec:basic-atari-manifeste}
+
+Partie \texttt{Contenu} du manifeste de l'étape~3 (sortie réelle) :
+\begin{lstlisting}
+## Contenu
+perso.lst : programme Atari BASIC (97 lignes, fins de ligne ATASCII $9B), lu par ENTER "D:PERSO.LST" ; perso_lst.txt : même texte (fins de ligne LF), à lire ou à taper ; perso.BAS : programme tokenisé (format de SAVE, 9082 octets en mémoire), lu par LOAD "D:PERSO.BAS" puis RUN.
+Mémoire : RAMSIZ ≥ 160 exigé (IF PEEK(740)<160) ; POKE 106,144 abaisse RAMTOP de 4 Ko ; GRAPHICS 15+16 (liste d'affichage en 28726) ; bloc de 2689 octets en 36864 (B) lu depuis les DATA à partir de la ligne 130 (somme 269666) ; programme de 2048 à 11129 sans DOS ; 17532 octet(s) libre(s) avant l'écran (un DOS en prend davantage).
+afficher : R=USR(B,S,F,X,Y), S = sprite, F = frame, X = 0–159, Y = 0–191 ; R = 0 affiché, 1 hors de l'écran (rien d'écrit), 2 sprite ou frame inexistant, 3 arguments refusés ; écran : (écran AND masque) OR données (atari_draw, SAVMSC).
+sprite 0 : « perso », 1 frame(s) de 2253 octets.
+exemple : 1 affichage(s) sur 1 frame(s) ; fond : bandes de couleurs (COLOR, PLOT, DRAWTO) sur les lignes 6–37 de l'écran ; boucle finale 120 (POKE 77,0 : pas d'économiseur d'écran).
+atari_bas.s : source vasm6502_oldstyle du préambule et de la routine (org 36864), pour référence.
+\end{lstlisting}
+
+\paragraph{Vérification.} \id{sprite-verify atari-basic} lance MAME~0.264
+avec les ROM d'origine du 800XL et du 600XL (BASIC révision~B intégré),
+\textbf{tape le programme au clavier}, relit le programme en mémoire
+(identique, octet pour octet, au fichier \fichier{.BAS}), fait un
+\texttt{SAVE "C:"} dont il relève les octets (identiques au
+\fichier{.BAS}), tape des lignes de test qui rangent les codes de
+\texttt{USR} en mémoire, puis \texttt{RUN}, attend la boucle finale et
+compare l'écran au modèle de l'éditeur : \textbf{0~pixel différent} et
+codes conformes dans les onze exécutions (section~\ref{sec:basic-verif}),
+dont le programme de ce pas à pas (figure~\ref{fig:basic-atari-capture})
+et des programmes en 16~Ko sur le 600XL
+(figure~\ref{fig:basic-atari-joueurs}). Statut : \textbf{validé par
+émulateur} ; la paire multicolore seulement \textbf{validée par tests}
+(MAME n'émule pas le OU des couleurs, section~\ref{sec:atari8}) ; non
+essayé sur matériel, ni avec un DOS.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.6\textwidth]{figures/captures/atari-basic-joueurs.png}
+  \caption[Atari : joueurs, \id{atari-basic} en 16~Ko]{Cas
+    \texttt{joueurs-16k} de \id{sprite-verify atari-basic} (MAME~0.264,
+    pilote \texttt{a600xl}, 16~Ko, capture réelle de 335×239~pixels) :
+    l'exemple exporté pose les cinq objets sur des bandes de GRAPHICS~7
+    (joueurs 0 à~2 en ×1, ×2 et ×4, cinquième joueur à droite) ; une
+    ligne de test a ensuite réaffiché le joueur~3, avec une frame de
+    l'autre sprite, en bas à droite (son ancienne zone est effacée). Les
+    appels refusés des lignes de test (sprite inexistant, objet~5,
+    position 256, zone dépassée, trois arguments au lieu de cinq)
+    n'écrivent rien. Identique, pixel pour pixel, au modèle de
+    l'éditeur.}
+  \label{fig:basic-atari-joueurs}
+\end{figure}
+
 \section{Sinclair QL : \id{ql-basic} et \id{ql-basic-ext}}
 \label{sec:basic-ql}
 
@@ -12630,11 +12973,34 @@ machine (MAME en émule 64) : le BASIC y place alors \texttt{HIMEM} en
 du 96K et le matériel réel.
 \end{verif}
 
+\begin{verif}
+\id{atari-basic} est \textbf{validé par émulateur} (13~décembre 2026,
+MAME~0.264, pilotes \texttt{a800xl} et \texttt{a600xl}, BASIC
+révision~B intégré, ROM de l'utilisateur liées sans copie). La commande
+\lstinline{cargo run -p sprite-verify -- atari-basic} \textbf{tape le
+programme au clavier}, relit le programme en mémoire (identique, octet
+pour octet, au fichier \fichier{.BAS}, de même que les octets écrits par
+un \texttt{SAVE "C:"}), tape des lignes de test qui rangent les codes
+rendus par \texttt{USR} en mémoire, tape \texttt{RUN}, attend la boucle
+finale et compare la capture à la scène attendue (lignes de balayage 8 à
+246, comme pour les exports assembleur) : \textbf{0~pixel différent} et
+codes attendus (0, 1, 2 et~3) dans les onze exécutions : GRAPHICS~15 à
+deux sprites avec neuf codes, GRAPHICS~7 en 16~Ko (800XL et 600XL),
+GRAPHICS~8 aux décalages 0, 3, 5 et~7, joueurs 0 à~3 et cinquième
+joueur en 16~Ko (800XL et 600XL), joueurs en double ligne, paires
+multicolores en 16~Ko (zone commune comparée à la couleur fixe de MAME,
+qui n'émule pas le OU : paire \textbf{validée par tests} seulement) et le
+programme de la section~\ref{sec:basic-atari} (800XL). Ne sont pas
+exercés : \texttt{LOAD} et \texttt{ENTER} depuis une disquette (pas de
+DOS dans la vérification), les révisions A et~C du BASIC et le matériel
+réel.
+\end{verif}
+
 \section{Limites}
 \label{sec:basic-limites}
 
 \begin{itemize}
-  \item \textbf{Vingt machines} : Amstrad CPC 464/664/6128, modes 0,
+  \item \textbf{Vingt et une machines} : Amstrad CPC 464/664/6128, modes 0,
     1 et~2, ZX Spectrum 48K (128K en mode~48), MSX (sprites matériels
     du MSX1, du MSX2, du MSX2+ et du turbo~R ; modes bitmap SCREEN~5 à~8,
     10 et~12 du MSX2, du MSX2+ et du turbo~R), Commodore~64 (sprites
@@ -12651,8 +13017,9 @@ du 96K et le matériel réel.
     (STOS), PC CGA et EGA (GW-BASIC), Commodore Plus/4, C16 et C116
     (BASIC~3.5), Coleco ADAM (SmartBASIC v1.0 ; sprites matériels,
     composés et Graphic~II), Micronique Hector HRX, MX40c et MX80c
-    (Forth en ROM, haute résolution) et Camputers Lynx 48K, 96K et 128K
-    (Lynx BASIC). La double haute résolution de l'Apple~//e n'est pas
+    (Forth en ROM, haute résolution), Camputers Lynx 48K, 96K et 128K
+    (Lynx BASIC) et Atari 600XL et 800XL (Atari BASIC ; joueurs,
+    paires multicolores, GRAPHICS~7, 15 et~8). La double haute résolution de l'Apple~//e n'est pas
     proposée (page auxiliaire trop longue à effacer en BASIC, aucune
     instruction de tracé). Famille~B hors CPC, QL, Apple~//e, Atmos et SAM
     Coupé,
@@ -12696,6 +13063,16 @@ du 96K et le matériel réel.
     ce bloc (exigence de \texttt{RESERVE}) ; pas de sauvegarde du fond ;
     vrai 48K seulement simulé ; non essayé sur matériel
     (section~\ref{sec:basic-lynx}).
+  \item \textbf{Atari BASIC} (\id{atari-basic}, Atari 600XL et 800XL) :
+    révision~B seulement ; programme tapé au clavier vérifié, mais
+    \texttt{LOAD} du \fichier{.BAS} et \texttt{ENTER} du \fichier{.lst}
+    non essayés (pas de DOS) ; lecture des \texttt{DATA} lente (une
+    dizaine de secondes par kilo-octet) ; en 16~Ko, GRAPHICS~8 et~15 ne
+    laissent qu'environ 2~Ko au programme ; une ligne insérée au milieu
+    d'un programme tapé peut déclencher le défaut de déplacement de
+    mémoire de la révision~B ; pas de sauvegarde du fond ; OU des paires
+    multicolores non visible sous MAME ; non essayé sur matériel
+    (section~\ref{sec:basic-atari}).
   \item \textbf{Pas de découpage} aux bords de l'écran : un sprite qui
     dépasserait n'est pas dessiné du tout (sauf les sprites matériels du
     Picocomputer 6502, que le VGA découpe lui-même).

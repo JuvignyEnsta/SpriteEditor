@@ -1,7 +1,7 @@
-//! `sprite-cli` sur l'Atari 600XL et 800XL (ADR-086) : profil listé,
-//! création, validation, exports `atari-pmg`, `atari-pmg-asm`,
-//! `atari-bitmap` et `atari-bitmap-asm`, conversions réparées depuis et vers
-//! d'autres machines avec pertes signalées.
+//! `sprite-cli` sur l'Atari 600XL et 800XL (ADR-086, ADR-087) : profil
+//! listé, création, validation, exports `atari-pmg`, `atari-pmg-asm`,
+//! `atari-bitmap`, `atari-bitmap-asm` et `atari-basic`, conversions
+//! réparées depuis et vers d'autres machines avec pertes signalées.
 //!
 //! Le binaire est lancé avec `--lang fr` et un `XDG_CONFIG_HOME` propre au
 //! test (la configuration de l'utilisateur n'est jamais lue).
@@ -116,6 +116,63 @@ fn atari_profile_new_validate_and_export() {
             "refus",
             "--opt",
             "lignes=3",
+        ],
+    );
+    assert!(!o.status.success(), "{o:?}");
+    // Programme Atari BASIC (ADR-087) : 16 Ko, simple ligne.
+    let o = run(
+        &dir,
+        &[
+            "export",
+            "j.rsprite",
+            "--format",
+            "atari-basic",
+            "--out",
+            "bas",
+            "--opt",
+            "memoire=16",
+        ],
+    );
+    assert!(o.status.success(), "{o:?}");
+    for f in [
+        "Nouveau_projet.lst",
+        "Nouveau_projet_lst.txt",
+        "Nouveau_projet.BAS",
+        "atari_bas.s",
+    ] {
+        assert!(dir.join("bas").join(f).exists(), "{f}");
+    }
+    let text = std::fs::read_to_string(dir.join("bas/Nouveau_projet_lst.txt")).unwrap();
+    assert!(text.contains("IF PEEK(740)<64 THEN"), "{text}");
+    assert!(text.contains("POKE 54279,48:R=USR(B)"), "{text}");
+    let manifest = std::fs::read_to_string(dir.join("bas/Nouveau_projet.manifest.txt")).unwrap();
+    assert!(manifest.contains("validé par émulateur"), "{manifest}");
+    // Double ligne : 120 octets au plus par joueur.
+    let o = run(
+        &dir,
+        &[
+            "new",
+            "--machine",
+            "atari-xl",
+            "--mode",
+            "hw-player",
+            "--size",
+            "8x130",
+            "haut.rsprite",
+        ],
+    );
+    assert!(o.status.success(), "{o:?}");
+    let o = run(
+        &dir,
+        &[
+            "export",
+            "haut.rsprite",
+            "--format",
+            "atari-basic",
+            "--out",
+            "refus-bas",
+            "--opt",
+            "lignes=2",
         ],
     );
     assert!(!o.status.success(), "{o:?}");

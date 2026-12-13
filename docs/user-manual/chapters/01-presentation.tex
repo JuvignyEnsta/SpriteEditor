@@ -265,8 +265,12 @@ Concrètement, l'éditeur :
         binaire \fichier{.xex} d'exemple produit par l'assembleur,
         \textbf{validés par émulateur} dans MAME sur le 800XL et le 600XL,
         sauf la couleur de recouvrement de la paire multicolore, validée
-        par tests (section~\ref{sec:atari8}) ; l'export en Atari BASIC
-        est prévu pour une prochaine version ;
+        par tests (section~\ref{sec:atari8}) ; programme \textbf{Atari
+        BASIC} qui lit le code machine depuis des \texttt{DATA} et
+        l'appelle par \texttt{USR} (\id{atari-basic}, texte \fichier{.lst}
+        et programme tokenisé \fichier{.BAS}), \textbf{validé par
+        émulateur} sur les deux modèles, programme tapé au clavier
+        (section~\ref{sec:basic-atari}) ;
       \item \textbf{Graphic~II sur le MSX1 et le TI-99/4A} (12 décembre
         2026) : le mode logiciel de l'ADAM, SCREEN~2 du MSX, devient
         aussi un mode de ces deux machines (même VDP) ; cartouche

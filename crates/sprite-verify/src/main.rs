@@ -53,6 +53,12 @@
 //!   8 aux décalages et aux bords ; capture comparée à la scène ; pilotes
 //!   `a800xl` et `a600xl` (16 Ko), ROM de l'utilisateur par liens
 //!   symboliques temporaires (voir [`atari8`]) ;
+//! - `atari-basic` : programmes `atari-basic` (Atari 600XL et 800XL, BASIC
+//!   révision B intégré) tapés au clavier puis lancés par `RUN` ; programme
+//!   en mémoire et `SAVE "C:"` comparés au `.BAS`, codes de `USR` relevés,
+//!   capture comparée à la scène ; GRAPHICS 15, 7 et 8, joueurs simple et
+//!   double ligne, cinquième joueur, paires multicolores, 16 et 64 Ko ;
+//!   MAME, mêmes ROM que `atari8` (voir [`atari_basic`]) ;
 //! - `adam` : `coleco-rom` (Coleco ADAM, TMS9928A) : sprites matériels
 //!   simples, composés et en grille × couches, Graphic II logiciel masqué sur
 //!   fond rayé ; MAME (pilote `adam`, ROM de l'utilisateur lues en place,
@@ -164,7 +170,7 @@
 //!
 //! Tous les émulateurs à fenêtre tournent dans un serveur Xephyr dédié
 //! ([`capture::display`]) : rien n'apparaît ni n'est capturé sur le bureau
-//! de l'utilisateur ; les cibles `dai`, `enterprise`, `adam`, `hector`, `lynx`, `lynx-basic` et `atari8` n'ouvrent aucune fenêtre (MAME
+//! de l'utilisateur ; les cibles `dai`, `enterprise`, `adam`, `hector`, `lynx`, `lynx-basic`, `atari8` et `atari-basic` n'ouvrent aucune fenêtre (MAME
 //! `-video none`, capture par `video:snapshot()`). Prérequis : Xephyr, ImageMagick (`import`),
 //! `xwininfo`, `xkill`, Python 3 (XTest), sjasmplus et les émulateurs des
 //! cibles demandées. Usage : `cargo run -p sprite-verify -- [cible|all]`. Les
@@ -186,6 +192,7 @@ mod apple2gs;
 mod archimedes;
 mod atari;
 mod atari8;
+mod atari_basic;
 mod c64;
 mod c64_basic;
 mod c64_basic_composite;
@@ -344,6 +351,13 @@ fn main() -> ExitCode {
     if what == "atari8" || what == "all" {
         results.push(atari8::run().unwrap_or_else(|e| Outcome {
             name: "atari8",
+            ok: false,
+            details: vec![format!("erreur : {e}")],
+        }));
+    }
+    if what == "atari-basic" || what == "all" {
+        results.push(atari_basic::run().unwrap_or_else(|e| Outcome {
+            name: "atari-basic",
             ok: false,
             details: vec![format!("erreur : {e}")],
         }));
@@ -799,7 +813,7 @@ fn main() -> ExitCode {
     capture::shutdown();
     if results.is_empty() {
         eprintln!(
-            "usage : sprite-verify [spectrum|zx-basic|zx-boriel|c64|c64-composite|c64-basic|c64-basic-composite|plus4|plus4-basic|hector|hector-forth|lynx|lynx-basic|atari8|cpc|cpc-basic|cpcplus|cpcplus-composite|cpcplus-basic|adam|adam-smartbasic|colecovision|msx1|msx1-composite|msx-basic|msx-basic-bitmap|msx-basic-composite|msx2|msx2-or|msx2-composite|msx2-sw|msx2plus|turbor|sam|sam-basic|amiga|amiga-composite|aga|aga-composite|amiga-sw|amos|amos-tokens|amospro|amospro-tokens|stos|stos-tokens|apple2|a2-basic|apple2gs|archimedes|dai|dai-basic|enterprise|enterprise-ep64|ep-basic|ep-basic-ep64|rp6502|rp6502-basic|rp6502-composite|atari|next|next-composite|oric|oric-basic|ql|ql-basic|thomson|thomson-basic|cga|ega|gwbasic|tandy|vga|all]"
+            "usage : sprite-verify [spectrum|zx-basic|zx-boriel|c64|c64-composite|c64-basic|c64-basic-composite|plus4|plus4-basic|hector|hector-forth|lynx|lynx-basic|atari8|atari-basic|cpc|cpc-basic|cpcplus|cpcplus-composite|cpcplus-basic|adam|adam-smartbasic|colecovision|msx1|msx1-composite|msx-basic|msx-basic-bitmap|msx-basic-composite|msx2|msx2-or|msx2-composite|msx2-sw|msx2plus|turbor|sam|sam-basic|amiga|amiga-composite|aga|aga-composite|amiga-sw|amos|amos-tokens|amospro|amospro-tokens|stos|stos-tokens|apple2|a2-basic|apple2gs|archimedes|dai|dai-basic|enterprise|enterprise-ep64|ep-basic|ep-basic-ep64|rp6502|rp6502-basic|rp6502-composite|atari|next|next-composite|oric|oric-basic|ql|ql-basic|thomson|thomson-basic|cga|ega|gwbasic|tandy|vga|all]"
         );
         return ExitCode::from(2);
     }

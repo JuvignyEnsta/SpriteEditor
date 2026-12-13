@@ -3599,8 +3599,102 @@ registres) ; ligne de balayage 247 laissée noire (non comparée).
 
 **Non vérifié** : matériel réel ; ratios des pixels ; couleurs PAL ;
 artefacts NTSC de GRAPHICS 8 ; modes 9 à 11 du GTIA ; 600XL étendu à
-64 Ko (organisation `memoire=64` essayée seulement sur `a800xl`) ; export
-BASIC (deuxième tranche).
+64 Ko (organisation `memoire=64` essayée seulement sur `a800xl`). Export
+BASIC : section `[atari-basic]` ci-dessous (ADR-087).
+
+### [atari-basic] Atari 600XL et 800XL — programme Atari BASIC avec code machine en `DATA` (`atari-basic`, demande de l'utilisateur, 2026-12-13, ADR-087)
+
+**Sources** : ROM de l'utilisateur (`co60302a.rom` BASIC révision B,
+`co61598b.rom` OS du 800XL, `co62024.rom` OS du 600XL ; CRC contrôlés,
+passées à MAME par des liens symboliques temporaires sous `target/verify/`,
+supprimés après chaque exécution, jamais copiées) ; MAME 0.264 (`a800xl`,
+`a600xl`, BASIC intégré, sans disque) ; **mesures** par des sondes Lua de
+`sprite-verify atari-basic` (programme tapé au clavier par `natkeyboard`,
+copie de la mémoire, variables système, appels CIO relevés par une sonde de
+lecture sur `CIOV` `$E456`). Aucun manuel imprimé n'a été consulté pour les
+mesures ci-dessous ; les noms des variables système sont ceux de l'*Altirra
+Hardware Reference Manual* et du manuel de l'OS.
+
+**Mémoire et écran** (mesurés, sans DOS) :
+
+| Fait | Mesure | Conséquence |
+|---|---|---|
+| `MEMLO` = `LOMEM` | `$0700` (800XL et 600XL) | programme en `VNTP` = `$0800` (256 octets de tampon de tokenisation) |
+| `RAMSIZ` (740) | `$A0` (800XL, BASIC en `$A000`), `$40` (600XL de 16 Ko) | test `IF PEEK(740)<160` ou `<64` ; option `memoire` |
+| `GRAPHICS n+16` | liste d'affichage en `RAMTOP × 256 − $1068` (GRAPHICS 7) ou `− $1FCA` (8, 15), écran juste au-dessus (`SAVMSC`), 40 octets par ligne, lignes consécutives | fin du programme + 64 octets de pile ≤ liste d'affichage |
+| Rechargement `LMS` | GRAPHICS 8 et 15 : ligne 94 ; avec `RAMTOP` = `$98` ou `$9C`, lignes 42 et 145 (ou 17 et 119) à cheval sur 4 Ko ; GRAPHICS 7 : ligne 48 avec `$98`, 23 avec `$9C` ; `$A0`, `$90`, `$80` : aucune | `RAMTOP` abaissé d'un **multiple de 4 Ko** |
+| Écritures au-dessus de `RAMTOP` | aucune (2 Ko remplis de `$55` sous `$A000` avec `RAMTOP` = `$90`, puis `GRAPHICS 7`, `8+16`, `15`, `0` et 70 lignes affichées : 0 octet changé) | bloc de code et joueurs sûrs au-dessus de `RAMTOP` |
+| 600XL, `RAMTOP` = `$30`, `GRAPHICS 7+16` | `SDLST` = `$1F98`, `SAVMSC` = `$2060` | programme de 6 Ko au plus en GRAPHICS 7 et sous les joueurs, 2 Ko en GRAPHICS 8 et 15 |
+
+**`USR`** (mesuré) : `USR(a, a1, …, an)` empile, pour la routine, chaque
+argument converti en entier de 16 bits, **octet fort d'abord**, `a1` en
+premier, puis le **nombre d'arguments** au sommet ; la routine doit tout
+dépiler et rend sa valeur dans `$D4`/`$D5`.
+
+**Programme en mémoire** (relevé après frappe, et dans les écritures CIO
+d'un `SAVE "C:"`) : table des noms (dernière lettre + `$80`, fin `$00`),
+table des valeurs (8 octets : type `$00`, rang, valeur nulle), lignes
+`[numéro, 2 octets][longueur de la ligne][fin de l'instruction][jeton]…`,
+instructions terminées par `$14` (`:`) ou `$16` (fin de ligne), `IF … THEN`
+terminée par `$1B` sans `$14` ; `REM` (`$00`) et `DATA` (`$01`) gardent leur
+texte jusqu'à `$9B` ; `LET` implicite `$36`, `=` numérique `$2D`, constante
+`$0E` + 6 octets BCD en base 100 (exposant `$40 + e`), chaîne `$0F` +
+longueur, variable `$80 + rang` ; `(` d'une fonction `$3A`, `,` d'arguments
+`$3C`, `)` `$2C`, `,` d'instruction `$12` ; jetons employés : `PEEK` `$46`,
+`USR` `$3F`, `INT` `$50`, `+` `$25`, `-` `$26`, `*` `$24`, `/` `$27`, `<`
+`$20`, `<>` `$1E`, `TO` `$19`, `THEN` `$1B` ; instructions `REM` 0, `DATA`
+1, `COLOR` 3, `IF` 7, `FOR` 8, `NEXT` 9, `GOTO` `$0A`, `END` `$15`, `POKE`
+`$1F`, `PRINT` `$20`, `READ` `$22`, `GRAPHICS` `$2B`, `PLOT` `$2C`,
+`DRAWTO` `$2F`. Après les lignes, la ligne directe `00 80 03`. Fichier de
+`SAVE` : 7 mots (`LOMEM`, `VNTP`, `VNTD`, `VVTP`, `STMTAB`, `STMCUR`,
+`STARP`, moins `LOMEM`) puis la mémoire de `VNTP` à `STARP`.
+
+**Défaut de la révision B** (observé) : la création de la variable `R`
+alors que la mémoire à déplacer (fin de la table des noms, table des
+variables, lignes, ligne directe) faisait **512 octets** a corrompu le
+programme (lignes 10 à 90 déplacées après la dernière, table des variables
+décalée d'un octet) ; avec 521 octets, rien. Les routines de déplacement
+(`EXPAND`, `CONTRACT`) sont décrites dans *The Atari BASIC Source Book*
+(Wilkinson, O'Brien, Laughton, 1983, révision A). Parade : variables toutes
+créées à la deuxième ligne du programme (déplacement < 256 octets), puis
+lignes ajoutées en fin de table (seule la ligne directe, 3 octets, est
+déplacée). Les lignes de test de `sprite-verify`, insérées avant la boucle
+finale, déplacent la fin du programme : la cible refuse un cas où ce
+déplacement serait multiple de 256.
+
+**Frappe** : l'éditeur d'écran perd le 108ᵉ caractère d'une ligne logique
+de 109 ou 110 caractères tapée (une ligne de 108 passe) : lignes produites
+de **104** caractères au plus. Frappe vérifiée : une touche toutes les
+0,06 s, 0,8 s après chaque retour.
+
+**Vérification** (`sprite-verify atari-basic`, 2026-12-13, MAME 0.264) :
+programme `_lst.txt` exporté tapé au clavier, mémoire `VNTP`–`STARP` et
+pointeurs comparés au `.BAS` exporté ; `SAVE "C:"` relevé (en-tête et
+mémoire jusqu'à la ligne directe) et comparé au `.BAS` ; lignes de test
+(codes `R` rangés en page 6 par `POKE 1536,USR(…)`) tapées avant la
+boucle finale ; `RUN` ; attente de la boucle finale (`STMCUR`) ; capture
+comparée à la scène attendue (modèle `native::atari8::Screen`, joueurs,
+codes calculés indépendamment du bloc), lignes de balayage 8 à 246.
+
+| Cas | Contenu | Pilotes | Résultat |
+|---|---|---|---|
+| `manuel` | `examples/spectrum-perso.rsprite` converti en GRAPHICS 15 (réparé), options par défaut : 97 lignes, 9 082 octets | `a800xl` | programme identique, **0 pixel différent** |
+| `gr15` | 16×16 (2 frames) et 13×9, décalages 0 à 3, 9 codes R (2, 2, 1, 0, 1, 3, 0, 0, 1), `SAVE "C:"` | `a800xl` | programme et `SAVE` identiques, codes conformes, **0 pixel différent** |
+| `gr7-16k` | 13×9 (2 frames), `memoire=16`, codes 0, 1, 0 | `a800xl`, `a600xl` | idem |
+| `gr8` | 24×20 et 9×5 (3 frames), codes 0, 1, 0 | `a800xl` | idem |
+| `joueurs-16k` | 8×24 (3 frames) et 8×16 (2 frames) en joueurs 0 à 3 et missiles, `memoire=16`, codes 2, 3, 3, 1, 3, 0, `SAVE "C:"` | `a800xl`, `a600xl` | idem |
+| `joueurs-double` | 8×24 (2 frames), `lignes=2`, codes 1, 0 | `a800xl` | idem |
+| `paires-16k` | paire multicolore 8×24 (2 frames), `memoire=16`, codes 3, 3 ; zone commune comparée à la couleur `EOR` de MAME | `a800xl`, `a600xl` | idem |
+
+Aucun processus `mame` restant (`ps`), liens des ROM supprimés.
+
+**Non vérifié** : matériel réel ; `LOAD` du `.BAS` et `ENTER` du `.lst`
+(pas de DOS ni d'image de disque dans l'environnement de test : le `.BAS`
+n'est vérifié que comme copie exacte de la mémoire et d'un `SAVE "C:"`,
+le `.lst` que comme texte vérifié aux fins de ligne près) ; BASIC
+révisions A et C ; programme modifié ou complété par l'utilisateur (une
+ligne insérée au milieu peut déclencher le défaut de la révision B) ;
+mêmes désaccords avec MAME que `[atari8]` (couleur `EOR`, ligne 247).
 
 ### [atari-st] Atari ST / STE — sprites logiciels en bitplans (jalon 4)
 

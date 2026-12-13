@@ -20,6 +20,7 @@
 pub mod adam;
 pub mod amos;
 pub mod apple2;
+pub mod atari8;
 pub mod c64;
 pub mod cpc;
 pub mod cpcplus;

@@ -18059,6 +18059,235 @@ vitesse) ; aucun \code{mame} ne reste (contrôle par \code{ps}). Non
 vérifiés : un vrai 48K, les ROM danoise et
 Scorpion, le matériel.
 
+\subsection{Atari 600XL et 800XL : Atari BASIC, \code{DATA} et \code{USR} (famille~A)}
+\label{sec:basic-atari-dev}
+% Sources : ADR-087, [atari-basic] de verification.md,
+% crates/sprite-formats/src/basic/atari8.rs, export.rs (AtariBasic),
+% sprite-verify/src/atari_basic.rs ; rapport de sprite-verify atari-basic
+% du 13 décembre 2026 ; sortie réelle de sprite-cli.
+
+L'export \code{atari-basic} (13~décembre 2026, ADR-087, F71, section
+\code{[atari-basic]} de \fichier{verification.md}) produit un programme
+pour l'Atari BASIC révision~B intégré aux 600XL et 800XL, dans les cinq
+modes de \code{atari-xl} (section~\ref{sec:mat-atari8}) : joueurs
+(\code{hw-player}), paires (\code{hw-multicolor}), GRAPHICS~7, 15 et~8
+(\code{sw-gr7}, \code{sw-gr15}, \code{sw-gr8}). Famille~A : le bloc de code
+machine est écrit en \code{DATA}, copié par \code{READ}/\code{POKE} au-dessus
+de \code{RAMTOP}, puis appelé par \code{USR}. Sorties : texte ATASCII
+(\fichier{.lst}, fins de ligne \hex{\$9B}, pour \code{ENTER}), même texte
+en fins de ligne LF (\fichier{\_lst.txt}), programme \textbf{tokenisé par
+l'export} au format de \code{SAVE} (\fichier{.BAS}), source du bloc
+(\fichier{atari\_bas.s}) et manifeste.
+
+\paragraph{Faits relevés avant d'écrire le générateur.} Sondes Lua de la
+cible \code{atari-basic} (mode \code{ATARI\_BASIC\_PROBE} : texte tapé par
+\code{natkeyboard}, mémoire entière et appels CIO relevés) dans MAME~0.264
+\cite{mame-atari8}, ROM de l'utilisateur \cite{atari8-rom} ; noms des
+variables système d'après \cite{altirra-hrm,mapping-atari}, routines de
+déplacement d'après \cite{atari-basic-source} (révision~A).
+\begin{itemize}
+  \item \textbf{Mémoire} : sans DOS, \code{LOMEM} $=$ \hex{\$0700},
+    programme en \code{VNTP} $=$ \hex{\$0800} ; \code{RAMSIZ} (740) vaut
+    \hex{\$A0} (800XL) ou \hex{\$40} (600XL de 16~Ko).
+  \item \textbf{\code{GRAPHICS n+16}} : liste d'affichage en
+    $\code{RAMTOP}\times 256 - \hex{\$1068}$ (GRAPHICS~7) ou $-\hex{\$1FCA}$
+    (8 et~15), écran juste au-dessus, lignes consécutives ; le rechargement
+    \code{LMS} de la liste suppose \code{RAMTOP} multiple de 16~pages (avec
+    \hex{\$98} ou \hex{\$9C}, des lignes d'écran franchissent une frontière
+    de 4~Ko) ; rien n'est écrit au-dessus de \code{RAMTOP} sous l'OS XL.
+  \item \textbf{\code{USR(a, a1, \ldots, an)}} : chaque argument est
+    empilé en entier de 16~bits, \textbf{octet fort d'abord}, \code{a1} en
+    premier, puis leur nombre (au sommet) ; la routine dépile tout et rend
+    sa valeur dans \hex{\$D4}/\hex{\$D5}.
+  \item \textbf{Programme en mémoire} : table des noms (dernière lettre
+    $+\hex{\$80}$, fin \hex{\$00}), table des valeurs (8~octets par
+    variable), lignes \code{[numéro][longueur][fin d'instruction][jeton]\ldots},
+    fins d'instruction \hex{\$14} ou \hex{\$16}, constantes \hex{\$0E} suivi
+    de 6~octets BCD en base~100, variables $\hex{\$80}+\text{rang}$, ligne
+    directe \code{00 80 03}. \code{SAVE} : 7~mots (\code{LOMEM},
+    \code{VNTP}, \code{VNTD}, \code{VVTP}, \code{STMTAB}, \code{STMCUR},
+    \code{STARP}, moins \code{LOMEM}) puis la mémoire de \code{VNTP} à
+    \code{STARP} (appels CIO d'un \code{SAVE "C:"} relevés par une sonde
+    sur \code{CIOV}).
+  \item \textbf{Défaut de la révision~B} : un déplacement de mémoire
+    d'une taille multiple de 256~octets (création de variable, insertion
+    de ligne) corrompt le programme (observé avec 512~octets ; rien avec
+    521).
+  \item \textbf{Frappe} : l'éditeur d'écran perd le 108\textsuperscript{e}
+    caractère d'une ligne de 109 ou 110~caractères
+    (\code{MAX\_TEXT\_LINE} $=104$).
+\end{itemize}
+
+\paragraph{Technique retenue.} \code{POKE 106,T} (valeur absolue,
+$\code{T}=\code{RAMSIZ}-16n$, multiple de 4~Ko) puis \code{GRAPHICS}
+(\code{7+16} sous les joueurs). Le bloc commence en $\code{T}\times256$
+(sprites logiciels) ou au-dessus de la mémoire des joueurs
+(\code{PMBASE} $=$ \code{T} ; \code{Kind::pm\_size} : 2~Ko en simple
+ligne, 1~Ko en double ligne) : \code{JMP} vers l'entrée, page de
+\code{PMBASE} (+3), drapeaux (+4 : double ligne, paire), préambule
+(\code{COMMON\_SOURCE}) et entrée (\code{BITMAP\_ENTRY} ou
+\code{PM\_ENTRY}) qui dépilent les arguments, routine \textbf{inchangée}
+des exports assembleur (\code{atari\_draw} du mode ou
+\code{atari\_pm\_put}), table (nombre de sprites, nombre total de frames,
+frames par sprite, rang de la première, octets faibles puis forts des
+adresses) et frames \code{atari-bitmap} ou \code{atari-player}
+(figure~\ref{fig:basic-atari-memoire}). Le code est \textbf{pré-assemblé}
+par vasm6502\_oldstyle en \hex{\$2000} (\code{CODE\_GR7},
+\code{CODE\_GR15}, \code{CODE\_GR8}, \code{CODE\_PM}) avec la position des
+mots à reloger (\code{RELOC\_*}) ; \code{block} les reloge et ajoute la
+table ; le test \code{blob\_matches\_vasm} réassemble
+\code{block\_source} à une autre adresse et compare. Codes rendus :
+0 affiché, 1 hors de l'écran ou de la zone (rien d'écrit), 2 sprite ou
+frame inexistant, 3 nombre ou valeur d'arguments refusé (tous dépilés).
+
+\begin{figure}[htbp]
+  \centering
+  \begin{tikzpicture}[
+      font=\footnotesize,
+      zone/.style={draw, minimum height=8mm, inner sep=2pt, anchor=west, align=center},
+      >=Stealth]
+    \node[zone, minimum width=24mm, fill=blue!10] (prog) at (0,0) {programme\\\hex{\$0800}};
+    \node[zone, minimum width=14mm, fill=gray!8] (stack) at (prog.east) {pile\\64~o};
+    \node[zone, minimum width=16mm, fill=yellow!20] (free) at (stack.east) {libre\\(\code{spare})};
+    \node[zone, minimum width=24mm, fill=cyan!10] (scr) at (free.east) {liste et écran\\\code{GRAPHICS n+16}};
+    \node[zone, minimum width=18mm, fill=orange!20] (pm) at (scr.east) {joueurs\\2 ou 1~Ko};
+    \node[zone, minimum width=28mm, fill=green!12] (code) at (pm.east) {\code{JMP}, préambule,\\routine, table, frames};
+    \node[below=1mm of pm.south west, anchor=north] {$\code{T}\times256$};
+    \node[below=1mm of code.south west, anchor=north] {\code{B}};
+    \node[below=1mm of code.south east, anchor=north] {\code{RAMSIZ}${}\times256$};
+    \draw[->] (prog.north) to[bend left=12] node[above, font=\scriptsize] {\code{READ}, \code{POKE B+I,A} ; \code{R=USR(B,\ldots)}} (code.north);
+  \end{tikzpicture}
+  \caption[Atari : mémoire d'un programme \code{atari-basic}]{Mémoire
+    d'un programme \code{atari-basic} sans DOS : programme BASIC en
+    \hex{\$0800}, 64~octets de pile, puis l'écran ouvert par
+    \code{GRAPHICS n+16} juste sous le \code{RAMTOP} abaissé (\code{T},
+    multiple de 16~pages) ; au-dessus, la mémoire des joueurs (modes
+    \code{hw-*} seulement, \code{PMBASE} $=$ \code{T}) et le bloc
+    \code{B}. \code{program} refuse l'export quand la fin du programme
+    plus 64~octets dépasse la liste d'affichage, ou quand le bloc dépasse
+    \code{RAMSIZ}.}
+  \label{fig:basic-atari-memoire}
+\end{figure}
+
+\paragraph{Programme engendré.} \code{basic::atari8::program} prend des
+\code{Params} (\code{Kind}, \code{Memory}, sprites, numérotation, quatre
+couleurs, placements de l'exemple, titre, lignes d'aide, messages de
+mémoire et de \code{DATA}) et rend un \code{Generated} (lignes, texte,
+\fichier{.lst}, \code{Tokenized}, \fichier{.BAS}, \code{ram\_top},
+\code{base}, bloc, somme, bandes, ligne de fin, première ligne
+\code{DATA}, liste d'affichage, octets libres). Le programme est une liste
+de \code{Line} faites de \code{Stmt} (\code{Rem}, \code{Data},
+\code{Let}, \code{Poke}, \code{Graphics}, \code{For}, \code{Next},
+\code{Read}, \code{Color}, \code{Plot}, \code{Drawto}, \code{If},
+\code{Print}, \code{Goto}, \code{End}\ldots) dont les expressions sont des
+\code{Tok} : \code{text} écrit le texte, \code{tokenize} la mémoire du
+BASIC ; \crate{sprite-verify} vérifie que la ROM tokenise le texte tapé
+exactement comme \code{tokenize} (vecteurs relevés dans MAME dans
+\code{tokens\_match\_typed\_memory}). Ordre des lignes : titre,
+\textbf{variables} (\code{B=base:C=0:I=0:A=0[:R=0]}, parade au défaut de
+la révision~B), aide, test de \code{RAMSIZ}, \code{POKE 106} et
+\code{GRAPHICS}, chargement et somme, couleurs, réglage des joueurs,
+exemple (bandes, affichages, boucle \code{N POKE 77,0:GOTO N}) ou
+\code{END}, \code{DATA}.
+
+\begin{lstlisting}[language=Rust, caption={Doc-test de \code{basic::atari8::program}.}, label={lst:basic-atari-doctest}]
+use sprite_formats::basic::atari8::{Kind, Params, SpriteFrames, program};
+use sprite_formats::native::atari8::Memory;
+let kind = Kind::Players { double_line: false, multicolor: false };
+let sprites = [SpriteFrames { name: "A".into(), frames: vec![vec![2, 0x18, 0x3C]] }];
+let g = program(&Params {
+    kind,
+    memory: Memory::K64,
+    sprites: &sprites,
+    start: 10,
+    step: 10,
+    colours: [0, 0x28, 0xCA, 0x94],
+    example: None,
+    title: "DEMO",
+    help: &[],
+    memory_message: "64K",
+    data_message: "DATA",
+})?;
+assert_eq!(g.ram_top, 0x90); // RAMTOP abaissé de 4 Ko
+assert_eq!(g.base, 0x9800); // au-dessus des 2 Ko des joueurs
+assert!(g.text.contains("POKE 106,144:GRAPHICS 7+16"));
+assert_eq!(*g.lst.last().unwrap(), 0x9B);
+\end{lstlisting}
+
+\paragraph{Exporteur.} \code{export::AtariBasic} (\code{atari-basic},
+statut \code{EmulatorVerified} ; \code{TestedByVectors} pour
+\code{hw-multicolor}) accepte ce qu'acceptent \code{atari-pmg} et
+\code{atari-bitmap}. Options : \code{ligne}, \code{pas} (numéros
+jusqu'à 32\,767), \code{exemple}, \code{frames}, \code{memoire}
+(\code{64} par défaut ou \code{16}), \code{lignes} (\code{1} ou \code{2},
+joueurs ; refus au-delà de 120~lignes en double ligne). Les \code{REM} et
+messages sont traduits puis ramenés à l'ASCII majuscule
+(\code{atari\_basic\_text} : \code{"} devient \code{'}) : la taille du
+programme, donc la limite, dépend de la langue. Les commentaires de
+\fichier{atari\_bas.s} sont traduits à l'export (\code{asm\_comments}).
+
+\subsection{Vérification de l'Atari BASIC dans MAME}
+\label{sec:basic-atari-verif-dev}
+
+La cible \code{atari-basic} (\fichier{atari\_basic.rs}) reprend les ROM
+et le lancement de la cible \code{atari8} (\code{RomLinks} : CRC
+contrôlés, liens symboliques temporaires supprimés à la fin ;
+\code{launch\_env} : \code{-video none}, sans limitation de vitesse,
+délai maximal de 300~s). Le script Lua (\code{RUN\_LUA}) :
+\begin{enumerate}
+  \item à 8~s émulées, tape le \fichier{\_lst.txt} exporté
+    (\code{natkeyboard}, une touche toutes les 0,06~s, 0,8~s après
+    chaque retour) ;
+  \item copie la mémoire \code{VNTP}--\code{STARP} et les pointeurs
+    (\fichier{prog.bin}, \fichier{pointeurs.txt}), comparés au
+    \fichier{.BAS} ;
+  \item pour certains cas, tape \code{SAVE "C:"} et relève les octets
+    écrits sur le canal~7 (sonde de lecture sur \code{CIOV}), comparés au
+    \fichier{.BAS} ;
+  \item tape les lignes de test du cas (\code{POKE 1536+k,USR(\ldots)} :
+    codes rangés en page~6, préremplie de \hex{\$FF}), numérotées juste
+    avant la boucle finale, puis \code{RUN} ;
+  \item quand \code{STMCUR} a désigné la boucle finale pendant 30~images
+    (cumulées : le \code{GOTO} parcourt la table), copie la page~6,
+    capture et sort.
+\end{enumerate}
+L'attendu vient d'une simulation du texte (\code{POKE}, \code{USR},
+bandes \code{FOR \ldots{} COLOR \ldots{} PLOT \ldots{} DRAWTO}), du modèle
+\code{native::atari8::Screen} (validé par la cible \code{atari8}), des
+joueurs (zone effacée, frame copiée, position) et de codes calculés sans
+le bloc. Comparaison sur les lignes de balayage 8 à~246 ; zone commune
+d'une paire à la couleur \code{EOR} de MAME (mêmes exceptions que
+\code{atari8}). Comme une ligne insérée peut déclencher le défaut de la
+révision~B, la cible refuse un cas dont les lignes de test déplaceraient
+un multiple de 256~octets.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Cas de la cible \code{atari-basic} et résultat (13~décembre
+    2026, MAME~0.264).}
+  \label{tab:basic-atari-verif}
+  \begin{tabularx}{\linewidth}{@{}p{2.6cm}Xr@{}}
+    \toprule
+    Cas & Contenu & Écarts \\
+    \midrule
+    \code{manuel} & programme du manuel utilisateur (\fichier{spectrum-perso} converti en GRAPHICS~15, 97~lignes, 9\,082~octets) ; \code{a800xl} & 0 \\
+    \code{gr15} & 16×16 (2~frames) et 13×9, décalages 0 à~3, neuf codes (0 à~3), \code{SAVE "C:"} ; \code{a800xl} & 0 \\
+    \code{gr7-16k} & 13×9 (2~frames), \code{memoire=16}, trois codes ; \code{a800xl}, \code{a600xl} & 0 \\
+    \code{gr8} & 24×20 et 9×5 (3~frames), trois codes ; \code{a800xl} & 0 \\
+    \code{joueurs-16k} & 8×24 (3~frames) et 8×16 (couleur propre), joueurs 0 à~3 et cinquième, six codes, \code{SAVE "C:"}, \code{memoire=16} ; \code{a800xl}, \code{a600xl} & 0 \\
+    \code{joueurs-double} & 8×24 (2~frames), \code{lignes=2}, deux codes ; \code{a800xl} & 0 \\
+    \code{paires-16k} & paire 8×24 (2~frames), \code{memoire=16}, deux codes ; \code{a800xl}, \code{a600xl} & 0 \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\noindent Chaque ligne compte aussi le programme relu (identique au
+\fichier{.BAS}), les pointeurs (sauf \code{STMCUR}) et les codes
+(attendus). \code{ATARI\_BASIC\_CASE=gr8} limite les cas. Durée :
+4~min~18~s pour les 11~exécutions (MAME sans limitation de vitesse ; de 15 à 42~s chacune, frappe comprise, pour 6 à 18~minutes émulées) ; aucun \code{mame} ne reste (contrôle par \code{ps}). Non
+vérifiés : \code{LOAD} et \code{ENTER} depuis un DOS, les révisions A et~C,
+le matériel.
+
 \subsection{Tests de la tranche Lynx BASIC}
 \label{sec:basic-lynx-tests}
 

@@ -192,6 +192,20 @@ pub(crate) fn launch(
     lua: &str,
     xex: &Path,
 ) -> Result<std::process::ExitStatus, String> {
+    let xex = std::path::absolute(xex).map_err(|e| e.to_string())?;
+    launch_env(run, roms, driver, lua, &[("ATARI8_XEX", xex.as_path())])
+}
+
+/// Lance MAME (`driver`) sans fenêtre avec le script `lua` et les variables
+/// d'environnement `env` (chemins lus par le script) ; sortie standard dans
+/// `run/sortie.txt`.
+pub(crate) fn launch_env(
+    run: &Path,
+    roms: &Path,
+    driver: &str,
+    lua: &str,
+    env: &[(&str, &Path)],
+) -> Result<std::process::ExitStatus, String> {
     let _ = std::fs::remove_dir_all(run); // exécution précédente : à refaire
     for sub in ["cfg", "nvram", "snap", "home"] {
         std::fs::create_dir_all(run.join(sub)).map_err(|e| e.to_string())?;
@@ -201,11 +215,10 @@ pub(crate) fn launch(
     let out = std::fs::File::create(run.join("sortie.txt")).map_err(|e| e.to_string())?;
     let err = std::fs::File::create(run.join("erreurs.txt")).map_err(|e| e.to_string())?;
     let mut cmd = Command::new("timeout");
+    for (name, path) in env {
+        cmd.env(name, std::path::absolute(path).map_err(|e| e.to_string())?);
+    }
     crate::headless(&mut cmd)
-        .env(
-            "ATARI8_XEX",
-            std::path::absolute(xex).map_err(|e| e.to_string())?,
-        )
         .args([
             "-k",
             "5",

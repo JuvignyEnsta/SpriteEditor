@@ -110,6 +110,10 @@
     \textbf{déverrouillage} consiste à envoyer 17~octets précis au port
     \texttt{\&BC00} du CRTC ; le BASIC peut le faire par \texttt{OUT}
     (section~\ref{sec:basic-cpcplus}).
+  \item[ATASCII] jeu de caractères des Atari 8~bits, proche de l'ASCII
+    pour les lettres, chiffres et signes ; la fin de ligne y est l'octet
+    \texttt{\$9B}. Format du texte \fichier{.lst} de \id{atari-basic}, que
+    lit l'instruction \texttt{ENTER} (section~\ref{sec:basic-atari}).
   \item[Atlas, planche PNG] image unique regroupant toutes les frames, une
     ligne par animation, accompagnée de métadonnées TXT et JSON
     (section~\ref{sec:atlas}).
@@ -560,7 +564,8 @@
     A et B pour le Sinclair QL et pour l'Apple~//e (\texttt{CALL 24576},
     vecteur \texttt{\&}), l'Oric Atmos et le SAM Coupé, A seule
     pour les Thomson (\texttt{EXEC}), le DAI (\texttt{CALLM}) et
-    l'Enterprise (\texttt{USR}) (section~\ref{sec:basic-familles}).
+    l'Enterprise et l'Atari 600XL et 800XL (\texttt{USR})
+    (section~\ref{sec:basic-familles}).
   \item[FAT12] système de fichiers du MSX-DOS et des disquettes de PC, à
     table d'allocation de 12~bits par grappe ; format des disquettes
     \fichier{.dsk} de \id{msx-basic-sprites} et de \id{msx-basic}
@@ -1128,6 +1133,10 @@
   \item[RAMTOP] variable système du ZX Spectrum : dernier octet utilisé
     par le BASIC, fixé par \texttt{CLEAR} ; la mémoire au-dessus est à
     l'abri du BASIC, même après \texttt{NEW} (figure~\ref{fig:basic-zx}).
+    Sur Atari 600XL et 800XL, octet~106 : nombre de pages de 256~octets
+    laissées au système ; \texttt{GRAPHICS} place l'écran juste dessous.
+    \id{atari-basic} l'abaisse d'un multiple de 4~Ko par \texttt{POKE 106}
+    pour loger son bloc au-dessus (section~\ref{sec:basic-atari}).
   \item[RANDOMIZE USR] façon usuelle, en Sinclair BASIC, d'appeler une
     routine en langage machine : \texttt{USR adr} l'exécute et
     \texttt{RANDOMIZE} ignore la valeur rendue (il n'en change que la

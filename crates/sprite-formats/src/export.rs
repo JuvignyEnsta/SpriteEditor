@@ -377,6 +377,7 @@ static EXPORTERS: &[&dyn Exporter] = &[
     &AtariPmgAsm,
     &AtariBitmap,
     &AtariBitmapAsm,
+    &AtariBasic,
     &VgaLinear,
     &VgaAsm,
     &CgaLinear,
@@ -7733,6 +7734,333 @@ impl Exporter for AtariBitmapAsm {
         });
         Ok(ExportOutput {
             files,
+            manifest,
+            records: Vec::new(),
+        })
+    }
+}
+
+/// Options de l'export Atari BASIC.
+const ATARI_BASIC_OPTIONS: &[ExportOption] = &[
+    ExportOption {
+        name: "ligne",
+        description: ts!("premier numéro de ligne"),
+        default: "10",
+    },
+    ExportOption {
+        name: "pas",
+        description: ts!("pas de numérotation"),
+        default: "10",
+    },
+    ExportOption {
+        name: "exemple",
+        description: ts!("ajouter le programme d'exemple (oui/non)"),
+        default: ts!("oui"),
+    },
+    ExportOption {
+        name: "frames",
+        description: ts!("frames exportées de chaque sprite, « a-b » (numéros à partir de 0)"),
+        default: ts!("toutes"),
+    },
+    ExportOption {
+        name: "memoire",
+        description: ts!(
+            "mémoire visée : 64 (800XL ou 600XL étendu, RAMSIZ 160) ou 16 (600XL de base, RAMSIZ 64 ; le programme marche aussi sur le 800XL)"
+        ),
+        default: "64",
+    },
+    ExportOption {
+        name: "lignes",
+        description: ts!(
+            "résolution verticale des joueurs : 1 (un octet par ligne de balayage, 2 Ko) ou 2 (un octet pour deux lignes, 1 Ko)"
+        ),
+        default: "1",
+    },
+];
+
+/// Statut de `atari-basic` : programme relu dans la mémoire de l'émulateur
+/// après la frappe du listing (octet pour octet), binaire comparé à vasm,
+/// format de `SAVE` capturé, et `sprite-verify atari-basic` (MAME 0.264,
+/// `a800xl` et `a600xl`, BASIC révision B : écran comparé au modèle). Paire
+/// multicolore : **validée par tests** (OU non émulé par MAME).
+const ATARI_BASIC_STATUS: ExportStatus = ExportStatus::EmulatorVerified;
+
+/// Texte d'un `REM` ou d'un message Atari BASIC : ASCII, majuscules, sans
+/// les caractères que l'éditeur d'écran interprète à la frappe.
+fn atari_basic_text(s: &str, max: usize) -> String {
+    crate::basic::basic_ascii(s)
+        .to_uppercase()
+        .chars()
+        .map(|c| match c {
+            '"' => '\'',
+            '`' | '\\' | '{' | '|' | '}' | '~' => '?',
+            c if c.is_ascii() && !c.is_ascii_control() => c,
+            _ => '?',
+        })
+        .collect::<String>()
+        .trim()
+        .chars()
+        .take(max)
+        .collect()
+}
+
+/// Atari 600XL et 800XL : programme Atari BASIC qui abaisse `RAMTOP`, lit le
+/// code machine et les frames depuis des `DATA` et affiche par `USR`
+/// (ADR-087).
+pub struct AtariBasic;
+
+impl Exporter for AtariBasic {
+    fn is_basic_program(&self) -> bool {
+        true
+    }
+    fn id(&self) -> &'static str {
+        "atari-basic"
+    }
+    fn name(&self) -> &'static str {
+        t("Atari 600XL et 800XL : programme Atari BASIC (code machine en DATA sous RAMTOP, USR)")
+    }
+    fn status(&self) -> ExportStatus {
+        ATARI_BASIC_STATUS
+    }
+    fn status_for(&self, _machine: &str, mode: &str) -> ExportStatus {
+        if mode == "hw-multicolor" {
+            ExportStatus::TestedByVectors
+        } else {
+            ATARI_BASIC_STATUS
+        }
+    }
+    fn description(&self) -> &'static str {
+        t(
+            "Programme Atari BASIC en texte (.lst, fins de ligne ATASCII $9B, lu par ENTER ; _lst.txt, même \
+         texte en fins de ligne LF) et tokenisé (.BAS, format de SAVE, lu par LOAD). Le programme vérifie la \
+         mémoire (PEEK(740)), abaisse RAMTOP d'un multiple de 4 Ko (POKE 106), ouvre l'écran (GRAPHICS 7, 15 \
+         ou 8 + 16 ; GRAPHICS 7 sous les joueurs), lit le bloc de code machine depuis des DATA (READ, POKE, \
+         somme de contrôle), règle les couleurs (POKE 708 à 712) puis affiche par USR. Sprites logiciels : \
+         R=USR(B,S,F,X,Y) (routine atari_draw de atari-bitmap-asm). Joueurs : R=USR(B) efface la mémoire \
+         des joueurs ; R=USR(B,S,F,N,X,Y) efface la zone de l'objet N (0 à 3 = joueur, 4 = missiles ; paire \
+         multicolore : 0 ou 2), y copie la frame à l'octet Y (routine atari_pm_put) et écrit la position \
+         horizontale X ; couleurs (POKE 704+N, 711) et largeurs (POKE 53256+N) par le programme. R = 0 \
+         affiché, 1 hors de l'écran ou de la zone (rien d'écrit), 2 sprite ou frame inexistant, 3 \
+         arguments refusés. Refus si le programme ne tient pas sous l'écran. Vérifié dans MAME : \
+         sprite-verify atari-basic.",
+        )
+    }
+    fn supports(&self, machine: &str, mode: &str) -> bool {
+        AtariPmg.supports(machine, mode) || AtariBitmap.supports(machine, mode)
+    }
+    fn options(&self) -> &'static [ExportOption] {
+        ATARI_BASIC_OPTIONS
+    }
+    fn export(&self, ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatError> {
+        use crate::basic::atari8::{
+            Kind, MAX_LINE, MAX_TEXT_LINE, Params, SpriteFrames, bitmap_placements,
+            graphics_number, pm_placements, program,
+        };
+        let memory = atari_memory(ctx)?;
+        let double_line = atari_double_line(ctx)?;
+        let kind = match atari8::Bitmap::of_mode(ctx.mode.id) {
+            Some(b) => Kind::Bitmap(b),
+            None => Kind::Players {
+                double_line,
+                multicolor: ctx.mode.id == "hw-multicolor",
+            },
+        };
+        let (start, step) = crate::basic::numbering(ctx.options, MAX_LINE)?;
+        let range = frame_range(ctx.options)?;
+        let mut sprites = Vec::new();
+        let mut sizes = Vec::new();
+        let mut pm_frames = Vec::new();
+        let mut colours = ATARI_PLAYFIELD;
+        for (n, &sref) in ctx.sprites.iter().enumerate() {
+            let sprite = ctx.project.sprite(sref)?;
+            let cc = ColorContext::for_sprite(ctx.mode, ctx.project, sprite);
+            let codes: Vec<u8> = cc.codes.iter().map(|c| c.0 as u8).collect();
+            let frames = basic_frames(ctx, sref, sprite, range)?;
+            let mut encoded = Vec::new();
+            for (k, f) in frames.iter().enumerate() {
+                let bytes = match kind {
+                    Kind::Bitmap(b) => atari8::encode_bitmap(&cc, f.frame, b)?,
+                    Kind::Players { .. } => {
+                        if double_line && f.frame.size().height > 120 {
+                            return Err(FormatError::Unsupported(tr!(
+                                "sprite « {} » : hauteur {} ; en double ligne, un joueur affiche au plus 120 octets (240 lignes de balayage)",
+                                sprite.name,
+                                f.frame.size().height
+                            )));
+                        }
+                        atari_player_frame(&cc, f.frame)?
+                    }
+                };
+                pm_frames.push((
+                    n as u8,
+                    k as u8,
+                    f.frame.size().height,
+                    [
+                        codes.get(1).copied().unwrap_or(0),
+                        codes.get(2).copied().unwrap_or(0),
+                    ],
+                ));
+                encoded.push(bytes);
+            }
+            if let (0, Kind::Bitmap(b)) = (n, kind) {
+                let c = atari_bitmap_colours(b, &codes);
+                colours = [c[0], c[1], c[2], c[3]];
+            }
+            sizes.push((sprite.size.width, sprite.size.height, encoded.len()));
+            sprites.push(SpriteFrames {
+                name: crate::basic::ascii_text(&sprite.name),
+                frames: encoded,
+            });
+        }
+        let shows = match kind {
+            Kind::Bitmap(b) => bitmap_placements(b, &sizes),
+            Kind::Players {
+                double_line,
+                multicolor,
+            } => pm_placements(multicolor, double_line, &pm_frames),
+        };
+        let example = ctx.options.flag("exemple", true)?.then_some(&shows[..]);
+        let rem = |s: String| atari_basic_text(&s, MAX_TEXT_LINE - 12);
+        let title = rem(format!(
+            "{} - {}",
+            crate::basic::ascii_text(&ctx.project.name),
+            t(ctx.machine.name)
+        ));
+        let screen = kind.screen();
+        let help = match kind {
+            Kind::Bitmap(b) => vec![
+                rem(format!(
+                    "R=USR(B,S,F,X,Y) X=0-{} Y=0-{}",
+                    b.width - 1,
+                    b.lines - 1
+                )),
+                rem(tr!("R : 0 AFFICHE, 1 HORS ECRAN, 2 INCONNU, 3 ARGUMENTS")),
+            ],
+            Kind::Players { multicolor, .. } => vec![
+                rem(if multicolor {
+                    tr!("R=USR(B,S,F,N,X,Y) N=0 OU 2 (PAIRE)")
+                } else {
+                    tr!("R=USR(B,S,F,N,X,Y) N=0-3 JOUEUR, 4 MISSILES")
+                }),
+                rem(tr!("R=USR(B) EFFACE LES JOUEURS")),
+                rem(tr!("R : 0 AFFICHE, 1 HORS ZONE, 2 INCONNU, 3 ARGUMENTS")),
+            ],
+        };
+        let k = if memory == atari8::Memory::K16 {
+            16
+        } else {
+            64
+        };
+        let memory_message = atari_basic_text(&tr!("{k} KO DE MEMOIRE REQUIS"), 60);
+        let data_message = atari_basic_text(&tr!("ERREUR DANS LES DATA"), 60);
+        let g = program(&Params {
+            kind,
+            memory,
+            sprites: &sprites,
+            start,
+            step,
+            colours,
+            example,
+            title: &title,
+            help: &help,
+            memory_message: &memory_message,
+            data_message: &data_message,
+        })?;
+        let up = ctx.base.to_uppercase();
+        let top = crate::basic::atari8::ram_top(memory);
+        let mut manifest = vec![
+            tr!(
+                "{}.lst : programme Atari BASIC ({} lignes, fins de ligne ATASCII $9B), lu par ENTER \"D:{up}.LST\" ; {}_lst.txt : même texte (fins de ligne LF), à lire ou à taper ; {}.BAS : programme tokenisé (format de SAVE, {} octets en mémoire), lu par LOAD \"D:{up}.BAS\" puis RUN.",
+                ctx.base,
+                g.lines.len(),
+                ctx.base,
+                ctx.base,
+                g.tokenized.memory().len()
+            ),
+            tr!(
+                "Mémoire : RAMSIZ ≥ {top} exigé (IF PEEK(740)<{top}) ; POKE 106,{} abaisse RAMTOP de {} Ko ; GRAPHICS {}+16 (liste d'affichage en {}) ; bloc de {} octets en {} (B) lu depuis les DATA à partir de la ligne {} (somme {}) ; programme de {} à {} sans DOS ; {} octet(s) libre(s) avant l'écran (un DOS en prend davantage).",
+                g.ram_top,
+                (usize::from(top) - usize::from(g.ram_top)) / 4,
+                graphics_number(screen),
+                g.display_list,
+                g.block.len(),
+                g.base,
+                g.data_line,
+                g.checksum,
+                crate::basic::atari8::VNTP,
+                usize::from(crate::basic::atari8::VNTP) + g.tokenized.memory().len() - 1,
+                g.spare
+            ),
+        ];
+        manifest.push(match kind {
+            Kind::Bitmap(b) => tr!(
+                "afficher : R=USR(B,S,F,X,Y), S = sprite, F = frame, X = 0–{}, Y = 0–{} ; R = 0 affiché, 1 hors de l'écran (rien d'écrit), 2 sprite ou frame inexistant, 3 arguments refusés ; écran : (écran AND masque) OR données (atari_draw, SAVMSC).",
+                b.width - 1,
+                b.lines - 1
+            ),
+            Kind::Players {
+                double_line,
+                multicolor,
+            } => tr!(
+                "afficher : R=USR(B,S,F,N,X,Y), N = {} ; zone de l'objet effacée puis frame copiée à l'octet Y ({}), HPOS = X ; R=USR(B) efface la mémoire des joueurs ; couleurs POKE 704+N (cinquième joueur : POKE 711), largeurs POKE 53256+N ; PMBASE = {} (POKE 54279), GPRIOR = {} (POKE 623), SDMCTL = {} (POKE 559), GRACTL = 3 (POKE 53277).",
+                if multicolor {
+                    t("0 ou 2 (paire N, N + 1)")
+                } else {
+                    t("0 à 3 (joueur) ou 4 (missiles, cinquième joueur)")
+                },
+                if double_line {
+                    t("double ligne, zones de 128 octets")
+                } else {
+                    t("simple ligne, zones de 256 octets")
+                },
+                g.ram_top,
+                if multicolor { 33 } else { 17 },
+                if double_line { 46 } else { 62 }
+            ),
+        });
+        for (n, s) in sprites.iter().enumerate() {
+            manifest.push(tr!(
+                "sprite {n} : « {} », {} frame(s) de {} octets.",
+                s.name,
+                s.frames.len(),
+                s.frames.first().map_or(0, Vec::len)
+            ));
+        }
+        if example.is_some() {
+            let total: usize = sizes.iter().map(|s| s.2).sum();
+            let rows = g
+                .stripes
+                .map(|(a, b)| format!("{a}–{b}"))
+                .unwrap_or_else(|| "-".into());
+            manifest.push(tr!(
+                "exemple : {} affichage(s) sur {total} frame(s) ; fond : bandes de couleurs (COLOR, PLOT, DRAWTO) sur les lignes {rows} de l'écran ; boucle finale {} (POKE 77,0 : pas d'économiseur d'écran).",
+                shows.len(),
+                g.end_line
+            ));
+        }
+        manifest.push(tr!(
+            "atari_bas.s : source vasm6502_oldstyle du préambule et de la routine (org {}), pour référence.",
+            g.base
+        ));
+        Ok(ExportOutput {
+            files: vec![
+                OutputFile {
+                    name: format!("{}.lst", ctx.base),
+                    bytes: g.lst,
+                },
+                OutputFile {
+                    name: format!("{}_lst.txt", ctx.base),
+                    bytes: g.text.into_bytes(),
+                },
+                OutputFile {
+                    name: format!("{}.BAS", ctx.base),
+                    bytes: g.bas,
+                },
+                OutputFile {
+                    name: "atari_bas.s".into(),
+                    bytes: crate::basic::atari8::block_source(kind, g.base).into_bytes(),
+                },
+            ],
             manifest,
             records: Vec::new(),
         })

@@ -120,6 +120,10 @@ fn kind(name: &str, basic_exporter: bool) -> Kind {
         _ if name.ends_with("_amos.txt") => Kind::Basic,
         // Listing du programme STOS tokenisé (`atari-stos`).
         "ASC" if basic_exporter => Kind::Basic,
+        // Listing Atari BASIC en fins de ligne LF (`atari-basic`) ; le
+        // `.lst` (fins de ligne ATASCII) est son double pour ENTER.
+        _ if name.ends_with("_lst.txt") => Kind::Basic,
+        "lst" if basic_exporter => Kind::Container,
         "asm" | "s" => Kind::Asm,
         "txt" | "json" | "h" | "rs" | "py" | "cfg" => Kind::Text,
         "tap" | "prg" | "mgt" | "dsk" | "AMOS" | "adf" | "BAS" | "ST" if basic_exporter => {
@@ -131,9 +135,13 @@ fn kind(name: &str, basic_exporter: bool) -> Kind {
 
 /// Longueur maximale d'une ligne BASIC selon l'exporteur : éditeur d'écran
 /// du C64 et du Plus/4 (80), tampon de saisie de l'Oric (78), lignes générées du DAI, de
-/// l'Enterprise et du Picocomputer (100), Applesoft (239 exclus), tampon de
-/// saisie de 255 caractères ailleurs.
+/// l'Enterprise et du Picocomputer (100), Atari BASIC (104, avant la cloche
+/// de l'éditeur d'écran), Applesoft (239 exclus), tampon de saisie de 255
+/// caractères ailleurs.
 fn line_limit(exporter: &str) -> usize {
+    if exporter == "atari-basic" {
+        return 104;
+    }
     match exporter.split('-').next().unwrap_or("") {
         "c64" | "plus4" => 80,
         "oric" => 78,

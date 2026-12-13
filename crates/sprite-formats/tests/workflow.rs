@@ -558,6 +558,22 @@ fn atari_xl_full_workflow() {
     let files = run_export(&back, "atari-bitmap-asm", &ExportScope::Project).unwrap();
     assert!(files.iter().any(|f| f.name == "atari_draw.s"));
     assert!(files.iter().any(|f| f.name == "exemple.s"));
+    // Programme Atari BASIC (ADR-087) : texte, double ATASCII, fichier de
+    // SAVE dont l'en-tête décrit la mémoire qui suit.
+    let files = run_export(&back, "atari-basic", &ExportScope::Project).unwrap();
+    let text = files.iter().find(|f| f.name.ends_with("_lst.txt")).unwrap();
+    let lst = files.iter().find(|f| f.name.ends_with(".lst")).unwrap();
+    let bas = files.iter().find(|f| f.name.ends_with(".BAS")).unwrap();
+    let ascii: Vec<u8> = text
+        .bytes
+        .iter()
+        .map(|&b| if b == b'\n' { 0x9B } else { b })
+        .collect();
+    assert_eq!(lst.bytes, ascii);
+    let word = |i: usize| usize::from(u16::from_le_bytes([bas.bytes[2 * i], bas.bytes[2 * i + 1]]));
+    assert_eq!((word(0), word(1)), (0, 0x100));
+    assert_eq!(word(6) - word(1), bas.bytes.len() - 14);
+    assert!(String::from_utf8_lossy(&text.bytes).contains("GRAPHICS 15+16"));
 
     // GRAPHICS 15 → GRAPHICS 7 : même codage, mêmes octets.
     let c = convert_project(&back, "atari-xl", "sw-gr7", ConversionOptions::default()).unwrap();
