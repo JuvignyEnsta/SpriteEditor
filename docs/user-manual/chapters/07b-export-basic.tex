@@ -168,7 +168,15 @@ sur le TO7/70 ; section~\ref{sec:basic-verif}) :
     l'appelle par \texttt{USR} (famille~A) ; texte \fichier{.bas} et
     cassette \fichier{.uef} du programme tokenisé ; MAME, Electron seul,
     avec Plus~1 et avec Plus~3, programme tapé au clavier ou chargé par
-    \texttt{LOAD} et \texttt{CHAIN} ; section~\ref{sec:basic-electron}.
+    \texttt{LOAD} et \texttt{CHAIN} ; section~\ref{sec:basic-electron} ;
+  \item les \textbf{Matra Alice~32} et \textbf{Alice~90} (bichrome et
+    quadrichrome de l'EF9345), en \textbf{Micro Color BASIC~1.0} (le
+    BASIC en ROM, 14~décembre 2026) : \id{alice-basic}, programme
+    \textbf{sans code machine} qui écrit les caractères redéfinis et les
+    cellules du sprite dans l'EF9345 par \texttt{POKE} (famille~D) ;
+    texte \fichier{.bas} et cassette \fichier{.c10} du programme
+    tokenisé ; MAME, Alice~32 en 8 et 24~Ko et Alice~90, programme tapé
+    au clavier ou chargé par \texttt{CLOAD} ; section~\ref{sec:basic-alice}.
 \end{itemize}
 Depuis la \textbf{seconde tranche} (même date), les exporteurs de sprites
 logiciels (CPC, Spectrum, modes bitmap du MSX, QL, Apple~//e)
@@ -240,7 +248,9 @@ de quatre façons, appelées \emph{familles} dans la suite
       Amiga : \id{amiga-amos}, \id{amiga-}\allowbreak\id{amospro} ; Atari ST :
       \id{atari-stos} ; PC : \id{pc-gwbasic} ; Plus/4 et C16 :
       \id{plus4-basic} ; Hector (Forth, \texttt{VC@} et \texttt{VC!}
-      de la ROM) : \id{hector-forth} ; validés par émulateur ;
+      de la ROM) : \id{hector-forth} ; Alice~32 et~90 (registres de
+      l'EF9345 par \texttt{POKE}) : \id{alice-basic} ; validés par
+      émulateur ;
       TI-99/4A prévu \\
     \bottomrule
   \end{tabularx}
@@ -268,8 +278,10 @@ l'ASIC sont des registres en mémoire, qu'un \texttt{POKE} suffit à
 écrire). Le PC CGA et le PC EGA sont en famille~D aussi : GW-BASIC
 n'a besoin d'aucun code machine pour un sprite masqué
 (section~\ref{sec:basic-gwbasic}), tout comme le BASIC~3.5 du Plus/4 et
-du C16 (section~\ref{sec:basic-plus4}) et le Forth de l'Hector
-(section~\ref{sec:basic-hector-forth}). Les autres machines de l'éditeur sont
+du C16 (section~\ref{sec:basic-plus4}), le Forth de l'Hector
+(section~\ref{sec:basic-hector-forth}) et le Micro Color BASIC des Alice~32
+et~90, qui pose les cellules du sprite par \texttt{POKE} dans les
+registres de l'EF9345 (section~\ref{sec:basic-alice}). Les autres machines de l'éditeur sont
 envisagées plus tard ; rien de cela n'est disponible dans cette
 version.
 
@@ -7672,6 +7684,320 @@ un programme à 2~octets de la limite de mémoire. Statut :
 \textbf{validé par émulateur} ; non essayé sur matériel, ni depuis une
 disquette ADFS.
 
+\section{Matra Alice~32 et Alice~90 : Micro Color BASIC, \id{alice-basic}}
+\label{sec:basic-alice}
+
+Les Matra Alice~32 et Alice~90 (section~\ref{sec:alice}) démarrent dans
+le \textbf{Micro Color BASIC~1.0} de leur ROM, celui du TRS-80 MC-10.
+L'exporteur \id{alice-basic} (14~décembre 2026) produit un programme
+\textbf{sans aucun code machine} : le BASIC écrit lui-même dans les
+registres du processeur vidéo EF9345 par \texttt{POKE}. Il se range dans
+la famille~D (section~\ref{sec:basic-familles}) : les caractères redéfinis
+et les frames sont écrits en lignes \texttt{DATA} décimales, les
+caractères sont envoyés à l'EF9345, les frames recopiées dans un bloc de
+RAM protégé par \texttt{CLEAR}, et un sous-programme appelé par
+\texttt{GOSUB} pose chaque cellule du sprite. Les deux modes de la
+machine (bichrome et quadrichrome) sont pris en charge, sur l'Alice~32
+(8~Ko, ou 24~Ko avec l'extension de 16~Ko) et sur l'Alice~90 (32~Ko). Un
+projet non conforme est refusé, comme un projet d'une autre machine.
+
+\paragraph{Pourquoi sans code machine.} Le BASIC de l'Alice a bien une
+fonction \texttt{USR}, mais un \texttt{POKE} dans un registre de
+l'EF9345 suffit : le processeur vidéo exécute chaque commande (écrire un
+caractère redéfini, poser une cellule) en quelques microsecondes, bien
+moins que le temps qui sépare deux \texttt{POKE} du BASIC. Le programme
+est ainsi entièrement lisible et modifiable ; il est bien plus lent
+qu'une routine en langage machine (le pas à pas ci-dessous met environ
+27~secondes de 	exttt{RUN} à sa boucle finale, lecture des
+	exttt{DATA} et remplissage des 1\,000~cellules de l'écran compris), ce
+qui suffit pour poser des sprites, pas pour une animation rapide (prendre alors \id{alice-asm}, section~\ref{sec:sauv-alice}).
+
+\paragraph{Ce que la machine impose.} Les faits suivants ont été mesurés
+dans MAME~0.264 avec les ROM d'origine (\texttt{verification.md},
+section \texttt{[alice-basic]}) :
+\begin{itemize}
+  \item le BASIC n'a \textbf{aucune instruction} pour l'EF9345 : tout passe
+    par \texttt{POKE} dans ses registres R0 à R7 (adresses 48928 à
+    48935) ; un accès à l'adresse 48936 lance la commande écrite ;
+  \item les nombres s'écrivent en \textbf{décimal} (\texttt{\&H10} est
+    refusé) ; il n'y a ni \texttt{ELSE}, ni commentaire par apostrophe ;
+  \item une ligne tapée garde ses \textbf{127}~premiers caractères ; les
+    numéros vont de 0 à \textbf{63\,999} ;
+  \item le programme commence toujours en 13\,126 (\texttt{\$3346}) ;
+    \texttt{CLEAR 100,h} abaisse le haut de la mémoire du BASIC à
+    \texttt{h} et y garde 100~octets de chaînes ; au démarrage, ce haut
+    vaut 20\,478, 36\,862 ou 45\,054 selon la RAM (8, 24 ou 32~Ko) ;
+  \item la ROM n'écrit pas dans l'EF9345 tant que le programme
+    n'affiche rien ; \texttt{PRINT} replace lui-même le curseur de
+    l'EF9345.
+\end{itemize}
+
+\subsection{Pas à pas}
+\label{sec:basic-alice-pas}
+
+L'exemple part du personnage du tutoriel du Spectrum,
+\fichier{examples/spectrum-perso.rsprite}, converti en mode bichrome avec
+réparation (chapitre~\ref{chap:conversion}) ; toutes les sorties sont
+réelles.
+
+\paragraph{1. Convertir le projet.} La hauteur passe de 32 à 40~lignes
+(multiple de 10, la hauteur d'une cellule) :
+\begin{lstlisting}
+$ sprite-cli convert spectrum-perso.rsprite perso-alice.rsprite --machine alice --mode sw-bichrome --repair
+perte : sprite « perso » : taille 32×32 → 32×40
+perte : 236 pixel(s) ont changé de couleur (couleur cible la plus proche)
+projet converti : perso-alice.rsprite
+$ sprite-cli validate perso-alice.rsprite
+0 erreur(s), 0 avertissement(s)
+\end{lstlisting}
+
+\paragraph{2. Choisir l'exporteur.}
+\begin{lstlisting}
+$ sprite-cli exporters perso-alice.rsprite
+png-atlas      Planche PNG + métadonnées TXT/JSON                           générique
+alice-chars    Matra Alice : caractères redéfinis de l'EF9345 et frames en cellules (C, B, A) validé par émulateur
+alice-asm      Matra Alice : routines 6803 de l'EF9345 (vasm) + cassette .c10 d'exemple validé par émulateur
+alice-basic    Matra Alice : programme Micro Color BASIC (POKE dans l'EF9345, sans code machine) validé par émulateur
+code-c         Code C/C++ : données natives + fonction d'accès (en-tête .h) validé par tests (vecteurs)
+code-rust      Code Rust : données natives + fonction d'accès (module .rs)  validé par tests (vecteurs)
+code-python    Code Python : données natives + fonction d'accès (module .py) validé par tests (vecteurs)
+\end{lstlisting}
+
+\paragraph{3. Exporter.}
+\begin{lstlisting}
+$ sprite-cli export perso-alice.rsprite --format alice-basic --out bas
+bas/perso.bas (1584 octets)
+bas/perso.c10 (1656 octets)
+bas/perso.manifest.txt (2707 octets)
+\end{lstlisting}
+\begin{description}
+  \item[\fichier{perso.bas}] le programme en texte, à lire, à imprimer ou
+    à taper ;
+  \item[\fichier{perso.c10}] le même programme \textbf{tokenisé} sur une
+    cassette, tel que l'écrirait \texttt{CSAVE "SPRITES"} ;
+  \item[\fichier{perso.manifest.txt}] le manifeste
+    (section~\ref{sec:basic-alice-manifeste}).
+\end{description}
+
+\paragraph{4. Lancer.} Dans un émulateur ou sur la machine, la cassette se
+charge par \texttt{CLOAD "SPRITES"} et se lance par \texttt{RUN} ; le
+programme se tape aussi au clavier tel quel (il est en majuscules), puis
+\texttt{RUN}. Au lancement, il protège le bloc, règle l'EF9345, lit les
+\texttt{DATA}, remplit l'écran de cellules unies de couleur et pose le
+personnage en colonne~1, rangée~1 (figure~\ref{fig:basic-alice-capture})
+en 27~secondes environ (mesurées dans l'émulateur), puis tourne sur sa
+ligne \texttt{150 GOTO 150}.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.6\textwidth]{figures/captures/alice-basic.png}
+  \caption[Alice : programme \id{alice-basic} dans MAME]{Le programme
+    \fichier{perso.bas} de l'étape~3 tapé au clavier puis lancé par
+    \texttt{RUN} dans MAME~0.264 (pilote \texttt{alice32}, 8~Ko, ROM
+    d'origine) : capture réelle de 336×270~points (bordure comprise),
+    prise par \id{sprite-verify alice-basic} (cas \texttt{manuel}) une
+    fois le programme sur sa boucle finale ; elle est identique, point
+    pour point, au modèle de l'éditeur. Le personnage, de 4×4~cellules,
+    est posé sur le fond ; ses cellules transparentes laissent le fond
+    en place.}
+  \label{fig:basic-alice-capture}
+\end{figure}
+
+\subsection{Le programme produit}
+\label{sec:basic-alice-programme}
+
+\fichier{perso.bas} a 26~lignes (la ligne~80 est coupée ici pour la
+page ; les \texttt{DATA} sont abrégées) :
+\begin{lstlisting}
+10 REM PERSO - MATRA ALICE 32 / ALICE 90
+20 REM S=SPRITE F=FRAME X=0-39 Y=0-23 GOSUB 160
+30 REM R : 0 AFFICHE, 1 HORS ECRAN, 2 INCONNU, 3 ARGUMENT REFUSE
+40 CLEAR 100,20423
+50 B=20424:C=0
+60 POKE 48929,52:POKE 48936,132:POKE 48929,8:POKE 48936,135
+70 FOR K=1 TO 6:READ A,P:POKE 48934,A:C=C+A+P
+80 FOR T=P TO P+36 STEP 4:READ V:POKE 48929,V:POKE 48935,T
+   :POKE 48936,48:C=C+V:NEXT T,K
+90 FOR I=0 TO 54:READ V:POKE B+I,V:C=C+V:NEXT I
+100 IF C<>6795 THEN PRINT "ERREUR DANS LES DATA":END
+110 DIM Q(7):FOR K=0 TO 7:Q(K)=17*K:NEXT K
+120 POKE 48929,0:POKE 48930,128:FOR J=0 TO 24:Y=J+7:IF J=0 THEN Y=0
+130 POKE 48934,Y:POKE 48935,0:FOR I=0 TO 39:POKE 48931,Q((I+J) AND 7):POKE 48936,1:NEXT I,J
+140 S=0:F=0:X=1:Y=1:GOSUB 160
+150 GOTO 150
+160 R=3:IF S<0 OR F<0 OR X<0 OR Y<0 OR S<>INT(S) OR F<>INT(F) OR X<>INT(X) OR Y<>INT(Y) THEN RETURN
+170 R=2:IF S>=PEEK(B) THEN RETURN
+180 IF F>=PEEK(B+1+S) THEN RETURN
+190 P=B+1+2*PEEK(B)+2*(PEEK(B+1+PEEK(B)+S)+F):P=256*PEEK(P)+PEEK(P+1)
+200 W=PEEK(P):H=PEEK(P+1):R=1:IF X+W>40 OR Y+H>24 THEN RETURN
+210 FOR J=Y+8 TO Y+H+7:POKE 48934,J:FOR I=X TO X+W-1:P=P+3:IF PEEK(P)=0 THEN 230
+220 POKE 48929,PEEK(P-1):POKE 48930,PEEK(P):POKE 48931,PEEK(P+1):POKE 48935,I:POKE 48936,0
+230 NEXT I,J:R=0:RETURN
+240 DATA 32,0,0,0,0,0,0,0,0,0,0,0,32,1,0,0,0,224,248,252,...
+...
+\end{lstlisting}
+Il se lit ainsi :
+\begin{description}
+  \item[Lignes 10 à 30] titre, forme d'un affichage et codes de retour.
+  \item[Lignes 40 et 50] \texttt{CLEAR 100,20423} abaisse le haut de la
+    mémoire du BASIC juste sous le bloc~\texttt{B} des frames, qui finit
+    au haut de la mémoire du démarrage (20\,478 sur une Alice~32 de
+    8~Ko) ; \texttt{C} reçoit la somme de contrôle.
+  \item[Ligne 60] réglage de l'EF9345 : le registre \texttt{DOR} (choix
+    des jeux de caractères redéfinis, 52 = \texttt{\$34} en bichrome, 19
+    = \texttt{\$13} en quadrichrome), puis \texttt{ROR} = 8 (début de
+    page, la valeur du BASIC).
+  \item[Lignes 70 et 80] les caractères redéfinis : pour chacun, son
+    adresse dans la mémoire vidéo puis ses 10~tranches, écrites par la
+    commande \texttt{OCT} (\texttt{POKE 48936,48}).
+  \item[Lignes 90 et 100] recopie du bloc (table des sprites, puis les
+    frames) et contrôle de la somme de toutes les \texttt{DATA}.
+  \item[Lignes 110 à 150] l'exemple : écran rempli de cellules unies de
+    couleur (colonne + rangée) modulo~8, rangée de service comprise, un
+    affichage par frame (le sprite ne bouge pas : les frames sont posées
+    côte à côte), puis la boucle finale.
+  \item[Lignes 160 à 230] le sous-programme d'affichage.
+  \item[Lignes 240 et suivantes] les \texttt{DATA}.
+\end{description}
+
+\subsection{Afficher : \texttt{GOSUB}}
+\label{sec:basic-alice-appel}
+
+Pour afficher la frame \texttt{F} du sprite \texttt{S}, coin supérieur
+gauche en colonne \texttt{X} (0 à 39) et rangée \texttt{Y} (0 à 23, de
+haut en bas ; la position se donne \textbf{à la cellule près}, 8~points
+sur 10~lignes) :
+\begin{lstlisting}
+1000 S=0:F=1:X=12:Y=5:GOSUB 160
+\end{lstlisting}
+Le numéro de la ligne du sous-programme est dans la ligne~20 et dans le
+manifeste. Les cellules transparentes ne sont pas écrites : le fond y
+reste. Le sprite doit tenir \textbf{entier} à l'écran.
+
+\paragraph{Code de retour.} \texttt{R} vaut 0 si la frame est affichée,
+1 si elle dépasse l'écran, 2 si le sprite ou la frame n'existe pas, 3 si
+l'un des quatre nombres est négatif ou non entier ; dans ces trois
+derniers cas, rien n'est écrit. Les quatre valeurs ont été relevées dans
+l'émulateur (section~\ref{sec:basic-verif}). Rien n'est sauvé sous le
+sprite : pour animer, reposez le fond vous-même (une cellule unie se
+pose comme à la ligne~130).
+
+\subsection{Ajouter son propre programme}
+\label{sec:basic-alice-ajout}
+
+Avec \texttt{exemple=non}, la ligne \texttt{END} suit la lecture des
+\texttt{DATA} ; remplacez-la par votre programme. Attention :
+\begin{itemize}
+  \item ne changez pas \texttt{B} (adresse du bloc) et n'écrivez rien de
+    \texttt{B} jusqu'au haut de la mémoire du démarrage ; un nouveau
+    \texttt{CLEAR} doit garder un haut au plus égal à \texttt{B-1} ;
+  \item le sous-programme modifie les variables \texttt{P}, \texttt{W},
+    \texttt{H}, \texttt{I}, \texttt{J} et \texttt{R} : ne comptez pas sur
+    elles d'un appel à l'autre (une boucle \texttt{FOR I} qui appelle le
+    sous-programme doit prendre un autre nom) ;
+  \item en bichrome, \texttt{DOR} = \texttt{\$34} remplace le jeu
+    semi-graphique du BASIC par les caractères redéfinis : les
+    caractères graphiques d'un \texttt{PRINT} n'apparaissent plus tels
+    quels ; \texttt{POKE 48929,19:POKE 48936,132} rend le jeu au BASIC,
+    mais les sprites affichés ne sont plus corrects ;
+  \item \texttt{PRINT} écrit du texte à la place du curseur du BASIC ;
+    évitez le défilement de l'écran (le BASIC le fait par recopie dans la
+    mémoire vidéo ; son effet sur les sprites posés n'a pas été
+    vérifié) ; \texttt{CLS} efface tout.
+\end{itemize}
+
+\paragraph{Mémoire et refus.} Le programme, ses variables, 256~octets de
+pile et 100~octets de chaînes doivent tenir sous le bloc des frames.
+L'export fait ce calcul pour la RAM visée (option \id{memoire} :
+\texttt{8} pour l'Alice~32, par défaut, \texttt{24} pour l'Alice~32 avec
+l'extension de 16~Ko, \texttt{32} pour l'Alice~90) et refuse ce qui ne
+tient pas, en donnant le dépassement et une piste. Les \texttt{DATA}
+prennent environ 3,5~octets de programme par octet de données (un
+caractère redéfini en occupe 12) ; le programme le plus proche de la
+limite de 8~Ko vérifié dans l'émulateur a 5\,703~octets. Avec \texttt{memoire=24} ou \texttt{32}, le
+programme vérifie au lancement que la machine a bien cette RAM, et
+s'arrête sinon avec le message \texttt{MEMOIRE INSUFFISANTE}
+(figure~\ref{fig:basic-alice-refus}). Exemple réel avec un écran entier de
+300~caractères différents (\fichier{plein.rsprite}, importé d'un PNG) :
+\begin{lstlisting}
+$ sprite-cli export plein.rsprite --format alice-basic --out p
+erreur : export non pris en charge : mémoire insuffisante : programme BASIC de 22887 octets en 13126, variables, 256 octets de pile et 100 de chaînes sous le bloc des frames de 2887 octets en 17592 : 18938 octets de trop (memoire=8) ; réduire les frames (option frames) ou viser plus de mémoire (memoire=24 avec l'extension de 16 Ko, memoire=32 sur l'Alice 90)
+$ sprite-cli export plein.rsprite --format alice-basic --opt memoire=24 --out p
+erreur : export non pris en charge : mémoire insuffisante : programme BASIC de 22962 octets en 13126, variables, 256 octets de pile et 100 de chaînes sous le bloc des frames de 2887 octets en 33976 : 2629 octets de trop (memoire=24) ; réduire les frames (option frames) ou viser l'Alice 90 (memoire=32)
+$ sprite-cli export plein.rsprite --format alice-basic --opt memoire=32 --out p
+p/plein.bas (23853 octets)
+p/plein.c10 (23791 octets)
+p/plein.manifest.txt (2897 octets)
+$ sprite-cli export perso-alice.rsprite --format alice-basic --opt nom=perso --out x
+erreur : export non pris en charge : option nom : « perso » (1 à 8 lettres majuscules ou chiffres)
+\end{lstlisting}
+La taille du programme dépend de la langue choisie (les \texttt{REM} et
+les messages sont traduits) : la limite est recalculée à chaque export.
+Ce programme plein écran met un peu plus de trois minutes à s'afficher
+(mesure dans l'émulateur).
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.6\textwidth]{figures/captures/alice-basic-refus.png}
+  \caption[Alice : programme \texttt{memoire=24} sur une Alice~32 de
+    8~Ko]{Cas \texttt{refus-8k} de \id{sprite-verify alice-basic}
+    (MAME~0.264, pilote \texttt{alice32} de 8~Ko, capture réelle) : un
+    programme exporté avec \texttt{memoire=24}, chargé par
+    \texttt{CLOAD "SPRITES"} puis lancé par \texttt{RUN}, s'arrête avec
+    le message \texttt{MEMOIRE INSUFFISANTE (24 KO REQUIS)} avant de
+    toucher à la mémoire ou à l'EF9345.}
+  \label{fig:basic-alice-refus}
+\end{figure}
+
+\subsection{Options de \id{alice-basic}}
+\label{sec:basic-alice-options}
+
+\begin{center}
+\begin{tabular}{@{}lp{0.62\linewidth}l@{}}
+  \toprule
+  Option & Rôle & Défaut \\
+  \midrule
+  \id{ligne} & premier numéro de ligne & 10 \\
+  \id{pas} & pas de numérotation (numéros jusqu'à 63\,999) & 10 \\
+  \id{exemple} & ajouter le programme d'exemple (\texttt{oui}/\texttt{non}) & oui \\
+  \id{frames} & frames exportées de chaque sprite, \enquote{a-b} & toutes \\
+  \id{memoire} & RAM visée : \texttt{8} (Alice~32), \texttt{24} (Alice~32 avec l'extension de 16~Ko) ou \texttt{32} (Alice~90) & 8 \\
+  \id{nom} & nom du programme sur la cassette (1 à 8 lettres majuscules ou chiffres) & SPRITES \\
+  \bottomrule
+\end{tabular}
+\end{center}
+
+\subsection{Le manifeste}
+\label{sec:basic-alice-manifeste}
+
+Partie \texttt{Contenu} du manifeste de l'étape~3 (sortie réelle) :
+\begin{lstlisting}
+## Contenu
+perso.bas : programme Micro Color BASIC (26 lignes de 127 caractères au plus), à taper ou à lire ; perso.c10 : programme tokenisé (1337 octets) sur cassette, CLOAD"SPRITES" puis RUN.
+Mémoire (memoire=8) : programme en 13126 ; CLEAR 100,20423 ; bloc des frames de 55 octets en 20424 (B) jusqu'au MEMSIZ de départ 20478 ; 6 caractères redéfinis (DOR = $34) et le bloc lus depuis les DATA à partir de la ligne 240 (somme 6795) ; 5444 octet(s) libre(s).
+afficher : S=sprite ; F=frame ; X=colonne (0–39) ; Y=rangée (0–23) ; GOSUB 160 ; R = 0 affiché, 1 hors de l'écran (rien d'écrit), 2 sprite ou frame inexistant, 3 argument refusé (négatif ou non entier) ; variables modifiées : P, W, H, I, J, R.
+sprite 0 : « perso », 1 frame(s) de 50 octets.
+exemple : écran rempli de cellules unies de couleur (colonne + rangée) mod 8, puis 1 affichage(s) sur 1 frame(s) ; boucle finale 150.
+DOR = $34 déplace le jeu semi-graphique G'11 du BASIC : POKE 48929,19:POKE 48936,132 le rend au BASIC (les sprites affichés ne sont alors plus corrects).
+\end{lstlisting}
+
+\paragraph{Vérification.} \id{sprite-verify alice-basic} lance
+MAME~0.264 avec les ROM d'origine de l'Alice (pilotes \texttt{alice32}
+en 8 et 24~Ko et \texttt{alice90}), \textbf{tape le programme au clavier}
+ou le \textbf{charge depuis la cassette} exportée (\texttt{CLOAD}), relit
+le programme en mémoire (identique, octet pour octet, au programme
+tokenisé par l'éditeur), tape des lignes de test qui rangent les codes
+\texttt{R} en mémoire, lance le programme, compte les accès aux registres
+de l'EF9345 (exactement ceux des \texttt{POKE} du programme), attend la
+boucle finale et compare l'écran entier au modèle de l'éditeur :
+\textbf{0~point différent} et codes conformes dans les neuf exécutions
+affichées (section~\ref{sec:basic-verif}), dont le programme de ce pas à
+pas (figure~\ref{fig:basic-alice-capture}), les deux modes, les jeux de
+caractères pleins (300 et 400~caractères), l'extension de 24~Ko et un
+programme à 4~octets de la limite de 8~Ko ; dans les deux autres, le
+refus de la figure~\ref{fig:basic-alice-refus}. Statut : \textbf{validé par
+émulateur} ; non essayé sur matériel.
+
 \section{Sinclair QL : \id{ql-basic} et \id{ql-basic-ext}}
 \label{sec:basic-ql}
 
@@ -13668,6 +13994,35 @@ chargé avec le Plus~3 affiche son message et s'arrête
 disquette ADFS et le matériel réel.
 \end{verif}
 
+\begin{verif}
+\id{alice-basic} est \textbf{validé par émulateur} (14~décembre 2026,
+MAME~0.264, pilotes \texttt{alice32} en 8~Ko et en 24~Ko
+(\texttt{-ramsize 24K}) et \texttt{alice90} ; ROM de l'utilisateur lues
+en place). La commande \lstinline{cargo run -p sprite-verify -- alice-basic}
+\textbf{tape le programme au clavier} ou le \textbf{charge depuis la
+cassette} exportée (\texttt{CLOAD "SPRITES"}), relit le programme en
+mémoire (identique, octet pour octet, au programme tokenisé par
+l'éditeur), tape des lignes de test qui rangent les codes \texttt{R} en
+mémoire, lance le programme, compte les accès aux registres de l'EF9345
+(autant que de \texttt{POKE} du programme, aucun autre), attend la
+boucle finale et compare la capture entière (336×270~points) au modèle
+de l'éditeur : \textbf{0~point différent} et codes attendus (0, 1, 2
+et~3, 20~relevés) dans les neuf exécutions affichées : programme de la
+section~\ref{sec:basic-alice} tapé, bichrome à deux sprites avec onze
+codes (tapé sur l'Alice~32, chargé sur l'Alice~90), quadrichrome
+numéroté de 5 en~5 avec neuf codes (chargé sur l'Alice~32, tapé sur
+l'Alice~90), 320×80 sur l'Alice~32 de 24~Ko, écrans pleins de 300
+(bichrome) et 400 (quadrichrome) caractères sur l'Alice~90, et un
+programme à 4~octets de la limite de 8~Ko. Dans les deux dernières, un
+programme \texttt{memoire=24} lancé sur une Alice~32 de 8~Ko, tapé puis
+chargé, affiche son message et s'arrête
+(figure~\ref{fig:basic-alice-refus}). Le programme n'attend pas la fin
+de chaque commande de l'EF9345 : l'écart le plus court mesuré entre une
+commande et l'accès suivant (7,25~ms) dépasse de loin la durée d'une
+commande selon la fiche technique (quelques microsecondes, 108 au pire).
+Non essayé sur matériel.
+\end{verif}
+
 \section{Limites}
 \label{sec:basic-limites}
 
@@ -13763,6 +14118,13 @@ disquette ADFS et le matériel réel.
     chaque ligne dans un émulateur ; pas de sauvegarde du fond ; pas de
     disquette ADFS ; BBC Micro et Master non visés ; non essayé sur
     matériel (section~\ref{sec:basic-electron}).
+  \item \textbf{Micro Color BASIC} (\id{alice-basic}, Alice~32 et~90) :
+    affichage lent, tout en BASIC (environ 27~secondes pour le pas à pas,
+    plus de trois minutes pour un écran plein de 300~caractères,
+    mesurées dans l'émulateur) ; position à la cellule près ; programme
+    limité à environ 5,7~Ko sur l'Alice~32 de 8~Ko ; en bichrome, le jeu
+    semi-graphique du BASIC est remplacé ; pas de sauvegarde du fond ;
+    non essayé sur matériel (section~\ref{sec:basic-alice}).
   \item \textbf{Pas de découpage} aux bords de l'écran : un sprite qui
     dépasserait n'est pas dessiné du tout (sauf les sprites matériels du
     Picocomputer 6502, que le VGA découpe lui-même).

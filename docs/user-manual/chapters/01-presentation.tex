@@ -315,7 +315,13 @@ Concrètement, l'éditeur :
         les frames ; routines 6803 et cassette \fichier{.c10} d'exemple
         chargée par \texttt{CLOADM}, \textbf{validées par émulateur} dans
         MAME sur l'Alice~32 (8 et 24~Ko) et l'Alice~90
-        (section~\ref{sec:alice}) ; pas encore d'export BASIC ;
+        (section~\ref{sec:alice}) ; programme \textbf{Micro Color
+        BASIC} sans code machine, qui écrit les caractères et les
+        cellules dans l'EF9345 par \texttt{POKE} (\id{alice-basic},
+        texte \fichier{.bas} et cassette \fichier{.c10} du programme
+        tokenisé), \textbf{validé par émulateur} sur l'Alice~32 (8 et
+        24~Ko) et l'Alice~90, programme tapé au clavier ou chargé par
+        \texttt{CLOAD} (section~\ref{sec:basic-alice}) ;
       \item \textbf{Graphic~II sur le MSX1 et le TI-99/4A} (12 décembre
         2026) : le mode logiciel de l'ADAM, SCREEN~2 du MSX, devient
         aussi un mode de ces deux machines (même VDP) ; cartouche

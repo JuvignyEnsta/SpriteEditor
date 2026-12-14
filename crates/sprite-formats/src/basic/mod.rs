@@ -18,6 +18,7 @@
 //! noms de variables et de procédures ne sont jamais traduits.
 
 pub mod adam;
+pub mod alice;
 pub mod amos;
 pub mod apple2;
 pub mod atari8;

@@ -206,6 +206,39 @@ pub fn encode_frame(
     Ok(out)
 }
 
+/// Cassette `.c10` d'un programme BASIC tokenisé (`CLOAD"NOM"` puis
+/// `RUN`) : en-tête de 15 octets comme celui que `CSAVE` construit en
+/// `$325F` (relevé dans MAME 0.264, section `[alice-basic]` de
+/// `docs/hardware/verification.md`) : nom sur 8 octets, type 0 (programme
+/// BASIC), drapeaux ASCII et de pause à 0, `$0000`, puis la **longueur du
+/// programme** (poids fort d'abord) ; `program` = octets de `TXTTAB` à
+/// `VARTAB` − 1 (lignes, puis les deux octets nuls de fin), en blocs de
+/// 255 octets. Lecture : [`crate::native::dragon::read_cas`] (la longueur
+/// y paraît comme adresse de chargement).
+///
+/// ```
+/// use sprite_formats::native::alice::c10_basic;
+/// use sprite_formats::native::dragon::read_cas;
+/// let f = read_cas(&c10_basic("PROBE", &[0x33, 0x4E, 0, 1, 0x83, 0x20, 0x41, 0, 0, 0]).unwrap()).unwrap();
+/// assert_eq!((f.name.as_str(), f.file_type, f.exec, f.load), ("PROBE", 0, 0, 10));
+/// assert_eq!(f.data.len(), 10);
+/// ```
+///
+/// # Erreurs
+/// Nom vide, de plus de 8 caractères ou non ASCII ; programme de plus de
+/// 65 535 octets.
+pub fn c10_basic(name: &str, program: &[u8]) -> Result<Vec<u8>, FormatError> {
+    let len = u16::try_from(program.len()).map_err(|_| {
+        FormatError::Unsupported(tr!(
+            "programme de {} octets : plus que les 65 535 adressables par le 6803",
+            program.len()
+        ))
+    })?;
+    // Arguments : type, adresse de chargement (octets 13-14 de l'en-tête),
+    // adresse d'exécution (octets 11-12).
+    crate::native::dragon::cas_with_type(name, 0, len, 0, program)
+}
+
 /// Organisation mémoire des programmes d'exemple (option `memoire`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Memory {

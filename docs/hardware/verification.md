@@ -4291,7 +4291,7 @@ Identifiant `alice` (aucun profil n'existait ; l'Alice dérive du TRS-80
 MC-10, mais son MC6847 est remplacé par l'EF9345, section `[ef9345]`).
 Tranche : profil, deux modes de sprites logiciels, exports natifs et
 6803, programme d'exemple sur cassette `.c10`, vérification dans MAME ;
-pas d'export BASIC (technique recommandée : ADR-092).
+export BASIC dans la tranche suivante (`[alice-basic]`, ADR-093).
 
 **Sources** (lues le 2026-12-14) :
 
@@ -4411,6 +4411,116 @@ de travail sous `target/verify/alice/` seulement, sans ROM.
   pixels et clavier non mesurés ; rien d'essayé sur matériel ;
 - le premier modèle « Alice » (1983, MC6847, pilote `alice`) n'est
   **pas** visé : il n'a pas d'EF9345.
+
+### [alice-basic] Matra Alice 32 et Alice 90 — programme Micro Color BASIC sans code machine (`alice-basic`, demande de l'utilisateur, 2026-12-14, ADR-093)
+
+**Sources** : ROM de l'utilisateur (jeu `alice32.zip` de MAME, lu en place
+par `-rompath`, jamais copié ni extrait ; voir `[alice]`) ; MAME 0.264
+(pilotes `alice32`, `alice32 -ramsize 24K`, `alice90`) ; fiche technique
+de l'EF9345 (SGS-Thomson, tableau 4 « temps d'exécution » et note 4, voir
+`[ef9345]`) ; **mesures** par des sondes Lua lancées par
+`sprite-verify alice` en mode sonde (`ALICE_PROBE`) : texte tapé par
+`natkeyboard`, page zéro du BASIC, copie de la RAM et de la ROM (relue
+dans l'émulateur, jamais écrite dans le dépôt), sonde d'écriture sur
+`$BF20`–`$BF2F`, mémoire vidéo lue par l'espace `videoram` de l'EF9345.
+Aucune ROM d'une autre machine (MC-10, Color Computer) n'a été ouverte :
+la table des mots-clés et les règles de tokenisation ont été relevées dans
+la ROM de l'Alice, dans l'émulateur.
+
+**BASIC et mémoire** (mesurés, Alice 32 en 8 Ko sauf mention) :
+
+| Fait | Mesure | Conséquence |
+|---|---|---|
+| Version | bannière du *Micro Color BASIC 1.0* ; table des mots-clés en ROM à `$E045` : **73** mots, jetons `$80`–`$C8` (`FOR` … `MEM`), fonctions sur un octet ; ni `ELSE`, ni `'`, `USR` présent (`$B4`) | tokeniseur de l'éditeur (`basic::alice::KEYWORDS`) |
+| Nombres | `10 PRINT &H10` → `?SN ERROR IN 10` | `DATA` et adresses en décimal |
+| Page zéro | `TXTTAB` `$93` (= `$3346` sur les trois configurations), `VARTAB` `$95`, `ARYTAB` `$97`, `ARYEND` `$99`, `FRETOP` `$9B`, `MEMSIZ` `$A1` (`$4FFE`, `$8FFE`, `$AFFE` au démarrage), `CURLIN` `$E2` (`$FFFF` en mode direct) | contrôle de la RAM par `PEEK(161)*256+PEEK(162)` ; fin de la vérification par `CURLIN` |
+| `CLEAR n,h` | `CLEAR 100,16000` : `MEMSIZ` = `$3E7F` (h − 1), `FRETOP` = `MEMSIZ` − 100, pile du 6803 juste sous `FRETOP` (`S` = `$3E11`) ; au démarrage `FRETOP` = `$4F9A` (100 octets de chaînes) | bloc des frames au-dessus de `h` ; un second `RUN` repasse le contrôle de la RAM (`MEMSIZ` = B − 2) |
+| Ligne tapée | **127** premiers caractères gardés (numéro compris) ; `64000 END` → `?SN ERROR` | lignes produites ≤ 127 caractères, numéros ≤ 63 999 |
+| Clavier (`natkeyboard`) | tape `A`–`Z`, `0`–`9`, espace et `!"#$%&'()*+,-./:;<=>?@` ; `[\]^_` et au-delà perdus | textes des `REM` et messages réduits à ces caractères (`alice_basic_text`) |
+| EF9345 et ROM | 0 écriture dans `$BF20`–`$BF2F` en 1 s de `10 GOTO 10` ; `PRINT` après des `POKE` dans les registres écrit à la place du curseur (la ROM repositionne R6/R7) ; défilement du texte par recopie (`ROR` reste `$08`) | le programme ne sauve aucun registre ; `ROR` = 8 écrit au début |
+| RAM libre de `$3000`–`$31FF` | lue `$FF` sauf `$3008`–`$301C` (variables de la ROM) | codes de la vérification rangés en `$3100` |
+
+**Programme en mémoire et cassette** (mesurés) :
+
+- ligne : adresse de la ligne suivante (2 octets, **poids fort d'abord**),
+  numéro (2 octets), texte tokenisé, `$00` ; fin = deux octets nuls ;
+  tokenisation de Microsoft : espaces qui suivent le numéro retirés, autres
+  espaces gardés, mots-clés remplacés à toute position hors des chaînes,
+  `?` = `PRINT` (`$86`), reste de la ligne tel quel après `REM`, texte d'un
+  `DATA` gardé jusqu'au `:` (lignes tapées par les sondes, toutes reproduites
+  par `basic::alice::tests::crunch_matches_the_rom`) ;
+- `CSAVE` écrit un en-tête de 15 octets (nom sur 8, type 0, drapeaux 0 et
+  0, `$0000`, puis la **longueur du programme**, poids fort d'abord : `$000A`
+  pour 10 octets) et la mémoire de `TXTTAB` à `VARTAB − 1` ; l'export écrit
+  la même cassette `.c10` (`native::alice::c10_basic`) ; `CLOAD"NOM"` la
+  charge en `$3346` (lecture lancée par `play()`, l'Alice ne commande pas
+  le moteur).
+
+**Temps d'exécution et `BUSY`** : la fiche donne, en unités d'environ
+1 µs, 2 pour `IND`, 4 pour `KRF` et `OCT` en écriture, plus au pire 104 µs
+de suspension (note 4 : dernière et première ligne d'une rangée
+affichée) ; elle impose d'attendre la fin d'une commande avant d'accéder
+de nouveau aux registres. Le programme n'interroge pas `BUSY`
+(`PEEK(48928)>127`) : mesuré dans les 11 exécutions de la vérification,
+l'écart le plus court entre l'accès à `$BF28` et l'accès suivant aux
+registres est de **7 250 µs** (bichrome et quadrichrome pleins sur
+l'Alice 90 ; 8 069 µs sur l'Alice 32), soit plus de 60 fois le pire
+cas de la fiche. MAME n'émule pas `BUSY` (`[ef9345]`) : la mesure porte sur
+le temps du BASIC (horloge du 6803 émulée), pas sur le circuit.
+
+**Décisions** (`basic::alice`, `export::AliceBasic`) : voir ADR-093 ;
+famille D, sans code machine ; `CLEAR 100,B−1` ; `DOR` et `ROR` par
+`IND` ; caractères en `DATA` (R6, R7, 10 tranches) écrits par `OCT` ;
+bloc B (table des sprites, adresses absolues des frames, frames `.alf`)
+recopié par `POKE` ; somme de contrôle ; sous-programme `GOSUB` : code 3
+si `S`, `F`, `X` ou `Y` est négatif ou non entier, 2 si le sprite ou la
+frame n'existe pas, 1 si la frame déborde, 0 affichée (une commande `KRF`
+par cellule opaque) ; place : programme + 7 × 16 octets de variables
+(+ 47 pour `DIM Q(7)`) + 256 de pile + 100 de chaînes sous B, contrôlée à
+l'export pour `memoire` et, pour 24 et 32, au lancement (`MEMSIZ` du
+démarrage).
+
+**Vérification** (`sprite-verify alice-basic`, 2026-12-14, MAME 0.264
+sans fenêtre) : programme `.bas` tapé (ligne par ligne, attente que
+`VARTAB` change puis 1 s) ou `.c10` chargé par `CLOAD"SPRITES"` ; mémoire
+`TXTTAB`–`VARTAB` comparée au texte tokenisé par l'éditeur ; lignes de
+test (codes rangés par `POKE 12544+k,R`) tapées avant la boucle finale ;
+`$3100`–`$311F` remplis de `$FF`, `RUN` ; accès aux registres de
+l'EF9345 comptés (sonde d'écriture) tant que `CURLIN` ≠ `$FFFF` ;
+attente que `CURLIN` reste 30 images sur la boucle finale ; codes, nombre
+d'accès et capture (336×270) comparés au modèle (`native::alice::Screen` :
+caractères et frames encodés par `alice-chars`, `DOR`, fond (colonne +
+rangée) mod 8, appels simulés d'après le texte).
+
+| Cas | Contenu | Exécutions | Résultat |
+|---|---|---|---|
+| `manuel` | `examples/spectrum-perso.rsprite` converti en bichrome (réparé), options par défaut : 26 lignes, 1 337 octets, 6 caractères | `alice32` tapé | programme identique, 2 276 accès = attendus, **0 pixel différent** (`RUN` → boucle : 27 s) |
+| `bichrome` | 32×20 (2 frames) et 16×10 ; 11 codes (2, 2 : S = 9, F = 9 ; 3, 3, 3 : X = −1, X = 0,5, S = 0,5 ; 1, 1 : bord droit, bas ; 0 : coin bas droit ; 1 : X = 1E9 ; 0 ; 2 : frame absente) | `alice32` tapé, `alice90` `CLOAD` | identique, codes conformes, 2 313 accès, **0 pixel différent** |
+| `quadrichrome` | 12×20 (2 frames) et 8×10, `ligne=100`, `pas=5` ; 9 codes | `alice32` `CLOAD`, `alice90` tapé | identique, codes conformes, 2 453 accès, **0 pixel différent** |
+| `memoire24` | bichrome 320×80 (2 frames, trop grand pour 8 Ko), `memoire=24` | `alice32 -ramsize 24K` `CLOAD` (9 701 octets) | identique, 6 936 accès, **0 pixel différent** |
+| `refus-8k` | bichrome 16×10, `memoire=24` | `alice32` (8 Ko) tapé et `CLOAD` | `MEMOIRE INSUFFISANTE (24 KO REQUIS)` affiché, retour au mode direct, `MEMSIZ` resté `$4FFE` (`CLEAR` jamais exécuté) |
+| `bichrome-plein` | 320×240, 300 caractères (G'0, G'10, G'11 pleins), `memoire=32` | `alice90` `CLOAD` (22 962 octets) | identique, 16 180 accès, **0 pixel différent** (`RUN` → boucle : 198 s) |
+| `quadrichrome-plein` | 160×240, 400 caractères (Q4–Q7 pleins), `memoire=32` | `alice90` `CLOAD` (24 533 octets) | identique, 19 280 accès, **0 pixel différent** |
+| `limite` | bichrome, `memoire=8`, sprite le plus haut accepté pour chaque largeur, celui qui laisse le moins de place : **4 octets** libres annoncés | `alice32` `CLOAD` (5 703 octets) | identique, 4 656 accès, **0 pixel différent** ; `FRETOP` − `ARYEND` = 260 octets mesurés (256 de pile prévus + 4) |
+
+11 exécutions (4 programmes tapés, 7 chargés par `CLOAD`), tous les
+programmes identiques au texte tokenisé, 20 codes conformes, accès aux
+registres de l'EF9345 égaux à ceux des `POKE` du programme dans les 9
+exécutions affichées (la ROM n'y ajoute rien), **0 pixel différent** sur
+90 720. Aucun processus `mame` restant (`ps`) ; répertoires de travail
+sous `target/verify/alice-basic/` seulement, sans ROM.
+
+**Désaccords et réserves** :
+
+- l'absence d'attente de `BUSY` repose sur la fiche et sur le temps du
+  BASIC mesuré dans l'émulateur ; MAME n'applique pas `BUSY` : un défaut
+  de temps ne s'y verrait pas ; rien d'essayé sur matériel ;
+- MAME à 60 Hz (voir `[alice]`) : les durées mesurées (27 s, 198 s) sont
+  celles de l'émulateur ;
+- l'effet d'un défilement du texte du BASIC sur les sprites posés n'est
+  pas vérifié (documenté comme à éviter) ;
+- en bichrome, `DOR` = `$34` reste en place à la fin : le jeu G'11 du
+  BASIC est remplacé (manifeste, manuel).
 
 ### [atari-st] Atari ST / STE — sprites logiciels en bitplans (jalon 4)
 
@@ -4725,7 +4835,7 @@ positions de la routine `sam_draw_masked` sont des colonnes d'octets
 
 L'outil `sprite-verify` (`cargo run -p sprite-verify -- <cible>`, cibles
 `spectrum`, `c64`, `c64-composite`, `cpc`, `cpcplus`, `cpcplus-composite`, `cpcplus-basic`, `msx1`, `msx1-composite`, `msx2`, `msx2-or`, `msx2-composite`, `msx2plus`, `turbor`, `sam`,
-`amiga`, `amiga-composite`, `aga`, `aga-composite`, `amiga-sw`, `archimedes`, `atari`, `next`, `next-composite`, `oric`, `rp6502`, `rp6502-basic`, `rp6502-composite`, `thomson`, `cga`, `ega`, `gwbasic`, `tandy`, `vga`, `plus4`, `plus4-basic`, `adam`, `hector`, `alice` ou `all`) exécute les exports dans de vrais émulateurs et compare
+`amiga`, `amiga-composite`, `aga`, `aga-composite`, `amiga-sw`, `archimedes`, `atari`, `next`, `next-composite`, `oric`, `rp6502`, `rp6502-basic`, `rp6502-composite`, `thomson`, `cga`, `ega`, `gwbasic`, `tandy`, `vga`, `plus4`, `plus4-basic`, `adam`, `hector`, `alice`, `alice-basic` ou `all`) exécute les exports dans de vrais émulateurs et compare
 l'écran pixel par pixel (ou octet par octet) à un modèle indépendant de
 l'écran attendu. Chaque vérification contrôle aussi que les données
 exportées redonnent le dessin (« dessin ↔ données »). Fichiers, captures et

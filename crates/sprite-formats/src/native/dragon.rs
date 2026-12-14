@@ -391,7 +391,7 @@ pub fn cas_basic(name: &str, program: &[u8]) -> Result<Vec<u8>, FormatError> {
 
 /// En-tête de type `file_type` (0 programme BASIC, 2 code machine), puis
 /// les données en blocs de 255 octets et le bloc de fin.
-fn cas_with_type(
+pub(crate) fn cas_with_type(
     name: &str,
     file_type: u8,
     load: u16,

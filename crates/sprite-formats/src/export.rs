@@ -388,6 +388,7 @@ static EXPORTERS: &[&dyn Exporter] = &[
     &AliceAsm,
     &DragonBasic,
     &ElectronBasic,
+    &AliceBasic,
     &LynxBasic,
     &AtariPmg,
     &AtariPmgAsm,
@@ -9908,6 +9909,268 @@ impl Exporter for AliceAsm {
         });
         Ok(ExportOutput {
             files,
+            manifest,
+            records: Vec::new(),
+        })
+    }
+}
+
+/// Options de l'export Micro Color BASIC de l'Alice.
+const ALICE_BASIC_OPTIONS: &[ExportOption] = &[
+    ExportOption {
+        name: "ligne",
+        description: ts!("premier numéro de ligne"),
+        default: "10",
+    },
+    ExportOption {
+        name: "pas",
+        description: ts!("pas de numérotation"),
+        default: "10",
+    },
+    ExportOption {
+        name: "exemple",
+        description: ts!("ajouter le programme d'exemple (oui/non)"),
+        default: ts!("oui"),
+    },
+    ExportOption {
+        name: "frames",
+        description: ts!("frames exportées de chaque sprite, « a-b » (numéros à partir de 0)"),
+        default: ts!("toutes"),
+    },
+    ExportOption {
+        name: "memoire",
+        description: ts!(
+            "RAM de la machine : 8 (Alice 32 ; frames sous $4FFE), 24 (Alice 32 avec extension de 16 Ko ; sous $8FFE) ou 32 (Alice 90 ; sous $AFFE)"
+        ),
+        default: "8",
+    },
+    ExportOption {
+        name: "nom",
+        description: ts!("nom du programme sur la cassette (1 à 8 lettres majuscules ou chiffres)"),
+        default: "SPRITES",
+    },
+];
+
+/// Statut de `alice-basic` : programme tokenisé comparé à la mémoire de
+/// l'émulateur après la frappe du texte et après `CLOAD` de la cassette,
+/// et `sprite-verify alice-basic` (MAME 0.264, `alice32` et `alice90`,
+/// 8, 24 et 32 Ko : codes rendus et écran entier comparés au modèle).
+const ALICE_BASIC_STATUS: ExportStatus = ExportStatus::EmulatorVerified;
+
+/// Texte d'un `REM` ou d'un message de l'Alice : ASCII, majuscules, sans
+/// guillemet et sans les caractères que le clavier ne tape pas (relevé dans
+/// MAME : `!#$%&'()*+,-./:;<=>?@` passent, `[\]^_` et la suite non).
+fn alice_basic_text(s: &str, max: usize) -> String {
+    crate::basic::basic_ascii(s)
+        .to_uppercase()
+        .chars()
+        .map(|c| match c {
+            '"' => '\'',
+            c if c.is_ascii_alphanumeric() || " !#$%&'()*+,-./:;<=>?@".contains(c) => c,
+            _ => '?',
+        })
+        .collect::<String>()
+        .trim()
+        .chars()
+        .take(max)
+        .collect()
+}
+
+/// Matra Alice 32 et Alice 90 : programme Micro Color BASIC sans code
+/// machine, caractères et frames lus dans des `DATA`, affichage par un
+/// sous-programme qui écrit dans les registres de l'EF9345 (ADR-093).
+pub struct AliceBasic;
+
+impl Exporter for AliceBasic {
+    fn is_basic_program(&self) -> bool {
+        true
+    }
+    fn id(&self) -> &'static str {
+        "alice-basic"
+    }
+    fn name(&self) -> &'static str {
+        t("Matra Alice : programme Micro Color BASIC (POKE dans l'EF9345, sans code machine)")
+    }
+    fn status(&self) -> ExportStatus {
+        ALICE_BASIC_STATUS
+    }
+    fn description(&self) -> &'static str {
+        t(
+            "Programme Micro Color BASIC 1.0 de l'Alice 32 et de l'Alice 90 en texte (.bas, à taper ou à \
+         lire) et tokenisé sur cassette (.c10, CLOAD puis RUN), sans code machine. Le programme abaisse \
+         le haut de la mémoire du BASIC (CLEAR 100,B-1), écrit DOR et ROR de l'EF9345 (POKE 48929,v puis \
+         POKE 48936,132 ou 135), charge les caractères redéfinis depuis des DATA décimales (commande OCT \
+         par POKE 48936,48), recopie la table des sprites et les frames dans le bloc B sous $4FFE, $8FFE \
+         ou $AFFE (memoire=8, 24 ou 32), contrôle la somme des DATA, puis affiche : S=sprite, F=frame, \
+         X=colonne (0 à 39), Y=rangée (0 à 23), GOSUB d ; le sous-programme écrit chaque cellule opaque \
+         par la commande KRF (POKE 48936,0) et rend R = 0 affiché, 1 hors de l'écran (rien d'écrit), \
+         2 sprite ou frame inexistant, 3 argument refusé (négatif ou non entier). Positionnement à la \
+         cellule (8 points × 10 lignes). Refus si le programme ne tient pas. Vérifié dans MAME : \
+         sprite-verify alice-basic.",
+        )
+    }
+    fn supports(&self, machine: &str, mode: &str) -> bool {
+        AliceChars.supports(machine, mode)
+    }
+    fn options(&self) -> &'static [ExportOption] {
+        ALICE_BASIC_OPTIONS
+    }
+    fn export(&self, ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatError> {
+        use crate::basic::alice::{
+            MAX_LINE, MAX_TEXT_LINE, Params, SpriteFrames, placements, program,
+        };
+        let sets = alice_sets(ctx)?;
+        let memory = alice_memory(ctx)?;
+        let tr_mode = ctx.mode.transparency;
+        let (start, step) = crate::basic::numbering(ctx.options, MAX_LINE)?;
+        let name = ctx
+            .options
+            .get("nom")
+            .unwrap_or("SPRITES")
+            .trim()
+            .to_owned();
+        if name.is_empty()
+            || name.len() > 8
+            || !name
+                .bytes()
+                .all(|b| b.is_ascii_uppercase() || b.is_ascii_digit())
+        {
+            return Err(FormatError::Unsupported(tr!(
+                "option nom : « {name} » (1 à 8 lettres majuscules ou chiffres)"
+            )));
+        }
+        let range = frame_range(ctx.options)?;
+        // Frames retenues de chaque sprite, puis jeu de caractères commun.
+        let mut chosen = Vec::new();
+        for &sref in &ctx.sprites {
+            let sprite = ctx.project.sprite(sref)?;
+            let cc = ColorContext::for_sprite(ctx.mode, ctx.project, sprite);
+            chosen.push((sprite, cc, basic_frames(ctx, sref, sprite, range)?));
+        }
+        let charset = alice::Charset::build(
+            sets,
+            tr_mode,
+            chosen
+                .iter()
+                .flat_map(|(_, cc, fs)| fs.iter().map(move |f| (cc, f.frame))),
+        )?;
+        let chars = charset.table();
+        let cell = sets.kind.cell();
+        let mut sprites = Vec::new();
+        let mut sizes = Vec::new();
+        for (sprite, cc, frames) in &chosen {
+            let frames = frames
+                .iter()
+                .map(|f| alice::encode_frame(&charset, cc, f.frame, tr_mode))
+                .collect::<Result<Vec<_>, _>>()?;
+            sizes.push((
+                sprite.size.width / cell.width,
+                sprite.size.height / cell.height,
+                frames.len(),
+            ));
+            sprites.push(SpriteFrames {
+                name: crate::basic::ascii_text(&sprite.name),
+                frames,
+            });
+        }
+        let shows = placements(&sizes);
+        let example = ctx.options.flag("exemple", true)?.then_some(&shows[..]);
+        let rem = |s: String| alice_basic_text(&s, MAX_TEXT_LINE - 10);
+        let title = rem(format!(
+            "{} - {}",
+            crate::basic::ascii_text(&ctx.project.name),
+            t(ctx.machine.name)
+        ));
+        let codes_help = rem(tr!(
+            "R : 0 AFFICHE, 1 HORS ECRAN, 2 INCONNU, 3 ARGUMENT REFUSE"
+        ));
+        let data_message = alice_basic_text(&tr!("ERREUR DANS LES DATA"), 60);
+        let memory_message = alice_basic_text(
+            &tr!("MEMOIRE INSUFFISANTE ({} KO REQUIS)", memory.kib()),
+            60,
+        );
+        let res = program(&Params {
+            sets,
+            memory,
+            chars: &chars,
+            sprites: &sprites,
+            start,
+            step,
+            example,
+            title: &title,
+            codes_help: &codes_help,
+            memory_message: &memory_message,
+            data_message: &data_message,
+        })?;
+        let tape = alice::c10_basic(&name, &res.program)?;
+        let top = crate::basic::alice::memsize(memory);
+        let mut manifest = vec![
+            tr!(
+                "{}.bas : programme Micro Color BASIC ({} lignes de {} caractères au plus), à taper ou à lire ; {}.c10 : programme tokenisé ({} octets) sur cassette, CLOAD\"{name}\" puis RUN.",
+                ctx.base,
+                res.line_count,
+                MAX_TEXT_LINE,
+                ctx.base,
+                res.program.len()
+            ),
+            tr!(
+                "Mémoire (memoire={}) : programme en {} ; CLEAR 100,{} ; bloc des frames de {} octets en {} (B) jusqu'au MEMSIZ de départ {} ; {} caractères redéfinis (DOR = ${:02X}) et le bloc lus depuis les DATA à partir de la ligne {} (somme {}) ; {} octet(s) libre(s).",
+                memory.kib(),
+                crate::basic::alice::TXTTAB,
+                res.base - 1,
+                res.block.len(),
+                res.base,
+                top,
+                res.glyphs,
+                sets.dor,
+                res.data_line,
+                res.checksum,
+                res.spare
+            ),
+            tr!(
+                "afficher : S=sprite ; F=frame ; X=colonne (0–39) ; Y=rangée (0–23) ; GOSUB {} ; R = 0 affiché, 1 hors de l'écran (rien d'écrit), 2 sprite ou frame inexistant, 3 argument refusé (négatif ou non entier) ; variables modifiées : P, W, H, I, J, R.",
+                res.draw_line
+            ),
+        ];
+        if memory != alice::Memory::K8 {
+            manifest.push(tr!(
+                "memoire={} : le programme refuse de tourner (message à l'écran) si le MEMSIZ mesuré par la ROM au démarrage est plus bas que {} (RAM plus petite).",
+                memory.kib(),
+                res.base - 2
+            ));
+        }
+        for (n, s) in sprites.iter().enumerate() {
+            manifest.push(tr!(
+                "sprite {n} : « {} », {} frame(s) de {} octets.",
+                s.name,
+                s.frames.len(),
+                s.frames.first().map_or(0, Vec::len)
+            ));
+        }
+        if example.is_some() {
+            let total: usize = sizes.iter().map(|s| s.2).sum();
+            manifest.push(tr!(
+                "exemple : écran rempli de cellules unies de couleur (colonne + rangée) mod 8, puis {} affichage(s) sur {total} frame(s) ; boucle finale {}.",
+                shows.len(),
+                res.end_line
+            ));
+        }
+        if sets.kind == sprite_hardware::ef9345::CellKind::Bichrome {
+            manifest.push(tr!(
+                "DOR = $34 déplace le jeu semi-graphique G'11 du BASIC : POKE 48929,19:POKE 48936,132 le rend au BASIC (les sprites affichés ne sont alors plus corrects)."
+            ));
+        }
+        Ok(ExportOutput {
+            files: vec![
+                OutputFile {
+                    name: format!("{}.bas", ctx.base),
+                    bytes: res.text.into_bytes(),
+                },
+                OutputFile {
+                    name: format!("{}.c10", ctx.base),
+                    bytes: tape,
+                },
+            ],
             manifest,
             records: Vec::new(),
         })
@@ -25835,5 +26098,156 @@ CONSTANT SN
             );
             std::fs::remove_dir_all(&dir).unwrap();
         }
+    }
+
+    // -----------------------------------------------------------------------
+    // Matra Alice 32 et Alice 90 : programme Micro Color BASIC (ADR-093)
+    // -----------------------------------------------------------------------
+
+    fn alice_basic(p: &Project, opts: &[&str]) -> Result<Vec<OutputFile>, FormatError> {
+        let o = ExportOptions::parse(opts.iter().copied())?;
+        run_export_with(p, "alice-basic", &ExportScope::Project, &o)
+    }
+
+    #[test]
+    fn alice_basic_reference_program_and_cassette() {
+        use crate::basic::alice::{TXTTAB, tokenize};
+        // 16×10 bichrome : cellule 0 = ligne 0 points 0 et 7 rouges sur
+        // fond jaune (vecteur de alice_chars_reference_vector_and_manifest),
+        // cellule 1 transparente.
+        let p = alice_project("sw-bichrome", 16, 10, |x, y| match (x, y) {
+            (8.., _) => None,
+            (0 | 7, 0) => Some(1),
+            _ => Some(3),
+        });
+        let files = alice_basic(&p, &[]).unwrap();
+        let names: Vec<&str> = files.iter().map(|f| f.name.as_str()).collect();
+        assert_eq!(names, ["Demo.bas", "Demo.c10", "Demo.manifest.txt"]);
+        let bas = file_text(&files, ".bas");
+        let lines: Vec<&str> = bas.lines().collect();
+        assert_eq!(
+            lines[..10],
+            [
+                "10 REM DEMO - MATRA ALICE 32 / ALICE 90",
+                "20 REM S=SPRITE F=FRAME X=0-39 Y=0-23 GOSUB 160",
+                "30 REM R : 0 AFFICHE, 1 HORS ECRAN, 2 INCONNU, 3 ARGUMENT REFUSE",
+                "40 CLEAR 100,20465",
+                "50 B=20466:C=0",
+                "60 POKE 48929,52:POKE 48936,132:POKE 48929,8:POKE 48936,135",
+                "70 FOR K=1 TO 2:READ A,P:POKE 48934,A:C=C+A+P",
+                "80 FOR T=P TO P+36 STEP 4:READ V:POKE 48929,V:POKE 48935,T:POKE 48936,48:C=C+V:NEXT T,K",
+                "90 FOR I=0 TO 12:READ V:POKE B+I,V:C=C+V:NEXT I",
+                "100 IF C<>2995 THEN PRINT \"ERREUR DANS LES DATA\":END",
+            ]
+        );
+        assert!(
+            bas.contains("\n140 S=0:F=0:X=1:Y=1:GOSUB 160\n150 GOTO 150\n"),
+            "{bas}"
+        );
+        // DATA : table des caractères sans son compte, puis le bloc
+        // (N = 1, 1 frame, première frame de rang 0, adresse de la frame
+        // 20471 = $4FF7, frame .alf de 8 octets).
+        let data: Vec<u32> = bas
+            .lines()
+            .filter_map(|l| l.split_once(" DATA "))
+            .flat_map(|(_, d)| {
+                d.split(',')
+                    .map(|v| v.parse::<u32>().unwrap())
+                    .collect::<Vec<_>>()
+            })
+            .collect();
+        #[rustfmt::skip]
+        let want = vec![
+            0x20, 0x00, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+            0x20, 0x01, 0x7E, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
+            1, 1, 0, 0x4F, 0xF7, 2, 1, 1, 0x80, 0x31, 0, 0, 0,
+        ];
+        assert_eq!(data, want);
+        assert_eq!(data.iter().sum::<u32>(), 2995);
+        // Le bloc finit au MEMSIZ de départ d'une Alice 32 ($4FFE).
+        assert_eq!(20466 + 13 - 1, 0x4FFE);
+        assert!(bas.lines().all(|l| l.len() <= 127));
+        // Cassette : programme tokenisé, en-tête de type 0, longueur.
+        let tape = files.iter().find(|f| f.name.ends_with(".c10")).unwrap();
+        let f = crate::native::dragon::read_cas(&tape.bytes).unwrap();
+        let prog = tokenize(&bas, TXTTAB).unwrap();
+        assert_eq!((f.name.as_str(), f.file_type, f.exec), ("SPRITES", 0, 0));
+        assert_eq!((f.data, usize::from(f.load)), (prog.clone(), prog.len()));
+        let manifest = file_text(&files, ".manifest.txt");
+        assert!(manifest.contains("CLOAD\"SPRITES\" puis RUN"), "{manifest}");
+        assert!(manifest.contains("DOR = $34"), "{manifest}");
+        assert!(manifest.contains("GOSUB 160"), "{manifest}");
+        assert!(manifest.contains("validé par émulateur"), "{manifest}");
+        let e = find_exporter("alice-basic").unwrap();
+        assert!(e.is_basic_program());
+        assert_eq!(e.status(), ExportStatus::EmulatorVerified);
+        // Sans exemple, autre numérotation, autre nom, 32 Ko : contrôle de
+        // MEMSIZ.
+        let files = alice_basic(
+            &p,
+            &["exemple=non", "ligne=1000", "pas=5", "nom=A1", "memoire=32"],
+        )
+        .unwrap();
+        let bas = file_text(&files, ".bas");
+        assert!(bas.starts_with("1000 REM DEMO"), "{bas}");
+        assert!(
+            bas.contains(
+                "\n1015 IF PEEK(161)*256+PEEK(162)<45040 THEN PRINT \"MEMOIRE INSUFFISANTE (32 KO REQUIS)\":END\n1020 CLEAR 100,45041\n"
+            ),
+            "{bas}"
+        );
+        assert!(bas.contains("\n1055 END\n1060 R=3:"), "{bas}");
+        assert!(!bas.contains("GOTO"), "{bas}");
+        let tape = files.iter().find(|f| f.name.ends_with(".c10")).unwrap();
+        let f = crate::native::dragon::read_cas(&tape.bytes).unwrap();
+        assert_eq!(f.name, "A1");
+        let manifest = file_text(&files, ".manifest.txt");
+        assert!(manifest.contains("plus bas que 45040"), "{manifest}");
+        // Quadrichrome : DOR = $13, fond Q(K) = 2^K.
+        let q = alice_project("sw-quadrichrome", 4, 10, |x, _| {
+            Some([0, 2, 5, 7][x as usize])
+        });
+        let bas = file_text(&alice_basic(&q, &[]).unwrap(), ".bas");
+        assert!(bas.contains("POKE 48929,19:POKE 48936,132"), "{bas}");
+        assert!(bas.contains("V=1:FOR K=0 TO 7:Q(K)=V:V=V+V"), "{bas}");
+        assert!(bas.contains("POKE 48930,224"), "{bas}");
+    }
+
+    #[test]
+    fn alice_basic_refusals() {
+        let p = alice_project("sw-bichrome", 8, 10, |x, _| Some((x % 2) as u32));
+        for opt in [
+            "memoire=16",
+            "nom=",
+            "nom=TROPLONGNOM",
+            "nom=minus",
+            "ligne=64000",
+            "frames=3-4",
+        ] {
+            assert!(alice_basic(&p, &[opt]).is_err(), "{opt}");
+        }
+        assert!(
+            !find_exporter("alice-basic")
+                .unwrap()
+                .supports("dragon", "sw-pmode4-css0")
+        );
+        // Projet non conforme : trois couleurs dans une cellule.
+        let three = alice_project("sw-bichrome", 8, 10, |x, _| Some(x as u32 % 3));
+        assert!(matches!(
+            alice_basic(&three, &[]),
+            Err(FormatError::NotCompliant { .. })
+        ));
+        // 320×80 de 60 motifs : trop pour 8 Ko (pistes), assez pour 24.
+        let big = alice_project("sw-bichrome", 320, 80, |x, y| {
+            let n = (x / 8 + 40 * (y / 10)) as u32 % 60;
+            let k = (x % 8 + 8 * (y % 10)) as u32;
+            Some(u32::from(k < 10 && (n >> k) & 1 == 1))
+        });
+        let e = alice_basic(&big, &[]).unwrap_err().to_string();
+        assert!(
+            e.contains("octets de trop") && e.contains("memoire=24"),
+            "{e}"
+        );
+        assert!(alice_basic(&big, &["memoire=24"]).is_ok());
     }
 }

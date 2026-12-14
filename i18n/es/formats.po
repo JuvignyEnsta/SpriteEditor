@@ -8573,3 +8573,54 @@ msgstr "celda C={c:02X} B={b:02X} A={a:02X} no modelada"
 
 msgid "page de l'EF9345 hors du bloc 0 (ROR = {:02X})"
 msgstr "página del EF9345 fuera del bloque 0 (ROR = {:02X})"
+
+msgid "bloc de {len} octets en {base} : au-delà de 65 535"
+msgstr "bloque de {len} bytes en {base}: más allá de 65 535"
+
+msgid "réduire les frames (option frames) ou viser plus de mémoire (memoire=24 avec l'extension de 16 Ko, memoire=32 sur l'Alice 90)"
+msgstr "reducir los frames (opción frames) o apuntar a más memoria (memoire=24 con la ampliación de 16 KB, memoire=32 en el Alice 90)"
+
+msgid "réduire les frames (option frames) ou viser l'Alice 90 (memoire=32)"
+msgstr "reducir los frames (opción frames) o apuntar al Alice 90 (memoire=32)"
+
+msgid "bloc des frames de {sprites_len} octets : ne tient pas sous {top} ; {}"
+msgstr "bloque de frames de {sprites_len} bytes: no cabe por debajo de {top}; {}"
+
+msgid "table des caractères Alice tronquée"
+msgstr "tabla de caracteres Alice truncada"
+
+msgid "mémoire insuffisante : programme BASIC de {} octets en {}, variables, {STACK_MARGIN} octets de pile et {STRING_SPACE} de chaînes sous le bloc des frames de {} octets en {base} : {} octets de trop (memoire={}) ; {}"
+msgstr "memoria insuficiente: programa BASIC de {} bytes en {}, variables, {STACK_MARGIN} bytes de pila y {STRING_SPACE} de cadenas por debajo del bloque de frames de {} bytes en {base}: {} bytes de más (memoire={}); {}"
+
+msgid "MEMOIRE INSUFFISANTE ({} KO REQUIS)"
+msgstr "MEMORIA INSUFICIENTE ({} KB NECESARIOS)"
+
+msgid "{}.bas : programme Micro Color BASIC ({} lignes de {} caractères au plus), à taper ou à lire ; {}.c10 : programme tokenisé ({} octets) sur cassette, CLOAD\"{name}\" puis RUN."
+msgstr "{}.bas: programa Micro Color BASIC ({} líneas de {} caracteres como máximo), para teclear o leer; {}.c10: programa tokenizado ({} bytes) en cinta, CLOAD\"{name}\" y luego RUN."
+
+msgid "Mémoire (memoire={}) : programme en {} ; CLEAR 100,{} ; bloc des frames de {} octets en {} (B) jusqu'au MEMSIZ de départ {} ; {} caractères redéfinis (DOR = ${:02X}) et le bloc lus depuis les DATA à partir de la ligne {} (somme {}) ; {} octet(s) libre(s)."
+msgstr "Memoria (memoire={}): programa en {}; CLEAR 100,{}; bloque de frames de {} bytes en {} (B) hasta el MEMSIZ inicial {}; {} caracteres redefinidos (DOR = ${:02X}) y el bloque leídos de los DATA a partir de la línea {} (suma {}); {} byte(s) libre(s)."
+
+msgid "afficher : S=sprite ; F=frame ; X=colonne (0–39) ; Y=rangée (0–23) ; GOSUB {} ; R = 0 affiché, 1 hors de l'écran (rien d'écrit), 2 sprite ou frame inexistant, 3 argument refusé (négatif ou non entier) ; variables modifiées : P, W, H, I, J, R."
+msgstr "dibujar: S=sprite; F=frame; X=columna (0–39); Y=fila (0–23); GOSUB {}; R = 0 dibujado, 1 fuera de la pantalla (nada escrito), 2 sprite o frame inexistente, 3 argumento rechazado (negativo o no entero); variables modificadas: P, W, H, I, J, R."
+
+msgid "memoire={} : le programme refuse de tourner (message à l'écran) si le MEMSIZ mesuré par la ROM au démarrage est plus bas que {} (RAM plus petite)."
+msgstr "memoire={}: el programa se niega a ejecutarse (mensaje en pantalla) si el MEMSIZ medido por la ROM al arrancar es inferior a {} (RAM más pequeña)."
+
+msgid "exemple : écran rempli de cellules unies de couleur (colonne + rangée) mod 8, puis {} affichage(s) sur {total} frame(s) ; boucle finale {}."
+msgstr "ejemplo: pantalla llena de celdas lisas de color (columna + fila) mod 8, luego {} dibujo(s) de {total} frame(s); bucle final {}."
+
+msgid "DOR = $34 déplace le jeu semi-graphique G'11 du BASIC : POKE 48929,19:POKE 48936,132 le rend au BASIC (les sprites affichés ne sont alors plus corrects)."
+msgstr "DOR = $34 desplaza el juego semigráfico G'11 del BASIC: POKE 48929,19:POKE 48936,132 lo devuelve al BASIC (los sprites mostrados dejan entonces de ser correctos)."
+
+msgid "RAM de la machine : 8 (Alice 32 ; frames sous $4FFE), 24 (Alice 32 avec extension de 16 Ko ; sous $8FFE) ou 32 (Alice 90 ; sous $AFFE)"
+msgstr "RAM de la máquina: 8 (Alice 32; frames por debajo de $4FFE), 24 (Alice 32 con ampliación de 16 KB; por debajo de $8FFE) o 32 (Alice 90; por debajo de $AFFE)"
+
+msgid "Matra Alice : programme Micro Color BASIC (POKE dans l'EF9345, sans code machine)"
+msgstr "Matra Alice: programa Micro Color BASIC (POKE en el EF9345, sin código máquina)"
+
+msgid "Programme Micro Color BASIC 1.0 de l'Alice 32 et de l'Alice 90 en texte (.bas, à taper ou à lire) et tokenisé sur cassette (.c10, CLOAD puis RUN), sans code machine. Le programme abaisse le haut de la mémoire du BASIC (CLEAR 100,B-1), écrit DOR et ROR de l'EF9345 (POKE 48929,v puis POKE 48936,132 ou 135), charge les caractères redéfinis depuis des DATA décimales (commande OCT par POKE 48936,48), recopie la table des sprites et les frames dans le bloc B sous $4FFE, $8FFE ou $AFFE (memoire=8, 24 ou 32), contrôle la somme des DATA, puis affiche : S=sprite, F=frame, X=colonne (0 à 39), Y=rangée (0 à 23), GOSUB d ; le sous-programme écrit chaque cellule opaque par la commande KRF (POKE 48936,0) et rend R = 0 affiché, 1 hors de l'écran (rien d'écrit), 2 sprite ou frame inexistant, 3 argument refusé (négatif ou non entier). Positionnement à la cellule (8 points × 10 lignes). Refus si le programme ne tient pas. Vérifié dans MAME : sprite-verify alice-basic."
+msgstr "Programa Micro Color BASIC 1.0 del Alice 32 y del Alice 90 en texto (.bas, para teclear o leer) y tokenizado en cinta (.c10, CLOAD y luego RUN), sin código máquina. El programa baja el tope de la memoria del BASIC (CLEAR 100,B-1), escribe DOR y ROR del EF9345 (POKE 48929,v y luego POKE 48936,132 o 135), carga los caracteres redefinidos desde DATA decimales (comando OCT mediante POKE 48936,48), copia la tabla de sprites y los frames en el bloque B por debajo de $4FFE, $8FFE o $AFFE (memoire=8, 24 o 32), comprueba la suma de los DATA y luego dibuja: S=sprite, F=frame, X=columna (0 a 39), Y=fila (0 a 23), GOSUB d; la subrutina escribe cada celda opaca con el comando KRF (POKE 48936,0) y devuelve R = 0 dibujado, 1 fuera de la pantalla (nada escrito), 2 sprite o frame inexistente, 3 argumento rechazado (negativo o no entero). Posicionamiento por celda (8 puntos × 10 líneas). Rechazado si el programa no cabe. Verificado en MAME: sprite-verify alice-basic."
+
+msgid "programme de {} octets : plus que les 65 535 adressables par le 6803"
+msgstr "programa de {} bytes: más que los 65 535 direccionables por el 6803"

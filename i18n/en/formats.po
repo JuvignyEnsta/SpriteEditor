@@ -8573,3 +8573,54 @@ msgstr "cell C={c:02X} B={b:02X} A={a:02X} not modelled"
 
 msgid "page de l'EF9345 hors du bloc 0 (ROR = {:02X})"
 msgstr "EF9345 page outside block 0 (ROR = {:02X})"
+
+msgid "bloc de {len} octets en {base} : au-delà de 65 535"
+msgstr "block of {len} bytes at {base}: beyond 65,535"
+
+msgid "réduire les frames (option frames) ou viser plus de mémoire (memoire=24 avec l'extension de 16 Ko, memoire=32 sur l'Alice 90)"
+msgstr "reduce the frames (frames option) or target more memory (memoire=24 with the 16 KB expansion, memoire=32 on the Alice 90)"
+
+msgid "réduire les frames (option frames) ou viser l'Alice 90 (memoire=32)"
+msgstr "reduce the frames (frames option) or target the Alice 90 (memoire=32)"
+
+msgid "bloc des frames de {sprites_len} octets : ne tient pas sous {top} ; {}"
+msgstr "frame block of {sprites_len} bytes: does not fit below {top}; {}"
+
+msgid "table des caractères Alice tronquée"
+msgstr "truncated Alice character table"
+
+msgid "mémoire insuffisante : programme BASIC de {} octets en {}, variables, {STACK_MARGIN} octets de pile et {STRING_SPACE} de chaînes sous le bloc des frames de {} octets en {base} : {} octets de trop (memoire={}) ; {}"
+msgstr "not enough memory: BASIC program of {} bytes at {}, variables, {STACK_MARGIN} bytes of stack and {STRING_SPACE} of strings below the frame block of {} bytes at {base}: {} bytes too many (memoire={}); {}"
+
+msgid "MEMOIRE INSUFFISANTE ({} KO REQUIS)"
+msgstr "NOT ENOUGH MEMORY ({} KB NEEDED)"
+
+msgid "{}.bas : programme Micro Color BASIC ({} lignes de {} caractères au plus), à taper ou à lire ; {}.c10 : programme tokenisé ({} octets) sur cassette, CLOAD\"{name}\" puis RUN."
+msgstr "{}.bas: Micro Color BASIC program ({} lines of at most {} characters), to type in or read; {}.c10: tokenised program ({} bytes) on tape, CLOAD\"{name}\" then RUN."
+
+msgid "Mémoire (memoire={}) : programme en {} ; CLEAR 100,{} ; bloc des frames de {} octets en {} (B) jusqu'au MEMSIZ de départ {} ; {} caractères redéfinis (DOR = ${:02X}) et le bloc lus depuis les DATA à partir de la ligne {} (somme {}) ; {} octet(s) libre(s)."
+msgstr "Memory (memoire={}): program at {}; CLEAR 100,{}; frame block of {} bytes at {} (B) up to the initial MEMSIZ {}; {} redefined characters (DOR = ${:02X}) and the block read from the DATA from line {} on (sum {}); {} byte(s) free."
+
+msgid "afficher : S=sprite ; F=frame ; X=colonne (0–39) ; Y=rangée (0–23) ; GOSUB {} ; R = 0 affiché, 1 hors de l'écran (rien d'écrit), 2 sprite ou frame inexistant, 3 argument refusé (négatif ou non entier) ; variables modifiées : P, W, H, I, J, R."
+msgstr "draw: S=sprite; F=frame; X=column (0–39); Y=row (0–23); GOSUB {}; R = 0 drawn, 1 off screen (nothing written), 2 no such sprite or frame, 3 argument refused (negative or not an integer); variables changed: P, W, H, I, J, R."
+
+msgid "memoire={} : le programme refuse de tourner (message à l'écran) si le MEMSIZ mesuré par la ROM au démarrage est plus bas que {} (RAM plus petite)."
+msgstr "memoire={}: the program refuses to run (message on screen) if the MEMSIZ measured by the ROM at start-up is lower than {} (smaller RAM)."
+
+msgid "exemple : écran rempli de cellules unies de couleur (colonne + rangée) mod 8, puis {} affichage(s) sur {total} frame(s) ; boucle finale {}."
+msgstr "example: screen filled with plain cells of colour (column + row) mod 8, then {} draw(s) of {total} frame(s); final loop {}."
+
+msgid "DOR = $34 déplace le jeu semi-graphique G'11 du BASIC : POKE 48929,19:POKE 48936,132 le rend au BASIC (les sprites affichés ne sont alors plus corrects)."
+msgstr "DOR = $34 moves BASIC's G'11 semigraphic set: POKE 48929,19:POKE 48936,132 gives it back to BASIC (the sprites on screen are then no longer correct)."
+
+msgid "RAM de la machine : 8 (Alice 32 ; frames sous $4FFE), 24 (Alice 32 avec extension de 16 Ko ; sous $8FFE) ou 32 (Alice 90 ; sous $AFFE)"
+msgstr "machine RAM: 8 (Alice 32; frames below $4FFE), 24 (Alice 32 with 16 KB expansion; below $8FFE) or 32 (Alice 90; below $AFFE)"
+
+msgid "Matra Alice : programme Micro Color BASIC (POKE dans l'EF9345, sans code machine)"
+msgstr "Matra Alice: Micro Color BASIC program (POKEs into the EF9345, no machine code)"
+
+msgid "Programme Micro Color BASIC 1.0 de l'Alice 32 et de l'Alice 90 en texte (.bas, à taper ou à lire) et tokenisé sur cassette (.c10, CLOAD puis RUN), sans code machine. Le programme abaisse le haut de la mémoire du BASIC (CLEAR 100,B-1), écrit DOR et ROR de l'EF9345 (POKE 48929,v puis POKE 48936,132 ou 135), charge les caractères redéfinis depuis des DATA décimales (commande OCT par POKE 48936,48), recopie la table des sprites et les frames dans le bloc B sous $4FFE, $8FFE ou $AFFE (memoire=8, 24 ou 32), contrôle la somme des DATA, puis affiche : S=sprite, F=frame, X=colonne (0 à 39), Y=rangée (0 à 23), GOSUB d ; le sous-programme écrit chaque cellule opaque par la commande KRF (POKE 48936,0) et rend R = 0 affiché, 1 hors de l'écran (rien d'écrit), 2 sprite ou frame inexistant, 3 argument refusé (négatif ou non entier). Positionnement à la cellule (8 points × 10 lignes). Refus si le programme ne tient pas. Vérifié dans MAME : sprite-verify alice-basic."
+msgstr "Micro Color BASIC 1.0 program for the Alice 32 and Alice 90 as text (.bas, to type in or read) and tokenised on tape (.c10, CLOAD then RUN), without machine code. The program lowers the top of BASIC memory (CLEAR 100,B-1), writes DOR and ROR of the EF9345 (POKE 48929,v then POKE 48936,132 or 135), loads the redefined characters from decimal DATA (OCT command through POKE 48936,48), copies the sprite table and the frames into block B below $4FFE, $8FFE or $AFFE (memoire=8, 24 or 32), checks the DATA sum, then draws: S=sprite, F=frame, X=column (0 to 39), Y=row (0 to 23), GOSUB d; the subroutine writes each opaque cell with the KRF command (POKE 48936,0) and returns R = 0 drawn, 1 off screen (nothing written), 2 no such sprite or frame, 3 argument refused (negative or not an integer). Positioning to the cell (8 dots × 10 lines). Refused if the program does not fit. Verified in MAME: sprite-verify alice-basic."
+
+msgid "programme de {} octets : plus que les 65 535 adressables par le 6803"
+msgstr "program of {} bytes: more than the 65,535 the 6803 can address"

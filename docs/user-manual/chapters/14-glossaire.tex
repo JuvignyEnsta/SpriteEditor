@@ -320,8 +320,10 @@
     \fichier{.cas} du Color Computer (blocs \texttt{\$55 \$3C}, type,
     longueur, données, somme) ; l'exemple d'\id{alice-asm} y place un
     fichier de code machine (type~2) chargé par \texttt{CLOADM} en
-    \texttt{\$3400} (section~\ref{sec:sauv-alice}). L'Alice ne commande pas
-    le moteur : la lecture se lance dans MAME.
+    \texttt{\$3400} (section~\ref{sec:sauv-alice}) ; \id{alice-basic} y
+    place le programme BASIC tokenisé (type~0), chargé par \texttt{CLOAD}
+    (section~\ref{sec:basic-alice}). L'Alice ne commande pas le moteur :
+    la lecture se lance dans MAME.
   \item[Cassette \fichier{.cas} (Dragon)] fichier de cassette des
     Dragon et du Color Computer lu par les émulateurs : suite des octets
     enregistrés (amorce de \texttt{\$55}, puis blocs \texttt{\$55
@@ -922,6 +924,15 @@
   \item[Mémoire Chip] mémoire de l'Amiga accessible aux circuits vidéo
     (bitplans, sprites, liste Copper) et au blitter ; les données lues par
     \id{amiga\_blit\_masked} doivent s'y trouver.
+  \item[Micro Color BASIC] BASIC de Microsoft en ROM du TRS-80 MC-10 et
+    des Matra Alice~32 et~90 (version~1.0) ; langage du programme de
+    \id{alice-basic}. Aucune instruction pour le processeur vidéo
+    EF9345 : le programme écrit ses registres par \texttt{POKE} (48928
+    à 48935) et lance une commande par \texttt{POKE 48936} ; nombres en
+    décimal seulement, ni \texttt{ELSE} ni apostrophe, lignes tapées de
+    127~caractères au plus, numéros jusqu'à 63\,999 ;
+    \texttt{CLEAR n,h} réserve $n$~octets de chaînes et abaisse le haut
+    de la mémoire du BASIC à~$h$ (section~\ref{sec:basic-alice}).
   \item[Microdrive] lecteur de cartouches à bande sans fin intégré au
     Sinclair QL ; \texttt{mdv1\_} désigne le premier. Dans sQLux, un
     répertoire de l'ordinateur peut être présenté comme Microdrive

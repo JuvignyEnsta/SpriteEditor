@@ -849,7 +849,9 @@ fn electron_full_workflow() {
 /// (deux couleurs, cellule transparente), deuxième frame décalée d'une
 /// cellule, sauvegarde et rechargement sans perte, table des caractères
 /// commune et frames relues par le modèle de l'EF9345, routine et cassette
-/// `.c10` d'exemple, conversion vers le quadrichrome et vers l'Electron.
+/// `.c10` d'exemple, programme `alice-basic` (caractères et frames en
+/// `DATA`, cassette tokenisée), conversion vers le quadrichrome et vers
+/// l'Electron.
 #[test]
 fn alice_full_workflow() {
     use sprite_formats::native::alice::{BLANK_CODE, Screen, encoded_len, plain_attribute};
@@ -937,6 +939,31 @@ fn alice_full_workflow() {
     let tape = read_cas(&tape.bytes).unwrap();
     assert!(tape.data.ends_with(&alf.bytes[..per_frame]));
     assert_eq!(tape.load, 0x3400);
+    // Programme Micro Color BASIC (ADR-093) : table des caractères (sans
+    // son compte) puis bloc finissant par les deux frames, en DATA
+    // décimales ; cassette = texte tokenisé.
+    let files = run_export(&back, "alice-basic", &ExportScope::Project).unwrap();
+    let bas = files.iter().find(|f| f.name.ends_with(".bas")).unwrap();
+    let text = String::from_utf8_lossy(&bas.bytes).into_owned();
+    let data: Vec<u8> = text
+        .lines()
+        .filter_map(|l| l.split_once(" DATA "))
+        .flat_map(|(_, d)| {
+            d.split(',')
+                .map(|v| v.parse::<u8>().unwrap())
+                .collect::<Vec<_>>()
+        })
+        .collect();
+    assert!(data.starts_with(&alc.bytes[2..]), "caractères en tête");
+    assert!(data.ends_with(&alf.bytes), "frames à la fin du bloc");
+    assert!(text.contains("POKE 48929,52:POKE 48936,132"), "{text}");
+    let c10 = files.iter().find(|f| f.name.ends_with(".c10")).unwrap();
+    let tape = read_cas(&c10.bytes).unwrap();
+    assert_eq!(
+        tape.data,
+        sprite_formats::basic::alice::tokenize(&text, sprite_formats::basic::alice::TXTTAB)
+            .unwrap()
+    );
 
     // Vers le quadrichrome (même machine) et l'Electron : pertes
     // signalées, résultats conformes et exportables.
