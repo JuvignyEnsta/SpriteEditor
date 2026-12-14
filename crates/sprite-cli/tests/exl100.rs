@@ -1,7 +1,8 @@
 //! `sprite-cli` sur l'Exelvision EXL 100 (ADR-096) : profil listé,
 //! création, validation, exports `exl100-bitmap` et `exl100-asm`, refus
 //! d'une autre machine et d'une frame trop grande pour le programme
-//! d'exemple, conversions réparées depuis et vers d'autres machines.
+//! d'exemple, programme `exl100-basic` (ADR-097) et ses refus,
+//! conversions réparées depuis et vers d'autres machines.
 //!
 //! Le binaire est lancé avec `--lang fr` et un `XDG_CONFIG_HOME` propre au
 //! test (la configuration de l'utilisateur n'est jamais lue).
@@ -181,6 +182,108 @@ fn exl100_profile_new_validate_and_export() {
         ],
     );
     assert!(!o.status.success(), "{o:?}");
+}
+
+/// `exl100-basic` (ADR-097) : programme `.bas` de lignes de 80 caractères
+/// au plus, source du bloc, manifeste ; options `reserve`, `exemple` ;
+/// refus d'une réserve invalide et d'une frame plus grande que le tampon.
+#[test]
+fn exl100_basic_program_and_refusals() {
+    let dir = work("basic");
+    let o = run(
+        &dir,
+        &[
+            "new",
+            "--machine",
+            "exl100",
+            "--mode",
+            "sw-graphic",
+            "--size",
+            "16x16",
+            "p.rsprite",
+        ],
+    );
+    assert!(o.status.success(), "{o:?}");
+    let o = run(&dir, &["exporters", "p.rsprite"]);
+    assert!(stdout(&o).contains("exl100-basic"), "{o:?}");
+    let o = run(
+        &dir,
+        &[
+            "export",
+            "p.rsprite",
+            "--format",
+            "exl100-basic",
+            "--out",
+            "bas",
+            "--opt",
+            "exemple=non",
+            "--opt",
+            "reserve=1000",
+        ],
+    );
+    assert!(o.status.success(), "{o:?}");
+    let bas = std::fs::read_to_string(dir.join("bas/Nouveau_projet.bas")).unwrap();
+    assert!(bas.lines().all(|l| l.len() <= 80), "{bas}");
+    assert!(bas.contains("CALL POKE(50680,0):CALL EXEC(50681)"), "{bas}");
+    assert!(
+        sprite_formats::basic::exl100::tokenize(
+            sprite_formats::basic::exl100::Dialect::ExelBasic,
+            &bas
+        )
+        .is_ok()
+    );
+    let src = std::fs::read_to_string(dir.join("bas/Nouveau_projet_code.asm")).unwrap();
+    assert!(
+        src.contains("AORG >C500") && src.contains("STA @PRES"),
+        "{src}"
+    );
+    let manifest = std::fs::read_to_string(dir.join("bas/Nouveau_projet.manifest.txt")).unwrap();
+    assert!(manifest.contains("1000 octets de réserve"), "{manifest}");
+    assert!(manifest.contains("validé par émulateur"), "{manifest}");
+    // Réserve invalide.
+    let o = run(
+        &dir,
+        &[
+            "export",
+            "p.rsprite",
+            "--format",
+            "exl100-basic",
+            "--out",
+            "x",
+            "--opt",
+            "reserve=9000",
+        ],
+    );
+    assert!(!o.status.success(), "{o:?}");
+    // 8×129 : 520 octets, tampon de 519.
+    let o = run(
+        &dir,
+        &[
+            "new",
+            "--machine",
+            "exl100",
+            "--mode",
+            "sw-graphic",
+            "--size",
+            "8x129",
+            "g.rsprite",
+        ],
+    );
+    assert!(o.status.success(), "{o:?}");
+    let o = run(
+        &dir,
+        &[
+            "export",
+            "g.rsprite",
+            "--format",
+            "exl100-basic",
+            "--out",
+            "g",
+        ],
+    );
+    assert!(!o.status.success(), "{o:?}");
+    let err = String::from_utf8_lossy(&o.stderr);
+    assert!(err.contains("519") && err.contains("1 de trop"), "{err}");
 }
 
 #[test]

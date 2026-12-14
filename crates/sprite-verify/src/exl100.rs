@@ -231,7 +231,7 @@ fn expected(p: &Project, e: &Example<'_>) -> Result<(Screen, Vec<u8>), String> {
 /// pour `1 ≤ x ≤ 168`, le point `x` ailleurs (le point 168 de l'image
 /// disparaît). La comparaison applique exactement cette transformation et
 /// rien d'autre.
-fn compare(png: &Path, image: &[u8]) -> Result<(usize, Option<String>), String> {
+pub(crate) fn compare(png: &Path, image: &[u8]) -> Result<(usize, Option<String>), String> {
     let img = decode_png(&std::fs::read(png).map_err(|e| format!("capture MAME absente ({e})"))?)
         .map_err(|e| e.to_string())?;
     if (img.size.width, img.size.height) != (IMAGE_WIDTH, IMAGE_HEIGHT) {
@@ -268,7 +268,7 @@ fn compare(png: &Path, image: &[u8]) -> Result<(usize, Option<String>), String> 
 
 /// Compare le désassemblage de MAME (`dasm`) au listage attendu ; retourne
 /// (instructions comparées, premier écart).
-fn compare_dasm(dasm: &str, want: &[(u16, String)]) -> (usize, Option<String>) {
+pub(crate) fn compare_dasm(dasm: &str, want: &[(u16, String)]) -> (usize, Option<String>) {
     // Ligne de MAME : « C500: 06        DINT » (adresse, octets, texte).
     let mut got = std::collections::HashMap::new();
     for line in dasm.lines() {
@@ -278,9 +278,20 @@ fn compare_dasm(dasm: &str, want: &[(u16, String)]) -> (usize, Option<String>) {
         let Ok(addr) = u16::from_str_radix(addr.trim(), 16) else {
             continue;
         };
-        // Les octets occupent une colonne de 12 caractères (4 octets au
-        // plus, « XX XX XX XX » et une espace) ; le texte suit.
-        let text = rest.get(12..).unwrap_or("").trim().to_owned();
+        // Les octets (4 au plus, « XX ») précèdent le texte ; MAME règle la
+        // largeur de leur colonne sur la plus longue instruction de la
+        // plage : ils sont donc reconnus un à un (aucun mnémonique du
+        // TMS7000 n'est un nombre hexadécimal de deux chiffres).
+        let mut words = rest.split_whitespace().peekable();
+        for _ in 0..4 {
+            if words
+                .next_if(|w| w.len() == 2 && w.chars().all(|c| c.is_ascii_hexdigit()))
+                .is_none()
+            {
+                break;
+            }
+        }
+        let text = words.collect::<Vec<_>>().join(" ");
         got.insert(addr, text);
     }
     let mut n = 0;
@@ -656,6 +667,9 @@ mod tests {
         ];
         let text = "C500: 06          DINT\nC501: A2 06 2D    MOVP %>06,P45\nC504: 88 C6 68 10 MOVD %>C668,R16\n";
         assert_eq!(compare_dasm(text, &want), (3, None));
+        // Colonne plus étroite (plage sans instruction de 4 octets).
+        let text = "C500: 06       DINT\nC501: A2 06 2D MOVP %>06,P45\n";
+        assert_eq!(compare_dasm(text, &want[..2]), (2, None));
         let (n, d) = compare_dasm("C500: 06          EINT\n", &want);
         assert_eq!(n, 0);
         assert!(d.is_some());

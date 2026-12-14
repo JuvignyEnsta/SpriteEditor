@@ -1131,18 +1131,24 @@ graphique, où chaque point est libre :
     \texttt{>C500}, lancé par \texttt{CALL EXEC(50432)} sous ExelBASIC),
     \textbf{validés par émulateur} (MAME 0.264, cartouche ExelBASIC de
     l'utilisateur ; section~\ref{sec:sauv-exl100}) ; \id{png-atlas} et
-    générateurs de code. Aucun assembleur TMS7000 n'étant disponible,
+    générateurs de code ; \id{exl100-basic} (programme ExelBASIC à
+    taper : code TMS7020 déposé par \texttt{CALL POKE}, page mixte
+    construite dans la mémoire vidéo libre, affichage par
+    \texttt{CALL EXEC} ; section~\ref{sec:basic-exl100}), \textbf{validé
+    par émulateur}. Aucun assembleur TMS7000 n'étant disponible,
     l'éditeur encode lui-même la routine (mini-assembleur intégré) ; la
     source fournie suit la syntaxe Texas Instruments de l'assembleur
     Exelmax.
   \item Non retenus : modes texte et mosaïque (le format des octets
     d'attribut n'est décrit que dans un manuel introuvable, et MAME
-    contredit la fiche sur un point), mode mixte (prévu avec l'export
-    BASIC), entrelacement, extension à 64~Ko (jamais vendue).
-  \item Non fait (prochaines versions) : export BASIC, chargement réel du
-    programme (cassette ou \texttt{CALL POKE}), positionnement au point
-    près, essai sur matériel ; ExelBASIC+ ne démarre pas dans MAME 0.264
-    et n'a pas pu être essayé.
+    contredit la fiche sur un point), mode mixte comme mode d'édition
+    (il ne sert qu'à la page construite par \id{exl100-basic}),
+    entrelacement, extension à 64~Ko (jamais vendue).
+  \item Non fait (prochaines versions) : chargement du binaire de
+    \id{exl100-asm} par cassette, image de cassette du programme BASIC
+    (MAME n'émule pas le lecteur), positionnement au point près, essai
+    sur matériel ; ExelBASIC+ ne démarre pas dans MAME 0.264 et n'a pas
+    pu être essayé.
 \end{itemize}
 
 \begin{figure}[htbp]

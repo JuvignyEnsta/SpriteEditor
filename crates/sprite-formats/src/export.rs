@@ -396,6 +396,7 @@ static EXPORTERS: &[&dyn Exporter] = &[
     &ElectronBasic,
     &AliceBasic,
     &Vg5000Basic,
+    &Exl100Basic,
     &LynxBasic,
     &AtariPmg,
     &AtariPmgAsm,
@@ -8991,6 +8992,255 @@ pub fn exl100_example_positions(w: u32, h: u32) -> Vec<(u8, u8)> {
     }
     out
 }
+
+/// Options de l'export ExelBASIC de l'EXL 100.
+const EXL100_BASIC_OPTIONS: &[ExportOption] = &[
+    ExportOption {
+        name: "ligne",
+        description: ts!("premier numéro de ligne"),
+        default: "10",
+    },
+    ExportOption {
+        name: "pas",
+        description: ts!("pas de numérotation"),
+        default: "10",
+    },
+    ExportOption {
+        name: "exemple",
+        description: ts!("ajouter le programme d'exemple (oui/non)"),
+        default: ts!("oui"),
+    },
+    ExportOption {
+        name: "frames",
+        description: ts!("frames exportées de chaque sprite, « a-b » (numéros à partir de 0)"),
+        default: ts!("toutes"),
+    },
+    ExportOption {
+        name: "reserve",
+        description: ts!("octets de mémoire vidéo laissés libres pour vos lignes BASIC (0 à 8000)"),
+        default: "256",
+    },
+];
+
+/// Statut de `exl100-basic` : programme tokenisé comparé à la VRAM de
+/// l'émulateur après la frappe, et `sprite-verify exl100-basic` (MAME
+/// 0.264, pilote `exl100`, cartouche ExelBASIC : code en RAM, page mixte
+/// relue en VRAM, codes rendus et écran entier comparés au modèle).
+const EXL100_BASIC_STATUS: ExportStatus = ExportStatus::EmulatorVerified;
+
+/// Texte d'un `REM` d'ExelBASIC : majuscules, chiffres, espace et `=,-.`
+/// (touches vérifiées dans MAME) ; tout autre caractère devient une espace.
+fn exl100_basic_text(s: &str, max: usize) -> String {
+    let t: String = crate::basic::basic_ascii(s)
+        .to_uppercase()
+        .chars()
+        .map(|c| {
+            if c.is_ascii_alphanumeric() || "=,-.".contains(c) {
+                c
+            } else {
+                ' '
+            }
+        })
+        .collect();
+    t.split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
+        .chars()
+        .take(max)
+        .collect::<String>()
+        .trim()
+        .to_owned()
+}
+
+/// Exelvision EXL 100 : programme ExelBASIC qui dépose la routine TMS7020
+/// par `CALL POKE`, construit une page mixte du TMS3556 et affiche les
+/// sprites par `CALL EXEC` (ADR-097).
+pub struct Exl100Basic;
+
+impl Exporter for Exl100Basic {
+    fn is_basic_program(&self) -> bool {
+        true
+    }
+    fn id(&self) -> &'static str {
+        "exl100-basic"
+    }
+    fn name(&self) -> &'static str {
+        t(
+            "Exelvision EXL 100 : programme ExelBASIC (code TMS7020 déposé par CALL POKE, page mixte)",
+        )
+    }
+    fn status(&self) -> ExportStatus {
+        EXL100_BASIC_STATUS
+    }
+    fn description(&self) -> &'static str {
+        t(
+            "Programme ExelBASIC (cartouche EXELBAS) en texte (.bas, à taper ; lignes de 80 caractères au \
+         plus). Il dépose par CALL POKE, en >C500 de la RAM du TMS7020, la routine EXLDRW de exl100-asm, \
+         une entrée DRAW et une entrée INIT ; CALL EXEC(INIT) construit dans la VRAM libre, sous la table \
+         des noms du BASIC, une page mixte du TMS3556 (rangées de texte d'espaces en haut et en bas, bande \
+         graphique de 250 − 10 T lignes, la plus haute que laisse le programme, lui-même en VRAM) et y \
+         pointe BAPA. Affichage : S=sprite, F=frame, X=colonne de groupe (0 à 39, 8 points), Y=ligne de \
+         la bande, GOSUB d ; le sous-programme redépose la frame par CALL POKE dans le tampon (qui \
+         recouvre INIT), appelle DRAW et rend R = 0 affiché, 1 hors de la bande (rien d'écrit), 2 sprite \
+         ou frame inexistant, 3 argument refusé (négatif, non entier ou au-delà de 255). Le programme \
+         finit par une boucle sans retour au BASIC. Refus si une frame dépasse le tampon ou si la bande \
+         ne peut pas loger le plus haut sprite. Vérifié dans MAME : sprite-verify exl100-basic.",
+        )
+    }
+    fn supports(&self, machine: &str, mode: &str) -> bool {
+        exl100_supports(machine, mode)
+    }
+    fn options(&self) -> &'static [ExportOption] {
+        EXL100_BASIC_OPTIONS
+    }
+    fn export(&self, ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatError> {
+        use crate::basic::exl100::{
+            Dialect, MARGIN, MAX_LINE, MAX_TEXT_LINE, Params, SpriteFrames, program,
+        };
+        let (start, step) = crate::basic::numbering(ctx.options, MAX_LINE)?;
+        let range = frame_range(ctx.options)?;
+        let mut sprites = Vec::new();
+        for &sref in &ctx.sprites {
+            let sprite = ctx.project.sprite(sref)?;
+            let cc = ColorContext::for_sprite(ctx.mode, ctx.project, sprite);
+            let frames = basic_frames(ctx, sref, sprite, range)?
+                .iter()
+                .map(|f| exl100::encode_frame(&cc, f.frame))
+                .collect::<Result<Vec<_>, _>>()?;
+            sprites.push(SpriteFrames {
+                name: crate::basic::ascii_text(&sprite.name),
+                frames,
+            });
+        }
+        let example = ctx.options.flag("exemple", true)?;
+        let reserve = match ctx.options.get("reserve") {
+            None => 256,
+            Some(v) => v
+                .parse::<usize>()
+                .ok()
+                .filter(|&r| r <= 8000)
+                .ok_or_else(|| {
+                    FormatError::Unsupported(tr!(
+                        "option reserve : « {v} » n'est pas un nombre d'octets de 0 à 8000"
+                    ))
+                })?,
+        };
+        // REM : numéro (5 chiffres), espace, « REM », espace.
+        let rem = |s: String| exl100_basic_text(&s, MAX_TEXT_LINE - 10);
+        let title = rem(format!(
+            "{} - {}",
+            crate::basic::ascii_text(&ctx.project.name),
+            t(ctx.machine.name)
+        ));
+        let codes_help = rem(tr!(
+            "R=0 AFFICHE, 1 HORS DE LA BANDE, 2 INCONNU, 3 ARGUMENT REFUSE"
+        ));
+        let loop_help = rem(tr!("PAS DE RETOUR AU BASIC, BOUCLE FINALE EN LIGNE"));
+        let g = program(&Params {
+            dialect: Dialect::ExelBasic,
+            sprites: &sprites,
+            start,
+            step,
+            example,
+            border: EXL100_BORDER,
+            title: &title,
+            codes_help: &codes_help,
+            loop_help: &loop_help,
+            reserve,
+        })?;
+        let e = g.entries;
+        let l = g.layout;
+        let mut manifest = vec![
+            tr!(
+                "{}.bas : programme ExelBASIC ({} lignes de {} caractères au plus), à taper sous la cartouche ExelBASIC puis RUN ; rangé tokenisé dans la VRAM ({} octets à partir de >0F00).",
+                ctx.base,
+                g.line_count,
+                MAX_TEXT_LINE,
+                g.program.len()
+            ),
+            tr!(
+                "Code TMS7020 déposé par CALL POKE de >{:04X} à >{:04X} ({} octets) : DRAW en {} (>{:04X}), INIT en {} (>{:04X}), paramètres PX, PY, PRES, PF en {} à {} ; tampon de la frame de {} à >C7FF ({} octets, la plus grande frame en fait {}), qui recouvre INIT après la préparation.",
+                ORG_EXL100,
+                usize::from(ORG_EXL100) + g.code_bytes.len() - 1,
+                g.code_bytes.len(),
+                e.draw,
+                e.draw,
+                e.init,
+                e.init,
+                e.px,
+                e.fond,
+                e.buffer,
+                0xC800 - usize::from(e.buffer),
+                g.largest_frame
+            ),
+            tr!(
+                "Page mixte du TMS3556 en VRAM >{:04X} à >{:04X} ({} octets) : {} rangée(s) de texte en haut, bande graphique de {} lignes (>{:04X}), {} rangée(s) en bas ; programme et variables jusqu'à >{:04X}, puis {} octets de marge, {} octets de réserve et {} octet(s) libre(s) sous la page.",
+                l.page,
+                u32::from(l.page) + l.bytes() - 1,
+                l.bytes(),
+                l.top_rows,
+                l.lines,
+                l.band(),
+                l.bottom_rows,
+                g.variables_end.saturating_sub(1),
+                MARGIN,
+                reserve,
+                g.spare
+            ),
+            tr!(
+                "afficher : S=sprite ; F=frame ; X=colonne de groupe (0–39, 8 points) ; Y=ligne de la bande (0–{}) ; GOSUB {} ; R = 0 affiché, 1 hors de la bande (rien d'écrit), 2 sprite ou frame inexistant, 3 argument refusé (négatif, non entier ou au-delà de 255) ; variables modifiées : R, K.",
+                l.lines - 1,
+                g.draw_line
+            ),
+            tr!(
+                "Le programme ne doit pas revenir au BASIC ni appeler INIT une seconde fois : il finit par la boucle {} GOTO {} ; insérer vos lignes avant elle, sans dépasser {} octets tokenisés (chaque nouvelle variable numérique en prend {} de plus) ni {} octets de nouveaux noms de variables (1 + longueur du nom chacun) : au-delà, le BASIC écrirait dans la page.",
+                g.end_line,
+                g.end_line,
+                reserve + g.spare,
+                crate::basic::exl100::VARIABLE_SIZE,
+                crate::basic::exl100::NAMES_ROOM
+            ),
+            tr!(
+                "{}_code.asm : source du code TMS7020 (syntaxe Texas Instruments ; référence, ses octets sont dans les CALL POKE).",
+                ctx.base
+            ),
+        ];
+        for (n, s) in sprites.iter().enumerate() {
+            manifest.push(tr!(
+                "sprite {n} : « {} », {} frame(s) de {} octets.",
+                s.name,
+                s.frames.len(),
+                s.frames.first().map_or(0, Vec::len)
+            ));
+        }
+        if example {
+            manifest.push(tr!(
+                "exemple : bande remplie de bandes diagonales des 8 couleurs, puis {} affichage(s) ; boucle finale {}.",
+                g.shows.len(),
+                g.end_line
+            ));
+        }
+        let asm_err =
+            |e: crate::tms7000::AsmError| FormatError::Unsupported(tr!("assemblage TMS7000 : {e}"));
+        Ok(ExportOutput {
+            files: vec![
+                OutputFile {
+                    name: format!("{}.bas", ctx.base),
+                    bytes: g.text.into_bytes(),
+                },
+                OutputFile {
+                    name: format!("{}_code.asm", ctx.base),
+                    bytes: g.code.source().map_err(asm_err)?.into_bytes(),
+                },
+            ],
+            manifest,
+            records: Vec::new(),
+        })
+    }
+}
+
+/// Adresse du code de `exl100-basic` (`>C500`).
+const ORG_EXL100: u16 = crate::basic::exl100::ORG;
 
 /// Options de l'export Dragon BASIC.
 const DRAGON_BASIC_OPTIONS: &[ExportOption] = &[

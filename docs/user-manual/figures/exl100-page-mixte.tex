@@ -1,0 +1,60 @@
+% Exelvision EXL 100 sous un programme exl100-basic : mémoire vidéo (32 Ko)
+% et image affichée par la page mixte du TMS3556.
+% Valeurs réelles du pas à pas du manuel (perso.bas, manifeste) : programme
+% tokenisé en >0F00, programme et variables jusqu'à >253E, page mixte de
+% >28AE à >77CF : 5 rangées de texte (82 octets, 10 lignes chacune), bande
+% graphique de 160 lignes de 122 octets en >2A48, 4 rangées ; noms des
+% variables sous >77FE (page de texte d'ExelBASIC).
+% Règles : crates/sprite-formats/src/basic/exl100.rs (Layout) ; MAME 0.264
+% tms3556.cpp (draw_line_mixed) ; référence [exl100-basic] de
+% docs/hardware/verification.md.
+\begin{tikzpicture}[font=\footnotesize\sffamily,x=1cm,y=0.5cm]
+  % (a) Mémoire vidéo, du bas (>0000) vers le haut (>7FFF), sans échelle.
+  \node[anchor=west,font=\small\bfseries\sffamily] at (-0.2,15.2)
+    {(a) mémoire vidéo (sans échelle)};
+  \fill[gray!25] (0,0) rectangle (3,1);
+  \node at (1.5,0.5) {ExelBASIC};
+  \fill[orange!30] (0,1) rectangle (3,3.2);
+  \node[align=center] at (1.5,2.1) {programme tokenisé\\et variables};
+  \fill[yellow!20] (0,3.2) rectangle (3,4.2);
+  \node[font=\scriptsize\sffamily] at (1.5,3.7) {marge, réserve, libre};
+  \fill[black!70] (0,4.2) rectangle (3,5.2);
+  \node[text=white,font=\scriptsize\sffamily] at (1.5,4.7) {5 rangées de texte};
+  \fill[blue!20] (0,5.2) rectangle (3,11);
+  \node[align=center] at (1.5,8.1) {bande graphique\\160 lignes\\de 122 octets};
+  \fill[black!70] (0,11) rectangle (3,12);
+  \node[text=white,font=\scriptsize\sffamily] at (1.5,11.5) {4 rangées de texte};
+  \fill[yellow!20] (0,12) rectangle (3,13);
+  \node[font=\scriptsize\sffamily] at (1.5,12.5) {noms des variables};
+  \fill[gray!25] (0,13) rectangle (3,14.4);
+  \node[align=center,font=\scriptsize\sffamily] at (1.5,13.7) {page de texte\\d'ExelBASIC};
+  \draw[thick] (0,0) rectangle (3,14.4);
+  \foreach \y in {1,3.2,4.2,5.2,11,12,13} \draw (0,\y) -- (3,\y);
+  \foreach \y/\a in {1/>0F00,3.2/>253E,4.2/>28AE,5.2/>2A48,12/>77D0,13/>77FE} {
+    \node[anchor=east,font=\ttfamily\scriptsize] at (-0.1,\y) {\a};
+  }
+  \draw[decorate,decoration={brace,amplitude=4pt}] (3.15,12) -- (3.15,4.2)
+    node[midway,right=5pt,align=left,font=\scriptsize\sffamily] {page mixte\\20\,258 octets};
+  % (b) Image affichée : 250 lignes.
+  \begin{scope}[xshift=6.6cm]
+    \node[anchor=west,font=\small\bfseries\sffamily] at (-0.2,15.2)
+      {(b) image affichée (250 lignes)};
+    \fill[black!80] (0,12.5) rectangle (5,10);
+    \node[text=white,font=\scriptsize\sffamily] at (2.5,11.25) {5 rangées : 50 lignes};
+    \fill[blue!15] (0,10) rectangle (5,2);
+    \node[align=center] at (2.5,6) {bande graphique\\160 lignes, sprites\\(X = 0 à 39, Y = 0 à 159)};
+    % Sprite 32×32 en colonne de groupe 1, ligne 2 (à l'échelle : 5 unités
+    % pour 40 groupes, 12,5 unités pour 250 lignes).
+    \fill[orange!60] (0.125,9.9) rectangle (0.625,8.3);
+    \node[anchor=west,font=\scriptsize\sffamily] at (0.7,9.1) {sprite 32×32 en (1, 2)};
+    \fill[black!80] (0,2) rectangle (5,0);
+    \node[text=white,font=\scriptsize\sffamily] at (2.5,1) {4 rangées : 40 lignes};
+    \draw[thick] (0,0) rectangle (5,12.5);
+    \draw (0,10) -- (5,10);
+    \draw (0,2) -- (5,2);
+    \node[anchor=west,font=\scriptsize\sffamily,align=left] at (5.2,10)
+      {bit C/G de la\\dernière rangée = 1};
+    \node[anchor=west,font=\scriptsize\sffamily,align=left] at (5.2,2)
+      {C/G de la dernière\\ligne graphique = 0};
+  \end{scope}
+\end{tikzpicture}

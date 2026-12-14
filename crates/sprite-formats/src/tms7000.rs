@@ -193,6 +193,8 @@ impl Cond {
 pub enum Target {
     /// Étiquette définie dans le programme.
     Label(&'static str),
+    /// Étiquette plus un décalage (source : `ÉTIQ+n`).
+    LabelPlus(&'static str, u16),
     /// Adresse absolue.
     Addr(u16),
 }
@@ -227,6 +229,8 @@ pub enum Ins {
     LdaDir(Target),
     /// `STA *Rn` : octet à l'adresse `Rn−1:Rn` = `A`.
     StaInd(u8),
+    /// `STA @adresse` : octet à l'adresse = `A`.
+    StaDir(Target),
     /// Saut relatif conditionnel vers une étiquette.
     Jump(Cond, &'static str),
     /// `DJNZ Rn,étiquette` (décrémente et saute si non nul).
@@ -294,7 +298,11 @@ impl Ins {
                 1 + usize::from(matches!(s, Opd::R(_) | Opd::Imm(_)))
                     + usize::from(matches!(d, Opd::R(_)))
             }
-            Ins::MovpImm(..) | Ins::MovdReg(..) | Ins::LdaDir(_) | Ins::Call(_) => 3,
+            Ins::MovpImm(..)
+            | Ins::MovdReg(..)
+            | Ins::LdaDir(_)
+            | Ins::StaDir(_)
+            | Ins::Call(_) => 3,
             Ins::Djnz(..) => 3,
             Ins::MovdImm(..) | Ins::Btjz(..) => 4,
             Ins::Bytes(b) => b.len(),
@@ -319,6 +327,10 @@ impl Ins {
                 Target::Label(l) => labels
                     .get(l)
                     .copied()
+                    .ok_or_else(|| AsmError(format!("étiquette inconnue : {l}"))),
+                Target::LabelPlus(l, n) => labels
+                    .get(l)
+                    .map(|a| a.wrapping_add(*n))
                     .ok_or_else(|| AsmError(format!("étiquette inconnue : {l}"))),
             }
         };
@@ -378,6 +390,10 @@ impl Ins {
             Ins::LdaDir(t) => {
                 let [h, l] = addr(t)?.to_be_bytes();
                 out.extend([0x8A, h, l]);
+            }
+            Ins::StaDir(t) => {
+                let [h, l] = addr(t)?.to_be_bytes();
+                out.extend([0x8B, h, l]);
             }
             Ins::Jump(c, l) => out.extend([c.opcode(), rel(l, next)?]),
             Ins::Djnz(r, l) => out.extend([0xDA, *r, rel(l, next)?]),
@@ -510,6 +526,11 @@ impl Program {
         let target = |t: &Target| match t {
             Target::Label(l) if mame => format!("${:04X}", labels.get(l).copied().unwrap_or(0)),
             Target::Label(l) => (*l).to_owned(),
+            Target::LabelPlus(l, n) if mame => format!(
+                "${:04X}",
+                labels.get(l).copied().unwrap_or(0).wrapping_add(*n)
+            ),
+            Target::LabelPlus(l, n) => format!("{l}+{n}"),
             Target::Addr(a) if mame => format!("${a:04X}"),
             Target::Addr(a) => format!(">{a:04X}"),
         };
@@ -536,20 +557,15 @@ impl Program {
                 opd_text(*d, mame)
             ),
             Ins::Unary(op, o) => format!("{} {}", op.name(), opd_text(*o, mame)),
-            Ins::MovdImm(t, r) => match (mame, t) {
-                (true, Target::Label(l)) => {
-                    format!("MOVD %>{:04X},R{r}", labels.get(l).copied().unwrap_or(0))
-                }
-                (true, Target::Addr(a)) => format!("MOVD %>{a:04X},R{r}"),
-                (false, _) => format!("MOVD %{},R{r}", target(t)),
-            },
+            Ins::MovdImm(t, r) if mame => format!("MOVD %>{},R{r}", &target(t)[1..]),
+            Ins::MovdImm(t, r) => format!("MOVD %{},R{r}", target(t)),
             Ins::MovdReg(s, d) => format!("MOVD R{s},R{d}"),
             Ins::LdaInd(r) => format!("LDA *R{r}"),
             Ins::StaInd(r) => format!("STA *R{r}"),
-            Ins::LdaDir(t) => match (mame, t) {
-                (true, _) => format!("LDA @>{}", &target(t)[1..]),
-                (false, _) => format!("LDA @{}", target(t)),
-            },
+            Ins::LdaDir(t) if mame => format!("LDA @>{}", &target(t)[1..]),
+            Ins::LdaDir(t) => format!("LDA @{}", target(t)),
+            Ins::StaDir(t) if mame => format!("STA @>{}", &target(t)[1..]),
+            Ins::StaDir(t) => format!("STA @{}", target(t)),
             Ins::Jump(c, l) => format!("{} {}", c.name(), jump(l)),
             Ins::Djnz(r, l) => format!("DJNZ R{r},{}", jump(l)),
             Ins::Btjz(m, r, l) if mame => format!("BTJZ %>{m:X},R{r},{}", jump(l)),
@@ -763,6 +779,11 @@ mod tests {
                 Ins::LdaDir(Target::Addr(0xC002)),
                 vec![0x8A, 0xC0, 0x02],
                 "LDA @>C002",
+            ),
+            (
+                Ins::StaDir(Target::Addr(0xC5F3)),
+                vec![0x8B, 0xC5, 0xF3],
+                "STA @>C5F3",
             ),
             (
                 Ins::Call(Target::Addr(0xF932)),

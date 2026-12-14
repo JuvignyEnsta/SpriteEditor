@@ -4,7 +4,8 @@
 //! `basic/atari8.rs` (`COMMON_SOURCE`, `BITMAP_ENTRY`, `PM_ENTRY`,
 //! `block_source`), `basic/dragon.rs` (`ENTRY_SOURCE`,
 //! `block_source`), `basic/electron.rs` (`ENTRY_SOURCE`, `block_source`),
-//! `basic/vg5000.rs` (`ENTRY_SOURCE`, `block_source`),
+//! `basic/vg5000.rs` (`ENTRY_SOURCE`, `block_source`), `basic/exl100.rs`
+//! (`CODE_HEADER`, `code`),
 //! `native/rp6502.rs` (`RB_SOURCE`), `asm/exl100.rs` (sources TMS7000) et
 //! les fragments
 //! insérés par les exporteurs (`export.rs`).
@@ -1581,4 +1582,56 @@ pub(crate) static COMMENTS: &[&str] = &[
     ts!("+ S"),
     ts!("Sortie : A = 0 si dessinée, 1 si refusée (rien d'écrit)."),
     ts!("VRAM = (VRAM AND masque) OR plan, comme le tracé de point de la ROM (>FB68)."),
+    // Exelvision EXL 100, programme ExelBASIC (`basic/exl100.rs`, bloc déposé par CALL POKE).
+    ts!(
+        "Bloc de code de l'export exl100-basic (ExelBASIC), généré par l'éditeur de sprites rétro."
+    ),
+    ts!(
+        "CPU TMS7020 (Exelvision EXL 100), syntaxe Texas Instruments (Exelmax) ; LVDP écrit BYTE >D7,>28."
+    ),
+    ts!(
+        "Déposé par CALL POKE en >C500. INIT : CALL POKE(PF,fond) puis CALL EXEC(INIT), une seule fois :"
+    ),
+    ts!("INIT et TROW servent ensuite de tampon de frame (la première frame déposée les écrase)."),
+    ts!(
+        "DRAW : frame dans le tampon (INIT), CALL POKE(PX,colonne,ligne), CALL EXEC(DRAW) ; code dans PRES."
+    ),
+    ts!(
+        "Les entrées masquent les interruptions pendant l'accès au TMS3556 et rendent tous les registres"
+    ),
+    ts!("qu'elles emploient (sauf A et B) ; EXLDRW est celle de exl100-asm, inchangée."),
+    ts!("DRAW : R5, R6, R3, R4 rendus"),
+    ts!("h (tampon en INIT)"),
+    ts!("ligne + h > H : refus"),
+    ts!("R3:R4 = frame (tampon)"),
+    ts!("R5:R6 = bande"),
+    ts!("B = ligne"),
+    ts!("A = colonne de groupe"),
+    ts!("A = 0 ou 1"),
+    ts!("code rendu"),
+    ts!("colonne de groupe"),
+    ts!("ligne de la bande"),
+    ts!("fond (0 à 7, 8 : diagonale)"),
+    ts!("INIT (puis tampon) : état (I) sauvegardé"),
+    ts!("pointeur d'écriture = page (COL)"),
+    ts!("(ROW)"),
+    ts!("rangées de texte du haut"),
+    ts!("fin de rangée"),
+    ts!("dernière : C/G = 1"),
+    ts!("R8 = ligne y de la bande"),
+    ts!("R9 = couleur du groupe"),
+    ts!("R5 = incrément de couleur (0 : uni)"),
+    ts!("fond < 8 : uni"),
+    ts!("fond 8 : (g + y / 8) mod 8"),
+    ts!("B = couleur (0 à 7)"),
+    ts!("couleur suivante"),
+    ts!("fin de ligne : C/G = 1"),
+    ts!("sauf la dernière"),
+    ts!("rangées de texte du bas"),
+    ts!("CM3 = >C8 : mode mixte"),
+    ts!("COL, ROW = page − 1"),
+    ts!("registre >A : BAPA = page"),
+    ts!("TROW : 40 espaces, puis A"),
+    ts!("attribut"),
+    ts!("espace"),
 ];

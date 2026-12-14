@@ -29,6 +29,7 @@ pub mod dai;
 pub mod dragon;
 pub mod electron;
 pub mod enterprise;
+pub mod exl100;
 pub mod gwbasic;
 pub mod lynx;
 pub mod msx;

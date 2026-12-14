@@ -661,7 +661,11 @@
     l'Exelvision EXL~100 qui lance un code machine TMS7020 ;
     \texttt{CALL EXEC(50432)} lance le programme d'exemple de
     \id{exl100-asm} placé en \texttt{>C500} (section~\ref{sec:sauv-exl100}).
-    \texttt{CALL POKE(adresse,octet,\dots)} écrit en mémoire.
+    \texttt{CALL POKE(adresse,octet,\dots)} écrit plusieurs octets à la
+    suite, \texttt{CALL PEEK(adresse,variable)} en lit un ;
+    \texttt{CALL EXEC} n'a pas de paramètre : \id{exl100-basic} écrit les
+    siens par \texttt{CALL POKE} et lit le code de retour par
+    \texttt{CALL PEEK} (section~\ref{sec:basic-exl100}).
   \item[EXEC (Thomson)] instruction du BASIC~1.0 des Thomson qui exécute
     une routine en langage machine à l'adresse donnée, \textbf{sans
     paramètre} : \id{thomson-basic} fait écrire les paramètres par
@@ -1003,6 +1007,13 @@
   \item[Missile (Atari)] objet de 2~pixels de large de l'Atari 600XL et
     800XL, de la couleur de son joueur ; les quatre forment ensemble le
     cinquième joueur.
+  \item[Mixte (mode, TMS3556)] mode du processeur vidéo de l'EXL~100
+    où la page mêle des \textbf{rangées de texte} (82~octets pour
+    10~lignes affichées) et des \textbf{lignes graphiques} (122~octets) ;
+    le bit \texttt{C/G} de l'octet de fin de chaque élément dit si le
+    suivant est graphique. ExelBASIC affiche son texte ainsi ;
+    \id{exl100-basic} construit une page mixte à bande graphique dans la
+    mémoire vidéo libre (figure~\ref{fig:basic-exl100-page}).
   \item[MODE 1 à 4] modes graphiques du SAM Coupé, tous éditables : MODE~1
     (disposition et attributs 8×8 du Spectrum), MODE~2 (bitmap linéaire,
     attributs 8×1), MODE~3 (512×192, 2 bits par pixel, 4 couleurs) et

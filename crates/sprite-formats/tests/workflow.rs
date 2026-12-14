@@ -464,8 +464,10 @@ fn lynx_full_workflow() {
 /// Exelvision EXL 100 (ADR-096) : dessin aux 8 couleurs avec trous,
 /// deuxième frame décalée, sauvegarde et rechargement sans perte, export
 /// `exl100-bitmap` relu par le décodeur inverse et par le modèle de la page
-/// graphique, programme d'exemple (binaire et source), puis conversion vers
-/// le Lynx (mêmes couleurs, autre numérotation) et retour.
+/// graphique, programme d'exemple (binaire et source), programme
+/// `exl100-basic` (frames redéposées par `CALL POKE`, programme tokenisé),
+/// puis conversion vers le Lynx (mêmes couleurs, autre numérotation) et
+/// retour.
 #[test]
 fn exl100_full_workflow() {
     use sprite_formats::native::exl100::{Screen, decode_frame, encoded_len};
@@ -538,6 +540,60 @@ fn exl100_full_workflow() {
     assert!(bin.bytes.ends_with(&exb.bytes[..per_frame]));
     assert!(files.iter().any(|f| f.name == "exemple.asm"));
     assert!(files.iter().any(|f| f.name == "exl100_draw.asm"));
+
+    // Programme ExelBASIC (ADR-097) : chaque frame est redéposée dans le
+    // tampon par les CALL POKE de son sous-programme ; lignes de 80
+    // caractères au plus ; tokenisation sans erreur.
+    let files = run_export(&back, "exl100-basic", &ExportScope::Project).unwrap();
+    let bas = files.iter().find(|f| f.name.ends_with(".bas")).unwrap();
+    let text = String::from_utf8_lossy(&bas.bytes).into_owned();
+    assert!(text.lines().all(|l| l.len() <= 80), "{text}");
+    let pokes = |frame: usize| -> Vec<u8> {
+        // Sous-programmes des frames : après la ligne qui appelle DRAW
+        // (CALL POKE(PX,X,Y) ; PX = >C5F5), un par RETURN.
+        let mut out = Vec::new();
+        let mut k = 0;
+        let mut on = false;
+        for l in text.lines() {
+            let body = l.split_once(' ').unwrap().1;
+            if body.starts_with("CALL POKE(50677,X,Y)") {
+                on = true;
+                continue;
+            }
+            if !on {
+                continue;
+            }
+            let body = body.trim_end_matches(":RETURN");
+            if let Some(args) = body
+                .strip_prefix("CALL POKE(")
+                .and_then(|b| b.strip_suffix(')'))
+            {
+                // Premier argument : adresse dans le tampon.
+                let v = args.split(',').skip(1).map(|a| a.parse::<u8>().unwrap());
+                if k == frame {
+                    out.extend(v);
+                }
+            }
+            if l.ends_with("RETURN") {
+                k += 1;
+            }
+        }
+        out
+    };
+    for k in 0..2 {
+        assert_eq!(
+            pokes(k),
+            exb.bytes[k * per_frame..(k + 1) * per_frame],
+            "frame {k}"
+        );
+    }
+    assert!(
+        sprite_formats::basic::exl100::tokenize(
+            sprite_formats::basic::exl100::Dialect::ExelBasic,
+            &text
+        )
+        .is_ok()
+    );
 
     // Vers le Lynx et retour : mêmes couleurs RVB, mêmes octets.
     let c = convert_project(&back, "lynx", "sw-48k", ConversionOptions::default()).unwrap();

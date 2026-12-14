@@ -9306,3 +9306,228 @@ msgstr "color bajo el punto transparente ({x}, {y})"
 
 msgid "frame EXL 100 tronquée"
 msgstr "frame EXL 100 truncado"
+
+msgid "trop de variables"
+msgstr "demasiadas variables"
+
+msgid "ligne « {body} » : {what}"
+msgstr "línea «{body}»: {what}"
+
+msgid "REM trop long"
+msgstr "REM demasiado largo"
+
+msgid "nom de sous-programme absent après CALL"
+msgstr "falta el nombre del subprograma tras CALL"
+
+msgid "mot « {word} » non pris en charge"
+msgstr "palabra «{word}» no admitida"
+
+msgid "nombre non entier non pris en charge"
+msgstr "número no entero no admitido"
+
+msgid "nombre « {} »"
+msgstr "número «{}»"
+
+msgid "numéro de ligne {v}"
+msgstr "número de línea {v}"
+
+msgid "chaîne non fermée"
+msgstr "cadena sin cerrar"
+
+msgid "caractère « {} » non pris en charge"
+msgstr "carácter «{}» no admitido"
+
+msgid "ligne « {line} » : numéros croissants attendus"
+msgstr "línea «{line}»: se esperan números crecientes"
+
+msgid "ligne « {line} » : numéro de 1 à {} attendu"
+msgstr "línea «{line}»: se espera un número de 1 a {}"
+
+msgid "ligne {n} : plus de 255 octets tokenisés"
+msgstr "línea {n}: más de 255 bytes tokenizados"
+
+msgid "programme de plus de 65 535 octets"
+msgstr "programa de más de 65 535 bytes"
+
+msgid "numérotation : {} lignes de {} en {} dépassent {}"
+msgstr "numeración: {} líneas desde {} con paso {} superan {}"
+
+msgid "ligne de {} caractères (ExelBASIC en garde {max}) : « {line} »"
+msgstr "línea de {} caracteres (ExelBASIC conserva {max}): «{line}»"
+
+msgid "page mixte impossible"
+msgstr "página mixta imposible"
+
+msgid "mémoire vidéo insuffisante : programme BASIC de {} octets en VRAM ; même la plus petite page mixte ({} lignes graphiques) laisse {} octets de trop (réserve de {} octets comprise) ; réduire les frames (option frames), la taille des sprites ou la réserve"
+msgstr "memoria de vídeo insuficiente: programa BASIC de {} bytes en VRAM; incluso la página mixta más pequeña ({} líneas gráficas) deja {} bytes de más (reserva de {} bytes incluida); reduzca los frames (opción frames), el tamaño de los sprites o la reserva"
+
+msgid "table des noms de {} octets au lieu de {names_len}"
+msgstr "tabla de nombres de {} bytes en lugar de {names_len}"
+
+msgid "frame de {} octets : le tampon de la RAM du TMS7020 (>{:04X} à >C7FF) n'en accepte que {room}, {} de trop ; réduire la taille du sprite"
+msgstr "frame de {} bytes: el búfer de la RAM del TMS7020 (>{:04X} a >C7FF) solo admite {room}, {} de más; reduzca el tamaño del sprite"
+
+msgid "bande graphique de {} lignes (programme BASIC de {} octets en VRAM) : le plus haut sprite en compte {tallest}, {} de trop ; réduire les frames (option frames) ou la hauteur des sprites"
+msgstr "banda gráfica de {} líneas (programa BASIC de {} bytes en VRAM): el sprite más alto tiene {tallest}, {} de más; reduzca los frames (opción frames) o la altura de los sprites"
+
+msgid "option reserve : « {v} » n'est pas un nombre d'octets de 0 à 8000"
+msgstr "opción reserve: «{v}» no es un número de bytes de 0 a 8000"
+
+msgid "R=0 AFFICHE, 1 HORS DE LA BANDE, 2 INCONNU, 3 ARGUMENT REFUSE"
+msgstr "R=0 MOSTRADO, 1 FUERA DE LA BANDA, 2 DESCONOCIDO, 3 ARGUMENTO RECHAZADO"
+
+msgid "PAS DE RETOUR AU BASIC, BOUCLE FINALE EN LIGNE"
+msgstr "SIN VUELTA AL BASIC, BUCLE FINAL EN LA LINEA"
+
+msgid "{}.bas : programme ExelBASIC ({} lignes de {} caractères au plus), à taper sous la cartouche ExelBASIC puis RUN ; rangé tokenisé dans la VRAM ({} octets à partir de >0F00)."
+msgstr "{}.bas: programa ExelBASIC ({} líneas de {} caracteres como máximo), para teclear con el cartucho ExelBASIC y luego RUN; guardado tokenizado en la VRAM ({} bytes a partir de >0F00)."
+
+msgid "Code TMS7020 déposé par CALL POKE de >{:04X} à >{:04X} ({} octets) : DRAW en {} (>{:04X}), INIT en {} (>{:04X}), paramètres PX, PY, PRES, PF en {} à {} ; tampon de la frame de {} à >C7FF ({} octets, la plus grande frame en fait {}), qui recouvre INIT après la préparation."
+msgstr "código TMS7020 depositado por CALL POKE de >{:04X} a >{:04X} ({} bytes): DRAW en {} (>{:04X}), INIT en {} (>{:04X}), parámetros PX, PY, PRES, PF en {} a {}; búfer del frame de {} a >C7FF ({} bytes, el frame más grande ocupa {}), que sobrescribe INIT tras la preparación."
+
+msgid "Page mixte du TMS3556 en VRAM >{:04X} à >{:04X} ({} octets) : {} rangée(s) de texte en haut, bande graphique de {} lignes (>{:04X}), {} rangée(s) en bas ; programme et variables jusqu'à >{:04X}, puis {} octets de marge, {} octets de réserve et {} octet(s) libre(s) sous la page."
+msgstr "Página mixta del TMS3556 en VRAM >{:04X} a >{:04X} ({} bytes): {} fila(s) de texto arriba, banda gráfica de {} líneas (>{:04X}), {} fila(s) abajo; programa y variables hasta >{:04X}, luego {} bytes de margen, {} bytes de reserva y {} byte(s) libre(s) bajo la página."
+
+msgid "afficher : S=sprite ; F=frame ; X=colonne de groupe (0–39, 8 points) ; Y=ligne de la bande (0–{}) ; GOSUB {} ; R = 0 affiché, 1 hors de la bande (rien d'écrit), 2 sprite ou frame inexistant, 3 argument refusé (négatif, non entier ou au-delà de 255) ; variables modifiées : R, K."
+msgstr "mostrar: S=sprite; F=frame; X=columna de grupo (0–39, 8 puntos); Y=línea de la banda (0–{}); GOSUB {}; R = 0 mostrado, 1 fuera de la banda (nada escrito), 2 sprite o frame inexistente, 3 argumento rechazado (negativo, no entero o mayor que 255); variables modificadas: R, K."
+
+msgid "Le programme ne doit pas revenir au BASIC ni appeler INIT une seconde fois : il finit par la boucle {} GOTO {} ; insérer vos lignes avant elle, sans dépasser {} octets tokenisés (chaque nouvelle variable numérique en prend {} de plus) ni {} octets de nouveaux noms de variables (1 + longueur du nom chacun) : au-delà, le BASIC écrirait dans la page."
+msgstr "El programa no debe volver al BASIC ni llamar a INIT una segunda vez: termina con el bucle {} GOTO {}; inserte sus líneas antes de él, sin superar {} bytes tokenizados (cada nueva variable numérica ocupa {} más) ni {} bytes de nuevos nombres de variables (1 + longitud del nombre cada uno): más allá, el BASIC escribiría en la página."
+
+msgid "{}_code.asm : source du code TMS7020 (syntaxe Texas Instruments ; référence, ses octets sont dans les CALL POKE)."
+msgstr "{}_code.asm: fuente del código TMS7020 (sintaxis Texas Instruments; como referencia, sus bytes están en los CALL POKE)."
+
+msgid "exemple : bande remplie de bandes diagonales des 8 couleurs, puis {} affichage(s) ; boucle finale {}."
+msgstr "ejemplo: banda llena de franjas diagonales de los 8 colores, luego {} visualización(es); bucle final {}."
+
+msgid "octets de mémoire vidéo laissés libres pour vos lignes BASIC (0 à 8000)"
+msgstr "bytes de memoria de vídeo libres para sus líneas BASIC (0 a 8000)"
+
+msgid "Exelvision EXL 100 : programme ExelBASIC (code TMS7020 déposé par CALL POKE, page mixte)"
+msgstr "Exelvision EXL 100: programa ExelBASIC (código TMS7020 depositado por CALL POKE, página mixta)"
+
+msgid "Programme ExelBASIC (cartouche EXELBAS) en texte (.bas, à taper ; lignes de 80 caractères au plus). Il dépose par CALL POKE, en >C500 de la RAM du TMS7020, la routine EXLDRW de exl100-asm, une entrée DRAW et une entrée INIT ; CALL EXEC(INIT) construit dans la VRAM libre, sous la table des noms du BASIC, une page mixte du TMS3556 (rangées de texte d'espaces en haut et en bas, bande graphique de 250 − 10 T lignes, la plus haute que laisse le programme, lui-même en VRAM) et y pointe BAPA. Affichage : S=sprite, F=frame, X=colonne de groupe (0 à 39, 8 points), Y=ligne de la bande, GOSUB d ; le sous-programme redépose la frame par CALL POKE dans le tampon (qui recouvre INIT), appelle DRAW et rend R = 0 affiché, 1 hors de la bande (rien d'écrit), 2 sprite ou frame inexistant, 3 argument refusé (négatif, non entier ou au-delà de 255). Le programme finit par une boucle sans retour au BASIC. Refus si une frame dépasse le tampon ou si la bande ne peut pas loger le plus haut sprite. Vérifié dans MAME : sprite-verify exl100-basic."
+msgstr "Programa ExelBASIC (cartucho EXELBAS) en texto (.bas, para teclear; líneas de 80 caracteres como máximo). Deposita por CALL POKE, en >C500 de la RAM del TMS7020, la rutina EXLDRW de exl100-asm, una entrada DRAW y una entrada INIT; CALL EXEC(INIT) construye en la VRAM libre, bajo la tabla de nombres del BASIC, una página mixta del TMS3556 (filas de texto de espacios arriba y abajo, banda gráfica de 250 − 10 T líneas, la más alta que deja el programa, que también está en la VRAM) y apunta BAPA a ella. Visualización: S=sprite, F=frame, X=columna de grupo (0 a 39, 8 puntos), Y=línea de la banda, GOSUB d; la subrutina vuelve a depositar el frame por CALL POKE en el búfer (que sobrescribe INIT), llama a DRAW y devuelve R = 0 mostrado, 1 fuera de la banda (nada escrito), 2 sprite o frame inexistente, 3 argumento rechazado (negativo, no entero o mayor que 255). El programa termina con un bucle sin volver al BASIC. Se rechaza si un frame supera el búfer o si la banda no puede contener el sprite más alto. Verificado en MAME: sprite-verify exl100-basic."
+
+msgid "Bloc de code de l'export exl100-basic (ExelBASIC), généré par l'éditeur de sprites rétro."
+msgstr "Bloque de código de la exportación exl100-basic (ExelBASIC), generado por el editor de sprites retro."
+
+msgid "CPU TMS7020 (Exelvision EXL 100), syntaxe Texas Instruments (Exelmax) ; LVDP écrit BYTE >D7,>28."
+msgstr "CPU TMS7020 (Exelvision EXL 100), sintaxis Texas Instruments (Exelmax); LVDP escrito BYTE >D7,>28."
+
+msgid "Déposé par CALL POKE en >C500. INIT : CALL POKE(PF,fond) puis CALL EXEC(INIT), une seule fois :"
+msgstr "Depositado por CALL POKE en >C500. INIT: CALL POKE(PF,fondo) y luego CALL EXEC(INIT), una sola vez:"
+
+msgid "INIT et TROW servent ensuite de tampon de frame (la première frame déposée les écrase)."
+msgstr "INIT y TROW sirven luego de búfer del frame (el primer frame depositado los sobrescribe)."
+
+msgid "DRAW : frame dans le tampon (INIT), CALL POKE(PX,colonne,ligne), CALL EXEC(DRAW) ; code dans PRES."
+msgstr "DRAW: frame en el búfer (INIT), CALL POKE(PX,columna,línea), CALL EXEC(DRAW); código en PRES."
+
+msgid "Les entrées masquent les interruptions pendant l'accès au TMS3556 et rendent tous les registres"
+msgstr "Las entradas enmascaran las interrupciones durante el acceso al TMS3556 y restauran todos los registros"
+
+msgid "qu'elles emploient (sauf A et B) ; EXLDRW est celle de exl100-asm, inchangée."
+msgstr "que usan (salvo A y B); EXLDRW es la de exl100-asm, sin cambios."
+
+msgid "DRAW : R5, R6, R3, R4 rendus"
+msgstr "DRAW: R5, R6, R3, R4 restaurados"
+
+msgid "h (tampon en INIT)"
+msgstr "h (búfer en INIT)"
+
+msgid "ligne + h > H : refus"
+msgstr "línea + h > H: rechazo"
+
+msgid "R3:R4 = frame (tampon)"
+msgstr "R3:R4 = frame (búfer)"
+
+msgid "R5:R6 = bande"
+msgstr "R5:R6 = banda"
+
+msgid "B = ligne"
+msgstr "B = línea"
+
+msgid "A = colonne de groupe"
+msgstr "A = columna de grupo"
+
+msgid "A = 0 ou 1"
+msgstr "A = 0 o 1"
+
+msgid "code rendu"
+msgstr "código devuelto"
+
+msgid "colonne de groupe"
+msgstr "columna de grupo"
+
+msgid "ligne de la bande"
+msgstr "línea de la banda"
+
+msgid "fond (0 à 7, 8 : diagonale)"
+msgstr "fondo (0 a 7, 8: diagonal)"
+
+msgid "INIT (puis tampon) : état (I) sauvegardé"
+msgstr "INIT (luego búfer): estado (I) guardado"
+
+msgid "pointeur d'écriture = page (COL)"
+msgstr "puntero de escritura = página (COL)"
+
+msgid "(ROW)"
+msgstr "(ROW)"
+
+msgid "rangées de texte du haut"
+msgstr "filas de texto superiores"
+
+msgid "fin de rangée"
+msgstr "fin de fila"
+
+msgid "dernière : C/G = 1"
+msgstr "última: C/G = 1"
+
+msgid "R8 = ligne y de la bande"
+msgstr "R8 = línea y de la banda"
+
+msgid "R9 = couleur du groupe"
+msgstr "R9 = color del grupo"
+
+msgid "R5 = incrément de couleur (0 : uni)"
+msgstr "R5 = incremento de color (0: liso)"
+
+msgid "fond < 8 : uni"
+msgstr "fondo < 8: liso"
+
+msgid "fond 8 : (g + y / 8) mod 8"
+msgstr "fondo 8: (g + y / 8) mod 8"
+
+msgid "B = couleur (0 à 7)"
+msgstr "B = color (0 a 7)"
+
+msgid "couleur suivante"
+msgstr "color siguiente"
+
+msgid "fin de ligne : C/G = 1"
+msgstr "fin de línea: C/G = 1"
+
+msgid "sauf la dernière"
+msgstr "salvo la última"
+
+msgid "rangées de texte du bas"
+msgstr "filas de texto inferiores"
+
+msgid "CM3 = >C8 : mode mixte"
+msgstr "CM3 = >C8: modo mixto"
+
+msgid "COL, ROW = page − 1"
+msgstr "COL, ROW = página − 1"
+
+msgid "registre >A : BAPA = page"
+msgstr "registro >A: BAPA = página"
+
+msgid "TROW : 40 espaces, puis A"
+msgstr "TROW: 40 espacios, luego A"
+
+msgid "attribut"
+msgstr "atributo"
+
+msgid "espace"
+msgstr "espacio"

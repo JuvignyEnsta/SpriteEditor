@@ -142,7 +142,7 @@ fn kind(name: &str, basic_exporter: bool) -> Kind {
 /// de l'éditeur d'écran), Dragon BASIC (249 caractères gardés d'une ligne
 /// tapée, mesuré), BBC BASIC de l'Electron (238, tampon de `OSWORD 0`,
 /// mesuré), Micro Color BASIC de l'Alice (127, mesuré), BASIC du VG 5000
-/// (129, mesuré), Applesoft (239
+/// (129, mesuré), ExelBASIC de l'EXL 100 (80, mesuré), Applesoft (239
 /// exclus), tampon de saisie de 255
 /// caractères ailleurs.
 fn line_limit(exporter: &str) -> usize {
@@ -152,6 +152,7 @@ fn line_limit(exporter: &str) -> usize {
         "electron-basic" => return 238,
         "alice-basic" => return 127,
         "vg5000-basic" => return 129,
+        "exl100-basic" => return 80,
         _ => {}
     }
     match exporter.split('-').next().unwrap_or("") {

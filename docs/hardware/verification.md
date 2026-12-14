@@ -4942,6 +4942,160 @@ octets relue en VRAM **identique** au modèle, **0 pixel différent** sur
 `exl100-bitmap` et `exl100-asm` ; rien sur matériel ; pilote MAME
 préliminaire.
 
+### [exl100-basic] Exelvision EXL 100 — programme ExelBASIC (demande de l'utilisateur, 2026-12-14, ADR-097)
+
+Exporteur `exl100-basic` (exigence F81) : programme **ExelBASIC**
+(cartouche `EXELBAS.ROM`) à taper, qui dépose par `CALL POKE` la routine
+`EXLDRW` de `exl100-asm` (inchangée) et deux entrées TMS7020, construit
+une **page mixte** du TMS3556 dans la VRAM libre et affiche par `CALL
+EXEC`. ExelBASIC+ (`EXLBASPL.ROM`) ne démarre pas dans MAME 0.264 : hors
+périmètre (voir la fin de la section).
+
+**Sources** : faits **mesurés** dans MAME 0.264 (pilote `exl100`,
+`MACHINE_NOT_WORKING`, ROM et cartouche de l'utilisateur lues en place
+par `-rompath` et `-cart`) par des sondes du mode sonde de
+`sprite-verify exl100` (frappe touche par touche, relevés de la VRAM, de
+la RAM, des registres du TMS3556 par une écoute du port `P45`) et par le
+débogueur de MAME (`dasm` de la cartouche) ; rendu du mode mixte lu dans
+`src/devices/video/tms3556.cpp` (MAME 0.264, `draw_line_mixed`,
+`draw_line_text_common`, `interrupt_start_vblank`). Aucune documentation
+d'ExelBASIC n'a été trouvée : tout ce qui suit est mesuré, pas lu.
+
+**ExelBASIC** :
+
+| Fait | Mesure | Conséquence |
+|---|---|---|
+| Programme | tokenisé **en VRAM** à partir de `>0F00` : `>80 >03`, longueur (2 octets, **poids fort d'abord**) de la suite ; par ligne : numéro (2 octets, **poids faible d'abord**), longueur `L` (comprise), jetons, `>00` ; lignes par numéro ; sentinelle `32767 END` = `FF 7F 03 86 00` | `basic::exl100::tokenize` ; vérifié octet à octet après la frappe |
+| Jetons | `REM` `>82` (texte `CA n …`), `END` `>86`, `ON` `>91`, `GOTO` `>92`, `GOSUB` `>93`, `RETURN` `>94`, `CALL` `>95` (nom `CA n …`), `FOR` `>9B`, `NEXT` `>9C`, `IF` `>9D`, `ELSE` `>9E` (précédé d'un `>00`), `THEN` `>AA`, `TO` `>AB`, `STEP` `>AC`, `,` `>AD`, `;` `>AE`, `)` `>AF`, `OR` `>B0`, `AND` `>B1`, `<>` `>B3`, `<=` `>B4`, `>=` `>B5`, `=` `>B6`, `<` `>B7`, `>` `>B8`, `+` `>BA`, `-` `>BB`, `*` `>BC`, `/` `>BD`, `(` `>C0`, `INT` `>DF` ; `:` = `>00` ; espaces non rangés | `basic::exl100::KEYWORDS` |
+| Nombres | `>C0 + n`, exposant (`>40` + puissance de 100), paires de chiffres BCD, paires nulles de fin omises : 5 → `C2 40 05`, 100 → `C2 41 01`, 255 → `C3 41 02 55`, 50432 → `C4 42 05 04 32`, 0 → `C2 00 00`, 0,5 → `C2 3F 50` | `basic::exl100::number` (entiers seulement) |
+| Numéros de ligne | après `GOTO`, `GOSUB`, `THEN`, `ELSE` et dans la liste d'`ON … GOSUB` : `>CB` + 2 octets poids faible d'abord | idem |
+| Variables | jeton = **rang** de la première frappe (`>20`, `>21`…) ; table des noms sous la page de texte (`>77FE`), créée à la frappe : `2 + Σ (1 + longueur)` octets ; au `RUN`, après le programme : table (rang, adresse) de 3 octets et valeurs de 9 octets (BCD), soit `12 n + 1` octets pour `n` variables numériques | place réservée ; vérifié : rien d'écrit au-delà |
+| Ligne tapée | **80 caractères** gardés, numéro compris (le 81ᵉ remplace le 80ᵉ) ; numéros 1 à **32 766** (`32767` : `Err 1`) ; erreurs affichées `Err n` | lignes ≤ 80 caractères |
+| `CALL POKE(a,o1,o2,…)` | écrit plusieurs octets dans la RAM du TMS7020 ; `CALL PEEK(a,V1,…)` les relit | dépôt du code et des frames, paramètres, code rendu |
+| `CALL EXEC(a)` | traitement en `>43BC` de la cartouche : évalue l'adresse, `CALL *R79`, puis reprend ; **aucun paramètre** supplémentaire n'est lu | paramètres par `CALL POKE`, résultat par `CALL PEEK` |
+| Pointeurs du TMS3556 | une routine qui déplace le pointeur (comme `EXLDRW`) appelée au milieu d'une ligne ou dans un `GOSUB` : le BASIC continue normalement (il repositionne le pointeur à chaque lecture du programme) ; `A` et `B` peuvent être détruits | code appelé sans précaution de plus que `EXLDRW` |
+| Registres du TMS3556 pendant un programme | 235 000 écritures de registres de la frappe de `RUN` à la boucle finale, **aucune** de `CM3`, `CM4` ni `BAPA` (seulement `BAMP`, pointeurs) ; `CM3` = `>C8` (mode mixte) laissé par la cartouche | la page reste affichée tant que le programme tourne |
+| Retour au BASIC | cas `retour` : boucle finale remplacée par `END` : 2 s après, l'écran montre toujours la page des sprites (0 pixel différent du modèle) ; le BASIC écrit sa page de texte (`>77FE`) sans la montrer | le programme ne rend pas la main (boucle finale) |
+| RAM `>C500`–`>C7FF` | non employée par ExelBASIC (ADR-096) | code + tampon de frame |
+| Pile | `SP` de `>5A` à `>5E` dans la boucle d'un programme ; `INIT` empile 8 octets, `DRAW` et `EXLDRW` 17 (plus le retour de `CALL EXEC`) | pile sous `>7F` (fin des 128 registres du TMS7020) |
+
+Clavier (frappe touche par touche, `natkeyboard` peu fiable sur ce
+pilote) : lettres, chiffres, `_ / ? + . # % ~ * < >` directs ; `SHIFT`
+frappé **seul** avant la touche (verrouillage d'une frappe) donne
+`- : , = ; ) ( " @ $` (sur `_ / ? + . # 5 3 % 6`) ; maintenir `SHIFT`
+n'est pas fiable.
+
+**Mode mixte du TMS3556** (MAME 0.264, `draw_line_mixed`) : la page est
+une suite de **rangées de texte** (40 × 2 octets `nom_haut`, `nom_bas` +
+2 octets, 10 lignes affichées) et de **lignes graphiques** (122 octets) ;
+le premier octet de fin d'une rangée ou d'une ligne donne la couleur de
+marge (bits 7–5) et le bit **`C/G`** (bit 4 : 1 = l'élément suivant est
+une ligne graphique) ; en haut de l'image, `C/G` est remis à 0 : la page
+**commence toujours par une rangée de texte** ; la couleur de marge et le
+fond des caractères sont remis à `CM4` à chaque image. Caractère `>00 >20`
+(générateur 0, espace, fond = marge) : rangée entière de la couleur de
+marge (vérifié par la capture). Un `INIT` qui change `BAPA` au milieu
+d'une image ne laisse aucune trace : le compteur de lignes de caractères
+est remis à 0 à chaque image.
+
+**Décisions** (`basic::exl100`, `export::Exl100Basic`) : voir ADR-097.
+Code en `>C500` (447 octets) : `DRAW` (contrôle `ligne + h ≤ H`, appel
+d'`EXLDRW` sur la frame du tampon et la bande, code dans `PRES` ;
+`R3:R4` et `R5:R6` sauvés puis rendus, voir ci-dessous), `EXLDRW`
+(193 octets, inchangée), paramètres `PX`, `PY`, `PRES`, `PF` (fond),
+puis `INIT` et `TROW` (construction de la page : rangées d'espaces, bande
+remplie, octets de fin et bits `C/G`, puis `CM3` = `>C8`, `CM4`, `BAPA`) ;
+le **tampon de frame commence en `INIT`** (`>C5F9`, 519 octets) : la
+préparation n'est appelée qu'une fois et la première frame déposée la
+recouvre. Page placée sous la table des noms (32 octets laissés pour de
+nouveaux noms), au-dessus du programme, de ses variables, d'une marge de
+16 octets et d'une réserve (option `reserve`, 256 par défaut) : `T`
+rangées de texte (au moins 2 ; `⌈T/2⌉` en haut), bande de `250 − 10 T`
+lignes, `T` le plus petit qui tienne. Sous-programme : `R` = 3 si un
+argument est négatif, non entier ou au-delà de 255, 2 si le sprite ou la
+frame n'existe pas, sinon frame redéposée par les `CALL POKE` de son
+sous-programme (aiguillage `ON K GOSUB`, en tranches `IF K>a AND K<b THEN
+ON K-a GOSUB …` au-delà d'une ligne), `CALL POKE(PX,X,Y)`, `CALL
+EXEC(DRAW)`, `CALL PEEK(PRES,R)` (0 affiché, 1 hors de la bande, rien
+d'écrit). Refus à l'export : frame de plus de 519 octets, bande plus
+basse que le plus haut sprite, programme trop grand pour la VRAM même
+avec la plus petite page (10 lignes) — avec l'excédent et une piste.
+
+**Vérification** (`sprite-verify exl100-basic`, 2026-12-14, MAME 0.264
+sans fenêtre, `-debug -debugger none`) : chaque ligne du `.bas` frappée
+touche par touche (0,1 s d'appui, 0,15 s de pause), attente que la
+longueur du programme en VRAM change ; programme relu en VRAM comparé à
+la tokenisation de l'éditeur ; lignes de test (`S=…:F=…:X=…:Y=…:GOSUB
+d:CALL POKE(PRES,R)`) puis `RUN` ; écoute des écritures du CPU en `PRES`
+(octet du bloc, code de `DRAW`, `R` de chaque ligne de test) ; bloc relu
+et désassemblé par MAME dès son dernier octet écrit ; après les codes
+attendus, 100 images d'observation, puis VRAM, RAM, page de texte du
+BASIC (aucun `Err`) et capture (336 × 252, défaut de recopie des lignes
+de MAME appliqué comme pour `[exl100]`).
+
+| Cas | Contenu | Résultat |
+|---|---|---|
+| `manuel` | projet du manuel utilisateur : `examples/spectrum-perso.rsprite` converti en `sw-graphic` (réparé), options par défaut : 65 lignes, 4 461 caractères, 5 622 octets tokenisés ; page de 5 + 4 rangées, bande de 160 lignes ; frame de 516 octets | programme identique ; 201/201 instructions identiques ; 2 écritures conformes ; page de 20 258 octets identique ; variables dans la zone prévue, 0 octet changé ailleurs ; **0 pixel différent** (capture du manuel) |
+| `bords` | 16 × 16 en 2 frames (8 couleurs, trous) et 13 × 9, exemple, `reserve=400` : 66 lignes, 4 277 caractères, 4 974 octets tokenisés ; bande de 160 lignes ; 9 lignes de test : (0, 0) → 0 ; coin bas droit → 0 ; X = 39 (2 groupes) → 1 ; Y = H − h + 1 → 1 ; S = 9, F = 2 → 2 ; S = −1, X = 1/2, Y = 256 → 3 | programmes (4 974 et 5 423 octets) identiques ; 201/201 instructions ; 17 écritures conformes ; page identique ; **0 pixel différent** |
+| `limite` | 8 × 128 (516 octets, tampon de 519), sans exemple, `reserve=0` : 67 lignes, 5 664 octets ; 4 tests : (0, 0) → 0, (39, H − 128) → 0, X = 40 → 1, Y = H − 127 → 1 | identiques, 9 écritures conformes, page identique, **0 pixel différent** |
+| `retour` | 13 × 9, exemple, boucle finale retapée en `END` (mesure) | programme identique ; 2 s après `END`, écran encore sur la page des sprites (0 pixel différent), page de texte du BASIC non affichée ; dans cette page (relue en VRAM), **rien après `RUN`** |
+
+Refus de l'export vérifiés sans émulateur (même cible, cas `refus`, et
+tests unitaires) : 8 × 129 (520 octets, tampon de 519) ; 8 × 127 en
+3 frames (bande de 110 lignes, 17 de trop) ; 8 × 127 en 8 frames (VRAM :
+2 105 octets de trop). 4 exécutions, 43 à 70 s chacune ; aucun processus
+`mame` restant (`ps`) ; répertoires de travail sous
+`target/verify/exl100-basic/` seulement, sans ROM.
+
+**Registres du BASIC** (relevé par le cas `retour`) : une première version
+de `DRAW` ne sauvait pas `R3:R4` (elle y range l'adresse de la frame ;
+`EXLDRW` les rend tels qu'elle les reçoit). Tout s'affichait juste, mais
+après `END` la page de texte du BASIC se remplissait de
+`TAN(TAN(TAN(…` : ExelBASIC garde un pointeur dans `R3:R4` d'un
+`CALL EXEC` à l'autre. `DRAW` empile donc `R5`, `R6`, `R3`, `R4` et les
+rend ; la cible vérifie maintenant qu'aucun caractère ne suit `RUN` dans
+cette page.
+
+**Non-régression** (contre d5f4c75, arbre de travail temporaire sous
+`target/`, supprimé ensuite) : 692 projets (173 modes × 4 tailles
+importées d'un PNG), 7 457 commandes (`import-png`, `validate`, `info`,
+`exporters`, exports, listes globales, matrices) dont 4 684 exports
+comparés : 15 différences, toutes dues à `exl100-basic` (listes
+`exporters` avec et sans `--options`, ligne EXL 100 de la matrice, et
+pour les 4 projets EXL 100 la sortie `exporters` et l'export
+`exl100-basic` absent de l'ancien binaire). Comparaison faite avant la correction
+de `DRAW` (sauvegarde de `R3:R4`) ; les changements suivants ne touchent
+que `basic/exl100.rs`, ses tests et `sprite-verify` (aucun autre
+exporteur), et n'ont pas été recomparés.
+
+**Désaccords et réserves** :
+
+- pilote MAME `MACHINE_NOT_WORKING`, seule référence ; rien sur matériel ;
+  aucune documentation d'ExelBASIC consultée : jetons et dispositions
+  relevés par sondes (une contre-vérification sur DCExel serait utile) ;
+- le programme est **tapé** : aucune image de cassette (`.wav`) n'est
+  produite, MAME ne gérant ni moteur ni `.k7` pour ce pilote (ADR-096) :
+  format non vérifiable ici ;
+- `CALL POKE` en décimal : environ 4 octets de programme en VRAM par
+  octet de frame ; la VRAM est partagée entre programme, variables et
+  page : bande de 160 lignes pour les cas `manuel` et `bords`, 230 au plus en
+  théorie, refus au-delà ;
+- une frame est redéposée à chaque affichage (lent : dans le cas
+  cas `bords`, de `RUN` à la fin des 100 images d'observation, 6 s pour le
+  dépôt du code, la préparation et 7 frames de 132 et 76 octets) ;
+  position au groupe de 8 points ; pas de sauvegarde du fond ;
+- retour au BASIC (`END`, erreur) : la page des sprites reste affichée,
+  le BASIC travaille « en aveugle » ; le programme finit donc par une
+  boucle ;
+- **ExelBASIC+** (`EXLBASPL.ROM`) : ne démarre pas dans MAME 0.264. Seul
+  fait relevé (lecture de la ROM en place) : la même table des 16
+  sous-programmes `CALL` (`PEEK`, `POKE`, `EXEC`, `CHAR`, …), à un autre
+  endroit (octet `>7592` du fichier au lieu de `>41CC`) et avec d'autres
+  adresses de traitement. Adresse du programme, jetons, format des
+  nombres, longueur des lignes, page de texte et RAM libre restent à
+  mesurer : le générateur les lit dans `basic::exl100::Dialect`, où une
+  variante `ExelBasicPlus` s'ajoutera avec ses valeurs mesurées.
+
 ### [atari-st] Atari ST / STE — sprites logiciels en bitplans (jalon 4)
 
 | Point | Valeur retenue | Confiance |

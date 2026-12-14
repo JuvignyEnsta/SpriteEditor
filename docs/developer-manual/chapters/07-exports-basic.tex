@@ -19305,6 +19305,244 @@ vérifiés : le matériel, l'état \code{BUSY} réel.
   \end{tabularx}
 \end{table}
 
+\subsection{Exelvision EXL~100 : ExelBASIC, \code{CALL POKE} et \code{CALL EXEC} (famille~A)}
+\label{sec:basic-exl100-dev}
+% Sources : ADR-097, [exl100-basic] de verification.md,
+% crates/sprite-formats/src/basic/exl100.rs, tms7000.rs (StaDir,
+% LabelPlus), export.rs (Exl100Basic), sprite-verify/src/exl100_basic.rs ;
+% rapport de sprite-verify exl100-basic du 14 décembre 2026 ; sortie
+% réelle de sprite-cli.
+
+L'export \code{exl100-basic} (14~décembre 2026, ADR-097, F81, section
+\code{[exl100-basic]} de \fichier{verification.md}) produit un programme
+pour la cartouche \textbf{ExelBASIC} de l'EXL~100, mode \code{sw-graphic}
+(section~\ref{sec:exp-exl100}). Sorties : texte (\fichier{.bas}, LF,
+lignes de 80~caractères au plus), source TI du bloc de code
+(\fichier{\_code.asm}, référence, commentaires traduits par
+\code{asm\_comments}) et manifeste. Pas de cassette : MAME n'émule pas le
+lecteur de l'EXL~100 (ADR-096), le format ne serait pas vérifiable.
+
+\paragraph{Faits relevés avant d'écrire le générateur.} Sondes Lua et
+débogueur de MAME~0.264 \cite{mame-exelv}, pilote \code{exl100},
+cartouche \fichier{EXELBAS.ROM} de l'utilisateur lue en place (rien n'est
+copié dans le dépôt) ; détail dans le commentaire de module de
+\fichier{basic/exl100.rs} :
+\begin{itemize}
+  \item \textbf{Programme en VRAM} à partir de \hex{>0F00}
+    (\code{Dialect::program\_start}) : en-tête \hex{>80 >03}
+    (\code{PROGRAM\_HEADER}), longueur sur 2~octets \textbf{poids fort
+    d'abord}, puis par ligne : numéro (poids faible d'abord), longueur,
+    jetons, \hex{>00} ; sentinelle \code{32767 END}
+    (\code{END\_SENTINEL}).
+  \item \textbf{Jetons} (\code{KEYWORDS}, \code{crunch}) : mots-clés sur
+    un octet, \texttt{:} $=$ \hex{>00}, \hex{>00} avant \code{ELSE} ;
+    nombres \hex{>C0}$+n$, exposant base~100 et paires BCD
+    (\code{number}) ; numéros de ligne \hex{>CB} + 2~octets ; noms de
+    \code{CALL} et texte de \code{REM} \hex{>CA} ; \textbf{variable $=$
+    son rang} (\hex{>20}, \hex{>21}\ldots) dans la table des noms, rangée
+    sous \hex{>77FE} (\code{Dialect::text\_page}) et taille
+    $2 + \sum(1 + \text{longueur})$ (\code{Names::table\_len}).
+  \item \textbf{Variables} au \code{RUN} juste après le programme : $12n+1$
+    octets pour $n$ variables numériques (\code{VARIABLE\_SIZE}).
+  \item \textbf{Frappe} : 80~caractères (\code{MAX\_TEXT\_LINE}), numéros
+    jusqu'à 32\,766 (\code{MAX\_LINE}) ; une ligne retapée remplace
+    l'ancienne (\code{tokenize\_typed}).
+  \item \textbf{Appels} : \code{CALL POKE(a,o1,\ldots)} et
+    \code{CALL PEEK(a,V)} sur la RAM du TMS7020 ; \code{CALL EXEC(a)} sans
+    paramètre ; RAM libre \hex{>C500}--\hex{>C7FF} (\code{ORG},
+    \code{RAM\_END}) ; le BASIC ne réécrit ni \code{CM3}, ni \code{CM4},
+    ni \code{BAPA} pendant un programme ; \textbf{\code{R3:R4} lui
+    appartient} d'un \code{CALL EXEC} à l'autre.
+\end{itemize}
+
+\paragraph{Technique retenue : page mixte.} La page graphique entière
+(30\,500~octets) ne laisserait au programme qu'une petite partie de la
+VRAM. Le code construit une page \textbf{mixte} du TMS3556 (MAME,
+\code{tms3556.cpp}, \code{draw\_line\_mixed}) au-dessus du programme et
+de ses variables (\code{Layout}) : $\lceil T/2\rceil$ rangées de texte
+(82~octets : 40~caractères \hex{>00 >20}, \code{BLANK}, puis octet de fin
+et \hex{>00}), une bande de $H = 250 - 10\,T$ lignes graphiques de
+122~octets, $\lfloor T/2\rfloor$ rangées ; l'octet de fin porte la
+couleur de marge (bits 7--5) et le bit \code{C/G} (\code{CG\_BIT},
+« l'élément suivant est graphique ») : à~1 sur la dernière rangée du
+haut et sur toutes les lignes de la bande sauf la dernière. La page
+commence toujours par une rangée de texte (\code{C/G} remis à~0 en haut
+de l'image). \code{program} essaie $T = 2, 3, \ldots, 24$ et garde le
+premier qui laisse \code{MARGIN} (16) octets plus la réserve
+(\code{reserve}) au-dessus des variables, et \code{NAMES\_ROOM} (32)
+octets sous la table des noms.
+
+\paragraph{Bloc de code.} \code{code(\&Layout)} assemble avec le
+mini-assembleur \code{tms7000} (section~\ref{sec:asm-exl100}) un bloc de
+447~octets en \hex{>C500} :
+\begin{description}
+  \item[\code{DRAW}] (\hex{>C500}) empile \code{R5}, \code{R6},
+    \code{R3}, \code{R4} ; refuse (code~1) si $\text{PY} + h > H$ ($h$
+    lu dans l'en-tête de la frame du tampon par \code{LDA @INIT+1}) ; sinon \code{R3:R4} $=$ tampon, \code{R5:R6} $=$
+    bande, \code{A} $=$ \code{PX}, \code{B} $=$ \code{PY}, appel
+    d'\code{EXLDRW} ; range \code{A} dans \code{PRES}
+    (\code{STA @PRES}, \hex{>8B}, nouvelle instruction
+    \code{Ins::StaDir}) ; dépile et \code{RETS}.
+  \item[\code{EXLDRW}] la routine de \code{exl100-asm}, inchangée
+    (\code{asm::exl100::draw\_routine}).
+  \item[\code{PX}, \code{PY}, \code{PRES}, \code{PF}] quatre octets de
+    paramètres (colonne de groupe, ligne, code rendu, fond).
+  \item[\code{INIT}, \code{TROW}] construction de la page :
+    \code{PUSH ST}, \code{DINT}, écriture séquentielle (registres~1 et~2
+    du TMS3556, port \code{P46}), rangées, bande (fond uni ou diagonale
+    $(g + y/8) \bmod 8$, \code{background}), octets de fin, puis
+    \code{CM3} $=$ \hex{>C8} (\code{CM3\_MIXED}), \code{CM4} (marge),
+    \code{COL}/\code{ROW}, \code{BAPA} ; \code{POP ST}, \code{RETS}.
+\end{description}
+Le \textbf{tampon de frame commence en \code{INIT}} (\hex{>C5F9},
+519~octets jusqu'à \hex{>C7FF}) : \code{INIT} ne sert qu'une fois et la
+première frame déposée le recouvre. \code{entries} lit les adresses dans
+le \code{Program} (\code{Entries}) ; la cible \code{étiquette+n}
+(\code{Target::LabelPlus}) a été ajoutée pour \code{LDA @INIT+1}.
+
+\paragraph{Programme engendré.} \code{basic::exl100::program} prend des
+\code{Params} (dialecte, sprites et frames encodées par
+\code{native::exl100::encode\_frame}, numérotation, exemple, marge,
+textes, réserve) et rend un \code{Generated} (texte, programme
+tokenisé, noms, \code{Layout}, code, entrées, lignes du sous-programme
+et de fin, fin des variables, place libre). Ordre : quatre \code{REM}
+(titre, appel, codes, boucle finale), \code{CALL POKE} du code (au plus
+80~caractères par ligne), \code{CALL POKE(PF,fond):CALL EXEC(INIT)},
+exemple (\code{placements}), \code{N GOTO N}, sous-programme
+(\code{R=3} si un argument est négatif, au-delà de 255 ou non entier ;
+\code{R=2:K=0}, une ligne \code{IF S=s AND F=f THEN K=k} par frame,
+\code{IF K=0 THEN RETURN}, \code{ON K GOSUB} — en tranches
+\code{IF K>a AND K<b THEN ON K-a GOSUB} au-delà d'une ligne —,
+\code{CALL POKE(PX,X,Y):CALL EXEC(DRAW):CALL PEEK(PRES,R):RETURN}), puis
+un sous-programme par frame (\code{CALL POKE} dans le tampon, dernier
+suivi de \code{:RETURN}). Refus (\code{FormatError}, excédent et piste) :
+frame plus grande que le tampon, bande plus basse que le plus haut
+sprite, VRAM insuffisante même avec 24~rangées.
+
+\begin{lstlisting}[language=Rust, caption={Doc-test de \code{basic::exl100::program}.}, label={lst:basic-exl100-doctest}]
+use sprite_formats::basic::exl100::{Dialect, Params, SpriteFrames, program};
+let sprites = [SpriteFrames { name: "A".into(), frames: vec![vec![1, 1, 0, 8, 0, 0xFF, 0, 0]] }];
+let g = program(&Params {
+    dialect: Dialect::ExelBasic,
+    sprites: &sprites,
+    start: 10,
+    step: 10,
+    example: true,
+    border: 0,
+    title: "DEMO",
+    codes_help: "R",
+    loop_help: "BOUCLE",
+    reserve: 0,
+})?;
+assert!(g.text.starts_with("10 REM DEMO\n"));
+assert!(g.text.contains("CALL EXEC(50432)"));
+assert_eq!(g.layout.lines + 10 * (g.layout.top_rows + g.layout.bottom_rows), 250);
+\end{lstlisting}
+
+\paragraph{Exporteur.} \code{export::Exl100Basic} (\code{exl100-basic},
+statut \code{EmulatorVerified}) accepte ce qu'accepte
+\code{exl100-bitmap}. Options : \code{ligne}, \code{pas} (numéros
+jusqu'à 32\,766), \code{exemple}, \code{frames}, \code{reserve} (0 à
+8\,000, 256 par défaut). Les \code{REM} sont traduits puis réduits par
+\code{exl100\_basic\_text} aux caractères que le générateur sait
+tokeniser.
+
+\paragraph{Variante ExelBASIC+.} \code{Dialect} regroupe tout ce qui
+dépend de la cartouche (\code{program\_start}, \code{text\_page},
+\code{max\_line}, \code{max\_text\_line}, \code{keyword}) : une variante
+s'ajoute par une valeur de plus et ses constantes, sans toucher au
+générateur. ExelBASIC+ (\fichier{EXLBASPL.ROM}) reste bloqué au démarrage
+dans MAME~0.264 ; une lecture statique de l'image montre la même table
+des 16~noms de \code{CALL} (à un autre emplacement), mais ni ses jetons,
+ni l'adresse de son programme, ni sa table des noms n'ont été relevés :
+il faudrait un émulateur qui le démarre (ou la machine), puis refaire les
+sondes de \code{tokenize\_matches\_the\_vram\_of\_mame}.
+
+\subsection{Vérification d'ExelBASIC dans MAME}
+\label{sec:basic-exl100-verif-dev}
+
+La cible \code{exl100-basic} (\fichier{exl100\_basic.rs}) reprend les ROM,
+le lancement sans fenêtre (\code{-debug -debugger none}) et les
+comparaisons (\code{exl100::compare}, \code{compare\_dasm}, devenus
+\code{pub(crate)} ; la colonne des octets du \code{dasm} de MAME, dont la
+largeur dépend de l'instruction la plus longue de la plage, est lue mot à
+mot) de la cible \code{exl100}. Le script Lua (\code{RUN\_LUA}) :
+\begin{enumerate}
+  \item tape chaque ligne touche par touche sur la matrice du clavier
+    (0,1~s d'appui, 0,15~s de pause ; \textsc{shift} frappé seul avant
+    \texttt{= : , ( ) " - ; \$ @}, mesuré) et attend que la longueur du
+    programme en VRAM change ;
+  \item copie le programme (\hex{>0F00}), comparé à \code{tokenize} ;
+    tape les lignes de test (\code{\ldots GOSUB d:CALL POKE(PRES,R)}),
+    copie de nouveau (comparé à \code{tokenize\_typed}), puis \code{RUN} ;
+  \item écoute les écritures du CPU en \code{PRES} et sur le dernier
+    octet du bloc ; dès celui-ci écrit, copie le bloc et le fait
+    désassembler par MAME (\code{dasm}) ;
+  \item après les codes attendus, observe 100~images, cherche \texttt{Err}
+    dans la page de texte, puis copie VRAM, RAM \hex{>C500}--\hex{>C7FF}
+    et capture.
+\end{enumerate}
+L'attendu : bloc et listage de \code{code}, écritures \code{PRES}
+(code de chaque \code{DRAW} de l'exemple puis \code{R} des tests, règle
+du sous-programme), page \code{Layout::page\_bytes} avec la bande du
+modèle \code{native::exl100::Screen} (validé par la cible \code{exl100}),
+VRAM inchangée hors de la page sauf entre la fin du programme et la fin
+calculée des variables, \code{DRAW} et \code{EXLDRW} intacts en RAM,
+tampon $=$ dernière frame. Capture de 336×252~points comparée au modèle
+(défaut de recopie de MAME corrigé comme pour \code{exl100}).
+
+\begin{table}[htbp]
+  \centering
+  \caption{Cas de la cible \code{exl100-basic} et résultat (14~décembre
+    2026, MAME~0.264).}
+  \label{tab:basic-exl100-verif}
+  \begin{tabularx}{\linewidth}{@{}p{2cm}Xr@{}}
+    \toprule
+    Cas & Contenu & Écarts \\
+    \midrule
+    \code{manuel} & programme du manuel utilisateur (\fichier{spectrum-perso} converti, 65~lignes, 5\,622~octets, frame de 516~octets), options par défaut & 0 \\
+    \code{bords} & 16×16 (2~frames) et 13×9, \code{reserve=400}, neuf codes (0 à~3 : coin, X~$=39$, $Y = H-h+1$, sprite et frame inexistants, $-1$, $1/2$, 256) & 0 \\
+    \code{limite} & 8×128 (516~octets, tampon de 519), sans exemple, \code{reserve=0}, bas de la bande & 0 \\
+    \code{retour} & 13×9, boucle finale retapée en \code{END} : page des sprites encore affichée ; rien après \code{RUN} dans la page de texte du BASIC & 0 \\
+    \code{refus} & 8×129 (tampon), 8×127 en 3~frames (bande de 110~lignes), en 8~frames (VRAM) ; sans émulateur & refus \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\noindent Chaque exécution compte aussi le programme relu (identique), le
+désassemblage (201/201~instructions) et la page relue (identique octet
+pour octet). Le cas \code{retour} a fait trouver un défaut : une
+première version de \code{DRAW} ne rendait pas \code{R3:R4} ; tout
+s'affichait juste, mais la page de texte du BASIC se remplissait de
+\texttt{TAN(TAN(\ldots} après \code{END}. La cible exige maintenant que
+rien ne suive \code{RUN} dans cette page. \code{EXL100\_BASIC\_CASE=manuel}
+limite les cas. Durée : 43 à 70~s par exécution (sans limitation de
+vitesse, la frappe représente l'essentiel) ; aucun \code{mame} ne reste
+(\code{ps}). Non vérifiés : le matériel, ExelBASIC+.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Tests ajoutés avec l'export BASIC de l'EXL~100.}
+  \label{tab:basic-exl100-tests}
+  \begin{tabularx}{\linewidth}{@{}p{5.6cm}X@{}}
+    \toprule
+    Test (fichier) & Vérifie \\
+    \midrule
+    \code{basic::exl100::}\allowbreak\code{tests::}\allowbreak\code{tokenize\_matches\_}\allowbreak\code{the\_vram\_of\_mame} & lignes tapées dans MAME et relues en VRAM (mots-clés, nombres, \code{ELSE}, \code{ON}, \code{CALL}, variables) \\
+    \code{\dots::}\allowbreak\code{numbers\_match\_the\_rom}, \code{crunch\_refuses\_}\allowbreak\code{what\_it\_does\_not\_know} & nombres BCD base~100 ; refus (mot inconnu, nombre non entier) \\
+    \code{\dots::}\allowbreak\code{layout\_and\_page} & rangées, bande, octets de fin et \code{C/G} \\
+    \code{\dots::}\allowbreak\code{code\_assembles\_and\_fits} & \code{DRAW} en \code{ORG}, tampon en \code{INIT}, taille, \code{STA @} dans le listage \\
+    \code{\dots::}\allowbreak\code{program\_lines\_and\_memory}, \code{program\_refuses\_}\allowbreak\code{what\_does\_not\_fit} & ordre des lignes, 80~caractères, mémoire ; refus et pistes \\
+    doc-tests de \code{basic::exl100} & listing~\ref{lst:basic-exl100-doctest}, \code{number}, \code{crunch}, \code{placements} \\
+    \code{tms7000::tests::}\allowbreak\code{encodings\_match\_}\allowbreak\code{the\_reference\_table} & \code{STA @>C5F3} $=$ \hex{8B C5 F3} (table du désassembleur de MAME) \\
+    \code{workflow.rs} \code{exl100\_full\_workflow} & frames dans les \code{CALL POKE}, tokenisation \\
+    \code{sprite-cli/tests/exl100.rs} \code{exl100\_basic\_}\allowbreak\code{program\_and\_refusals} & export par la CLI, réserve, refus (réserve, tampon) \\
+    \fichier{tests/i18n\_exports.rs} & programme (80~caractères) dans les quatre langues \\
+    \code{sprite-verify} \code{exl100\_basic::tests::*}, \code{exl100::tests::}\allowbreak\code{dasm\_lines\_are\_parsed} & frappe, cas et refus, codes attendus ; colonne étroite du \code{dasm} \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
 \subsection{Suite}
 \label{sec:basic-next}
 
