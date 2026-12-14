@@ -83,7 +83,7 @@ Concrètement, l'éditeur :
 
 \subsection{Ce qui est disponible dans cette version}
 
-\begin{verif}[État de la version 0.2.5 (jalon 5 en cours)]
+\begin{verif}[État de la version 0.2.6 (jalon 5 en cours)]
 \begin{itemize}[leftmargin=*]
   \item \textbf{Les vingt-deux familles de machines du cahier d'inception
     sont éditables}, ainsi que dix-huit machines ajoutées à la demande de
@@ -388,6 +388,21 @@ Concrètement, l'éditeur :
         (msxec et openMSX) ; données seules pour le TI-99/4A, validées
         par tests (sections~\ref{sec:msx1} et~\ref{sec:ti99}).
     \end{itemize}
+  \item \textbf{Quatre nouvelles familles de machines sans sprite
+    matériel} (14 décembre 2026, version 0.2.6), chacune avec son export
+    BASIC : Matra Alice~32 et Alice~90 (section~\ref{sec:alice},
+    caractères redéfinis de l'EF9345, export Micro Color BASIC
+    section~\ref{sec:basic-alice}), Philips VG~5000
+    (section~\ref{sec:vg5000}, même EF9345, export
+    section~\ref{sec:basic-vg5000}), Exelvision EXL~100
+    (section~\ref{sec:exl100}, mode graphique du TMS3556, export
+    ExelBASIC et ExelBASIC+ section~\ref{sec:basic-exl100}), Mattel
+    Aquarius et Aquarius~II (section~\ref{sec:aquarius}, blocs
+    semi-graphiques de la ROM, export section~\ref{sec:basic-aquarius}).
+    Tous sont \textbf{validés par émulateur} dans MAME ; l'EXL~100 est
+    aussi contre-vérifié dans DCExel, seul émulateur où la variante
+    ExelBASIC+ a pu être vérifiée ; réserves indiquées dans chaque
+    section.
   \item \textbf{Huit nouvelles familles de machines} (11 au 13 décembre
     2026, version 0.2.5) : Commodore Plus/4, C16 et C116
     (section~\ref{sec:plus4}), Coleco ADAM (section~\ref{sec:adam}),
@@ -554,8 +569,8 @@ lanceur pour le menu du bureau et son icône, les scripts
 Mint~20, Fedora~32, Red Hat, Rocky ou Alma~9 et leurs successeurs ;
 \lstinline{ldd --version} affiche la version du système) :
 \begin{lstlisting}[language=bash]
-tar xzf sprite-editor-0.2.5-linux-x86_64.tar.gz
-cd sprite-editor-0.2.5-linux-x86_64
+tar xzf sprite-editor-0.2.6-linux-x86_64.tar.gz
+cd sprite-editor-0.2.6-linux-x86_64
 ./install.sh                          # pour vous seul, dans ~/.local
 sudo ./install.sh --prefix /usr/local # ou pour tous les utilisateurs
 ./uninstall.sh                        # désinstaller (même --prefix)
