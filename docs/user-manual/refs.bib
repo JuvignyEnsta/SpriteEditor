@@ -1457,3 +1457,35 @@
   year         = {1984},
   note         = {Désassemblée (z88dk-dis) pour la routine d'interruption (recopie de l'écran, drapeau \texttt{\$47FB}), \texttt{SETET}/\texttt{SETEG}, \texttt{CSAVE}/\texttt{CLOAD} et la table des mots-clés ; registres de l'EF9345 et pointeurs du BASIC mesurés ; utilisée par \texttt{sprite-verify vg5000} ; référence \texttt{[vg5000]}}
 }
+
+@online{tms3556-ds,
+  author  = {{Texas Instruments}},
+  title   = {{TMS 3556} Video Display Processor, fiche préliminaire (14~pages numérisées par ti99.com)},
+  url     = {https://www.ti99.com/exelvision/website/index.php?page=TMS3556-1},
+  urldate = {2026-12-14},
+  note    = {320×250~points, 8~couleurs, registres \texttt{COL}, \texttt{ROW}, \texttt{CM1} à \texttt{CM4}, \texttt{BAMP}, \texttt{BAPA}, \texttt{BAGC0} à \texttt{BAGC3}, pointeurs auto-incrémentés ; mode graphique où chaque point prend l'une des 8~couleurs, couleur de marge en fin de ligne ; formats détaillés renvoyés au \emph{TMS3556 users manual}, introuvable ; référence \texttt{[exl100]}}
+}
+
+@online{mame-exelv,
+  author  = {{MAMEdev}},
+  title   = {{MAME} 0.264 : pilote Exelvision EXL~100 (src/mame/ti/exelv.cpp) et TMS3556 (src/devices/video/tms3556.cpp)},
+  url     = {https://github.com/mamedev/mame/blob/mame0264/src/mame/ti/exelv.cpp},
+  urldate = {2026-12-14},
+  note    = {TMS7020 à 4,9152~MHz avec l'instruction \texttt{LVDP}, ports \texttt{P36}, \texttt{P40}, \texttt{P45}, \texttt{P46} du TMS3556, RAM de 2~Ko en \texttt{>C000}, cartouche en \texttt{>0200} ; pilote \texttt{MACHINE\_NOT\_WORKING} (ExelBASIC fonctionne, ExelBASIC+ bloque) ; ligne graphique de 40×3~octets bleu, vert, rouge et 2~octets de marge, image de 336×252 ; décalage d'un point des 168~premiers points de chaque ligne (\texttt{memmove} partiel) ; utilisé par \texttt{sprite-verify exl100} ; référence \texttt{[exl100]}}
+}
+
+@online{ti99-exelvision,
+  author  = {{ti99.com}},
+  title   = {Exelvision : les composants, organisation mémoire, ExelBASIC, ExelBASIC+},
+  url     = {https://www.ti99.com/exelvision/website/index.php?page=composants},
+  urldate = {2026-12-14},
+  note    = {Site de passionnés (source secondaire ; faits retenus confirmés par la ROM ou par des mesures dans MAME) : mode graphique de 30\,500~octets, 32~Ko de mémoire vidéo, organisation de la mémoire sous ExelBASIC, \texttt{CALL POKE}, \texttt{CALL EXEC}, \texttt{CALL HRON} ; référence \texttt{[exl100]}}
+}
+
+@online{exelmax,
+  author  = {{Exelvision}},
+  title   = {Exelmax, assembleur TMS7000 de l'EXL~100 (manuel numérisé, 60~pages)},
+  url     = {https://p7398.webmo.fr/httpdocs/exelvision/website/telechargement/exelmax.pdf},
+  urldate = {2026-12-14},
+  note    = {Syntaxe Texas Instruments (\texttt{>} hexadécimal, \texttt{\%} immédiat, \texttt{@} direct, \texttt{*} indirect, \texttt{AORG}, \texttt{BYTE}, \texttt{END}), suivie par la source de \texttt{exl100-asm} ; référence \texttt{[exl100]}}
+}

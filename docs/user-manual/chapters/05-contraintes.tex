@@ -35,6 +35,8 @@ Le validateur contrôle, pour le mode du projet :
     DAI, multiple de 8 en MODE~4 et de 4 en MODE~8 sur le Sinclair QL,
     multiple de 7 points logiques sur l'Apple~//e, paire sur l'Apple IIGS,
     multiple de la cellule (8×10 ou 4×10) sur l'Alice et le VG~5000,
+    jusqu'à 320×250 sur l'EXL~100 (sans contrainte de multiple : la
+    routine pose le sprite par groupe de 8~points),
     maximum de
     l'écran) et la \textbf{taille commune} des
     sprites lorsque le matériel l'impose (MSX1, TI-99/4A, sprites du MSX2,
@@ -71,7 +73,9 @@ Le validateur contrôle, pour le mode du projet :
     (section~\ref{sec:shr640-column}) ; sur l'Alice et le VG~5000, 2 (bichrome) ou
     4 (quadrichrome) couleurs et un masque uniforme par cellule, et le
     nombre de caractères redéfinis de toutes les frames
-    (section~\ref{sec:contraintes-alice}).
+    (section~\ref{sec:contraintes-alice}) ; l'Exelvision EXL~100 n'a, au contraire,
+    \textbf{aucune} contrainte locale : 8~couleurs différentes peuvent se
+    suivre (section~\ref{sec:exl100})..
 \end{itemize}
 
 Les limites qui dépendent de l'\emph{affichage simultané} de plusieurs

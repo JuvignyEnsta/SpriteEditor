@@ -2019,6 +2019,49 @@ puis rétablit les interruptions et ne revient pas au BASIC ; la cible
 \code{recopie}). Exports : section~\ref{sec:exp-vg5000} ; vérification :
 section~\ref{sec:verif-vg5000}.
 
+\subsection{Exelvision EXL~100 : TMS3556 et TMS7020 (ajout de l'utilisateur, 2026-12-14)}
+\label{sec:mat-exl100}
+
+\fichier{profiles/exl100.rs} (référence \code{[exl100]}
+\cite{tms3556-ds,mame-exelv,ti99-exelvision,exelmax}, ADR-096) décrit la
+machine \code{exl100}, placée avant le Lynx dans \code{IMPLEMENTED} :
+43~machines et 173~modes. Le TMS3556 n'a pas de sprite matériel ; seul
+son \textbf{mode graphique} est retenu, mode \code{sw-graphic}
+(\code{GRAPHIC}) :
+\begin{itemize}
+  \item \code{WIDTH} = 320, \code{LINES} = 250, \code{GROUPS} = 40
+    groupes de \code{GROUP\_BYTES} = 3~octets, \code{LINE\_BYTES} = 122
+    (40×3 + 2~octets de marge), \code{PAGE\_BYTES} = 30\,500 ;
+  \item \code{PALETTE} : 8~couleurs RVB tout ou rien, \code{CODES} = 0
+    à~7 ; code = 4×bleu + 2×vert + rouge, ordre \code{BM GM RM} de
+    \code{CM4} et ordre des octets du groupe (\code{PLANE\_BITS} =
+    \code{[4, 2, 1]} : bleu, vert, rouge) ; règle
+    \code{PaletteRule::Fixed}, transparence \code{Transparency::Mask},
+    taille \code{SizeRule::Any} jusqu'à 320×250 ; aucune règle de bloc :
+    le mode n'a pas de contrainte locale (le test
+    \code{sprite-hardware/tests/exl100.rs} pose 8~couleurs côte à côte) ;
+  \item ratio des pixels non mesuré, affiché carré (\code{SQUARE}).
+\end{itemize}
+
+\paragraph{Faits établis.} La disposition d'une ligne (bleu, vert, rouge,
+bit~7 à gauche, marge dans les bits~7--5 du premier octet de fin de ligne)
+vient de MAME (\code{draw\_line\_bitmap\_common}) et est confirmée par la
+routine de tracé de point de la ROM interne (\hex{>FB68} : \code{MPY >7A},
+bits de couleur dans l'ordre 4, 2, 1). L'accès du processeur passe par les
+ports \code{P45} (registres : pointeur puis valeur ; \code{COL}, \code{ROW}),
+\code{P46} (écriture en mémoire vidéo) et l'instruction \code{LVDP}
+(lecture de \code{P40} puis de \code{P36} dans A). Mesuré dans MAME sous
+ExelBASIC : mode mixte au démarrage (\code{CM3} = \hex{>C8}), page en
+\hex{>77FE}, RAM libre de \hex{>C500} à \hex{>C7FF}, pile dans le fichier
+de registres (\code{SP} = \hex{>5C} à l'entrée de \code{CALL EXEC}).
+
+\paragraph{Exclusions.} Modes texte et mosaïque (formats d'attribut
+renvoyés par la fiche à un manuel introuvable ; MAME et la fiche se
+contredisent sur le choix du générateur mosaïque), mode mixte (prévu avec
+l'export BASIC), entrelacement, mémoire de 64~Ko (jamais vendue).
+Exports : section~\ref{sec:exp-exl100} ; vérification :
+section~\ref{sec:verif-exl100}.
+
 \subsection{Thomson TO9 : mode attributs (jalon~5)}
 \label{sec:mat-to9}
 

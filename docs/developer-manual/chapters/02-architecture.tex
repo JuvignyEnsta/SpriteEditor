@@ -184,7 +184,12 @@ Trois niveaux strictement séparés (\fichier{crates/sprite-formats/src/lib.rs})
     section~\ref{sec:exp-basic}.
 \end{enumerate}
 S'y ajoutent \code{matrix} (génération de la matrice de support en Markdown et
-LaTeX) et \code{error} (\code{FormatError}).
+LaTeX), \code{error} (\code{FormatError}) et, depuis le 14~décembre 2026,
+\code{tms7000}, mini-assembleur TMS7000 interne qui produit les octets,
+la source en syntaxe Texas Instruments et le listage attendu du
+débogueur de MAME pour l'Exelvision EXL~100 (aucun assembleur TMS7000
+n'est disponible ; section~\ref{sec:exp-exl100}), avec
+\code{native::exl100} et \code{asm::exl100}.
 
 \subsection{\crate{sprite-i18n} et \crate{sprite-i18n-macros} : traduction}
 \label{sec:i18n}

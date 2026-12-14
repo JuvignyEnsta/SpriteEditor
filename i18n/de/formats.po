@@ -9060,3 +9060,249 @@ msgstr "Philips VG 5000: BASIC-Programm (Maschinencodeblock per POKE abgelegt, p
 
 msgid "Programme BASIC du VG 5000 (ROM 1.0 et 1.1) en texte (.bas, à taper ou à lire) et tokenisé sur cassette (.k7, CLOAD puis RUN). Le BASIC n'ayant ni OUT ni INP, le programme abaisse le haut de la mémoire (CLEAR 50,B-1), dépose depuis des DATA décimales un bloc B sous $7FFC, $BFFC ou $FFFC (memoire=16, 32 ou 48 ; adresses de $8000 à $FFFF écrites négatives) : code Z80 relogeable (routines vg5000_chars et vg5000_draw de vg5000-asm), caractères redéfinis, table des sprites et frames ; il contrôle la somme des DATA, puis CALL B coupe la recopie de l'écran par la ROM, passe l'EF9345 en codes longs et remplit l'écran de cellules unies (fond en B+9). Affichage : S=sprite, F=frame, X=colonne (0 à 39), Y=rangée (0 à 23), GOSUB d ; le sous-programme dépose S, F, X, Y en B+5 à B+8, appelle CALL B+2 et rend R = 0 affiché, 1 hors de l'écran (rien d'écrit), 2 sprite ou frame inexistant, 3 argument refusé (négatif, non entier ou au-delà de 255). Positionnement à la cellule (8 points × 10 lignes). Le programme finit par une boucle sans retour au BASIC (le retour à Ok! ferait recopier la page du BASIC). Refus si le programme ne tient pas. Vérifié dans MAME : sprite-verify vg5000-basic."
 msgstr "BASIC-Programm des VG 5000 (ROMs 1.0 und 1.1) als Text (.bas, zum Eintippen oder Lesen) und tokenisiert auf Kassette (.k7, CLOAD, dann RUN). Da das BASIC weder OUT noch INP hat, senkt das Programm das Speicherende (CLEAR 50,B-1) und legt aus dezimalen DATA einen Block B unter $7FFC, $BFFC oder $FFFC ab (memoire=16, 32 oder 48; Adressen von $8000 bis $FFFF negativ geschrieben): verschiebbarer Z80-Code (Routinen vg5000_chars und vg5000_draw von vg5000-asm), umdefinierte Zeichen, Sprite-Tabelle und Frames; es prüft die Summe der DATA, dann schaltet CALL B die Bildschirmkopie durch das ROM ab, stellt den EF9345 auf lange Codes um und füllt den Bildschirm mit einfarbigen Zellen (Hintergrund bei B+9). Anzeige: S=Sprite, F=Frame, X=Spalte (0 bis 39), Y=Zeile (0 bis 23), GOSUB d; das Unterprogramm legt S, F, X, Y bei B+5 bis B+8 ab, ruft CALL B+2 auf und gibt R = 0 angezeigt, 1 außerhalb des Bildschirms (nichts geschrieben), 2 Sprite oder Frame fehlt, 3 Argument abgelehnt (negativ, nicht ganzzahlig oder über 255) zurück. Zellgenaue Positionierung (8 Punkte × 10 Zeilen). Das Programm endet mit einer Schleife ohne Rückkehr zum BASIC (die Rückkehr zu Ok! ließe das ROM die BASIC-Seite zurückkopieren). Ablehnung, wenn das Programm nicht passt. In MAME geprüft: sprite-verify vg5000-basic."
+
+msgid "3 plans : bleu, vert, rouge"
+msgstr "3 Ebenen: Blau, Grün, Rot"
+
+msgid "40 groupes"
+msgstr "40 Gruppen"
+
+msgid "A = 0 : dessinée"
+msgstr "A = 0: gezeichnet"
+
+msgid "A = 1 : refusée"
+msgstr "A = 1: abgelehnt"
+
+msgid "A:B = 122 × ligne"
+msgstr "A:B = 122 × Zeile"
+
+msgid "A:B = 3 × colonne"
+msgstr "A:B = 3 × Spalte"
+
+msgid "A:B = adresse du premier octet"
+msgstr "A:B = Adresse des ersten Bytes"
+
+msgid "AND masque"
+msgstr "AND Maske"
+
+msgid "B = couleur du groupe"
+msgstr "B = Farbe der Gruppe"
+
+msgid "Chargement en >C500 (50432), lancement : CALL EXEC(50432) sous ExelBASIC."
+msgstr "Laden nach >C500 (50432), Start: CALL EXEC(50432) unter ExelBASIC."
+
+msgid "CM3 = 0 : affichage coupé"
+msgstr "CM3 = 0: Anzeige aus"
+
+msgid "CM3 = >88 : mode graphique"
+msgstr "CM3 = >88: Grafikmodus"
+
+msgid "CM4 : couleur de marge"
+msgstr "CM4: Randfarbe"
+
+msgid "colonne + G > 40 : refus"
+msgstr "Spalte + G > 40: Ablehnung"
+
+msgid "(colonne, ligne)"
+msgstr "(Spalte, Zeile)"
+
+msgid "COL, ROW = S − 1"
+msgstr "COL, ROW = S − 1"
+
+msgid "CPU TMS7020 (Exelvision EXL 100), syntaxe Texas Instruments (Exelmax)."
+msgstr "CPU TMS7020 (Exelvision EXL 100), Texas-Instruments-Syntax (Exelmax)."
+
+msgid "Détruit : B. Conserve R3 à R14 et l'état (11 octets de pile). Relogeable."
+msgstr "Zerstört: B. Erhält R3 bis R14 und den Status (11 Byte Stapel). Verschiebbar."
+
+msgid "écriture en VRAM"
+msgstr "Schreiben ins VRAM"
+
+msgid "Entrée : A = colonne de groupe (x / 8), B = ligne, R3:R4 = frame, R5:R6 = page VRAM."
+msgstr "Eingabe: A = Gruppenspalte (x / 8), B = Zeile, R3:R4 = Frame, R5:R6 = VRAM-Seite."
+
+msgid "état (I) restauré"
+msgstr "Status (I) wiederhergestellt"
+
+msgid "état (I) sauvegardé"
+msgstr "Status (I) gesichert"
+
+msgid "Exelvision EXL 100, TMS3556 en mode graphique, page en VRAM >0100."
+msgstr "Exelvision EXL 100, TMS3556 im Grafikmodus, Seite im VRAM bei >0100."
+
+msgid "EXLDRW : affiche un sprite masqué au format exl100-bitmap."
+msgstr "EXLDRW: zeichnet ein maskiertes Sprite im Format exl100-bitmap."
+
+msgid "fin : boucle sans fin"
+msgstr "Ende: Endlosschleife"
+
+msgid "fin de ligne : marge"
+msgstr "Zeilenende: Rand"
+
+msgid "frame exl100-bitmap"
+msgstr "Frame exl100-bitmap"
+
+msgid "G = 0 : rien à dessiner"
+msgstr "G = 0: nichts zu zeichnen"
+
+msgid "G = largeur en groupes"
+msgstr "G = Breite in Gruppen"
+
+msgid "h = hauteur"
+msgstr "h = Höhe"
+
+msgid "le BASIC ne reprend pas la main"
+msgstr "BASIC erhält die Kontrolle nicht zurück"
+
+msgid "Le BASIC ne reprend pas la main (interruptions masquées, boucle finale)."
+msgstr "BASIC erhält die Kontrolle nicht zurück (Interrupts gesperrt, Endschleife)."
+
+msgid "lecture fictive (P40 puis P36)"
+msgstr "Blindlesen (P40, dann P36)"
+
+msgid "ligne + h > 250 : refus"
+msgstr "Zeile + h > 250: Ablehnung"
+
+msgid "ligne suivante : + 122"
+msgstr "nächste Zeile: + 122"
+
+msgid "LVDP : A = octet de VRAM"
+msgstr "LVDP: A = VRAM-Byte"
+
+msgid "masque du groupe"
+msgstr "Maske der Gruppe"
+
+msgid "octet du plan"
+msgstr "Byte der Ebene"
+
+msgid "Octets produits par le mini-assembleur de l'éditeur ; LVDP écrit BYTE >D7,>28."
+msgstr "Bytes vom Mini-Assembler des Editors erzeugt; LVDP als BYTE >D7,>28 geschrieben."
+
+msgid "OR plan"
+msgstr "OR Ebene"
+
+msgid "pas d'interruption pendant l'accès VDP"
+msgstr "kein Interrupt während des VDP-Zugriffs"
+
+msgid "pointeur = adresse − 1 (comme la ROM)"
+msgstr "Zeiger = Adresse − 1 (wie das ROM)"
+
+msgid "pointeur d'écriture = S"
+msgstr "Schreibzeiger = S"
+
+msgid "R13 = colonne de groupe"
+msgstr "R13 = Gruppenspalte"
+
+msgid "R13 = G groupes"
+msgstr "R13 = G Gruppen"
+
+msgid "R14 = ligne"
+msgstr "R14 = Zeile"
+
+msgid "R15:R16 = positions"
+msgstr "R15:R16 = Positionen"
+
+msgid "R17:R18 = résultats"
+msgstr "R17:R18 = Ergebnisse"
+
+msgid "R20 = ligne y"
+msgstr "R20 = Zeile y"
+
+msgid "R22 = y / 8 + décalage"
+msgstr "R22 = y / 8 + Versatz"
+
+msgid "R3:R4 = données (en-tête de 4 octets)"
+msgstr "R3:R4 = Daten (4-Byte-Kopf)"
+
+msgid "R3:R4 = frame"
+msgstr "R3:R4 = Frame"
+
+msgid "R5:R6 = S"
+msgstr "R5:R6 = S"
+
+msgid "R9:R10 += 3 × colonne"
+msgstr "R9:R10 += 3 × Spalte"
+
+msgid "R9:R10 = adresse de la ligne"
+msgstr "R9:R10 = Adresse der Zeile"
+
+msgid "registre 1 (COL)"
+msgstr "Register 1 (COL)"
+
+msgid "registre 2 (ROW)"
+msgstr "Register 2 (ROW)"
+
+msgid "registre 9 (BAMP) = pointeur + 1"
+msgstr "Register 9 (BAMP) = Zeiger + 1"
+
+msgid "registre >A : BAPA = S"
+msgstr "Register >A: BAPA = S"
+
+msgid "résultat (0 ou 1)"
+msgstr "Ergebnis (0 oder 1)"
+
+msgid "résultats"
+msgstr "Ergebnisse"
+
+msgid "+ S"
+msgstr "+ S"
+
+msgid "Sortie : A = 0 si dessinée, 1 si refusée (rien d'écrit)."
+msgstr "Ausgabe: A = 0 wenn gezeichnet, 1 wenn abgelehnt (nichts geschrieben)."
+
+msgid "VRAM = (VRAM AND masque) OR plan, comme le tracé de point de la ROM (>FB68)."
+msgstr "VRAM = (VRAM AND Maske) OR Ebene, wie die Punktroutine des ROM (>FB68)."
+
+msgid "Mode graphique du TMS3556 : 320×250 points, 8 couleurs, 122 octets par ligne (40 groupes de 3 octets bleu, vert, rouge, puis 2 octets de marge)."
+msgstr "Grafikmodus des TMS3556: 320×250 Punkte, 8 Farben, 122 Byte pro Zeile (40 Gruppen zu 3 Byte Blau, Grün, Rot, dann 2 Randbytes)."
+
+msgid "{name} : « {} » {}×{}, {} frame(s) de {len} octets ({} groupe(s) de 8 points)"
+msgstr "{name}: „{}“ {}×{}, {} Frame(s) zu {len} Byte ({} Gruppe(n) zu 8 Punkten)"
+
+msgid "assemblage TMS7000 : {e}"
+msgstr "TMS7000-Assemblierung: {e}"
+
+msgid "exl100_draw.asm : routine EXLDRW, {} octets, relogeable (AORG >C500 modifiable)."
+msgstr "exl100_draw.asm: Routine EXLDRW, {} Byte, verschiebbar (AORG >C500 änderbar)."
+
+msgid "Pas de programme d'exemple : la frame occupe {} octets, plus que les {} que laissent le code et les {} positions dans la RAM libre (>C500 à >C7FF)."
+msgstr "Kein Beispielprogramm: das Frame belegt {} Byte, mehr als die {}, die Code und {} Positionen im freien RAM (>C500 bis >C7FF) übrig lassen."
+
+msgid "exemple.asm, exemple.bin : « {} », frame {}, aux positions (x, y) {} ; {} octets chargés de >{:04X} à >{:04X}, entrée en >{:04X} ; page graphique en VRAM >{:04X}."
+msgstr "exemple.asm, exemple.bin: „{}“, Frame {}, an den Positionen (x, y) {}; {} Byte geladen von >{:04X} bis >{:04X}, Einsprung bei >{:04X}; Grafikseite im VRAM bei >{:04X}."
+
+msgid "Lancement : octets de exemple.bin placés en >C500 (50432), puis CALL EXEC(50432) sous ExelBASIC. Le chargement depuis le BASIC (CALL POKE) viendra avec l'export BASIC."
+msgstr "Start: Bytes von exemple.bin nach >C500 (50432) legen, dann CALL EXEC(50432) unter ExelBASIC. Das Laden aus BASIC (CALL POKE) folgt mit dem BASIC-Export."
+
+msgid "Exelvision EXL 100 : sprite masqué du mode graphique du TMS3556 (3 plans)"
+msgstr "Exelvision EXL 100: maskiertes Sprite für den Grafikmodus des TMS3556 (3 Ebenen)"
+
+msgid "Par frame : en-tête de 4 octets (G = largeur en groupes de 8 points, hauteur h, largeur w en points sur 2 octets, poids fort d'abord), puis pour chaque ligne et chaque groupe 4 octets : masque (1 = écran conservé), plans bleu, vert et rouge (point de gauche dans le bit 7, 0 sous un point transparent), dans l'ordre des 3 octets d'un groupe de la mémoire de page du TMS3556 (122 octets par ligne). Affichage : écran = (écran AND masque) OR plan pour chacun des trois octets, à une colonne multiple de 8 points."
+msgstr "Pro Frame: 4-Byte-Kopf (G = Breite in Gruppen zu 8 Punkten, Höhe h, Breite w in Punkten auf 2 Byte, höherwertiges zuerst), dann für jede Zeile und jede Gruppe 4 Byte: Maske (1 = Bildschirm bleibt), Ebenen Blau, Grün und Rot (linker Punkt in Bit 7, 0 unter einem transparenten Punkt), in der Reihenfolge der 3 Byte einer Gruppe des Seitenspeichers des TMS3556 (122 Byte pro Zeile). Anzeige: Bildschirm = (Bildschirm AND Maske) OR Ebene für jedes der drei Byte, an einer Spalte, die ein Vielfaches von 8 Punkten ist."
+
+msgid "Exelvision EXL 100 : routine TMS7020 d'affichage masqué + programme d'exemple (>C500)"
+msgstr "Exelvision EXL 100: TMS7020-Routine für maskierte Anzeige + Beispielprogramm (>C500)"
+
+msgid "exl100_draw.asm : routine EXLDRW (TMS7020, syntaxe Texas Instruments / Exelmax, sauts relatifs seulement, donc relogeable) : A = colonne de groupe (x / 8), B = ligne, R3:R4 = frame exl100-bitmap, R5:R6 = adresse VRAM de la page graphique ; A = 0 si dessinée, 1 et rien d'écrit si elle dépasse la ligne ou l'écran ; lecture-modification-écriture de la VRAM par LVDP et le port P46 comme la routine de tracé de la ROM ; détruit B, conserve R3 à R14 et l'état. Octets encodés par le mini-assembleur interne (aucun assembleur TMS7000 externe n'est employé). exemple.asm et exemple.bin : programme de 768 octets au plus chargé en >C500 et lancé par CALL EXEC(50432) sous ExelBASIC : page graphique en VRAM >0100, fond de bandes diagonales des 8 couleurs, première frame à trois positions au plus, puis boucle sans fin, interruptions masquées (le BASIC ne reprend pas la main)."
+msgstr "exl100_draw.asm: Routine EXLDRW (TMS7020, Texas-Instruments-/Exelmax-Syntax, nur relative Sprünge, daher verschiebbar): A = Gruppenspalte (x / 8), B = Zeile, R3:R4 = Frame exl100-bitmap, R5:R6 = VRAM-Adresse der Grafikseite; A = 0 wenn gezeichnet, 1 und nichts geschrieben, wenn es über die Zeile oder den Bildschirm hinausgeht; Lesen-Ändern-Schreiben des VRAM über LVDP und Port P46 wie die Zeichenroutine des ROM; zerstört B, erhält R3 bis R14 und den Status. Bytes vom eingebauten Mini-Assembler kodiert (kein externer TMS7000-Assembler). exemple.asm und exemple.bin: Programm von höchstens 768 Byte, nach >C500 geladen und mit CALL EXEC(50432) unter ExelBASIC gestartet: Grafikseite im VRAM bei >0100, Hintergrund aus diagonalen Streifen in den 8 Farben, erstes Frame an höchstens drei Positionen, dann Endlosschleife, Interrupts gesperrt (BASIC erhält die Kontrolle nicht zurück)."
+
+msgid "largeur {} : {WIDTH} points au plus (mode graphique de l'EXL 100)"
+msgstr "Breite {}: höchstens {WIDTH} Punkte (Grafikmodus des EXL 100)"
+
+msgid "hauteur {} : le mode graphique de l'EXL 100 compte {LINES} lignes"
+msgstr "Höhe {}: der Grafikmodus des EXL 100 hat {LINES} Zeilen"
+
+msgid "pixel ({}, {}) : couleur hors des 8 couleurs de l'EXL 100"
+msgstr "Pixel ({}, {}): Farbe außerhalb der 8 Farben des EXL 100"
+
+msgid "frame EXL 100 incohérente : {why}"
+msgstr "inkonsistentes EXL-100-Frame: {why}"
+
+msgid "largeur {width}, {g} groupes, hauteur {h}"
+msgstr "Breite {width}, {g} Gruppen, Höhe {h}"
+
+msgid "couleur sous le point transparent ({x}, {y})"
+msgstr "Farbe unter dem transparenten Punkt ({x}, {y})"
+
+msgid "frame EXL 100 tronquée"
+msgstr "abgeschnittenes EXL-100-Frame"

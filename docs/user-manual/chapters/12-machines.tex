@@ -1094,6 +1094,68 @@ machine :
     sur matériel.
 \end{itemize}
 
+\subsection{Exelvision EXL~100 (\id{exl100}) --- TMS3556}
+\label{sec:exl100}
+
+Ajouté à la demande de l'utilisateur (14~décembre 2026) ; machine absente
+du cahier d'inception. L'\textbf{EXL~100} d'Exelvision (1984) a un
+processeur Texas Instruments \textbf{TMS7020} à 4,9~MHz, 2~Ko de RAM, un
+processeur esclave TMS7041 (clavier, son), une synthèse vocale TMS5220C
+et un processeur vidéo Texas Instruments \textbf{TMS3556} avec 32~Ko de
+mémoire vidéo séparée, que le processeur n'atteint que par les registres
+du circuit. Le BASIC est sur cartouche (ExelBASIC, ExelBASIC+)
+\cite{tms3556-ds,mame-exelv,ti99-exelvision,exelmax}.
+
+Le TMS3556 n'a \textbf{aucun sprite matériel}. Il offre un mode texte
+(40×25~caractères de 8×10, redéfinissables), un mode mosaïque, un mode
+\textbf{graphique} et un mode mixte. L'éditeur retient le seul mode
+graphique, où chaque point est libre :
+\begin{itemize}
+  \item \textbf{Un mode}, \id{sw-graphic} : 320×250~points,
+    \textbf{chacun de l'une des 8~couleurs} (bleu, vert, rouge tout ou
+    rien), sans attribut, sans bloc ni contrainte de voisinage : on peut
+    mettre 8~couleurs différentes côte à côte. La palette est imposée
+    (index = code de la couleur : noir~0, rouge~1, vert~2, jaune~3,
+    bleu~4, magenta~5, cyan~6, blanc~7) ; la transparence se fait par
+    \textbf{masque}, aucune couleur n'est réservée.
+  \item En mémoire, une ligne compte 122~octets : 40~groupes de 8~points,
+    chacun en trois octets (bleu, vert, rouge), puis deux octets dont le
+    premier donne la couleur de la marge à droite et à gauche de la ligne
+    (figure~\ref{fig:exl100-ligne}). Cette organisation est celle de la
+    fiche du circuit, de l'émulateur MAME et de la routine de tracé de
+    point de la ROM de la machine.
+  \item Le sprite est posé \textbf{par groupe de 8~points} en x (colonne
+    0 à~39) et à la ligne près en y : la routine ne décale pas les bits.
+  \item Exports : \id{exl100-bitmap} (masque et trois plans par groupe) et
+    \id{exl100-asm} (routine TMS7020 et programme d'exemple à placer en
+    \texttt{>C500}, lancé par \texttt{CALL EXEC(50432)} sous ExelBASIC),
+    \textbf{validés par émulateur} (MAME 0.264, cartouche ExelBASIC de
+    l'utilisateur ; section~\ref{sec:sauv-exl100}) ; \id{png-atlas} et
+    générateurs de code. Aucun assembleur TMS7000 n'étant disponible,
+    l'éditeur encode lui-même la routine (mini-assembleur intégré) ; la
+    source fournie suit la syntaxe Texas Instruments de l'assembleur
+    Exelmax.
+  \item Non retenus : modes texte et mosaïque (le format des octets
+    d'attribut n'est décrit que dans un manuel introuvable, et MAME
+    contredit la fiche sur un point), mode mixte (prévu avec l'export
+    BASIC), entrelacement, extension à 64~Ko (jamais vendue).
+  \item Non fait (prochaines versions) : export BASIC, chargement réel du
+    programme (cassette ou \texttt{CALL POKE}), positionnement au point
+    près, essai sur matériel ; ExelBASIC+ ne démarre pas dans MAME 0.264
+    et n'a pas pu être essayé.
+\end{itemize}
+
+\begin{figure}[htbp]
+  \centering
+  \resizebox{\linewidth}{!}{\input{figures/exl100-ligne}}
+  \caption[Exelvision EXL~100 : une ligne du mode graphique du
+    TMS3556]{Exelvision EXL~100, mode graphique du TMS3556 : (a) une ligne
+    de la mémoire de page, 40~groupes de trois octets (bleu, vert, rouge)
+    puis deux octets de marge ; (b) un groupe de 8~points aux 8~couleurs et
+    ses trois octets (octets réels de l'export \id{exl100-bitmap}).}
+  \label{fig:exl100-ligne}
+\end{figure}
+
 \subsection{MSX2 (\id{msx2}) --- VDP V9938}
 \label{sec:msx2}
 

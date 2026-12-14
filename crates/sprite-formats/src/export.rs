@@ -59,7 +59,7 @@ use crate::atlas::{self, AtlasOptions};
 use crate::error::FormatError;
 use crate::native::{
     ScopedFrame, alice, amiga, amiga_planar, apple2, apple2gs, archimedes, atari, atari8, c64, cga,
-    cpc, cpcplus, dai, dragon, ega, electron, enterprise, hector, hex, lynx, msx1, msx2,
+    cpc, cpcplus, dai, dragon, ega, electron, enterprise, exl100, hector, hex, lynx, msx1, msx2,
     msx2_bitmap, msx2plus, next, oric, pc, plus4, ql, rp6502, sam, sanitize, scoped_frames,
     spectrum, tandy, thomson, tms_graphic2, vg5000, vga,
 };
@@ -384,6 +384,8 @@ static EXPORTERS: &[&dyn Exporter] = &[
     &LynxAsm,
     &DragonBitmap,
     &DragonAsm,
+    &Exl100Bitmap,
+    &Exl100Asm,
     &ElectronBitmap,
     &ElectronAsm,
     &AliceChars,
@@ -8777,6 +8779,217 @@ impl Exporter for DragonAsm {
             records: Vec::new(),
         })
     }
+}
+
+/// Statut des exports de l'EXL 100.
+const EXL100_STATUS: ExportStatus = ExportStatus::EmulatorVerified;
+
+/// Vrai pour le mode graphique de l'EXL 100.
+fn exl100_supports(machine: &str, mode: &str) -> bool {
+    machine == "exl100" && sprite_hardware::profiles::exl100::is_graphic(mode)
+}
+
+/// Sprite logiciel masqué de l'EXL 100 : masque et trois plans par groupe.
+pub struct Exl100Bitmap;
+
+impl Exporter for Exl100Bitmap {
+    fn id(&self) -> &'static str {
+        "exl100-bitmap"
+    }
+    fn name(&self) -> &'static str {
+        t("Exelvision EXL 100 : sprite masqué du mode graphique du TMS3556 (3 plans)")
+    }
+    fn status(&self) -> ExportStatus {
+        EXL100_STATUS
+    }
+    fn description(&self) -> &'static str {
+        t(
+            "Par frame : en-tête de 4 octets (G = largeur en groupes de 8 points, hauteur h, largeur w en \
+         points sur 2 octets, poids fort d'abord), puis pour chaque ligne et chaque groupe 4 octets : masque \
+         (1 = écran conservé), plans bleu, vert et rouge (point de gauche dans le bit 7, 0 sous un point \
+         transparent), dans l'ordre des 3 octets d'un groupe de la mémoire de page du TMS3556 (122 octets \
+         par ligne). Affichage : écran = (écran AND masque) OR plan pour chacun des trois octets, à une \
+         colonne multiple de 8 points.",
+        )
+    }
+    fn supports(&self, machine: &str, mode: &str) -> bool {
+        exl100_supports(machine, mode)
+    }
+    fn export(&self, ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatError> {
+        let mut files = Vec::new();
+        let mut manifest = vec![tr!(
+            "Mode graphique du TMS3556 : 320×250 points, 8 couleurs, 122 octets par ligne (40 groupes de 3 octets bleu, vert, rouge, puis 2 octets de marge)."
+        )];
+        let mut records = Vec::new();
+        for &sref in &ctx.sprites {
+            let sprite = ctx.project.sprite(sref)?;
+            let cc = ColorContext::for_sprite(ctx.mode, ctx.project, sprite);
+            let frames = scoped_frames(ctx.project, &[sref]);
+            let len = exl100::encoded_len(sprite.size);
+            let mut bytes = Vec::new();
+            for f in &frames {
+                bytes.extend(exl100::encode_frame(&cc, f.frame)?);
+            }
+            let name = format!("{}_{}.exb", ctx.base, sanitize(&sprite.name));
+            manifest.push(tr!(
+                "{name} : « {} » {}×{}, {} frame(s) de {len} octets ({} groupe(s) de 8 points)",
+                sprite.name,
+                sprite.size.width,
+                sprite.size.height,
+                frames.len(),
+                exl100::groups(sprite.size.width)
+            ));
+            manifest.extend(frame_index_lines(&frames, |_| len));
+            if let Some(first) = bytes.get(..bytes.len().min(16)) {
+                manifest.push(tr!("  premiers octets : {}", hex(first)));
+            }
+            records.push((name.clone(), offsets(frames.iter().map(|_| len))));
+            files.push(OutputFile { name, bytes });
+        }
+        Ok(ExportOutput {
+            files,
+            manifest,
+            records,
+        })
+    }
+}
+
+/// Routine TMS7020 d'affichage masqué + programme d'exemple (source et
+/// binaire brut à charger en `>C500`).
+pub struct Exl100Asm;
+
+impl Exporter for Exl100Asm {
+    fn id(&self) -> &'static str {
+        "exl100-asm"
+    }
+    fn name(&self) -> &'static str {
+        t("Exelvision EXL 100 : routine TMS7020 d'affichage masqué + programme d'exemple (>C500)")
+    }
+    fn status(&self) -> ExportStatus {
+        EXL100_STATUS
+    }
+    fn description(&self) -> &'static str {
+        t(
+            "exl100_draw.asm : routine EXLDRW (TMS7020, syntaxe Texas Instruments / Exelmax, sauts relatifs \
+         seulement, donc relogeable) : A = colonne de groupe (x / 8), B = ligne, R3:R4 = frame \
+         exl100-bitmap, R5:R6 = adresse VRAM de la page graphique ; A = 0 si dessinée, 1 et rien d'écrit \
+         si elle dépasse la ligne ou l'écran ; lecture-modification-écriture de la VRAM par LVDP et le port \
+         P46 comme la routine de tracé de la ROM ; détruit B, conserve R3 à R14 et l'état. Octets encodés \
+         par le mini-assembleur interne (aucun assembleur TMS7000 externe n'est employé). exemple.asm et \
+         exemple.bin : programme de 768 octets au plus chargé en >C500 et lancé par CALL EXEC(50432) sous \
+         ExelBASIC : page graphique en VRAM >0100, fond de bandes diagonales des 8 couleurs, première \
+         frame à trois positions au plus, puis boucle sans fin, interruptions masquées (le BASIC ne reprend \
+         pas la main).",
+        )
+    }
+    fn supports(&self, machine: &str, mode: &str) -> bool {
+        exl100_supports(machine, mode)
+    }
+    fn export(&self, ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatError> {
+        use crate::asm::exl100 as code;
+        let asm_err =
+            |e: crate::tms7000::AsmError| FormatError::Unsupported(tr!("assemblage TMS7000 : {e}"));
+        let f = scoped_frames(ctx.project, &ctx.sprites)
+            .into_iter()
+            .next()
+            .ok_or_else(|| FormatError::Unsupported(tr!("aucun sprite")))?;
+        let cc = ColorContext::for_sprite(ctx.mode, ctx.project, f.sprite);
+        let data = exl100::encode_frame(&cc, f.frame)?;
+        let mut routine = crate::tms7000::Program::new(exl100::ORG);
+        routine.header = code::ROUTINE_HEADER.iter().map(|&h| h.to_owned()).collect();
+        code::draw_routine(&mut routine);
+        let mut files = vec![OutputFile {
+            name: "exl100_draw.asm".into(),
+            bytes: routine.source().map_err(asm_err)?.into_bytes(),
+        }];
+        let mut manifest = vec![tr!(
+            "exl100_draw.asm : routine EXLDRW, {} octets, relogeable (AORG >C500 modifiable).",
+            routine.assemble().map_err(asm_err)?.len()
+        )];
+        let size = f.frame.size();
+        let positions = exl100_example_positions(size.width, size.height);
+        let example = code::Example {
+            border: EXL100_BORDER,
+            pattern: 0,
+            positions: &positions,
+        };
+        let binary = match code::example_binary(&example, &data) {
+            Ok(b) => b,
+            Err(_) => {
+                manifest.push(tr!(
+                    "Pas de programme d'exemple : la frame occupe {} octets, plus que les {} que laissent le code et les {} positions dans la RAM libre (>C500 à >C7FF).",
+                    data.len(),
+                    code::example_room(positions.len()),
+                    positions.len()
+                ));
+                return Ok(ExportOutput {
+                    files,
+                    manifest,
+                    records: Vec::new(),
+                });
+            }
+        };
+        let program = code::example_program(&example, &data).map_err(asm_err)?;
+        let places: Vec<String> = positions
+            .iter()
+            .map(|(c, y)| format!("({}, {y})", u32::from(*c) * 8))
+            .collect();
+        manifest.push(tr!(
+            "exemple.asm, exemple.bin : « {} », frame {}, aux positions (x, y) {} ; {} octets chargés de >{:04X} à >{:04X}, entrée en >{:04X} ; page graphique en VRAM >{:04X}.",
+            f.sprite.name,
+            f.frame_index,
+            places.join(", "),
+            binary.len(),
+            exl100::ORG,
+            usize::from(exl100::ORG) + binary.len() - 1,
+            exl100::ORG,
+            exl100::PAGE
+        ));
+        manifest.push(tr!(
+            "Lancement : octets de exemple.bin placés en >C500 (50432), puis CALL EXEC(50432) sous ExelBASIC. Le chargement depuis le BASIC (CALL POKE) viendra avec l'export BASIC."
+        ));
+        files.push(OutputFile {
+            name: format!("{}_exemple.exb", ctx.base),
+            bytes: data,
+        });
+        files.push(OutputFile {
+            name: "exemple.asm".into(),
+            bytes: program.source().map_err(asm_err)?.into_bytes(),
+        });
+        files.push(OutputFile {
+            name: "exemple.bin".into(),
+            bytes: binary,
+        });
+        Ok(ExportOutput {
+            files,
+            manifest,
+            records: Vec::new(),
+        })
+    }
+}
+
+/// Couleur de la marge du programme d'exemple de l'EXL 100 (noir).
+pub const EXL100_BORDER: u8 = 0;
+
+/// Positions (colonne de groupe, ligne) de la frame `w × h` dans le
+/// programme d'exemple de l'EXL 100 : (2, 8), le centre de l'écran et le
+/// coin inférieur droit (colonne + G = 40, ligne + h = 250), sans doublon ni
+/// position refusée.
+pub fn exl100_example_positions(w: u32, h: u32) -> Vec<(u8, u8)> {
+    use sprite_hardware::profiles::exl100::{GROUPS, LINES};
+    let g = exl100::groups(w).min(GROUPS);
+    let h = h.min(LINES);
+    let mut out: Vec<(u8, u8)> = Vec::new();
+    for (c, y) in [
+        (2, 8),
+        ((GROUPS - g) / 2, (LINES - h) / 2),
+        (GROUPS - g, LINES - h),
+    ] {
+        if c + g <= GROUPS && y + h <= LINES && !out.contains(&(c as u8, y as u8)) {
+            out.push((c as u8, y as u8));
+        }
+    }
+    out
 }
 
 /// Options de l'export Dragon BASIC.

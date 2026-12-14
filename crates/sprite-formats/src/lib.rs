@@ -23,6 +23,7 @@ pub mod matrix;
 pub mod native;
 pub mod png_io;
 pub mod project_file;
+pub mod tms7000;
 
 pub use error::FormatError;
 pub use export::{

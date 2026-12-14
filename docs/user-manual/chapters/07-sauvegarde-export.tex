@@ -452,6 +452,10 @@ sections~\ref{sec:sauv-vga} à~\ref{sec:sauv-to9}.
     \fichier{<nom>\_car.vgc} et \fichier{<nom>\_<sprite>.vgf} : mêmes
     octets que \fichier{.alc} et \fichier{.alf} (même circuit, mêmes
     blocs ; section~\ref{sec:sauv-vg5000}). \\
+  \id{exl100-bitmap} & Exelvision EXL~100 (mode graphique) &
+    \fichier{<nom>\_<sprite>.exb} : par frame, en-tête $G$ (groupes de
+    8~points), $h$, $w$ (2~octets, poids fort d'abord), puis par ligne et
+    par groupe masque, bleu, vert, rouge (section~\ref{sec:sauv-exl100}). \\
   \id{msx2-sprites} & MSX2, MSX2+, MSX turbo~R (sprites matériels) &
     \fichier{<nom>.pat} : motifs au format TMS9918 ; \fichier{<nom>.col} :
     16 octets par frame, un par ligne (bits 3–0 = index de couleur, EC, CC, IC
@@ -863,6 +867,7 @@ L'assembleur dépend du processeur :
   6502 (Apple~//e) & \id{a2-asm} & \texttt{vasm6502\_oldstyle -Fbin -o exemple.bin exemple.s} \\
   6803 (Alice) & \id{alice-asm} & \texttt{vasm6800\_oldstyle -m6803 -Fbin -o exemple.bin exemple.s} \\
   Z80 (VG~5000) & \id{vg5000-asm} & \texttt{sjasmplus -{}-raw=exemple.bin exemple.asm} \\
+  TMS7020 & \id{exl100-asm} & aucune : \fichier{exemple.bin} est fourni (mini-assembleur intégré) \\
   65816 (IIGS) & \id{gs-asm} & \texttt{ca65 exemple.s \&\&}\newline
     \texttt{ld65 -C exemple.cfg -o exemple.bin exemple.o} \\
   8086 (mode réel) & \id{vga-asm}, \id{cga-asm}, \id{ega-asm}, \id{tandy-asm} & \texttt{vasmx86\_std -Fbin -o exemple.com exemple.s} \\
@@ -1008,6 +1013,14 @@ commandes du tableau.
     unies, frame à quatre positions ; ne rend pas la main
     (section~\ref{sec:sauv-vg5000}). Vérifié dans MAME 0.264 (BASIC 1.1
     et~1.0, 16, 32 et 48~Ko). \\
+  \id{exl100-asm} (Exelvision EXL~100) &
+    \fichier{exl100\_draw.asm}, \fichier{<nom>\_exemple.exb} (première
+    frame), \fichier{exemple.asm} et \fichier{exemple.bin} (binaire brut
+    de 768~octets au plus, en \texttt{>C500}) &
+    \texttt{CALL EXEC(50432)} sous ExelBASIC : page graphique en bandes
+    diagonales des 8~couleurs, frame à trois positions ; ne rend pas la
+    main (section~\ref{sec:sauv-exl100}). Vérifié dans MAME 0.264
+    (programme placé en mémoire par le script). \\
   \id{msx2-rom} (MSX2, MSX2+, turbo~R) & \fichier{<nom>.pat}, \fichier{.col},
     \fichier{.pal}, \fichier{exemple.asm} → \fichier{exemple.rom} &
     Graphic~4 (SCREEN~5), palette du V9938, motifs, couleurs par ligne et
@@ -2878,6 +2891,125 @@ mame vg5k -cass k7/exemple.k7
     positions : capture réelle de MAME~0.264 (VG~5000, BASIC~1.0, 16~Ko)
     prise par \id{sprite-verify vg5000} (cas \texttt{quadrichrome-12}).}
   \label{fig:vg5000-quadrichrome}
+\end{figure}
+
+\subsection{Exelvision EXL~100 (\id{exl100-bitmap}, \id{exl100-asm})}
+\label{sec:sauv-exl100}
+
+Les deux exports du mode graphique de l'EXL~100 (section~\ref{sec:exl100})
+sont \enquote{validés par émulateur} : \id{sprite-verify exl100} démarre
+MAME~0.264 (pilote \texttt{exl100}, cartouche ExelBASIC de l'utilisateur
+\cite{mame-exelv}), place les octets de \fichier{exemple.bin} en
+\texttt{>C500}, tape \texttt{CALL EXEC(50432)} au clavier, attend la boucle
+finale, puis compare : le désassemblage du code par le débogueur de MAME
+(identique, instruction par instruction, à la source produite), la
+mémoire relue, les résultats de chaque appel, la page graphique relue
+dans la mémoire vidéo (30\,500~octets) et l'écran entier
+(336×252~points, marges comprises) : 0~octet et 0~pixel différents dans
+les quatre cas (8~couleurs et trous, bords avec deux positions refusées,
+largeur de 320~points, frame de 388~octets). La vérification lit
+\fichier{exl100.zip} et \fichier{EXELBAS.ROM} là où ils sont (variable
+\texttt{EXL100\_ROMPATH} ou répertoire
+\fichier{\textasciitilde/Emulations/Exelvision}), sans les copier.
+\textbf{Limite} : dans MAME, le programme est écrit en mémoire par le
+script ; son chargement sur la machine (cassette, ou \texttt{CALL POKE}
+depuis le BASIC) n'est pas encore traité.
+
+\paragraph{\ui{Exelvision EXL 100 : sprite masqué du mode graphique du
+TMS3556 (3 plans)} (\id{exl100-bitmap}).} Un fichier
+\fichier{<nom>\_<sprite>.exb} par sprite, ses frames à la suite. Chaque
+frame commence par un en-tête de 4~octets : $G$, largeur en groupes de
+8~points ($\lceil w/8 \rceil$, 1 à~40), $h$, hauteur (1 à~250), puis la
+largeur $w$ en points sur 2~octets, \textbf{poids fort d'abord} (ordre du
+TMS7020). Suivent, pour chaque ligne et chaque groupe, 4~octets :
+\textbf{masque} (bit à~1 : point transparent ou hors du sprite, l'écran
+est gardé), puis les octets \textbf{bleu}, \textbf{vert} et
+\textbf{rouge} (point de gauche dans le bit~7 ; 0 sous un point
+transparent) --- l'ordre des trois octets d'un groupe dans la mémoire
+vidéo (figure~\ref{fig:exl100-ligne}). Pour chacun des trois octets :
+écran = (écran AND masque) OR plan. Taille : $4 + 4Gh$~octets.
+
+\paragraph{\ui{Exelvision EXL 100 : routine TMS7020 d'affichage masqué +
+programme d'exemple (>C500)} (\id{exl100-asm}).} Cinq fichiers :
+\begin{itemize}
+  \item \fichier{exl100\_draw.asm} : routine \texttt{EXLDRW} (193~octets)
+    en syntaxe Texas Instruments, celle de l'assembleur Exelmax
+    \cite{exelmax}. Entrée : A = colonne de groupe (x/8, 0 à~39), B =
+    ligne (0 à~249), R3:R4 = adresse de la frame \fichier{.exb}, R5:R6 =
+    adresse de la page graphique dans la mémoire vidéo. Sortie : A = 0 si
+    la frame est dessinée, 1 et \textbf{rien d'écrit} si elle dépasse la
+    ligne ou l'écran. La routine lit et réécrit la mémoire vidéo comme la
+    routine de tracé de point de la ROM (instruction \texttt{LVDP} propre
+    à l'EXL~100, écrite \texttt{BYTE >D7,>28}), masque les interruptions
+    pendant l'appel et les rend telles qu'à l'entrée, détruit B et
+    conserve R3 à~R14. Elle n'a que des sauts relatifs :
+    \textbf{relogeable} ;
+  \item \fichier{<nom>\_exemple.exb} : la première frame du premier
+    sprite ;
+  \item \fichier{exemple.asm} : programme d'exemple, et
+    \fichier{exemple.bin} : \textbf{ses octets}, à placer en
+    \texttt{>C500} (50432). Aucun assembleur TMS7000 n'étant disponible,
+    ces octets sont produits par le mini-assembleur intégré à l'éditeur ;
+    la source sert de référence et n'a été assemblée par aucun outil
+    externe. Le programme masque les interruptions, coupe l'affichage,
+    place la page graphique en \texttt{>0100} de la mémoire vidéo, la
+    remplit de bandes diagonales des 8~couleurs (marge noire), passe en
+    mode graphique, pose la frame à trois positions au plus et boucle sans
+    rendre la main (la page écrase le programme BASIC en mémoire vidéo).
+\end{itemize}
+La RAM libre sous ExelBASIC va de \texttt{>C500} à \texttt{>C7FF}
+(768~octets, mesuré) ; si la frame est trop grande pour y tenir avec le
+code, l'export ne fournit pas d'exemple et le dit dans le manifeste
+(au-delà d'environ 430~octets de frame, par exemple 48×16).
+
+\paragraph{Essai dans MAME (tutoriel).}
+\begin{enumerate}
+  \item Créer un projet \ui{Exelvision EXL 100}, mode \id{sw-graphic}, de
+    16×16, et dessiner avec les 8~couleurs ; ou, en ligne de commande :
+\begin{lstlisting}
+sprite-cli new --machine exl100 --mode sw-graphic --size 16x16 exl.rsprite
+\end{lstlisting}
+  \item Exporter avec \id{exl100-asm} :
+\begin{lstlisting}
+$ sprite-cli export exl.rsprite --format exl100-asm --out bin
+bin/exl100_draw.asm (3355 octets)
+bin/Nouveau_projet_exemple.exb (132 octets)
+bin/exemple.asm (5750 octets)
+bin/exemple.bin (501 octets)
+bin/Nouveau_projet.manifest.txt (1980 octets)
+\end{lstlisting}
+  \item Placer les 501~octets de \fichier{exemple.bin} en \texttt{>C500}
+    (dans MAME, par le débogueur ou un script Lua, comme
+    \id{sprite-verify} ; sur la machine, par \texttt{CALL POKE} --- ce que
+    fera l'export BASIC), puis taper sous ExelBASIC
+    \lstinline{CALL EXEC(50432)}. Le résultat attendu est celui de la
+    figure~\ref{fig:exl100-exemple} ; la figure~\ref{fig:exl100-bords}
+    montre les bords de l'écran.
+\end{enumerate}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.6\textwidth]{figures/captures/exl100-exemple.png}
+  \caption[Exelvision EXL~100 : programme d'exemple \id{exl100-asm} dans
+    MAME]{Programme \fichier{exemple.bin} d'un sprite de 16×16 (cadre blanc,
+    bandes des 8~couleurs, trous) lancé par \texttt{CALL EXEC(50432)}
+    sous ExelBASIC dans MAME~0.264 : capture réelle de 336×252~points
+    prise par \id{sprite-verify exl100} (cas \texttt{export-16x16}) ;
+    frame aux positions (16,~8), (152,~117) et (304,~234), sur le fond de
+    bandes diagonales.}
+  \label{fig:exl100-exemple}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.6\textwidth]{figures/captures/exl100-bords.png}
+  \caption[Exelvision EXL~100 : bords de l'écran et positions
+    refusées]{Sprite de 13×9 aux coins haut-gauche et bas-droit de
+    l'écran ; deux autres positions, qui dépasseraient la ligne ou
+    l'écran, sont refusées par la routine et rien n'est dessiné. Marge
+    magenta : capture réelle de MAME~0.264 prise par
+    \id{sprite-verify exl100} (cas \texttt{bords-13x9}).}
+  \label{fig:exl100-bords}
 \end{figure}
 
 \subsection{Atari Falcon 030 (\id{falcon-sprite}, \id{falcon-asm})}
@@ -6262,6 +6394,7 @@ Du moins au plus sûr :
   \id{electron-bitmap}, \id{electron-asm} & validé par émulateur & MAME 0.264 \cite{mame-electron} (pilote \texttt{electron} sans extension, avec Plus~1 et avec Plus~3, ROM de l'utilisateur lues sur place, 13 décembre 2026), cassette \fichier{.uef} d'exemple (binaire identique à celui de vasm) chargée par \texttt{*RUN} : cinq modes, palettes modifiées, bords avec positions refusées, frame de 40×64 ; image entière (640×256) comparée, 0~pixel différent dans les quinze exécutions (section~\ref{sec:sauv-electron}) \\
   \id{alice-chars}, \id{alice-asm} & validé par émulateur & MAME 0.264 \cite{mame-alice} (pilotes \texttt{alice32} en 8 et 24~Ko et \texttt{alice90}, ROM de l'utilisateur lues sur place, 14 décembre 2026), cassette \fichier{.c10} d'exemple (binaire identique à celui de vasm) chargée par \texttt{CLOADM:EXEC} : bichrome et quadrichrome, cellules à motif, unies et transparentes, bords avec positions refusées, jeux pleins (300 et 400~caractères) ; image entière (336×270) comparée, 0~pixel différent dans les dix exécutions (section~\ref{sec:sauv-alice}) ; MAME tourne à 60~Hz et n'émule pas l'état \texttt{BUSY} de l'EF9345 \\
   \id{vg5000-chars}, \id{vg5000-asm} & validé par émulateur & MAME 0.264 \cite{mame-vg5k} (pilote \texttt{vg5k}, BASIC 1.1 et~1.0, 16, 32 et 48~Ko, ROM de l'utilisateur lues sur place, 14 décembre 2026), cassette \fichier{.k7} d'exemple (binaire identique à celui de sjasmplus) chargée par \texttt{CLOAD} et lancée par \texttt{CALL} : bichrome et quadrichrome, bords avec positions refusées, jeux pleins (300 et 400~caractères), interruptions de la ROM actives ; image entière (336×270) comparée, 0~pixel différent dans les treize exécutions ; recopie de l'écran par la ROM forcée : page détruite, comme attendu (section~\ref{sec:sauv-vg5000}) ; pilote marqué \enquote{ne fonctionne pas} par MAME, ROM~1.0 douteuse, \texttt{BUSY} non émulé \\
+  \id{exl100-bitmap}, \id{exl100-asm} & validé par émulateur & MAME 0.264 \cite{mame-exelv} (pilote \texttt{exl100} préliminaire, cartouche ExelBASIC, ROM de l'utilisateur lues sur place, 14 décembre 2026), binaire d'exemple produit par le mini-assembleur intégré, \textbf{écrit en mémoire par le script} (chargement réel non traité) puis lancé par \texttt{CALL EXEC(50432)} tapé au clavier : 8~couleurs et trous, bords avec positions refusées, largeur de 320~points, frame de 388~octets ; désassemblage de MAME identique à la source, page relue en mémoire vidéo identique, image entière (336×252) comparée, 0~pixel différent dans les quatre cas (section~\ref{sec:sauv-exl100}) ; ExelBASIC+ ne démarre pas dans MAME ; non essayé sur matériel \\
   \id{dragon-basic} & validé par émulateur & MAME 0.264 \cite{mame-dragon} (pilotes \texttt{dragon32} et \texttt{dragon64}, Extended Color BASIC en ROM, ROM de l'utilisateur lues sur place, 13 décembre 2026) : programme exporté \textbf{tapé au clavier} ou chargé par \texttt{CLOAD} depuis la cassette \fichier{.cas}, relu en mémoire (identique au programme tokenisé par l'éditeur), complété de lignes de test qui relèvent les codes de \texttt{USR0}, puis lancé ; PMODE~0 à~4, avec et sans DragonDOS, mode 64K du Dragon~64, refus en mode 32K, programme à 5~octets de la limite ; 0~pixel différent et codes attendus dans les douze exécutions affichées (chapitre~\ref{chap:basic}) \\
   \id{electron-basic} & validé par émulateur & MAME 0.264 \cite{mame-electron} (pilote \texttt{electron} sans extension, avec Plus~1 et avec Plus~3, BBC BASIC~II en ROM, ROM de l'utilisateur lues sur place, 13 décembre 2026) : programme exporté \textbf{tapé au clavier} ou chargé par \texttt{LOAD} et \texttt{CHAIN} depuis la cassette \fichier{.uef}, relu en mémoire (identique au programme tokenisé par l'éditeur), complété de lignes de test qui relèvent les codes de \texttt{USR}, puis lancé ; modes 0, 1, 2, 4 et~5, refus avec le Plus~3, programme à 2~octets de la limite ; 0~pixel différent et codes attendus dans les huit exécutions affichées (chapitre~\ref{chap:basic}) \\
   \id{alice-basic} & validé par émulateur & MAME 0.264 \cite{mame-alice} (pilotes \texttt{alice32} en 8 et 24~Ko et \texttt{alice90}, Micro Color BASIC~1.0 en ROM, ROM de l'utilisateur lues sur place, 14 décembre 2026) : programme exporté \textbf{tapé au clavier} ou chargé par \texttt{CLOAD} depuis la cassette \fichier{.c10}, relu en mémoire (identique au programme tokenisé par l'éditeur), complété de lignes de test qui relèvent les codes \texttt{R}, puis lancé ; accès aux registres de l'EF9345 comptés (ceux des \texttt{POKE} du programme) ; bichrome et quadrichrome, jeux pleins (300 et 400~caractères), 24~Ko, refus en 8~Ko, programme à 4~octets de la limite ; 0~pixel différent dans les neuf exécutions affichées (section~\ref{sec:basic-alice}) \\

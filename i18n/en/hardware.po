@@ -3049,3 +3049,15 @@ msgstr "EF9345 switched to long codes (PAT = $77; the BASIC uses short codes): 8
 
 msgid "EF9345 passé en codes longs (PAT = $77), caractères quadrichromes (jeux Q4 à Q7 en mémoire vidéo, blocs 4 à 7) : cellules de 4×10 points doubles, 4 couleurs par cellule parmi 8. Cellule entièrement opaque ou transparente ; 400 caractères pour toutes les frames du sprite. Positionnement à la cellule près. La recopie de l'écran par la ROM (bit 0 de $47FB) doit rester coupée. Ratio des pixels calculé, non mesuré."
 msgstr "EF9345 switched to long codes (PAT = $77), quadrichrome characters (sets Q4 to Q7 in video memory, blocks 4 to 7): cells of 4×10 double dots, 4 colours per cell out of 8. Cell fully opaque or transparent; 400 characters for all frames of the sprite. Positioning to the cell. The screen copy by the ROM (bit 0 of $47FB) must stay disabled. Pixel ratio computed, not measured."
+
+msgid "EXL 100 (TMS7020 à 4,9 MHz, 2 Ko de RAM, 32 Ko de mémoire vidéo, TMS3556 ; cartouche ExelBASIC)"
+msgstr "EXL 100 (TMS7020 at 4.9 MHz, 2 KB of RAM, 32 KB of video memory, TMS3556; ExelBASIC cartridge)"
+
+msgid "Processeur vidéo TMS3556 : aucun sprite matériel ; sprites logiciels masqués dans le mode graphique (320×250, 8 couleurs par point, trois plans), positionnés par groupe de 8 points ; modes texte, mosaïque et mixte exclus."
+msgstr "TMS3556 video processor: no hardware sprites; masked software sprites in graphic mode (320×250, 8 colours per dot, three planes), positioned by groups of 8 dots; text, mosaic and mixed modes excluded."
+
+msgid "Mode graphique du TMS3556 : logiciel, 320×250, 8 couleurs (3 plans)"
+msgstr "TMS3556 graphic mode: software, 320×250, 8 colours (3 planes)"
+
+msgid "Mode graphique du TMS3556 : 320×250 points, chacun de l'une des 8 couleurs (bleu, vert, rouge tout ou rien), sans attribut ni bloc. Mémoire de page de 122 octets par ligne : 40 groupes de 3 octets (plans bleu, vert, rouge ; point de gauche dans le bit 7) et 2 octets de couleur de marge. Palette imposée : index = code de couleur (4 × bleu + 2 × vert + rouge). Sprite logiciel masqué, positionné par pas de 8 points en x (un groupe) et à la ligne près en y. La page entière (30 500 octets) ne laisse pas de place en VRAM au programme ExelBASIC. Ratio des pixels non mesuré (affiché carré)."
+msgstr "TMS3556 graphic mode: 320×250 dots, each one of the 8 colours (blue, green, red on or off), with no attribute or block. Page memory of 122 bytes per line: 40 groups of 3 bytes (blue, green, red planes; leftmost dot in bit 7) and 2 margin colour bytes. Fixed palette: index = colour code (4 × blue + 2 × green + red). Masked software sprite, positioned in steps of 8 dots in x (one group) and to the line in y. The whole page (30,500 bytes) leaves no room in VRAM for the ExelBASIC program. Pixel aspect ratio not measured (shown square)."

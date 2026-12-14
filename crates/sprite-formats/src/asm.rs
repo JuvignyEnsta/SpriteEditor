@@ -86,10 +86,15 @@
 //!   [`TANDY_DRAW_MASKED`] et [`tandy_example_com`] (Tandy 1000 SL/TL/RL,
 //!   Video II 640×200 en 16 couleurs) ;
 //! - ARM2 (vasm `vasmarm_std -m2`) : [`ARC_DRAW_MASKED`] et [`arc_example`]
-//!   (Archimedes, RISC OS).
+//!   (Archimedes, RISC OS) ;
+//! - TMS7020 (mini-assembleur interne [`crate::tms7000`], aucun assembleur
+//!   externe) : [`exl100::draw_routine`] et [`exl100::example_binary`]
+//!   (Exelvision EXL 100, mode graphique du TMS3556).
 //!
 //! Tous sont assemblés par les tests de `export.rs` quand l'assembleur est
 //! présent, et exécutés dans un émulateur par `sprite-verify`.
+
+pub mod exl100;
 
 /// Traduit les commentaires d'un source assembleur dans la langue courante
 /// (sans effet en français, langue des sources).

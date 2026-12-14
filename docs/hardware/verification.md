@@ -4788,6 +4788,160 @@ globales `exporters` avec et sans `--options`, 2 lignes de la matrice).
   la ROM et efface les sprites (vérifié pour `vg5000-asm`, cas `recopie`
   de `[vg5000]`) : documenté, non testé ici.
 
+### [exl100] Exelvision EXL 100 — sprites logiciels dans le mode graphique du TMS3556 (demande de l'utilisateur, 2026-12-14, ADR-096)
+
+Machine absente du cahier d'inception : ajout demandé par l'utilisateur.
+Identifiant `exl100`. Processeur TMS7020 (famille TMS7000), processeur
+vidéo Texas Instruments **TMS3556** à mémoire vidéo séparée, aucun sprite
+matériel. Tranche : profil, un mode, exports natifs et TMS7020, programme
+d'exemple, vérification dans MAME ; export BASIC dans une tranche
+ultérieure (recommandation : ADR-096).
+
+**Sources** (lues le 2026-12-14) :
+
+- **Fiche préliminaire TMS 3556** (Texas Instruments, *Video Display
+  Processor*, 14 pages numérisées en GIF par ti99.com :
+  <https://www.ti99.com/exelvision/website/index.php?page=TMS3556-1>,
+  pages 1 à 9 et 14 lues) : 320 × 250 points, 8 couleurs, 25 rangées de
+  40 caractères de 8 × 10, 4 générateurs de 128 caractères, jusqu'à 64 Ko
+  de mémoire, pointeurs auto-incrémentés `ACMP` et `ACMPxy`, bus `MP0` =
+  bit de poids fort ; 15 registres d'écriture et un d'état : R0 pointeur
+  (`RT` : registre, `AC` : registre suivant), R1 `COL` (poids faible de
+  l'adresse), R2 `ROW` (poids fort), R3 état, R4 `CM1` (base de temps :
+  `BT1` entrelacement…), R5 `CM2` (décodeur : `DC1` à `DC8`, dont `DC5`
+  « mosaïque/alphanumérique du générateur 3 »), R6 `CM3` (`CT1` mode
+  graphique, `CT2` mode texte, `CT4` accès coupé pendant l'affichage,
+  `CT5`, `CT6`), R7 `CM4` (couleur de marge `BM GM RM` dans les bits 7 à
+  5), R8 `BAMT`, R9 `BAMP`, R10 `BAPA`, R11 à R14 `BAGC0` à `BAGC3`, R15
+  `BAMTF` ; initialiser le pointeur coûte 4 transferts, puis 1 par octet.
+  **Mode graphique** : « chaque point programmable individuellement dans
+  l'une des 8 couleurs », `CM4` sans effet, couleur de marge « définie
+  dans la mémoire de page à la fin de chaque ligne » ; mode mixte ligne à
+  ligne. Les formats détaillés sont renvoyés au *TMS3556 users manual*,
+  **introuvable**.
+- **ti99.com, pages Exelvision** : « Les composants »
+  (<https://www.ti99.com/exelvision/website/index.php?page=composants> :
+  mode graphique 320 × 250, 8 couleurs, sans contrainte de proximité,
+  30 500 octets ; texte 25 × 40, 128 caractères redéfinissables ; 32 Ko de
+  DRAM vidéo, option 64 Ko jamais commercialisée ; TMS7020 avec 128 octets
+  de RAM interne et 2 Ko de ROM, 2 Ko de RAM statique dont la moitié pour
+  le BASIC), « Organisation mémoire »
+  (`index.php?page=organisation-memoire` : sous ExelBASIC, générateur 0 en
+  `>0500`, générateur 1 de `>0A00` à `>0F00`, programme BASIC de
+  l'utilisateur à partir de `>0F00`, fin de l'écran en `>7FFF` ; RAM du
+  CPU : variables système en `>C000`, moniteur en `>C300`), « ExelBASIC »
+  (`index.php?page=exelbasic` : `CALL EXEC(adresse,…)`, exemple
+  `CALL POKE(50432,…)` puis `CALL EXEC(50432)` d'un code en `>C500` ;
+  `CALL HRON`/`HROFF`, `PLOT`, `LINE`), « ExelBASIC+ »
+  (`index.php?page=exelbasic2` : version qui « reconnaît 64Ko de mémoire
+  utilisateur »). Sources secondaires de passionnés (confiance moyenne :
+  chaque fait retenu est confirmé par la ROM ou par une mesure).
+- **Exelmax** (manuel de l'assembleur, 60 pages,
+  <https://p7398.webmo.fr/httpdocs/exelvision/website/telechargement/exelmax.pdf>) :
+  syntaxe Texas Instruments (`>` hexadécimal, `%` immédiat, `@` direct,
+  `*` indirect, étiquettes de 6 caractères, `AORG`, `BYTE`, `DATA`,
+  `TEXT`, `EQU`, `END`).
+- **MAME 0.264** `src/mame/ti/exelv.cpp` : TMS7020 « EXL » à
+  4,9152 MHz, dont le code `>D7` est remplacé par **`LVDP`** (`imm8`
+  ignoré, lecture de `P40` puis de `P36` dans `A`) ; TMS3556 sur les
+  ports `>0124` (`P36`, lecture de VRAM), `>0125` (`P37`, registre),
+  `>0128` (`P40`, initialisation de la lecture), `>012D` (`P45`,
+  écriture de registre), `>012E` (`P46`, écriture de VRAM) ; cartouche en
+  `>0200`–`>7FFF` ; RAM de 2 Ko en `>C000`–`>C7FF` ; pilote
+  **`MACHINE_NOT_WORKING`** ; notes du pilote : « exelbas works »,
+  « exelbasp Cyan screen, hangs at start » ; cassette sans moteur ni
+  `.k7`. `src/devices/video/tms3556.cpp` et `.h` (interfaces
+  « mostly guesswork full of hacks » selon leur auteur) : registres
+  d'adresse = `(ROW << 8 | COL) + 1` (`+ 2` pour `BAGC0`–`BAGC3`) ;
+  `CM3 >> 6` : 1 texte, 2 graphique, 3 mixte ; ligne graphique = 40 × 3
+  octets (bleu, vert, rouge ; bit 7 à gauche) + 2 octets, couleur de
+  marge suivante dans les bits 7–5 du premier ; image de 336 × 252 (marges
+  de 8 colonnes et d'une ligne), palette `RGB_3BIT`. Le générateur 3
+  mosaïque y est choisi par un bit de `CM4`, la fiche le place dans `CM2`
+  (`DC5`) : **désaccord non tranché**, raison de l'exclusion du texte.
+  `src/devices/cpu/tms7000/` (`tms7000op.cpp`, `7000dasm.cpp`) : jeu
+  d'instructions et désassembleur, source des codes de
+  `sprite_formats::tms7000`.
+- **ROM de l'utilisateur** (répertoire `Exelvision`, lues en place par
+  `-rompath` et `-cart`) : `exl100.zip` (jeu `exl100` de MAME : `exl100in.bin`,
+  `exl100_7041.bin`), `EXELBAS.ROM` et `EXLBASPL.ROM` (32 768 octets ; 512
+  octets de remplissage `>FF` puis les 32 256 octets des cartouches
+  `exelbas` et `exelbasp` de la liste logicielle de MAME, SHA-1
+  identiques). Désassemblage par le débogueur de MAME (`dasm`, sans
+  fenêtre, fichiers sous `target/verify/`, supprimés) : routine de pointeur
+  de la ROM interne en `>F920`–`>F96E` (dans `PUSH ST`/`DINT` ; lecture :
+  `DECD`, `COL`, `ROW`, lecture fictive `P40` puis `P36`, `BAMP` écrit
+  deux fois par `MOVP %>09,P45` ; écriture : pointeur = adresse) ; tracé de
+  point en `>FB68` : masque pris dans la table `>80 >40 …` (bit 7 =
+  point de gauche), groupe = x / 8, décalage 3 × groupe, ligne × `>7A`
+  (122), puis trois `LVDP`/`MOVP A,P46` pour les bits de couleur 4, 2, 1 :
+  **ordre bleu, vert, rouge et 122 octets par ligne confirmés par la ROM
+  elle-même**, indépendamment de MAME ; la cartouche emploie aussi `MPY
+  %>52` (rangée de texte de 82 octets) et `MPY %>A` (10 lignes par
+  rangée).
+
+**Mesures dans MAME** (sondes Lua de `sprite-verify exl100`, 2026-12-14) :
+
+- ExelBASIC démarre (écran cyan, ligne d'état bleue « RADIAN ») ; état
+  laissé : `CM1` = `>10`, `CM2` = `>C8`, `CM3` = `>C8` (**mode mixte**),
+  `CM4` = `>C0`, `BAPA` = `>77FE`, `BAGC0` = `>0500`, `BAGC3` = `>0A00`,
+  `BAMT` = `BAMTF` = `>FFFF` ; page du texte en `>77FE`.
+- ExelBASIC+ (`EXLBASPL.ROM`) **ne démarre pas** dans MAME 0.264 (PC
+  bloqué en `>FECB`, aucune écriture en VRAM en 20 s) : non vérifiable.
+- `CALL HRON` → erreur 1, `CALL HRON(n)` → erreur 3 pour tout n essayé :
+  le mode graphique du BASIC n'est pas atteint (hypothèse non prouvée :
+  la page de 30 500 octets ne tient pas avec le programme BASIC dans
+  32 Ko de VRAM).
+- `CALL EXEC(50432)` d'un code écrit en `>C500` : exécuté, retour propre
+  au BASIC ; rien d'autre n'est écrit par le BASIC en `>C400`–`>C7FF` ;
+  `SP` = `>5C` à l'entrée (pile dans le fichier de registres).
+- Clavier : la frappe par `natkeyboard` répète des touches ; touches de la
+  matrice `X0`–`X7` de `exelv.cpp` tenues 0,15 s puis relâchées 0,25 s :
+  fiable (`SHIFT` frappé seul avant `5` donne `(`, avant `#` donne `)`).
+- Défaut de rendu de MAME 0.264 : `tms3556_device::draw_line` recopie la
+  ligne par `memmove(ln2, ln, TOTAL_WIDTH)` avec `ln2 = &bmp.pix(line,
+  1)` (colonne 1 de la même ligne) et une longueur en octets pour des
+  points de 16 bits : les **168 premiers points** de chaque ligne de la
+  capture sont décalés d'une colonne vers la droite. `sprite-verify`
+  applique exactement cette transformation à l'image du modèle, et
+  compare en plus la page relue en VRAM octet à octet (le point 168 perdu
+  dans la capture y est vérifié).
+
+**Décisions** :
+
+- **Un mode, `sw-graphic`** : 320 × 250, palette imposée des 8 couleurs
+  (index = code = 4 × bleu + 2 × vert + rouge, RVB tout ou rien comme
+  `RGB_3BIT` de MAME ; signal réel non mesuré), transparence par masque,
+  taille libre jusqu'à l'écran, grille 8 × 10 ; ratio des pixels non
+  mesuré (carré).
+- **Exclus** : texte et mosaïque (format des attributs non documenté,
+  désaccord MAME/fiche sur `DC5`), mixte (mêmes règles de couleur, mais
+  page partagée avec le BASIC : prévu avec l'export BASIC), entrelacement
+  (non émulé), 64 Ko de VRAM (jamais vendus).
+- **Programme d'exemple** en `>C500`–`>C7FF` (768 octets), lancé par
+  `CALL EXEC(50432)`, page graphique en VRAM `>0100` (fin en `>7823`, sous
+  32 Ko), `BAPA` écrit comme la cartouche (`COL`/`ROW` = adresse − 1),
+  `CM3` = `>88` ; ne rend pas la main au BASIC (son programme en VRAM est
+  écrasé). Chargement réel (cassette, `CALL POKE`) non traité dans cette
+  tranche : dans MAME, le script écrit les octets en RAM.
+- **Assembleur** : aucun assembleur TMS7000 installé (vasm sans module
+  TMS7000 ; rien dans le répertoire de vbcc de l'utilisateur ni dans
+  `/usr/local/bin`) ; mini-assembleur interne `sprite_formats::tms7000`
+  (codes de la table du TMS7000, identiques au désassembleur de MAME),
+  contrôlé par le désassemblage de MAME du code chargé.
+
+**Vérification** : `sprite-verify exl100` (2026-12-14, MAME 0.264, pilote
+`exl100`, ExelBASIC) : 4 cas (16 × 16 aux 8 couleurs et trous, programme
+de l'export ; 13 × 9 aux bords, 2 positions acceptées et 2 refusées, marge
+magenta ; 320 × 1 aux lignes 0, 125, 249 et une colonne refusée ; 48 × 16
+de 388 octets, programme de 751 octets) : 160/160 instructions du
+désassemblage de MAME identiques au listage de l'encodeur, RAM relue
+identique au binaire, résultats des appels conformes, page de 30 500
+octets relue en VRAM **identique** au modèle, **0 pixel différent** sur
+84 672 dans chaque capture. Statut : **validé par émulateur** pour
+`exl100-bitmap` et `exl100-asm` ; rien sur matériel ; pilote MAME
+préliminaire.
+
 ### [atari-st] Atari ST / STE — sprites logiciels en bitplans (jalon 4)
 
 | Point | Valeur retenue | Confiance |

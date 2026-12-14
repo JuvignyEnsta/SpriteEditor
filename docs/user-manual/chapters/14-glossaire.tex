@@ -657,12 +657,21 @@
     27 couleurs ; (4) sur CPC Plus en mode logiciel, la même entrée, dont la
     couleur (12~bits) est fixée par un registre de l'ASIC en
     \texttt{\&6400 + 2n} (section~\ref{sec:cpcplus-sw}).
+  \item[CALL EXEC (ExelBASIC)] instruction de la cartouche ExelBASIC de
+    l'Exelvision EXL~100 qui lance un code machine TMS7020 ;
+    \texttt{CALL EXEC(50432)} lance le programme d'exemple de
+    \id{exl100-asm} placé en \texttt{>C500} (section~\ref{sec:sauv-exl100}).
+    \texttt{CALL POKE(adresse,octet,\dots)} écrit en mémoire.
   \item[EXEC (Thomson)] instruction du BASIC~1.0 des Thomson qui exécute
     une routine en langage machine à l'adresse donnée, \textbf{sans
     paramètre} : \id{thomson-basic} fait écrire les paramètres par
     \texttt{POKE} dans le bloc (\texttt{B+4} à \texttt{B+9}), puis
     appelle \texttt{EXEC B} (affichage) ou \texttt{EXEC B+2}
     (restauration du fond) (section~\ref{sec:basic-thomson-appel}).
+  \item[EXL~100 (Exelvision)] ordinateur français (1984) : TMS7020,
+    processeur vidéo TMS3556 à 32~Ko de mémoire vidéo séparée, BASIC sur
+    cartouche (ExelBASIC, ExelBASIC+) ; machine \id{exl100}
+    (section~\ref{sec:exl100}).
   \item[EXOS] système d'exploitation de l'Enterprise 64/128 (\emph{Enterprise
     eXpandible Operating System}) ; il gère sa propre LPT et réécrit FIXBIAS
     et la bordure à chaque interruption vidéo, c'est pourquoi le programme
@@ -775,6 +784,10 @@
     SCREEN~10/11, seuls les pixels YJK du groupe partagent la chrominance,
     et un groupe sans pixel YJK se masque pixel par pixel
     (section~\ref{sec:yae-contraintes}).
+  \item[Groupe de 8~points (EXL~100)] unité horizontale du mode
+    graphique du TMS3556 : trois octets (bleu, vert, rouge) dont le bit~7
+    est le point de gauche ; un sprite y est posé par groupe entier
+    (figure~\ref{fig:exl100-ligne}).
   \item[Groupe 8×1] sur les Thomson en mode attributs, ensemble de 8 pixels
     consécutifs d'une ligne qui partagent un octet couleur, donc deux
     couleurs au plus (section~\ref{sec:thomson-8x1}). Voir aussi
@@ -847,6 +860,11 @@
     hauteur de l'écran ; quatre à la fois, chacun de sa couleur
     (\texttt{COLPM0} à \texttt{COLPM3}), agrandi ×1, ×2 ou ×4 ; mode
     \id{hw-player}, format \id{atari-pmg} (section~\ref{sec:atari8}).
+  \item[LVDP] instruction propre au TMS7020 de l'EXL~100 (code
+    \texttt{>D7}, à la place de \texttt{SWAP} sur les autres TMS7000) qui
+    lit un octet de la mémoire vidéo du TMS3556 dans~A ; la source de
+    \id{exl100-asm} l'écrit \texttt{BYTE >D7,>28}
+    (section~\ref{sec:sauv-exl100}).
   \item[LGR] basse résolution de l'Apple~//e : 40×48 blocs de 16 couleurs
     dans la page texte~1 (\texttt{\$0400}), chaque octet portant deux blocs
     superposés, quartet faible en haut (section~\ref{sec:a2-lores},
@@ -943,6 +961,10 @@
     (figure~\ref{fig:basic-cpcplus}).
   \item[Median cut] méthode de réduction du nombre de couleurs utilisée par
     l'import PNG et la conversion.
+  \item[Mémoire de page (TMS3556)] zone de la mémoire vidéo de l'EXL~100
+    lue pour afficher l'écran ; en mode graphique, 250~lignes de
+    122~octets (40~groupes de trois octets et deux octets de marge),
+    30\,500~octets en tout (figure~\ref{fig:exl100-ligne}).
   \item[Mémoire auxiliaire] seconde banque de 64~Ko de l'Apple~//e,
     fournie par la carte 80 colonnes étendue ; elle porte les blocs pairs
     de la double basse résolution et la moitié gauche de chaque colonne de
@@ -1631,6 +1653,14 @@
     palette standard, le bleu et le jaune n'existant que dans les colonnes
     paires, le rouge et le vert dans les impaires
     (section~\ref{sec:iigs-640}).
+  \item[TMS3556] processeur vidéo de Texas Instruments de l'Exelvision
+    EXL~100 : modes texte, mosaïque, graphique (320×250, 8~couleurs par
+    point) et mixte, mémoire vidéo séparée atteinte par ses registres ;
+    aucun sprite matériel \cite{tms3556-ds}.
+  \item[TMS7020] microcontrôleur 8~bits de Texas Instruments (famille
+    TMS7000 : 128~registres internes, ports \texttt{P0} à \texttt{P255}),
+    processeur de l'EXL~100 ; aucun assembleur n'étant disponible,
+    l'éditeur encode lui-même la routine de \id{exl100-asm}.
   \item[TMS9918] processeur vidéo du MSX1 et du TI-99/4A : 32 sprites
     monochromes, 4 par ligne.
   \item[TSV] teinte, saturation, valeur (HSV en anglais) : modèle de

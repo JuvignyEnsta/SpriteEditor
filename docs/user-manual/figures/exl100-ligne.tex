@@ -1,0 +1,54 @@
+% Exelvision EXL 100 (TMS3556, mode graphique) : une ligne de la mémoire de
+% page (40 groupes de 3 octets bleu, vert, rouge, puis 2 octets de marge)
+% et un groupe de 8 points aux 8 couleurs avec ses trois octets.
+% Règles : crates/sprite-hardware/src/profiles/exl100.rs ;
+% crates/sprite-formats/src/native/exl100.rs ; fiche du TMS3556 ; MAME
+% 0.264 tms3556.cpp (draw_line_bitmap_common) ; routine de tracé de la ROM
+% interne (>FB68) ; référence [exl100] de docs/hardware/verification.md.
+% Octets réels du test native::exl100::tests::eight_colours_in_one_group :
+% couleurs 0 à 7 → bleu 0F, vert 33, rouge 55.
+\begin{tikzpicture}[font=\footnotesize\sffamily,x=0.62cm,y=0.62cm]
+  % (a) Une ligne de la page : 122 octets.
+  \node[anchor=west,font=\small\bfseries\sffamily] at (-0.2,6.1)
+    {(a) une ligne de la mémoire de page : 122 octets};
+  \foreach \g/\lab in {0/groupe 0,3/groupe 1,6/groupe 2} {
+    \fill[blue!25] (\g,4) rectangle ++(1,1);
+    \fill[green!30] (\g+1,4) rectangle ++(1,1);
+    \fill[red!25] (\g+2,4) rectangle ++(1,1);
+    \node[font=\tiny] at (\g+0.5,4.5) {B};
+    \node[font=\tiny] at (\g+1.5,4.5) {V};
+    \node[font=\tiny] at (\g+2.5,4.5) {R};
+    \draw[decorate,decoration={brace,amplitude=3pt,mirror}] (\g,3.9) -- (\g+3,3.9)
+      node[midway,below=3pt,font=\tiny] {\lab};
+  }
+  \node at (10,4.5) {\dots};
+  \fill[blue!25] (11,4) rectangle ++(1,1);
+  \fill[green!30] (12,4) rectangle ++(1,1);
+  \fill[red!25] (13,4) rectangle ++(1,1);
+  \node[font=\tiny] at (11.5,4.5) {B};
+  \node[font=\tiny] at (12.5,4.5) {V};
+  \node[font=\tiny] at (13.5,4.5) {R};
+  \draw[decorate,decoration={brace,amplitude=3pt,mirror}] (11,3.9) -- (14,3.9)
+    node[midway,below=3pt,font=\tiny] {groupe 39};
+  \fill[gray!30] (14,4) rectangle ++(2,1);
+  \node[font=\tiny,align=center] at (15,4.5) {marge};
+  \draw (0,4) grid (9,5);
+  \draw (11,4) grid (16,5);
+  \draw[thick] (0,4) rectangle (9,5);
+  \draw[thick] (11,4) rectangle (16,5);
+  \node[anchor=west,font=\tiny,align=left] at (16.3,4.5)
+    {2 octets : bits 7--5 du premier\\= couleur de la marge};
+  % (b) Un groupe de 8 points aux 8 couleurs.
+  \node[anchor=west,font=\small\bfseries\sffamily] at (-0.2,2.2)
+    {(b) un groupe de 8 points (point de gauche = bit 7)};
+  \foreach \x/\c in {0/black,1/red,2/green,3/yellow,4/blue,5/magenta,6/cyan,7/white} {
+    \fill[\c] (\x,0) rectangle ++(1,1);
+    \node[font=\tiny,text=gray] at (\x+0.5,-0.35) {\x};
+  }
+  \draw[step=1,gray!60] (0,0) grid (8,1);
+  \draw[thick] (0,0) rectangle (8,1);
+  \node[anchor=west,font=\ttfamily\scriptsize,align=left] at (9,0.5)
+    {bleu  = 00001111 = 0F\\vert  = 00110011 = 33\\rouge = 01010101 = 55};
+  \node[anchor=west,font=\tiny,align=left] at (14.6,0.5)
+    {code = 4 × bleu + 2 × vert + rouge\\(noir 0, rouge 1, vert 2, jaune 3,\\bleu 4, magenta 5, cyan 6, blanc 7)};
+\end{tikzpicture}

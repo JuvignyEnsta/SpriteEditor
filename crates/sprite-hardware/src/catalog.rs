@@ -6,8 +6,8 @@
 use crate::model::{MachineProfile, ModeProfile};
 use crate::profiles::{
     adam, alice, amiga, apple2, apple2gs, archimedes, atari, atari8, c64, cga, cpc, cpcplus, dai,
-    dragon, ega, electron, enterprise, hector, lynx, msx1, msx2, msx2plus, next, oric, pc, planned,
-    plus4, ql, rp6502, sam, spectrum, tandy, thomson, ti99, vg5000, vga,
+    dragon, ega, electron, enterprise, exl100, hector, lynx, msx1, msx2, msx2plus, next, oric, pc,
+    planned, plus4, ql, rp6502, sam, spectrum, tandy, thomson, ti99, vg5000, vga,
 };
 use sprite_i18n::ts;
 use std::sync::OnceLock;
@@ -338,6 +338,19 @@ const IMPLEMENTED: &[MachineProfile] = &[
         planned: &[],
         notes: ts!(
             "Processeur vidéo EF9345 sans mode bitmap : sprites logiciels en caractères redéfinis (cellules de 8×10, 2 couleurs, ou 4×10 points doubles, 4 couleurs), positionnés à la cellule près ; EF9345 passé en codes longs, recopie de l'écran par la ROM coupée ; 80 colonnes, codes courts, jeux de la ROM et double taille exclus."
+        ),
+    },
+    MachineProfile {
+        id: "exl100",
+        name: "Exelvision EXL 100",
+        family: "Exelvision",
+        models: &[ts!(
+            "EXL 100 (TMS7020 à 4,9 MHz, 2 Ko de RAM, 32 Ko de mémoire vidéo, TMS3556 ; cartouche ExelBASIC)"
+        )],
+        modes: exl100::MODES,
+        planned: &[],
+        notes: ts!(
+            "Processeur vidéo TMS3556 : aucun sprite matériel ; sprites logiciels masqués dans le mode graphique (320×250, 8 couleurs par point, trois plans), positionnés par groupe de 8 points ; modes texte, mosaïque et mixte exclus."
         ),
     },
     MachineProfile {

@@ -1672,6 +1672,7 @@ cargo run -p sprite-verify -- alice      # MAME (alice32 8 et 24 Ko, alice90), c
 cargo run -p sprite-verify -- alice-basic # MAME (alice32 8 et 24 Ko, alice90), Micro Color BASIC : clavier ou CLOAD, RUN (ADR-093)
 cargo run -p sprite-verify -- vg5000     # MAME (vg5k, BASIC 1.1 et 1.0, 16/32/48 Ko), cassette .k7 de vg5000-asm, CLOAD puis CALL (ADR-094)
 cargo run -p sprite-verify -- vg5000-basic # MAME (vg5k, BASIC 1.1 et 1.0, 16/32/48 Ko), BASIC du VG 5000 : clavier ou CLOAD, RUN (ADR-095)
+cargo run -p sprite-verify -- exl100     # MAME (exl100, cartouche ExelBASIC), exemple.bin de exl100-asm écrit en >C500, CALL EXEC ; dasm, VRAM (ADR-096)
 cargo run -p sprite-verify -- electron   # MAME (electron seul, Plus 1, Plus 3), cassette .uef de electron-asm, *RUN (ADR-090)
 cargo run -p sprite-verify -- electron-basic # MAME (electron seul, Plus 1, Plus 3), BBC BASIC : clavier, LOAD ou CHAIN, RUN (ADR-091)
 cargo run -p sprite-verify -- atari8     # MAME (a800xl, a600xl), programmes .xex de atari-pmg-asm et atari-bitmap-asm (ADR-086)
@@ -1743,6 +1744,7 @@ La cible \code{electron-basic} exige \code{mame} (0.264) et les mêmes ROM, sans
 La cible \code{alice-basic} exige \code{mame} (0.264) et \fichier{alice32.zip}, lu en place comme pour \code{alice}, sans assembleur (section~\ref{sec:basic-alice-verif-dev}).
 La cible \code{vg5000} exige \code{mame} (0.264), \code{sjasmplus} et \fichier{vg5k.zip} de l'utilisateur, lu en place (\code{VG5000\_ROMPATH} ; section~\ref{sec:verif-vg5000}).
 La cible \code{vg5000-basic} exige \code{mame} (0.264) et \fichier{vg5k.zip}, lu en place comme pour \code{vg5000}, sans assembleur (section~\ref{sec:basic-vg5000-verif-dev}).
+La cible \code{exl100} exige \code{mame} (0.264), \fichier{exl100.zip} et la cartouche \fichier{EXELBAS.ROM} de l'utilisateur, lus en place (\code{EXL100\_ROMPATH}), sans assembleur externe (section~\ref{sec:verif-exl100}).
 La cible \code{atari8} exige \code{mame} (0.264), \code{vasm6502\_oldstyle} et trois ROM de l'utilisateur (\code{ATARI8\_ROMS}, CRC contrôlé ; section~\ref{sec:verif-atari8}).
 La cible \code{atari-basic} exige \code{mame} (0.264) et les mêmes ROM, sans assembleur (section~\ref{sec:basic-atari-verif-dev}).
 La cible \code{plus4} exige \code{xplus4} (VICE), \code{vasm6502\_oldstyle}, \code{unzip} pour une archive, et les ROM de l'utilisateur (section~\ref{sec:verif-plus4}) ; \code{plus4-basic} les mêmes, sans vasm (section~\ref{sec:verif-plus4-basic}).
@@ -4483,6 +4485,76 @@ BASIC, \code{CALL}, \code{CLEAR}, longueur des lignes tapées, en-tête de
 \code{CSAVE}, taille des variables) ont été faites par des sondes Lua
 dans les mêmes conditions (\code{verification.md},
 \code{[vg5000-basic]}).
+
+\subsection{Exelvision EXL~100 dans MAME (14~décembre 2026)}
+\label{sec:verif-exl100}
+
+\fichier{exl100.rs} (cible \code{exl100}, ADR-096) vérifie
+\code{exl100-asm}, donc \code{exl100-bitmap}, la routine \code{EXLDRW} et
+le mini-assembleur \code{tms7000}, dans MAME~0.264 \cite{mame-exelv},
+sans fenêtre (\code{dragon::launch}), pilote \code{exl100} (marqué
+\code{MACHINE\_NOT\_WORKING}), \code{-cart EXELBAS.ROM -debug -debugger
+none}. ExelBASIC+ (\fichier{EXLBASPL.ROM}) bloque au démarrage dans
+MAME (PC = \hex{>FECB}, écran cyan) : non vérifiable.
+
+\paragraph{ROM.} \fichier{exl100.zip} (\fichier{exl100in.bin},
+\fichier{exl100\_7041.bin}) et \fichier{EXELBAS.ROM} de l'utilisateur sont
+lus \textbf{en place} (\code{-rompath}, \code{-cart} ; \code{EXL100\_ROMPATH}
+ou \fichier{\textasciitilde/Emulations/Exelvision}) ; rien n'est extrait
+ni copié.
+
+\paragraph{Exécution.} Script Lua \code{RUN\_LUA} : à 4~s de temps
+émulé, les octets de \fichier{exemple.bin} sont écrits en \hex{>C500}
+(\textbf{le chargement réel n'est pas émulé} : MAME n'a ni moteur de
+cassette ni format \fichier{.k7} pour ce pilote, et
+\texttt{CALL POKE} viendra avec l'export BASIC) ; puis
+\texttt{CALL EXEC(50432)} est frappé touche par touche dans la matrice du
+clavier (0,15~s appuyée, 0,25~s relâchée : le clavier naturel de MAME
+n'est pas fiable sur ce pilote). Quand PC reste 10~images sur
+\code{ARRET}, la RAM de \hex{>C500} et la page graphique (30\,500~octets
+lus par l'espace de la VRAM) sont écrites, la commande \code{dasm} du
+débogueur désassemble le programme et la capture est prise.
+
+\paragraph{Comparaison.} (1) listage de MAME identique, instruction par
+instruction, à \code{Program::mame\_listing} (le désassembleur de MAME
+sert de décodeur indépendant de l'encodeur) ; (2) RAM identique au
+binaire, sauf \code{RESULT} ; (3) résultats des appels identiques à
+\code{Screen::draw} ; (4) page en VRAM identique octet à octet au modèle ;
+(5) capture de 336×252 identique au modèle \code{Screen::image}, après la
+transformation qui reproduit un \textbf{défaut de MAME~0.264} :
+\code{tms3556\_device::draw\_line} décale la ligne d'un point par
+\code{memmove(\dots, TOTAL\_WIDTH)}, longueur en octets appliquée à des
+points de 16~bits, si bien que les 168~premières colonnes de l'image sont
+décalées d'un point vers la droite et que le reste ne l'est pas
+(\code{MAME\_SHIFTED} = 168). La page en VRAM, elle, est comparée sans
+transformation.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Cas de \code{sprite-verify exl100} (2026-12-14, MAME 0.264,
+    ExelBASIC).}
+  \label{tab:verif-exl100}
+  \small
+  \begin{tabularx}{\linewidth}{@{}lXl@{}}
+    \toprule
+    Cas & Contenu & Résultat \\
+    \midrule
+    \code{export-16x16} & 16×16 exporté par \code{exl100-asm}, cadre, 8~couleurs, trous ; positions de \code{exl100\_example\_positions} & 160 instr., 0 octet, 0 pixel ; [0,0,0] \\
+    \code{bords-13x9} & 13×9 (2~groupes), marge 5, motif 3 ; (0,0), (38,241), (39,0), (0,242) & 0 octet, 0 pixel ; [0,0,1,1] \\
+    \code{largeur-320} & 320×1, marge 2, motif 5 ; (0,0), (0,125), (0,249), (1,10) & 0 octet, 0 pixel ; [0,0,0,1] \\
+    \code{grand-48x16} & 48×16 (frame de 388~octets), marge 4, motif 1 ; (17,117) & 0 octet, 0 pixel ; [0] \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+Boucle finale atteinte vers 12,8~s émulées dans chaque cas. Tests sans
+émulateur : \code{exl100::tests::\{test\_projects\_are\_compliant\_and\_models\_agree,
+edge\_cases\_refuse\_the\_last\_ones, dasm\_lines\_are\_parsed\}}. Mode
+sonde : \code{EXL100\_PROBE} (script Lua lancé tel quel),
+\code{EXL100\_CART}, \code{EXL100\_EXTRA} ; c'est ainsi qu'ont été mesurés
+l'état laissé par ExelBASIC (registres du TMS3556, RAM libre, pile) et
+les refus de \texttt{CALL HRON}. Après chaque exécution, aucun processus
+\code{mame} ne reste (\code{ps}).
 
 \subsection{BASIC du VG~5000 dans MAME (14~décembre 2026)}
 \label{sec:verif-vg5000-basic}

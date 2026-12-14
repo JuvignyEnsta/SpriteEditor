@@ -20,6 +20,7 @@ pub mod dragon;
 pub mod ega;
 pub mod electron;
 pub mod enterprise;
+pub mod exl100;
 pub mod hector;
 pub mod lynx;
 pub mod msx1;
