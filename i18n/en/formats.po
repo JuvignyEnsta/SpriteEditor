@@ -9714,3 +9714,63 @@ msgstr "data sync missing"
 
 msgid "pas de fin de chargement (10 octets nuls)"
 msgstr "no end of load (10 zero bytes)"
+
+msgid "sprite « {} » : {} frames, 255 au plus"
+msgstr "sprite “{}”: {} frames, 255 at most"
+
+msgid "frame Aquarius tronquée"
+msgstr "truncated Aquarius frame"
+
+msgid "bloc des frames au-delà de 65 535 octets"
+msgstr "frame block beyond 65,535 bytes"
+
+msgid "sprite « {} » : frames de tailles différentes ou tronquées"
+msgstr "sprite “{}”: frames of different sizes or truncated"
+
+msgid "réduire les frames (option frames), retirer l'exemple (exemple=non) ou viser une cartouche de RAM (memoire=8, 20 ou 36)"
+msgstr "reduce the frames (frames option), drop the example (exemple=non) or target a RAM cartridge (memoire=8, 20 or 36)"
+
+msgid "réduire les frames (option frames), retirer l'exemple (exemple=non) ou viser plus de mémoire (memoire=20 ou 36)"
+msgstr "reduce the frames (frames option), drop the example (exemple=non) or target more memory (memoire=20 or 36)"
+
+msgid "réduire les frames (option frames), retirer l'exemple (exemple=non) ou viser la cartouche de 32 Ko (memoire=36)"
+msgstr "reduce the frames (frames option), drop the example (exemple=non) or target the 32 KB cartridge (memoire=36)"
+
+msgid "réduire les frames (option frames) ou retirer l'exemple (exemple=non)"
+msgstr "reduce the frames (frames option) or drop the example (exemple=non)"
+
+msgid "bloc des frames de {len} octets : ne tient pas sous {top}, au moins {} octets de trop (memoire={}) ; {}"
+msgstr "frame block of {len} bytes: does not fit below {top}, at least {} bytes too many (memoire={}); {}"
+
+msgid "bloc des frames de {len} octets à cheval sur $8000 ; {}"
+msgstr "frame block of {len} bytes straddles $8000; {}"
+
+msgid "ligne de plus de {MAX_TEXT_LINE} caractères : {l}"
+msgstr "line longer than {MAX_TEXT_LINE} characters: {l}"
+
+msgid "mémoire insuffisante : programme BASIC de {} octets, variables, {STACK_MARGIN} octets de pile et {STRING_SPACE} de chaînes sous MEMSIZ = {memsize}, bloc des frames de {} octets en {base} : {} octets de trop (memoire={}) ; {}"
+msgstr "not enough memory: BASIC program of {} bytes, variables, {STACK_MARGIN} bytes of stack and {STRING_SPACE} of strings below MEMSIZ = {memsize}, frame block of {} bytes at {base}: {} bytes too many (memoire={}); {}"
+
+msgid "{}.bas : programme BASIC ({} lignes de {} caractères au plus), à taper ou à lire ; {}.caq : programme tokenisé ({} octets) sur cassette, CLOAD\"{name}\" (RETURN à « Press <PLAY> ») puis RUN ; même programme pour les ROM S1 et S2 et l'Aquarius II."
+msgstr "{}.bas: BASIC program ({} lines of at most {} characters), to type in or read; {}.caq: tokenized program ({} bytes) on tape, CLOAD\"{name}\" (RETURN at “Press <PLAY>”) then RUN; same program for the S1 and S2 ROMs and the Aquarius II."
+
+msgid "Mémoire (memoire={}) : CLEAR 50,{} ; bloc des frames de {} octets en {} (B) jusqu'à {} ; lu depuis les DATA à partir de la ligne {} (somme {}) ; {} octet(s) libre(s) (programme chargé par CLOAD sur l'Aquarius II, le cas le plus serré)."
+msgstr "Memory (memoire={}): CLEAR 50,{}; frame block of {} bytes at {} (B) up to {}; read from the DATA from line {} (sum {}); {} byte(s) free (program loaded by CLOAD on the Aquarius II, the tightest case)."
+
+msgid "afficher : S=sprite ; F=frame ; X=colonne (0–39) ; Y=rangée (0–23) ; GOSUB {} ; R = 0 affiché, 1 hors de l'écran (rien d'écrit), 2 sprite ou frame inexistant, 3 argument refusé (négatif ou non entier) ; variables modifiées : A, C, H, I, J, P, Q, R, W."
+msgstr "display: S=sprite; F=frame; X=column (0–39); Y=row (0–23); GOSUB {}; R = 0 displayed, 1 off screen (nothing written), 2 no such sprite or frame, 3 argument refused (negative or not an integer); variables changed: A, C, H, I, J, P, Q, R, W."
+
+msgid "memoire={} : le programme refuse de tourner (message à l'écran) si le dernier octet de la RAM visée ({}) ne garde pas les valeurs écrites (RAM plus petite)."
+msgstr "memoire={}: the program refuses to run (message on screen) if the last byte of the targeted RAM ({}) does not keep the values written (smaller RAM)."
+
+msgid "exemple : écran (bordure comprise) rempli de cellules unies de couleur (colonne + rangée) mod 16, puis {} affichage(s) sur {total} frame(s) ; boucle finale {}."
+msgstr "example: screen (border included) filled with plain cells of colour (column + row) mod 16, then {} display(s) of {total} frame(s); final loop {}."
+
+msgid "RAM de la machine : 4 (Aquarius de base ; frames sous $3FFF), 8, 20 ou 36 (cartouche de 4, 16 ou 32 Ko ; sous $4FFF, $7FFF ou $BFFF)"
+msgstr "machine RAM: 4 (basic Aquarius; frames below $3FFF), 8, 20 or 36 (4, 16 or 32 KB cartridge; below $4FFF, $7FFF or $BFFF)"
+
+msgid "Mattel Aquarius : programme BASIC (POKE des blocs semi-graphiques, sans code machine)"
+msgstr "Mattel Aquarius: BASIC program (POKE of the semigraphic blocks, no machine code)"
+
+msgid "Programme BASIC de l'Aquarius (ROM S1 et S2) et de l'Aquarius II en texte (.bas, lignes de 72 caractères au plus, à taper) et tokenisé sur cassette (.caq, CLOAD puis RUN), sans code machine et sans mot clé du BASIC étendu. Le programme vérifie la RAM visée (memoire=8, 20 ou 36 : deux valeurs écrites puis relues dans son dernier octet), protège le bloc des frames sous $3FFF, $4FFF, $7FFF ou $BFFF (CLEAR 50,M ; M = B-1, ou 32767 au-delà de $7FFF, adresses alors négatives), le remplit depuis des DATA décimales (READ/POKE), contrôle leur somme, puis affiche : S=sprite, F=frame, X=colonne (0 à 39), Y=rangée (0 à 23, rangées 1 à 24 de l'écran), GOSUB d ; le sous-programme écrit le caractère semi-graphique et la couleur de chaque cellule opaque (POKE 12288+n et 13312+n) et rend R = 0 affiché, 1 hors de l'écran (rien d'écrit), 2 sprite ou frame inexistant, 3 argument refusé (négatif ou non entier). Positionnement à la cellule. Refus si le programme ne tient pas. Vérifié dans MAME : sprite-verify aquarius-basic."
+msgstr "Aquarius (S1 and S2 ROMs) and Aquarius II BASIC program as text (.bas, lines of at most 72 characters, to type in) and tokenized on tape (.caq, CLOAD then RUN), with no machine code and no extended BASIC keyword. The program checks the targeted RAM (memoire=8, 20 or 36: two values written then read back in its last byte), protects the frame block below $3FFF, $4FFF, $7FFF or $BFFF (CLEAR 50,M; M = B-1, or 32767 beyond $7FFF, addresses then negative), fills it from decimal DATA (READ/POKE), checks their sum, then displays: S=sprite, F=frame, X=column (0 to 39), Y=row (0 to 23, screen rows 1 to 24), GOSUB d; the subroutine writes the semigraphic character and the colour of each opaque cell (POKE 12288+n and 13312+n) and returns R = 0 displayed, 1 off screen (nothing written), 2 no such sprite or frame, 3 argument refused (negative or not an integer). Cell positioning. Refused if the program does not fit. Verified in MAME: sprite-verify aquarius-basic."

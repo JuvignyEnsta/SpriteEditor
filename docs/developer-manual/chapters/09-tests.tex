@@ -1676,6 +1676,7 @@ cargo run -p sprite-verify -- exl100     # MAME (exl100, cartouche ExelBASIC), e
 cargo run -p sprite-verify -- exl100-basic # MAME (exl100, cartouche ExelBASIC), programme tapé au clavier puis RUN ; VRAM, dasm, page mixte (ADR-097)
 cargo run -p sprite-verify -- exl100-dcexel # DCExel sous wine (Xephyr) : cas de exl100 et exl100-basic, ExelBASIC et ExelBASIC+ ; écran, état sauvé (ADR-098)
 cargo run -p sprite-verify -- aquarius   # MAME (aquarius S2/S1, aquariusp, aquarius_ar, aquarius2 ; 4 à 36 Ko), cassette .caq de aquarius-asm, CLOAD puis RUN (ADR-099)
+cargo run -p sprite-verify -- aquarius-basic # MAME (aquarius S2/S1, aquarius2 ; 4 à 36 Ko), BASIC de l'Aquarius : clavier ou CLOAD, RUN (ADR-100)
 cargo run -p sprite-verify -- electron   # MAME (electron seul, Plus 1, Plus 3), cassette .uef de electron-asm, *RUN (ADR-090)
 cargo run -p sprite-verify -- electron-basic # MAME (electron seul, Plus 1, Plus 3), BBC BASIC : clavier, LOAD ou CHAIN, RUN (ADR-091)
 cargo run -p sprite-verify -- atari8     # MAME (a800xl, a600xl), programmes .xex de atari-pmg-asm et atari-bitmap-asm (ADR-086)
@@ -1736,7 +1737,7 @@ quarante cibles et \code{all}, \code{msx2-sw}, \code{dai},
 \code{a2-basic}, \code{oric-basic}, \code{sam-basic},
 \code{thomson-basic}, \code{dai-basic}, \code{ep-basic},
 \code{rp6502}, \code{rp6502-basic}, \code{cpcplus-basic}, \code{amos},
-\code{amos-tokens}, \code{gwbasic}, \code{tandy}, \code{plus4}, \code{plus4-basic}, \code{adam-smartbasic}, \code{hector}, \code{hector-forth}, \code{lynx}, \code{lynx-basic}, \code{dragon}, \code{atari8}, \code{alice}, \code{alice-basic}, \code{vg5000}, \code{vg5000-basic}, \code{exl100}, \code{exl100-basic}, \code{exl100-dcexel}, \code{aquarius}, \code{electron}, \code{electron-basic} et \code{atari-basic} compris ; \code{adam-smartbasic}, ajoutée le 12~décembre 2026, s'exécute juste après \code{adam}, avant \code{colecovision} ; \code{hector}, ajoutée le même jour, juste avant \code{adam}, suivie de \code{hector-forth} ; \code{lynx}, ajoutée le 13~décembre 2026, entre \code{hector-forth} et \code{adam}, suivie de \code{lynx-basic}, ajoutée le même jour ; \code{atari8} puis \code{atari-basic}, ajoutées le même jour, entre \code{lynx-basic} et \code{adam} ; \code{dragon}, ajoutée le même jour, entre \code{lynx-basic} et \code{atari8} ; \code{electron}, ajoutée le même jour, entre \code{atari8} et \code{dragon-basic}, suivie de \code{electron-basic}, ajoutée le même jour ; \code{alice}, ajoutée le 14~décembre 2026, entre \code{atari8} et \code{electron}, suivie de \code{alice-basic}, ajoutée le même jour ; \code{vg5000} puis \code{vg5000-basic}, ajoutées le même jour, entre \code{alice-basic} et \code{electron} ; \code{exl100-dcexel}, ajoutée le même jour, juste après \code{exl100-basic}).
+\code{amos-tokens}, \code{gwbasic}, \code{tandy}, \code{plus4}, \code{plus4-basic}, \code{adam-smartbasic}, \code{hector}, \code{hector-forth}, \code{lynx}, \code{lynx-basic}, \code{dragon}, \code{atari8}, \code{alice}, \code{alice-basic}, \code{vg5000}, \code{vg5000-basic}, \code{exl100}, \code{exl100-basic}, \code{exl100-dcexel}, \code{aquarius}, \code{aquarius-basic}, \code{electron}, \code{electron-basic} et \code{atari-basic} compris ; \code{adam-smartbasic}, ajoutée le 12~décembre 2026, s'exécute juste après \code{adam}, avant \code{colecovision} ; \code{hector}, ajoutée le même jour, juste avant \code{adam}, suivie de \code{hector-forth} ; \code{lynx}, ajoutée le 13~décembre 2026, entre \code{hector-forth} et \code{adam}, suivie de \code{lynx-basic}, ajoutée le même jour ; \code{atari8} puis \code{atari-basic}, ajoutées le même jour, entre \code{lynx-basic} et \code{adam} ; \code{dragon}, ajoutée le même jour, entre \code{lynx-basic} et \code{atari8} ; \code{electron}, ajoutée le même jour, entre \code{atari8} et \code{dragon-basic}, suivie de \code{electron-basic}, ajoutée le même jour ; \code{alice}, ajoutée le 14~décembre 2026, entre \code{atari8} et \code{electron}, suivie de \code{alice-basic}, ajoutée le même jour ; \code{vg5000} puis \code{vg5000-basic}, ajoutées le même jour, entre \code{alice-basic} et \code{electron} ; \code{exl100-dcexel}, ajoutée le même jour, juste après \code{exl100-basic}).
 La cible \code{hector} exige \code{mame} (0.264), \code{sjasmplus} et \fichier{hec2hrp.zip} de l'utilisateur (section~\ref{sec:verif-hector}). La cible \code{hector-forth} exige \code{mame} et \fichier{hec2hrp.zip}, sans assembleur (section~\ref{sec:verif-hector-forth}).
 La cible \code{lynx} exige \code{mame} (0.264), \code{sjasmplus} et \fichier{lynx48k.zip}, \fichier{lynx96k.zip}, \fichier{lynx128k.zip} de l'utilisateur (section~\ref{sec:verif-lynx}).
 La cible \code{lynx-basic} exige \code{mame} (0.264) et les mêmes ROM, sans assembleur (section~\ref{sec:basic-lynx-verif-dev}).
@@ -1751,6 +1752,7 @@ La cible \code{exl100} exige \code{mame} (0.264), \fichier{exl100.zip} et la car
 La cible \code{exl100-basic} exige \code{mame} (0.264), \fichier{exl100.zip} et \fichier{EXELBAS.ROM}, lus en place comme pour \code{exl100}, sans assembleur (section~\ref{sec:basic-exl100-verif-dev}).
 La cible \code{exl100-dcexel} exige wine, Xephyr, \code{xwininfo}, \code{import} (ImageMagick), \code{unzip}, Python~3 avec \fichier{libX11} et \fichier{libXtst}, l'archive \fichier{dcexel\_20240512.zip} de l'utilisateur (variable \code{DCEXEL}, sinon la plus récente \fichier{\textasciitilde/Emulations/Exelvision/dcexel\_*.zip}, dont l'exécutable est extrait sous \fichier{target/verify-cache/}) et les cartouches \fichier{EXELBAS.ROM} et \fichier{EXLBASPL.ROM} lues comme pour \code{exl100} (section~\ref{sec:basic-exl100-dcexel-dev}).
 La cible \code{aquarius} exige \code{mame} (0.264), \code{sjasmplus} et \fichier{aquarius.zip}, \fichier{aquariusp.zip}, \fichier{aquarius\_ar.zip} de l'utilisateur, lus en place (\code{AQUARIUS\_ROMPATH}), et le jeu complet de l'Aquarius~II \fichier{.variants/aquarius2.zip.e8ce522e} (ou \code{AQUARIUS2\_ZIP}), présenté par un lien temporaire (section~\ref{sec:verif-aquarius}).
+La cible \code{aquarius-basic} exige \code{mame} (0.264) et \fichier{aquarius.zip}, lu en place comme pour \code{aquarius}, et le même jeu de l'Aquarius~II par lien temporaire, sans assembleur (section~\ref{sec:basic-aquarius-verif-dev}).
 La cible \code{atari8} exige \code{mame} (0.264), \code{vasm6502\_oldstyle} et trois ROM de l'utilisateur (\code{ATARI8\_ROMS}, CRC contrôlé ; section~\ref{sec:verif-atari8}).
 La cible \code{atari-basic} exige \code{mame} (0.264) et les mêmes ROM, sans assembleur (section~\ref{sec:basic-atari-verif-dev}).
 La cible \code{plus4} exige \code{xplus4} (VICE), \code{vasm6502\_oldstyle}, \code{unzip} pour une archive, et les ROM de l'utilisateur (section~\ref{sec:verif-plus4}) ; \code{plus4-basic} les mêmes, sans vasm (section~\ref{sec:verif-plus4-basic}).
@@ -4676,6 +4678,12 @@ aucun processus \code{mame} ne reste (\code{ps}). Mode sonde :
 restreint les cas. Tests sans émulateur : \code{aquarius::tests} de
 \crate{sprite-verify}, \code{native::aquarius::tests},
 \fichier{sprite-hardware/tests/aquarius.rs}.
+Les aides de \fichier{aquarius.rs} (\code{rom\_dir},
+\code{Aquarius2Link}, \code{Machine}, \code{compare}, \code{romset\_ok},
+peintures de test) sont partagées (\code{pub(crate)}) avec la cible
+\code{aquarius-basic} (section~\ref{sec:basic-aquarius-verif-dev}), qui
+vérifie le programme BASIC dans les mêmes conditions : 9~cas,
+18~exécutions, 0~pixel différent.
 
 \subsection{Acorn Electron dans MAME (13~décembre 2026)}
 \label{sec:verif-electron}

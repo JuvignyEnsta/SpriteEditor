@@ -5254,7 +5254,7 @@ Machine absente du cahier d'inception : ajout demandé par l'utilisateur.
 Identifiant `aquarius`, un mode `sw-blocks`. Tranche : profil (Aquarius
 et Aquarius II), exports `aquarius-blocks` et `aquarius-asm`, programme
 d'exemple sur cassette `.caq`, vérification dans MAME ; export BASIC dans
-une tranche ultérieure (recommandation : ADR-099).
+une tranche ultérieure (recommandation : ADR-099 ; fait : `[aquarius-basic]`, ADR-100).
 
 **Sources** (lues le 2026-12-14) :
 
@@ -5420,6 +5420,75 @@ du BASIC étendu (`LOCATE`, `CIRCLE`…) non employées ni vérifiées dans leur
 effet (seuls leurs jetons sont relevés) ;
 couleurs et ratio du signal réel non mesurés ; jeu arabe (A)rabic exclu
 (il remplace les mosaïques `$A0`–`$BF`).
+
+### [aquarius-basic] Mattel Aquarius et Aquarius II — programme BASIC sans code machine (`aquarius-basic`, demande de l'utilisateur, 2026-12-14, ADR-100)
+
+**Sources** : ROM de l'utilisateur (voir `[aquarius]` ; jeu `aquarius.zip`
+lu en place par `-rompath`, `aquarius2` par le lien temporaire vers
+`.variants/aquarius2.zip.e8ce522e`, supprimé après chaque exécution) ;
+ROM S2 et S1 (`aq_s2.u2`, `aq.u2`) **désassemblées** par `z88dk-dis`
+après extraction temporaire sous `target/verify/`, supprimée ensuite
+(rien dans le dépôt) ; **mesures** dans MAME 0.264 par une sonde Lua
+lancée par `sprite-verify aquarius` (mode sonde `AQUARIUS_PROBE`) et par
+la cible `aquarius-basic` elle-même.
+
+**BASIC** (adresses de la ROM S2 ; routines identiques dans la S1) :
+
+| Fait | Source | Conséquence |
+|---|---|---|
+| Table de dispatch des instructions en `$01D5` : `POKE` `$0B6D`, `CLEAR` `$0CCD`, `RESTORE` `$0C05`, `READ` `$08BE`, `END` `$0C21` | désassemblage | routines lues ci-dessous |
+| `POKE`/`PEEK` : adresse convertie en entier de −32 768 à 32 767 (`$0682`), refus de `$0000`–`$2FFF` (`$0B88`) | désassemblage ; `POKE 12287,1` → « ?FC Error », `PEEK(-16385)` lit `$BFFF` (mesuré) | adresses ≥ `$8000` écrites négatives (`basic_address`) |
+| `CLEAR n,h` : `MEMSIZ` (`$38AD`) = `h`, pile et chaînes en `h − n` (`$384B`), variables effacées, `RESTORE`, pile replacée ; `h` passe par `$067B` (refus des négatifs) | désassemblage ; `CLEAR 50,15000` → `MEMSIZ` 15 000, `$384B` 14 950 ; `CLEAR 50,40000` → « ?FC Error » (mesuré) | `CLEAR 50,M`, `M` ≤ 32 767 : avec 36 Ko, bloc au-delà de `$8000`, `M` = 32 767 |
+| Contrôle « OM » (`$0BA9`) : pile − (`ARYEND` + 2c) ≥ 48 | désassemblage | marge de pile de 128 octets |
+| Ligne tapée : 72 caractères (`$0DEA`) ; numéros ≤ 65 529 (« 65530 END » devient la ligne 6553) | désassemblage, mesuré | lignes ≤ 72 caractères, `ligne` ≤ 65 529 |
+| `RESTORE n` : numéro en chiffres seulement (`$069C`) | désassemblage | `DATA` lues une fois, dans l'ordre |
+| `CURLIN` `$384D` (`$FFFF` en mode direct), `TXTTAB` `$384F`, `VARTAB` `$38D6`, `ARYEND` `$38DA` | désassemblage, mesuré | fin de la vérification par `CURLIN` |
+| BASIC étendu de l'Aquarius II : `XOR`, `CLS`, `LINE`, `GET`, `PUT` dans un `REM`, une chaîne ou des `DATA` restent du texte | mesuré (`aquarius2`) | texte des `REM` libre ; aucun mot clé étendu dans le code |
+| Adresse sans RAM : lue comme une constante (122 sur la S2, 85 sur l'Aquarius II dans MAME) | mesuré | contrôle de la RAM par **deux** valeurs (85 puis 170) |
+| Après `CLOAD`, `VARTAB` = `TXTTAB` + programme + 7 (fin de la cassette jusqu'au dixième nul) | mesuré dans les 13 chargements (826 à 15 539 octets, trois ROM) | `CLOAD_SLACK` = 7 dans l'estimation |
+
+**Marge de mémoire** : cas `limite` (programme `memoire=4` annoncé à 2
+octets libres), tapé sur l'Aquarius II et allongé d'une ligne `REM`
+(`AQUARIUS_BASIC_PAD`) : il tourne encore avec 18 octets de plus ; avec
+19, 20, 21, 23, 25, 32 ou 40 de plus, « ?OM Error » dans la boucle `FOR`
+du sous-programme. L'estimation est donc prudente de 16 octets pour un
+programme tapé, 9 pour un programme chargé par `CLOAD`.
+
+**Cas vérifiés** (`sprite-verify aquarius-basic`, 2026-12-14 ; programme
+tapé par `natkeyboard` ou chargé par `CLOAD"SPRITE"`, puis `RUN` ;
+mémoire de `TXTTAB` à `VARTAB − 1` comparée au programme tokenisé par
+l'éditeur pour le `TXTTAB` de la ROM — plus 7 octets nuls après
+`CLOAD` ; `MEMSIZ` comparé au `CLEAR` du programme ; codes `R` rangés par
+les lignes de test dans l'espace des chaînes ; capture de 352 × 232
+comparée **en entier**, bordure comprise, au modèle de l'écran calculé
+avec l'encodeur de `aquarius-blocks`) :
+
+| Cas | Exécutions | Résultat |
+|---|---|---|
+| `manuel` (projet du manuel converti, options par défaut) | S2 4 Ko tapé ; Aquarius II 4 Ko `CLOAD` | 0 pixel |
+| `codes` (32×16 à 2 frames, 16×16 ; 12 codes : inexistants, négatifs, non entiers, hors de l'écran, coins, `X` = 10⁹) | S2 tapé ; S1 `CLOAD` ; Aquarius II tapé — 4 Ko | codes conformes, 0 pixel |
+| `motifs` (64×64, 64 motifs, 16 encres et papiers ; `ligne=1000`, `pas=5`) | S1, Aquarius II — 4 Ko `CLOAD` | 0 pixel |
+| `limite` (2 octets libres annoncés) | Aquarius II `CLOAD` et tapé ; S2 et S1 `CLOAD` — 4 Ko | 0 pixel |
+| `memoire-8` (320×64) | S2 8 Ko `CLOAD` | 0 pixel |
+| `memoire-20` (320×192) | S2 et Aquarius II 20 Ko `CLOAD` | 0 pixel |
+| `memoire-36` (320×192, 2 frames ; bloc en adresses négatives) | S1 et Aquarius II 36 Ko `CLOAD` | code conforme, 0 pixel |
+| `refus-20k` (programme `memoire=36`) | S2 20 Ko `CLOAD` | « MEMOIRE INSUFFISANTE (36 KO REQUIS) » |
+| `refus-4k` (programme `memoire=8`) | Aquarius II 4 Ko tapé | « MEMOIRE INSUFFISANTE (8 KO REQUIS) » |
+
+Au total **18 exécutions** (5 tapées, 13 par `CLOAD` ; 8 sur l'Aquarius
+II), 0 non exécutée, **0 pixel différent**, programmes en mémoire
+identiques au programme tokenisé ; refus de l'éditeur (sans émulateur) :
+320×192 refusé avec `memoire=4` (piste `memoire=8`) et `memoire=8` (piste
+`memoire=20`), deux frames plein écran refusées avec `memoire=20` (piste
+`memoire=36`). Capture du cas `manuel` (S2) : `aquarius-basic.png` du
+manuel utilisateur ; refus `refus-20k` : `aquarius-basic-refus.png`.
+
+**Non-régression** : contre 1f23bae (voir F84) : seules les sorties
+qui listent ou produisent `aquarius-basic` changent.
+
+**Statut** : `aquarius-basic` **validé par émulateur** (MAME 0.264 ; ROM
+S2, S1, Aquarius II ; 4 à 36 Ko) ; matériel réel non vérifié ; contrôle
+de la RAM par le dernier octet seulement.
 
 ### [atari-st] Atari ST / STE — sprites logiciels en bitplans (jalon 4)
 

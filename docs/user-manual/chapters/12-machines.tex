@@ -1214,13 +1214,17 @@ n'y a ni mode bitmap, ni caractère redéfinissable, ni sprite matériel.
     et \id{aquarius-asm} (routine Z80 et cassette \fichier{.caq}
     d'exemple chargée par \texttt{CLOAD}), \textbf{validés par émulateur}
     (MAME~0.264 : Aquarius avec les ROM S2 et S1, versions PAL et arabe,
-    Aquarius~II, 4 à 36~Ko ; section~\ref{sec:sauv-aquarius}) ; \id{png-atlas} et
+    Aquarius~II, 4 à 36~Ko ; section~\ref{sec:sauv-aquarius}) ;
+    \id{aquarius-basic} (programme BASIC sans code machine, le même pour
+    les ROM S1, S2 et l'Aquarius~II : cellules posées par \texttt{POKE},
+    texte \fichier{.bas} et cassette \fichier{.caq}), \textbf{validé par
+    émulateur} (section~\ref{sec:basic-aquarius}) ; \id{png-atlas} et
     générateurs de code.
   \item Non retenus : les autres caractères de la ROM (lettres, symboles,
     traits, cartes à jouer) --- les décrire obligerait à recopier la ROM
     ---, le jeu de caractères arabe de l'Aquarius arabe (il remplace les
     blocs \texttt{\$A0}--\texttt{\$BF}).
-  \item Non fait (prochaines versions) : export BASIC ; emploi des
+  \item Non fait (prochaines versions) : emploi des
     instructions du BASIC étendu de l'Aquarius~II ; positionnement plus fin
     que la cellule ; essai sur matériel.
 \end{itemize}

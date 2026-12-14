@@ -55,7 +55,9 @@
 //! chargée par `CLOAD`, 2026-12-14, ADR-094) ; `aquarius-blocks` et
 //! `aquarius-asm` (MAME 0.264, pilotes `aquarius`, `aquariusp` et
 //! `aquarius_ar`, ROM S2 et S1, cassette `.caq` chargée par `CLOAD` puis
-//! lancée par `RUN`, 2026-12-14, ADR-099). Relancer
+//! lancée par `RUN`, 2026-12-14, ADR-099) ; le programme BASIC
+//! `aquarius-basic` (ADR-100) l'est par `sprite-verify aquarius-basic`
+//! (ROM S2, S1 et Aquarius II, tapé ou chargé par `CLOAD`). Relancer
 //! `cargo run -p sprite-verify` après toute modification de ces encodeurs.
 
 use crate::atlas::{self, AtlasOptions};
@@ -401,6 +403,7 @@ static EXPORTERS: &[&dyn Exporter] = &[
     &ElectronBasic,
     &AliceBasic,
     &Vg5000Basic,
+    &AquariusBasic,
     &Exl100Basic,
     &LynxBasic,
     &AtariPmg,
@@ -10834,6 +10837,247 @@ impl Exporter for AquariusAsm {
         ];
         Ok(ExportOutput {
             files,
+            manifest,
+            records: Vec::new(),
+        })
+    }
+}
+
+/// Options de l'export BASIC de l'Aquarius.
+const AQUARIUS_BASIC_OPTIONS: &[ExportOption] = &[
+    ExportOption {
+        name: "ligne",
+        description: ts!("premier numéro de ligne"),
+        default: "10",
+    },
+    ExportOption {
+        name: "pas",
+        description: ts!("pas de numérotation"),
+        default: "10",
+    },
+    ExportOption {
+        name: "exemple",
+        description: ts!("ajouter le programme d'exemple (oui/non)"),
+        default: ts!("oui"),
+    },
+    ExportOption {
+        name: "frames",
+        description: ts!("frames exportées de chaque sprite, « a-b » (numéros à partir de 0)"),
+        default: ts!("toutes"),
+    },
+    ExportOption {
+        name: "memoire",
+        description: ts!(
+            "RAM de la machine : 4 (Aquarius de base ; frames sous $3FFF), 8, 20 ou 36 (cartouche de 4, 16 ou 32 Ko ; sous $4FFF, $7FFF ou $BFFF)"
+        ),
+        default: "4",
+    },
+    ExportOption {
+        name: "nom",
+        description: ts!("nom du programme sur la cassette (1 à 6 lettres majuscules ou chiffres)"),
+        default: AQUARIUS_TAPE_NAME,
+    },
+];
+
+/// Statut de `aquarius-basic` : programme tokenisé comparé à la mémoire de
+/// l'émulateur après la frappe du texte et après `CLOAD` de la cassette,
+/// et `sprite-verify aquarius-basic` (MAME 0.264, `aquarius` avec les ROM
+/// S2 et S1 et `aquarius2`, 4 à 36 Ko : codes rendus et écran entier
+/// comparés au modèle).
+const AQUARIUS_BASIC_STATUS: ExportStatus = ExportStatus::EmulatorVerified;
+
+/// Texte d'un `REM` ou d'un message de l'Aquarius : ASCII en majuscules,
+/// réduit aux caractères tapés au clavier dans MAME par `sprite-verify
+/// aquarius-basic` (lettres, chiffres, espace et `,.:;-+=*/()<>`), les
+/// autres remplacés par une espace ; `max` caractères au plus.
+fn aquarius_basic_text(s: &str, max: usize) -> String {
+    crate::basic::basic_ascii(s)
+        .to_uppercase()
+        .chars()
+        .map(|c| {
+            if c.is_ascii_alphanumeric() || " ,.:;-+=*/()<>".contains(c) {
+                c
+            } else {
+                ' '
+            }
+        })
+        .collect::<String>()
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
+        .chars()
+        .take(max)
+        .collect::<String>()
+        .trim_end()
+        .to_owned()
+}
+
+/// Mattel Aquarius et Aquarius II : programme BASIC sans code machine,
+/// frames lues dans des `DATA`, affichage par un sous-programme qui écrit
+/// caractère et couleur de chaque cellule par `POKE` (ADR-100).
+pub struct AquariusBasic;
+
+impl Exporter for AquariusBasic {
+    fn is_basic_program(&self) -> bool {
+        true
+    }
+    fn id(&self) -> &'static str {
+        "aquarius-basic"
+    }
+    fn name(&self) -> &'static str {
+        t("Mattel Aquarius : programme BASIC (POKE des blocs semi-graphiques, sans code machine)")
+    }
+    fn status(&self) -> ExportStatus {
+        AQUARIUS_BASIC_STATUS
+    }
+    fn description(&self) -> &'static str {
+        t(
+            "Programme BASIC de l'Aquarius (ROM S1 et S2) et de l'Aquarius II en texte (.bas, lignes de 72 \
+         caractères au plus, à taper) et tokenisé sur cassette (.caq, CLOAD puis RUN), sans code machine \
+         et sans mot clé du BASIC étendu. Le programme vérifie la RAM visée (memoire=8, 20 ou 36 : deux \
+         valeurs écrites puis relues dans son dernier octet), protège le bloc des frames sous $3FFF, \
+         $4FFF, $7FFF ou $BFFF (CLEAR 50,M ; M = B-1, ou 32767 au-delà de $7FFF, adresses alors \
+         négatives), le remplit depuis des DATA décimales (READ/POKE), contrôle leur somme, puis affiche : \
+         S=sprite, F=frame, X=colonne (0 à 39), Y=rangée (0 à 23, rangées 1 à 24 de l'écran), GOSUB d ; \
+         le sous-programme écrit le caractère semi-graphique et la couleur de chaque cellule opaque \
+         (POKE 12288+n et 13312+n) et rend R = 0 affiché, 1 hors de l'écran (rien d'écrit), 2 sprite ou \
+         frame inexistant, 3 argument refusé (négatif ou non entier). Positionnement à la cellule. Refus \
+         si le programme ne tient pas. Vérifié dans MAME : sprite-verify aquarius-basic.",
+        )
+    }
+    fn supports(&self, machine: &str, mode: &str) -> bool {
+        aquarius_mode(machine, mode)
+    }
+    fn options(&self) -> &'static [ExportOption] {
+        AQUARIUS_BASIC_OPTIONS
+    }
+    fn export(&self, ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatError> {
+        use crate::basic::aquarius::{
+            MAX_LINE, MAX_TEXT_LINE, Params, SpriteFrames, placements, program,
+        };
+        let memory = aquarius_memory(ctx)?;
+        let tr_mode = ctx.mode.transparency;
+        let (start, step) = crate::basic::numbering(ctx.options, MAX_LINE)?;
+        let name = ctx
+            .options
+            .get("nom")
+            .unwrap_or(AQUARIUS_TAPE_NAME)
+            .trim()
+            .to_owned();
+        if name.is_empty()
+            || name.len() > 6
+            || !name
+                .bytes()
+                .all(|b| b.is_ascii_uppercase() || b.is_ascii_digit())
+        {
+            return Err(FormatError::Unsupported(tr!(
+                "option nom : « {name} » (1 à 6 lettres majuscules ou chiffres)"
+            )));
+        }
+        let range = frame_range(ctx.options)?;
+        let mut sprites = Vec::new();
+        let mut sizes = Vec::new();
+        for &sref in &ctx.sprites {
+            let sprite = ctx.project.sprite(sref)?;
+            let cc = ColorContext::for_sprite(ctx.mode, ctx.project, sprite);
+            let frames = basic_frames(ctx, sref, sprite, range)?
+                .iter()
+                .map(|f| aquarius::encode_frame(&cc, f.frame, tr_mode))
+                .collect::<Result<Vec<_>, _>>()?;
+            sizes.push((sprite.size.width / 8, sprite.size.height / 8, frames.len()));
+            sprites.push(SpriteFrames {
+                name: crate::basic::ascii_text(&sprite.name),
+                frames,
+            });
+        }
+        let shows = placements(&sizes);
+        let example = ctx.options.flag("exemple", true)?.then_some(&shows[..]);
+        // REM : « nnnnn REM » ; messages : le reste de leur ligne IF.
+        let rem = |s: String| aquarius_basic_text(&s, MAX_TEXT_LINE - 10);
+        let title = rem(format!(
+            "{} - {}",
+            crate::basic::ascii_text(&ctx.project.name),
+            t(ctx.machine.name)
+        ));
+        let codes_help = rem(tr!(
+            "R : 0 AFFICHE, 1 HORS ECRAN, 2 INCONNU, 3 ARGUMENT REFUSE"
+        ));
+        let data_message = aquarius_basic_text(&tr!("ERREUR DANS LES DATA"), 35);
+        let memory_message = aquarius_basic_text(
+            &tr!("MEMOIRE INSUFFISANTE ({} KO REQUIS)", memory.kib()),
+            37,
+        );
+        let res = program(&Params {
+            memory,
+            sprites: &sprites,
+            start,
+            step,
+            example,
+            title: &title,
+            codes_help: &codes_help,
+            memory_message: &memory_message,
+            data_message: &data_message,
+        })?;
+        let tape = aquarius::caq(&name, &res.program)?;
+        let mut manifest = vec![
+            tr!(
+                "{}.bas : programme BASIC ({} lignes de {} caractères au plus), à taper ou à lire ; {}.caq : programme tokenisé ({} octets) sur cassette, CLOAD\"{name}\" (RETURN à « Press <PLAY> ») puis RUN ; même programme pour les ROM S1 et S2 et l'Aquarius II.",
+                ctx.base,
+                res.line_count,
+                MAX_TEXT_LINE,
+                ctx.base,
+                res.program.len()
+            ),
+            tr!(
+                "Mémoire (memoire={}) : CLEAR 50,{} ; bloc des frames de {} octets en {} (B) jusqu'à {} ; lu depuis les DATA à partir de la ligne {} (somme {}) ; {} octet(s) libre(s) (programme chargé par CLOAD sur l'Aquarius II, le cas le plus serré).",
+                memory.kib(),
+                res.memsize,
+                res.block.len(),
+                res.base,
+                memory.top(),
+                res.data_line,
+                res.checksum,
+                res.spare
+            ),
+            tr!(
+                "afficher : S=sprite ; F=frame ; X=colonne (0–39) ; Y=rangée (0–23) ; GOSUB {} ; R = 0 affiché, 1 hors de l'écran (rien d'écrit), 2 sprite ou frame inexistant, 3 argument refusé (négatif ou non entier) ; variables modifiées : A, C, H, I, J, P, Q, R, W.",
+                res.draw_line
+            ),
+        ];
+        if memory != aquarius::Memory::K4 {
+            manifest.push(tr!(
+                "memoire={} : le programme refuse de tourner (message à l'écran) si le dernier octet de la RAM visée ({}) ne garde pas les valeurs écrites (RAM plus petite).",
+                memory.kib(),
+                memory.top()
+            ));
+        }
+        for (n, s) in sprites.iter().enumerate() {
+            manifest.push(tr!(
+                "sprite {n} : « {} », {} frame(s) de {} octets.",
+                s.name,
+                s.frames.len(),
+                s.frames.first().map_or(0, |f| f.len().saturating_sub(2))
+            ));
+        }
+        if example.is_some() {
+            let total: usize = sizes.iter().map(|s| s.2).sum();
+            manifest.push(tr!(
+                "exemple : écran (bordure comprise) rempli de cellules unies de couleur (colonne + rangée) mod 16, puis {} affichage(s) sur {total} frame(s) ; boucle finale {}.",
+                shows.len(),
+                res.end_line
+            ));
+        }
+        Ok(ExportOutput {
+            files: vec![
+                OutputFile {
+                    name: format!("{}.bas", ctx.base),
+                    bytes: res.text.into_bytes(),
+                },
+                OutputFile {
+                    name: format!("{}.caq", ctx.base),
+                    bytes: tape,
+                },
+            ],
             manifest,
             records: Vec::new(),
         })
@@ -27954,5 +28198,116 @@ CONSTANT SN
             &crate::asm::aquarius::EXAMPLE_CODE[crate::asm::aquarius::DRAW_OFFSET..]
         );
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    fn aquarius_basic(p: &Project, opts: &[&str]) -> Result<Vec<OutputFile>, FormatError> {
+        let o = ExportOptions::parse(opts.iter().copied())?;
+        run_export_with(p, "aquarius-basic", &ExportScope::Project, &o)
+    }
+
+    /// Vecteur de référence : programme de la démo 16×8 (une cellule
+    /// opaque, une transparente), texte et cassette.
+    #[test]
+    fn aquarius_basic_reference_program_and_cassette() {
+        let files = aquarius_basic(&aquarius_demo(), &[]).unwrap();
+        let bas = file_text(&files, ".bas");
+        let want = "10 REM DEMO - MATTEL AQUARIUS ET AQUARIUS II\n\
+20 REM S=SPRITE F=FRAME X=0-39 Y=0-23 GOSUB 110\n\
+30 REM R : 0 AFFICHE, 1 HORS ECRAN, 2 INCONNU, 3 ARGUMENT REFUSE\n\
+40 CLEAR 50,16373:B=16374:C=0\n\
+50 FOR I=0 TO 9:READ V:POKE B+I,V:C=C+V:NEXT I\n\
+60 IF C<>348 THEN PRINT \"ERREUR DANS LES DATA\":END\n\
+70 FOR J=0 TO 24:FOR I=0 TO 39:A=12288+40*J+I:POKE A,160\n\
+80 POKE A+1024,17*((I+J) AND 15):NEXT I,J\n\
+90 S=0:F=0:X=1:Y=1:GOSUB 110\n\
+100 GOTO 100\n\
+110 R=3:IF S<0 OR F<0 OR X<0 OR Y<0 THEN RETURN\n\
+120 IF S<>INT(S) OR F<>INT(F) OR X<>INT(X) OR Y<>INT(Y) THEN RETURN\n\
+130 R=2:IF S>=PEEK(B) THEN RETURN\n\
+140 Q=B+1+5*S:IF F>=PEEK(Q) THEN RETURN\n\
+150 W=PEEK(Q+1):H=PEEK(Q+2):R=1:IF X+W>40 OR Y+H>24 THEN RETURN\n\
+160 P=B+PEEK(Q+3)+256*PEEK(Q+4)+2*W*H*F-2:A=12328+40*Y+X\n\
+170 FOR J=1 TO H:FOR I=A TO A+W-1:P=P+2:C=PEEK(P)\n\
+180 IF C THEN POKE I,C:POKE I+1024,PEEK(P+1)\n\
+190 NEXT I:A=A+40:NEXT J:R=0:RETURN\n\
+200 DATA 1,1,2,1,6,0,224,113,0,0\n";
+        assert_eq!(bas, want);
+        let tape = files.iter().find(|f| f.name.ends_with(".caq")).unwrap();
+        let caq = aquarius::read_caq(&tape.bytes).unwrap();
+        assert_eq!(caq.name, AQUARIUS_TAPE_NAME);
+        let program = crate::basic::aquarius::program(&crate::basic::aquarius::Params {
+            memory: aquarius::Memory::K4,
+            sprites: &[crate::basic::aquarius::SpriteFrames {
+                name: "x".into(),
+                frames: vec![vec![2, 1, 0xE0, 0x71, 0x00, 0xFF]],
+            }],
+            start: 10,
+            step: 10,
+            example: Some(&crate::basic::aquarius::placements(&[(2, 1, 1)])),
+            title: "DEMO - MATTEL AQUARIUS ET AQUARIUS II",
+            codes_help: "R : 0 AFFICHE, 1 HORS ECRAN, 2 INCONNU, 3 ARGUMENT REFUSE",
+            memory_message: "",
+            data_message: "ERREUR DANS LES DATA",
+        })
+        .unwrap()
+        .program;
+        // CLOAD lit jusqu'au dixième octet nul : 3 du programme, 7 de la fin.
+        assert_eq!(&caq.data[..caq.data.len() - 7], &program[..]);
+        // Première ligne : lien, numéro 10, REM ($8E).
+        assert_eq!(&program[2..5], &[10, 0, 0x8E]);
+        let manifest = file_text(&files, ".manifest.txt");
+        assert!(manifest.contains("GOSUB 110"), "{manifest}");
+        assert!(manifest.contains("octet(s) libre(s)"), "{manifest}");
+        // Option nom.
+        let named = aquarius_basic(&aquarius_demo(), &["nom=JEU2"]).unwrap();
+        let tape = named.iter().find(|f| f.name.ends_with(".caq")).unwrap();
+        assert_eq!(aquarius::read_caq(&tape.bytes).unwrap().name, "JEU2");
+    }
+
+    #[test]
+    fn aquarius_basic_options_and_refusals() {
+        for opt in [
+            "nom=",
+            "nom=TROPLONG",
+            "nom=abc",
+            "memoire=16",
+            "ligne=70000",
+            "frames=3-1",
+        ] {
+            assert!(aquarius_basic(&aquarius_demo(), &[opt]).is_err(), "{opt}");
+        }
+        let e = find_exporter("aquarius-basic").unwrap();
+        assert!(e.is_basic_program() && e.supports("aquarius", "sw-blocks"));
+        assert!(!e.supports("alice", "sw-bichrome"));
+        // Grand sprite : refusé avec 4 Ko (piste memoire=8), accepté avec 20.
+        let big = aquarius_project(320, 192, |x, y| Some(((x / 8 + y / 8) % 16) as u32));
+        let err = aquarius_basic(&big, &[]).unwrap_err().to_string();
+        assert!(
+            err.contains("octets de trop") && err.contains("memoire=8"),
+            "{err}"
+        );
+        let err = aquarius_basic(&big, &["memoire=8"])
+            .unwrap_err()
+            .to_string();
+        assert!(
+            err.contains("octets de trop") && err.contains("memoire=20"),
+            "{err}"
+        );
+        let files = aquarius_basic(&big, &["memoire=20"]).unwrap();
+        let bas = file_text(&files, ".bas");
+        assert!(bas.contains("T=32767:POKE T,85"), "{bas}");
+        assert!(bas.lines().all(|l| l.len() <= 72));
+        // Sans exemple : END après la préparation.
+        let bas = file_text(
+            &aquarius_basic(&aquarius_demo(), &["exemple=non"]).unwrap(),
+            ".bas",
+        );
+        assert!(bas.contains("\n70 END\n80 R=3:"), "{bas}");
+        // Numérotation.
+        let bas = file_text(
+            &aquarius_basic(&aquarius_demo(), &["ligne=1000", "pas=5"]).unwrap(),
+            ".bas",
+        );
+        assert!(bas.starts_with("1000 REM ") && bas.contains("\n1005 REM S=SPRITE"));
     }
 }

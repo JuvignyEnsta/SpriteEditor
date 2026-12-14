@@ -375,7 +375,12 @@ Concrètement, l'éditeur :
         cassette \fichier{.caq} d'exemple (\texttt{CLOAD"SPRITE"} puis
         \texttt{RUN}), \textbf{validées par émulateur} dans MAME (ROM S2
         et S1, versions PAL et arabe, Aquarius~II et son BASIC étendu, 4 à
-        36~Ko ; section~\ref{sec:aquarius}) ;
+        36~Ko ; section~\ref{sec:aquarius}) ; programme \textbf{BASIC}
+        sans code machine, le même pour les trois ROM, qui pose les
+        cellules par \texttt{POKE} (\id{aquarius-basic}, texte
+        \fichier{.bas} et cassette \fichier{.caq}), \textbf{validé par
+        émulateur}, programme tapé au clavier ou chargé par
+        \texttt{CLOAD} (section~\ref{sec:basic-aquarius}) ;
       \item \textbf{Graphic~II sur le MSX1 et le TI-99/4A} (12 décembre
         2026) : le mode logiciel de l'ADAM, SCREEN~2 du MSX, devient
         aussi un mode de ces deux machines (même VDP) ; cartouche

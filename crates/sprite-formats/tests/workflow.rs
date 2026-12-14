@@ -1481,10 +1481,11 @@ fn conversion_non_regression_palette_and_transparency() {
     assert!(run_export(&c.project, "zx-linear", &ExportScope::Project).is_ok());
 }
 
-/// Mattel Aquarius (ADR-099) : créer, dessiner deux frames en blocs
-/// semi-graphiques, annuler/refaire, sauvegarder, recharger, exporter
-/// (`aquarius-blocks`, `aquarius-asm`), rendre l'écran par le modèle et
-/// comparer aux pixels édités, convertir vers un autre mode.
+/// Mattel Aquarius (ADR-099, ADR-100) : créer, dessiner deux frames en
+/// blocs semi-graphiques, annuler/refaire, sauvegarder, recharger,
+/// exporter (`aquarius-blocks`, `aquarius-asm`, `aquarius-basic`), rendre
+/// l'écran par le modèle et comparer aux pixels édités, convertir vers un
+/// autre mode.
 #[test]
 fn aquarius_full_workflow() {
     use sprite_formats::native::aquarius::{Screen, encoded_len, launcher, read_caq};
@@ -1574,6 +1575,29 @@ fn aquarius_full_workflow() {
     // La frame 0 termine le programme, avant les 10 octets nuls de fin.
     let program = &tape.data[..tape.data.len() - 10];
     assert!(program.ends_with(&aqf.bytes[..per_frame]));
+    // Programme BASIC (ADR-100) : les DATA contiennent la table du sprite
+    // et les cellules des deux frames (transparente : 0, 0) ; la cassette
+    // contient le texte tokenisé.
+    let files = run_export(&back, "aquarius-basic", &ExportScope::Project).unwrap();
+    let bas = files.iter().find(|f| f.name.ends_with(".bas")).unwrap();
+    let bas = String::from_utf8(bas.bytes.clone()).unwrap();
+    assert!(bas.lines().all(|l| l.len() <= 72));
+    let data: Vec<u8> = bas
+        .lines()
+        .filter_map(|l| l.split_once(" DATA "))
+        .flat_map(|(_, d)| d.split(',').map(|v| v.parse::<u8>().unwrap()))
+        .collect();
+    assert_eq!(&data[..6], &[1, 2, 2, 2, 6, 0]);
+    let cells: Vec<u8> = (0..2)
+        .flat_map(|k| aqf.bytes[k * per_frame + 2..(k + 1) * per_frame].to_vec())
+        .collect();
+    let cells: Vec<u8> = cells
+        .chunks(2)
+        .flat_map(|c| if c[0] == 0 { [0, 0] } else { [c[0], c[1]] })
+        .collect();
+    assert_eq!(&data[6..], &cells[..]);
+    let tape = files.iter().find(|f| f.name.ends_with(".caq")).unwrap();
+    assert_eq!(read_caq(&tape.bytes).unwrap().name, "SPRITE");
 
     let repair = ConversionOptions {
         repair_blocks: true,

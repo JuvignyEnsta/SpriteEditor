@@ -191,7 +191,15 @@ sur le TO7/70 ; section~\ref{sec:basic-verif}) :
     construit une page mixte (bande graphique entre des rangées de texte)
     dans la mémoire vidéo libre et affiche par \texttt{CALL EXEC}
     (famille~A) ; texte \fichier{.bas} seulement ; MAME, programme tapé au
-    clavier ; section~\ref{sec:basic-exl100}.
+    clavier ; section~\ref{sec:basic-exl100} ;
+  \item le \textbf{Mattel Aquarius} et l'\textbf{Aquarius~II} (blocs
+    semi-graphiques), dans le \textbf{BASIC} de leur ROM (S1, S2 et BASIC
+    étendu de l'Aquarius~II, 14~décembre 2026) : \id{aquarius-basic},
+    programme \textbf{sans code machine} qui écrit le caractère et la
+    couleur de chaque cellule par \texttt{POKE} (famille~D) ; texte
+    \fichier{.bas} et cassette \fichier{.caq} du programme tokenisé ;
+    MAME, ROM S2 et S1 et Aquarius~II, 4 à 36~Ko, programme tapé au
+    clavier ou chargé par \texttt{CLOAD} ; section~\ref{sec:basic-aquarius}.
 \end{itemize}
 Depuis la \textbf{seconde tranche} (même date), les exporteurs de sprites
 logiciels (CPC, Spectrum, modes bitmap du MSX, QL, Apple~//e)
@@ -267,7 +275,9 @@ de quatre façons, appelées \emph{familles} dans la suite
       \id{atari-stos} ; PC : \id{pc-gwbasic} ; Plus/4 et C16 :
       \id{plus4-basic} ; Hector (Forth, \texttt{VC@} et \texttt{VC!}
       de la ROM) : \id{hector-forth} ; Alice~32 et~90 (registres de
-      l'EF9345 par \texttt{POKE}) : \id{alice-basic} ; validés par
+      l'EF9345 par \texttt{POKE}) : \id{alice-basic} ; Aquarius et
+      Aquarius~II (caractères semi-graphiques et couleurs par
+      \texttt{POKE}) : \id{aquarius-basic} ; validés par
       émulateur ;
       TI-99/4A prévu \\
     \bottomrule
@@ -292,6 +302,9 @@ et le Philips VG~5000 (son BASIC n'a aucun mécanisme d'extension connu ;
 section~\ref{sec:basic-vg5000}),
 et l'Exelvision EXL~100 (aucun mécanisme d'extension connu d'ExelBASIC ;
 section~\ref{sec:basic-exl100}),
+le Mattel Aquarius et l'Aquarius~II en famille~D seulement (le dessin
+de cellules entières se fait par deux \texttt{POKE} ;
+section~\ref{sec:basic-aquarius}),
 pour l'instant,
 le Picocomputer 6502 en
 famille~D seulement (son Microsoft BASIC n'a ni \texttt{USR} ni
@@ -8684,6 +8697,317 @@ La licence de DCExel réserve à l'usage privé les fichiers et captures
 qu'il produit : ce manuel n'en reproduit aucun ; la capture de la
 figure~\ref{fig:basic-exl100-capture} est celle de MAME.
 
+\section{Mattel Aquarius et Aquarius~II : BASIC, \id{aquarius-basic}}
+\label{sec:basic-aquarius}
+
+Le Mattel Aquarius et l'Aquarius~II (section~\ref{sec:aquarius})
+démarrent dans le BASIC Microsoft de leur ROM (S1 ou S2 ; l'Aquarius~II
+y ajoute un BASIC étendu). L'exporteur \id{aquarius-basic}
+(14~décembre 2026) produit un programme \textbf{sans aucun code
+machine}, de la famille~D (section~\ref{sec:basic-familles}) : l'écran
+de l'Aquarius n'est fait que de caractères, et poser un sprite revient
+à écrire, pour chaque cellule opaque, le code de son caractère
+semi-graphique et son octet de couleur, ce que deux \texttt{POKE}
+font. Les frames sont écrites en lignes \texttt{DATA} décimales,
+recopiées une fois dans un bloc de RAM protégé par \texttt{CLEAR}, et
+un sous-programme appelé par \texttt{GOSUB} pose chaque cellule. Le
+\textbf{même programme} sert les ROM S1 et S2 et l'Aquarius~II : il
+n'emploie aucun mot clé du BASIC étendu, ni \texttt{PSET} ni
+\texttt{PRESET} (qui n'écrivent que les blocs, jamais la couleur). Un
+projet non conforme est refusé, comme un projet d'une autre machine.
+
+\paragraph{Pourquoi sans code machine.} La routine Z80 de
+\id{aquarius-asm} (section~\ref{sec:sauv-aquarius}) serait plus rapide,
+mais il faudrait réserver de la mémoire pour elle et l'appeler par
+\texttt{USR}, dont le passage de paramètres n'a pas été mesuré ; le
+programme BASIC, lui, est entièrement lisible et modifiable. Il est
+lent : le pas à pas ci-dessous met environ 25~secondes de \texttt{RUN} à
+sa boucle finale (lecture des \texttt{DATA} et remplissage des
+1\,000~cellules de l'écran compris, mesure dans l'émulateur), ce qui
+suffit pour poser des sprites, pas pour une animation rapide.
+
+\paragraph{Ce que la machine impose.} Les faits suivants ont été relevés
+dans les ROM S2 et S1 et mesurés dans MAME~0.264 avec les ROM d'origine
+(\texttt{verification.md}, section \texttt{[aquarius-basic]}) :
+\begin{itemize}
+  \item le caractère de la cellule $n$ ($n = 40 \times \text{rangée} +
+    \text{colonne}$) est en $12\,288 + n$, sa couleur en $13\,312 + n$ ;
+    la rangée~0 n'est pas écrite par le BASIC, les sprites occupent les
+    rangées 1 à~24 ;
+  \item \texttt{POKE} et \texttt{PEEK} n'acceptent que des adresses de
+    $-32\,768$ à $32\,767$ : au-delà de 32\,767, une adresse s'écrit
+    \textbf{négative} ($-16\,385$ pour \texttt{\$BFFF}) ;
+  \item \texttt{CLEAR 50,h} abaisse le haut de la mémoire du BASIC à
+    \texttt{h} et garde 50~octets de chaînes ; \texttt{h} ne peut pas
+    dépasser 32\,767 ;
+  \item une ligne tapée garde \textbf{72}~caractères au plus, numéro
+    compris ; les numéros vont jusqu'à \textbf{65\,529} ;
+  \item le programme commence en \texttt{\$3901} (S2), \texttt{\$38FA}
+    (S1) ou \texttt{\$3949} (Aquarius~II) ; l'Aquarius de base n'a que
+    4~Ko de RAM, dont environ 1,6~Ko pour le programme et ses variables.
+\end{itemize}
+
+\subsection{Pas à pas}
+\label{sec:basic-aquarius-pas}
+
+L'exemple part du personnage du tutoriel du Spectrum,
+\fichier{examples/spectrum-perso.rsprite}, converti en blocs
+semi-graphiques avec réparation (chapitre~\ref{chap:conversion}) ; toutes
+les sorties sont réelles.
+
+\paragraph{1. Convertir le projet.}
+\begin{lstlisting}
+$ sprite-cli convert spectrum-perso.rsprite perso-aq.rsprite --machine aquarius --mode sw-blocks --repair
+perte : 334 pixel(s) ont changé de couleur (couleur cible la plus proche)
+perte : ratio de pixel différent (1:1 → 12:7) : l'image paraîtra déformée, aucun rééchantillonnage n'est appliqué
+projet converti : perso-aq.rsprite
+$ sprite-cli validate perso-aq.rsprite
+0 erreur(s), 0 avertissement(s)
+\end{lstlisting}
+
+\paragraph{2. Choisir l'exporteur.}
+\begin{lstlisting}
+$ sprite-cli exporters perso-aq.rsprite
+png-atlas      Planche PNG + métadonnées TXT/JSON                           générique
+aquarius-blocks Mattel Aquarius : blocs semi-graphiques (caractère et couleur par cellule) validé par émulateur
+aquarius-asm   Mattel Aquarius : routine Z80 des blocs semi-graphiques (sjasmplus) + cassette .caq d'exemple validé par émulateur
+aquarius-basic Mattel Aquarius : programme BASIC (POKE des blocs semi-graphiques, sans code machine) validé par émulateur
+code-c         Code C/C++ : données natives + fonction d'accès (en-tête .h) validé par tests (vecteurs)
+code-rust      Code Rust : données natives + fonction d'accès (module .rs)  validé par tests (vecteurs)
+code-python    Code Python : données natives + fonction d'accès (module .py) validé par tests (vecteurs)
+\end{lstlisting}
+
+\paragraph{3. Exporter.}
+\begin{lstlisting}
+$ sprite-cli export perso-aq.rsprite --format aquarius-basic --out bas
+bas/perso.bas (988 octets)
+bas/perso.caq (873 octets)
+bas/perso.manifest.txt (2909 octets)
+\end{lstlisting}
+\begin{description}
+  \item[\fichier{perso.bas}] le programme en texte, à lire, à imprimer ou
+    à taper ;
+  \item[\fichier{perso.caq}] le même programme \textbf{tokenisé} sur une
+    cassette au format \fichier{.caq}, celui de \id{aquarius-asm} ;
+  \item[\fichier{perso.manifest.txt}] le manifeste
+    (section~\ref{sec:basic-aquarius-manifeste}).
+\end{description}
+
+\paragraph{4. Lancer.} La cassette se charge par \texttt{CLOAD"SPRITE"}
+(appuyer sur \texttt{RETURN} au message \enquote{Press <PLAY>}, puis
+lancer la lecture) et se lance par \texttt{RUN} ; le programme se tape
+aussi au clavier tel quel (il est en majuscules), puis \texttt{RUN}.
+Dans MAME : \lstinline{mame aquarius -exp "" -cass bas/perso.caq}
+(\texttt{aquarius2} pour un Aquarius~II). Au lancement, le programme
+protège le bloc, lit les \texttt{DATA}, contrôle leur somme, remplit
+l'écran (bordure comprise) de cellules unies de couleur et pose le
+personnage en colonne~1, rangée~1 (figure~\ref{fig:basic-aquarius-capture}),
+puis tourne sur sa ligne \texttt{100 GOTO 100}.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.6\textwidth]{figures/captures/aquarius-basic.png}
+  \caption[Aquarius : programme \id{aquarius-basic} dans MAME]{Le
+    programme \fichier{perso.bas} de l'étape~3 tapé au clavier puis lancé
+    par \texttt{RUN} dans MAME~0.264 (pilote \texttt{aquarius}, ROM~S2,
+    4~Ko) : capture réelle de 352×232~points (bordure comprise), prise
+    par \id{sprite-verify aquarius-basic} (cas \texttt{manuel}) une fois
+    le programme sur sa boucle finale ; elle est identique, point pour
+    point, au modèle de l'éditeur. Le personnage, de 4×4~cellules, est
+    posé sur le fond ; ses cellules transparentes laissent le fond en
+    place. La cellule~0 donne la couleur de la bordure.}
+  \label{fig:basic-aquarius-capture}
+\end{figure}
+
+\subsection{Le programme produit}
+\label{sec:basic-aquarius-programme}
+
+\fichier{perso.bas} a 21~lignes :
+\begin{lstlisting}
+10 REM PERSO - MATTEL AQUARIUS ET AQUARIUS II
+20 REM S=SPRITE F=FRAME X=0-39 Y=0-23 GOSUB 110
+30 REM R : 0 AFFICHE, 1 HORS ECRAN, 2 INCONNU, 3 ARGUMENT REFUSE
+40 CLEAR 50,16345:B=16346:C=0
+50 FOR I=0 TO 37:READ V:POKE B+I,V:C=C+V:NEXT I
+60 IF C<>1980 THEN PRINT "ERREUR DANS LES DATA":END
+70 FOR J=0 TO 24:FOR I=0 TO 39:A=12288+40*J+I:POKE A,160
+80 POKE A+1024,17*((I+J) AND 15):NEXT I,J
+90 S=0:F=0:X=1:Y=1:GOSUB 110
+100 GOTO 100
+110 R=3:IF S<0 OR F<0 OR X<0 OR Y<0 THEN RETURN
+120 IF S<>INT(S) OR F<>INT(F) OR X<>INT(X) OR Y<>INT(Y) THEN RETURN
+130 R=2:IF S>=PEEK(B) THEN RETURN
+140 Q=B+1+5*S:IF F>=PEEK(Q) THEN RETURN
+150 W=PEEK(Q+1):H=PEEK(Q+2):R=1:IF X+W>40 OR Y+H>24 THEN RETURN
+160 P=B+PEEK(Q+3)+256*PEEK(Q+4)+2*W*H*F-2:A=12328+40*Y+X
+170 FOR J=1 TO H:FOR I=A TO A+W-1:P=P+2:C=PEEK(P)
+180 IF C THEN POKE I,C:POKE I+1024,PEEK(P+1)
+190 NEXT I:A=A+40:NEXT J:R=0:RETURN
+200 DATA 1,1,4,4,6,0,0,0,248,48,244,48,0,0,0,0,160,51,160,51,0,0,0,0,244
+210 DATA 3,248,3,0,0,0,0,160,68,160,68,0,0
+\end{lstlisting}
+Il se lit ainsi :
+\begin{description}
+  \item[Lignes 10 à 30] titre, forme d'un affichage et codes de retour.
+  \item[Ligne 40] \texttt{CLEAR 50,16345} abaisse le haut de la mémoire
+    du BASIC juste sous le bloc~\texttt{B} des frames, qui finit au
+    dernier octet de la RAM (16\,383 sur l'Aquarius de 4~Ko) ;
+    \texttt{C} reçoit la somme de contrôle.
+  \item[Lignes 50 et 60] recopie du bloc et contrôle de la somme des
+    \texttt{DATA}. Le bloc contient le nombre de sprites, puis pour
+    chacun 5~octets (nombre de frames, largeur et hauteur en cellules,
+    position de ses cellules dans le bloc sur deux octets), puis les
+    cellules : code du caractère et couleur (encre $\times$ 16 + papier) ;
+    une cellule transparente vaut 0, 0.
+  \item[Lignes 70 à 100] l'exemple : écran rempli de cellules unies
+    (caractère 160, couleur (colonne + rangée) modulo~16), un affichage
+    par frame (les frames sont posées côte à côte), puis la boucle
+    finale ; revenir à \texttt{Ok} ferait défiler l'écran par-dessus les
+    sprites.
+  \item[Lignes 110 à 190] le sous-programme d'affichage.
+  \item[Lignes 200 et suivantes] les \texttt{DATA}.
+\end{description}
+
+\subsection{Afficher : \texttt{GOSUB}}
+\label{sec:basic-aquarius-appel}
+
+Pour afficher la frame \texttt{F} du sprite \texttt{S}, coin supérieur
+gauche en colonne \texttt{X} (0 à 39) et rangée \texttt{Y} (0 à 23, de
+haut en bas, rangées 1 à 24 de l'écran ; la position se donne \textbf{à
+la cellule près}, 8×8~points) :
+\begin{lstlisting}
+1000 S=0:F=1:X=12:Y=5:GOSUB 110
+\end{lstlisting}
+Le numéro de la ligne du sous-programme est dans la ligne~20 et dans le
+manifeste. Les cellules transparentes ne sont pas écrites : le fond y
+reste. Le sprite doit tenir \textbf{entier} à l'écran.
+
+\paragraph{Code de retour.} \texttt{R} vaut 0 si la frame est affichée,
+1 si elle dépasse l'écran, 2 si le sprite ou la frame n'existe pas, 3 si
+l'un des quatre nombres est négatif ou non entier ; dans ces trois
+derniers cas, rien n'est écrit. Les quatre valeurs ont été relevées dans
+l'émulateur, sur les trois ROM (section~\ref{sec:basic-verif}). Rien
+n'est sauvé sous le sprite : pour animer, reposez le fond vous-même (une
+cellule unie se pose comme aux lignes 70 et~80).
+
+\subsection{Ajouter son propre programme}
+\label{sec:basic-aquarius-ajout}
+
+Avec \texttt{exemple=non}, la ligne \texttt{END} suit la lecture des
+\texttt{DATA} ; remplacez-la par votre programme. Attention :
+\begin{itemize}
+  \item ne changez pas \texttt{B} (adresse du bloc) et n'écrivez rien de
+    \texttt{B} jusqu'au haut de la RAM visée ; un nouveau \texttt{CLEAR}
+    doit garder un haut au plus égal à celui de la ligne~40 ;
+  \item le sous-programme modifie les variables \texttt{A}, \texttt{C},
+    \texttt{H}, \texttt{I}, \texttt{J}, \texttt{P}, \texttt{Q},
+    \texttt{R} et \texttt{W} : ne comptez pas sur elles d'un appel à
+    l'autre (une boucle \texttt{FOR I} qui appelle le sous-programme doit
+    prendre un autre nom) ;
+  \item la place libre du manifeste est calculée pour les variables du
+    programme : vos lignes et vos variables (6~octets chacune) doivent y
+    tenir ;
+  \item \texttt{PRINT} écrit du texte à la place du curseur du BASIC et
+    fait défiler l'écran en bas de page, sprites compris.
+\end{itemize}
+
+\paragraph{Mémoire et refus.} Le programme, ses variables, 128~octets de
+pile et 50~octets de chaînes doivent tenir sous le bloc des frames. L'export
+fait ce calcul pour la RAM visée (option \id{memoire} : \texttt{4} pour
+l'Aquarius de base, par défaut ; \texttt{8}, \texttt{20} ou \texttt{36}
+avec une cartouche de 4, 16 ou 32~Ko), en comptant le programme à
+l'adresse de l'Aquarius~II, la plus haute : il tient donc aussi sur les
+ROM S1 et S2. Il refuse ce qui ne tient pas, en donnant le dépassement et
+une piste. Les \texttt{DATA} prennent environ 4~octets de programme par
+cellule ; le programme le plus proche de la limite de 4~Ko vérifié dans
+l'émulateur a 1\,285~octets, 2~octets libres annoncés (mesuré dans
+l'émulateur, la place réelle dépasse l'annonce de 9~octets après
+\texttt{CLOAD}, de 16 pour un programme tapé). Avec
+\texttt{memoire=8}, \texttt{20} ou \texttt{36}, le programme vérifie au
+lancement que la machine a bien cette RAM (il écrit deux valeurs dans son
+dernier octet et les relit) et s'arrête sinon avec le message
+\texttt{MEMOIRE INSUFFISANTE} (figure~\ref{fig:basic-aquarius-refus}).
+Avec 36~Ko, le bloc est au-delà de 32\,767 : ses adresses sont négatives,
+et le haut de la mémoire du BASIC reste à 32\,767. Exemples réels avec un
+écran entier (\fichier{plein.rsprite}, 320×192) :
+\begin{lstlisting}
+$ sprite-cli new --machine aquarius --mode sw-blocks --size 320x192 plein.rsprite
+projet créé : plein.rsprite
+$ sprite-cli export plein.rsprite --format aquarius-basic --out p
+erreur : export non pris en charge : bloc des frames de 1926 octets : ne tient pas sous 16383, au moins 208 octets de trop (memoire=4) ; réduire les frames (option frames), retirer l'exemple (exemple=non) ou viser une cartouche de RAM (memoire=8, 20 ou 36)
+$ sprite-cli export plein.rsprite --format aquarius-basic --opt memoire=8 --out p
+erreur : export non pris en charge : mémoire insuffisante : programme BASIC de 7166 octets, variables, 128 octets de pile et 50 de chaînes sous MEMSIZ = 18553, bloc des frames de 1926 octets en 18554 : 3559 octets de trop (memoire=8) ; réduire les frames (option frames), retirer l'exemple (exemple=non) ou viser plus de mémoire (memoire=20 ou 36)
+$ sprite-cli export plein.rsprite --format aquarius-basic --opt memoire=20 --out p
+p/Nouveau_projet.bas (7639 octets)
+p/Nouveau_projet.caq (7214 octets)
+p/Nouveau_projet.manifest.txt (3137 octets)
+$ sprite-cli export perso-aq.rsprite --format aquarius-basic --opt nom=perso --out x
+erreur : export non pris en charge : option nom : « perso » (1 à 6 lettres majuscules ou chiffres)
+\end{lstlisting}
+La taille du programme dépend de la langue choisie (les \texttt{REM} et
+les messages sont traduits) : la limite est recalculée à chaque export.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.6\textwidth]{figures/captures/aquarius-basic-refus.png}
+  \caption[Aquarius : programme \texttt{memoire=36} sur un Aquarius de
+    20~Ko]{Cas \texttt{refus-20k} de \id{sprite-verify aquarius-basic}
+    (MAME~0.264, pilote \texttt{aquarius}, ROM~S2, cartouche de 16~Ko,
+    capture réelle) : un programme exporté avec \texttt{memoire=36},
+    chargé par \texttt{CLOAD"SPRITE"} puis lancé par \texttt{RUN},
+    s'arrête avec le message \texttt{MEMOIRE INSUFFISANTE (36 KO REQUIS)}
+    avant de toucher à l'écran.}
+  \label{fig:basic-aquarius-refus}
+\end{figure}
+
+\subsection{Options de \id{aquarius-basic}}
+\label{sec:basic-aquarius-options}
+
+\begin{center}
+\begin{tabular}{@{}lp{0.62\linewidth}l@{}}
+  \toprule
+  Option & Rôle & Défaut \\
+  \midrule
+  \id{ligne} & premier numéro de ligne & 10 \\
+  \id{pas} & pas de numérotation (numéros jusqu'à 65\,529) & 10 \\
+  \id{exemple} & ajouter le programme d'exemple (\texttt{oui}/\texttt{non}) & oui \\
+  \id{frames} & frames exportées de chaque sprite, \enquote{a-b} & toutes \\
+  \id{memoire} & RAM visée : \texttt{4} (Aquarius de base), \texttt{8}, \texttt{20} ou \texttt{36} (cartouche de 4, 16 ou 32~Ko) & 4 \\
+  \id{nom} & nom du programme sur la cassette (1 à 6 lettres majuscules ou chiffres) & SPRITE \\
+  \bottomrule
+\end{tabular}
+\end{center}
+
+\subsection{Le manifeste}
+\label{sec:basic-aquarius-manifeste}
+
+Partie \texttt{Contenu} du manifeste de l'étape~3 (sortie réelle) :
+\begin{lstlisting}
+## Contenu
+perso.bas : programme BASIC (21 lignes de 72 caractères au plus), à taper ou à lire ; perso.caq : programme tokenisé (826 octets) sur cassette, CLOAD"SPRITE" (RETURN à « Press <PLAY> ») puis RUN ; même programme pour les ROM S1 et S2 et l'Aquarius II.
+Mémoire (memoire=4) : CLEAR 50,16345 ; bloc des frames de 38 octets en 16346 (B) jusqu'à 16383 ; lu depuis les DATA à partir de la ligne 200 (somme 1980) ; 573 octet(s) libre(s) (programme chargé par CLOAD sur l'Aquarius II, le cas le plus serré).
+afficher : S=sprite ; F=frame ; X=colonne (0–39) ; Y=rangée (0–23) ; GOSUB 110 ; R = 0 affiché, 1 hors de l'écran (rien d'écrit), 2 sprite ou frame inexistant, 3 argument refusé (négatif ou non entier) ; variables modifiées : A, C, H, I, J, P, Q, R, W.
+sprite 0 : « perso », 1 frame(s) de 32 octets.
+exemple : écran (bordure comprise) rempli de cellules unies de couleur (colonne + rangée) mod 16, puis 1 affichage(s) sur 1 frame(s) ; boucle finale 100.
+\end{lstlisting}
+
+\paragraph{Vérification.} \id{sprite-verify aquarius-basic} lance
+MAME~0.264 avec les ROM d'origine (pilotes \texttt{aquarius}, ROM S2 et
+S1, et \texttt{aquarius2}, de 4 à 36~Ko), \textbf{tape le programme au
+clavier} ou le \textbf{charge depuis la cassette} exportée
+(\texttt{CLOAD"SPRITE"}), relit le programme en mémoire (identique, octet
+pour octet, au programme tokenisé par l'éditeur), tape des lignes de
+test qui rangent les codes \texttt{R} en mémoire, lance le programme,
+relève le haut de la mémoire posé par \texttt{CLEAR}, attend la boucle
+finale et compare l'écran entier au modèle de l'éditeur : \textbf{0~point
+différent} et codes conformes dans les seize exécutions affichées
+(section~\ref{sec:basic-verif}), dont le programme de ce pas à pas
+(figure~\ref{fig:basic-aquarius-capture}), les 64~motifs de blocs, un
+programme à 2~octets de la limite de 4~Ko et un bloc en adresses
+négatives (36~Ko) ; dans les deux autres, le refus de la
+figure~\ref{fig:basic-aquarius-refus}. Statut : \textbf{validé par
+émulateur} ; non essayé sur matériel.
+
 \section{Sinclair QL : \id{ql-basic} et \id{ql-basic-ext}}
 \label{sec:basic-ql}
 
@@ -14757,6 +15081,33 @@ BASIC, relue, ne contient rien de parasite). Les refus (tampon, bande,
 mémoire vidéo) sont vérifiés sans émulateur. Non essayé sur matériel.
 \end{verif}
 
+\begin{verif}
+\id{aquarius-basic} est \textbf{validé par émulateur} (14~décembre 2026,
+MAME~0.264, pilotes \texttt{aquarius} --- ROM S2 et S1 --- et
+\texttt{aquarius2}, 4, 8, 20 et 36~Ko ; ROM de l'utilisateur lues en
+place). La commande \lstinline{cargo run -p sprite-verify -- aquarius-basic}
+\textbf{tape le programme au clavier} (5~exécutions) ou le
+\textbf{charge depuis la cassette} exportée (13~exécutions,
+\texttt{CLOAD"SPRITE"}), relit le programme en mémoire (identique, octet
+pour octet, au programme tokenisé par l'éditeur ; après \texttt{CLOAD},
+7~octets nuls de plus, ceux de la fin de la cassette), tape des lignes de
+test qui rangent les codes \texttt{R} en mémoire, lance le programme,
+relève le haut de la mémoire du BASIC (celui du \texttt{CLEAR}), attend
+la boucle finale et compare la capture entière (352×232~points, bordure
+comprise) au modèle de l'éditeur : \textbf{0~point différent} et codes
+attendus (0, 1, 2 et~3, douze relevés sur chacune des trois ROM, plus un
+par exécution en 36~Ko) dans les seize exécutions affichées : programme de la
+section~\ref{sec:basic-aquarius} (tapé sur la S2, chargé sur
+l'Aquarius~II), deux sprites dont un de deux frames avec douze codes aux
+bords (S2 et Aquarius~II tapés, S1 chargé), 64~motifs de blocs numérotés
+de 5 en~5, programme à 2~octets de la limite de 4~Ko sur les trois ROM
+(tapé et chargé sur l'Aquarius~II), 320×64 en 8~Ko, écran entier en
+20~Ko, deux frames plein écran en 36~Ko (bloc en adresses négatives) ;
+dans les deux autres, le refus faute de RAM
+(figure~\ref{fig:basic-aquarius-refus}). Les refus de l'export sont
+vérifiés sans émulateur. Non essayé sur matériel.
+\end{verif}
+
 \section{Limites}
 \label{sec:basic-limites}
 
@@ -14878,6 +15229,13 @@ mémoire vidéo) sont vérifiés sans émulateur. Non essayé sur matériel.
     fond ; pas d'image de cassette (non vérifiable dans MAME) ;
     ExelBASIC+ non pris en charge ; pilote MAME préliminaire ; non essayé
     sur matériel (section~\ref{sec:basic-exl100}).
+  \item \textbf{BASIC de l'Aquarius} (\id{aquarius-basic}, Aquarius et
+    Aquarius~II) : affichage lent, tout en BASIC (environ 25~secondes
+    pour le pas à pas, une minute et demie pour deux frames plein écran,
+    mesurées dans l'émulateur) ; position à la cellule près ; environ
+    1,3~Ko de programme sur l'Aquarius de 4~Ko ; contrôle de la RAM par
+    son dernier octet seulement ; pas de sauvegarde du fond ; non essayé
+    sur matériel (section~\ref{sec:basic-aquarius}).
   \item \textbf{Pas de découpage} aux bords de l'écran : un sprite qui
     dépasserait n'est pas dessiné du tout (sauf les sprites matériels du
     Picocomputer 6502, que le VGA découpe lui-même).

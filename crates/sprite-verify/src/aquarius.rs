@@ -143,7 +143,7 @@ end)
 /// Répertoire des ROM (lues en place) : variable `AQUARIUS_ROMPATH`, sinon
 /// `~/Emulations/Retrobios/retrobios/bios/Mattel/Aquarius` ; il doit
 /// contenir `aquarius.zip`.
-fn rom_dir() -> Result<PathBuf, String> {
+pub(crate) fn rom_dir() -> Result<PathBuf, String> {
     let dir = match std::env::var("AQUARIUS_ROMPATH") {
         Ok(p) => PathBuf::from(p),
         Err(_) => PathBuf::from(std::env::var("HOME").map_err(|e| e.to_string())?)
@@ -163,7 +163,7 @@ fn rom_dir() -> Result<PathBuf, String> {
 /// `.variants/aquarius2.zip.e8ce522e` du répertoire des ROM (seul fichier
 /// lu dans `.variants` ; le `aquarius2.zip` du répertoire contient S1 et S2
 /// et MAME le refuse).
-fn aquarius2_zip(roms: &Path) -> PathBuf {
+pub(crate) fn aquarius2_zip(roms: &Path) -> PathBuf {
     std::env::var("AQUARIUS2_ZIP").map_or_else(
         |_| roms.join(".variants/aquarius2.zip.e8ce522e"),
         PathBuf::from,
@@ -176,14 +176,14 @@ fn aquarius2_zip(roms: &Path) -> PathBuf {
 /// parent `aquarius.zip` reste lu dans le répertoire d'origine). Rien n'est
 /// copié ; le répertoire du lien est supprimé à la fin de l'exécution
 /// (`Drop`).
-struct Aquarius2Link {
+pub(crate) struct Aquarius2Link {
     dir: PathBuf,
-    rompath: PathBuf,
+    pub(crate) rompath: PathBuf,
 }
 
 impl Aquarius2Link {
     /// Crée le lien sous `base` ; `None` si le fichier n'existe pas.
-    fn create(base: &Path, roms: &Path) -> Result<Option<Self>, String> {
+    pub(crate) fn create(base: &Path, roms: &Path) -> Result<Option<Self>, String> {
         let target = std::path::absolute(aquarius2_zip(roms)).map_err(|e| e.to_string())?;
         if !target.is_file() {
             return Ok(None);
@@ -213,7 +213,10 @@ impl Drop for Aquarius2Link {
 /// Projet Aquarius d'un sprite `size` (palette du mode : index = code),
 /// pixels `paint(x, y)` (`None` = transparent) ; erreur s'il n'est pas
 /// conforme.
-fn project(size: Size, paint: impl Fn(i32, i32) -> Option<u32>) -> Result<Project, String> {
+pub(crate) fn project(
+    size: Size,
+    paint: impl Fn(i32, i32) -> Option<u32>,
+) -> Result<Project, String> {
     let (_, mode) = find_mode("aquarius", "sw-blocks").ok_or("profil aquarius absent")?;
     let mut p = Project::new(
         "Aquarius",
@@ -242,7 +245,7 @@ fn project(size: Size, paint: impl Fn(i32, i32) -> Option<u32>) -> Result<Projec
 }
 
 /// Bloc (0 à 5) d'un point d'une cellule : rangées de 3, 2 et 3 lignes.
-fn block_of(x: i32, y: i32) -> usize {
+pub(crate) fn block_of(x: i32, y: i32) -> usize {
     let row = match y % 8 {
         0..=2 => 0,
         3..=4 => 1,
@@ -253,7 +256,7 @@ fn block_of(x: i32, y: i32) -> usize {
 
 /// 16×16 (2×2 cellules) : damier de blocs rouge/blanc, cellule unie bleue,
 /// cellule transparente, motif en « L » vert sur noir.
-fn case_small(x: i32, y: i32) -> Option<u32> {
+pub(crate) fn case_small(x: i32, y: i32) -> Option<u32> {
     let k = block_of(x, y);
     match (x / 8, y / 8) {
         (0, 0) => Some(if k.is_multiple_of(3) { 7 } else { 1 }),
@@ -267,7 +270,7 @@ fn case_small(x: i32, y: i32) -> Option<u32> {
 /// `k mod 16`, papier `(k + 5) mod 16` (motif 0 : papier seul) ; les motifs
 /// dont le bloc en haut à gauche est allumé s'encodent par le motif
 /// complémentaire, couleurs échangées.
-fn case_patterns(x: i32, y: i32) -> Option<u32> {
+pub(crate) fn case_patterns(x: i32, y: i32) -> Option<u32> {
     let k = (y / 8 * 8 + x / 8) as u32;
     let lit = k & (1 << block_of(x, y)) != 0;
     Some(if lit { k % 16 } else { (k + 5) % 16 })
@@ -275,7 +278,7 @@ fn case_patterns(x: i32, y: i32) -> Option<u32> {
 
 /// Grand sprite : cellules diagonales de 2 couleurs, une cellule sur 7
 /// transparente.
-fn case_large(x: i32, y: i32) -> Option<u32> {
+pub(crate) fn case_large(x: i32, y: i32) -> Option<u32> {
     let (cx, cy) = (x / 8, y / 8);
     let n = (cx * 3 + cy * 5) as u32;
     if n.is_multiple_of(7) {
@@ -368,7 +371,7 @@ fn encode(p: &Project) -> Result<Vec<u8>, String> {
 
 /// Compare la capture `png` à `screen` (codes de couleur) : nombre de
 /// pixels différents et premier écart.
-fn compare(png: &Path, screen: &[u8]) -> Result<(usize, Option<String>), String> {
+pub(crate) fn compare(png: &Path, screen: &[u8]) -> Result<(usize, Option<String>), String> {
     let img = decode_png(&std::fs::read(png).map_err(|e| format!("capture MAME absente ({e})"))?)
         .map_err(|e| e.to_string())?;
     if (img.size.width, img.size.height) != (IMAGE_WIDTH, IMAGE_HEIGHT) {
@@ -487,7 +490,7 @@ fn build_custom(
 
 /// Machine émulée : pilote, ROM et RAM.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Machine {
+pub(crate) enum Machine {
     /// `aquarius` (NTSC), ROM S2.
     S2(Memory),
     /// `aquarius`, ROM S1.
@@ -501,14 +504,14 @@ enum Machine {
 }
 
 impl Machine {
-    fn memory(self) -> Memory {
+    pub(crate) fn memory(self) -> Memory {
         match self {
             Self::S2(m) | Self::S1(m) | Self::Pal(m) | Self::Arabic(m) | Self::Two(m) => m,
         }
     }
 
     /// `TXTTAB` de la ROM de la machine (début du programme BASIC).
-    fn txttab(self) -> u16 {
+    pub(crate) fn txttab(self) -> u16 {
         match self {
             Self::S1(_) => basic::TXTTAB_S1,
             Self::Two(_) => basic::TXTTAB_II,
@@ -516,7 +519,7 @@ impl Machine {
         }
     }
 
-    fn driver(self) -> &'static str {
+    pub(crate) fn driver(self) -> &'static str {
         match self {
             Self::S2(_) | Self::S1(_) => "aquarius",
             Self::Pal(_) => "aquariusp",
@@ -525,7 +528,7 @@ impl Machine {
         }
     }
 
-    fn args(self) -> Vec<&'static str> {
+    pub(crate) fn args(self) -> Vec<&'static str> {
         let mut out = match self {
             Self::S1(_) => vec!["-bios", "s1"],
             Self::S2(_) => vec!["-bios", "s2"],
@@ -535,7 +538,7 @@ impl Machine {
         out
     }
 
-    fn label(self) -> String {
+    pub(crate) fn label(self) -> String {
         let rom = match self {
             Self::S2(_) => "aquarius, ROM S2",
             Self::S1(_) => "aquarius, ROM S1",
@@ -548,7 +551,7 @@ impl Machine {
 }
 
 /// Lance `mame -verifyroms` pour `driver` : vrai si le jeu est bon.
-fn romset_ok(roms: &Path, driver: &str) -> (bool, String) {
+pub(crate) fn romset_ok(roms: &Path, driver: &str) -> (bool, String) {
     let out = Command::new("mame")
         .arg("-rompath")
         .arg(roms)

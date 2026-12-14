@@ -1,6 +1,7 @@
 //! `sprite-cli` sur le Mattel Aquarius (ADR-099) : profil listé, création,
 //! validation (taille en cellules de 8×8), exports `aquarius-blocks` et
-//! `aquarius-asm` (cassette `.caq` relue), option `memoire`, refus d'un
+//! `aquarius-asm` (cassette `.caq` relue), `aquarius-basic` (ADR-100),
+//! option `memoire`, refus d'un
 //! projet non conforme, conversion depuis l'Alice avec réparation.
 //!
 //! Le binaire est lancé avec `--lang fr` et un `XDG_CONFIG_HOME` propre au
@@ -169,6 +170,74 @@ fn aquarius_profile_new_validate_and_export() {
     );
     assert!(!o.status.success(), "{o:?}");
     assert!(!dir.join("bad/exemple.caq").exists());
+}
+
+/// Programme BASIC (`aquarius-basic`, ADR-100) : texte et cassette,
+/// options `memoire` et `nom`, refus d'un projet trop grand pour 4 Ko.
+#[test]
+fn aquarius_basic_program_from_the_cli() {
+    let dir = work("basic");
+    let p = project("aquarius", "sw-blocks", Size::new(16, 8), |x, _| {
+        (x < 8).then_some(3)
+    });
+    save_project(&dir.join("p.rsprite"), &p).unwrap();
+    let o = run(
+        &dir,
+        &[
+            "export",
+            "p.rsprite",
+            "--format",
+            "aquarius-basic",
+            "--opt",
+            "nom=DEMO",
+            "--out",
+            "bas",
+        ],
+    );
+    assert!(o.status.success(), "{o:?}");
+    let text = std::fs::read_to_string(dir.join("bas/v.bas")).unwrap();
+    assert!(text.lines().all(|l| l.len() <= 72), "{text}");
+    assert!(text.contains("CLEAR 50,"), "{text}");
+    let tape = read_caq(&std::fs::read(dir.join("bas/v.caq")).unwrap()).unwrap();
+    assert_eq!(tape.name, "DEMO");
+    let manifest = std::fs::read_to_string(dir.join("bas/v.manifest.txt")).unwrap();
+    assert!(manifest.contains("CLOAD\"DEMO\""), "{manifest}");
+    assert!(manifest.contains("validé par émulateur"), "{manifest}");
+    // Plein écran : refusé avec 4 Ko, accepté avec 20 Ko.
+    let big = project("aquarius", "sw-blocks", Size::new(320, 192), |x, y| {
+        Some(((x / 8 + y / 8) % 16) as u32)
+    });
+    save_project(&dir.join("big.rsprite"), &big).unwrap();
+    let o = run(
+        &dir,
+        &[
+            "export",
+            "big.rsprite",
+            "--format",
+            "aquarius-basic",
+            "--out",
+            "b4",
+        ],
+    );
+    assert!(!o.status.success(), "{o:?}");
+    assert!(
+        String::from_utf8_lossy(&o.stderr).contains("memoire=8"),
+        "{o:?}"
+    );
+    let o = run(
+        &dir,
+        &[
+            "export",
+            "big.rsprite",
+            "--format",
+            "aquarius-basic",
+            "--opt",
+            "memoire=20",
+            "--out",
+            "b20",
+        ],
+    );
+    assert!(o.status.success(), "{o:?}");
 }
 
 #[test]

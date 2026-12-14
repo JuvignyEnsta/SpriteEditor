@@ -359,7 +359,10 @@
     nouveau 12~\texttt{\$FF} et un \texttt{\$00}, programme, 15~octets
     nuls) ; \texttt{CLOAD} range les octets jusqu'au dixième nul
     consécutif. L'exemple de \id{aquarius-asm} y place deux lignes BASIC
-    suivies du code (section~\ref{sec:sauv-aquarius}).
+    suivies du code (section~\ref{sec:sauv-aquarius}) ;
+    \id{aquarius-basic}, un programme BASIC tokenisé : les sept octets
+    nuls lus après lui précèdent alors les variables
+    (section~\ref{sec:basic-aquarius}).
   \item[Cassette \fichier{.for}] fichier de cassette d'écrans du Forth
     de l'Hector (format lu par MAME) : suite d'écrans de 822~octets, un nom
     de 24~caractères puis 21~lignes de 38 ; \texttt{1 LOAD} lit le
@@ -475,7 +478,11 @@
     Dans le BASIC du VG~5000, \texttt{CLEAR 50,h} garde 50~octets pour les
     chaînes et fixe le haut de la mémoire du BASIC à \texttt{h} (négatif
     au-delà de 32\,767) ; \id{vg5000-basic} y protège son bloc
-    (section~\ref{sec:basic-vg5000}).
+    (section~\ref{sec:basic-vg5000}). Dans le BASIC de l'Aquarius,
+    \texttt{CLEAR 50,h} fixe aussi le haut de la mémoire du BASIC à
+    \texttt{h}, mais refuse \texttt{h} au-delà de 32\,767 (« ?FC
+    Error ») ; \id{aquarius-basic} y protège son bloc, placé au-delà de
+    32\,767 avec 36~Ko (section~\ref{sec:basic-aquarius}).
   \item[CLUT] (\emph{Colour Look-Up Table}) table de 16 registres de couleur
     du SAM Coupé ; chaque registre contient une valeur de 7 bits choisie
     parmi 128 couleurs. Un pixel du MODE~4 désigne un registre, un pixel du
@@ -1286,6 +1293,13 @@
     8~derniers octets de la mémoire écran (\texttt{\$07F8}+$n$, soit
     \texttt{2040+n}, avec l'écran en \texttt{\$0400}). Changer de pointeur
     change de frame.
+  \item[POKE (Aquarius)] instruction du BASIC de l'Aquarius :
+    \texttt{POKE a,v} écrit l'octet \texttt{v} à l'adresse \texttt{a},
+    comprise entre $-32\,768$ et $32\,767$ (au-delà de 32\,767, une
+    adresse s'écrit négative) et refusée sous 12\,288 (« ?FC Error »).
+    \id{aquarius-basic} pose chaque cellule d'un sprite par deux
+    \texttt{POKE} : caractère en $12\,288 + n$, couleur en
+    $13\,312 + n$ (section~\ref{sec:basic-aquarius}).
   \item[Portail (XRAM)] sur le Picocomputer 6502, moyen d'accéder à la
     XRAM depuis le 6502 : on écrit l'adresse dans \texttt{ADDR0}
     (\texttt{\$FFE6}--\texttt{\$FFE7}), le pas dans \texttt{STEP0}

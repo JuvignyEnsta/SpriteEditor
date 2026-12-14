@@ -21,6 +21,7 @@ pub mod adam;
 pub mod alice;
 pub mod amos;
 pub mod apple2;
+pub mod aquarius;
 pub mod atari8;
 pub mod c64;
 pub mod cpc;
