@@ -1,9 +1,10 @@
 % Thomson EF9345 de l'Alice : mémoire vidéo de 8 Ko (blocs Z 0 à 7),
 % registres vus du MC6803, pointeur R6/R7 et codes longs C, B, A.
 % Sources : crates/sprite-hardware/src/ef9345.rs (slice_pointer,
-% quadrichrome_b, dor, bichrome_cell, quadrichrome_cell),
-% crates/sprite-hardware/src/profiles/alice.rs (Sets, BICHROME,
-% QUADRICHROME, basic), crates/sprite-formats/src/asm.rs (ALICE_SPRITE) ;
+% quadrichrome_b, dor, bichrome_cell, quadrichrome_cell ; depuis ADR-094
+% Sets, BICHROME_UPPER, QUADRICHROME_UPPER, partagés avec le VG 5000),
+% crates/sprite-hardware/src/profiles/alice.rs (basic),
+% crates/sprite-formats/src/asm.rs (ALICE_SPRITE) ;
 % fiche de l'EF9345 (figures 11, 13 à 15, 21 à 23, tableau 4) ; MAME 0.264
 % ef9345.cpp (indexram, makechar_24x40), mc10.cpp (map 0xbf20-0xbf29) ;
 % mesures de sprite-verify alice (DOR = $13, ROR = $08 au démarrage du

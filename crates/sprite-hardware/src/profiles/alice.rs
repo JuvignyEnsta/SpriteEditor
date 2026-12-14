@@ -53,34 +53,19 @@
 //! Voir [`crate::ef9345`] : 80 colonnes (pas de jeu redéfini), codes courts
 //! et variables, demi-résolution, double taille, jeux de la ROM.
 
-use crate::ef9345::CellKind;
+use crate::ef9345::{BICHROME_UPPER, QUADRICHROME_UPPER, sprite_mode};
 use crate::model::*;
-use sprite_core::{Rgba8, Size, Transparency};
 use sprite_i18n::ts;
 
-const fn c(code: u32, name: &'static str, rgb: u32) -> PaletteColor {
-    PaletteColor {
-        code,
-        name,
-        rgb: Rgba8::from_rgb24(rgb),
-    }
-}
-
-/// Les 8 couleurs de l'EF9345, code `R + 2·V + 4·B` ; RVB : composantes à 0
-/// ou 255, comme MAME 0.264.
-pub const PALETTE: &[PaletteColor] = &[
-    c(0, ts!("noir"), 0x000000),
-    c(1, ts!("rouge"), 0xFF0000),
-    c(2, ts!("vert"), 0x00FF00),
-    c(3, ts!("jaune"), 0xFFFF00),
-    c(4, ts!("bleu"), 0x0000FF),
-    c(5, ts!("magenta"), 0xFF00FF),
-    c(6, ts!("cyan"), 0x00FFFF),
-    c(7, ts!("blanc"), 0xFFFFFF),
-];
-
-/// Palette physique de l'Alice (8 couleurs).
-pub const PHYSICAL: PhysicalPalette = PhysicalPalette::Fixed(PALETTE);
+/// Palette par défaut : les 8 couleurs dans l'ordre des codes.
+pub use crate::ef9345::DEFAULT_PALETTE;
+/// Les 8 couleurs de l'EF9345 (partagées : [`crate::ef9345::PALETTE`]).
+pub use crate::ef9345::PALETTE;
+/// Palette physique de l'Alice (8 couleurs ; [`crate::ef9345::PHYSICAL`]).
+pub use crate::ef9345::PHYSICAL;
+/// Jeux redéfinis d'un mode ([`crate::ef9345::Sets`], partagé avec le
+/// VG 5000).
+pub use crate::ef9345::Sets;
 
 /// Registres de l'EF9345 vus par le 6803 : `$BF20 + r` (`r` = 0 à 7,
 /// `XQR` = 0), `$BF28 + r` (`XQR` = 1 : lance la commande de R0) ; MAME :
@@ -96,84 +81,28 @@ pub mod basic {
     /// `PAT` : rangée de service et bulk affichés, clignotement autorisé.
     pub const PAT: u8 = 0x67;
     /// `DOR` : G'0 en bloc 3, G'10/G'11 en blocs 2 et 3.
-    pub const DOR: u8 = 0x13;
+    pub const DOR: u8 = crate::ef9345::BASIC_DOR;
     /// `ROR` : page en bloc 0, `YOR` = 8.
     pub const ROR: u8 = 0x08;
 }
 
-/// Jeux redéfinis d'un mode : blocs `Z`, octets B (bits 7–4) et valeur de
-/// `DOR`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Sets {
-    /// Sorte de cellule.
-    pub kind: CellKind,
-    /// Bloc `Z` de chaque jeu, dans l'ordre des caractères (jeu `s` =
-    /// caractères `100·s` à `100·s + 99`).
-    pub blocks: &'static [u8],
-    /// Octet B de chaque jeu (sans attribut).
-    pub b_bytes: &'static [u8],
-    /// Valeur du registre `DOR`.
-    pub dor: u8,
-}
-
-impl Sets {
-    /// Nombre de caractères redéfinis disponibles (100 par jeu).
-    pub const fn capacity(&self) -> usize {
-        self.blocks.len() * crate::ef9345::SET_SIZE
-    }
-
-    /// Bloc, octet B et code C du caractère `j` ; `None` au-delà de
-    /// [`Sets::capacity`].
-    ///
-    /// ```
-    /// use sprite_hardware::profiles::alice::sets_of;
-    /// let s = sets_of("sw-bichrome").unwrap();
-    /// assert_eq!(s.glyph(0), Some((4, 0x80, 0)));
-    /// assert_eq!(s.glyph(104), Some((6, 0xA0, 32)));
-    /// assert_eq!(s.glyph(299), Some((7, 0xB0, 127)));
-    /// assert_eq!(s.glyph(300), None);
-    /// ```
-    pub fn glyph(&self, j: usize) -> Option<(u8, u8, u8)> {
-        let s = j / crate::ef9345::SET_SIZE;
-        let code = crate::ef9345::set_code(j % crate::ef9345::SET_SIZE);
-        Some((*self.blocks.get(s)?, *self.b_bytes.get(s)?, code))
-    }
-}
-
-const BICHROME: Sets = Sets {
-    kind: CellKind::Bichrome,
-    blocks: &[4, 6, 7],
-    // G'0 (1000, U = 0), G'10 (1010), G'11 (1011) ; figure 22.
-    b_bytes: &[0x80, 0xA0, 0xB0],
-    dor: crate::ef9345::dor(4, 6, 0),
-};
-
-const QUADRICHROME: Sets = Sets {
-    kind: CellKind::Quadrichrome,
-    blocks: &[4, 5, 6, 7],
-    b_bytes: &[
-        crate::ef9345::quadrichrome_b(4),
-        crate::ef9345::quadrichrome_b(5),
-        crate::ef9345::quadrichrome_b(6),
-        crate::ef9345::quadrichrome_b(7),
-    ],
-    // Bit 7 (Q) à 0 : jeux Q0–Q7 dans les blocs 0 à 7 ; le reste comme le
-    // BASIC.
-    dor: basic::DOR,
-};
-
-/// Jeux du mode `mode_id` (`sw-bichrome`, `sw-quadrichrome`) ; `None` pour
-/// un mode d'une autre machine.
+/// Jeux du mode `mode_id` (`sw-bichrome` : [`BICHROME_UPPER`],
+/// `sw-quadrichrome` : [`QUADRICHROME_UPPER`]) ; `None` pour un mode d'une
+/// autre machine.
+///
+/// ```
+/// use sprite_hardware::profiles::alice::sets_of;
+/// let s = sets_of("sw-bichrome").unwrap();
+/// assert_eq!(s.glyph(0), Some((4, 0x80, 0)));
+/// assert_eq!(s.dor, 0x34);
+/// ```
 pub fn sets_of(mode_id: &str) -> Option<Sets> {
     match mode_id {
-        "sw-bichrome" => Some(BICHROME),
-        "sw-quadrichrome" => Some(QUADRICHROME),
+        "sw-bichrome" => Some(BICHROME_UPPER),
+        "sw-quadrichrome" => Some(QUADRICHROME_UPPER),
         _ => None,
     }
 }
-
-/// Palette par défaut : les 8 couleurs dans l'ordre des codes.
-pub const DEFAULT_PALETTE: &[u32] = &[0, 1, 2, 3, 4, 5, 6, 7];
 
 const NOTES_BICHROME: &str = ts!(
     "EF9345 en 40 colonnes, codes longs (C, B, A) : cellules de 8×10 points, caractères redéfinis \
@@ -191,95 +120,27 @@ const NOTES_QUADRICHROME: &str = ts!(
     mesuré."
 );
 
-/// Règles du mode bichrome : 2 couleurs et masque uniforme par cellule de
-/// 8×10, 300 caractères.
-const BICHROME_RULES: &[Constraint] = &[
-    Constraint::ColorsPerBlock {
-        block: Size::new(8, 10),
-        max: 2,
-    },
-    Constraint::UniformBlockMask {
-        block: Size::new(8, 10),
-    },
-    Constraint::Ef9345Characters {
-        kind: CellKind::Bichrome,
-        max: 300,
-    },
-];
-
-/// Règles du mode quadrichrome : 4 couleurs et masque uniforme par cellule
-/// de 4×10, 400 caractères.
-const QUADRICHROME_RULES: &[Constraint] = &[
-    Constraint::ColorsPerBlock {
-        block: Size::new(4, 10),
-        max: 4,
-    },
-    Constraint::UniformBlockMask {
-        block: Size::new(4, 10),
-    },
-    Constraint::Ef9345Characters {
-        kind: CellKind::Quadrichrome,
-        max: 400,
-    },
-];
-
-const fn mode(
-    id: &'static str,
-    name: &'static str,
-    sets: Sets,
-    pixel_aspect: PixelAspect,
-    notes: &'static str,
-) -> ModeProfile {
-    let cell = sets.kind.cell();
-    let screen = Size::new(
-        crate::ef9345::COLUMNS * cell.width,
-        crate::ef9345::BULK_ROWS * cell.height,
-    );
-    ModeProfile {
-        id,
-        name,
-        kind: SpriteKind::Software,
-        screen: Some(screen),
-        pixel_aspect,
-        color: ColorModel::Indexed {
-            physical: PHYSICAL,
-            max_entries: 8,
-            rule: PaletteRule::Free,
-        },
-        transparency: Transparency::Mask,
-        size_rule: SizeRule::Cells { cell, max: screen },
-        default_size: Size::new(2 * cell.width, 2 * cell.height),
-        grid: cell,
-        constraints: match sets.kind {
-            CellKind::Bichrome => BICHROME_RULES,
-            CellKind::Quadrichrome => QUADRICHROME_RULES,
-        },
-        limits: None,
-        default_palette: DEFAULT_PALETTE,
-        support: SupportLevel::NativeExport,
-        notes,
-        references: &["alice", "ef9345"],
-        composition: None,
-    }
-}
+const REFERENCES: &[&str] = &["alice", "ef9345"];
 
 /// Modes de l'Alice retenus. Point de 125 ns (horloge de 8 MHz en
 /// 40 colonnes, fiche) sur un téléviseur 625 lignes non entrelacé : environ
 /// 0,92 fois sa hauteur, retenu carré ; points doubles en quadrichrome.
 pub const MODES: &[ModeProfile] = &[
-    mode(
+    sprite_mode(
         "sw-bichrome",
         ts!("Bichrome : logiciel, 320×240, cellules 8×10 de 2 couleurs parmi 8"),
-        BICHROME,
+        BICHROME_UPPER,
         PixelAspect::SQUARE,
         NOTES_BICHROME,
+        REFERENCES,
     ),
-    mode(
+    sprite_mode(
         "sw-quadrichrome",
         ts!("Quadrichrome : logiciel, 160×240, cellules 4×10 de 4 couleurs parmi 8"),
-        QUADRICHROME,
+        QUADRICHROME_UPPER,
         PixelAspect::WIDE,
         NOTES_QUADRICHROME,
+        REFERENCES,
     ),
 ];
 
@@ -304,21 +165,5 @@ mod tests {
         }
         assert_eq!(sets_of("sw-bichrome").unwrap().dor, 0x34);
         assert_eq!(sets_of("sw-mode1"), None);
-    }
-
-    #[test]
-    fn quadrichrome_b_bytes_select_blocks_four_to_seven() {
-        // MAME, quadrichrome40 : B5 → 4, B3 → 2, B4 → 1.
-        let s = sets_of("sw-quadrichrome").unwrap();
-        for (&z, &b) in s.blocks.iter().zip(s.b_bytes) {
-            let block = ((b >> 5) & 1) << 2 | ((b >> 3) & 1) << 1 | ((b >> 4) & 1);
-            assert_eq!(block, z);
-            assert_eq!(b & 0xC7, 0xC0);
-        }
-        // Bichrome : G'0 lu en (DOR & 7) << 11, G'10/G'11 en (DOR & 0x30)
-        // << 8, + 0x800 pour G'11.
-        let b = sets_of("sw-bichrome").unwrap();
-        assert_eq!(u32::from(b.dor & 7), 4);
-        assert_eq!(u32::from(b.dor & 0x30) << 8, 6 << 11);
     }
 }

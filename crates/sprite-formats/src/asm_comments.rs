@@ -1374,4 +1374,75 @@ pub(crate) static COMMENTS: &[&str] = &[
     ),
     ts!("Mémoire : {kib} Ko, programme et données de ${org} à ${end} au plus."),
     ts!("A du fond"),
+    // Philips VG 5000 (`asm.rs` : `VG5000_SPRITE`, `VG5000_DRIVER`,
+    // `vg5000_example_source`).
+    ts!(
+        "vg5000_chars, vg5000_draw : sprites en caractères redéfinis de l'EF9345 (format vg5000-chars)."
+    ),
+    ts!("CPU Z80, sjasmplus ; Philips VG 5000 (EF9345 en codes longs, page en bloc 0, ROR = $08)."),
+    ts!("EF9345 : OUT ($8F) = adresse ($20 + r, ou $28 + r pour lancer la commande de R0),"),
+    ts!(
+        "puis OUT/IN ($CF) = donnée ; attente de la fin de commande (bit 7 de R0) avant chaque commande."
+    ),
+    ts!(
+        "vg5000_chars : HL = table des caractères (N sur 2 octets, poids fort d'abord, puis R6, R7, 10 tranches)."
+    ),
+    ts!("vg5000_draw : HL = frame (W, H, puis C, B, A par cellule ; B = 0 : transparente),"),
+    ts!("D = colonne (0-39), E = rangée (0-23)."),
+    ts!(
+        "Sortie de vg5000_draw : C = 0 dessiné ; C = 1 et rien d'écrit si colonne + W > 40 ou rangée + H > 24."
+    ),
+    ts!(
+        "Détruisent AF, BC, DE, HL ; préservent IX (= $47FA, exigé par l'interruption de la ROM), IY et les"
+    ),
+    ts!(
+        "registres alternatifs ; interruptions masquées pendant l'appel, rétablies comme à l'entrée ;"
+    ),
+    ts!("8 octets de pile ; sans variable ni adresse absolue : relogeables."),
+    ts!("P/V = IFF2 : interruptions autorisées à l'entrée ?"),
+    ts!("N, poids fort d'abord"),
+    ts!("R0 : état"),
+    ts!("bit 7 (occupé) dans C"),
+    ts!("R1 = tranche"),
+    ts!("R6"),
+    ts!("R7"),
+    ts!("R0 avec XQR : la commande part"),
+    ts!("interruptions masquées à l'entrée : le rester"),
+    ts!("P/V = IFF2"),
+    ts!("frame vide"),
+    ts!("B = rangées restantes, C = W"),
+    ts!("D = colonne de gauche"),
+    ts!("R1 = C"),
+    ts!("R2 = B"),
+    ts!("R3 = A"),
+    ts!("R6 = Y"),
+    ts!("R7 = X"),
+    ts!("R0 avec XQR"),
+    ts!("C = 0 : dessiné (P/V intact)"),
+    ts!("C = 1 : refusé, rien d'écrit"),
+    ts!("Programme VG 5000 d'exemple généré par l'éditeur de sprites rétro."),
+    ts!("CPU Z80 ; assemblage : sjasmplus --raw=exemple.bin exemple.asm"),
+    ts!(
+        "Binaire brut chargé en ${org}, entrée en start (${start}) ; exemple.k7 contient ces octets :"
+    ),
+    ts!("CLOAD\"{name}\" puis CALL {start}."),
+    ts!("Mémoire : programme et données de ${org} à ${end} au plus (VG 5000 de base, 16 Ko)."),
+    ts!("interruptions masquées pendant la préparation"),
+    ts!("bit 0 : demande de recopie de l'écran par la ROM"),
+    ts!("annulée (elle réécrirait la page en codes courts)"),
+    ts!("IND : R1 -> PAT (codes longs)"),
+    ts!("IND : R1 -> MAT (curseur éteint)"),
+    ts!("IND : R1 -> DOR (adresses des jeux redéfinis)"),
+    ts!("IND : R1 -> ROR (page en bloc 0, YOR = 8)"),
+    ts!("E = Y du tampon : 0, puis 8 à 31"),
+    ts!("C = rangée de l'écran (0 = rangée de service)"),
+    ts!("D = colonne"),
+    ts!("R1 = 0 : caractère vide"),
+    ts!("R2 = B du premier jeu"),
+    ts!("A du fond : couleur (colonne + rangée) mod 8"),
+    ts!("R7 = colonne"),
+    ts!("interruptions de la ROM rétablies (sans recopie de l'écran)"),
+    ts!("R1 <- (HL), puis commande E ; HL avancé"),
+    ts!("PAT : codes longs (bit 7 à 0)"),
+    ts!("MAT : curseur éteint, marge cyan"),
 ];

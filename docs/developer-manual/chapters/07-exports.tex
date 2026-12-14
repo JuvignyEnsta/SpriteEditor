@@ -467,6 +467,8 @@ compatible (section~\ref{sec:codegen}).
   \code{alice-chars} & \code{alice/sw-bichrome}, \code{sw-quadrichrome} (14~décembre 2026, ADR-092) & \code{base\_car.alc} (table des caractères commune : $N$, puis R6, R7 et 10~tranches par caractère) et \code{base\_<sprite>.alf} par sprite ($W$, $H$ en cellules, puis C, B, A par cellule, B = 0 transparente) ; \code{DOR} et octets B des jeux au manifeste ; section~\ref{sec:exp-alice} ; \code{EmulatorVerified} \\
   \code{alice-asm} & idem & \code{alice\_sprite.s} (routines MC6803), \code{base\_exemple.alc} et \code{.alf} (première frame), \code{exemple.s} (→ binaire brut en \hex{\$3400} par vasm), \code{exemple.c10} (mêmes octets, écrits par l'export ; \texttt{CLOADM} puis \texttt{EXEC}) ; option \code{memoire} (\code{8}, \code{24}, \code{32}) ; omis si le programme dépasse \code{Memory::end()} ; section~\ref{sec:asm-alice} ; \code{EmulatorVerified} \\
   \code{alice-basic} & idem (ADR-093) & \code{base.bas} (Micro Color BASIC~1.0, lignes de 127~caractères au plus : contrôle de \texttt{MEMSIZ} pour \code{memoire=24}/\code{32}, \texttt{CLEAR 100,B-1}, \code{DOR}/\code{ROR} par \texttt{POKE}, caractères et bloc en \texttt{DATA} décimales, \texttt{S=s:F=f:X=x:Y=y:GOSUB d}), \code{base.c10} (programme tokenisé, type~0, \texttt{CLOAD} puis \texttt{RUN}) ; \textbf{sans code machine} ; options \code{memoire} (\code{8}, \code{24}, \code{32}), \code{nom} ; section~\ref{sec:basic-alice-dev} ; \code{EmulatorVerified} \\
+  \code{vg5000-chars} & \code{vg5000/sw-bichrome}, \code{sw-quadrichrome} (14~décembre 2026, ADR-094) & \code{base\_car.vgc} et \code{base\_<sprite>.vgf} : mêmes octets que \code{alice-chars} (fonction commune \code{ef9345\_chars\_export}) ; section~\ref{sec:exp-vg5000} ; \code{EmulatorVerified} \\
+  \code{vg5000-asm} & idem & \code{vg5000\_sprite.asm} (routines Z80 relogeables), \code{base\_exemple.vgc} et \code{.vgf} (première frame), \code{exemple.asm} (→ binaire brut en \hex{\$5000} par \code{sjasmplus -{}-raw}), \code{exemple.k7} (mêmes octets, écrits par l'export ; \texttt{CLOAD"SPRITE"} puis \texttt{CALL 20672}) ; pas d'option ; section~\ref{sec:asm-vg5000} ; \code{EmulatorVerified} \\
   \code{msx2-sprites} & \code{msx2/hw-sprite-m2}, \code{hw-composite} ; mêmes modes sur \code{msx2plus} et \code{msx-turbo-r} (ADR-045) & \code{base.pat} (motifs), \code{base.col} (16 octets par frame ; mode composé : par plan, bit CC posé, section~\ref{sec:compose-v9938}), \code{base.pal} (2 octets par entrée de la palette du premier sprite, au plus 32), \code{base-scene<k>.col} (table de couleurs d'une scène à OU ou à sprites composés) ; grille × couches : un motif et une table par tuile occupée, case par case (section~\ref{sec:export-v9938-grille}) ; mêmes octets sur les trois machines ; \code{EmulatorVerified} (MSX2, MSX2+ et turbo~R, modes simple et composé) \\
   \code{msx2-rom} & idem & \code{base.pat}, \code{base.col}, \code{base.pal}, \code{exemple.asm} (→ \code{exemple.rom} ; mode composé : plans superposés, 8 par rangée ; grille × couches : tuiles décalées, \code{grid\_rom\_layout} à 8 par ligne, R1 = \hex{40} en tuiles 8×8) ; \code{EmulatorVerified} (jalon~3 ; MSX2+ et turbo~R le 26~novembre 2026 ; mode composé le 4~décembre ; grille le 10~décembre) \\
   \code{msx-basic-}\allowbreak\code{sprites} & \code{msx1/hw-sprite} ; \code{hw-sprite-m2} du MSX2, du MSX2+ et du turbo~R (28~novembre 2026) & \code{base.bas} (MSX-BASIC : \code{SCREEN m,t}, chargeur des \code{DATA} vers \code{SPRITE\$(motif)} et, en mode~2, \code{C\$(motif)} ; palette par \code{COLOR=} ; exemple), \code{base.dsk} (720~Ko FAT12 : \code{AUTOEXEC.BAS}, \code{SPRITES.BAS}) ; options (tableau~\ref{tab:msx-basic-options}) ; \code{EmulatorVerified} (section~\ref{sec:basic-msx-archi}) \\
@@ -2436,8 +2438,12 @@ figure~\ref{fig:electron-ecran}.
 \label{sec:exp-alice}
 
 Références \code{[alice]} et \code{[ef9345]}
-\cite{ef9345-ds,mame-ef9345,mame-alice}. Module \fichier{native/alice.rs},
-exporteur \code{alice-chars} (\code{export::AliceChars} ; machine
+\cite{ef9345-ds,mame-ef9345,mame-alice}. Modules \fichier{native/ef9345.rs}
+(formats, \code{Charset}, \code{Screen} : communs avec le VG~5000 depuis
+l'ADR-094, réexportés par \fichier{native/alice.rs}) et
+\fichier{native/alice.rs} (\code{Memory}, \code{c10\_basic}),
+exporteur \code{alice-chars} (\code{export::AliceChars}, qui appelle
+\code{ef9345\_chars\_export(ctx, jeux, "alc", "alf")} ; machine
 \code{alice}, section~\ref{sec:mat-alice}) ; statut
 \code{EmulatorVerified} pour les deux modes (\code{ALICE\_STATUS}) ; source
 de \code{code-c}, \code{code-rust} et \code{code-python}. Disposition :
@@ -2497,6 +2503,54 @@ figure~\ref{fig:ef9345}.
     \bottomrule
   \end{tabularx}
 \end{table}
+
+\subsection{Philips VG~5000 : \code{.vgc}, \code{.vgf} et cassette \code{.k7} (ajout de l'utilisateur, 2026-12-14)}
+\label{sec:exp-vg5000}
+
+Références \code{[vg5000]} et \code{[ef9345]}
+\cite{ef9345-ds,mame-vg5k,mame-vg5k-cas,vg5000-rom}. Exporteur
+\code{vg5000-chars} (\code{export::Vg5000Chars} ; machine \code{vg5000},
+section~\ref{sec:mat-vg5000}) : \code{ef9345\_chars\_export(ctx,
+vg5000\_sets(ctx)?, "vgc", "vgf")}, donc \textbf{mêmes octets}
+qu'\code{alice-chars} (tableau~\ref{tab:vec-alice} ; test
+\code{vg5000\_chars\_match\_alice\_and\_refuse\_non\_compliant\_projects}) ;
+statut \code{EmulatorVerified} (\code{VG5000\_STATUS}) ; source de
+\code{code-c}, \code{code-rust} et \code{code-python}.
+
+Module \fichier{native/vg5000.rs} : \code{ORG} = \hex{\$5000},
+\code{END} = \hex{\$7E00} (sous la pile du BASIC de 16~Ko),
+\code{screen(sets)} (modèle \code{ef9345::Screen} réglé comme le
+programme : \code{DOR} du mode, marge de \code{SPRITE\_MAT}) et la
+cassette \code{.k7} (\code{k7\_file(nom, adresse, données)},
+\code{read\_k7} qui contrôle synchronisations, longueur et somme ;
+\code{K7File}) :
+
+\begin{table}[htbp]
+  \centering
+  \caption{Cassette \code{.k7} du VG~5000 (\code{native::vg5000} ;
+    \texttt{CSAVE} de la ROM~1.1, \hex{\$1EC1}--\hex{\$1F27} ; MAME
+    \code{vg5k\_cas.cpp}).}
+  \label{tab:k7-vg5000}
+  \small
+  \begin{tabularx}{\linewidth}{@{}llX@{}}
+    \toprule
+    Octets & Contenu & Remarque \\
+    \midrule
+    10 & \hex{D3} & synchronisation de l'en-tête \\
+    1 & type & \hex{4D} (\texttt{M}) : code machine, chargé par \texttt{CLOAD"NOM"} sans lancement \\
+    6 & nom & majuscules ou chiffres, complété de \hex{00} \\
+    9 & \hex{00} & mis à zéro par la ROM (\hex{\$1C45}) ; l'octet~13 de l'en-tête porte le lancement automatique \\
+    2, 2 & adresse, longueur & poids faible d'abord \\
+    2 & somme & somme des données sur 16~bits \\
+    10 & \hex{D6} & synchronisation des données ; MAME lit la longueur 4~octets avant le premier \hex{D6} \\
+    $n$, 10 & données, \hex{00} & bloc de $n + 20$~octets pour MAME \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\noindent Vecteur (\code{k7\_header\_matches\_the\_csave\_layout}) : 256~octets
+0 à~255 en \hex{\$5000}, nom \texttt{SPRITE} → en-tête
+\hex{4D 53 50 52 49 54 45} + 9 × \hex{00} + \hex{00 50 00 01 80 7F}.
 
 \subsection{Coleco ADAM : Graphic~II, \code{.g2s} (ajout de l'utilisateur, 2026-12-12)}
 \label{sec:exp-adam}
@@ -6921,6 +6975,69 @@ de \hex{\$3400} à \code{Memory::end()} ; au-delà, exemple omis avec une
 note qui propose \code{memoire=24} ou \code{32}. Tests :
 \code{alice\_example\_positions\_and\_memory},
 \code{alice\_export\_refuses\_non\_compliant\_projects}.
+
+\subsection{Philips VG~5000 : \code{vg5000\_chars} et \code{vg5000\_draw} (ajout de l'utilisateur, 2026-12-14)}
+\label{sec:asm-vg5000}
+
+Exporteur \code{vg5000-asm} (\code{export::Vg5000Asm}), ADR-094 ;
+\code{asm::VG5000\_SPRITE} (texte des deux routines),
+\code{asm::vg5000\_example\_source(\&Vg5000Example \{ sets, chars, frame,
+chars\_len, positions \})}, \code{vg5000\_example\_params},
+\code{vg5000\_example\_binary} ; positions :
+\code{alice\_example\_positions} (mêmes copies que l'Alice). Assembleur :
+\lstinline{sjasmplus} \cite{sjasmplus}, comme les autres machines Z80.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Contrat de \code{vg5000\_chars} et de \code{vg5000\_draw}
+    (commentaires d'en-tête de \code{asm::VG5000\_SPRITE}).}
+  \label{tab:asm-vg5000}
+  \small
+  \begin{tabularx}{\linewidth}{@{}lX@{}}
+    \toprule
+    Élément & Valeur \\
+    \midrule
+    CPU, assembleur & Z80 (VG~5000) ; sjasmplus ; \textbf{relogeable} (sauts \code{JR}/\code{DJNZ}, aucune variable ni adresse absolue) ; 192~octets (\code{VG5000\_SPRITE\_LEN}) \\
+    Entrée & \code{vg5000\_chars} : HL = table \code{.vgc} ; \code{vg5000\_draw} : HL = frame \code{.vgf}, D = colonne (0--39), E = rangée du bulk (0--23) \\
+    Accès & \code{OUT (\$8F)} = \hex{\$20} + $r$ (registre) ou \hex{\$28} + $r$ (avec \code{XQR}, lance la commande), puis \code{OUT}/\code{IN (\$CF)} = donnée \\
+    Effet & comme l'Alice : OCT \hex{\$30} par tranche, KRF \hex{\$00} par cellule opaque, $Y$ = 8 + rangée \\
+    Attente & avant chaque commande, \code{IN (\$CF)} sur R0 jusqu'à bit~7 = 0 \\
+    Sortie & C = 0 dessiné ; C = 1 et rien d'écrit si colonne $+ W > 40$ ou rangée $+ H > 24$ \\
+    Registres & détruisent AF, BC, DE, HL ; préservent IX (\hex{\$47FA}, exigé par l'interruption de la ROM), IY et les registres alternatifs ; \code{LD A,I} + \code{DI} à l'entrée, \code{EI} à la sortie seulement si \code{IFF2} était à~1 ; 8~octets de pile \\
+    Granularité & une cellule ; aucun découpage aux bords \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\fichier{exemple.asm} : \code{org} \hex{\$5000}, les routines, puis le
+pilote \code{start} (\hex{\$50C0}) : \code{DI} ; bit~0 de \hex{\$47FB} à~0
+(plus de recopie de l'écran par la ROM) ; \code{PAT} = \hex{\$77} (codes
+longs), \code{MAT} = \hex{\$2E} (curseur éteint), \code{DOR},
+\code{ROR} = \hex{\$08} par la commande IND ; \code{vg5000\_chars} ;
+25~rangées de 40~cellules unies ; un appel de \code{vg5000\_draw} par
+position ; \code{EI} puis boucle \code{loop: jr loop}, reconnue par
+\crate{sprite-verify}. Table \code{params} (\code{vg5000\_example\_params}) :
+\code{PAT}, \code{MAT}, \code{DOR}, \code{ROR}, B du premier jeu,
+8~octets A du fond, adresses de la table et de la frame (poids faible
+d'abord), nombre et positions ; puis \code{incbin} de la table et de la
+frame.
+
+Le code étant relogeable et sans variable, il est rangé tel quel dans
+\code{asm::VG5000\_EXAMPLE\_CODE} (374~octets, \code{VG5000\_EXAMPLE\_START}
+= \hex{\$C0}, \code{VG5000\_EXAMPLE\_LOOP} = \hex{\$15B}) ; aucune table de
+relocation, et la mémoire relue par \crate{sprite-verify} est comparée
+\textbf{entièrement}. L'export écrit \fichier{exemple.k7}
+(\code{VG5000\_TAPE\_NAME} = \texttt{SPRITE}) \textbf{sans assembleur}. Le
+test \code{vg5000\_example\_matches\_sjasmplus} assemble
+\fichier{exemple.asm} (bichrome et quadrichrome), vérifie que le binaire
+est identique aux octets de la cassette, puis assemble
+\fichier{vg5000\_sprite.asm} seul en \hex{\$6123} et vérifie qu'il donne
+les 192~premiers octets de \code{VG5000\_EXAMPLE\_CODE} (relogeable).
+Taille : de \hex{\$5000} à \code{END} ; le plus grand projet conforme
+(400~caractères) donne 8\,078~octets, sous la limite ; au-delà, refus
+propre. Tests : \code{vg5000\_example\_layout\_and\_tape}, CLI
+(\fichier{sprite-cli/tests/vg5000.rs}), parcours complet
+(\code{vg5000\_full\_workflow}).
 
 \subsection{Atari Falcon : \code{falcon\_draw\_masked} et \code{falcon\_tc\_draw} (jalon~5)}
 \label{sec:asm-falcon}

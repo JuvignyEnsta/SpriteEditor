@@ -283,7 +283,9 @@ du C16 (section~\ref{sec:basic-plus4}), le Forth de l'Hector
 et~90, qui pose les cellules du sprite par \texttt{POKE} dans les
 registres de l'EF9345 (section~\ref{sec:basic-alice}). Les autres machines de l'éditeur sont
 envisagées plus tard ; rien de cela n'est disponible dans cette
-version.
+version. Le Philips VG~5000, qui a le même EF9345, n'a pas d'export BASIC :
+son BASIC n'a pas d'instruction \texttt{OUT} pour atteindre les registres
+du circuit (section~\ref{sec:vg5000}).
 
 Tous les exports BASIC suivent les mêmes principes :
 \begin{itemize}

@@ -467,7 +467,7 @@ fn run_tape(
 /// (3, 4), (2, 5) et son inverse (5, 2) qui partage son caractère, trois
 /// motifs différents, deux cellules unies (caractère vide), une
 /// transparente.
-fn case_bichrome(x: i32, y: i32) -> Option<u32> {
+pub(crate) fn case_bichrome(x: i32, y: i32) -> Option<u32> {
     let (cx, cy) = (x / 8, y / 10);
     let (px, py) = (x % 8, y % 10);
     let pattern = |seed: i32| (px + 2 * py + seed) % 3 == 0 || px == 7;
@@ -486,7 +486,7 @@ fn case_bichrome(x: i32, y: i32) -> Option<u32> {
 
 /// Bichrome 40×30 (5×3 cellules) : diagonales, couleurs variées, cellules
 /// transparentes en damier au centre.
-fn case_bichrome_odd(x: i32, y: i32) -> Option<u32> {
+pub(crate) fn case_bichrome_odd(x: i32, y: i32) -> Option<u32> {
     let (cx, cy) = (x / 8, y / 10);
     if cy == 1 && cx % 2 == 1 {
         return None;
@@ -498,7 +498,7 @@ fn case_bichrome_odd(x: i32, y: i32) -> Option<u32> {
 
 /// Quadrichrome 12×20 (3×2 cellules) : quatre couleurs par cellule, rangs
 /// variés ; une cellule de deux couleurs, une transparente.
-fn case_quadrichrome(x: i32, y: i32) -> Option<u32> {
+pub(crate) fn case_quadrichrome(x: i32, y: i32) -> Option<u32> {
     let (cx, cy) = (x / 4, y / 10);
     let n = (cx + 3 * cy) as u32;
     match n {
@@ -513,7 +513,7 @@ fn case_quadrichrome(x: i32, y: i32) -> Option<u32> {
 
 /// Plein écran bichrome 320×240 : 299 cellules différentes (et le
 /// caractère vide), qui remplissent les trois jeux G'0, G'10 et G'11.
-fn case_full_bichrome(x: i32, y: i32) -> Option<u32> {
+pub(crate) fn case_full_bichrome(x: i32, y: i32) -> Option<u32> {
     let n = (x / 8 + 40 * (y / 10)) as u32;
     let g = n % 299 + 1;
     let k = (x % 8 + 8 * (y % 10)) as u32;
@@ -524,7 +524,7 @@ fn case_full_bichrome(x: i32, y: i32) -> Option<u32> {
 
 /// Plein écran quadrichrome 160×240 : 399 cellules différentes (et le
 /// caractère vide), qui remplissent les jeux Q4 à Q7.
-fn case_full_quadrichrome(x: i32, y: i32) -> Option<u32> {
+pub(crate) fn case_full_quadrichrome(x: i32, y: i32) -> Option<u32> {
     let n = (x / 4 + 40 * (y / 10)) as u32;
     let g = n % 399 + 1;
     let mut set = [n % 8, (n + 1) % 8, (n + 3) % 8, (n + 6) % 8];
@@ -541,7 +541,7 @@ fn case_full_quadrichrome(x: i32, y: i32) -> Option<u32> {
 /// Positions du cas des bords (frame de `w`×`h` cellules) : quatre coins,
 /// le centre, puis deux positions refusées (`colonne + W > 40`, `rangée +
 /// H > 24`).
-fn edge_positions(w: u8, h: u8) -> Vec<(u8, u8)> {
+pub(crate) fn edge_positions(w: u8, h: u8) -> Vec<(u8, u8)> {
     let (r, b) = (40 - w, 24 - h);
     vec![
         (0, 0),

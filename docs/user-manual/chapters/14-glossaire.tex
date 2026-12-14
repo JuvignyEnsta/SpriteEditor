@@ -285,6 +285,11 @@
     \texttt{CALL -1998} efface l'écran de basse résolution
     (section~\ref{sec:basic-a2-appel}). Voir aussi \emph{RESPR, LBYTES,
     CALL} pour le QL.
+  \item[CALL (VG~5000)] instruction du BASIC du VG~5000 qui exécute une
+    routine en code machine à l'adresse donnée en décimal ; \texttt{CALL
+    20672} lance le programme d'exemple de \id{vg5000-asm}. Le BASIC du
+    VG~5000 a \texttt{POKE}, \texttt{PEEK} et \texttt{CALL}, mais pas
+    \texttt{OUT} (section~\ref{sec:vg5000}).
   \item[CALLM (DAI)] instruction du BASIC~V1.1 du DAI qui exécute une
     routine en langage machine à l'adresse donnée ;
     \texttt{CALLM adresse,variable} passe en outre l'adresse d'une
@@ -336,6 +341,13 @@
     de l'Hector (format lu par MAME) : suite d'écrans de 822~octets, un nom
     de 24~caractères puis 21~lignes de 38 ; \texttt{1 LOAD} lit le
     premier, \texttt{-->} le suivant (section~\ref{sec:basic-hector-forth}).
+  \item[Cassette \fichier{.k7} (VG~5000)] fichier de cassette du Philips
+    VG~5000 lu par MAME, sans rapport avec celui de l'Hector : 10~octets
+    \texttt{\$D3}, en-tête de 22~octets (type, nom de 6~caractères,
+    adresse, longueur, somme), 10~octets \texttt{\$D6}, données ;
+    l'exemple de \id{vg5000-asm} y place un fichier de code machine
+    (type~\texttt{M}) chargé en \texttt{\$5000} par \texttt{CLOAD"SPRITE"},
+    lancé par \texttt{CALL~20672} (section~\ref{sec:sauv-vg5000}).
   \item[Cassette \fichier{.k7}] fichier de cassette de l'Hector (format
     lu par MAME) : suite de blocs, chacun précédé de sa longueur (0 =
     256~octets) ; un en-tête de 5~octets donne l'adresse, la longueur et le
@@ -383,10 +395,10 @@
     (\texttt{ca65 exemple.s \&\& ld65 -C exemple.cfg -o exemple.bin
     exemple.o}) et celui de \id{rp6502-asm} (avec \texttt{-{}-cpu 65C02})
     \cite{cc65}.
-  \item[Cellule (Alice)] case de 8~points sur 10~lignes de l'écran de
+  \item[Cellule (Alice, VG~5000)] case de 8~points sur 10~lignes de l'écran de
     l'EF9345 (40 par rangée, 24 rangées et une rangée de service), décrite
     par trois octets C (caractère), B (jeu et attributs), A (couleurs) ;
-    un sprite de l'Alice y est posé \textbf{à la cellule près}, chaque
+    un sprite de l'Alice ou du VG~5000 y est posé \textbf{à la cellule près}, chaque
     cellule entièrement opaque ou transparente (section~\ref{sec:alice}).
   \item[Cellule] sur Oric, octet de l'écran HIRES et les 6 pixels
     horizontaux qu'il couvre ; deux couleurs au plus par cellule. En mode
@@ -601,11 +613,15 @@
     \texttt{PCLEAR} ; lignes tapées de 249~caractères au plus ; la
     cartouche DragonDOS déplace les pages graphiques de 1\,536 à 3\,072
     (section~\ref{sec:basic-dragon}).
-  \item[EF9345] processeur vidéo de Thomson (Alice~32 et~90, Minitel,
-    VG5000) : écran de caractères en 40 ou 80~colonnes, sans bitmap ni
-    sprite matériel, mémoire vidéo privée accessible seulement par ses
-    registres R0 à R7 (en \texttt{\$BF20} sur l'Alice) ; caractères
-    redéfinissables en 40~colonnes, 8~couleurs \cite{ef9345-ds}.
+  \item[EF9345] processeur vidéo de Thomson (Alice~32 et~90, Philips
+    VG~5000, Minitel) : écran de caractères en 40 ou 80~colonnes, sans
+    bitmap ni sprite matériel, mémoire vidéo privée accessible seulement
+    par ses registres R0 à R7 (en \texttt{\$BF20} sur l'Alice, par les
+    ports \texttt{\$8F} et \texttt{\$CF} sur le VG~5000) ; caractères
+    redéfinissables en 40~colonnes, 8~couleurs ; cellules décrites en
+    \textbf{codes longs} (3~octets C, B, A, tous les jeux) ou en
+    \textbf{codes courts} (2~octets, sans le jeu G'11 ni les quadrichromes ;
+    ceux du BASIC du VG~5000) \cite{ef9345-ds}.
   \item[EF9369] circuit de palette du Thomson TO8 : 16 registres, chacun
     choisi parmi 4096 couleurs (4 bits par composante, niveaux non
     linéaires).
@@ -1681,6 +1697,12 @@
     masque de palette (1), bordure (2), mode (3), mémoire étendue (5,
     bit~0 = mémoire linéaire du 640×200 en 16 couleurs), registres de
     palette (\texttt{10h}--\texttt{1Fh}).
+  \item[VG~5000 (Philips)] ordinateur de Philips (1984, aussi vendu
+    sous les marques Radiola et Schneider) : Z80 à 4~MHz, 16~Ko de RAM
+    (32 ou 48~Ko avec une extension), processeur vidéo EF9345 avec 8~Ko de
+    mémoire vidéo, BASIC~1.0 ou 1.1 en ROM ; sa ROM recopie l'écran du
+    BASIC dans l'EF9345 sous interruption (drapeau \texttt{\$47FB}) ;
+    machine \id{vg5000} (section~\ref{sec:vg5000}).
   \item[VGA (Picocomputer)] circuit vidéo du Picocomputer 6502, second
     Raspberry Pi Pico (ou FPGA) qui lit la XRAM : canevas, trois plans,
     modes de texte, de tuiles, bitmap et de sprites (modes~4 et~5), réglés

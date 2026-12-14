@@ -980,6 +980,124 @@ fn alice_full_workflow() {
     std::fs::remove_dir_all(&dir).unwrap();
 }
 
+/// Philips VG 5000 (ADR-094) : projet bichrome de deux frames, sauvegarde et
+/// rechargement, mêmes octets de caractères et de frames que l'Alice
+/// (même circuit), frames relues par le modèle de l'EF9345 réglé comme le
+/// programme d'exemple, cassette `.k7` (en-tête de la ROM, somme) chargée
+/// en `$5000`, conversion vers le quadrichrome.
+#[test]
+fn vg5000_full_workflow() {
+    use sprite_formats::native::ef9345::{BLANK_CODE, encoded_len, plain_attribute};
+    use sprite_formats::native::vg5000::{ORG, read_k7, screen};
+    use sprite_hardware::ef9345::CellKind;
+    let (_, mode) = find_mode("vg5000", "sw-bichrome").unwrap();
+    let size = Size::new(16, 20);
+    let mut p = new_project("vg5000", "sw-bichrome", size);
+    let fr0 = SpriteRef::new(0, 0).anim(0).frame(0);
+    {
+        let f = p.frame_mut(fr0).unwrap();
+        for pt in size.rect().points() {
+            let (cx, cy) = (pt.x / 8, pt.y / 10);
+            let ink = if (cx, cy) == (1, 1) {
+                Ink::Erase
+            } else {
+                let n = (cx + 2 * cy) as u32;
+                Ink::Color(if (pt.x + pt.y) % 3 == 0 { n } else { 7 - n })
+            };
+            f.paint(pt, ink, mode.transparency);
+        }
+    }
+    let copy =
+        sprite_core::tools::transform::shift(p.frame(fr0).unwrap(), 8, 0, true, mode.transparency)
+            .unwrap();
+    let mut h = History::default();
+    h.execute(
+        &mut p,
+        Edit::InsertFrame {
+            anim: fr0.anim,
+            index: 1,
+            frame: Box::new(copy),
+        },
+    )
+    .unwrap();
+    assert!(!validate_project(&p).has_errors());
+    let dir = temp_dir("vg5000");
+    let path = dir.join("vg5000.rsprite");
+    save_project(&path, &p).unwrap();
+    let back = load_project(&path).unwrap();
+    assert_eq!(back, p);
+
+    let files = run_export(&back, "vg5000-chars", &ExportScope::Project).unwrap();
+    let vgc = files.iter().find(|f| f.name.ends_with(".vgc")).unwrap();
+    let vgf = files.iter().find(|f| f.name.ends_with(".vgf")).unwrap();
+    // Même circuit, mêmes blocs : octets identiques à ceux de l'Alice.
+    let mut alice = back.clone();
+    alice.machine = "alice".into();
+    let a = run_export(&alice, "alice-chars", &ExportScope::Project).unwrap();
+    assert_eq!(
+        a.iter().find(|f| f.name.ends_with(".alc")).unwrap().bytes,
+        vgc.bytes
+    );
+    assert_eq!(
+        a.iter().find(|f| f.name.ends_with(".alf")).unwrap().bytes,
+        vgf.bytes
+    );
+    let per_frame = encoded_len(CellKind::Bichrome, size);
+    for k in 0..2 {
+        let bytes = &vgf.bytes[k * per_frame..(k + 1) * per_frame];
+        let f = back.frame(SpriteRef::new(0, 0).anim(0).frame(k)).unwrap();
+        let mut s = screen(sprite_hardware::ef9345::BICHROME_UPPER);
+        s.load_chars(&vgc.bytes).unwrap();
+        for row in 0..25 {
+            let y = if row == 0 { 0 } else { 7 + row as u8 };
+            for col in 0..40 {
+                s.krf(
+                    y,
+                    col,
+                    [BLANK_CODE, 0x80, plain_attribute(CellKind::Bichrome, 4)],
+                );
+            }
+        }
+        assert!(s.draw(bytes, 20, 10).unwrap());
+        assert!(!s.draw(bytes, 39, 0).unwrap());
+        let img = s.render().unwrap();
+        // Marge cyan du BASIC conservée.
+        assert_eq!(img[0], 6);
+        for pt in size.rect().points() {
+            let (x, y) = (8 + 160 + pt.x as usize, 20 + 100 + pt.y as usize);
+            let want = if f.is_opaque(pt, mode.transparency) {
+                f.pixels.get(pt).unwrap() as u8
+            } else {
+                4
+            };
+            assert_eq!(img[y * 336 + x], want, "frame {k} {pt:?}");
+        }
+    }
+    let files = run_export(&back, "vg5000-asm", &ExportScope::Project).unwrap();
+    assert!(files.iter().any(|f| f.name == "vg5000_sprite.asm"));
+    let src = files.iter().find(|f| f.name == "exemple.asm").unwrap();
+    assert!(String::from_utf8_lossy(&src.bytes).contains("org $5000"));
+    let tape = files.iter().find(|f| f.name == "exemple.k7").unwrap();
+    let tape = read_k7(&tape.bytes).unwrap();
+    assert_eq!(
+        (tape.load, tape.name.as_str(), tape.file_type),
+        (ORG, "SPRITE", b'M')
+    );
+    assert!(tape.data.ends_with(&vgf.bytes[..per_frame]));
+    assert!(
+        tape.data
+            .starts_with(sprite_formats::asm::VG5000_EXAMPLE_CODE)
+    );
+
+    let repair = ConversionOptions {
+        repair_blocks: true,
+    };
+    let c = convert_project(&back, "vg5000", "sw-quadrichrome", repair).unwrap();
+    assert!(!c.report.has_errors(), "{:?}", c.report.diagnostics);
+    run_export(&c.project, "vg5000-asm", &ExportScope::Project).unwrap();
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
 /// Coleco ADAM, Graphic II : dessin conforme (2 couleurs par segment de
 /// 8×1), deuxième frame, annulation, sauvegarde et rechargement sans perte,
 /// export natif relu par le modèle d'écran du VDP, cartouche d'exemple,

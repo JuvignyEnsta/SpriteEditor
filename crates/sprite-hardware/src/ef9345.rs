@@ -53,12 +53,28 @@
 //! (attributs non modélisés, laissés à 0) ; jeux de la ROM (G0, G10, G11,
 //! G20, G21 : jeu de caractères de MAME marqué `BAD_DUMP`, voir
 //! `[alice]`).
+//!
+//! ## Partagé par les machines à EF9345
+//!
+//! L'Alice 32/90 ([`crate::profiles::alice`]) et le Philips VG 5000
+//! ([`crate::profiles::vg5000`]) laissent, après le démarrage de leur BASIC,
+//! la même organisation : page en bloc 0 (`ROR` = `$08`), jeux redéfinis du
+//! BASIC dans les blocs 2 et 3 (`DOR` = `$13`), **blocs 4 à 7 libres**
+//! (relevés dans MAME, sections `[alice]` et `[vg5000]` de
+//! `verification.md`). Ce module porte donc aussi ce qui ne dépend que du
+//! circuit : palette ([`PALETTE`]), jeux des deux modes de sprites
+//! ([`Sets`], [`BICHROME_UPPER`], [`QUADRICHROME_UPPER`]), règles et
+//! construction des modes ([`sprite_mode`]). L'accès du processeur au
+//! circuit, la mémoire et les formats de cassette restent dans les profils.
 
 use crate::ColorContext;
-use crate::model::{Constraint, ModeProfile};
+use crate::model::{
+    ColorModel, Constraint, ModeProfile, PaletteColor, PaletteRule, PhysicalPalette, PixelAspect,
+    SizeRule, SpriteKind, SupportLevel,
+};
 use crate::validate::{Diagnostic, Location, Severity, diag};
-use sprite_core::{Frame, Point, Project, Size, SpriteRef, Transparency};
-use sprite_i18n::{t, tr};
+use sprite_core::{Frame, Point, Project, Rgba8, Size, SpriteRef, Transparency};
+use sprite_i18n::{t, tr, ts};
 use std::collections::HashSet;
 
 /// Caractères par rangée (format 40 colonnes).
@@ -181,6 +197,181 @@ pub const fn quadrichrome_b(z: u8) -> u8 {
 /// ```
 pub const fn dor(g0: u8, g1: u8, q: u8) -> u8 {
     ((q & 1) << 7) | (((g1 >> 1) & 7) << 4) | (g0 & 0x0F)
+}
+
+const fn colour(code: u32, name: &'static str, rgb: u32) -> PaletteColor {
+    PaletteColor {
+        code,
+        name,
+        rgb: Rgba8::from_rgb24(rgb),
+    }
+}
+
+/// Les 8 couleurs de l'EF9345, code `R + 2·V + 4·B` (fiche : « the 3 bits
+/// of the color … R, G, B ») ; RVB tout ou rien comme MAME 0.264
+/// (`PALETTE(config, "palette").set_entries(8)` sans initialisation dans
+/// `mc10.cpp` et `vg5k.cpp` : palette par défaut de MAME, bit 0 → rouge,
+/// 1 → vert, 2 → bleu, composantes 0 ou 255).
+pub const PALETTE: &[PaletteColor] = &[
+    colour(0, ts!("noir"), 0x000000),
+    colour(1, ts!("rouge"), 0xFF0000),
+    colour(2, ts!("vert"), 0x00FF00),
+    colour(3, ts!("jaune"), 0xFFFF00),
+    colour(4, ts!("bleu"), 0x0000FF),
+    colour(5, ts!("magenta"), 0xFF00FF),
+    colour(6, ts!("cyan"), 0x00FFFF),
+    colour(7, ts!("blanc"), 0xFFFFFF),
+];
+
+/// Palette physique fixe de l'EF9345 (8 couleurs).
+pub const PHYSICAL: PhysicalPalette = PhysicalPalette::Fixed(PALETTE);
+
+/// Palette par défaut des modes de sprites : les 8 couleurs dans l'ordre
+/// des codes.
+pub const DEFAULT_PALETTE: &[u32] = &[0, 1, 2, 3, 4, 5, 6, 7];
+
+/// Jeux redéfinis d'un mode : blocs `Z`, octets B (bits 7–4) et valeur de
+/// `DOR`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Sets {
+    /// Sorte de cellule.
+    pub kind: CellKind,
+    /// Bloc `Z` de chaque jeu, dans l'ordre des caractères (jeu `s` =
+    /// caractères `100·s` à `100·s + 99`).
+    pub blocks: &'static [u8],
+    /// Octet B de chaque jeu (sans attribut).
+    pub b_bytes: &'static [u8],
+    /// Valeur du registre `DOR`.
+    pub dor: u8,
+}
+
+impl Sets {
+    /// Nombre de caractères redéfinis disponibles (100 par jeu).
+    pub const fn capacity(&self) -> usize {
+        self.blocks.len() * SET_SIZE
+    }
+
+    /// Bloc, octet B et code C du caractère `j` ; `None` au-delà de
+    /// [`Sets::capacity`].
+    ///
+    /// ```
+    /// use sprite_hardware::ef9345::BICHROME_UPPER as s;
+    /// assert_eq!(s.glyph(0), Some((4, 0x80, 0)));
+    /// assert_eq!(s.glyph(104), Some((6, 0xA0, 32)));
+    /// assert_eq!(s.glyph(299), Some((7, 0xB0, 127)));
+    /// assert_eq!(s.glyph(300), None);
+    /// ```
+    pub fn glyph(&self, j: usize) -> Option<(u8, u8, u8)> {
+        let s = j / SET_SIZE;
+        let code = set_code(j % SET_SIZE);
+        Some((*self.blocks.get(s)?, *self.b_bytes.get(s)?, code))
+    }
+}
+
+/// Valeur de `DOR` laissée par le BASIC de l'Alice et par celui du VG 5000
+/// (relevée dans MAME) : G'0 en bloc 3, G'10/G'11 en blocs 2 et 3, jeux
+/// quadrichromes dans les blocs 0 à 7.
+pub const BASIC_DOR: u8 = dor(3, 2, 0);
+
+/// Jeux **bichromes** dans les blocs libres 4, 6 et 7 : G'0 (`B` = `1000
+/// U…`, bloc 4), G'10 (`1010`, bloc 6), G'11 (`1011`, bloc 7) ; `DOR` =
+/// `$34` ; 300 caractères (figure 22 de la fiche).
+pub const BICHROME_UPPER: Sets = Sets {
+    kind: CellKind::Bichrome,
+    blocks: &[4, 6, 7],
+    b_bytes: &[0x80, 0xA0, 0xB0],
+    dor: dor(4, 6, 0),
+};
+
+/// Jeux **quadrichromes** Q4 à Q7 dans les blocs libres 4 à 7 ; `DOR` =
+/// [`BASIC_DOR`] inchangé (bit 7 à 0 : jeux Q0–Q7 dans les blocs 0 à 7) ;
+/// 400 caractères.
+pub const QUADRICHROME_UPPER: Sets = Sets {
+    kind: CellKind::Quadrichrome,
+    blocks: &[4, 5, 6, 7],
+    b_bytes: &[
+        quadrichrome_b(4),
+        quadrichrome_b(5),
+        quadrichrome_b(6),
+        quadrichrome_b(7),
+    ],
+    dor: BASIC_DOR,
+};
+
+/// Règles du mode bichrome : 2 couleurs et masque uniforme par cellule de
+/// 8×10, 300 caractères.
+pub const BICHROME_RULES: &[Constraint] = &[
+    Constraint::ColorsPerBlock {
+        block: Size::new(8, 10),
+        max: 2,
+    },
+    Constraint::UniformBlockMask {
+        block: Size::new(8, 10),
+    },
+    Constraint::Ef9345Characters {
+        kind: CellKind::Bichrome,
+        max: 300,
+    },
+];
+
+/// Règles du mode quadrichrome : 4 couleurs et masque uniforme par cellule
+/// de 4×10, 400 caractères.
+pub const QUADRICHROME_RULES: &[Constraint] = &[
+    Constraint::ColorsPerBlock {
+        block: Size::new(4, 10),
+        max: 4,
+    },
+    Constraint::UniformBlockMask {
+        block: Size::new(4, 10),
+    },
+    Constraint::Ef9345Characters {
+        kind: CellKind::Quadrichrome,
+        max: 400,
+    },
+];
+
+/// Mode de sprites logiciels en caractères redéfinis : écran de 40 × 24
+/// cellules de `sets.kind`, palette fixe de 8 couleurs ([`PHYSICAL`]),
+/// palette du projet libre de 8 entrées, masque par cellule entière,
+/// tailles en cellules entières, règles [`BICHROME_RULES`] ou
+/// [`QUADRICHROME_RULES`] (budget égal à [`Sets::capacity`] des jeux
+/// [`BICHROME_UPPER`] et [`QUADRICHROME_UPPER`]).
+pub const fn sprite_mode(
+    id: &'static str,
+    name: &'static str,
+    sets: Sets,
+    pixel_aspect: PixelAspect,
+    notes: &'static str,
+    references: &'static [&'static str],
+) -> ModeProfile {
+    let cell = sets.kind.cell();
+    let screen = Size::new(COLUMNS * cell.width, BULK_ROWS * cell.height);
+    ModeProfile {
+        id,
+        name,
+        kind: SpriteKind::Software,
+        screen: Some(screen),
+        pixel_aspect,
+        color: ColorModel::Indexed {
+            physical: PHYSICAL,
+            max_entries: 8,
+            rule: PaletteRule::Free,
+        },
+        transparency: Transparency::Mask,
+        size_rule: SizeRule::Cells { cell, max: screen },
+        default_size: Size::new(2 * cell.width, 2 * cell.height),
+        grid: cell,
+        constraints: match sets.kind {
+            CellKind::Bichrome => BICHROME_RULES,
+            CellKind::Quadrichrome => QUADRICHROME_RULES,
+        },
+        limits: None,
+        default_palette: DEFAULT_PALETTE,
+        support: SupportLevel::NativeExport,
+        notes,
+        references,
+        composition: None,
+    }
 }
 
 /// Cellule encodée : tranches du caractère et octet A.
@@ -525,6 +716,31 @@ mod tests {
         // Une seule couleur : tranches nulles.
         let one = quadrichrome_cell(&[4; 40]).unwrap();
         assert_eq!((one.slices, one.attribute), ([0; 10], 0x10));
+    }
+
+    #[test]
+    fn shared_sets_select_free_blocks() {
+        for s in [BICHROME_UPPER, QUADRICHROME_UPPER] {
+            assert_eq!(s.blocks.len(), s.b_bytes.len());
+            assert!(s.blocks.iter().all(|z| (4..8).contains(z)));
+        }
+        assert_eq!(BICHROME_UPPER.capacity(), 300);
+        assert_eq!(QUADRICHROME_UPPER.capacity(), 400);
+        assert_eq!((BICHROME_UPPER.dor, QUADRICHROME_UPPER.dor), (0x34, 0x13));
+        // MAME, quadrichrome40 : B5 → 4, B3 → 2, B4 → 1.
+        for (&z, &b) in QUADRICHROME_UPPER
+            .blocks
+            .iter()
+            .zip(QUADRICHROME_UPPER.b_bytes)
+        {
+            let block = ((b >> 5) & 1) << 2 | ((b >> 3) & 1) << 1 | ((b >> 4) & 1);
+            assert_eq!(block, z);
+            assert_eq!(b & 0xC7, 0xC0);
+        }
+        // Bichrome : G'0 lu en (DOR & 7) << 11, G'10/G'11 en (DOR & 0x30)
+        // << 8, + 0x800 pour G'11.
+        assert_eq!(BICHROME_UPPER.dor & 7, 4);
+        assert_eq!(u32::from(BICHROME_UPPER.dor & 0x30) << 8, 6 << 11);
     }
 
     #[test]

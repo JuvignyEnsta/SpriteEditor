@@ -7,7 +7,7 @@ use crate::model::{MachineProfile, ModeProfile};
 use crate::profiles::{
     adam, alice, amiga, apple2, apple2gs, archimedes, atari, atari8, c64, cga, cpc, cpcplus, dai,
     dragon, ega, electron, enterprise, hector, lynx, msx1, msx2, msx2plus, next, oric, pc, planned,
-    plus4, ql, rp6502, sam, spectrum, tandy, thomson, ti99, vga,
+    plus4, ql, rp6502, sam, spectrum, tandy, thomson, ti99, vg5000, vga,
 };
 use sprite_i18n::ts;
 use std::sync::OnceLock;
@@ -322,6 +322,22 @@ const IMPLEMENTED: &[MachineProfile] = &[
         planned: &[],
         notes: ts!(
             "Processeur vidéo EF9345 sans mode bitmap : sprites logiciels en caractères redéfinis (cellules de 8×10, 2 couleurs, ou 4×10 points doubles, 4 couleurs), positionnés à la cellule près ; 80 colonnes, jeux de la ROM et double taille exclus."
+        ),
+    },
+    MachineProfile {
+        id: "vg5000",
+        name: "Philips VG 5000",
+        family: "Philips",
+        models: &[
+            ts!(
+                "VG 5000 (Z80 à 4 MHz, 16 Ko de RAM, 8 Ko de mémoire vidéo, EF9345 ; BASIC 1.0 ou 1.1)"
+            ),
+            ts!("VG 5000 avec extension de 16 Ko ou de 32 Ko (32 ou 48 Ko de RAM)"),
+        ],
+        modes: vg5000::MODES,
+        planned: &[],
+        notes: ts!(
+            "Processeur vidéo EF9345 sans mode bitmap : sprites logiciels en caractères redéfinis (cellules de 8×10, 2 couleurs, ou 4×10 points doubles, 4 couleurs), positionnés à la cellule près ; EF9345 passé en codes longs, recopie de l'écran par la ROM coupée ; 80 colonnes, codes courts, jeux de la ROM et double taille exclus."
         ),
     },
     MachineProfile {

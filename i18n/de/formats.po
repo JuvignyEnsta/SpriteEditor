@@ -7837,8 +7837,6 @@ msgstr "Programm über 64 KiB hinaus"
 msgid "bloc de {len} octets : plus que les 65 535 adressables par le 6809"
 msgstr "Block von {len} Bytes: mehr als die 65.535, die der 6809 adressieren kann"
 
-
-
 msgid "option nom : « {name} » (1 à 8 lettres majuscules ou chiffres)"
 msgstr "Option nom: „{name}“ (1 bis 8 Großbuchstaben oder Ziffern)"
 
@@ -8553,12 +8551,6 @@ msgstr "alice_sprite.s: Routinen alice_chars (X = Tabelle .alc: lädt die Zeiche
 msgid "{max} caractères redéfinis par sprite"
 msgstr "{max} umdefinierte Zeichen pro Sprite"
 
-msgid "données Alice : {what}"
-msgstr "Alice-Daten: {what}"
-
-msgid "{} caractères redéfinis nécessaires (caractère vide compris), {} disponibles dans la mémoire vidéo de l'Alice"
-msgstr "{} umdefinierte Zeichen nötig (Leerzeichen inbegriffen), {} im Videospeicher der Alice verfügbar"
-
 msgid "taille {}×{} : multiple de {}×{} attendu, 40 × 24 cellules au plus"
 msgstr "Größe {}×{}: Vielfaches von {}×{} erwartet, höchstens 40 × 24 Zellen"
 
@@ -8624,3 +8616,210 @@ msgstr "Micro-Color-BASIC-1.0-Programm für Alice 32 und Alice 90 als Text (.bas
 
 msgid "programme de {} octets : plus que les 65 535 adressables par le 6803"
 msgstr "Programm von {} Bytes: mehr als die 65 535, die der 6803 adressieren kann"
+
+msgid "vg5000_chars, vg5000_draw : sprites en caractères redéfinis de l'EF9345 (format vg5000-chars)."
+msgstr "vg5000_chars, vg5000_draw: Sprites aus umdefinierten Zeichen des EF9345 (Format vg5000-chars)."
+
+msgid "CPU Z80, sjasmplus ; Philips VG 5000 (EF9345 en codes longs, page en bloc 0, ROR = $08)."
+msgstr "CPU Z80, sjasmplus; Philips VG 5000 (EF9345 mit langen Codes, Seite in Block 0, ROR = $08)."
+
+msgid "EF9345 : OUT ($8F) = adresse ($20 + r, ou $28 + r pour lancer la commande de R0),"
+msgstr "EF9345: OUT ($8F) = Adresse ($20 + r, oder $28 + r, um den Befehl in R0 zu starten),"
+
+msgid "puis OUT/IN ($CF) = donnée ; attente de la fin de commande (bit 7 de R0) avant chaque commande."
+msgstr "dann OUT/IN ($CF) = Datum; Warten auf das Befehlsende (Bit 7 von R0) vor jedem Befehl."
+
+msgid "vg5000_chars : HL = table des caractères (N sur 2 octets, poids fort d'abord, puis R6, R7, 10 tranches)."
+msgstr "vg5000_chars: HL = Zeichentabelle (N in 2 Bytes, höherwertiges zuerst, dann R6, R7, 10 Scheiben)."
+
+msgid "vg5000_draw : HL = frame (W, H, puis C, B, A par cellule ; B = 0 : transparente),"
+msgstr "vg5000_draw: HL = Frame (W, H, dann C, B, A pro Zelle; B = 0: transparent),"
+
+msgid "D = colonne (0-39), E = rangée (0-23)."
+msgstr "D = Spalte (0-39), E = Zeile (0-23)."
+
+msgid "Sortie de vg5000_draw : C = 0 dessiné ; C = 1 et rien d'écrit si colonne + W > 40 ou rangée + H > 24."
+msgstr "Ausgabe von vg5000_draw: C = 0 gezeichnet; C = 1 und nichts geschrieben, wenn Spalte + W > 40 oder Zeile + H > 24."
+
+msgid "Détruisent AF, BC, DE, HL ; préservent IX (= $47FA, exigé par l'interruption de la ROM), IY et les"
+msgstr "Zerstören AF, BC, DE, HL; erhalten IX (= $47FA, vom ROM-Interrupt verlangt), IY und die"
+
+msgid "registres alternatifs ; interruptions masquées pendant l'appel, rétablies comme à l'entrée ;"
+msgstr "Schattenregister; Interrupts während des Aufrufs gesperrt, wie beim Eintritt wiederhergestellt;"
+
+msgid "8 octets de pile ; sans variable ni adresse absolue : relogeables."
+msgstr "8 Byte Stack; ohne Variable und absolute Adresse: verschiebbar."
+
+msgid "P/V = IFF2 : interruptions autorisées à l'entrée ?"
+msgstr "P/V = IFF2: Interrupts beim Eintritt erlaubt?"
+
+msgid "N, poids fort d'abord"
+msgstr "N, höherwertiges zuerst"
+
+msgid "R0 : état"
+msgstr "R0: Status"
+
+msgid "bit 7 (occupé) dans C"
+msgstr "Bit 7 (belegt) nach C"
+
+msgid "R1 = tranche"
+msgstr "R1 = Scheibe"
+
+msgid "R6"
+msgstr "R6"
+
+msgid "R7"
+msgstr "R7"
+
+msgid "R0 avec XQR : la commande part"
+msgstr "R0 mit XQR: der Befehl startet"
+
+msgid "interruptions masquées à l'entrée : le rester"
+msgstr "Interrupts beim Eintritt gesperrt: gesperrt lassen"
+
+msgid "P/V = IFF2"
+msgstr "P/V = IFF2"
+
+msgid "frame vide"
+msgstr "leerer Frame"
+
+msgid "B = rangées restantes, C = W"
+msgstr "B = verbleibende Zeilen, C = W"
+
+msgid "D = colonne de gauche"
+msgstr "D = linke Spalte"
+
+msgid "R1 = C"
+msgstr "R1 = C"
+
+msgid "R2 = B"
+msgstr "R2 = B"
+
+msgid "R3 = A"
+msgstr "R3 = A"
+
+msgid "R6 = Y"
+msgstr "R6 = Y"
+
+msgid "R7 = X"
+msgstr "R7 = X"
+
+msgid "R0 avec XQR"
+msgstr "R0 mit XQR"
+
+msgid "C = 0 : dessiné (P/V intact)"
+msgstr "C = 0: gezeichnet (P/V unverändert)"
+
+msgid "C = 1 : refusé, rien d'écrit"
+msgstr "C = 1: abgelehnt, nichts geschrieben"
+
+msgid "Programme VG 5000 d'exemple généré par l'éditeur de sprites rétro."
+msgstr "VG-5000-Beispielprogramm, erzeugt vom Retro-Sprite-Editor."
+
+msgid "CPU Z80 ; assemblage : sjasmplus --raw=exemple.bin exemple.asm"
+msgstr "CPU Z80; Assemblierung: sjasmplus --raw=exemple.bin exemple.asm"
+
+msgid "Binaire brut chargé en ${org}, entrée en start (${start}) ; exemple.k7 contient ces octets :"
+msgstr "Rohbinärdatei geladen bei ${org}, Einsprung bei start (${start}); exemple.k7 enthält diese Bytes:"
+
+msgid "CLOAD\"{name}\" puis CALL {start}."
+msgstr "CLOAD\"{name}\", dann CALL {start}."
+
+msgid "Mémoire : programme et données de ${org} à ${end} au plus (VG 5000 de base, 16 Ko)."
+msgstr "Speicher: Programm und Daten von ${org} bis höchstens ${end} (VG 5000 ohne Erweiterung, 16 KB)."
+
+msgid "interruptions masquées pendant la préparation"
+msgstr "Interrupts während der Vorbereitung gesperrt"
+
+msgid "bit 0 : demande de recopie de l'écran par la ROM"
+msgstr "Bit 0: Anforderung der Bildschirmkopie durch das ROM"
+
+msgid "annulée (elle réécrirait la page en codes courts)"
+msgstr "gelöscht (sie würde die Seite mit kurzen Codes neu schreiben)"
+
+msgid "IND : R1 -> PAT (codes longs)"
+msgstr "IND: R1 -> PAT (lange Codes)"
+
+msgid "IND : R1 -> MAT (curseur éteint)"
+msgstr "IND: R1 -> MAT (Cursor aus)"
+
+msgid "IND : R1 -> DOR (adresses des jeux redéfinis)"
+msgstr "IND: R1 -> DOR (Adressen der umdefinierten Sätze)"
+
+msgid "IND : R1 -> ROR (page en bloc 0, YOR = 8)"
+msgstr "IND: R1 -> ROR (Seite in Block 0, YOR = 8)"
+
+msgid "E = Y du tampon : 0, puis 8 à 31"
+msgstr "E = Puffer-Y: 0, dann 8 bis 31"
+
+msgid "C = rangée de l'écran (0 = rangée de service)"
+msgstr "C = Bildschirmzeile (0 = Dienstzeile)"
+
+msgid "D = colonne"
+msgstr "D = Spalte"
+
+msgid "R1 = 0 : caractère vide"
+msgstr "R1 = 0: leeres Zeichen"
+
+msgid "R2 = B du premier jeu"
+msgstr "R2 = B des ersten Satzes"
+
+msgid "A du fond : couleur (colonne + rangée) mod 8"
+msgstr "A des Hintergrunds: Farbe (Spalte + Zeile) mod 8"
+
+msgid "R7 = colonne"
+msgstr "R7 = Spalte"
+
+msgid "interruptions de la ROM rétablies (sans recopie de l'écran)"
+msgstr "ROM-Interrupts wieder erlaubt (ohne Bildschirmkopie)"
+
+msgid "R1 <- (HL), puis commande E ; HL avancé"
+msgstr "R1 <- (HL), dann Befehl E; HL weitergezählt"
+
+msgid "PAT : codes longs (bit 7 à 0)"
+msgstr "PAT: lange Codes (Bit 7 auf 0)"
+
+msgid "MAT : curseur éteint, marge cyan"
+msgstr "MAT: Cursor aus, cyanfarbener Rand"
+
+msgid "mode {} : pas un mode du VG 5000"
+msgstr "Modus {}: kein Modus des VG 5000"
+
+msgid "vg5000_sprite.asm : routines vg5000_chars et vg5000_draw (Z80, sjasmplus ; {} octets, sans variable, relogeables)."
+msgstr "vg5000_sprite.asm: Routinen vg5000_chars und vg5000_draw (Z80, sjasmplus; {} Bytes, ohne Variable, verschiebbar)."
+
+msgid "programme d'exemple de {} octets : plus que les {room} disponibles de ${:04X} à ${:04X}"
+msgstr "Beispielprogramm mit {} Bytes: mehr als die {room} verfügbaren von ${:04X} bis ${:04X}"
+
+msgid "exemple.asm : « {} », frame {}, aux cellules (colonne, rangée) {} ; {} caractères ; {} octets chargés de ${:04X} à ${:04X}, entrée en ${exec:04X} ; DOR = ${:02X}. sjasmplus --raw=exemple.bin exemple.asm"
+msgstr "exemple.asm: „{}“, Frame {}, an den Zellen (Spalte, Zeile) {}; {} Zeichen; {} Bytes geladen von ${:04X} bis ${:04X}, Einsprung bei ${exec:04X}; DOR = ${:02X}. sjasmplus --raw=exemple.bin exemple.asm"
+
+msgid "exemple.k7 : CLOAD\"{VG5000_TAPE_NAME}\" puis CALL {exec} (cassette au format de la ROM du VG 5000, fichier de code machine ; MAME : -cass exemple.k7). Le programme ne rend pas la main au BASIC."
+msgstr "exemple.k7: CLOAD\"{VG5000_TAPE_NAME}\", dann CALL {exec} (Kassette im Format des VG-5000-ROM, Maschinencodedatei; MAME: -cass exemple.k7). Das Programm kehrt nicht zum BASIC zurück."
+
+msgid "Philips VG 5000 : caractères redéfinis de l'EF9345 et frames en cellules (C, B, A)"
+msgstr "Philips VG 5000: umdefinierte Zeichen des EF9345 und Frames in Zellen (C, B, A)"
+
+msgid "Mêmes formats que alice-chars (même circuit, mêmes blocs libres). Table des caractères .vgc, commune aux sprites exportés : nombre N sur 2 octets (poids fort d'abord), puis 12 octets par caractère : R6, R7 du pointeur principal pour la tranche 0, puis 10 tranches (tranche t écrite par la commande OCT $30 avec R7 + 4t). Caractère 0 vide ; caractère j = code j mod 100 (0 à 3, puis 32 à 127) du jeu j / 100 (bichrome : G'0, G'10, G'11 en blocs 4, 6, 7, DOR = $34 ; quadrichrome : Q4 à Q7 en blocs 4 à 7, DOR = $13). Frame .vgf : largeur W et hauteur H en cellules, puis par rangée et par cellule les octets C, B, A écrits par la commande KRF ($00) ; B = 0 : cellule transparente. L'EF9345 doit être en codes longs (PAT = $77 ; le BASIC du VG 5000 emploie les codes courts) et la recopie de l'écran par la ROM coupée (bit 0 de $47FB à 0)."
+msgstr "Gleiche Formate wie alice-chars (gleicher Chip, gleiche freie Blöcke). Zeichentabelle .vgc, gemeinsam für die exportierten Sprites: Anzahl N in 2 Bytes (höherwertiges zuerst), dann 12 Bytes pro Zeichen: R6, R7 des Hauptzeigers für Scheibe 0, dann 10 Scheiben (Scheibe t geschrieben vom OCT-Befehl $30 mit R7 + 4t). Zeichen 0 leer; Zeichen j = Code j mod 100 (0 bis 3, dann 32 bis 127) des Satzes j / 100 (bichrom: G'0, G'10, G'11 in Blöcken 4, 6, 7, DOR = $34; vierfarbig: Q4 bis Q7 in Blöcken 4 bis 7, DOR = $13). Frame .vgf: Breite W und Höhe H in Zellen, dann pro Zeile und Zelle die vom KRF-Befehl ($00) geschriebenen Bytes C, B, A; B = 0: transparente Zelle. Der EF9345 muss mit langen Codes arbeiten (PAT = $77; das BASIC des VG 5000 verwendet kurze Codes) und die Bildschirmkopie durch das ROM abgeschaltet sein (Bit 0 von $47FB auf 0)."
+
+msgid "Philips VG 5000 : routines Z80 de l'EF9345 (sjasmplus) + cassette .k7 d'exemple"
+msgstr "Philips VG 5000: Z80-Routinen für den EF9345 (sjasmplus) + Beispielkassette .k7"
+
+msgid "vg5000_sprite.asm : routines vg5000_chars (HL = table .vgc : charge les caractères par la commande OCT) et vg5000_draw (HL = frame .vgf, D = colonne 0 à 39, E = rangée 0 à 23 : une commande KRF par cellule opaque, page en bloc 0 avec ROR = $08 ; C = 1 et rien d'écrit si la frame déborde) ; CPU Z80, sjasmplus ; EF9345 par OUT ($8F) (adresse $20 + r, $28 + r pour lancer la commande) et OUT ($CF) (donnée), attente de la fin de chaque commande (bit 7 de R0) ; détruisent AF, BC, DE, HL, préservent IX (exigé par l'interruption de la ROM) ; interruptions masquées pendant l'appel ; relogeables ; positionnement à la cellule. exemple.asm : sjasmplus --raw=exemple.bin exemple.asm produit le binaire chargé en $5000 ; exemple.k7 contient les mêmes octets pour CLOAD\"SPRITE\" puis CALL 20672 : le programme coupe la recopie de l'écran par la ROM (bit 0 de $47FB), passe l'EF9345 en codes longs (PAT), éteint le curseur (MAT), règle DOR, charge les caractères, remplit l'écran (rangée de service comprise) de cellules unies de couleur (colonne + rangée) mod 8, affiche la première frame à quatre positions au plus puis boucle, interruptions rétablies."
+msgstr "vg5000_sprite.asm: Routinen vg5000_chars (HL = Tabelle .vgc: lädt die Zeichen mit dem OCT-Befehl) und vg5000_draw (HL = Frame .vgf, D = Spalte 0 bis 39, E = Zeile 0 bis 23: ein KRF-Befehl pro deckender Zelle, Seite in Block 0 mit ROR = $08; C = 1 und nichts geschrieben, wenn der Frame überläuft); CPU Z80, sjasmplus; EF9345 über OUT ($8F) (Adresse $20 + r, $28 + r zum Starten des Befehls) und OUT ($CF) (Datum), Warten auf das Ende jedes Befehls (Bit 7 von R0); zerstören AF, BC, DE, HL, erhalten IX (vom ROM-Interrupt verlangt); Interrupts während des Aufrufs gesperrt; verschiebbar; zellgenaue Positionierung. exemple.asm: sjasmplus --raw=exemple.bin exemple.asm erzeugt die bei $5000 geladene Binärdatei; exemple.k7 enthält dieselben Bytes für CLOAD\"SPRITE\", dann CALL 20672: das Programm schaltet die Bildschirmkopie durch das ROM ab (Bit 0 von $47FB), stellt den EF9345 auf lange Codes um (PAT), schaltet den Cursor aus (MAT), setzt DOR, lädt die Zeichen, füllt den Bildschirm (Dienstzeile inbegriffen) mit einfarbigen Zellen der Farbe (Spalte + Zeile) mod 8, zeigt den ersten Frame an höchstens vier Positionen und läuft dann in einer Schleife, Interrupts wieder erlaubt."
+
+msgid "données EF9345 : {what}"
+msgstr "EF9345-Daten: {what}"
+
+msgid "{} caractères redéfinis nécessaires (caractère vide compris), {} disponibles dans la mémoire vidéo de l'EF9345"
+msgstr "{} umdefinierte Zeichen nötig (Leerzeichen inbegriffen), {} im Videospeicher des EF9345 verfügbar"
+
+msgid "nom de cassette « {name} » : 1 à 6 lettres majuscules ou chiffres"
+msgstr "Kassettenname „{name}“: 1 bis 6 Großbuchstaben oder Ziffern"
+
+msgid "{} octets : plus que les 65 535 adressables par le Z80"
+msgstr "{} Bytes: mehr als die 65 535, die der Z80 adressieren kann"
+
+msgid "cassette VG 5000 : {what}"
+msgstr "VG-5000-Kassette: {what}"

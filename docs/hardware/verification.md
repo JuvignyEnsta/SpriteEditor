@@ -4208,8 +4208,13 @@ l'utilisateur ; BBC Micro et Master (même BASIC, autre écran et autre
 ### [ef9345] Thomson EF9345 — cellules de caractère, jeux redéfinis, mémoire vidéo privée (2026-12-14, ADR-092)
 
 Processeur vidéo de l'Alice 32 et de l'Alice 90 (section `[alice]`
-ci-dessous), aussi employé par le Minitel et le Philips VG5000 (non
-traités ici). Module `sprite_hardware::ef9345`.
+ci-dessous) et du Philips VG 5000 (section `[vg5000]`, ADR-094), aussi
+employé par le Minitel (non traité). Module `sprite_hardware::ef9345` :
+règles des cellules, budget `ef9345.characters`, codage des jeux
+redéfinis, palette, jeux des blocs libres 4 à 7 (`BICHROME_UPPER`,
+`QUADRICHROME_UPPER`) et modes de sprites (`sprite_mode`), communs aux
+deux machines ; formats `.alc`/`.vgc` et `.alf`/`.vgf`, modèle de l'écran
+(`Screen`) dans `sprite_formats::native::ef9345`.
 
 **Sources** (lues le 2026-12-14) :
 
@@ -4521,6 +4526,164 @@ sous `target/verify/alice-basic/` seulement, sans ROM.
   pas vérifié (documenté comme à éviter) ;
 - en bichrome, `DOR` = `$34` reste en place à la fin : le jeu G'11 du
   BASIC est remplacé (manifeste, manuel).
+
+### [vg5000] Philips VG 5000 — sprites en caractères redéfinis de l'EF9345 (demande de l'utilisateur, 2026-12-14, ADR-094)
+
+Machine absente du cahier d'inception : ajout demandé par l'utilisateur.
+Identifiant `vg5000`. Même processeur vidéo que l'Alice (section
+`[ef9345]`) : ni bitmap ni sprite matériel, sprites en caractères
+redéfinis ; processeur Z80. Tranche : profil, deux modes (ceux de
+l'Alice), exports natifs et Z80, programme d'exemple sur cassette `.k7`,
+vérification dans MAME ; pas d'export BASIC (recommandation dans
+l'ADR-094).
+
+**Sources** (lues le 2026-12-14) :
+
+- **MAME 0.264** `src/mame/philips/vg5k.cpp` (le pilote s'appelle `vg5k`) :
+  Z80 à `XTAL(4'000'000)` ; RAM en `$4000` : 16 Ko par défaut, options
+  `32K` et `48K` (`-ramsize`, extension installée en `$8000`) ; EF9345 par
+  les ports d'E/S `map(0x8f, 0x8f).w(ef9345_offset_w)` (adresse) et
+  `map(0xcf, 0xcf).rw(ef9345_io_r, ef9345_io_w)` (donnée ; registre = bits
+  2–0 de l'adresse, `XQR` = bit 3) ; interruption `irq_timer` périodique
+  de **20 ms**, ligne tenue **100 µs** ; état d'attente simulé sur M1 ;
+  écran `set_refresh_hz(50)`, `set_size(336, 300)`, zone visible
+  336×270 ; `PALETTE` de 8 entrées ; ROM `vg5k11.bin` (BIOS `v11`, CRC
+  `a6f4a0ea`) et `vg5k10.bin` (BIOS `v10`, CRC `57983260`, **`BAD_DUMP`**),
+  `charset.rom` (CRC `b2f49eb3`, **`BAD_DUMP`**) ; pilote marqué
+  `MACHINE_NOT_WORKING` ; cassettes `.k7` seulement.
+- **MAME 0.264** `src/lib/formats/vg5k_cas.cpp` : format `.k7` (en-tête
+  synchronisé par `$D3`, données par `$D6` ; taille d'un bloc = longueur lue
+  4 octets avant le premier `$D6` + 20).
+- **ROM 1.1 et 1.0 désassemblées** (`z88dk-dis`, extraction temporaire sous
+  `target/verify/`, supprimée) : démarrage en `$1000`, taille de la RAM
+  par écriture et relecture, pile en haut de la RAM ; `IX` = `$47FA` ;
+  table d'initialisation de l'EF9345 en `$1179` (TGS, MAT, PAT, DOR,
+  ROR) ; interruption `RST $38` (`IM 1`) en `$0038` : appel du crochet
+  `$47D0` (30 × `RET`), `DEC (IX+0)`, et une fois sur 10 (rechargé de
+  `IX+2` = 10) test **et remise à 0** du bit 0 de `IX+1` (`$47FB`) ; s'il
+  était à 1, **recopie de toute la page** depuis la copie en RAM
+  (`$4000`, 2 octets par cellule, commandes `KRG`, `MAT` réécrit) ;
+  toujours `INC (IX+6)` (`$4800`), puis `EI`/`RET` (`$0186`) ; mêmes
+  adresses dans les deux versions. `SETET`/`SETEG` (`$0D85`) : pointeur
+  auxiliaire, bloc 3 (ET = G'0) ou bloc 2 (EG = G'10), commande `OCT`
+  `$34`, puis `IX+1` = 1. `CSAVE` (`$1EC1`–`$1F27`) : 10 × `$D3`, en-tête
+  de 22 octets (`$4810`), 10 × `$D6`, données, 10 × `$00` ; en-tête : type,
+  nom sur 6 octets, 9 octets mis à 0 (`$1C45`, l'octet 13 recevant le
+  drapeau de lancement automatique), adresse, longueur, somme des
+  données sur 16 bits, poids faible d'abord.
+- **Triceraprog**, « VG5000µ, arrangement de la mémoire vidéo »
+  (<https://triceraprog.fr/en/vg5000m-arrangement-de-la-memoire-video.html>) :
+  organisation de la mémoire vidéo du VG 5000 et usage qu'en fait la ROM
+  (source secondaire, confiance moyenne ; chaque fait retenu est confirmé
+  par la ROM désassemblée ou par une mesure).
+- **ROM de l'utilisateur** : `vg5k.zip` (jeu de MAME) dans
+  `Philips/VG5000`, lu **en place** par `-rompath`.
+
+**Mesures** (sondes de `sprite-verify vg5000` en mode sonde, MAME 0.264,
+2026-12-14, BIOS `v11` et `v10`, 16, 32 et 48 Ko) : écran « VG 5000 BASIC
+version 1.1 / 13758 octets disponibles / Ok! » sur marge cyan ;
+registres après le démarrage : `TGS` = `$00`, `MAT` = `$6E`, `PAT` =
+`$F7` (**codes courts**), `DOR` = `$13`, `ROR` = `$08` ; `$47FA`… :
+compteur, `$47FB` = `$00`, `$47FC` = `$0A`, `$47FD` = `$6E` ; début du
+programme BASIC `$49FC` ; haut de la mémoire `$7FFC`, `$BFFC`, `$FFFC` et
+pile `$7FBE`, `$BFBE`, `$FFBE` (16, 32, 48 Ko : l'extension est vue) ;
+mémoire vidéo : page en codes courts dans les blocs 0 et 1, 8 octets dans
+le bloc 3 (jeu ET), blocs 2 et 4 à 7 vides. `CLOADM` est refusé
+(« Opérande mal adapté ») : `CLOAD"NOM"` charge un fichier de type `'M'` à
+l'adresse de son en-tête, sans le lancer (« Trouvé:NOM ») ; le script
+lance la lecture (`play()`). Le compteur `$4800` avance d'environ
+**3 par image** dans MAME : la ligne d'interruption reste active 100 µs,
+plus longtemps que la routine quand elle ne recopie pas l'écran (la
+routine est donc reprise ; effet propre à l'émulation, sans conséquence
+pour les sprites).
+
+**Décisions** (`profiles::vg5000`, `ef9345`) :
+
+- mêmes **modes, jeux et règles que l'Alice** (`sw-bichrome` : G'0,
+  G'10, G'11 dans les blocs 4, 6, 7, `DOR` = `$34`, 300 caractères ;
+  `sw-quadrichrome` : Q4 à Q7 dans les blocs 4 à 7, `DOR` = `$13`,
+  400 caractères ; cellule entière opaque ou transparente ; positionnement
+  à la cellule ; palette de 8 couleurs) : même circuit, mêmes blocs
+  libres ; les constantes et la construction des modes sont **partagées**
+  (`ef9345::BICHROME_UPPER`, `QUADRICHROME_UPPER`, `sprite_mode`) ;
+- le BASIC laisse l'EF9345 en **codes courts**, où G'11 et les
+  quadrichromes sont inaccessibles (fiche) : le programme passe en
+  **codes longs** (`PAT` = `$77`), page dans les blocs 0 à 2 (le bloc 2
+  des caractères de `SETEG` est écrasé ; ceux de `SETET`, bloc 3, restent),
+  et éteint le curseur (`MAT` = `$2E` : bit 6 à 0, sinon l'EF9345
+  complémente la cellule du pointeur principal ; marge cyan conservée) ;
+- **recopie de l'écran par la ROM** : le programme masque les
+  interruptions pendant sa préparation, remet à 0 le bit 0 de `$47FB`,
+  écrit la page, puis **rétablit les interruptions** et ne fait plus
+  rien qui passe par l'écran du BASIC ; la routine d'interruption de la
+  ROM continue de tourner (compteur `$4800`) ; écarté : masquer les interruptions pour toujours (le
+  système ne tourne plus), écrire dans la copie en RAM (codes courts
+  seulement, sans G'11 ni quadrichrome) ;
+- routines **relogeables** (sauts relatifs seulement, aucune variable ;
+  `LD A,I` garde `IFF2` pour rendre les interruptions telles qu'à
+  l'entrée) ; `IX` préservé (l'interruption de la ROM l'emploie) ;
+- programme d'exemple en `$5000` (au-dessus du programme BASIC vide), fini
+  avant `$7E00` (sous la pile du BASIC de 16 Ko) : le plus gros exemple
+  possible (400 caractères) occupe 8 078 octets, il tient dans le VG 5000
+  de base : **pas d'option `memoire`** ; l'exemple fonctionne aussi avec
+  les extensions.
+
+**Formats** : `vg5000-chars` (`.vgc`, `.vgf` : **mêmes octets** que
+`.alc`, `.alf` d'`alice-chars`, fonction commune `ef9345_chars_export`) ;
+`vg5000-asm` : routines `vg5000_chars` et `vg5000_draw` (Z80, sjasmplus,
+192 octets ; attente de la fin de chaque commande, bit 7 de R0, par
+`IN ($CF)` après `OUT ($8F),$20` ; interruptions masquées pendant
+l'appel), `exemple.asm` dont le binaire (`sjasmplus --raw`) est
+**identique** aux octets de `exemple.k7` construite par l'éditeur à
+partir du code pré-assemblé (374 octets, `VG5000_EXAMPLE_CODE`), d'une
+table de paramètres, des caractères et de la première frame ; `CLOAD"SPRITE"`
+puis `CALL 20672` (`$50C0`).
+
+**Vérification** (`sprite-verify vg5000`, 2026-12-14, MAME 0.264 sans
+fenêtre ; à 3 s de temps émulé, frappe de `CLOAD"SPRITE"` et lecture de
+la cassette ; quand la zone chargée a la somme attendue, frappe de `CALL
+20672` ; dès que le Z80 est sur la boucle finale, 100 images d'attente ;
+contrôles : compteur `$4800` avancé d'au moins une unité par image,
+`$47FB` à 0, processeur dans la boucle ou l'interruption ; mémoire relue
+et comparée au binaire de sjasmplus ; capture de 336×270 comparée
+**entièrement** (90 720 pixels) au modèle `native::ef9345::Screen`
+réglé comme le programme, lui-même confronté à la peinture directe de
+l'image éditée) :
+
+| Cas | Contenu | Machines | Résultat |
+|---|---|---|---|
+| `bichrome-32` | 32×20, paires de couleurs (0,7) (1,6) (3,4) (2,5), motif et inverse, cellules unies et transparente | BASIC 1.1 et 1.0, 16 Ko | **0 pixel différent** |
+| `bichrome-40` | 40×30, diagonales, cellules transparentes | 1.1, 16 Ko | **0 pixel différent** |
+| `quadrichrome-12` | 12×20, 4 couleurs par cellule, cellule de 2 couleurs et transparente | 1.1 et 1.0, 16 Ko | **0 pixel différent** |
+| `bichrome-bords` | 32×20 aux quatre coins et au centre, deux positions refusées (rien d'écrit) | 1.1, 16 Ko | **0 pixel différent** |
+| `quadrichrome-bords` | 12×20, mêmes bords et refus | 1.0, 16 Ko | **0 pixel différent** |
+| `bichrome-plein` | 320×240, 300 caractères (G'0, G'10, G'11 pleins), 6 878 octets | 1.1 en 16, 32 et 48 Ko | **0 pixel différent** |
+| `quadrichrome-plein` | 160×240, 400 caractères (Q4 à Q7 pleins), 8 078 octets | 1.1 en 16 Ko, 1.0 en 48 Ko | **0 pixel différent** |
+| `recopie` | 32×20, puis bit 0 de `$47FB` mis à 1 par le script | 1.1, 16 Ko | **0 pixel différent** avant ; après 30 images, **2 667 pixels différents** (page réécrite par la ROM, qui a remis le bit à 0) : cas négatif attendu |
+
+13 exécutions, mémoire chargée identique au binaire dans toutes, boucle
+atteinte dans toutes (de 23,0 à 61,4 s de temps émulé, surtout la
+cassette), 297 interruptions comptées en 2 s après la boucle, `$47FB` = 0.
+Aucun processus `mame` restant (`ps`) ; répertoires de travail sous
+`target/verify/vg5000/` seulement, sans ROM.
+
+**Désaccords et réserves** :
+
+- ROM 1.0 et `charset.rom` marquées **`BAD_DUMP`** dans MAME, pilote
+  **`MACHINE_NOT_WORKING`** : la vérification ne dépend d'aucun caractère
+  de la ROM (toutes les cellules sont redéfinies) et les résultats sont
+  identiques avec les deux ROM ; la rangée de service et le texte du BASIC
+  peuvent différer du matériel ;
+- MAME n'applique pas `BUSY` (section `[ef9345]`) ; l'attente est faite
+  comme l'exige la fiche ;
+- la fréquence de l'interruption (20 ms) et sa durée (100 µs) sont celles
+  de MAME ; l'origine matérielle du signal n'est pas vérifiée (la
+  solution retenue n'en dépend pas : elle coupe la recopie par le
+  drapeau, quelle que soit la cadence) ;
+- un programme qui revient au BASIC ou affiche par `PRINT` remet le
+  drapeau à 1 : la page de sprites est alors réécrite en codes courts
+  (cas `recopie`) ; couleurs du signal, ratio des pixels non mesurés ;
+  rien d'essayé sur matériel.
 
 ### [atari-st] Atari ST / STE — sprites logiciels en bitplans (jalon 4)
 

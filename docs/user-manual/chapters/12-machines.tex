@@ -1034,6 +1034,60 @@ vidéo et écrit leurs codes dans les cellules de l'écran.
   \label{fig:alice-cellules}
 \end{figure}
 
+\subsection{Philips VG~5000 (\id{vg5000}) --- EF9345}
+\label{sec:vg5000}
+
+Ajouté à la demande de l'utilisateur (14~décembre 2026) ; machine absente
+du cahier d'inception. Le \textbf{VG~5000} de Philips (1984, aussi vendu
+sous les marques Radiola et Schneider) a un processeur \textbf{Z80} à
+4~MHz, 16~Ko de RAM (32 ou 48~Ko avec une extension), un BASIC en ROM
+(versions 1.0 et 1.1) et le \textbf{même processeur vidéo} que les Alice :
+le Thomson EF9345 avec sa mémoire privée de 8~Ko
+\cite{ef9345-ds,mame-vg5k,vg5000-rom,triceraprog-vg5000}.
+
+Tout ce qui est dit des Alice (section~\ref{sec:alice}) vaut donc pour le
+VG~5000 : \textbf{mêmes modes} \id{sw-bichrome} (cellules de 8×10~points,
+2~couleurs parmi 8, 300~caractères) et \id{sw-quadrichrome} (cellules de
+4×10~points doubles, 4~couleurs, 400~caractères), mêmes 8~couleurs, même
+transparence par cellule entière, même placement \textbf{à la cellule
+près}, même compte des caractères sur toutes les frames
+(figure~\ref{fig:alice-cellules}). Un projet de l'Alice se convertit vers
+le VG~5000 (et inversement) \textbf{sans perte}. Ce qui change tient à la
+machine :
+\begin{itemize}
+  \item Le BASIC du VG~5000 se sert de l'EF9345 en \textbf{codes
+    courts}, où les jeux G'11 et quadrichromes sont inaccessibles. Le
+    programme d'exemple passe le circuit en \textbf{codes longs} et
+    éteint le curseur ; les caractères redéfinis par \texttt{SETEG} sont
+    alors perdus, ceux de \texttt{SETET} restent.
+  \item La ROM garde une copie de l'écran en mémoire et la
+    \textbf{recopie} dans l'EF9345 sous interruption dès que le BASIC a
+    écrit à l'écran : une page de sprites serait aussitôt effacée. Le
+    programme coupe cette recopie (bit~0 de l'octet \texttt{\$47FB}),
+    puis laisse les interruptions tourner. Conséquence : après avoir
+    affiché des sprites, un programme \textbf{ne doit plus rien écrire
+    par le BASIC} (\texttt{PRINT}, retour à \texttt{Ok}) ; sinon la ROM
+    réécrit la page (cas vérifié).
+  \item Programme d'exemple en \texttt{\$5000} ; il tient dans le
+    VG~5000 de base, même avec 400~caractères, et fonctionne aussi avec
+    les extensions : pas d'option de mémoire.
+  \item Non retenus : les codes courts (jeux de \texttt{SETET} et
+    \texttt{SETEG}, 96~caractères chacun), le format 80~colonnes, la double
+    taille et les attributs, les caractères de la ROM (copie de MAME
+    douteuse).
+  \item Exports : \id{vg5000-chars} (mêmes fichiers que
+    \id{alice-chars}, extensions \fichier{.vgc} et \fichier{.vgf}) et
+    \id{vg5000-asm} (routines Z80 et cassette \fichier{.k7} d'exemple
+    chargée par \texttt{CLOAD"SPRITE"} puis lancée par
+    \texttt{CALL~20672}), \textbf{validés par émulateur} (MAME 0.264,
+    BASIC 1.1 et 1.0, 16, 32 et 48~Ko, ROM de l'utilisateur ;
+    section~\ref{sec:sauv-vg5000}) ; \id{png-atlas} et générateurs de
+    code. Pas d'export BASIC : le BASIC du VG~5000 n'a pas
+    d'instruction \texttt{OUT} pour écrire dans l'EF9345.
+  \item Non fait (prochaines versions) : export BASIC, positionnement au
+    point près, essai sur matériel.
+\end{itemize}
+
 \subsection{MSX2 (\id{msx2}) --- VDP V9938}
 \label{sec:msx2}
 

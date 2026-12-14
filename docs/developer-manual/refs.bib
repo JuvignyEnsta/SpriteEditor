@@ -1344,7 +1344,7 @@
   organization = {SGS-Thomson Microelectronics},
   year         = {1995},
   month        = {3},
-  note         = {Fiche technique de 38~pages, PDF \url{https://www.goto10.fr/minitel/specifications/ef9345.pdf} (consulté le 2026-12-14). Organisation de la mémoire (blocs $Z$ de 1~Ko, figure~11), codes longs C, B, A en 40~colonnes (figures 13 à~16), caractères bichromes et quadrichromes, jeux redéfinis de 100~caractères en 40~colonnes seulement (registre DOR, figures 21 à~23), registres R0--R7, état \texttt{BUSY}, commandes KRF, OCT, IND (tableau~4) ; références \texttt{[ef9345]} et \texttt{[alice]}}
+  note         = {Fiche technique de 38~pages, PDF \url{https://www.goto10.fr/minitel/specifications/ef9345.pdf} (consulté le 2026-12-14). Organisation de la mémoire (blocs $Z$ de 1~Ko, figure~11), codes longs C, B, A en 40~colonnes (figures 13 à~16), caractères bichromes et quadrichromes, jeux redéfinis de 100~caractères en 40~colonnes seulement (registre DOR, figures 21 à~23), registres R0--R7, état \texttt{BUSY}, commandes KRF, OCT, IND (tableau~4) ; références \texttt{[ef9345]}, \texttt{[alice]} et \texttt{[vg5000]}}
 }
 
 @online{mame-ef9345,
@@ -1385,4 +1385,36 @@
   howpublished = {ROM de l'utilisateur (\texttt{alice32.zip}), lue en place par MAME~0.264 ; non diffusée},
   year         = {1984},
   note         = {Micro Color BASIC~1.0 (\texttt{CLOADM}, \texttt{EXEC}), registres de l'EF9345 et pointeurs du BASIC mesurés, utilisée par \texttt{sprite-verify alice} pour les pilotes \texttt{alice32} et \texttt{alice90} ; référence \texttt{[alice]}}
+}
+
+@online{mame-vg5k,
+  author  = {{MAMEdev}},
+  title   = {{MAME} 0.264 : pilote du Philips VG~5000 (src/mame/philips/vg5k.cpp)},
+  url     = {https://github.com/mamedev/mame/blob/mame0264/src/mame/philips/vg5k.cpp},
+  urldate = {2026-12-14},
+  note    = {Z80 à 4~MHz, RAM en \texttt{\$4000} (16~Ko, options 32 et 48~Ko), EF9345 par les ports \texttt{\$8F} (adresse) et \texttt{\$CF} (donnée), interruption toutes les 20~ms tenue 100~µs, écran de 336×270 à 50~Hz, palette de 8~couleurs, ROM \texttt{vg5k11.bin} et \texttt{vg5k10.bin} (\texttt{BAD\_DUMP}), \texttt{charset.rom} \texttt{BAD\_DUMP}, \texttt{MACHINE\_NOT\_WORKING} ; pilote utilisé par \texttt{sprite-verify vg5000} ; référence \texttt{[vg5000]}}
+}
+
+@online{mame-vg5k-cas,
+  author  = {{MAMEdev}},
+  title   = {{MAME} 0.264 : format de cassette du VG~5000 (src/lib/formats/vg5k\_cas.cpp)},
+  url     = {https://github.com/mamedev/mame/blob/mame0264/src/lib/formats/vg5k_cas.cpp},
+  urldate = {2026-12-14},
+  note    = {Fichiers \texttt{.k7} : synchronisation \texttt{\$D3} de l'en-tête et \texttt{\$D6} des données, taille d'un bloc ; référence \texttt{[vg5000]}}
+}
+
+@online{triceraprog-vg5000,
+  author  = {{Triceraprog}},
+  title   = {{VG5000µ}, arrangement de la mémoire vidéo},
+  url     = {https://triceraprog.fr/en/vg5000m-arrangement-de-la-memoire-video.html},
+  urldate = {2026-12-14},
+  note    = {Mémoire vidéo du VG~5000 et usage qu'en fait la ROM (source secondaire ; faits retenus confirmés par la ROM et par des mesures dans MAME) ; référence \texttt{[vg5000]}}
+}
+
+@misc{vg5000-rom,
+  author       = {{Philips}},
+  title        = {ROM du VG~5000, BASIC~1.0 et~1.1 (jeu \texttt{vg5k} de MAME : \texttt{vg5k10.bin}, \texttt{vg5k11.bin}, \texttt{charset.rom})},
+  howpublished = {ROM de l'utilisateur (\texttt{vg5k.zip}), lue en place par MAME~0.264 ; non diffusée},
+  year         = {1984},
+  note         = {Désassemblée (z88dk-dis) pour la routine d'interruption (recopie de l'écran, drapeau \texttt{\$47FB}), \texttt{SETET}/\texttt{SETEG}, \texttt{CSAVE}/\texttt{CLOAD} et la table des mots-clés ; registres de l'EF9345 et pointeurs du BASIC mesurés ; utilisée par \texttt{sprite-verify vg5000} ; référence \texttt{[vg5000]}}
 }

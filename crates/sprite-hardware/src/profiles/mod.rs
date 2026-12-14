@@ -38,4 +38,5 @@ pub mod tandy;
 pub mod thomson;
 pub mod ti99;
 pub mod tms9918;
+pub mod vg5000;
 pub mod vga;

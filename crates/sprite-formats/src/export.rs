@@ -50,7 +50,9 @@
 //! (MAME 0.264, pilote `electron` seul, avec Plus 1 et avec Plus 3, cassette
 //! `.uef` chargée par `*RUN`, 2026-12-13, ADR-090) ; `alice-chars` et
 //! `alice-asm` (MAME 0.264, pilotes `alice32` et `alice90`, cassette `.c10`
-//! chargée par `CLOADM`, 2026-12-14, ADR-092). Relancer
+//! chargée par `CLOADM`, 2026-12-14, ADR-092) ; `vg5000-chars` et
+//! `vg5000-asm` (MAME 0.264, pilote `vg5k`, ROM 1.1 et 1.0, cassette `.k7`
+//! chargée par `CLOAD`, 2026-12-14, ADR-094). Relancer
 //! `cargo run -p sprite-verify` après toute modification de ces encodeurs.
 
 use crate::atlas::{self, AtlasOptions};
@@ -59,7 +61,7 @@ use crate::native::{
     ScopedFrame, alice, amiga, amiga_planar, apple2, apple2gs, archimedes, atari, atari8, c64, cga,
     cpc, cpcplus, dai, dragon, ega, electron, enterprise, hector, hex, lynx, msx1, msx2,
     msx2_bitmap, msx2plus, next, oric, pc, plus4, ql, rp6502, sam, sanitize, scoped_frames,
-    spectrum, tandy, thomson, tms_graphic2, vga,
+    spectrum, tandy, thomson, tms_graphic2, vg5000, vga,
 };
 use crate::png_io::encode_png;
 use sprite_core::{HwColor, Project, SpriteRef, Transparency};
@@ -386,6 +388,8 @@ static EXPORTERS: &[&dyn Exporter] = &[
     &ElectronAsm,
     &AliceChars,
     &AliceAsm,
+    &Vg5000Chars,
+    &Vg5000Asm,
     &DragonBasic,
     &ElectronBasic,
     &AliceBasic,
@@ -9722,60 +9726,72 @@ impl Exporter for AliceChars {
         machine == "alice" && sprite_hardware::profiles::alice::sets_of(mode).is_some()
     }
     fn export(&self, ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatError> {
-        let sets = alice_sets(ctx)?;
-        let t = ctx.mode.transparency;
-        let frames = scoped_frames(ctx.project, &ctx.sprites);
-        let ccs: Vec<ColorContext> = frames
-            .iter()
-            .map(|f| ColorContext::for_sprite(ctx.mode, ctx.project, f.sprite))
-            .collect();
-        let charset =
-            alice::Charset::build(sets, t, ccs.iter().zip(frames.iter().map(|f| f.frame)))?;
-        let table = charset.table();
-        let cname = format!("{}_car.alc", ctx.base);
-        let mut manifest = vec![tr!(
-            "{cname} : {} caractères redéfinis sur {} ({} octets) ; DOR = ${:02X} ; octets B des jeux : {}.",
-            charset.glyphs.len(),
-            sets.capacity(),
-            table.len(),
-            sets.dor,
-            hex(sets.b_bytes)
-        )];
-        let mut files = vec![OutputFile {
-            name: cname,
-            bytes: table,
-        }];
-        let mut records = Vec::new();
-        for &sref in &ctx.sprites {
-            let sprite = ctx.project.sprite(sref)?;
-            let cc = ColorContext::for_sprite(ctx.mode, ctx.project, sprite);
-            let sframes = scoped_frames(ctx.project, &[sref]);
-            let len = alice::encoded_len(sets.kind, sprite.size);
-            let mut bytes = Vec::new();
-            for f in &sframes {
-                bytes.extend(alice::encode_frame(&charset, &cc, f.frame, t)?);
-            }
-            let name = format!("{}_{}.alf", ctx.base, sanitize(&sprite.name));
-            let cell = sets.kind.cell();
-            manifest.push(tr!(
-                "{name} : « {} » {}×{} ({}×{} cellules), {} frame(s) de {len} octets",
-                sprite.name,
-                sprite.size.width,
-                sprite.size.height,
-                sprite.size.width / cell.width,
-                sprite.size.height / cell.height,
-                sframes.len()
-            ));
-            manifest.extend(frame_index_lines(&sframes, |_| len));
-            records.push((name.clone(), offsets(sframes.iter().map(|_| len))));
-            files.push(OutputFile { name, bytes });
-        }
-        Ok(ExportOutput {
-            files,
-            manifest,
-            records,
-        })
+        ef9345_chars_export(ctx, alice_sets(ctx)?, "alc", "alf")
     }
+}
+
+/// Export des caractères redéfinis et des frames en cellules de l'EF9345,
+/// commun à `alice-chars` et `vg5000-chars` (formats de
+/// [`crate::native::ef9345`]) : table `<base>_car.<table_ext>` partagée par
+/// les sprites, frames `<base>_<sprite>.<frame_ext>`.
+fn ef9345_chars_export(
+    ctx: &ExportContext<'_>,
+    sets: sprite_hardware::ef9345::Sets,
+    table_ext: &str,
+    frame_ext: &str,
+) -> Result<ExportOutput, FormatError> {
+    use crate::native::ef9345 as ef;
+    let t = ctx.mode.transparency;
+    let frames = scoped_frames(ctx.project, &ctx.sprites);
+    let ccs: Vec<ColorContext> = frames
+        .iter()
+        .map(|f| ColorContext::for_sprite(ctx.mode, ctx.project, f.sprite))
+        .collect();
+    let charset = ef::Charset::build(sets, t, ccs.iter().zip(frames.iter().map(|f| f.frame)))?;
+    let table = charset.table();
+    let cname = format!("{}_car.{table_ext}", ctx.base);
+    let mut manifest = vec![tr!(
+        "{cname} : {} caractères redéfinis sur {} ({} octets) ; DOR = ${:02X} ; octets B des jeux : {}.",
+        charset.glyphs.len(),
+        sets.capacity(),
+        table.len(),
+        sets.dor,
+        hex(sets.b_bytes)
+    )];
+    let mut files = vec![OutputFile {
+        name: cname,
+        bytes: table,
+    }];
+    let mut records = Vec::new();
+    for &sref in &ctx.sprites {
+        let sprite = ctx.project.sprite(sref)?;
+        let cc = ColorContext::for_sprite(ctx.mode, ctx.project, sprite);
+        let sframes = scoped_frames(ctx.project, &[sref]);
+        let len = ef::encoded_len(sets.kind, sprite.size);
+        let mut bytes = Vec::new();
+        for f in &sframes {
+            bytes.extend(ef::encode_frame(&charset, &cc, f.frame, t)?);
+        }
+        let name = format!("{}_{}.{frame_ext}", ctx.base, sanitize(&sprite.name));
+        let cell = sets.kind.cell();
+        manifest.push(tr!(
+            "{name} : « {} » {}×{} ({}×{} cellules), {} frame(s) de {len} octets",
+            sprite.name,
+            sprite.size.width,
+            sprite.size.height,
+            sprite.size.width / cell.width,
+            sprite.size.height / cell.height,
+            sframes.len()
+        ));
+        manifest.extend(frame_index_lines(&sframes, |_| len));
+        records.push((name.clone(), offsets(sframes.iter().map(|_| len))));
+        files.push(OutputFile { name, bytes });
+    }
+    Ok(ExportOutput {
+        files,
+        manifest,
+        records,
+    })
 }
 
 /// Routines 6803 (`alice_chars`, `alice_draw`) + programme d'exemple
@@ -9905,6 +9921,189 @@ impl Exporter for AliceAsm {
         });
         files.push(OutputFile {
             name: "exemple.c10".into(),
+            bytes: tape,
+        });
+        Ok(ExportOutput {
+            files,
+            manifest,
+            records: Vec::new(),
+        })
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Philips VG 5000 (EF9345, ADR-094)
+// ---------------------------------------------------------------------------
+
+/// Statut des exports VG 5000 : vecteurs de référence, modèle de l'EF9345
+/// (`ef9345::Screen`), programme assemblé par sjasmplus identique à la
+/// cassette, et `sprite-verify vg5000` (MAME 0.264, pilote `vg5k`, ROM 1.1
+/// et 1.0, 16, 32 et 48 Ko, cassette `.k7` chargée par `CLOAD` : écran
+/// entier identique au modèle).
+const VG5000_STATUS: ExportStatus = ExportStatus::EmulatorVerified;
+
+/// Jeux redéfinis du mode de l'export VG 5000.
+fn vg5000_sets(ctx: &ExportContext<'_>) -> Result<sprite_hardware::ef9345::Sets, FormatError> {
+    sprite_hardware::profiles::vg5000::sets_of(ctx.mode.id).ok_or_else(|| {
+        FormatError::Unsupported(tr!("mode {} : pas un mode du VG 5000", ctx.mode.id))
+    })
+}
+
+/// Caractères redéfinis de l'EF9345 (table commune) et frames en cellules,
+/// pour le VG 5000 (mêmes formats que `alice-chars`).
+pub struct Vg5000Chars;
+
+impl Exporter for Vg5000Chars {
+    fn id(&self) -> &'static str {
+        "vg5000-chars"
+    }
+    fn name(&self) -> &'static str {
+        t("Philips VG 5000 : caractères redéfinis de l'EF9345 et frames en cellules (C, B, A)")
+    }
+    fn status(&self) -> ExportStatus {
+        VG5000_STATUS
+    }
+    fn description(&self) -> &'static str {
+        t(
+            "Mêmes formats que alice-chars (même circuit, mêmes blocs libres). Table des caractères .vgc, \
+         commune aux sprites exportés : nombre N sur 2 octets (poids fort d'abord), puis 12 octets par \
+         caractère : R6, R7 du pointeur principal pour la tranche 0, puis 10 tranches (tranche t écrite \
+         par la commande OCT $30 avec R7 + 4t). Caractère 0 vide ; caractère j = code j mod 100 (0 à 3, \
+         puis 32 à 127) du jeu j / 100 (bichrome : G'0, G'10, G'11 en blocs 4, 6, 7, DOR = $34 ; \
+         quadrichrome : Q4 à Q7 en blocs 4 à 7, DOR = $13). Frame .vgf : largeur W et hauteur H en \
+         cellules, puis par rangée et par cellule les octets C, B, A écrits par la commande KRF ($00) ; \
+         B = 0 : cellule transparente. L'EF9345 doit être en codes longs (PAT = $77 ; le BASIC du VG 5000 \
+         emploie les codes courts) et la recopie de l'écran par la ROM coupée (bit 0 de $47FB à 0).",
+        )
+    }
+    fn supports(&self, machine: &str, mode: &str) -> bool {
+        machine == "vg5000" && sprite_hardware::profiles::vg5000::sets_of(mode).is_some()
+    }
+    fn export(&self, ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatError> {
+        ef9345_chars_export(ctx, vg5000_sets(ctx)?, "vgc", "vgf")
+    }
+}
+
+/// Routines Z80 (`vg5000_chars`, `vg5000_draw`) + programme d'exemple
+/// (source sjasmplus et cassette `.k7`).
+pub struct Vg5000Asm;
+
+/// Nom du fichier de la cassette d'exemple VG 5000 (`CLOAD"SPRITE"`).
+pub const VG5000_TAPE_NAME: &str = "SPRITE";
+
+impl Exporter for Vg5000Asm {
+    fn id(&self) -> &'static str {
+        "vg5000-asm"
+    }
+    fn name(&self) -> &'static str {
+        t("Philips VG 5000 : routines Z80 de l'EF9345 (sjasmplus) + cassette .k7 d'exemple")
+    }
+    fn status(&self) -> ExportStatus {
+        VG5000_STATUS
+    }
+    fn description(&self) -> &'static str {
+        t(
+            "vg5000_sprite.asm : routines vg5000_chars (HL = table .vgc : charge les caractères par la \
+         commande OCT) et vg5000_draw (HL = frame .vgf, D = colonne 0 à 39, E = rangée 0 à 23 : une \
+         commande KRF par cellule opaque, page en bloc 0 avec ROR = $08 ; C = 1 et rien d'écrit si la \
+         frame déborde) ; CPU Z80, sjasmplus ; EF9345 par OUT ($8F) (adresse $20 + r, $28 + r pour lancer \
+         la commande) et OUT ($CF) (donnée), attente de la fin de chaque commande (bit 7 de R0) ; \
+         détruisent AF, BC, DE, HL, préservent IX (exigé par l'interruption de la ROM) ; interruptions \
+         masquées pendant l'appel ; relogeables ; positionnement à la cellule. exemple.asm : sjasmplus \
+         --raw=exemple.bin exemple.asm produit le binaire chargé en $5000 ; exemple.k7 contient les \
+         mêmes octets pour CLOAD\"SPRITE\" puis CALL 20672 : le programme coupe la recopie de l'écran par \
+         la ROM (bit 0 de $47FB), passe l'EF9345 en codes longs (PAT), éteint le curseur (MAT), règle \
+         DOR, charge les caractères, remplit l'écran (rangée de service comprise) de cellules unies de \
+         couleur (colonne + rangée) mod 8, affiche la première frame à quatre positions au plus puis \
+         boucle, interruptions rétablies.",
+        )
+    }
+    fn supports(&self, machine: &str, mode: &str) -> bool {
+        Vg5000Chars.supports(machine, mode)
+    }
+    fn export(&self, ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatError> {
+        use crate::native::ef9345 as ef;
+        let sets = vg5000_sets(ctx)?;
+        let t = ctx.mode.transparency;
+        let f = scoped_frames(ctx.project, &ctx.sprites)
+            .into_iter()
+            .next()
+            .ok_or_else(|| FormatError::Unsupported(tr!("aucun sprite")))?;
+        let cc = ColorContext::for_sprite(ctx.mode, ctx.project, f.sprite);
+        let charset = ef::Charset::build(sets, t, [(&cc, f.frame)])?;
+        let chars = charset.table();
+        let data = ef::encode_frame(&charset, &cc, f.frame, t)?;
+        let mut files = vec![OutputFile {
+            name: "vg5000_sprite.asm".into(),
+            bytes: crate::asm::VG5000_SPRITE.to_owned().into_bytes(),
+        }];
+        let mut manifest = vec![tr!(
+            "vg5000_sprite.asm : routines vg5000_chars et vg5000_draw (Z80, sjasmplus ; {} octets, sans variable, relogeables).",
+            crate::asm::VG5000_SPRITE_LEN
+        )];
+        let cell = sets.kind.cell();
+        let (w, h) = (
+            f.frame.size().width / cell.width,
+            f.frame.size().height / cell.height,
+        );
+        let positions = alice_example_positions(w, h);
+        let cn = format!("{}_exemple.vgc", ctx.base);
+        let dn = format!("{}_exemple.vgf", ctx.base);
+        let example = crate::asm::Vg5000Example {
+            sets,
+            chars: &cn,
+            frame: &dn,
+            chars_len: chars.len(),
+            positions: &positions,
+        };
+        let binary = crate::asm::vg5000_example_binary(&example, &chars, &data);
+        let org = vg5000::ORG;
+        let room = usize::from(vg5000::END - org);
+        if binary.len() > room {
+            // Inatteignable avec un projet conforme (8 Ko au plus pour
+            // 11 776 disponibles) : refus propre plutôt qu'une cassette fausse.
+            return Err(FormatError::Unsupported(tr!(
+                "programme d'exemple de {} octets : plus que les {room} disponibles de ${:04X} à ${:04X}",
+                binary.len(),
+                org,
+                vg5000::END - 1
+            )));
+        }
+        let source = crate::asm::vg5000_example_source(&example);
+        let exec = org + crate::asm::VG5000_EXAMPLE_START;
+        let tape = vg5000::k7_file(VG5000_TAPE_NAME, org, &binary)?;
+        let places: Vec<String> = positions
+            .iter()
+            .map(|(c, r)| format!("({c}, {r})"))
+            .collect();
+        manifest.push(tr!(
+            "exemple.asm : « {} », frame {}, aux cellules (colonne, rangée) {} ; {} caractères ; {} octets chargés de ${:04X} à ${:04X}, entrée en ${exec:04X} ; DOR = ${:02X}. sjasmplus --raw=exemple.bin exemple.asm",
+            f.sprite.name,
+            f.frame_index,
+            places.join(", "),
+            charset.glyphs.len(),
+            binary.len(),
+            org,
+            usize::from(org) + binary.len() - 1,
+            sets.dor
+        ));
+        manifest.push(tr!(
+            "exemple.k7 : CLOAD\"{VG5000_TAPE_NAME}\" puis CALL {exec} (cassette au format de la ROM du VG 5000, fichier de code machine ; MAME : -cass exemple.k7). Le programme ne rend pas la main au BASIC."
+        ));
+        files.push(OutputFile {
+            name: cn,
+            bytes: chars,
+        });
+        files.push(OutputFile {
+            name: dn,
+            bytes: data,
+        });
+        files.push(OutputFile {
+            name: "exemple.asm".into(),
+            bytes: source.into_bytes(),
+        });
+        files.push(OutputFile {
+            name: "exemple.k7".into(),
             bytes: tape,
         });
         Ok(ExportOutput {
@@ -10178,7 +10377,7 @@ impl Exporter for AliceBasic {
 }
 
 /// Positions (colonne, rangée du bulk) de la frame de `w` × `h` cellules
-/// dans le programme d'exemple Alice : jusqu'à quatre copies, de gauche à
+/// dans les programmes d'exemple Alice et VG 5000 : jusqu'à quatre copies, de gauche à
 /// droite à partir de (1, 1) avec une colonne d'écart, la copie `i` à la
 /// rangée `haut + i` (rangées différentes), en passant à la rangée de
 /// copies suivante quand la copie dépasse la ligne ; au moins (0, 0).
@@ -26094,6 +26293,179 @@ CONSTANT SN
             assert_eq!(
                 &relog[..crate::asm::ALICE_EXAMPLE_CODE.len()],
                 &crate::asm::alice_example_code(0x5000)[..],
+                "relogement"
+            );
+            std::fs::remove_dir_all(&dir).unwrap();
+        }
+    }
+
+    // -----------------------------------------------------------------------
+    // Philips VG 5000 (ADR-094)
+    // -----------------------------------------------------------------------
+
+    fn vg5000_project(
+        mode_id: &str,
+        w: u32,
+        h: u32,
+        paint: impl Fn(i32, i32) -> Option<u32>,
+    ) -> Project {
+        let mut p = alice_project(mode_id, w, h, paint);
+        p.machine = "vg5000".into();
+        p
+    }
+
+    #[test]
+    fn vg5000_chars_match_alice_and_refuse_non_compliant_projects() {
+        // Même circuit, mêmes jeux : octets identiques à alice-chars ;
+        // extensions .vgc et .vgf.
+        let paint = |x: i32, y: i32| match (x, y) {
+            (8.., _) => None,
+            (0 | 7, 0) => Some(1),
+            _ => Some(3),
+        };
+        let a = run_export(
+            &alice_project("sw-bichrome", 16, 10, paint),
+            "alice-chars",
+            &ExportScope::Project,
+        )
+        .unwrap();
+        let v = run_export(
+            &vg5000_project("sw-bichrome", 16, 10, paint),
+            "vg5000-chars",
+            &ExportScope::Project,
+        )
+        .unwrap();
+        let table = v.iter().find(|f| f.name.ends_with("_car.vgc")).unwrap();
+        let frame = v.iter().find(|f| f.name.ends_with(".vgf")).unwrap();
+        assert_eq!(
+            table.bytes,
+            a.iter().find(|f| f.name.ends_with(".alc")).unwrap().bytes
+        );
+        assert_eq!(frame.bytes, vec![2, 1, 1, 0x80, 0x31, 0, 0, 0]);
+        let p = vg5000_project("sw-quadrichrome", 4, 10, |x, _| {
+            Some([0, 2, 5, 7][x as usize])
+        });
+        let ids: Vec<&str> = exporters_for(&p).iter().map(|e| e.id()).collect();
+        assert!(ids.contains(&"vg5000-chars") && ids.contains(&"vg5000-asm"));
+        assert!(!ids.contains(&"alice-chars"));
+        for id in ["vg5000-chars", "vg5000-asm"] {
+            assert_eq!(
+                find_exporter(id).unwrap().status(),
+                ExportStatus::EmulatorVerified
+            );
+        }
+        let three = vg5000_project("sw-bichrome", 8, 10, |x, _| Some(x as u32 % 3));
+        let partial = vg5000_project("sw-bichrome", 8, 10, |x, _| (x > 0).then_some(1));
+        let big = vg5000_project("sw-bichrome", 320, 240, |x, y| {
+            let n = (x / 8 + 40 * (y / 10)) as u32;
+            let k = (x % 8 + 8 * (y % 10)) as u32;
+            Some(u32::from(k < 10 && (n >> k) & 1 == 1))
+        });
+        for p in [&three, &partial, &big] {
+            for id in ["vg5000-chars", "vg5000-asm"] {
+                assert!(
+                    matches!(
+                        run_export(p, id, &ExportScope::Project),
+                        Err(FormatError::NotCompliant { .. })
+                    ),
+                    "{id}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn vg5000_example_layout_and_tape() {
+        let p = vg5000_project("sw-bichrome", 16, 20, |x, y| {
+            Some(((x / 8 + y / 10) % 8) as u32)
+        });
+        let files = run_export(&p, "vg5000-asm", &ExportScope::Project).unwrap();
+        let tape = files.iter().find(|f| f.name == "exemple.k7").unwrap();
+        let tape = crate::native::vg5000::read_k7(&tape.bytes).unwrap();
+        assert_eq!(tape.load, 0x5000);
+        let code = crate::asm::VG5000_EXAMPLE_CODE;
+        // params : PAT, MAT, DOR, ROR, B, fond, adresses, positions.
+        let params = &tape.data[code.len()..];
+        assert_eq!(&params[..5], &[0x77, 0x2E, 0x34, 0x08, 0x80]);
+        let positions = alice_example_positions(2, 2);
+        assert_eq!(usize::from(params[17]), positions.len());
+        let chars = u16::from_le_bytes([params[13], params[14]]);
+        assert_eq!(
+            usize::from(chars),
+            0x5000 + code.len() + 18 + 2 * positions.len()
+        );
+        // Le code commence par les routines et finit par JR loop.
+        assert_eq!(&code[..2], &[0xED, 0x57], "LD A,I");
+        let lp = usize::from(crate::asm::VG5000_EXAMPLE_LOOP);
+        assert_eq!(&code[lp..lp + 2], &[0x18, 0xFE], "loop: JR loop");
+        let manifest = files
+            .iter()
+            .find(|f| f.name.ends_with(".manifest.txt"))
+            .unwrap();
+        let text = String::from_utf8_lossy(&manifest.bytes);
+        assert!(text.contains("CLOAD\"SPRITE\" puis CALL 20672"), "{text}");
+        assert!(text.contains("validé par émulateur"), "{text}");
+    }
+
+    #[test]
+    fn vg5000_example_matches_sjasmplus() {
+        let Ok(r) = std::process::Command::new("sjasmplus")
+            .arg("--version")
+            .output()
+        else {
+            eprintln!("sjasmplus absent : assemblage non vérifié");
+            return;
+        };
+        assert!(r.status.success());
+        for (tag, p) in [
+            (
+                "b",
+                vg5000_project("sw-bichrome", 16, 20, |x, y| {
+                    Some(((x / 8 + y / 10) % 2 * 5 + i32::from((x + y) % 3 == 0)) as u32)
+                }),
+            ),
+            (
+                "q",
+                vg5000_project("sw-quadrichrome", 12, 10, |x, y| {
+                    (x / 4 != 1).then_some(((x + y) % 4) as u32 + 2)
+                }),
+            ),
+        ] {
+            let files = run_export(&p, "vg5000-asm", &ExportScope::Project).unwrap();
+            let dir = std::env::temp_dir().join(format!("ex-vg5000-{tag}-{}", std::process::id()));
+            write_outputs(&dir, &files).unwrap();
+            let r = std::process::Command::new("sjasmplus")
+                .args(["--nologo", "--raw=exemple.bin", "exemple.asm"])
+                .current_dir(&dir)
+                .output()
+                .unwrap();
+            assert!(
+                r.status.success(),
+                "{tag}: {}",
+                String::from_utf8_lossy(&r.stdout)
+            );
+            let bin = std::fs::read(dir.join("exemple.bin")).unwrap();
+            let tape =
+                crate::native::vg5000::read_k7(&std::fs::read(dir.join("exemple.k7")).unwrap())
+                    .unwrap();
+            assert_eq!(bin, tape.data, "{tag} : binaire sjasmplus ≠ cassette");
+            assert!(bin.starts_with(crate::asm::VG5000_EXAMPLE_CODE), "{tag}");
+            // Routines seules, assemblées ailleurs : mêmes octets (relogeables).
+            let src = format!(
+                "        org $6123\n{}",
+                std::fs::read_to_string(dir.join("vg5000_sprite.asm")).unwrap()
+            );
+            std::fs::write(dir.join("relog.asm"), src).unwrap();
+            let r = std::process::Command::new("sjasmplus")
+                .args(["--nologo", "--raw=relog.bin", "relog.asm"])
+                .current_dir(&dir)
+                .output()
+                .unwrap();
+            assert!(r.status.success(), "{}", String::from_utf8_lossy(&r.stdout));
+            let relog = std::fs::read(dir.join("relog.bin")).unwrap();
+            assert_eq!(
+                relog,
+                &crate::asm::VG5000_EXAMPLE_CODE[..crate::asm::VG5000_SPRITE_LEN],
                 "relogement"
             );
             std::fs::remove_dir_all(&dir).unwrap();

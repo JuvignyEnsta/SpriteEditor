@@ -1904,7 +1904,7 @@ vérification : section~\ref{sec:verif-electron}.
 \cite{ef9345-ds,mame-ef9345,mame-alice,wiki-alice,cpcwiki-alice},
 ADR-092) décrivent la machine \code{alice}, placée avant le Lynx dans
 \code{IMPLEMENTED} : 41~machines et 170~modes au décompte de
-\code{sprite-cli profiles} du 14~décembre 2026. L'EF9345 n'a ni bitmap ni
+\code{sprite-cli profiles} du 14~décembre 2026 (avant le VG~5000). L'EF9345 n'a ni bitmap ni
 sprite matériel : deux modes logiciels en \textbf{caractères redéfinis}
 (tableau~\ref{tab:modes-alice}) ; \code{SpriteKind::Software},
 \code{Transparency::Mask}, \code{SizeRule::Cells}, palette
@@ -1925,8 +1925,8 @@ cellule dans l'octet A, sans registre de palette), \code{limits: None}.
   \end{tabularx}
 \end{table}
 
-\paragraph{Module \code{ef9345}.} Indépendant de l'Alice (réutilisable
-pour un VG5000) : constantes \code{COLUMNS} (40), \code{BULK\_ROWS} (24),
+\paragraph{Module \code{ef9345}.} Indépendant de l'Alice (partagé avec le
+VG~5000, section~\ref{sec:mat-vg5000}) : constantes \code{COLUMNS} (40), \code{BULK\_ROWS} (24),
 \code{SLICES} (10), \code{SET\_SIZE} (100), codes des commandes
 (\code{KRF\_WRITE\_INC}, \code{OCT\_WRITE\_MAIN}, \code{IND\_WRITE}) et
 numéros des registres indirects (\code{TGS}, \code{MAT}, \code{PAT},
@@ -1945,15 +1945,23 @@ un \code{CellCode \{slices, attribute\}} ; \code{quadrichrome\_set(a)} et
 MAME (4~premiers bits de A, complétés de blanc) ; \code{frame\_cell} code
 une cellule d'une frame (\code{None} : transparente) ; \code{glyphs}
 dresse la liste des caractères de toutes les frames (vide d'abord).
+Depuis l'ADR-094, le module porte aussi ce qui est commun aux machines :
+\code{PALETTE}, \code{PHYSICAL}, \code{DEFAULT\_PALETTE},
+\code{Sets \{kind, blocks, b\_bytes, dor\}} (\code{capacity()},
+\code{glyph(j)} → (bloc, octet B, code)), \code{BASIC\_DOR}
+(\hex{\$13}), les jeux des blocs libres 4 à~7 \code{BICHROME\_UPPER} et
+\code{QUADRICHROME\_UPPER}, les règles \code{BICHROME\_RULES} et
+\code{QUADRICHROME\_RULES}, et \code{sprite\_mode(id, nom, jeux, ratio,
+notes, références)}, fonction \code{const} qui construit un
+\code{ModeProfile} de sprites en caractères redéfinis.
 
 \paragraph{Profil.} \code{PALETTE} : 8~couleurs, code = R + 2V + 4B, RVB
 0 ou 255 (palette par défaut de MAME) ; \code{EF9345\_PORT} =
 \hex{\$BF20} ; module \code{basic} : registres relevés au démarrage du
 BASIC (\code{TGS} = \hex{\$10}, \code{MAT} = \hex{\$28}, \code{PAT} =
 \hex{\$67}, \code{DOR} = \hex{\$13}, \code{ROR} = \hex{\$08}) ;
-\code{Sets \{kind, blocks, b\_bytes, dor\}} (\code{capacity()},
-\code{glyph(j)} → (bloc, octet B, code)) et \code{sets\_of(mode)} ;
-mémoire vidéo et pointeurs : figure~\ref{fig:ef9345}. Exclus et
+\code{Sets} et la palette réexportés depuis \code{ef9345} (API
+inchangée) ; \code{sets\_of(mode)} ; mémoire vidéo et pointeurs : figure~\ref{fig:ef9345}. Exclus et
 documentés (\code{verification.md} \code{[ef9345]}) : 80~colonnes, codes
 courts et variables, demi-résolution, double taille, attributs, jeux de
 la ROM. Exports : section~\ref{sec:exp-alice} ; vérification :
@@ -1968,6 +1976,48 @@ section~\ref{sec:verif-alice}.
     bichrome et en quadrichrome.}
   \label{fig:ef9345}
 \end{figure}
+
+\subsection{Philips VG~5000 : EF9345 et Z80 (ajout de l'utilisateur, 2026-12-14)}
+\label{sec:mat-vg5000}
+
+\fichier{profiles/vg5000.rs} (références \code{[vg5000]} et
+\code{[ef9345]} \cite{ef9345-ds,mame-ef9345,mame-vg5k,mame-vg5k-cas,vg5000-rom,triceraprog-vg5000},
+ADR-094) décrit la machine \code{vg5000}, placée après l'Alice dans
+\code{IMPLEMENTED} : 42~machines et 172~modes. Même circuit, mêmes blocs
+libres : les deux modes sont \textbf{ceux de l'Alice}, construits par
+les mêmes appels \code{ef9345::sprite\_mode} avec
+\code{BICHROME\_UPPER} et \code{QUADRICHROME\_UPPER}
+(tableau~\ref{tab:modes-alice}) ; le test
+\code{profiles::vg5000::tests::modes\_and\_registers} vérifie que règles,
+tailles et jeux sont identiques. Ce qui est propre à la machine :
+\begin{itemize}
+  \item \code{ADDRESS\_PORT} = \hex{\$8F}, \code{DATA\_PORT} =
+    \hex{\$CF}, \code{REGISTER} = \hex{\$20}, \code{EXECUTE} = \hex{\$28}
+    (MAME \code{vg5k.cpp} et ROM) : \code{OUT (\$8F)} choisit le registre,
+    \code{OUT}/\code{IN (\$CF)} écrit ou lit la donnée ; une interruption
+    entre les deux changerait le registre visé ;
+  \item module \code{basic} : \code{TGS} = \hex{\$00}, \code{MAT} =
+    \hex{\$6E}, \code{PAT} = \hex{\$F7} (\textbf{codes courts}),
+    \code{DOR} = \code{BASIC\_DOR}, \code{ROR} = \hex{\$08},
+    \code{SCREEN\_RAM} = \hex{\$4000} (copie de l'écran gardée par la
+    ROM), \code{REFRESH\_FLAG} = \hex{\$47FB} ;
+  \item \code{SPRITE\_PAT} = \code{basic::PAT \& \$7F} (\hex{\$77}, codes
+    longs : G'11 et les quadrichromes n'existent pas en codes courts) et
+    \code{SPRITE\_MAT} = \code{basic::MAT \& \$BF} (\hex{\$2E}, curseur
+    éteint : sinon l'EF9345 complémente la cellule du pointeur
+    principal).
+\end{itemize}
+
+\paragraph{Recopie de l'écran par la ROM.} La routine d'interruption
+(\hex{\$0038}, ROM~1.0 et~1.1) recopie toute la page depuis
+\hex{\$4000} une interruption sur dix si le bit~0 de \hex{\$47FB} est à~1,
+et le remet à~0 ; toute sortie du BASIC le met à~1. Une page écrite
+directement dans l'EF9345 ne survit que si ce bit reste à~0 : le
+programme d'exemple masque les interruptions, le remet à~0, écrit la page
+puis rétablit les interruptions et ne revient pas au BASIC ; la cible
+\code{sprite-verify vg5000} le vérifie dans les deux sens (cas
+\code{recopie}). Exports : section~\ref{sec:exp-vg5000} ; vérification :
+section~\ref{sec:verif-vg5000}.
 
 \subsection{Thomson TO9 : mode attributs (jalon~5)}
 \label{sec:mat-to9}

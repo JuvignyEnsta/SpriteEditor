@@ -34,6 +34,7 @@ pub mod cpc_dsk;
 pub mod cpcplus;
 pub mod dai;
 pub mod dragon;
+pub mod ef9345;
 pub mod ega;
 pub mod electron;
 pub mod enterprise;
@@ -61,6 +62,7 @@ pub mod spectrum;
 pub mod tandy;
 pub mod thomson;
 pub mod tms_graphic2;
+pub mod vg5000;
 pub mod vga;
 pub mod zx_tap;
 

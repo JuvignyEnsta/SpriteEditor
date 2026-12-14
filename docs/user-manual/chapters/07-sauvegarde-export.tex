@@ -447,6 +447,10 @@ sections~\ref{sec:sauv-vga} à~\ref{sec:sauv-to9}.
     chacun), communs aux sprites ; \fichier{<nom>\_<sprite>.alf} : par
     frame, $W$, $H$ en cellules puis C, B, A par cellule, B = 0
     transparente (section~\ref{sec:sauv-alice}). \\
+  \id{vg5000-chars} & Philips VG~5000 (bichrome, quadrichrome) &
+    \fichier{<nom>\_car.vgc} et \fichier{<nom>\_<sprite>.vgf} : mêmes
+    octets que \fichier{.alc} et \fichier{.alf} (même circuit, mêmes
+    blocs ; section~\ref{sec:sauv-vg5000}). \\
   \id{msx2-sprites} & MSX2, MSX2+, MSX turbo~R (sprites matériels) &
     \fichier{<nom>.pat} : motifs au format TMS9918 ; \fichier{<nom>.col} :
     16 octets par frame, un par ligne (bits 3–0 = index de couleur, EC, CC, IC
@@ -857,6 +861,7 @@ L'assembleur dépend du processeur :
   6502 & \id{oric-asm} & \texttt{vasm6502\_oldstyle -Fbin -o exemple.tap exemple.s} \\
   6502 (Apple~//e) & \id{a2-asm} & \texttt{vasm6502\_oldstyle -Fbin -o exemple.bin exemple.s} \\
   6803 (Alice) & \id{alice-asm} & \texttt{vasm6800\_oldstyle -m6803 -Fbin -o exemple.bin exemple.s} \\
+  Z80 (VG~5000) & \id{vg5000-asm} & \texttt{sjasmplus -{}-raw=exemple.bin exemple.asm} \\
   65816 (IIGS) & \id{gs-asm} & \texttt{ca65 exemple.s \&\&}\newline
     \texttt{ld65 -C exemple.cfg -o exemple.bin exemple.o} \\
   8086 (mode réel) & \id{vga-asm}, \id{cga-asm}, \id{ega-asm}, \id{tandy-asm} & \texttt{vasmx86\_std -Fbin -o exemple.com exemple.s} \\
@@ -994,6 +999,14 @@ commandes du tableau.
     à quatre positions ; ne rend pas la main
     (section~\ref{sec:sauv-alice}). Vérifié dans MAME 0.264 (Alice~32 en
     8 et 24~Ko, Alice~90). \\
+  \id{vg5000-asm} (Philips VG~5000) &
+    \fichier{vg5000\_sprite.asm}, \fichier{<nom>\_exemple.vgc} et
+    \fichier{.vgf} (première frame), \fichier{exemple.asm} → binaire brut
+    (sjasmplus) et \fichier{exemple.k7} (mêmes octets, en \texttt{\$5000}) &
+    \texttt{CLOAD"SPRITE"} puis \texttt{CALL 20672} : écran de cellules
+    unies, frame à quatre positions ; ne rend pas la main
+    (section~\ref{sec:sauv-vg5000}). Vérifié dans MAME 0.264 (BASIC 1.1
+    et~1.0, 16, 32 et 48~Ko). \\
   \id{msx2-rom} (MSX2, MSX2+, turbo~R) & \fichier{<nom>.pat}, \fichier{.col},
     \fichier{.pal}, \fichier{exemple.asm} → \fichier{exemple.rom} &
     Graphic~4 (SCREEN~5), palette du V9938, motifs, couleurs par ligne et
@@ -2724,6 +2737,143 @@ mame alice32 -cass c10/exemple.c10
     (Alice~90) prise par \id{sprite-verify alice} (cas
     \texttt{quadrichrome-12}).}
   \label{fig:alice-quadrichrome}
+\end{figure}
+
+\subsection{Philips VG~5000 (\id{vg5000-chars}, \id{vg5000-asm})}
+\label{sec:sauv-vg5000}
+
+Les deux exports des deux modes du VG~5000 (section~\ref{sec:vg5000})
+sont \enquote{validés par émulateur} : \id{sprite-verify vg5000}
+assemble le programme d'exemple avec sjasmplus, vérifie que le binaire
+obtenu est identique au contenu de la cassette exportée, fait charger
+cette cassette par \texttt{CLOAD"SPRITE"} puis lancer le programme par
+\texttt{CALL~20672} dans MAME~0.264 (pilote \texttt{vg5k}, BASIC~1.1 et
+1.0, 16, 32 et 48~Ko, ROM d'origine \cite{mame-vg5k,vg5000-rom}), laisse
+tourner 100~images avec les interruptions de la ROM puis compare l'écran
+entier (336×270~points, marges comprises) à l'écran attendu : 0~pixel
+différent dans les treize exécutions (bichrome et quadrichrome, bords de
+l'écran avec deux positions refusées, jeux pleins de 300 et
+400~caractères). Un dernier cas force la recopie de l'écran par la ROM :
+la page de sprites est bien détruite, ce qui confirme que le programme
+doit la couper (section~\ref{sec:verif-emulateur}). La vérification lit
+le jeu \fichier{vg5k.zip} de MAME là où il est (variable
+\texttt{VG5000\_ROMPATH} ou répertoire
+\fichier{\textasciitilde/Emulations/Retrobios/retrobios/bios/Philips/VG5000}),
+sans le copier.
+
+\paragraph{\ui{Philips VG 5000 : caractères redéfinis de l'EF9345 et
+frames en cellules (C, B, A)} (\id{vg5000-chars}).} Les fichiers
+\fichier{<nom>\_car.vgc} et \fichier{<nom>\_<sprite>.vgf} ont
+\textbf{exactement} le format et les octets de \fichier{.alc} et
+\fichier{.alf} (section~\ref{sec:sauv-alice}) : même circuit, mêmes
+jeux dans les mêmes blocs de la mémoire vidéo, même valeur de
+\texttt{DOR}. Pour les afficher, l'EF9345 doit être en \textbf{codes
+longs} (registre \texttt{PAT} = \texttt{\$77} ; le BASIC du VG~5000
+emploie les codes courts) et la recopie de l'écran par la ROM coupée
+(bit~0 de \texttt{\$47FB} à~0).
+
+\paragraph{\ui{Philips VG 5000 : routines Z80 de l'EF9345 (sjasmplus) +
+cassette .k7 d'exemple} (\id{vg5000-asm}).} Six fichiers :
+\begin{itemize}
+  \item \fichier{vg5000\_sprite.asm} : routines \texttt{vg5000\_chars}
+    et \texttt{vg5000\_draw} (Z80, sjasmplus). \texttt{vg5000\_chars}
+    reçoit dans HL l'adresse d'une table \fichier{.vgc} et charge les
+    caractères ; \texttt{vg5000\_draw} reçoit dans HL une frame
+    \fichier{.vgf}, dans D la colonne (0 à~39) et dans E la rangée (0
+    à~23) de la cellule en haut à gauche, et écrit les cellules opaques.
+    Sortie : retenue à~0 si dessiné ; à~1 et \textbf{rien d'écrit} si la
+    frame dépasse l'écran. L'EF9345 est commandé par les ports
+    \texttt{\$8F} (adresse) et \texttt{\$CF} (donnée) ; les routines
+    attendent la fin de chaque commande, masquent les interruptions
+    pendant l'appel et les rendent telles qu'à l'entrée, détruisent AF,
+    BC, DE et HL et \textbf{préservent IX} (la routine d'interruption de
+    la ROM s'en sert). Elles n'ont ni variable ni adresse absolue : elles
+    sont \textbf{relogeables} (192~octets, à placer n'importe où) ;
+  \item \fichier{<nom>\_exemple.vgc}, \fichier{<nom>\_exemple.vgf} : la
+    table des caractères et la première frame du premier sprite ;
+  \item \fichier{exemple.asm} : programme d'exemple ;
+    \lstinline{sjasmplus --raw=exemple.bin exemple.asm} produit le binaire
+    brut chargé en \texttt{\$5000} ;
+  \item \fichier{exemple.k7} : cassette au format de la ROM du VG~5000
+    \cite{mame-vg5k-cas} qui contient \textbf{les mêmes octets}, fichier
+    de code machine nommé \texttt{SPRITE}, à charger par
+    \texttt{CLOAD"SPRITE"} et lancer par \texttt{CALL 20672}
+    (\texttt{\$50C0}). Le programme masque les interruptions, coupe la
+    recopie de l'écran par la ROM, passe l'EF9345 en codes longs, éteint
+    le curseur, règle \texttt{DOR}, charge les caractères, remplit les
+    25~rangées de cellules unies de couleur (colonne + rangée) modulo~8,
+    pose la frame à quatre positions au plus, puis rétablit les
+    interruptions et boucle sans rendre la main.
+\end{itemize}
+Il n'y a pas d'option : le programme commence en \texttt{\$5000} et doit
+finir avant \texttt{\$7E00}, sous la pile du BASIC ; le plus grand
+exemple possible (400~caractères) occupe 8\,078~octets et tient dans le
+VG~5000 de base ; il fonctionne aussi avec les extensions de mémoire.
+
+\paragraph{Utiliser les routines dans son programme.} Après
+\texttt{vg5000\_chars} et \texttt{vg5000\_draw}, le programme
+\textbf{ne doit plus rien afficher par le BASIC} : tout \texttt{PRINT},
+et le retour au BASIC lui-même (message \texttt{Ok}), remet à~1 le
+drapeau de recopie et la ROM réécrit alors toute la page en codes courts.
+Mettre à~0 le bit~0 de \texttt{\$47FB} avant d'écrire la page, et régler
+\texttt{PAT} et \texttt{MAT} comme \fichier{exemple.asm}.
+
+\paragraph{Essai dans MAME (tutoriel).}
+\begin{enumerate}
+  \item Créer un projet \ui{Philips VG 5000}, mode \id{sw-bichrome}, de
+    32×20 (4×2~cellules), et dessiner comme pour l'Alice ; ou, en ligne
+    de commande :
+\begin{lstlisting}
+sprite-cli new --machine vg5000 --mode sw-bichrome --size 32x20 vg.rsprite
+\end{lstlisting}
+  \item Exporter avec \id{vg5000-asm} :
+\begin{lstlisting}
+$ sprite-cli export vg.rsprite --format vg5000-asm --out k7
+k7/vg5000_sprite.asm (4742 octets)
+k7/Nouveau_projet_exemple.vgc (14 octets)
+k7/Nouveau_projet_exemple.vgf (26 octets)
+k7/exemple.asm (8853 octets)
+k7/exemple.k7 (492 octets)
+k7/Nouveau_projet.manifest.txt (2389 octets)
+\end{lstlisting}
+    (sprite noir tout juste créé : un seul caractère, le vide).
+  \item Lancer MAME avec la cassette (ROM de l'utilisateur) :
+\begin{lstlisting}
+mame vg5k -cass k7/exemple.k7
+\end{lstlisting}
+    taper \lstinline{CLOAD"SPRITE"} puis \kbd{Entrée} et lancer la
+    lecture de la cassette si elle ne part pas seule (menu de MAME,
+    \ui{Tape Control}) ; après \texttt{Trouvé:SPRITE} et \texttt{Ok},
+    taper \lstinline{CALL 20672}. Ajouter \texttt{-bios v10} pour le
+    BASIC~1.0, \texttt{-ramsize 32K} ou \texttt{48K} pour une extension.
+    Le résultat attendu est celui des figures~\ref{fig:vg5000-bichrome}
+    et~\ref{fig:vg5000-quadrichrome}.
+\end{enumerate}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.6\textwidth]{figures/captures/vg5000-bichrome.png}
+  \caption[Philips VG~5000 : programme d'exemple \id{vg5000-asm} en
+    bichrome dans MAME]{Cassette \fichier{exemple.k7} d'un sprite bichrome
+    de 32×20 (4×2~cellules : paires de couleurs, motif et son inverse,
+    cellules unies et une cellule transparente), chargée par
+    \texttt{CLOAD"SPRITE"} et lancée par \texttt{CALL~20672} dans
+    MAME~0.264 (VG~5000, BASIC~1.1, 16~Ko) : capture réelle de
+    336×270~points prise par \id{sprite-verify vg5000} (cas
+    \texttt{bichrome-32}) après 100~images, interruptions de la ROM
+    actives. Marge cyan du BASIC conservée.}
+  \label{fig:vg5000-bichrome}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.6\textwidth]{figures/captures/vg5000-quadrichrome.png}
+  \caption[Philips VG~5000 : quadrichrome, BASIC~1.0]{Sprite quadrichrome
+    de 12×20 (3×2~cellules de 4×10~points doubles, quatre couleurs par
+    cellule, une cellule de deux couleurs et une transparente) à quatre
+    positions : capture réelle de MAME~0.264 (VG~5000, BASIC~1.0, 16~Ko)
+    prise par \id{sprite-verify vg5000} (cas \texttt{quadrichrome-12}).}
+  \label{fig:vg5000-quadrichrome}
 \end{figure}
 
 \subsection{Atari Falcon 030 (\id{falcon-sprite}, \id{falcon-asm})}
@@ -6107,6 +6257,7 @@ Du moins au plus sûr :
   \id{dragon-bitmap}, \id{dragon-asm} & validé par émulateur & MAME 0.264 \cite{mame-dragon} (pilotes \texttt{dragon32} et \texttt{dragon64}, ROM de l'utilisateur lues sur place, 13 décembre 2026), cassette \fichier{.cas} d'exemple (binaire identique à celui de vasm) chargée par \texttt{CLOADM}, réglage \ui{Artifacting} à \ui{Off} : dix modes, bords avec positions refusées, frame de 24~Ko en mode 64K ; image entière (bordures comprises) comparée, 0~pixel différent dans les quinze exécutions (section~\ref{sec:sauv-dragon}) \\
   \id{electron-bitmap}, \id{electron-asm} & validé par émulateur & MAME 0.264 \cite{mame-electron} (pilote \texttt{electron} sans extension, avec Plus~1 et avec Plus~3, ROM de l'utilisateur lues sur place, 13 décembre 2026), cassette \fichier{.uef} d'exemple (binaire identique à celui de vasm) chargée par \texttt{*RUN} : cinq modes, palettes modifiées, bords avec positions refusées, frame de 40×64 ; image entière (640×256) comparée, 0~pixel différent dans les quinze exécutions (section~\ref{sec:sauv-electron}) \\
   \id{alice-chars}, \id{alice-asm} & validé par émulateur & MAME 0.264 \cite{mame-alice} (pilotes \texttt{alice32} en 8 et 24~Ko et \texttt{alice90}, ROM de l'utilisateur lues sur place, 14 décembre 2026), cassette \fichier{.c10} d'exemple (binaire identique à celui de vasm) chargée par \texttt{CLOADM:EXEC} : bichrome et quadrichrome, cellules à motif, unies et transparentes, bords avec positions refusées, jeux pleins (300 et 400~caractères) ; image entière (336×270) comparée, 0~pixel différent dans les dix exécutions (section~\ref{sec:sauv-alice}) ; MAME tourne à 60~Hz et n'émule pas l'état \texttt{BUSY} de l'EF9345 \\
+  \id{vg5000-chars}, \id{vg5000-asm} & validé par émulateur & MAME 0.264 \cite{mame-vg5k} (pilote \texttt{vg5k}, BASIC 1.1 et~1.0, 16, 32 et 48~Ko, ROM de l'utilisateur lues sur place, 14 décembre 2026), cassette \fichier{.k7} d'exemple (binaire identique à celui de sjasmplus) chargée par \texttt{CLOAD} et lancée par \texttt{CALL} : bichrome et quadrichrome, bords avec positions refusées, jeux pleins (300 et 400~caractères), interruptions de la ROM actives ; image entière (336×270) comparée, 0~pixel différent dans les treize exécutions ; recopie de l'écran par la ROM forcée : page détruite, comme attendu (section~\ref{sec:sauv-vg5000}) ; pilote marqué \enquote{ne fonctionne pas} par MAME, ROM~1.0 douteuse, \texttt{BUSY} non émulé \\
   \id{dragon-basic} & validé par émulateur & MAME 0.264 \cite{mame-dragon} (pilotes \texttt{dragon32} et \texttt{dragon64}, Extended Color BASIC en ROM, ROM de l'utilisateur lues sur place, 13 décembre 2026) : programme exporté \textbf{tapé au clavier} ou chargé par \texttt{CLOAD} depuis la cassette \fichier{.cas}, relu en mémoire (identique au programme tokenisé par l'éditeur), complété de lignes de test qui relèvent les codes de \texttt{USR0}, puis lancé ; PMODE~0 à~4, avec et sans DragonDOS, mode 64K du Dragon~64, refus en mode 32K, programme à 5~octets de la limite ; 0~pixel différent et codes attendus dans les douze exécutions affichées (chapitre~\ref{chap:basic}) \\
   \id{electron-basic} & validé par émulateur & MAME 0.264 \cite{mame-electron} (pilote \texttt{electron} sans extension, avec Plus~1 et avec Plus~3, BBC BASIC~II en ROM, ROM de l'utilisateur lues sur place, 13 décembre 2026) : programme exporté \textbf{tapé au clavier} ou chargé par \texttt{LOAD} et \texttt{CHAIN} depuis la cassette \fichier{.uef}, relu en mémoire (identique au programme tokenisé par l'éditeur), complété de lignes de test qui relèvent les codes de \texttt{USR}, puis lancé ; modes 0, 1, 2, 4 et~5, refus avec le Plus~3, programme à 2~octets de la limite ; 0~pixel différent et codes attendus dans les huit exécutions affichées (chapitre~\ref{chap:basic}) \\
   \id{alice-basic} & validé par émulateur & MAME 0.264 \cite{mame-alice} (pilotes \texttt{alice32} en 8 et 24~Ko et \texttt{alice90}, Micro Color BASIC~1.0 en ROM, ROM de l'utilisateur lues sur place, 14 décembre 2026) : programme exporté \textbf{tapé au clavier} ou chargé par \texttt{CLOAD} depuis la cassette \fichier{.c10}, relu en mémoire (identique au programme tokenisé par l'éditeur), complété de lignes de test qui relèvent les codes \texttt{R}, puis lancé ; accès aux registres de l'EF9345 comptés (ceux des \texttt{POKE} du programme) ; bichrome et quadrichrome, jeux pleins (300 et 400~caractères), 24~Ko, refus en 8~Ko, programme à 4~octets de la limite ; 0~pixel différent dans les neuf exécutions affichées (section~\ref{sec:basic-alice}) \\

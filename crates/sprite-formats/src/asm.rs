@@ -7822,6 +7822,487 @@ frame:
     )
 }
 
+/// Routines Z80 du Philips VG 5000 (sjasmplus) pour les formats de
+/// [`crate::native::ef9345`] (export `vg5000-chars`) : `vg5000_chars`
+/// charge une table des caractères `.vgc` dans la mémoire vidéo de
+/// l'EF9345, `vg5000_draw` écrit une frame `.vgf` dans la page.
+///
+/// - EF9345 : `OUT ($8F)` = adresse (`$20 + r` : registre `r` ; `$28 + r` :
+///   registre `r` avec `XQR`, qui lance la commande de R0), puis `OUT ($CF)`
+///   ou `IN ($CF)` = donnée (MAME 0.264 `vg5k.cpp` ; mêmes valeurs que la
+///   ROM) ; avant chaque commande, attente de la fin de la précédente
+///   (bit 7 de R0, *busy*) ;
+/// - `vg5000_chars` : entrée `HL` = table (nombre de caractères sur
+///   2 octets, poids fort d'abord, puis 12 octets par caractère : R6, R7,
+///   10 tranches) ; une commande `OCT` (`$30`) par tranche ;
+/// - `vg5000_draw` : entrée `HL` = frame (`W`, `H` en cellules, puis C, B,
+///   A par cellule, B = 0 transparente), `D` = colonne (0 à 39), `E` =
+///   rangée du bulk (0 à 23) ; une commande `KRF` (`$00`) par cellule
+///   opaque, EF9345 en codes longs, page en bloc 0, `ROR` = `$08` : tampon
+///   `Y = 8 + rangée` ; sortie `C` = 0 dessiné (ou frame vide), `C` = 1 et
+///   rien d'écrit si `colonne + W > 40` ou `rangée + H > 24` ;
+///   positionnement **à la cellule** ;
+/// - détruisent `AF`, `BC`, `DE`, `HL` ; préservent `IX` (la routine
+///   d'interruption de la ROM l'exige égal à `$47FA`), `IY` et les registres
+///   alternatifs ; interruptions masquées pendant l'appel (une interruption
+///   entre `OUT ($8F)` et `OUT ($CF)` changerait le registre visé), rendues
+///   telles qu'à l'entrée (`LD A,I` : `P/V` = `IFF2`) ; 8 octets de pile ;
+///   **relogeables** (ni variable ni adresse absolue : `JR`, `DJNZ`).
+///
+/// Ne coupent pas la recopie de l'écran par la ROM : l'appelant remet à 0
+/// le bit 0 de `$47FB` et n'écrit plus à l'écran par le BASIC (voir
+/// [`sprite_hardware::profiles::vg5000`]).
+pub const VG5000_SPRITE: &str = r#"; ---------------------------------------------------------------------------
+; vg5000_chars, vg5000_draw : sprites en caractères redéfinis de l'EF9345 (format vg5000-chars).
+;   CPU Z80, sjasmplus ; Philips VG 5000 (EF9345 en codes longs, page en bloc 0, ROR = $08).
+;   EF9345 : OUT ($8F) = adresse ($20 + r, ou $28 + r pour lancer la commande de R0),
+;   puis OUT/IN ($CF) = donnée ; attente de la fin de commande (bit 7 de R0) avant chaque commande.
+;   vg5000_chars : HL = table des caractères (N sur 2 octets, poids fort d'abord, puis R6, R7, 10 tranches).
+;   vg5000_draw : HL = frame (W, H, puis C, B, A par cellule ; B = 0 : transparente),
+;   D = colonne (0-39), E = rangée (0-23).
+;   Sortie de vg5000_draw : C = 0 dessiné ; C = 1 et rien d'écrit si colonne + W > 40 ou rangée + H > 24.
+;   Détruisent AF, BC, DE, HL ; préservent IX (= $47FA, exigé par l'interruption de la ROM), IY et les
+;   registres alternatifs ; interruptions masquées pendant l'appel, rétablies comme à l'entrée ;
+;   8 octets de pile ; sans variable ni adresse absolue : relogeables.
+; ---------------------------------------------------------------------------
+vg5000_chars:
+        ld a,i                  ; P/V = IFF2 : interruptions autorisées à l'entrée ?
+        push af
+        di
+        ld b,(hl)               ; N, poids fort d'abord
+        inc hl
+        ld c,(hl)
+        inc hl
+vc_char:
+        ld a,b
+        or c
+        jr z,vc_end
+        push bc
+        ld d,(hl)               ; R6 du caractère
+        inc hl
+        ld e,(hl)               ; R7 de la tranche 0
+        inc hl
+        ld b,10                 ; 10 tranches
+vc_slice:
+        ld a,$20                ; R0 : état
+        out ($8F),a
+vc_wait:
+        in a,($CF)
+        rla                     ; bit 7 (occupé) dans C
+        jr c,vc_wait
+        ld a,$21                ; R1 = tranche
+        out ($8F),a
+        ld a,(hl)
+        out ($CF),a
+        inc hl
+        ld a,$26                ; R6
+        out ($8F),a
+        ld a,d
+        out ($CF),a
+        ld a,$27                ; R7
+        out ($8F),a
+        ld a,e
+        out ($CF),a
+        add a,4                 ; tranche suivante : X + 4
+        ld e,a
+        ld a,$28                ; R0 avec XQR : la commande part
+        out ($8F),a
+        ld a,$30                ; OCT : R1 -> mémoire (pointeur principal)
+        out ($CF),a
+        djnz vc_slice
+        pop bc
+        dec bc
+        jr vc_char
+vc_end:
+        pop af
+        ret po                  ; interruptions masquées à l'entrée : le rester
+        ei
+        ret
+vg5000_draw:
+        ld a,i                  ; P/V = IFF2
+        push af
+        di
+        ld c,(hl)               ; W
+        inc hl
+        ld b,(hl)               ; H
+        inc hl
+        ld a,b
+        or a
+        jr z,vd_ok              ; frame vide
+        add a,e
+        jr c,vd_out
+        cp 25
+        jr nc,vd_out            ; au-delà de la rangée 23
+        ld a,c
+        or a
+        jr z,vd_ok
+        add a,d
+        jr c,vd_out
+        cp 41
+        jr nc,vd_out            ; au-delà de la colonne 39
+        ld a,e
+        add a,8                 ; Y = 8 + rangée (YOR = 8)
+        ld e,a
+vd_line:
+        push bc                 ; B = rangées restantes, C = W
+        push de                 ; D = colonne de gauche
+        ld b,c
+vd_cell:
+        inc hl
+        ld a,(hl)               ; octet B ; 0 = cellule transparente
+        dec hl
+        or a
+        jr z,vd_skip
+        ld c,a
+        ld a,$20                ; R0 : état
+        out ($8F),a
+vd_wait:
+        in a,($CF)
+        rla
+        jr c,vd_wait
+        ld a,$21                ; R1 = C
+        out ($8F),a
+        ld a,(hl)
+        out ($CF),a
+        ld a,$22                ; R2 = B
+        out ($8F),a
+        ld a,c
+        out ($CF),a
+        inc hl
+        inc hl
+        ld a,$23                ; R3 = A
+        out ($8F),a
+        ld a,(hl)
+        out ($CF),a
+        dec hl
+        dec hl
+        ld a,$26                ; R6 = Y
+        out ($8F),a
+        ld a,e
+        out ($CF),a
+        ld a,$27                ; R7 = X
+        out ($8F),a
+        ld a,d
+        out ($CF),a
+        ld a,$28                ; R0 avec XQR
+        out ($8F),a
+        xor a                   ; KRF : R1, R2, R3 -> C, B, A
+        out ($CF),a
+vd_skip:
+        inc hl
+        inc hl
+        inc hl
+        inc d
+        djnz vd_cell
+        pop de
+        pop bc
+        inc e
+        djnz vd_line
+vd_ok:
+        pop af
+        scf
+        ccf                     ; C = 0 : dessiné (P/V intact)
+        ret po
+        ei
+        ret
+vd_out:
+        pop af
+        scf                     ; C = 1 : refusé, rien d'écrit
+        ret po
+        ei
+        ret
+"#;
+
+/// Programme principal de l'exemple VG 5000 (après [`VG5000_SPRITE`]) :
+/// lit ses paramètres dans la table `params` qui le suit (voir
+/// [`vg5000_example_params`]).
+const VG5000_DRIVER: &str = r#"start:
+        di                      ; interruptions masquées pendant la préparation
+        ld hl,$47FB             ; bit 0 : demande de recopie de l'écran par la ROM
+        res 0,(hl)              ; annulée (elle réécrirait la page en codes courts)
+        ld hl,params
+        ld e,$83                ; IND : R1 -> PAT (codes longs)
+        call ef_ind
+        ld e,$82                ; IND : R1 -> MAT (curseur éteint)
+        call ef_ind
+        ld e,$84                ; IND : R1 -> DOR (adresses des jeux redéfinis)
+        call ef_ind
+        ld e,$87                ; IND : R1 -> ROR (page en bloc 0, YOR = 8)
+        call ef_ind
+        ld hl,(params+13)       ; table des caractères
+        call vg5000_chars
+        ld e,0                  ; E = Y du tampon : 0, puis 8 à 31
+        ld c,0                  ; C = rangée de l'écran (0 = rangée de service)
+ex_line:
+        ld d,0                  ; D = colonne
+ex_cell:
+        ld a,$20
+        out ($8F),a
+ex_wait:
+        in a,($CF)
+        rla
+        jr c,ex_wait
+        ld a,$21                ; R1 = 0 : caractère vide
+        out ($8F),a
+        xor a
+        out ($CF),a
+        ld a,$22                ; R2 = B du premier jeu
+        out ($8F),a
+        ld a,(params+4)
+        out ($CF),a
+        ld a,d                  ; A du fond : couleur (colonne + rangée) mod 8
+        add a,c
+        and 7
+        ld hl,params+5
+        add a,l
+        ld l,a
+        adc a,h
+        sub l
+        ld h,a
+        ld b,(hl)
+        ld a,$23                ; R3 = A
+        out ($8F),a
+        ld a,b
+        out ($CF),a
+        ld a,$26                ; R6 = Y
+        out ($8F),a
+        ld a,e
+        out ($CF),a
+        ld a,$27                ; R7 = colonne
+        out ($8F),a
+        ld a,d
+        out ($CF),a
+        ld a,$28                ; KRF : R1, R2, R3 -> C, B, A
+        out ($8F),a
+        xor a
+        out ($CF),a
+        inc d
+        ld a,d
+        cp 40
+        jr nz,ex_cell
+        ld a,e
+        or a
+        jr nz,ex_next
+        ld e,7                  ; après la rangée de service : Y = 8
+ex_next:
+        inc e
+        inc c
+        ld a,c
+        cp 25
+        jr nz,ex_line
+        ld a,(params+17)        ; nombre de positions
+        ld b,a
+        ld hl,params+18
+ex_draw:
+        ld a,b
+        or a
+        jr z,done
+        ld d,(hl)               ; colonne
+        inc hl
+        ld e,(hl)               ; rangée
+        inc hl
+        push bc
+        push hl
+        ld hl,(params+15)       ; frame
+        call vg5000_draw
+        pop hl
+        pop bc
+        dec b
+        jr ex_draw
+done:
+        ei                      ; interruptions de la ROM rétablies (sans recopie de l'écran)
+loop:
+        jr loop                 ; boucle finale
+ef_ind:                         ; R1 <- (HL), puis commande E ; HL avancé
+        ld a,$20
+        out ($8F),a
+ef_wait:
+        in a,($CF)
+        rla
+        jr c,ef_wait
+        ld a,$21
+        out ($8F),a
+        ld a,(hl)
+        out ($CF),a
+        inc hl
+        ld a,$28
+        out ($8F),a
+        ld a,e
+        out ($CF),a
+        ret
+"#;
+
+/// Octets produits par sjasmplus pour [`VG5000_SPRITE`] suivi du programme
+/// principal de l'exemple, assemblés en [`crate::native::vg5000::ORG`]
+/// (`$5000`) ; le test `vg5000_example_matches_sjasmplus` les compare à
+/// l'assemblage de `exemple.asm` quand sjasmplus est présent.
+#[rustfmt::skip]
+pub const VG5000_EXAMPLE_CODE: &[u8] = &[
+    0xED, 0x57, 0xF5, 0xF3, 0x46, 0x23, 0x4E, 0x23, 0x78, 0xB1, 0x28, 0x37,
+    0xC5, 0x56, 0x23, 0x5E, 0x23, 0x06, 0x0A, 0x3E, 0x20, 0xD3, 0x8F, 0xDB,
+    0xCF, 0x17, 0x38, 0xFB, 0x3E, 0x21, 0xD3, 0x8F, 0x7E, 0xD3, 0xCF, 0x23,
+    0x3E, 0x26, 0xD3, 0x8F, 0x7A, 0xD3, 0xCF, 0x3E, 0x27, 0xD3, 0x8F, 0x7B,
+    0xD3, 0xCF, 0xC6, 0x04, 0x5F, 0x3E, 0x28, 0xD3, 0x8F, 0x3E, 0x30, 0xD3,
+    0xCF, 0x10, 0xD4, 0xC1, 0x0B, 0x18, 0xC5, 0xF1, 0xE0, 0xFB, 0xC9, 0xED,
+    0x57, 0xF5, 0xF3, 0x4E, 0x23, 0x46, 0x23, 0x78, 0xB7, 0x28, 0x62, 0x83,
+    0x38, 0x65, 0xFE, 0x19, 0x30, 0x61, 0x79, 0xB7, 0x28, 0x57, 0x82, 0x38,
+    0x5A, 0xFE, 0x29, 0x30, 0x56, 0x7B, 0xC6, 0x08, 0x5F, 0xC5, 0xD5, 0x41,
+    0x23, 0x7E, 0x2B, 0xB7, 0x28, 0x38, 0x4F, 0x3E, 0x20, 0xD3, 0x8F, 0xDB,
+    0xCF, 0x17, 0x38, 0xFB, 0x3E, 0x21, 0xD3, 0x8F, 0x7E, 0xD3, 0xCF, 0x3E,
+    0x22, 0xD3, 0x8F, 0x79, 0xD3, 0xCF, 0x23, 0x23, 0x3E, 0x23, 0xD3, 0x8F,
+    0x7E, 0xD3, 0xCF, 0x2B, 0x2B, 0x3E, 0x26, 0xD3, 0x8F, 0x7B, 0xD3, 0xCF,
+    0x3E, 0x27, 0xD3, 0x8F, 0x7A, 0xD3, 0xCF, 0x3E, 0x28, 0xD3, 0x8F, 0xAF,
+    0xD3, 0xCF, 0x23, 0x23, 0x23, 0x14, 0x10, 0xBC, 0xD1, 0xC1, 0x1C, 0x10,
+    0xB4, 0xF1, 0x37, 0x3F, 0xE0, 0xFB, 0xC9, 0xF1, 0x37, 0xE0, 0xFB, 0xC9,
+    0xF3, 0x21, 0xFB, 0x47, 0xCB, 0x86, 0x21, 0x76, 0x51, 0x1E, 0x83, 0xCD,
+    0x5D, 0x51, 0x1E, 0x82, 0xCD, 0x5D, 0x51, 0x1E, 0x84, 0xCD, 0x5D, 0x51,
+    0x1E, 0x87, 0xCD, 0x5D, 0x51, 0x2A, 0x83, 0x51, 0xCD, 0x00, 0x50, 0x1E,
+    0x00, 0x0E, 0x00, 0x16, 0x00, 0x3E, 0x20, 0xD3, 0x8F, 0xDB, 0xCF, 0x17,
+    0x38, 0xFB, 0x3E, 0x21, 0xD3, 0x8F, 0xAF, 0xD3, 0xCF, 0x3E, 0x22, 0xD3,
+    0x8F, 0x3A, 0x7A, 0x51, 0xD3, 0xCF, 0x7A, 0x81, 0xE6, 0x07, 0x21, 0x7B,
+    0x51, 0x85, 0x6F, 0x8C, 0x95, 0x67, 0x46, 0x3E, 0x23, 0xD3, 0x8F, 0x78,
+    0xD3, 0xCF, 0x3E, 0x26, 0xD3, 0x8F, 0x7B, 0xD3, 0xCF, 0x3E, 0x27, 0xD3,
+    0x8F, 0x7A, 0xD3, 0xCF, 0x3E, 0x28, 0xD3, 0x8F, 0xAF, 0xD3, 0xCF, 0x14,
+    0x7A, 0xFE, 0x28, 0x20, 0xB8, 0x7B, 0xB7, 0x20, 0x02, 0x1E, 0x07, 0x1C,
+    0x0C, 0x79, 0xFE, 0x19, 0x20, 0xA9, 0x3A, 0x87, 0x51, 0x47, 0x21, 0x88,
+    0x51, 0x78, 0xB7, 0x28, 0x11, 0x56, 0x23, 0x5E, 0x23, 0xC5, 0xE5, 0x2A,
+    0x85, 0x51, 0xCD, 0x47, 0x50, 0xE1, 0xC1, 0x05, 0x18, 0xEB, 0xFB, 0x18,
+    0xFE, 0x3E, 0x20, 0xD3, 0x8F, 0xDB, 0xCF, 0x17, 0x38, 0xFB, 0x3E, 0x21,
+    0xD3, 0x8F, 0x7E, 0xD3, 0xCF, 0x23, 0x3E, 0x28, 0xD3, 0x8F, 0x7B, 0xD3,
+    0xCF, 0xC9,
+];
+
+/// Taille des routines [`VG5000_SPRITE`] seules, au début de
+/// [`VG5000_EXAMPLE_CODE`].
+pub const VG5000_SPRITE_LEN: usize = 0xC0;
+
+/// Position de l'étiquette `start` (point d'entrée) dans
+/// [`VG5000_EXAMPLE_CODE`].
+pub const VG5000_EXAMPLE_START: u16 = 0xC0;
+
+/// Position de la boucle finale (`loop: JR loop`, interruptions rétablies)
+/// dans [`VG5000_EXAMPLE_CODE`].
+pub const VG5000_EXAMPLE_LOOP: u16 = 0x15B;
+
+/// Paramètres du programme d'exemple VG 5000.
+#[derive(Debug, Clone, Copy)]
+pub struct Vg5000Example<'a> {
+    /// Jeux redéfinis du mode.
+    pub sets: sprite_hardware::ef9345::Sets,
+    /// Fichier de la table des caractères inclus (`incbin`).
+    pub chars: &'a str,
+    /// Fichier de la frame inclus (`incbin`).
+    pub frame: &'a str,
+    /// Longueur de la table des caractères (octets).
+    pub chars_len: usize,
+    /// Positions (colonne, rangée du bulk) de la frame.
+    pub positions: &'a [(u8, u8)],
+}
+
+/// Octets A du fond de l'exemple VG 5000 : couleur `(colonne + rangée) mod
+/// 8` (rangée 0 = rangée de service), cellule unie.
+pub fn vg5000_background(e: &Vg5000Example<'_>) -> [u8; 8] {
+    std::array::from_fn(|c| crate::native::ef9345::plain_attribute(e.sets.kind, c as u8))
+}
+
+/// Adresses de la table des caractères et de la frame dans l'exemple
+/// (après le code et la table `params` de `18 + 2n` octets).
+pub fn vg5000_example_addresses(e: &Vg5000Example<'_>) -> (u16, u16) {
+    let chars = crate::native::vg5000::ORG
+        + (VG5000_EXAMPLE_CODE.len() + 18 + 2 * e.positions.len()) as u16;
+    (chars, chars + e.chars_len as u16)
+}
+
+/// Table `params` du programme d'exemple : `PAT` (codes longs), `MAT`
+/// (curseur éteint), `DOR`, `ROR`, octet B du premier jeu, 8 octets A du
+/// fond, adresses de la table des caractères et de la frame (poids faible
+/// d'abord), nombre de positions, positions (colonne, rangée).
+pub fn vg5000_example_params(e: &Vg5000Example<'_>) -> Vec<u8> {
+    use sprite_hardware::profiles::vg5000::{SPRITE_MAT, SPRITE_PAT, basic};
+    let (chars, frame) = vg5000_example_addresses(e);
+    let mut out = vec![
+        SPRITE_PAT,
+        SPRITE_MAT,
+        e.sets.dor,
+        basic::ROR,
+        e.sets.b_bytes.first().copied().unwrap_or(0),
+    ];
+    out.extend(vg5000_background(e));
+    out.extend(chars.to_le_bytes());
+    out.extend(frame.to_le_bytes());
+    out.push(e.positions.len() as u8);
+    for &(c, r) in e.positions {
+        out.extend([c, r]);
+    }
+    out
+}
+
+/// Octets chargés en [`crate::native::vg5000::ORG`] par le programme
+/// d'exemple : [`VG5000_EXAMPLE_CODE`], table [`vg5000_example_params`],
+/// table des caractères `chars` (`.vgc`), frame `frame` (`.vgf`).
+pub fn vg5000_example_binary(e: &Vg5000Example<'_>, chars: &[u8], frame: &[u8]) -> Vec<u8> {
+    let mut out = VG5000_EXAMPLE_CODE.to_vec();
+    out.extend(vg5000_example_params(e));
+    out.extend_from_slice(chars);
+    out.extend_from_slice(frame);
+    out
+}
+
+/// Source sjasmplus du programme d'exemple VG 5000 : `sjasmplus
+/// --raw=exemple.bin exemple.asm` produit exactement les octets de
+/// [`vg5000_example_binary`].
+pub fn vg5000_example_source(e: &Vg5000Example<'_>) -> String {
+    use std::fmt::Write as _;
+    let org = crate::native::vg5000::ORG;
+    let params = vg5000_example_params(e);
+    let mut pos = String::new();
+    for &(c, r) in e.positions {
+        // Écriture dans une String : ne peut pas échouer.
+        let _ = writeln!(pos, "        db {c},{r}");
+    }
+    let bg = vg5000_background(e)
+        .iter()
+        .map(|v| format!("${v:02X}"))
+        .collect::<Vec<_>>()
+        .join(",");
+    format!(
+        r#"; Programme VG 5000 d'exemple généré par l'éditeur de sprites rétro.
+; CPU Z80 ; assemblage : sjasmplus --raw=exemple.bin exemple.asm
+; Binaire brut chargé en ${org:04X}, entrée en start (${start:04X}) ; exemple.k7 contient ces octets :
+; CLOAD"{name}" puis CALL {start}.
+; Mémoire : programme et données de ${org:04X} à ${end:04X} au plus (VG 5000 de base, 16 Ko).
+        org ${org:04X}
+{draw}{driver}params:
+        db ${pat:02X}                 ; PAT : codes longs (bit 7 à 0)
+        db ${mat:02X}                 ; MAT : curseur éteint, marge cyan
+        db ${dor:02X}                 ; DOR : adresses des jeux redéfinis
+        db ${ror:02X}                 ; ROR : page en bloc 0, YOR = 8
+        db ${b:02X}                 ; B du premier jeu
+        db {bg}  ; A du fond
+        dw chars
+        dw frame
+        db {n}                   ; nombre de positions
+{pos}chars:
+        incbin "{chars}"
+frame:
+        incbin "{frame}"
+"#,
+        start = org + VG5000_EXAMPLE_START,
+        name = crate::export::VG5000_TAPE_NAME,
+        end = crate::native::vg5000::END - 1,
+        draw = VG5000_SPRITE,
+        driver = VG5000_DRIVER,
+        pat = params[0],
+        mat = params[1],
+        dor = params[2],
+        ror = params[3],
+        b = params[4],
+        n = e.positions.len(),
+        chars = e.chars,
+        frame = e.frame,
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::{fill, match_template};
