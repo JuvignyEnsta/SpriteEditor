@@ -52,16 +52,19 @@
 //! `alice-asm` (MAME 0.264, pilotes `alice32` et `alice90`, cassette `.c10`
 //! chargée par `CLOADM`, 2026-12-14, ADR-092) ; `vg5000-chars` et
 //! `vg5000-asm` (MAME 0.264, pilote `vg5k`, ROM 1.1 et 1.0, cassette `.k7`
-//! chargée par `CLOAD`, 2026-12-14, ADR-094). Relancer
+//! chargée par `CLOAD`, 2026-12-14, ADR-094) ; `aquarius-blocks` et
+//! `aquarius-asm` (MAME 0.264, pilotes `aquarius`, `aquariusp` et
+//! `aquarius_ar`, ROM S2 et S1, cassette `.caq` chargée par `CLOAD` puis
+//! lancée par `RUN`, 2026-12-14, ADR-099). Relancer
 //! `cargo run -p sprite-verify` après toute modification de ces encodeurs.
 
 use crate::atlas::{self, AtlasOptions};
 use crate::error::FormatError;
 use crate::native::{
-    ScopedFrame, alice, amiga, amiga_planar, apple2, apple2gs, archimedes, atari, atari8, c64, cga,
-    cpc, cpcplus, dai, dragon, ega, electron, enterprise, exl100, hector, hex, lynx, msx1, msx2,
-    msx2_bitmap, msx2plus, next, oric, pc, plus4, ql, rp6502, sam, sanitize, scoped_frames,
-    spectrum, tandy, thomson, tms_graphic2, vg5000, vga,
+    ScopedFrame, alice, amiga, amiga_planar, apple2, apple2gs, aquarius, archimedes, atari, atari8,
+    c64, cga, cpc, cpcplus, dai, dragon, ega, electron, enterprise, exl100, hector, hex, lynx,
+    msx1, msx2, msx2_bitmap, msx2plus, next, oric, pc, plus4, ql, rp6502, sam, sanitize,
+    scoped_frames, spectrum, tandy, thomson, tms_graphic2, vg5000, vga,
 };
 use crate::png_io::encode_png;
 use sprite_core::{HwColor, Project, SpriteRef, Transparency};
@@ -392,6 +395,8 @@ static EXPORTERS: &[&dyn Exporter] = &[
     &AliceAsm,
     &Vg5000Chars,
     &Vg5000Asm,
+    &AquariusBlocks,
+    &AquariusAsm,
     &DragonBasic,
     &ElectronBasic,
     &AliceBasic,
@@ -10607,6 +10612,226 @@ impl Exporter for Vg5000Asm {
             name: "exemple.k7".into(),
             bytes: tape,
         });
+        Ok(ExportOutput {
+            files,
+            manifest,
+            records: Vec::new(),
+        })
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Mattel Aquarius et Aquarius II (blocs semi-graphiques, ADR-099)
+// ---------------------------------------------------------------------------
+
+/// Statut des exports Aquarius : vecteurs de référence, modèle de l'écran
+/// (`aquarius::Screen`), programme assemblé par sjasmplus identique à la
+/// cassette, et `sprite-verify aquarius` (MAME 0.264, pilotes `aquarius`,
+/// `aquariusp`, `aquarius_ar` et `aquarius2`, ROM S2 et S1 et BASIC étendu
+/// de l'Aquarius II, 4 à 36 Ko, cassette `.caq`
+/// chargée par `CLOAD` puis `RUN` : écran entier identique au modèle).
+const AQUARIUS_STATUS: ExportStatus = ExportStatus::EmulatorVerified;
+
+/// Nom du programme sur la cassette d'exemple Aquarius (`CLOAD"SPRITE"`).
+pub const AQUARIUS_TAPE_NAME: &str = "SPRITE";
+
+fn aquarius_mode(machine: &str, mode: &str) -> bool {
+    machine == "aquarius" && mode == "sw-blocks"
+}
+
+/// Blocs semi-graphiques de l'Aquarius : frames `.aqf` (caractère et
+/// couleur par cellule).
+pub struct AquariusBlocks;
+
+impl Exporter for AquariusBlocks {
+    fn id(&self) -> &'static str {
+        "aquarius-blocks"
+    }
+    fn name(&self) -> &'static str {
+        t("Mattel Aquarius : blocs semi-graphiques (caractère et couleur par cellule)")
+    }
+    fn status(&self) -> ExportStatus {
+        AQUARIUS_STATUS
+    }
+    fn description(&self) -> &'static str {
+        t(
+            "Frame .aqf : largeur W et hauteur H en cellules de 8×8 (1 octet chacune), puis par rangée et \
+         par cellule 2 octets : code du caractère semi-graphique ($A0–$BF, $E0–$FF : 2×3 blocs, bits 0 et \
+         1 en haut, 2 et 3 au milieu, 4 et 6 en bas, gauche puis droite ; bit à 1 = bloc à l'encre), \
+         écrit en $3000 + n, puis octet de couleur (encre bits 7–4, papier bits 3–0), écrit en $3400 + n. \
+         Cellule transparente : $00, $FF. Bloc en haut à gauche toujours en papier ; cellule unie : $A0, \
+         encre = papier. Les frames d'un sprite se suivent dans son fichier.",
+        )
+    }
+    fn supports(&self, machine: &str, mode: &str) -> bool {
+        aquarius_mode(machine, mode)
+    }
+    fn export(&self, ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatError> {
+        let t = ctx.mode.transparency;
+        let mut files = Vec::new();
+        let mut manifest = Vec::new();
+        let mut records = Vec::new();
+        for &sref in &ctx.sprites {
+            let sprite = ctx.project.sprite(sref)?;
+            let cc = ColorContext::for_sprite(ctx.mode, ctx.project, sprite);
+            let sframes = scoped_frames(ctx.project, &[sref]);
+            let len = aquarius::encoded_len(sprite.size);
+            let mut bytes = Vec::new();
+            for f in &sframes {
+                bytes.extend(aquarius::encode_frame(&cc, f.frame, t)?);
+            }
+            let name = format!("{}_{}.aqf", ctx.base, sanitize(&sprite.name));
+            manifest.push(tr!(
+                "{name} : « {} » {}×{} ({}×{} cellules), {} frame(s) de {len} octets",
+                sprite.name,
+                sprite.size.width,
+                sprite.size.height,
+                sprite.size.width / 8,
+                sprite.size.height / 8,
+                sframes.len()
+            ));
+            manifest.extend(frame_index_lines(&sframes, |_| len));
+            records.push((name.clone(), offsets(sframes.iter().map(|_| len))));
+            files.push(OutputFile { name, bytes });
+        }
+        Ok(ExportOutput {
+            files,
+            manifest,
+            records,
+        })
+    }
+}
+
+/// Options de `aquarius-asm`.
+const AQUARIUS_ASM_OPTIONS: &[ExportOption] = &[ExportOption {
+    name: "memoire",
+    description: ts!(
+        "RAM de la machine pour le programme d'exemple : 4 (Aquarius de base, 2 Ko pour le BASIC), 8, 20 ou 36 (cartouche de 4, 16 ou 32 Ko)"
+    ),
+    default: "4",
+}];
+
+/// Mémoire visée par l'exemple de `aquarius-asm` (option `memoire`).
+fn aquarius_memory(ctx: &ExportContext<'_>) -> Result<aquarius::Memory, FormatError> {
+    match ctx.options.get("memoire").map(str::trim) {
+        None => Ok(aquarius::Memory::K4),
+        Some(v) => aquarius::Memory::parse(v).ok_or_else(|| {
+            FormatError::Unsupported(tr!("memoire={v} : valeurs admises 4, 8, 20 ou 36 (Ko)"))
+        }),
+    }
+}
+
+/// Routine Z80 `aq_draw` + programme d'exemple (source sjasmplus et
+/// cassette `.caq`).
+pub struct AquariusAsm;
+
+impl Exporter for AquariusAsm {
+    fn id(&self) -> &'static str {
+        "aquarius-asm"
+    }
+    fn name(&self) -> &'static str {
+        t(
+            "Mattel Aquarius : routine Z80 des blocs semi-graphiques (sjasmplus) + cassette .caq d'exemple",
+        )
+    }
+    fn status(&self) -> ExportStatus {
+        AQUARIUS_STATUS
+    }
+    fn description(&self) -> &'static str {
+        t(
+            "aquarius_sprite.asm : routine aq_draw (HL = frame .aqf, D = colonne 0 à 39, E = rangée 0 à 23, \
+         soit les rangées 1 à 24 de l'écran ; écrit caractère et couleur de chaque cellule opaque en \
+         $3000 + n et $3400 + n ; C = 1 et rien d'écrit si la frame déborde) ; CPU Z80, sjasmplus ; \
+         détruit AF, BC, DE, HL, préserve IX et IY ; relogeable ; positionnement à la cellule. \
+         exemple.asm : sjasmplus --raw=exemple.bin exemple.asm produit le code relogeable que exemple.caq \
+         charge après deux lignes BASIC de lancement : CLOAD\"SPRITE\" puis RUN ; elles rangent l'adresse \
+         du code (TXTTAB + longueur des lignes) dans le vecteur de USR ($3804) et appellent USR(0) ; le \
+         programme remplit l'écran (bordure comprise) de cellules unies de couleur (colonne + rangée) \
+         mod 16, affiche la première frame à quatre positions au plus, note les positions refusées puis \
+         boucle. Option memoire : taille de RAM visée (refus si le programme n'y tient pas).",
+        )
+    }
+    fn supports(&self, machine: &str, mode: &str) -> bool {
+        aquarius_mode(machine, mode)
+    }
+    fn options(&self) -> &'static [ExportOption] {
+        AQUARIUS_ASM_OPTIONS
+    }
+    fn export(&self, ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatError> {
+        use crate::asm::aquarius as aq;
+        let memory = aquarius_memory(ctx)?;
+        let t = ctx.mode.transparency;
+        let f = scoped_frames(ctx.project, &ctx.sprites)
+            .into_iter()
+            .next()
+            .ok_or_else(|| FormatError::Unsupported(tr!("aucun sprite")))?;
+        let cc = ColorContext::for_sprite(ctx.mode, ctx.project, f.sprite);
+        let data = aquarius::encode_frame(&cc, f.frame, t)?;
+        let (w, h) = (f.frame.size().width / 8, f.frame.size().height / 8);
+        let positions = alice_example_positions(w, h);
+        let dn = format!("{}_exemple.aqf", ctx.base);
+        let example = aq::Example {
+            frame: &dn,
+            positions: &positions,
+        };
+        let launcher = aquarius::launcher();
+        let binary = aq::example_binary(&example, &data);
+        let mut program = launcher.clone();
+        program.extend_from_slice(&binary);
+        let room = aquarius::max_program(memory);
+        // 10 octets nuls rangés par CLOAD après le programme.
+        if program.len() + 10 > room {
+            return Err(FormatError::Unsupported(tr!(
+                "programme d'exemple de {} octets (lignes de lancement et code compris) : plus que les {room} disponibles avec {} Ko (option memoire=20 ou 36)",
+                program.len() + 10,
+                memory.kib()
+            )));
+        }
+        let org = sprite_hardware::profiles::aquarius::basic::TXTTAB_S2 + launcher.len() as u16;
+        let source = aq::example_source(&example, org, AQUARIUS_TAPE_NAME);
+        let tape = aquarius::caq(AQUARIUS_TAPE_NAME, &program)?;
+        let places: Vec<String> = positions
+            .iter()
+            .map(|(c, r)| format!("({c}, {r})"))
+            .collect();
+        let manifest = vec![
+            tr!(
+                "aquarius_sprite.asm : routine aq_draw (Z80, sjasmplus ; {} octets, sans variable, relogeable).",
+                aq::SPRITE_LEN
+            ),
+            tr!(
+                "exemple.asm : « {} », frame {}, aux cellules (colonne, rangée des sprites) {} ; {} octets de code et de données chargés après les lignes de lancement ({} octets), en ${org:04X} avec la ROM S2. sjasmplus --raw=exemple.bin exemple.asm",
+                f.sprite.name,
+                f.frame_index,
+                places.join(", "),
+                binary.len(),
+                launcher.len()
+            ),
+            tr!(
+                "exemple.caq : CLOAD\"{AQUARIUS_TAPE_NAME}\" (RETURN à « Press <PLAY> ») puis RUN ; lignes de lancement : {} ; programme de {} octets pour {} Ko de RAM (MAME : -cass exemple.caq). Le programme ne rend pas la main au BASIC.",
+                aquarius::launcher_text(launcher.len() as u16).join(" / "),
+                program.len(),
+                memory.kib()
+            ),
+        ];
+        let files = vec![
+            OutputFile {
+                name: "aquarius_sprite.asm".into(),
+                bytes: aq::SPRITE.to_owned().into_bytes(),
+            },
+            OutputFile {
+                name: dn,
+                bytes: data,
+            },
+            OutputFile {
+                name: "exemple.asm".into(),
+                bytes: source.into_bytes(),
+            },
+            OutputFile {
+                name: "exemple.caq".into(),
+                bytes: tape,
+            },
+        ];
         Ok(ExportOutput {
             files,
             manifest,
@@ -27601,5 +27826,133 @@ CONSTANT SN
             "{e}"
         );
         assert!(vg5000_basic(&big, &["memoire=48"]).is_ok());
+    }
+
+    fn aquarius_project(w: u32, h: u32, paint: impl Fn(i32, i32) -> Option<u32>) -> Project {
+        let (_, m) = find_mode("aquarius", "sw-blocks").unwrap();
+        let mut p = Project::new(
+            "Démo",
+            "aquarius",
+            "sw-blocks",
+            default_palette(m),
+            sprite_core::Size::new(w, h),
+            0,
+        )
+        .unwrap();
+        let f = p.frame_mut(SpriteRef::new(0, 0).anim(0).frame(0)).unwrap();
+        for pt in sprite_core::Size::new(w, h).rect().points() {
+            let ink = paint(pt.x, pt.y).map_or(sprite_core::Ink::Erase, sprite_core::Ink::Color);
+            f.paint(pt, ink, Transparency::Mask);
+        }
+        p
+    }
+
+    /// 16×8 : cellule rouge dont le bloc en bas à droite est blanc, cellule
+    /// transparente.
+    fn aquarius_demo() -> Project {
+        aquarius_project(16, 8, |x, y| match (x, y) {
+            (8.., _) => None,
+            (4..=7, 5..) => Some(7),
+            _ => Some(1),
+        })
+    }
+
+    #[test]
+    fn aquarius_blocks_reference_vector_and_refusal() {
+        let files = run_export(&aquarius_demo(), "aquarius-blocks", &ExportScope::Project).unwrap();
+        assert_eq!(
+            files.len(),
+            2,
+            "{:?}",
+            files.iter().map(|f| &f.name).collect::<Vec<_>>()
+        );
+        let data = files.iter().find(|f| f.name.ends_with(".aqf")).unwrap();
+        assert_eq!(data.bytes, vec![2, 1, 0xE0, 0x71, 0x00, 0xFF]);
+        // Bloc coupé en deux couleurs : export refusé.
+        let bad = aquarius_project(8, 8, |x, y| Some(if x < 4 && y == 4 { 7 } else { 1 }));
+        assert!(run_export(&bad, "aquarius-blocks", &ExportScope::Project).is_err());
+        assert!(
+            find_exporter("aquarius-blocks")
+                .unwrap()
+                .supports("aquarius", "sw-blocks")
+        );
+        assert!(
+            !find_exporter("aquarius-asm")
+                .unwrap()
+                .supports("alice", "sw-bichrome")
+        );
+    }
+
+    #[test]
+    fn aquarius_example_tape_and_memory_option() {
+        let files = run_export(&aquarius_demo(), "aquarius-asm", &ExportScope::Project).unwrap();
+        let names: Vec<&str> = files.iter().map(|f| f.name.as_str()).collect();
+        for n in ["aquarius_sprite.asm", "exemple.asm", "exemple.caq"] {
+            assert!(names.contains(&n), "{names:?}");
+        }
+        let tape = files.iter().find(|f| f.name == "exemple.caq").unwrap();
+        let caq = aquarius::read_caq(&tape.bytes).unwrap();
+        assert_eq!(caq.name, AQUARIUS_TAPE_NAME);
+        let stub = aquarius::launcher();
+        assert!(caq.data.starts_with(&stub));
+        assert_eq!(
+            &caq.data[stub.len()..stub.len() + crate::asm::aquarius::EXAMPLE_CODE.len()],
+            crate::asm::aquarius::EXAMPLE_CODE
+        );
+        // Grand sprite : refusé avec 4 Ko, accepté avec 8 Ko.
+        let big = aquarius_project(320, 192, |x, _| Some(if x % 8 < 4 { 1 } else { 2 }));
+        let err = run_export(&big, "aquarius-asm", &ExportScope::Project).unwrap_err();
+        assert!(err.to_string().contains("memoire"), "{err}");
+        let opts = ExportOptions::parse(["memoire=8"]).unwrap();
+        assert!(run_export_with(&big, "aquarius-asm", &ExportScope::Project, &opts).is_ok());
+        let opts = ExportOptions::parse(["memoire=16"]).unwrap();
+        assert!(run_export_with(&big, "aquarius-asm", &ExportScope::Project, &opts).is_err());
+    }
+
+    #[test]
+    fn aquarius_example_matches_sjasmplus() {
+        let Ok(r) = std::process::Command::new("sjasmplus")
+            .arg("--version")
+            .output()
+        else {
+            eprintln!("sjasmplus absent : assemblage non vérifié");
+            return;
+        };
+        assert!(r.status.success());
+        let files = run_export(&aquarius_demo(), "aquarius-asm", &ExportScope::Project).unwrap();
+        let dir = std::env::temp_dir().join(format!("ex-aquarius-{}", std::process::id()));
+        write_outputs(&dir, &files).unwrap();
+        let r = std::process::Command::new("sjasmplus")
+            .args(["--nologo", "--raw=exemple.bin", "exemple.asm"])
+            .current_dir(&dir)
+            .output()
+            .unwrap();
+        assert!(r.status.success(), "{}", String::from_utf8_lossy(&r.stdout));
+        let bin = std::fs::read(dir.join("exemple.bin")).unwrap();
+        let caq = aquarius::read_caq(&std::fs::read(dir.join("exemple.caq")).unwrap()).unwrap();
+        let stub = aquarius::launcher().len();
+        assert_eq!(
+            &caq.data[stub..caq.data.len() - 10],
+            &bin[..],
+            "binaire sjasmplus ≠ cassette"
+        );
+        // Routine seule, assemblée ailleurs : mêmes octets (relogeable).
+        let src = format!(
+            "        org $6123\n{}",
+            std::fs::read_to_string(dir.join("aquarius_sprite.asm")).unwrap()
+        );
+        std::fs::write(dir.join("relog.asm"), src).unwrap();
+        let r = std::process::Command::new("sjasmplus")
+            .args(["--nologo", "--raw=relog.bin", "relog.asm"])
+            .current_dir(&dir)
+            .output()
+            .unwrap();
+        assert!(r.status.success(), "{}", String::from_utf8_lossy(&r.stdout));
+        let relog = std::fs::read(dir.join("relog.bin")).unwrap();
+        assert_eq!(
+            relog,
+            &crate::asm::aquarius::EXAMPLE_CODE[crate::asm::aquarius::DRAW_OFFSET..]
+        );
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 }

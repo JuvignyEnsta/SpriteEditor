@@ -473,6 +473,8 @@ compatible (section~\ref{sec:codegen}).
   \code{exl100-}\allowbreak\code{bitmap} & \code{exl100/sw-graphic} (14~décembre 2026, ADR-096) & \code{base\_<sprite>.exb} par sprite (toutes les frames : en-tête $G$, $h$, $w$ sur 16~bits poids fort d'abord, puis par ligne et par groupe de 8~points masque, bleu, vert, rouge) ; section~\ref{sec:exp-exl100} ; \code{EmulatorVerified} \\
   \code{exl100-asm} & idem & \code{exl100\_draw.asm} (routine TMS7020 \code{EXLDRW} relogeable, syntaxe TI), \code{base\_exemple.exb} (première frame), \code{exemple.asm} et \code{exemple.bin} (octets du mini-assembleur interne \code{tms7000}, en \hex{>C500} ; \texttt{CALL EXEC(50432)}) ; pas d'option ; exemple omis s'il dépasse \hex{>C7FF} ; section~\ref{sec:asm-exl100} ; \code{EmulatorVerified} (MAME~0.264 et DCExel~2024.05.12) \\
   \code{exl100-basic} & idem (ADR-097) & \code{base.bas} (ExelBASIC, lignes de 80~caractères au plus : bloc de code TMS7020 de 447~octets déposé en \hex{>C500} par \texttt{CALL POKE}, \texttt{CALL POKE(PF,fond):CALL EXEC(INIT)} qui construit une page mixte dans la VRAM libre, \texttt{S=s:F=f:X=x:Y=y:GOSUB d} qui redépose la frame par \texttt{CALL POKE} et appelle \texttt{CALL EXEC(50432)}, code dans \texttt{R}), \code{base\_code.asm} (source TI du bloc, référence) ; options \code{ligne}, \code{pas}, \code{exemple}, \code{frames}, \code{reserve}, \code{cartouche} (\code{basic} ou \code{basicplus} : ExelBASIC+, programme en \hex{>0FDD}, ADR-098) ; lignes de 117~octets tokenisés au plus ; pas de cassette ; section~\ref{sec:basic-exl100-dev} ; \code{EmulatorVerified} (MAME~0.264 et DCExel~2024.05.12 ; ExelBASIC+ : DCExel seulement) \\
+  \code{aquarius-}\allowbreak\code{blocks} & \code{aquarius/sw-blocks} (14~décembre 2026, ADR-099) & \code{base\_<sprite>.aqf} par sprite (toutes les frames : $W$, $H$ en cellules, puis caractère semi-graphique et couleur par cellule, \hex{00 FF} = transparente) ; section~\ref{sec:exp-aquarius} ; \code{EmulatorVerified} \\
+  \code{aquarius-asm} & idem & \code{aquarius\_sprite.asm} (routine Z80 \code{aq\_draw} relogeable), \code{base\_exemple.aqf} (première frame), \code{exemple.asm} (→ code relogeable par \code{sjasmplus -{}-raw}), \code{exemple.caq} (deux lignes BASIC de lancement + code ; \texttt{CLOAD"SPRITE"} puis \texttt{RUN}) ; option \code{memoire} (\code{4}, \code{8}, \code{20}, \code{36}) ; refus si le programme ne tient pas ; section~\ref{sec:asm-aquarius} ; \code{EmulatorVerified} \\
   \code{msx2-sprites} & \code{msx2/hw-sprite-m2}, \code{hw-composite} ; mêmes modes sur \code{msx2plus} et \code{msx-turbo-r} (ADR-045) & \code{base.pat} (motifs), \code{base.col} (16 octets par frame ; mode composé : par plan, bit CC posé, section~\ref{sec:compose-v9938}), \code{base.pal} (2 octets par entrée de la palette du premier sprite, au plus 32), \code{base-scene<k>.col} (table de couleurs d'une scène à OU ou à sprites composés) ; grille × couches : un motif et une table par tuile occupée, case par case (section~\ref{sec:export-v9938-grille}) ; mêmes octets sur les trois machines ; \code{EmulatorVerified} (MSX2, MSX2+ et turbo~R, modes simple et composé) \\
   \code{msx2-rom} & idem & \code{base.pat}, \code{base.col}, \code{base.pal}, \code{exemple.asm} (→ \code{exemple.rom} ; mode composé : plans superposés, 8 par rangée ; grille × couches : tuiles décalées, \code{grid\_rom\_layout} à 8 par ligne, R1 = \hex{40} en tuiles 8×8) ; \code{EmulatorVerified} (jalon~3 ; MSX2+ et turbo~R le 26~novembre 2026 ; mode composé le 4~décembre ; grille le 10~décembre) \\
   \code{msx-basic-}\allowbreak\code{sprites} & \code{msx1/hw-sprite} ; \code{hw-sprite-m2} du MSX2, du MSX2+ et du turbo~R (28~novembre 2026) & \code{base.bas} (MSX-BASIC : \code{SCREEN m,t}, chargeur des \code{DATA} vers \code{SPRITE\$(motif)} et, en mode~2, \code{C\$(motif)} ; palette par \code{COLOR=} ; exemple), \code{base.dsk} (720~Ko FAT12 : \code{AUTOEXEC.BAS}, \code{SPRITES.BAS}) ; options (tableau~\ref{tab:msx-basic-options}) ; \code{EmulatorVerified} (section~\ref{sec:basic-msx-archi}) \\
@@ -2614,6 +2616,68 @@ page comme le programme d'exemple (octets de fin de ligne compris) ;
 ligne $y - 1$, marge du bas de celle de la ligne~249. \code{ORG} =
 \hex{>C500}, \code{END} = \hex{>C800} (RAM libre sous ExelBASIC, mesurée),
 \code{PAGE} = \hex{>0100} (page du programme d'exemple).
+
+\subsection{Mattel Aquarius : \code{.aqf} (ajout de l'utilisateur, 2026-12-14)}
+\label{sec:exp-aquarius}
+
+Référence \code{[aquarius]} \cite{mame-aquarius}. Exporteur
+\code{aquarius-blocks} (\code{export::AquariusBlocks} ; machine
+\code{aquarius}, section~\ref{sec:mat-aquarius}), module
+\fichier{native/aquarius.rs} : \code{encode\_cell}, \code{encode\_frame},
+\code{encoded\_len(size)} $= 2 + 2WH$. Une frame : $W$ et $H$ en
+cellules, puis par rangée et par cellule l'octet de caractère
+(\hex{\$3000}~+~$n$) et l'octet de couleur (\hex{\$3400}~+~$n$, encre
+dans le quartet haut). Forme \textbf{canonique} : le bloc en haut à
+gauche est au papier (seuls les 32~codes de bit~0 nul servent ; une
+cellule unie est \hex{\$A0} avec encre = papier) ; cellule transparente
+\code{TRANSPARENT\_CHAR}, \code{TRANSPARENT\_COLOR} = \hex{00 FF}. Statut
+\code{EmulatorVerified} (\code{AQUARIUS\_STATUS}) ; source de
+\code{code-c}, \code{code-rust} et \code{code-python}.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Vecteurs de \code{aquarius-blocks} (\code{native::aquarius}).}
+  \label{tab:vec-aquarius}
+  \small
+  \begin{tabularx}{\linewidth}{@{}XX@{}}
+    \toprule
+    Frame & Octets \\
+    \midrule
+    16×8 : cellule rouge dont le bloc en bas à droite est blanc, puis cellule transparente (doc-test de \code{encode\_frame}) & \hex{02 01 E0 71 00 FF} \\
+    bloc non uni, cellule à moitié transparente ou 3~couleurs & refus (validation) \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\code{native::aquarius::Screen} est le \textbf{modèle de référence} de
+l'écran : \code{chars} et \code{colors} (1\,000~octets chacun) ;
+\code{draw(frame, col, row)} applique la frame comme \code{aq\_draw}
+(mêmes contrôles, dans le même ordre) et rend \code{Ok(false)} sans rien
+écrire si $\mathit{col} + W > 40$ ou $\mathit{row} + H > 24$ ;
+\code{render()} produit l'image de 352×232 (\code{IMAGE\_WIDTH},
+\code{IMAGE\_HEIGHT}, \code{BORDER\_CELLS} = 2) selon MAME : bordure de
+la couleur de la cellule~0, glyphes des mosaïques reconstruits par
+\code{mosaic\_glyph} (aucun octet de ROM dans le dépôt).
+
+\paragraph{Cassette et BASIC.} \code{caq(nom, programme)} écrit le
+fichier \fichier{.caq} comme \texttt{CSAVE} (12~\hex{\$FF}, \hex{\$00},
+nom de 6~octets, 12~\hex{\$FF}, \hex{\$00}, programme, 15~\hex{\$00}) et
+refuse un programme contenant dix \hex{\$00} consécutifs (\texttt{CLOAD}
+s'y arrêterait) ; \code{read\_caq} est son inverse. \code{crunch} est le
+tokeniseur de la ROM (\hex{\$04C0} ; \code{KEYWORDS}, jetons
+\hex{\$80}--\hex{\$CA}, \texttt{?}, \texttt{DATA}, \texttt{REM},
+minuscules) ; \code{program\_bytes(base, lignes)} range les lignes
+chaînées comme le BASIC. \code{launcher\_text(offset)} donne les deux
+lignes de lancement (\code{MAX\_TYPED\_LINE} = 72~caractères au plus,
+limite de saisie de la ROM) ; \code{launcher()} = \code{launcher\_at(TXTTAB\_S2)},
+79~octets, point fixe : l'écart écrit dans la ligne~10 est la longueur
+des deux lignes. \code{Memory} (\code{K4}, \code{K8}, \code{K20},
+\code{K36} ; \code{top}, \code{mame\_slot}) et \code{max\_program} =
+haut $- 50 - 128 - \hex{\$3949} + 1$ (\code{STRING\_SPACE},
+\code{HEADROOM}, \code{TXTTAB\_II} : le \texttt{TXTTAB} de l'Aquarius~II,
+le plus haut) : 1\,541~octets chargés pour 4~Ko, valables sur les trois
+ROM, mesurés dans MAME avec une marge de 25~octets sur la S2 comme sur
+l'Aquarius~II.
 
 \subsection{Coleco ADAM : Graphic~II, \code{.g2s} (ajout de l'utilisateur, 2026-12-12)}
 \label{sec:exp-adam}
@@ -7168,6 +7232,60 @@ place laissée à la frame). Positions
 bas-droit, sans doublon ; marge \code{EXL100\_BORDER} = 0. Tests :
 \code{asm::exl100::tests::*}, CLI (\fichier{sprite-cli/tests/exl100.rs}),
 parcours complet (\code{exl100\_full\_workflow}).
+
+\subsection{Mattel Aquarius : \code{aq\_draw} et la cassette \code{.caq} (ajout de l'utilisateur, 2026-12-14)}
+\label{sec:asm-aquarius}
+
+Exporteur \code{aquarius-asm} (\code{export::AquariusAsm}), ADR-099 ;
+module \fichier{asm/aquarius.rs} : \code{SPRITE} (texte de
+\code{aq\_draw}), \code{DRIVER} (programme d'exemple),
+\code{EXAMPLE\_CODE} (octets assemblés, 198~octets),
+\code{example\_source(\&Example \{ frame, positions \}, org, nom)},
+\code{example\_params}, \code{example\_binary}, \code{expected\_refusals} ;
+positions : \code{alice\_example\_positions}. Assembleur :
+\lstinline{sjasmplus} \cite{sjasmplus}.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Contrat de \code{aq\_draw} (commentaires d'en-tête de
+    \code{asm::aquarius::SPRITE}).}
+  \label{tab:asm-aquarius}
+  \small
+  \begin{tabularx}{\linewidth}{@{}lX@{}}
+    \toprule
+    Élément & Valeur \\
+    \midrule
+    CPU, assembleur & Z80 (Aquarius, Aquarius~II) ; sjasmplus ; \textbf{relogeable} (sauts \code{JR}/\code{DJNZ}, aucune variable ni adresse absolue hors de l'écran) ; 82~octets (\code{SPRITE\_LEN}) \\
+    Entrée & HL = frame \code{.aqf}, D = colonne (0--39), E = rangée des sprites (0--23) \\
+    Effet & cellule $n = 40(E + 1 + r) + D + c$ : caractère en \hex{\$3000}~+~$n$, couleur en \hex{\$3400}~+~$n$ (\code{SET 2,H}), cellules transparentes sautées \\
+    Sortie & C = 0 dessiné ; C = 1 et rien d'écrit si colonne $+ W > 40$ ou rangée $+ H > 24$ \\
+    Registres & détruit AF, BC, DE, HL ; préserve IX, IY et les registres alternatifs ; 4~octets de pile ; interruptions non touchées \\
+    Granularité & une cellule ; aucun découpage aux bords \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\fichier{exemple.asm} : le pilote \code{start} lit sa propre adresse dans
+le vecteur de \texttt{USR} (\hex{\$3804}), en déduit IY = \code{aq\_draw}
+et IX = \code{params}, remplit les 25~rangées (bordure comprise) de
+\hex{\$A0} de couleur (colonne + rangée) mod~16, appelle \code{aq\_draw}
+pour chaque position, range les refus (bit~$i$ = position~$i$) à
+\code{REFUSED\_OFFSET} et boucle (\code{LOOP\_OFFSET} = \hex{\$72},
+reconnu par \crate{sprite-verify}) ; puis \code{params}
+(\code{PARAMS\_HEADER} = 4~octets) et la frame. L'export écrit
+\fichier{exemple.caq} (\code{AQUARIUS\_TAPE\_NAME} = \texttt{SPRITE}) :
+les deux lignes de lancement (\code{native::aquarius::launcher}) suivies
+du binaire, \textbf{sans assembleur}. Option \code{memoire}
+(\code{4}, \code{8}, \code{20}, \code{36}) : refus, avec la piste
+\code{memoire=20} ou \code{36}, si le programme et ses 10~\hex{\$00}
+dépassent \code{max\_program}. Le test
+\code{aquarius\_example\_matches\_sjasmplus} assemble
+\fichier{exemple.asm} (\code{-{}-raw}), compare au binaire de la cassette,
+puis assemble \fichier{aquarius\_sprite.asm} seul en \hex{\$6123}
+(relogeable). Autres tests : \code{aquarius\_blocks\_reference\_vector\_and\_refusal},
+\code{aquarius\_example\_tape\_and\_memory\_option}, CLI
+(\fichier{sprite-cli/tests/aquarius.rs}), parcours complet
+(\code{aquarius\_full\_workflow}).
 
 \subsection{Atari Falcon : \code{falcon\_draw\_masked} et \code{falcon\_tc\_draw} (jalon~5)}
 \label{sec:asm-falcon}

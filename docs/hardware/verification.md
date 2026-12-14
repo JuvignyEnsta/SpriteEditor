@@ -5248,6 +5248,179 @@ ne repose que sur DCExel ; format de l'état sauvé relevé, non documenté ;
 usage de la table de caractères d'ExelBASIC+ en `>C2E0`–`>C5F7` non
 établi.
 
+### [aquarius] Mattel Aquarius et Aquarius II — sprites en blocs semi-graphiques (demande de l'utilisateur, 2026-12-14, ADR-099)
+
+Machine absente du cahier d'inception : ajout demandé par l'utilisateur.
+Identifiant `aquarius`, un mode `sw-blocks`. Tranche : profil (Aquarius
+et Aquarius II), exports `aquarius-blocks` et `aquarius-asm`, programme
+d'exemple sur cassette `.caq`, vérification dans MAME ; export BASIC dans
+une tranche ultérieure (recommandation : ADR-099).
+
+**Sources** (lues le 2026-12-14) :
+
+- **MAME 0.264** `src/mame/mattel/aquarius.cpp`, `aquarius.h`,
+  `aquarius_v.cpp` : Z80 à 7,159 09 MHz / 2 ; ROM en `$0000`–`$2FFF`
+  (région de 12 Ko mise à zéro : `$2000`–`$2FFF` lit 0 sur l'Aquarius),
+  caractères en `$3000`–`$33FF`, couleurs en `$3400`–`$37FF`, RAM du
+  BASIC en `$3800`–`$3FFF`, `$4000`–`$FFFF` par le connecteur
+  d'extension (brouillage par le port `$FF`) ; ports `$FC` cassette et
+  son, `$FD` synchro et mode CP/M, `$FE` imprimante, `$FF` clavier.
+  Vidéo : `set_raw(7.15909_MHz_XTAL, 458, 0, 352, 262, 0, 232)` (PAL :
+  312 lignes), table de 44 × 29 tuiles de 8 × 8 dont 2 tuiles de bord à
+  gauche, en haut et à droite et 2 en bas (bas : 29 − 25 − 2), faites de
+  `videoram[0]`/`colorram[0]` ; zone utile de 40 × 25 en tuile (2, 2) ;
+  `aquarius_pens` : point à 0 = quartet bas (papier), point à 1 = quartet
+  haut (encre) ; glyphes 8 × 8, 1 bit par point, bit 7 à gauche.
+  Jeux : `aquarius` (BIOS `s2` par défaut, `aq_s2.u2` CRC `5cfa5b42` ; `s1`,
+  `aq.u2` CRC `28d0fdbd` ; caractères `aq2.u5` CRC `e117f57c`),
+  `aquariusp` (PAL, codeur TEA1002 à 8,867 238 MHz), `aquarius_ar` (arabe :
+  caractères `xz-2120-1_v1.2.u5` de 4 Ko, réglage « Character ROM »
+  (G)raphics par défaut ou (A)rabic), `aquarius2` (Radofin, parent
+  `aquarius`, même configuration ; `aq2_1.rom` 8 Ko CRC `5cfa5b42`,
+  `aq2_2.rom` **4 Ko CRC `c95117c6`** en `$2000`, `aq2.u5`).
+  `src/devices/video/tea1002.cpp` (luminance, phase, amplitude, `m_tint`
+  = −6°, conversion tronquée) : source des 16 valeurs RVB du profil.
+  `src/lib/formats/aquarius_caq.cpp` : `.caq` = suite d'octets, chaque
+  octet codé en un bit de départ 0, 8 bits de poids fort d'abord, 2 bits
+  d'arrêt 1 ; bit 0 = 900 Hz, bit 1 = 1 800 Hz ; 0,5 s de silence.
+  `src/devices/bus/aquarius/` : cartes `mini` (Mini Expander, **avec
+  16 Ko par défaut**), `ram4`, `ram16`, `ram16p`, `ram32` (RAM depuis
+  `$4000`, `$FF` au-delà).
+- **ROM de l'utilisateur** (`~/Emulations/Retrobios/retrobios/bios/Mattel/Aquarius`,
+  lues en place par `-rompath`) : `aquarius.zip`, `aquariusp.zip`,
+  `aquarius_ar.zip` acceptés par `mame -verifyroms`. Le `aquarius2.zip`
+  de ce répertoire est **refusé** : il contient `aq2_1.rom` = CRC
+  `28d0fdbd` (ROM S1) et `aq2_2.rom` = 8 Ko CRC `5cfa5b42` (ROM S2) au
+  lieu du BASIC étendu de 4 Ko. Le bon jeu est
+  **`.variants/aquarius2.zip.e8ce522e`** (signalé par le coordinateur, seul
+  fichier lu dans `.variants`) : `aq2.u5` `e117f57c`, `aq2_1.rom` 8 Ko
+  `5cfa5b42` (= S2), `aq2_2.rom` 4 Ko `c95117c6` (SHA-1
+  `6ee8571a93b9b371dfdd26334ae886a69c5b3daf`), accepté par `mame
+  -verifyroms`. `sprite-verify aquarius` le passe à MAME par un **lien
+  symbolique temporaire** `target/verify/aquarius/roms-aquarius2/aquarius2.zip`
+  → ce fichier (variable `AQUARIUS2_ZIP` pour un autre chemin), répertoire
+  placé avant le répertoire d'origine dans `-rompath`
+  (`roms-aquarius2;…/Mattel/Aquarius` : le parent `aquarius.zip` reste lu
+  en place) et supprimé à la fin de chaque exécution ; rien n'est copié.
+  Aucune cartouche « Extended BASIC » (liste logicielle `aquarius_cart` :
+  `extended basic.bin`, 16 Ko, CRC `0dba1241`) n'est présente.
+- **Désassemblage des ROM S2 et S1** (z88dk-dis, extraction temporaire
+  sous `target/verify/`, supprimée) : démarrage `$0000` → `$1FE1` → `$0041`
+  (`SP` = `$38A0`, `CLS`, bloc de 81 octets copié en `$3803`) ; `$3803` =
+  `JP` (crochet de `RST $38` et saut de **`USR`**, adresse en `$3804`–`$3805`
+  = 14340–14341) ; `TXTTAB` en `$384F` (S2 : `$3901`, S1 : `$38FA`),
+  `VARTAB` en `$38D6`, haut de la mémoire trouvé au démarrage en `$38AD`,
+  `$384B` = haut − 50 ; contrôle « OM » en `$0BA9` ; S2 : recherche
+  d'une ROM d'extension en `$2000` (signature, `$0141`) et saut en `$2010`
+  par `$1FE8`. `CLS` (`$1E45`) : `$20` et couleur `$06` sur `$3000`–`$33FE`
+  et `$3400`–`$37FE` ; texte dans les colonnes 1 à 38 des rangées 1 à 24
+  (défilement `$1DFE`) ; **la rangée 0 n'est jamais écrite**.
+  `PSET`/`PRESET`/`POINT` (`$1A4F`, `$1A4C`, `$1A68`) : x 0–79, y 0–71,
+  cellule `$3028 + 40·(y / 3) + x / 2`, bit pris dans la table `$1ACA` =
+  `01 02 04 08 10 40` d'indice `(y mod 3)·2 + x mod 2`, `$A0` écrit
+  d'abord si la cellule n'est pas semi-graphique, couleurs non touchées.
+  Tokeniseur `$04C0` (table des mots clés en `$0245`, jetons `$80`–`$CA`,
+  identique en S1 et S2) ; saisie d'une ligne limitée à **72 caractères**
+  (`$0DEA`). `CSAVE` (`$1C08`) : nom de 6 octets, synchronisation (12 ×
+  `$FF`, `$00`, `$1BBC`), nom, synchronisation, octets `TXTTAB` à
+  `VARTAB − 1` (`$1D38`), 15 × `$00`. `CLOAD` (`$1C2C`) : « Press <PLAY> »,
+  attente de `RETURN`, synchronisation (6 × `$FF` au moins puis `$00`),
+  nom comparé, lecture jusqu'au **dixième `$00` consécutif** (`$1D51`),
+  `VARTAB` = adresse suivante, liens refaits (`$0480`).
+- **BASIC étendu de l'Aquarius II** (`aq2_2.rom`, désassemblé par
+  z88dk-dis après extraction temporaire sous `target/verify/`, supprimée ;
+  rien d'écrit dans le dépôt) : signature en `$2000`, lancé par la S2 en
+  `$2010` ; affiche « Extended BASIC », installe son crochet en `$3806`
+  (`$2024`), garde `$3900`–`$3948` (sauts `C3` en `$390B`, `$390E`,
+  `$393E`, variables `$3931`–`$3935`), range `$00` en `$3948` et pose
+  **`TXTTAB` = `$3949`** (`$2036`), puis rend la main au BASIC S2
+  (`$0402`). Table de mots clés en `$20B1` (fin `$80`) : `XOR`, `EDIT`,
+  `LOCATE`, `MENU`, `CLS`, `LINE`, `CIRCLE`, `GET`, `PUT`, `DRAW`.
+  Le reste (vidéo, ROM de caractères, `CLOAD`, `USR`, jetons `$80`–`$CA`)
+  est celui de la S2 : `aq2_1.rom` a le CRC de la S2.
+- **ROM de caractères** `aq2.u5` (lue en mémoire, rien d'écrit) : `$A0`–`$BF`
+  et `$E0`–`$FF` = les 64 motifs de 2 × 3 blocs (colonnes de 4 points,
+  rangées de 3, 2, 3 lignes ; bits haut gauche 0, haut droite 1, milieu
+  2 et 3, bas gauche 4, bas droite 6 ; bits 7 et 5 à 1), conformes à la
+  table de `PSET`. Autres codes : graphismes divers et ASCII, non retenus.
+- **z88dk** `src/appmake/aquarius.c` (source secondaire) : même
+  synchronisation et BASIC en `$3901`.
+
+**Décisions** : mode unique `sw-blocks` (320 × 192, rangées 1 à 24) ;
+contrainte générique `Constraint::Mosaic` (blocs unis, 2 couleurs et
+masque uniforme par cellule) ; réparation assistée par couleur majoritaire
+de chaque bloc ; ratio des pixels 12:7 (point de 1 / 7,159 09 MHz, pixel
+carré NTSC à 135/11 MHz) ; pas de mode « caractères » (glyphes de la ROM
+à recopier dans le dépôt) ; RAM 4 (défaut), 8, 20 ou 36 Ko (option
+`memoire`) ; programme d'exemple relogeable lancé par deux lignes BASIC
+(`USR`), car `TXTTAB` diffère entre S1 et S2.
+
+**Mesures dans MAME** (sondes de `sprite-verify aquarius`, 2026-12-14) :
+`TXTTAB` = `$3901` (S2), `$38FA` (S1) ; haut de la mémoire `$3FFF`,
+`$4FFF`, `$7FFF`, `$BFFF` (sans carte, `ram4`, `ram16`, `ram32`) ;
+`$384B` = haut − 50 ; **Aquarius II** (`aquarius2`) : écran « Extended
+BASIC / Copyright © 1982 by Microsoft Inc. S2 », `TXTTAB` = `$3949`,
+haut de la mémoire identique (`$3FFF` sans carte, `$7FFF` avec `ram16` :
+MAME émule la même RAM de base que l'Aquarius ; la RAM de base du modèle
+réel n'est pas établie par une source primaire), `$3803` = `JP $0697`
+(vecteur de `USR` par défaut) ; mots clés tapés `XOR:EDIT:LOCATE:MENU:CLS:LINE:CIRCLE:GET:PUT:DRAW`
+rangés en jetons **`$CF` à `$D8`** (dans cet ordre) ; `X=USR(0)`,
+`POKE`, `PRINT PEEK(…)` donnent les jetons de la S2 (`$B5`, `$94`,
+`$95`, `$C1`). `CLOAD` affiche « Press <PLAY> » puis « Press
+RETURN key to start » ; une frappe envoyée avant ce message est perdue
+(le script attend la fin de la frappe). Les deux lignes de lancement
+**tapées** sont rangées octet pour octet comme les produit l'éditeur
+(S2 et S1, liens compris). **Limite de mémoire** (4 Ko) : mesurée d'abord sur la S2 (1 613 octets
+chargés admis, 25 de plus fonctionnent encore, 26 donnent « ?OM Error in
+10 », 100 font écraser la pile par `CLOAD`), puis sur l'Aquarius II, dont
+le programme commence 72 octets plus haut : l'éditeur borne désormais le
+programme avec le `TXTTAB` de l'Aquarius II (`max_program`), soit
+**1 541 octets** chargés pour 4 Ko, valables sur les trois ROM ; sur
+l'Aquarius II, 1 541 + 25 octets fonctionnent, 1 541 + 26 échouent (même
+marge de 25 octets que la S2) ; la S2 et la S1 gardent 72 et 79 octets de
+plus.
+
+**Cas vérifiés** (`sprite-verify aquarius`, MAME 0.264, ROM lues en place,
+cassette `.caq` de l'export chargée par `CLOAD"SPRITE"` puis `RUN`, binaire
+de sjasmplus identique à celui de la cassette ; mémoire relue de `TXTTAB`
+à la fin, octet des refus compris ; capture de 352 × 232 comparée **en
+entier**, bordure comprise, au modèle de l'écran et à la peinture directe
+de l'image éditée) :
+
+| Cas | Configurations | Pixels différents |
+|---|---|---|
+| `frappe` | lignes de lancement tapées : S2, S1, Aquarius II (4 Ko) | octets identiques (liens pour `$3901`, `$38FA`, `$3949`) |
+| `petit` (16×16 : blocs, cellule unie, transparente, motif en L) | S2, S1, PAL, arabe (G), Aquarius II — 4 Ko | 0 |
+| `motifs` (64×64 : 64 motifs, 32 codes canoniques, 16 encres et papiers dont 15) | S2, S1, Aquarius II — 4 Ko | 0 |
+| `bords` (coins, centre, une colonne et une rangée de trop) | S2, S1, Aquarius II — 4 Ko ; refus relus `0x60` | 0 |
+| `memoire-4` (320×120, 1 485 octets) | S2, S1, Aquarius II — 4 Ko | 0 |
+| `limite` (remplissage jusqu'à 1 541 octets) | S2, S1, Aquarius II — 4 Ko | 0 |
+| `plein` (320×192, 2 205 octets) | S2 8 Ko, S2 20 Ko, S1 36 Ko, Aquarius II 20 Ko | 0 |
+
+Au total **24 exécutions** dans MAME (dont 3 frappes ; 7 sur l'Aquarius
+II), 0 pixel différent, 0 non exécutée ; programme chargé en `TXTTAB` =
+`$3949` et boucle atteinte en `$3A0A` sur l'Aquarius II. Les couleurs 0 et
+15 (même noir dans MAME) et les 16 valeurs RVB du profil sont confirmées
+par les captures.
+
+**Non-régression** (contre e67aa1c, arbre de travail temporaire sous
+`target/`, supprimé ensuite ; refaite après l'ajout de l'Aquarius II) :
+692 projets (173 modes × 4 tailles importées d'un PNG), 7 461 commandes
+dont 4 684 exports : aucune différence hors de la machine `aquarius` ; listes globales : `profiles`
+gagne `aquarius` et son mode, `exporters` (avec et sans `--options`)
+gagne `aquarius-blocks` et `aquarius-asm`, la matrice (Markdown et LaTeX)
+gagne la ligne de l'Aquarius ; 3 projets d'exemple, 32 commandes :
+aucune différence (première passe ; non refaite pour l'Aquarius II, qui
+ne touche que le code de l'Aquarius).
+
+**Statut** : `aquarius-blocks` et `aquarius-asm` **validés par émulateur**
+(Aquarius S2 et S1, NTSC, PAL, arabe en jeu (G)raphics, **Aquarius II**
+avec son BASIC étendu ; 4 à 36 Ko) ; matériel réel non vérifié ; commandes
+du BASIC étendu (`LOCATE`, `CIRCLE`…) non employées ni vérifiées dans leur
+effet (seuls leurs jetons sont relevés) ;
+couleurs et ratio du signal réel non mesurés ; jeu arabe (A)rabic exclu
+(il remplace les mosaïques `$A0`–`$BF`).
+
 ### [atari-st] Atari ST / STE — sprites logiciels en bitplans (jalon 4)
 
 | Point | Valeur retenue | Confiance |

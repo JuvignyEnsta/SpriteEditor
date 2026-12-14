@@ -1459,3 +1459,27 @@
   urldate = {2026-12-14},
   note    = {Syntaxe Texas Instruments (\texttt{>} hexadécimal, \texttt{\%} immédiat, \texttt{@} direct, \texttt{*} indirect, \texttt{AORG}, \texttt{BYTE}, \texttt{END}), suivie par la source de \texttt{exl100-asm} ; référence \texttt{[exl100]}}
 }
+
+@online{mame-aquarius,
+  author  = {{MAMEdev}},
+  title   = {{MAME} 0.264 : pilote du Mattel Aquarius (src/mame/mattel/aquarius.cpp, aquarius\_v.cpp, aquarius.h)},
+  url     = {https://github.com/mamedev/mame/blob/mame0264/src/mame/mattel/aquarius.cpp},
+  urldate = {2026-12-14},
+  note    = {Z80 à 7,159~09~MHz / 2 ; ROM en \texttt{\$0000}, caractères en \texttt{\$3000}, couleurs en \texttt{\$3400}, RAM en \texttt{\$3800} ; écran de 352×232 (40×25 cellules et bordure de la cellule~0) ; encre = quartet haut, papier = quartet bas ; jeux \texttt{aquarius} (BIOS \texttt{s2}, \texttt{s1}), \texttt{aquariusp}, \texttt{aquarius\_ar}, \texttt{aquarius2} ; pilote utilisé par \texttt{sprite-verify aquarius} ; référence \texttt{[aquarius]}}
+}
+
+@online{aquarius-tea1002,
+  author  = {{MAMEdev}},
+  title   = {{MAME} 0.264 : codeur couleur TEA1002 (src/devices/video/tea1002.cpp)},
+  url     = {https://github.com/mamedev/mame/blob/mame0264/src/devices/video/tea1002.cpp},
+  urldate = {2026-12-14},
+  note    = {Luminance, phase et amplitude des 16 couleurs, teinte de $-6$° ; source des valeurs RVB du profil \texttt{aquarius} ; référence \texttt{[aquarius]}}
+}
+
+@online{aquarius-caq,
+  author  = {{MAMEdev}},
+  title   = {{MAME} 0.264 : format de cassette de l'Aquarius (src/lib/formats/aquarius\_caq.cpp) et cartes d'extension (src/devices/bus/aquarius/)},
+  url     = {https://github.com/mamedev/mame/blob/mame0264/src/lib/formats/aquarius_caq.cpp},
+  urldate = {2026-12-14},
+  note    = {Fichiers \texttt{.caq} : octets codés en 1~bit de départ, 8~bits de poids fort d'abord, 2~bits d'arrêt (900 et 1\,800~Hz) ; cartes de RAM de 4, 16 et 32~Ko en \texttt{\$4000} ; référence \texttt{[aquarius]}}
+}

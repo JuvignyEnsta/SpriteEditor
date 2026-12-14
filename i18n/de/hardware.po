@@ -3061,3 +3061,39 @@ msgstr "Grafikmodus des TMS3556: Software, 320×250, 8 Farben (3 Ebenen)"
 
 msgid "Mode graphique du TMS3556 : 320×250 points, chacun de l'une des 8 couleurs (bleu, vert, rouge tout ou rien), sans attribut ni bloc. Mémoire de page de 122 octets par ligne : 40 groupes de 3 octets (plans bleu, vert, rouge ; point de gauche dans le bit 7) et 2 octets de couleur de marge. Palette imposée : index = code de couleur (4 × bleu + 2 × vert + rouge). Sprite logiciel masqué, positionné par pas de 8 points en x (un groupe) et à la ligne près en y. La page entière (30 500 octets) ne laisse pas de place en VRAM au programme ExelBASIC. Ratio des pixels non mesuré (affiché carré)."
 msgstr "Grafikmodus des TMS3556: 320×250 Punkte, jeder in einer der 8 Farben (Blau, Grün, Rot ein oder aus), ohne Attribut oder Block. Seitenspeicher mit 122 Byte pro Zeile: 40 Gruppen zu 3 Byte (Ebenen Blau, Grün, Rot; linker Punkt in Bit 7) und 2 Byte Randfarbe. Feste Palette: Index = Farbcode (4 × Blau + 2 × Grün + Rot). Maskiertes Software-Sprite, in x in Schritten von 8 Punkten (eine Gruppe) und in y zeilengenau positioniert. Die ganze Seite (30 500 Byte) lässt im VRAM keinen Platz für das ExelBASIC-Programm. Pixelseitenverhältnis nicht gemessen (quadratisch angezeigt)."
+
+msgid "Mattel Aquarius et Aquarius II"
+msgstr "Mattel Aquarius und Aquarius II"
+
+msgid "Aquarius (Z80 à 3,58 MHz, 4 Ko de RAM dont 2 Ko pour l'écran, BASIC Microsoft S2 ou S1 ; extensions de 4, 16 ou 32 Ko) ; versions NTSC, PAL et arabe"
+msgstr "Aquarius (Z80 mit 3,58 MHz, 4 KB RAM, davon 2 KB für den Bildschirm, Microsoft-BASIC S2 oder S1; Erweiterungen mit 4, 16 oder 32 KB); NTSC-, PAL- und arabische Version"
+
+msgid "Aquarius II (Radofin : même vidéo et même ROM de caractères, ROM S2 et BASIC étendu de 4 Ko en $2000, programme BASIC en $3949)"
+msgstr "Aquarius II (Radofin: gleiche Videoausgabe und gleiches Zeichen-ROM, S2-ROM und 4 KB erweitertes BASIC bei $2000, BASIC-Programm bei $3949)"
+
+msgid "Écran texte de 40×25 cellules sans caractère redéfinissable ni sprite matériel : sprites logiciels en blocs semi-graphiques de la ROM (2×3 blocs par cellule, 2 couleurs parmi 16), positionnés à la cellule près ; autres glyphes de la ROM exclus."
+msgstr "Textbildschirm mit 40×25 Zellen ohne umdefinierbare Zeichen und ohne Hardware-Sprites: Software-Sprites aus den Semigrafikblöcken des ROMs (2×3 Blöcke pro Zelle, 2 von 16 Farben), zellengenau positioniert; andere Glyphen des ROMs ausgeschlossen."
+
+msgid "bleu-vert clair"
+msgstr "Hellcyan"
+
+msgid "bleu-vert"
+msgstr "Cyan"
+
+msgid "noir (code 15)"
+msgstr "Schwarz (Code 15)"
+
+msgid "Écran texte de 40×25 cellules de 8×8 points, caractères de la ROM non modifiables : un sprite est fait de caractères semi-graphiques ($A0–$BF, $E0–$FF : 2×3 blocs, colonnes de 4 points, rangées de 3, 2 et 3 lignes), chaque bloc uni, encre ou papier (2 couleurs parmi 16 par cellule, octet de couleur en $3400). Cellule entièrement opaque ou transparente ; positionnement à la cellule près, rangées 1 à 24 (la cellule 0 donne la bordure). Couleurs calculées comme MAME (TEA1002), non mesurées. Ratio des pixels : 12:7 (point de 1/7,159 µs en NTSC) ; ≈ 2:1 en PAL."
+msgstr "Textbildschirm mit 40×25 Zellen zu 8×8 Punkten, Zeichen des ROMs nicht änderbar: ein Sprite besteht aus Semigrafikzeichen ($A0–$BF, $E0–$FF: 2×3 Blöcke, Spalten zu 4 Punkten, Reihen zu 3, 2 und 3 Zeilen), jeder Block einfarbig, Vorder- oder Hintergrund (2 von 16 Farben pro Zelle, Farbbyte bei $3400). Zelle ganz deckend oder ganz transparent; zellengenaue Positionierung, Reihen 1 bis 24 (Zelle 0 bestimmt den Rand). Farben wie in MAME berechnet (TEA1002), nicht gemessen. Pixelseitenverhältnis: 12:7 (Punkt von 1/7,159 µs bei NTSC); ≈ 2:1 bei PAL."
+
+msgid "Blocs semi-graphiques : logiciel, 320×192 (40×24 cellules de 2×3 blocs), 2 couleurs par cellule parmi 16"
+msgstr "Semigrafikblöcke: Software, 320×192 (40×24 Zellen zu 2×3 Blöcken), 2 von 16 Farben pro Zelle"
+
+msgid "{blocks} bloc(s) semi-graphique(s) unifié(s) à leur couleur majoritaire ({pixels} pixel(s) recolorés)"
+msgstr "{blocks} Semigrafikblock/-blöcke auf ihre Mehrheitsfarbe vereinheitlicht ({pixels} Pixel umgefärbt)"
+
+msgid "cellule de {}×{} ({}, {}) : {blocks} bloc(s) non uni(s) ; un caractère semi-graphique n'allume que des blocs entiers (2 colonnes de 4 points, rangées de {rows} lignes)"
+msgstr "Zelle von {}×{} ({}, {}): {blocks} Block/Blöcke nicht einfarbig; ein Semigrafikzeichen schaltet nur ganze Blöcke (2 Spalten zu 4 Punkten, Reihen zu {rows} Zeilen)"
+
+msgid "peindre chaque bloc d'une seule couleur (réparation assistée : couleur majoritaire de chaque bloc)"
+msgstr "jeden Block in einer einzigen Farbe malen (unterstützte Reparatur: Mehrheitsfarbe jedes Blocks)"

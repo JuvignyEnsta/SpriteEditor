@@ -9546,3 +9546,171 @@ msgstr "ExelBASIC+: verificado solo en DCExel 2024.05.12 (MAME 0.264 no arranca 
 
 msgid "cartouche visée : basic (ExelBASIC) ou basicplus (ExelBASIC+, vérifiée dans DCExel seulement)"
 msgstr "cartucho de destino: basic (ExelBASIC) o basicplus (ExelBASIC+, verificado solo en DCExel)"
+
+msgid "aq_draw : sprite en blocs semi-graphiques (format aquarius-blocks, frame .aqf)."
+msgstr "aq_draw: sprite de bloques semigráficos (formato aquarius-blocks, frame .aqf)."
+
+msgid "CPU Z80, sjasmplus ; Mattel Aquarius et Aquarius II (écran $3000, couleurs $3400)."
+msgstr "CPU Z80, sjasmplus; Mattel Aquarius y Aquarius II (pantalla $3000, colores $3400)."
+
+msgid "Entrée : HL = frame (W, H, puis caractère et couleur par cellule ; caractère 0 : transparente),"
+msgstr "Entrada: HL = frame (W, H, luego carácter y color por celda; carácter 0: transparente),"
+
+msgid "D = colonne (0-39), E = rangée (0-23 : rangées 1 à 24 de l'écran)."
+msgstr "D = columna (0-39), E = fila (0-23: filas 1 a 24 de la pantalla)."
+
+msgid "Détruit AF, BC, DE, HL ; préserve IX, IY et les registres alternatifs ; 4 octets de pile ;"
+msgstr "Destruye AF, BC, DE, HL; conserva IX, IY y los registros alternativos; 4 bytes de pila;"
+
+msgid "sans variable ni adresse absolue : relogeable."
+msgstr "sin variables ni direcciones absolutas: reubicable."
+
+msgid "HL = rangée"
+msgstr "HL = fila"
+
+msgid "5 × rangée"
+msgstr "5 × fila"
+
+msgid "40 × rangée"
+msgstr "40 × fila"
+
+msgid "cellule (0, 1) de l'écran"
+msgstr "celda (0, 1) de la pantalla"
+
+msgid "HL = frame, pile = adresse de la cellule"
+msgstr "HL = frame, pila = dirección de la celda"
+
+msgid "DE = cellules"
+msgstr "DE = celdas"
+
+msgid "HL = adresse de la cellule"
+msgstr "HL = dirección de la celda"
+
+msgid "caractère ; 0 = cellule transparente"
+msgstr "carácter; 0 = celda transparente"
+
+msgid "$3400 + n : mémoire des couleurs"
+msgstr "$3400 + n: memoria de colores"
+
+msgid "C = 0 : dessiné"
+msgstr "C = 0: dibujado"
+
+msgid "C = 0 : dessiné (frame vide)"
+msgstr "C = 0: dibujado (frame vacío)"
+
+msgid "vecteur de USR : adresse de start"
+msgstr "vector de USR: dirección de start"
+
+msgid "IY = aq_draw"
+msgstr "IY = aq_draw"
+
+msgid "IX = params"
+msgstr "IX = params"
+
+msgid "fond : les 25 rangées, bordure comprise"
+msgstr "fondo: las 25 filas, borde incluido"
+
+msgid "C = rangée"
+msgstr "C = fila"
+
+msgid "bloc semi-graphique vide"
+msgstr "bloque semigráfico vacío"
+
+msgid "papier = encre = (colonne + rangée) mod 16"
+msgstr "papel = tinta = (columna + fila) mod 16"
+
+msgid "bit du résultat de la position"
+msgstr "bit del resultado de la posición"
+
+msgid "HL = première position"
+msgstr "HL = primera posición"
+
+msgid "adresse de retour (ex_back)"
+msgstr "dirección de retorno (ex_back)"
+
+msgid "aq_draw"
+msgstr "aq_draw"
+
+msgid "refusée : bit mis à 1 dans params+1"
+msgstr "rechazada: bit a 1 en params+1"
+
+msgid "Programme Aquarius d'exemple généré par l'éditeur de sprites rétro."
+msgstr "Programa de ejemplo para Aquarius generado por el editor de sprites retro."
+
+msgid "Code relogeable chargé après les lignes BASIC de lancement : exemple.caq, CLOAD\"{name}\" puis RUN."
+msgstr "Código reubicable cargado tras las líneas BASIC de arranque: exemple.caq, CLOAD\"{name}\" y luego RUN."
+
+msgid "Adresse avec la ROM S2 : ${org} (TXTTAB = $3901) ; 7 octets plus bas avec la ROM S1, 72 plus haut sur l'Aquarius II (TXTTAB = $3949)."
+msgstr "Dirección con la ROM S2: ${org} (TXTTAB = $3901); 7 bytes más abajo con la ROM S1, 72 más arriba en el Aquarius II (TXTTAB = $3949)."
+
+msgid "positions refusées (bit k : position k), écrit par le programme"
+msgstr "posiciones rechazadas (bit k: posición k), escrito por el programa"
+
+msgid "décalage de la frame"
+msgstr "desplazamiento del frame"
+
+msgid "memoire={v} : valeurs admises 4, 8, 20 ou 36 (Ko)"
+msgstr "memoire={v}: valores admitidos 4, 8, 20 o 36 (KB)"
+
+msgid "programme d'exemple de {} octets (lignes de lancement et code compris) : plus que les {room} disponibles avec {} Ko (option memoire=20 ou 36)"
+msgstr "programa de ejemplo de {} bytes (líneas de arranque y código incluidos): más que los {room} disponibles con {} KB (opción memoire=20 o 36)"
+
+msgid "aquarius_sprite.asm : routine aq_draw (Z80, sjasmplus ; {} octets, sans variable, relogeable)."
+msgstr "aquarius_sprite.asm: rutina aq_draw (Z80, sjasmplus; {} bytes, sin variables, reubicable)."
+
+msgid "exemple.asm : « {} », frame {}, aux cellules (colonne, rangée des sprites) {} ; {} octets de code et de données chargés après les lignes de lancement ({} octets), en ${org:04X} avec la ROM S2. sjasmplus --raw=exemple.bin exemple.asm"
+msgstr "exemple.asm: «{}», frame {}, en las celdas (columna, fila de sprites) {}; {} bytes de código y datos cargados tras las líneas de arranque ({} bytes), en ${org:04X} con la ROM S2. sjasmplus --raw=exemple.bin exemple.asm"
+
+msgid "exemple.caq : CLOAD\"{AQUARIUS_TAPE_NAME}\" (RETURN à « Press <PLAY> ») puis RUN ; lignes de lancement : {} ; programme de {} octets pour {} Ko de RAM (MAME : -cass exemple.caq). Le programme ne rend pas la main au BASIC."
+msgstr "exemple.caq: CLOAD\"{AQUARIUS_TAPE_NAME}\" (RETURN en «Press <PLAY>») y luego RUN; líneas de arranque: {}; programa de {} bytes para {} KB de RAM (MAME: -cass exemple.caq). El programa no devuelve el control al BASIC."
+
+msgid "RAM de la machine pour le programme d'exemple : 4 (Aquarius de base, 2 Ko pour le BASIC), 8, 20 ou 36 (cartouche de 4, 16 ou 32 Ko)"
+msgstr "RAM de la máquina para el programa de ejemplo: 4 (Aquarius básico, 2 KB para el BASIC), 8, 20 o 36 (cartucho de 4, 16 o 32 KB)"
+
+msgid "Mattel Aquarius : blocs semi-graphiques (caractère et couleur par cellule)"
+msgstr "Mattel Aquarius: bloques semigráficos (carácter y color por celda)"
+
+msgid "Frame .aqf : largeur W et hauteur H en cellules de 8×8 (1 octet chacune), puis par rangée et par cellule 2 octets : code du caractère semi-graphique ($A0–$BF, $E0–$FF : 2×3 blocs, bits 0 et 1 en haut, 2 et 3 au milieu, 4 et 6 en bas, gauche puis droite ; bit à 1 = bloc à l'encre), écrit en $3000 + n, puis octet de couleur (encre bits 7–4, papier bits 3–0), écrit en $3400 + n. Cellule transparente : $00, $FF. Bloc en haut à gauche toujours en papier ; cellule unie : $A0, encre = papier. Les frames d'un sprite se suivent dans son fichier."
+msgstr "Frame .aqf: ancho W y alto H en celdas de 8×8 (1 byte cada uno), luego por fila y por celda 2 bytes: código del carácter semigráfico ($A0–$BF, $E0–$FF: 2×3 bloques, bits 0 y 1 arriba, 2 y 3 en el centro, 4 y 6 abajo, izquierda y luego derecha; bit a 1 = bloque de tinta), escrito en $3000 + n, luego byte de color (tinta bits 7–4, papel bits 3–0), escrito en $3400 + n. Celda transparente: $00, $FF. Bloque superior izquierdo siempre en papel; celda uniforme: $A0, tinta = papel. Los frames de un sprite se suceden en su archivo."
+
+msgid "Mattel Aquarius : routine Z80 des blocs semi-graphiques (sjasmplus) + cassette .caq d'exemple"
+msgstr "Mattel Aquarius: rutina Z80 de bloques semigráficos (sjasmplus) + casete .caq de ejemplo"
+
+msgid "blocs semi-graphiques {}×{} par cellule {}×{}"
+msgstr "bloques semigráficos {}×{} por celda de {}×{}"
+
+msgid "cellule ({cx}, {cy}) : partiellement transparente, plus de 2 couleurs ou bloc non uni"
+msgstr "celda ({cx}, {cy}): parcialmente transparente, más de 2 colores o bloque no uniforme"
+
+msgid "taille {}×{} : multiple de 8×8 attendu, 40 × 24 cellules au plus"
+msgstr "tamaño {}×{}: se espera un múltiplo de 8×8, 40 × 24 celdas como máximo"
+
+msgid "caractère ${:02X} : glyphe de la ROM inconnu du modèle"
+msgstr "carácter ${:02X}: glifo de la ROM desconocido para el modelo"
+
+msgid "frame Aquarius : {what}"
+msgstr "frame Aquarius: {what}"
+
+msgid "10 octets nuls consécutifs à l'octet {at} du programme : CLOAD s'arrêterait là"
+msgstr "10 bytes nulos consecutivos en el byte {at} del programa: CLOAD se detendría ahí"
+
+msgid "cassette Aquarius : {what}"
+msgstr "casete Aquarius: {what}"
+
+msgid "aquarius_sprite.asm : routine aq_draw (HL = frame .aqf, D = colonne 0 à 39, E = rangée 0 à 23, soit les rangées 1 à 24 de l'écran ; écrit caractère et couleur de chaque cellule opaque en $3000 + n et $3400 + n ; C = 1 et rien d'écrit si la frame déborde) ; CPU Z80, sjasmplus ; détruit AF, BC, DE, HL, préserve IX et IY ; relogeable ; positionnement à la cellule. exemple.asm : sjasmplus --raw=exemple.bin exemple.asm produit le code relogeable que exemple.caq charge après deux lignes BASIC de lancement : CLOAD\"SPRITE\" puis RUN ; elles rangent l'adresse du code (TXTTAB + longueur des lignes) dans le vecteur de USR ($3804) et appellent USR(0) ; le programme remplit l'écran (bordure comprise) de cellules unies de couleur (colonne + rangée) mod 16, affiche la première frame à quatre positions au plus, note les positions refusées puis boucle. Option memoire : taille de RAM visée (refus si le programme n'y tient pas)."
+msgstr "aquarius_sprite.asm: rutina aq_draw (HL = frame .aqf, D = columna 0 a 39, E = fila 0 a 23, es decir filas 1 a 24 de la pantalla; escribe carácter y color de cada celda opaca en $3000 + n y $3400 + n; C = 1 y nada escrito si el frame se desborda); CPU Z80, sjasmplus; destruye AF, BC, DE, HL, conserva IX e IY; reubicable; posicionamiento a la celda. exemple.asm: sjasmplus --raw=exemple.bin exemple.asm produce el código reubicable que exemple.caq carga tras dos líneas BASIC de arranque: CLOAD\"SPRITE\" y luego RUN; guardan la dirección del código (TXTTAB + longitud de las líneas) en el vector de USR ($3804) y llaman a USR(0); el programa llena la pantalla (borde incluido) de celdas uniformes de color (columna + fila) mod 16, muestra el primer frame en cuatro posiciones como máximo, anota las posiciones rechazadas y luego queda en bucle. Opción memoire: tamaño de RAM previsto (rechazo si el programa no cabe)."
+
+msgid "frame tronquée"
+msgstr "frame truncado"
+
+msgid "synchronisation absente"
+msgstr "sincronización ausente"
+
+msgid "nom tronqué"
+msgstr "nombre truncado"
+
+msgid "synchronisation des données absente"
+msgstr "sincronización de los datos ausente"
+
+msgid "pas de fin de chargement (10 octets nuls)"
+msgstr "sin fin de carga (10 bytes nulos)"

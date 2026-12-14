@@ -1787,3 +1787,6 @@ msgstr "Las entradas son los registros de color comunes a toda la pantalla (May�
 
 msgid "au plus {max} caractères redéfinis pour les cellules différentes de toutes les frames"
 msgstr "como máximo {max} caracteres redefinidos para las celdas distintas de todos los frames"
+
+msgid "caractères semi-graphiques : cellule de {}×{} en {}×{} blocs unis (largeurs {}, hauteurs {})"
+msgstr "caracteres semigráficos: celda de {}×{} en {}×{} bloques uniformes (anchos {}, altos {})"

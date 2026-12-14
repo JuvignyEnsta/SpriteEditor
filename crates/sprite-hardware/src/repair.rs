@@ -20,6 +20,9 @@
 //! - groupe YJK du MSX2+ (`YjkGroups`) → masque uniformisé (opaque si au
 //!   moins 2 pixels sur 4 le sont, sinon effacé), puis quantification sur la
 //!   chrominance commune d'erreur minimale (`yjk::best`) ;
+//! - cellule semi-graphique à blocs non unis (`Mosaic`, Aquarius) → chaque
+//!   bloc prend la couleur majoritaire de ses pixels opaques (égalité : plus
+//!   petit index) ;
 //! - bloc à masque partiel (`UniformBlockMask`, champs 8×1 du DAI) → bloc
 //!   rendu opaque si au moins la moitié de ses pixels le sont (couleur du
 //!   pixel opaque le plus proche), sinon effacé ;
@@ -244,6 +247,10 @@ pub fn repair_frame(
             actions.push(repair_uniform_mask(&mut out, &issues, mode));
             continue;
         }
+        if let Constraint::Mosaic(layout) = c {
+            actions.push(repair_mosaic(&mut out, &issues, mode, layout));
+            continue;
+        }
         let blocks = issues.len();
         let mut recolored = 0;
         for issue in issues {
@@ -272,6 +279,47 @@ pub fn repair_frame(
         changed,
         actions,
     })
+}
+
+/// Cellules semi-graphiques (`Mosaic`) : chaque bloc non uni prend sur tous
+/// ses pixels opaques la valeur la plus fréquente du bloc (égalité : la plus
+/// petite valeur, [`crate::mosaic::majority`]). Le nombre de couleurs de la
+/// cellule ne peut pas augmenter.
+fn repair_mosaic(
+    frame: &mut Frame,
+    issues: &[crate::validate::BlockIssue],
+    mode: &ModeProfile,
+    layout: crate::mosaic::MosaicLayout,
+) -> String {
+    let t = mode.transparency;
+    let mut blocks = 0;
+    let mut pixels = 0;
+    for issue in issues {
+        let origin = sprite_core::Point::new(issue.rect.x, issue.rect.y);
+        for rect in layout.block_rects(origin) {
+            let Some(v) = crate::mosaic::majority(frame, rect, t) else {
+                continue;
+            };
+            let mut changed = 0;
+            for p in rect
+                .intersect(frame.size().rect())
+                .unwrap_or_default()
+                .points()
+            {
+                if frame.is_opaque(p, t) && frame.pixels.get(p) != Some(v) {
+                    frame.pixels.set(p, v);
+                    changed += 1;
+                }
+            }
+            if changed > 0 {
+                blocks += 1;
+                pixels += changed;
+            }
+        }
+    }
+    tr!(
+        "{blocks} bloc(s) semi-graphique(s) unifié(s) à leur couleur majoritaire ({pixels} pixel(s) recolorés)"
+    )
 }
 
 /// Haute résolution Apple II : dans chaque octet signalé, le groupe le plus
@@ -669,7 +717,8 @@ fn choose_kept(c: Constraint, ctx: &ColorContext, usage: &[(Px, usize)]) -> Vec<
         | Constraint::LinePalette { .. }
         | Constraint::FillMode
         | Constraint::Shr640Columns
-        | Constraint::Ef9345Characters { .. } => usize::MAX,
+        | Constraint::Ef9345Characters { .. }
+        | Constraint::Mosaic(_) => usize::MAX,
     };
     let mut candidates: Vec<(HwColor, usize, Px)> = by_code
         .into_iter()

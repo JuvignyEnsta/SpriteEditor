@@ -1166,6 +1166,76 @@ graphique, où chaque point est libre :
   \label{fig:exl100-ligne}
 \end{figure}
 
+\subsection{Mattel Aquarius et Aquarius~II (\id{aquarius}) --- blocs semi-graphiques}
+\label{sec:aquarius}
+
+Ajouté à la demande de l'utilisateur (14~décembre 2026) ; machine absente
+du cahier d'inception. L'\textbf{Aquarius} de Mattel Electronics (1983) a
+un Z80 à 3,58~MHz, 4~Ko de RAM dont 2~Ko pour l'écran et un BASIC
+Microsoft en ROM (versions S1 et S2) ; l'\textbf{Aquarius~II} (Radofin,
+1984) garde la même vidéo et la même ROM de caractères et ajoute un BASIC
+étendu \cite{mame-aquarius,aquarius-tea1002,aquarius-caq}. L'écran est
+\textbf{uniquement textuel} : 40×25~cellules de 8×8~points, un octet de
+caractère (en \texttt{\$3000}) et un octet de couleur (en \texttt{\$3400})
+par cellule, les caractères venant d'une ROM \textbf{non modifiable}. Il
+n'y a ni mode bitmap, ni caractère redéfinissable, ni sprite matériel.
+\begin{itemize}
+  \item \textbf{Un mode}, \id{sw-blocks} : les sprites sont faits des
+    \textbf{caractères semi-graphiques} de la ROM (codes \texttt{\$A0} à
+    \texttt{\$BF} et \texttt{\$E0} à \texttt{\$FF}) : chaque cellule est
+    découpée en \textbf{2×3 blocs} (deux colonnes de 4~points, rangées de
+    3, 2 et 3~lignes), chaque bloc à l'encre ou au papier
+    (figure~\ref{fig:aquarius-blocs}). C'est la grille de 80×72~blocs des
+    instructions \texttt{PSET}/\texttt{PRESET} du BASIC.
+  \item Règles vérifiées à l'édition : taille multiple de 8×8, jusqu'à
+    320×192 (les rangées 1 à~24 de l'écran ; la rangée~0 porte la cellule
+    qui donne la couleur de la bordure) ; \textbf{2~couleurs par cellule}
+    parmi~16 (encre et papier) ; \textbf{chaque bloc uni} (diagnostic
+    \id{mosaic.block}, réparation assistée : couleur majoritaire de chaque
+    bloc) ; cellule entièrement opaque ou entièrement transparente
+    (masque). Positionnement \textbf{à la cellule près}.
+  \item Couleurs : les 16 couleurs du codeur TEA1002, aux valeurs que
+    calcule l'émulateur MAME (les codes~0 et~15 y donnent le même noir) ;
+    ratio des pixels 12:7 (plus larges que hauts) ; valeurs du signal réel
+    non mesurées.
+  \item Modèles : \textbf{Aquarius} (ROM S2 ou S1 ; versions NTSC, PAL et
+    arabe ; 4~Ko, ou 8, 20 et 36~Ko avec une cartouche de RAM) et
+    \textbf{Aquarius~II}. Les sprites, les fichiers, la routine et la
+    cassette sont les mêmes. L'Aquarius~II a la ROM S2 complétée d'un
+    \textbf{BASIC étendu} de 4~Ko (en \texttt{\$2000}) : il ajoute dix
+    instructions (\texttt{XOR}, \texttt{EDIT}, \texttt{LOCATE},
+    \texttt{MENU}, \texttt{CLS}, \texttt{LINE}, \texttt{CIRCLE},
+    \texttt{GET}, \texttt{PUT}, \texttt{DRAW}) et garde pour lui
+    72~octets de RAM : le programme BASIC y commence en \texttt{\$3949}
+    au lieu de \texttt{\$3901}. L'éditeur en tient compte : la taille
+    admise d'un programme d'exemple est celle de l'Aquarius~II, si bien
+    qu'une cassette acceptée se charge sur les deux modèles.
+  \item Exports : \id{aquarius-blocks} (code et couleur de chaque cellule)
+    et \id{aquarius-asm} (routine Z80 et cassette \fichier{.caq}
+    d'exemple chargée par \texttt{CLOAD}), \textbf{validés par émulateur}
+    (MAME~0.264 : Aquarius avec les ROM S2 et S1, versions PAL et arabe,
+    Aquarius~II, 4 à 36~Ko ; section~\ref{sec:sauv-aquarius}) ; \id{png-atlas} et
+    générateurs de code.
+  \item Non retenus : les autres caractères de la ROM (lettres, symboles,
+    traits, cartes à jouer) --- les décrire obligerait à recopier la ROM
+    ---, le jeu de caractères arabe de l'Aquarius arabe (il remplace les
+    blocs \texttt{\$A0}--\texttt{\$BF}).
+  \item Non fait (prochaines versions) : export BASIC ; emploi des
+    instructions du BASIC étendu de l'Aquarius~II ; positionnement plus fin
+    que la cellule ; essai sur matériel.
+\end{itemize}
+
+\begin{figure}[htbp]
+  \centering
+  \resizebox{0.9\linewidth}{!}{\input{figures/aquarius-blocs}}
+  \caption[Mattel Aquarius : cellule de 2×3 blocs semi-graphiques]{Mattel
+    Aquarius : (a) une cellule de 8×8~points en 2×3~blocs (rangées de 3, 2
+    et 3~lignes) et le bit du code de chaque bloc ; (b) une cellule rouge
+    dont le bloc en bas à droite est blanc, et ses deux octets (octets réels
+    de l'export \id{aquarius-blocks}).}
+  \label{fig:aquarius-blocs}
+\end{figure}
+
 \subsection{MSX2 (\id{msx2}) --- VDP V9938}
 \label{sec:msx2}
 

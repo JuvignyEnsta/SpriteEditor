@@ -1,0 +1,57 @@
+% Mattel Aquarius : une cellule de 8×8 points en 2×3 blocs semi-graphiques
+% (colonnes de 4 points, rangées de 3, 2 et 3 lignes), bit du code de
+% chaque bloc, et exemple encodé (octets réels du doc-test de
+% native::aquarius::encode_frame : bloc en bas à droite blanc sur rouge →
+% code $E0, couleur $71).
+% Règles : crates/sprite-hardware/src/profiles/aquarius.rs (MOSAIC,
+% MOSAIC_BITS) ; ROM de caractères aq2.u5 et table $1ACA de PSET (ROM S1
+% et S2) ; référence [aquarius] de docs/hardware/verification.md.
+\definecolor{aqred}{HTML}{C3001B}
+\begin{tikzpicture}[font=\footnotesize\sffamily,x=0.5cm,y=0.5cm]
+  % (a) Découpage et bits.
+  \node[anchor=west,font=\small\bfseries\sffamily] at (-0.2,9.3)
+    {(a) cellule de 8×8 points : 2×3 blocs};
+  \foreach \y/\h/\r in {5/3/0,3/2/1,0/3/2} {
+    \foreach \x in {0,4} {
+      \draw[thick,fill=gray!10] (\x,\y) rectangle ++(4,\h);
+    }
+  }
+  \draw[gray!50,very thin] (0,0) grid (8,8);
+  \draw[thick] (0,0) rectangle (8,8);
+  \node at (2,6.5) {bit 0};
+  \node at (6,6.5) {bit 1};
+  \node at (2,4) {bit 2};
+  \node at (6,4) {bit 3};
+  \node at (2,1.5) {bit 4};
+  \node at (6,1.5) {bit 6};
+  \draw[decorate,decoration={brace,amplitude=3pt}] (-0.2,5) -- (-0.2,8)
+    node[midway,left=3pt,font=\tiny] {3 lignes};
+  \draw[decorate,decoration={brace,amplitude=3pt}] (-0.2,3) -- (-0.2,5)
+    node[midway,left=3pt,font=\tiny] {2 lignes};
+  \draw[decorate,decoration={brace,amplitude=3pt}] (-0.2,0) -- (-0.2,3)
+    node[midway,left=3pt,font=\tiny] {3 lignes};
+  \draw[decorate,decoration={brace,amplitude=3pt,mirror}] (0,-0.2) -- (4,-0.2)
+    node[midway,below=3pt,font=\tiny] {4 points};
+  \draw[decorate,decoration={brace,amplitude=3pt,mirror}] (4,-0.2) -- (8,-0.2)
+    node[midway,below=3pt,font=\tiny] {4 points};
+  \node[anchor=north west,font=\tiny,align=left] at (0,-1.4)
+    {code = \$A0 + bits des blocs à l'encre\\(bits 7 et 5 toujours à 1) :
+     \$A0--\$BF, \$E0--\$FF};
+  % (b) Exemple encodé.
+  \begin{scope}[xshift=7.5cm]
+    \node[anchor=west,font=\small\bfseries\sffamily] at (-0.2,9.3)
+      {(b) une cellule et ses 2 octets};
+    \fill[aqred] (0,0) rectangle (8,8);
+    \fill[white] (4,0) rectangle (8,3);
+    \draw[gray!50,very thin] (0,0) grid (8,8);
+    \draw[thick] (0,0) rectangle (8,8);
+    \draw[thick] (4,0) rectangle (8,3);
+    \node[anchor=west,align=left] at (8.6,6.5)
+      {papier = rouge (1)\\(bloc en haut à gauche)};
+    \node[anchor=west,align=left] at (8.6,1.5)
+      {encre = blanc (7) :\\bloc en bas à droite, bit 6};
+    \node[anchor=north west,align=left] at (0,-1.4)
+      {\$3000 + $n$ : code \texttt{\$E0} (\$A0 + \$40)\\
+       \$3400 + $n$ : couleur \texttt{\$71} (encre 7, papier 1)};
+  \end{scope}
+\end{tikzpicture}

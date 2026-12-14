@@ -23,6 +23,7 @@ pub mod amiga;
 pub mod amiga_planar;
 pub mod apple2;
 pub mod apple2gs;
+pub mod aquarius;
 pub mod archimedes;
 pub mod atari;
 pub mod atari8;

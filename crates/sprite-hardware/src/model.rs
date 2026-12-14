@@ -818,6 +818,12 @@ pub enum Constraint {
         /// Caractères redéfinis disponibles.
         max: u16,
     },
+    /// Caractères semi-graphiques en mosaïque (Mattel Aquarius ; voir
+    /// [`crate::mosaic`]) : dans chaque cellule du découpage, chaque bloc est
+    /// **uni** (même couleur matérielle pour tous ses pixels opaques). Le
+    /// nombre de couleurs et le masque par cellule sont des règles à part
+    /// (`ColorsPerBlock`, `UniformBlockMask` du même mode).
+    Mosaic(crate::mosaic::MosaicLayout),
 }
 
 /// Limites de sprites matériels (contexte de scène).
@@ -1465,6 +1471,7 @@ impl ModeProfile {
             Constraint::YjkGroups | Constraint::YjkPalette => Some(Size::new(4, 1)),
             Constraint::UniformBlockMask { block } => Some(*block),
             Constraint::Ef9345Characters { kind, .. } => Some(kind.cell()),
+            Constraint::Mosaic(layout) => Some(layout.cell),
             Constraint::ColorsPerSpriteLine { .. }
             | Constraint::HoldAndModify(_)
             | Constraint::AppleHgrGroups
@@ -1531,6 +1538,7 @@ impl ModeProfile {
                     | Constraint::FillMode
                     | Constraint::Shr640Columns
                     | Constraint::Ef9345Characters { .. }
+                    | Constraint::Mosaic(_)
             )
         })
     }

@@ -3061,3 +3061,39 @@ msgstr "TMS3556 graphic mode: software, 320×250, 8 colours (3 planes)"
 
 msgid "Mode graphique du TMS3556 : 320×250 points, chacun de l'une des 8 couleurs (bleu, vert, rouge tout ou rien), sans attribut ni bloc. Mémoire de page de 122 octets par ligne : 40 groupes de 3 octets (plans bleu, vert, rouge ; point de gauche dans le bit 7) et 2 octets de couleur de marge. Palette imposée : index = code de couleur (4 × bleu + 2 × vert + rouge). Sprite logiciel masqué, positionné par pas de 8 points en x (un groupe) et à la ligne près en y. La page entière (30 500 octets) ne laisse pas de place en VRAM au programme ExelBASIC. Ratio des pixels non mesuré (affiché carré)."
 msgstr "TMS3556 graphic mode: 320×250 dots, each one of the 8 colours (blue, green, red on or off), with no attribute or block. Page memory of 122 bytes per line: 40 groups of 3 bytes (blue, green, red planes; leftmost dot in bit 7) and 2 margin colour bytes. Fixed palette: index = colour code (4 × blue + 2 × green + red). Masked software sprite, positioned in steps of 8 dots in x (one group) and to the line in y. The whole page (30,500 bytes) leaves no room in VRAM for the ExelBASIC program. Pixel aspect ratio not measured (shown square)."
+
+msgid "Mattel Aquarius et Aquarius II"
+msgstr "Mattel Aquarius and Aquarius II"
+
+msgid "Aquarius (Z80 à 3,58 MHz, 4 Ko de RAM dont 2 Ko pour l'écran, BASIC Microsoft S2 ou S1 ; extensions de 4, 16 ou 32 Ko) ; versions NTSC, PAL et arabe"
+msgstr "Aquarius (Z80 at 3.58 MHz, 4 KB of RAM including 2 KB for the screen, Microsoft BASIC S2 or S1; 4, 16 or 32 KB expansions); NTSC, PAL and Arabic versions"
+
+msgid "Aquarius II (Radofin : même vidéo et même ROM de caractères, ROM S2 et BASIC étendu de 4 Ko en $2000, programme BASIC en $3949)"
+msgstr "Aquarius II (Radofin: same video and same character ROM, S2 ROM and 4 KB extended BASIC at $2000, BASIC program at $3949)"
+
+msgid "Écran texte de 40×25 cellules sans caractère redéfinissable ni sprite matériel : sprites logiciels en blocs semi-graphiques de la ROM (2×3 blocs par cellule, 2 couleurs parmi 16), positionnés à la cellule près ; autres glyphes de la ROM exclus."
+msgstr "40×25-cell text screen with no redefinable character and no hardware sprite: software sprites made of the ROM's semigraphic blocks (2×3 blocks per cell, 2 colours out of 16), positioned to the cell; other ROM glyphs excluded."
+
+msgid "bleu-vert clair"
+msgstr "light cyan"
+
+msgid "bleu-vert"
+msgstr "cyan"
+
+msgid "noir (code 15)"
+msgstr "black (code 15)"
+
+msgid "Écran texte de 40×25 cellules de 8×8 points, caractères de la ROM non modifiables : un sprite est fait de caractères semi-graphiques ($A0–$BF, $E0–$FF : 2×3 blocs, colonnes de 4 points, rangées de 3, 2 et 3 lignes), chaque bloc uni, encre ou papier (2 couleurs parmi 16 par cellule, octet de couleur en $3400). Cellule entièrement opaque ou transparente ; positionnement à la cellule près, rangées 1 à 24 (la cellule 0 donne la bordure). Couleurs calculées comme MAME (TEA1002), non mesurées. Ratio des pixels : 12:7 (point de 1/7,159 µs en NTSC) ; ≈ 2:1 en PAL."
+msgstr "Text screen of 40×25 cells of 8×8 dots, ROM characters cannot be changed: a sprite is made of semigraphic characters ($A0–$BF, $E0–$FF: 2×3 blocks, columns of 4 dots, rows of 3, 2 and 3 lines), each block solid, ink or paper (2 colours out of 16 per cell, colour byte at $3400). Cell fully opaque or transparent; positioned to the cell, rows 1 to 24 (cell 0 gives the border). Colours computed as MAME does (TEA1002), not measured. Pixel aspect ratio: 12:7 (dot of 1/7.159 µs in NTSC); ≈ 2:1 in PAL."
+
+msgid "Blocs semi-graphiques : logiciel, 320×192 (40×24 cellules de 2×3 blocs), 2 couleurs par cellule parmi 16"
+msgstr "Semigraphic blocks: software, 320×192 (40×24 cells of 2×3 blocks), 2 colours per cell out of 16"
+
+msgid "{blocks} bloc(s) semi-graphique(s) unifié(s) à leur couleur majoritaire ({pixels} pixel(s) recolorés)"
+msgstr "{blocks} semigraphic block(s) made solid in their majority colour ({pixels} pixel(s) recoloured)"
+
+msgid "cellule de {}×{} ({}, {}) : {blocks} bloc(s) non uni(s) ; un caractère semi-graphique n'allume que des blocs entiers (2 colonnes de 4 points, rangées de {rows} lignes)"
+msgstr "{}×{} cell ({}, {}): {blocks} block(s) not solid; a semigraphic character only lights whole blocks (2 columns of 4 dots, rows of {rows} lines)"
+
+msgid "peindre chaque bloc d'une seule couleur (réparation assistée : couleur majoritaire de chaque bloc)"
+msgstr "paint each block in a single colour (assisted repair: majority colour of each block)"

@@ -7,7 +7,7 @@ L'\emph{Éditeur de sprites rétro} est une application de bureau écrite en
 Rust qui permet de dessiner, d'animer et d'exporter des sprites destinés à des
 machines anciennes (ZX Spectrum, ZX Spectrum Next, Commodore~64,
 Commodore Plus/4, C16 et C116, Amstrad
-CPC et CPC Plus, MSX1, MSX2, MSX2+ et turbo~R, TI-99/4A, Coleco ADAM, Micronique Hector, Camputers Lynx, Atari 600XL et 800XL, Dragon~32 et Dragon~64, Acorn Electron, Matra Alice~32 et Alice~90, Philips VG~5000, Exelvision EXL~100, SAM Coupé, Amiga
+CPC et CPC Plus, MSX1, MSX2, MSX2+ et turbo~R, TI-99/4A, Coleco ADAM, Micronique Hector, Camputers Lynx, Atari 600XL et 800XL, Dragon~32 et Dragon~64, Acorn Electron, Matra Alice~32 et Alice~90, Philips VG~5000, Exelvision EXL~100, Mattel Aquarius et Aquarius~II, SAM Coupé, Amiga
 OCS/ECS et AGA, Atari ST, STE et Falcon 030, Acorn Archimedes, Oric-1 et
 Atmos, Thomson MO5, TO7, TO7/70, TO8 et TO9, PC CGA, PC EGA, Tandy 1000, PC MCGA/VGA, Enterprise
 64/128, DAI, Sinclair QL, Apple~//e, Apple IIGS, et une machine
@@ -37,7 +37,7 @@ Concrètement, l'éditeur :
     vers des routines d'affichage Z80 (Spectrum, CPC et CPC Plus, SAM
     Coupé, MSX1 en SCREEN~2, MSX2 en SCREEN~5 à~8, MSX2+, Enterprise 64/128,
     Coleco ADAM et ColecoVision, Micronique Hector, Camputers Lynx, Philips
-    VG~5000), Intel 8080
+    VG~5000, Mattel Aquarius), Intel 8080
     (DAI),
     68000 (Atari ST, STE et Falcon, Amiga en bitplans), 68008 (Sinclair
     QL), 6809 (Thomson, Dragon~32 et~64),
@@ -47,7 +47,8 @@ Concrètement, l'éditeur :
     du Spectrum Next, application EXOS de l'Enterprise, binaire
     \fichier{.xex} de l'Atari 600XL et 800XL, cassette \fichier{.cas}
     des Dragon~32 et~64, cassette \fichier{.uef} de l'Acorn Electron, cassette \fichier{.c10}
-    des Matra Alice, cassette \fichier{.k7} du Philips VG~5000,
+    des Matra Alice, cassette \fichier{.k7} du Philips VG~5000, cassette
+    \fichier{.caq} du Mattel Aquarius,
     binaire brut de l'Exelvision EXL~100, du
     DAI, de l'Apple~//e et de l'Apple IIGS, code relogeable du Sinclair QL
     lancé depuis son BASIC, programme 65C02 et ROM \fichier{.rp6502} prête
@@ -85,12 +86,12 @@ Concrètement, l'éditeur :
 \begin{verif}[État de la version 0.2.5 (jalon 5 en cours)]
 \begin{itemize}[leftmargin=*]
   \item \textbf{Les vingt-deux familles de machines du cahier d'inception
-    sont éditables}, ainsi que dix-sept machines ajoutées à la demande de
+    sont éditables}, ainsi que dix-huit machines ajoutées à la demande de
     l'utilisateur (Sinclair QL, Apple~//e, Apple IIGS, Picocomputer 6502,
     PC CGA, PC EGA, Tandy 1000, Commodore Plus/4, Coleco ADAM, Micronique
     Hector, Camputers Lynx, Atari 600XL et 800XL, Dragon~32 et Dragon~64,
     Acorn Electron, Matra Alice~32 et Alice~90, Philips VG~5000,
-    Exelvision EXL~100), soit 43 profils de machine et \textbf{173 modes} (décompte de
+    Exelvision EXL~100, Mattel Aquarius et Aquarius~II), soit 44 profils de machine et \textbf{174 modes} (décompte de
     \lstinline{sprite-cli profiles} du 14 décembre 2026), tous au statut
     \enquote{export natif testé} : PC moderne (4 modes), ZX Spectrum
     (1 mode), Commodore~64 (2 modes de sprites matériels), Amstrad CPC
@@ -365,6 +366,16 @@ Concrètement, l'éditeur :
         cartouche \textbf{ExelBASIC+} (option \id{cartouche}, vérifiée
         dans DCExel seulement : MAME ne la démarre pas ;
         section~\ref{sec:basic-exl100-plus}) ;
+      \item \textbf{Mattel Aquarius et Aquarius~II} (14 décembre 2026,
+        hors cahier, à la demande de l'utilisateur) : écran uniquement
+        textuel, sans caractère redéfinissable ni sprite matériel ;
+        sprites logiciels faits des \textbf{blocs semi-graphiques} de la
+        ROM (2×3~blocs par cellule de 8×8, 2~couleurs parmi~16 par
+        cellule), posés à la cellule près ; routine Z80 relogeable et
+        cassette \fichier{.caq} d'exemple (\texttt{CLOAD"SPRITE"} puis
+        \texttt{RUN}), \textbf{validées par émulateur} dans MAME (ROM S2
+        et S1, versions PAL et arabe, Aquarius~II et son BASIC étendu, 4 à
+        36~Ko ; section~\ref{sec:aquarius}) ;
       \item \textbf{Graphic~II sur le MSX1 et le TI-99/4A} (12 décembre
         2026) : le mode logiciel de l'ADAM, SCREEN~2 du MSX, devient
         aussi un mode de ces deux machines (même VDP) ; cartouche
@@ -479,7 +490,7 @@ Concrètement, l'éditeur :
     SAM Coupé
     (SimCoupe, MODE~1 à~4), Amiga OCS (FS-UAE, A500) et AGA (FS-UAE, A1200),
     sprites comme bitplans, Commodore Plus/4 et C16 (VICE 3.7.1, ROM de
-    l'utilisateur), Coleco ADAM et ColecoVision (MAME 0.264, ROM de l'utilisateur), Micronique Hector HRX, MX40c et MX80c (MAME 0.264, ROM de l'utilisateur), Camputers Lynx 48K, 96K et 128K (MAME 0.264, ROM de l'utilisateur), Atari 600XL et 800XL (MAME 0.264, ROM de l'utilisateur), Dragon~32 et Dragon~64 (MAME 0.264, ROM de l'utilisateur), Acorn Electron (MAME 0.264, ROM de l'utilisateur), Matra Alice~32 et Alice~90 (MAME 0.264, ROM de l'utilisateur), Philips VG~5000 (MAME 0.264, ROM de l'utilisateur), Exelvision EXL~100 (MAME 0.264, ROM et cartouche ExelBASIC de l'utilisateur), Atari ST, STE et Falcon (Hatari 2.4.1), Acorn
+    l'utilisateur), Coleco ADAM et ColecoVision (MAME 0.264, ROM de l'utilisateur), Micronique Hector HRX, MX40c et MX80c (MAME 0.264, ROM de l'utilisateur), Camputers Lynx 48K, 96K et 128K (MAME 0.264, ROM de l'utilisateur), Atari 600XL et 800XL (MAME 0.264, ROM de l'utilisateur), Dragon~32 et Dragon~64 (MAME 0.264, ROM de l'utilisateur), Acorn Electron (MAME 0.264, ROM de l'utilisateur), Matra Alice~32 et Alice~90 (MAME 0.264, ROM de l'utilisateur), Philips VG~5000 (MAME 0.264, ROM de l'utilisateur), Exelvision EXL~100 (MAME 0.264, ROM et cartouche ExelBASIC de l'utilisateur), Mattel Aquarius (MAME 0.264, ROM de l'utilisateur), Atari ST, STE et Falcon (Hatari 2.4.1), Acorn
     Archimedes (MAME 0.264), Enterprise 128 (MAME 0.264), DAI (MAME 0.264),
     Sinclair QL (sQLux 1.1.2, ROM Minerva 1.98), Apple~//e et Apple IIGS
     (MAME 0.264 ; ROM~01 et ROM~03 pour le IIGS), PC CGA, PC EGA et PC VGA (DOSBox 0.74-3), Spectrum Next (CSpect
@@ -489,8 +500,8 @@ Concrètement, l'éditeur :
     octet par octet pour SimCoupe) à l'écran attendu ; les émulateurs
     tournent dans un écran X imbriqué (Xephyr), isolé du bureau, sauf MAME
     pour l'Enterprise, le DAI, les deux Apple, l'Atari 600XL et 800XL et
-    les Dragon, l'Electron, les Alice, le VG~5000, l'EXL~100
-    et RP6502-EMU, lancés
+    les Dragon, l'Electron, les Alice, le VG~5000, l'EXL~100,
+    l'Aquarius et RP6502-EMU, lancés
     sans fenêtre. Pour
     la haute et la double haute résolution de l'Apple~//e, l'écran émulé est
     comparé au rendu de la mémoire attendue par l'algorithme de MAME,

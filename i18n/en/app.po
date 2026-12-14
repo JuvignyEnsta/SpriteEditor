@@ -1787,3 +1787,6 @@ msgstr "The entries are the color registers shared by the whole screen (Shift+cl
 
 msgid "au plus {max} caractères redéfinis pour les cellules différentes de toutes les frames"
 msgstr "at most {max} redefined characters for the distinct cells of all frames"
+
+msgid "caractères semi-graphiques : cellule de {}×{} en {}×{} blocs unis (largeurs {}, hauteurs {})"
+msgstr "semigraphic characters: {}×{} cell made of {}×{} solid blocks (widths {}, heights {})"

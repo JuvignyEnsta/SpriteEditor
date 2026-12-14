@@ -6,7 +6,7 @@
 //! `block_source`), `basic/electron.rs` (`ENTRY_SOURCE`, `block_source`),
 //! `basic/vg5000.rs` (`ENTRY_SOURCE`, `block_source`), `basic/exl100.rs`
 //! (`CODE_HEADER`, `code`),
-//! `native/rp6502.rs` (`RB_SOURCE`), `asm/exl100.rs` (sources TMS7000) et
+//! `native/rp6502.rs` (`RB_SOURCE`), `asm/exl100.rs` (sources TMS7000), `asm/aquarius.rs` et
 //! les fragments
 //! insérés par les exporteurs (`export.rs`).
 //!
@@ -1634,4 +1634,48 @@ pub(crate) static COMMENTS: &[&str] = &[
     ts!("TROW : 40 espaces, puis A"),
     ts!("attribut"),
     ts!("espace"),
+    // Mattel Aquarius (`asm/aquarius.rs` : `SPRITE`, `DRIVER`,
+    // `example_source`).
+    ts!("aq_draw : sprite en blocs semi-graphiques (format aquarius-blocks, frame .aqf)."),
+    ts!("CPU Z80, sjasmplus ; Mattel Aquarius et Aquarius II (écran $3000, couleurs $3400)."),
+    ts!(
+        "Entrée : HL = frame (W, H, puis caractère et couleur par cellule ; caractère 0 : transparente),"
+    ),
+    ts!("D = colonne (0-39), E = rangée (0-23 : rangées 1 à 24 de l'écran)."),
+    ts!(
+        "Détruit AF, BC, DE, HL ; préserve IX, IY et les registres alternatifs ; 4 octets de pile ;"
+    ),
+    ts!("sans variable ni adresse absolue : relogeable."),
+    ts!("HL = rangée"),
+    ts!("5 × rangée"),
+    ts!("40 × rangée"),
+    ts!("cellule (0, 1) de l'écran"),
+    ts!("HL = frame, pile = adresse de la cellule"),
+    ts!("DE = cellules"),
+    ts!("HL = adresse de la cellule"),
+    ts!("caractère ; 0 = cellule transparente"),
+    ts!("$3400 + n : mémoire des couleurs"),
+    ts!("C = 0 : dessiné"),
+    ts!("C = 0 : dessiné (frame vide)"),
+    ts!("vecteur de USR : adresse de start"),
+    ts!("IY = aq_draw"),
+    ts!("IX = params"),
+    ts!("fond : les 25 rangées, bordure comprise"),
+    ts!("C = rangée"),
+    ts!("bloc semi-graphique vide"),
+    ts!("papier = encre = (colonne + rangée) mod 16"),
+    ts!("bit du résultat de la position"),
+    ts!("HL = première position"),
+    ts!("adresse de retour (ex_back)"),
+    ts!("aq_draw"),
+    ts!("refusée : bit mis à 1 dans params+1"),
+    ts!("Programme Aquarius d'exemple généré par l'éditeur de sprites rétro."),
+    ts!(
+        "Code relogeable chargé après les lignes BASIC de lancement : exemple.caq, CLOAD\"{name}\" puis RUN."
+    ),
+    ts!(
+        "Adresse avec la ROM S2 : ${org} (TXTTAB = $3901) ; 7 octets plus bas avec la ROM S1, 72 plus haut sur l'Aquarius II (TXTTAB = $3949)."
+    ),
+    ts!("positions refusées (bit k : position k), écrit par le programme"),
+    ts!("décalage de la frame"),
 ];

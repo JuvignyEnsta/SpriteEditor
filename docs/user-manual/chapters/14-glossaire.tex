@@ -101,6 +101,12 @@
     vraie égale à~1 ; ni conversion hexadécimale (le chargeur décode les
     chiffres par \texttt{ASC}) ni instruction de tracé en double basse ou
     double haute résolution (section~\ref{sec:basic-a2}).
+  \item[Aquarius, Aquarius~II (Mattel)] ordinateurs de Mattel
+    Electronics (1983) et de Radofin (1984) : Z80 à 3,58~MHz, 4~Ko de
+    RAM, BASIC Microsoft en ROM (S1, S2 ; S2 et BASIC étendu de 4~Ko sur
+    l'Aquarius~II, programme en \texttt{\$3949}), écran
+    texte de 40×25~cellules dont les caractères viennent d'une ROM non
+    modifiable ; machine \id{aquarius} (section~\ref{sec:aquarius}).
   \item[Application de type 5] format de programme chargeable de l'EXOS
     de l'Enterprise : un en-tête de 16 octets (\texttt{00 05}, longueur du
     programme, 12 zéros) suivi du code, qu'EXOS copie en \texttt{\&0100} et
@@ -254,6 +260,12 @@
     résolution de l'Apple~//e, un bloc est le point de l'image lui-même
     (un quartet de 16 couleurs ; deux blocs superposés par octet,
     section~\ref{sec:a2-lores}).
+  \item[Bloc semi-graphique] sur l'Aquarius, un des 2×3~rectangles d'une
+    cellule de 8×8 (colonnes de 4~points, rangées de 3, 2 et 3~lignes)
+    qu'un caractère semi-graphique de la ROM allume à l'encre ou laisse au
+    papier ; codes \texttt{\$A0}--\texttt{\$BF} et
+    \texttt{\$E0}--\texttt{\$FF} ; règle \id{mosaic.block}
+    (figure~\ref{fig:aquarius-blocs}).
   \item[Bob] \emph{blitter object} : sprite logiciel d'AMOS, dessiné
     dans l'écran par le blitter (\texttt{Bob n,x,y,image}), AMOS
     restaurant lui-même le fond. Les modes logiciels de l'Amiga OCS sont
@@ -341,6 +353,13 @@
     \texttt{CLOADM} (section~\ref{sec:sauv-dragon}) ; \id{dragon-basic},
     le programme BASIC tokenisé (type~0) chargé par \texttt{CLOAD}
     (section~\ref{sec:basic-dragon}).
+  \item[Cassette \fichier{.caq} (Aquarius)] fichier de cassette du Mattel
+    Aquarius lu par MAME : la suite des octets que \texttt{CSAVE} écrit
+    (12~octets \texttt{\$FF} et un \texttt{\$00}, nom de 6~octets, de
+    nouveau 12~\texttt{\$FF} et un \texttt{\$00}, programme, 15~octets
+    nuls) ; \texttt{CLOAD} range les octets jusqu'au dixième nul
+    consécutif. L'exemple de \id{aquarius-asm} y place deux lignes BASIC
+    suivies du code (section~\ref{sec:sauv-aquarius}).
   \item[Cassette \fichier{.for}] fichier de cassette d'écrans du Forth
     de l'Hector (format lu par MAME) : suite d'écrans de 822~octets, un nom
     de 24~caractères puis 21~lignes de 38 ; \texttt{1 LOAD} lit le
@@ -1717,6 +1736,11 @@
     \texttt{Z=USR(B+6,101)} (relevé de la page)
     (section~\ref{sec:basic-ep-appel}). Voir aussi \emph{DEFUSR, USR}
     pour le MSX.
+  \item[USR (Aquarius)] fonction du BASIC de l'Aquarius : \texttt{USR(x)}
+    saute à l'adresse rangée en 14340--14341 (\texttt{\$3804}, poids
+    faible d'abord). Les lignes de lancement de \id{aquarius-asm} y
+    rangent l'adresse du code puis appellent \texttt{X=USR(0)}
+    (section~\ref{sec:sauv-aquarius}).
   \item[V9938] processeur vidéo du MSX2 : en mode~2, 32 sprites, 8 par ligne,
     une couleur par ligne de sprite, palette de 16 couleurs parmi 512,
     combinaison OU des sprites superposés (bit CC) ; modes bitmap Graphic~4

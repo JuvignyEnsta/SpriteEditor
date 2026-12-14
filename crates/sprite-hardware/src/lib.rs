@@ -17,6 +17,8 @@
 //! - [`convert`] : conversion entre machines/modes avec rapport de pertes ;
 //! - [`ef9345`] : processeur vidéo Thomson EF9345 (Alice) : cellules,
 //!   caractères redéfinis, budget de caractères ;
+//! - [`mosaic`] : caractères semi-graphiques en mosaïque (Aquarius) :
+//!   découpage des cellules en blocs, contrôle des blocs unis ;
 //! - [`compose`] : sprites composés (plusieurs sprites matériels
 //!   superposés) : décomposition déterministe, diagnostics, réparation ;
 //! - [`color_wheel`] : géométrie du sélecteur « roue » (anneau de teinte,
@@ -40,6 +42,7 @@ pub mod fill;
 pub mod ham;
 pub mod line_palette;
 pub mod model;
+pub mod mosaic;
 pub mod palette_tools;
 pub mod profiles;
 pub mod quantize;

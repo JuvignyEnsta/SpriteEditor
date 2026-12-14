@@ -89,11 +89,15 @@
 //!   (Archimedes, RISC OS) ;
 //! - TMS7020 (mini-assembleur interne [`crate::tms7000`], aucun assembleur
 //!   externe) : [`exl100::draw_routine`] et [`exl100::example_binary`]
-//!   (Exelvision EXL 100, mode graphique du TMS3556).
+//!   (Exelvision EXL 100, mode graphique du TMS3556) ;
+//! - Z80 (sjasmplus), Mattel Aquarius et Aquarius II : [`aquarius::SPRITE`]
+//!   et [`aquarius::example_binary`] (blocs semi-graphiques, code
+//!   relogeable lancé par `USR`).
 //!
 //! Tous sont assemblés par les tests de `export.rs` quand l'assembleur est
 //! présent, et exécutés dans un émulateur par `sprite-verify`.
 
+pub mod aquarius;
 pub mod exl100;
 
 /// Traduit les commentaires d'un source assembleur dans la langue courante

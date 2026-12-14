@@ -89,6 +89,14 @@
 //!   comparé au modèle de l'EF9345 ; bichrome et quadrichrome, BASIC 1.1 et
 //!   1.0, 16, 32 et 48 Ko, jeux pleins, refus faute de RAM, programme à la
 //!   limite de la mémoire ; mêmes ROM que `vg5000` (voir [`vg5000_basic`]) ;
+//! - `aquarius` : `aquarius-asm` (Mattel Aquarius et Aquarius II, blocs
+//!   semi-graphiques) : cassette `.caq` écrite par l'éditeur (binaire
+//!   comparé à celui de sjasmplus), chargée par `CLOAD` et lancée par
+//!   `RUN` ; ligne de lancement tapée au clavier et comparée aux octets
+//!   tokenisés ; ROM S2 et S1, NTSC, PAL et arabe, Aquarius II si son jeu de
+//!   ROM est accepté par MAME, 4 à 36 Ko ; bords et positions refusées,
+//!   plus grand exemple tenant dans 4 Ko ; mémoire relue et écran entier
+//!   (bordure comprise) comparés au modèle (voir [`aquarius`]) ;
 //! - `exl100` : `exl100-asm` (Exelvision EXL 100, TMS3556 en mode
 //!   graphique) : binaire écrit en `>C500` par le script (chargement réel
 //!   non émulé), lancé par `CALL EXEC(50432)` frappé sous ExelBASIC ;
@@ -252,7 +260,7 @@
 //!
 //! Tous les émulateurs à fenêtre tournent dans un serveur Xephyr dédié
 //! ([`capture::display`]) : rien n'apparaît ni n'est capturé sur le bureau
-//! de l'utilisateur ; les cibles `dai`, `enterprise`, `adam`, `hector`, `lynx`, `lynx-basic`, `dragon`, `dragon-basic`, `alice`, `alice-basic`, `vg5000`, `vg5000-basic`, `exl100`, `exl100-basic`, `electron`, `electron-basic`, `atari8` et `atari-basic` n'ouvrent aucune fenêtre (MAME
+//! de l'utilisateur ; les cibles `aquarius`, `dai`, `enterprise`, `adam`, `hector`, `lynx`, `lynx-basic`, `dragon`, `dragon-basic`, `alice`, `alice-basic`, `vg5000`, `vg5000-basic`, `exl100`, `exl100-basic`, `electron`, `electron-basic`, `atari8` et `atari-basic` n'ouvrent aucune fenêtre (MAME
 //! `-video none`, capture par `video:snapshot()`). Prérequis : Xephyr, ImageMagick (`import`),
 //! `xwininfo`, `xkill`, Python 3 (XTest), sjasmplus et les émulateurs des
 //! cibles demandées. Usage : `cargo run -p sprite-verify -- [cible|all]`. Les
@@ -273,6 +281,7 @@ mod amiga_sw;
 mod amos;
 mod apple2;
 mod apple2gs;
+mod aquarius;
 mod archimedes;
 mod atari;
 mod atari8;
@@ -467,6 +476,13 @@ fn main() -> ExitCode {
             name: "alice-basic",
             ok: false,
             details: vec![e],
+        }));
+    }
+    if what == "aquarius" || what == "all" {
+        results.push(aquarius::run().unwrap_or_else(|e| Outcome {
+            name: "aquarius",
+            ok: false,
+            details: vec![format!("erreur : {e}")],
         }));
     }
     if what == "exl100" || what == "all" {

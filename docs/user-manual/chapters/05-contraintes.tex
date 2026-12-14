@@ -36,7 +36,8 @@ Le validateur contrôle, pour le mode du projet :
     multiple de 7 points logiques sur l'Apple~//e, paire sur l'Apple IIGS,
     multiple de la cellule (8×10 ou 4×10) sur l'Alice et le VG~5000,
     jusqu'à 320×250 sur l'EXL~100 (sans contrainte de multiple : la
-    routine pose le sprite par groupe de 8~points),
+    routine pose le sprite par groupe de 8~points), multiple de 8×8
+    jusqu'à 320×192 sur l'Aquarius,
     maximum de
     l'écran) et la \textbf{taille commune} des
     sprites lorsque le matériel l'impose (MSX1, TI-99/4A, sprites du MSX2,
@@ -75,7 +76,10 @@ Le validateur contrôle, pour le mode du projet :
     nombre de caractères redéfinis de toutes les frames
     (section~\ref{sec:contraintes-alice}) ; l'Exelvision EXL~100 n'a, au contraire,
     \textbf{aucune} contrainte locale : 8~couleurs différentes peuvent se
-    suivre (section~\ref{sec:exl100})..
+    suivre (section~\ref{sec:exl100}) ; sur le Mattel Aquarius,
+    2~couleurs et un masque uniforme par cellule de 8×8, et des
+    \textbf{blocs unis} de 2×3 par cellule
+    (section~\ref{sec:contraintes-aquarius}).
 \end{itemize}
 
 Les limites qui dépendent de l'\emph{affichage simultané} de plusieurs
@@ -990,6 +994,34 @@ l'EF9345 dès qu'un texte s'affiche, ce qui effacerait les sprites ; le
 programme d'exemple coupe cette recopie et n'affiche plus de texte
 (section~\ref{sec:sauv-vg5000}).
 
+\section{Blocs semi-graphiques (Mattel Aquarius)}
+\label{sec:contraintes-aquarius}
+
+Sur l'Aquarius et l'Aquarius~II (section~\ref{sec:aquarius}), le sprite
+est fait des caractères \textbf{semi-graphiques} de la ROM : une cellule
+de 8×8~points y est découpée en 2×3~blocs (deux colonnes de 4~points,
+rangées de 3, 2 et 3~lignes), et chaque bloc est entièrement à l'encre
+ou entièrement au papier (figure~\ref{fig:aquarius-blocs}). Trois règles,
+vérifiées pendant l'édition :
+\begin{itemize}
+  \item \textbf{couleurs par cellule} : 2 au plus parmi~16 (encre et
+    papier ; \id{block.colors}, réparation : couleurs majoritaires) ;
+  \item \textbf{cellule entière} : opaque ou transparente
+    (\id{block.mask}) ;
+  \item \textbf{blocs unis} : tous les points d'un bloc ont la même
+    couleur (\id{mosaic.block} ; le message donne la cellule et le nombre
+    de blocs non unis). Réparation assistée : chaque bloc prend sa couleur
+    majoritaire (à égalité, le plus petit code) ; l'action annonce le
+    nombre de blocs et de points recolorés et s'annule comme toute
+    modification.
+\end{itemize}
+Concrètement, un sprite de l'Aquarius se dessine en \textbf{blocs de
+4~points de large sur 3 ou 2~lignes} : on travaille de préférence avec
+la grille de 8×8 en pensant aux blocs (le haut et le bas d'une cellule
+sont plus hauts que le milieu). Un sprite converti depuis une autre
+machine est presque toujours à réparer (option \enquote{réparer les
+blocs} de la conversion).
+
 \section{Les attributs série de l'Oric}
 \label{sec:oric-attributs}
 
@@ -1264,6 +1296,7 @@ la fenêtre des scènes (\kbd{Ctrl+E}).
   \id{a2.hgr.groups} & erreur & Apple~//e en haute résolution : un octet de 7 points de l'écran reçoit à la fois du violet ou du vert et du bleu ou de l'orange (le bit~7 de l'octet ne choisit qu'un groupe) ; message \enquote{ligne $y$, octet $n$ de la ligne (points $a$ à $b$) : violet ou vert et bleu ou orange dans le même octet ; \ldots} ; section~\ref{sec:a2-groupes}. \\
   \id{line.palettes} & erreur & Apple IIGS en palette par ligne (\id{sw-shr320-scb}) : les points opaques d'une ligne emploient plusieurs palettes (index $\lfloor i/16 \rfloor$ différents), alors qu'un seul SCB par ligne n'en désigne qu'une ; message \enquote{ligne $y$ : $N$ palettes ($p$, $q$) ; un seul SCB par ligne, donc une seule palette} ; section~\ref{sec:line-palettes}. \\
   \id{fill.start} & erreur & Apple IIGS en mode remplissage (\id{sw-shr320-fill}) : un point de remplissage (index~0) commence une suite de points opaques (bord gauche du sprite ou après un point transparent) ; sa couleur serait celle du décor ; message \enquote{ligne $y$ : $N$ point(s) de remplissage (index 0) au début d'une suite ; \ldots} ; section~\ref{sec:fill-start}. \\
+  \id{mosaic.block} & erreur & Mattel Aquarius : bloc semi-graphique d'une cellule de 8×8 non uni (les 2×3~blocs, rangées de 3, 2 et 3~lignes, doivent chacun être d'une seule couleur) ; message \enquote{cellule de 8×8 ($x$, $y$) : $n$ bloc(s) non uni(s)} ; réparation : couleur majoritaire de chaque bloc ; section~\ref{sec:contraintes-aquarius}. \\
   \id{ef9345.characters} & erreur & Matra Alice et Philips VG~5000 : les cellules différentes de toutes les frames du sprite demandent plus de caractères redéfinis (caractère vide compris) que la mémoire vidéo n'en contient (300 en bichrome, 400 en quadrichrome) ; message \enquote{$n$ caractères redéfinis nécessaires (\ldots), $m$ disponibles dans la mémoire vidéo} ; section~\ref{sec:contraintes-alice}. \\
   \id{shr640.column} & erreur & Apple IIGS en mode 640 (\id{sw-shr640}) : la couleur d'un point (code de son entrée) manque à la sous-palette de sa colonne (colonnes $4n$ → entrées 8--11, $4n+1$ → 12--15, $4n+2$ → 0--3, $4n+3$ → 4--7) ; message \enquote{ligne $y$ : $N$ point(s) dont la couleur manque à la sous-palette de leur colonne (mode 640 : \ldots)} ; section~\ref{sec:shr640-column}. \\
   \id{compose.c64-mc-pair} & erreur & sprite composé du C64 (\id{hw-composite}) : paire de la couche multicolore incohérente (deux index multicolores, ou un index multicolore et le transparent) ; une erreur par ligne ; réparation : paire uniformisée ; section~\ref{sec:c64-compose}. \\

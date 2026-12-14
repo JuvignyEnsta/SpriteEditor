@@ -2062,6 +2062,80 @@ l'export BASIC), entrelacement, mémoire de 64~Ko (jamais vendue).
 Exports : section~\ref{sec:exp-exl100} ; vérification :
 section~\ref{sec:verif-exl100}.
 
+\subsection{Mattel Aquarius et Aquarius~II : blocs semi-graphiques (ajout de l'utilisateur, 2026-12-14)}
+\label{sec:mat-aquarius}
+
+\fichier{profiles/aquarius.rs} (référence \code{[aquarius]}
+\cite{mame-aquarius,aquarius-tea1002,aquarius-caq}, ADR-099) décrit la
+machine \code{aquarius}, placée après l'EXL~100 dans \code{IMPLEMENTED} :
+44~machines et 174~modes. L'écran est uniquement textuel
+(40×25~cellules, caractère en \code{SCREEN\_RAM} = \hex{\$3000}, couleur
+en \code{COLOR\_RAM} = \hex{\$3400}, glyphes d'une ROM non modifiable) ;
+seul mode, \code{sw-blocks} :
+\begin{itemize}
+  \item \code{MOSAIC} : \code{MosaicLayout \{ cell: 8×8, columns: [4, 4],
+    rows: [3, 2, 3] \}} (module générique \fichier{mosaic.rs} :
+    \code{block\_rects}, \code{cell\_values}, \code{pattern},
+    \code{broken\_blocks}, \code{majority}) ; \code{MOSAIC\_BITS} =
+    \code{[1, 2, 4, 8, \$10, \$40]} (table \hex{\$1ACA} de \texttt{PSET}),
+    \code{MOSAIC\_BASE} = \hex{\$A0} ; \code{mosaic\_code},
+    \code{mosaic\_pattern}, \code{color\_byte(encre, papier)} ;
+  \item nouvelle contrainte \code{Constraint::Mosaic(layout)} :
+    \code{validate} émet \code{BlockProblem::MosaicBlocks} (code
+    \code{mosaic.block}) pour chaque cellule dont un bloc n'est pas uni, en
+    plus des règles de cellule existantes (2~couleurs, masque uniforme) ;
+    \code{repair::repair\_mosaic} recolore chaque bloc de sa couleur
+    majoritaire (à égalité, le plus petit index) ;
+  \item \code{PALETTE} : 16~couleurs du TEA1002 calculées comme MAME
+    (\code{tea1002.cpp}, teinte $-6$°, valeurs tronquées ; 0 et 15 donnent
+    le même noir) ; \code{PaletteRule::Fixed}, \code{Transparency::Mask},
+    taille multiple de 8×8 jusqu'à \code{SPRITE\_SCREEN} = 320×192
+    (rangées \code{FIRST\_ROW} = 1 à~24 ; la cellule~0 donne la couleur
+    de la bordure dans MAME) ; ratio 12:7 ;
+  \item deux \textbf{modèles} (Aquarius ; Aquarius~II), pas d'option : la
+    vidéo et la ROM de caractères sont les mêmes (même configuration dans
+    MAME), seuls le BASIC et la RAM proposée diffèrent ; le format, la
+    routine et la cassette sont communs ;
+  \item module \code{basic} : \code{TXTTAB\_PTR} (\hex{\$384F}),
+    \code{TXTTAB\_S2} (\hex{\$3901}), \code{TXTTAB\_S1} (\hex{\$38FA}),
+    \code{VARTAB\_PTR} (\hex{\$38D6}), \code{MEMSIZE\_PTR} (\hex{\$38AD}),
+    \code{USR\_JUMP} (\hex{\$3803}), \code{USR\_ADDRESS} (\hex{\$3804}),
+    \code{CLS\_COLOR} (\hex{\$06}) : désassemblage des ROM S2 et S1 et
+    mesures dans MAME ; pour l'Aquarius~II, \code{TXTTAB\_II}
+    (\hex{\$3949}), \code{EXTENDED\_FIRST\_TOKEN} (\hex{\$CF}) et
+    \code{EXTENDED\_KEYWORDS} (\texttt{XOR}, \texttt{EDIT},
+    \texttt{LOCATE}, \texttt{MENU}, \texttt{CLS}, \texttt{LINE},
+    \texttt{CIRCLE}, \texttt{GET}, \texttt{PUT}, \texttt{DRAW} : jetons
+    \hex{\$CF} à \hex{\$D8}).
+\end{itemize}
+
+\paragraph{Faits établis.} Découpage et bits des mosaïques lus dans la
+ROM de caractères \fichier{aq2.u5} (sans rien en recopier) et confirmés
+par la table de \texttt{PSET} ; \texttt{CLS} n'écrit jamais la
+rangée~0 ; \texttt{TXTTAB} diffère entre S1 et S2 (d'où un code
+relogeable) ; \texttt{CLOAD} s'arrête au dixième \hex{\$00} consécutif et
+refait les liens ; haut de la mémoire mesuré pour 4, 8, 20 et 36~Ko.
+\paragraph{Exclusions.} Autres caractères de la ROM (il faudrait
+recopier les glyphes), jeu arabe (A)rabic (remplace \hex{\$A0}--\hex{\$BF}),
+positionnement plus fin que la cellule.
+\paragraph{Aquarius~II.} Jeu MAME \code{aquarius2} : \fichier{aq2\_1.rom}
+(la ROM S2) et \fichier{aq2\_2.rom} (BASIC étendu de 4~Ko en \hex{\$2000},
+CRC \hex{c95117c6}), lancé par la S2 (signature testée en \hex{\$0141},
+saut en \hex{\$2010} par \hex{\$1FE8}). Désassemblé : il installe son
+crochet en \hex{\$3806}, garde \hex{\$3900}--\hex{\$3948} (sauts et
+variables) et pose \texttt{TXTTAB} = \hex{\$3949} ; sa table de mots clés
+(\hex{\$20B1}) donne les jetons \hex{\$CF}--\hex{\$D8}, relevés par frappe
+dans MAME. \texttt{USR}, \texttt{CLOAD}, les jetons de la S2, l'écran et la
+RAM émulée sont ceux de l'Aquarius. Seule conséquence pour les exports :
+\code{native::aquarius::max\_program} compte depuis \code{TXTTAB\_II},
+le plus haut des trois \texttt{TXTTAB}, pour qu'une cassette acceptée se
+charge partout (72~octets de moins que sur la S2). Le jeu
+\fichier{aquarius2.zip} du répertoire des ROM de l'utilisateur est
+incomplet (S1 et S2) ; \crate{sprite-verify} lit le jeu complet
+(\fichier{.variants/aquarius2.zip.e8ce522e}) par un lien temporaire
+(section~\ref{sec:verif-aquarius}). Exports : sections~\ref{sec:exp-aquarius}
+et~\ref{sec:asm-aquarius} ; vérification : section~\ref{sec:verif-aquarius}.
+
 \subsection{Thomson TO9 : mode attributs (jalon~5)}
 \label{sec:mat-to9}
 

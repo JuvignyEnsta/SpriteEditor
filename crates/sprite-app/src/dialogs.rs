@@ -1479,6 +1479,15 @@ fn mode_info(app: &EditorApp, ui: &mut egui::Ui) {
                     Constraint::Ef9345Characters { max, .. } => tr!(
                         "au plus {max} caractères redéfinis pour les cellules différentes de toutes les frames"
                     ),
+                    Constraint::Mosaic(l) => tr!(
+                        "caractères semi-graphiques : cellule de {}×{} en {}×{} blocs unis (largeurs {}, hauteurs {})",
+                        l.cell.width,
+                        l.cell.height,
+                        l.columns.len(),
+                        l.rows.len(),
+                        l.columns.iter().map(u32::to_string).collect::<Vec<_>>().join(", "),
+                        l.rows.iter().map(u32::to_string).collect::<Vec<_>>().join(", ")
+                    ),
                 })
                 .collect::<Vec<_>>()
                 .join(", "),

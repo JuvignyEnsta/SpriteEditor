@@ -110,6 +110,13 @@ fn constraints(m: &ModeProfile) -> String {
             Constraint::Ef9345Characters { max, .. } => {
                 tr!("{max} caractères redéfinis par sprite")
             }
+            Constraint::Mosaic(l) => tr!(
+                "blocs semi-graphiques {}×{} par cellule {}×{}",
+                l.columns.len(),
+                l.rows.len(),
+                l.cell.width,
+                l.cell.height
+            ),
         })
         .collect::<Vec<_>>()
         .join(", ")

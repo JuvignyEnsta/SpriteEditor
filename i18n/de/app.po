@@ -1787,3 +1787,6 @@ msgstr "Die Einträge sind die für den ganzen Bildschirm gemeinsamen Farbregist
 
 msgid "au plus {max} caractères redéfinis pour les cellules différentes de toutes les frames"
 msgstr "höchstens {max} umdefinierte Zeichen für die verschiedenen Zellen aller Frames"
+
+msgid "caractères semi-graphiques : cellule de {}×{} en {}×{} blocs unis (largeurs {}, hauteurs {})"
+msgstr "Semigrafikzeichen: Zelle von {}×{} aus {}×{} einfarbigen Blöcken (Breiten {}, Höhen {})"

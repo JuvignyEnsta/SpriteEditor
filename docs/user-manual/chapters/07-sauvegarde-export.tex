@@ -456,6 +456,11 @@ sections~\ref{sec:sauv-vga} à~\ref{sec:sauv-to9}.
     \fichier{<nom>\_<sprite>.exb} : par frame, en-tête $G$ (groupes de
     8~points), $h$, $w$ (2~octets, poids fort d'abord), puis par ligne et
     par groupe masque, bleu, vert, rouge (section~\ref{sec:sauv-exl100}). \\
+  \id{aquarius-}\allowbreak\id{blocks} & Mattel Aquarius et Aquarius~II (blocs
+    semi-graphiques) & \fichier{<nom>\_<sprite>.aqf} : par frame, $W$, $H$
+    en cellules puis, par cellule, code du caractère semi-graphique et
+    octet de couleur ; \texttt{\$00 \$FF} = transparente
+    (section~\ref{sec:sauv-aquarius}). \\
   \id{msx2-sprites} & MSX2, MSX2+, MSX turbo~R (sprites matériels) &
     \fichier{<nom>.pat} : motifs au format TMS9918 ; \fichier{<nom>.col} :
     16 octets par frame, un par ligne (bits 3–0 = index de couleur, EC, CC, IC
@@ -868,6 +873,7 @@ L'assembleur dépend du processeur :
   6803 (Alice) & \id{alice-asm} & \texttt{vasm6800\_oldstyle -m6803 -Fbin -o exemple.bin exemple.s} \\
   Z80 (VG~5000) & \id{vg5000-asm} & \texttt{sjasmplus -{}-raw=exemple.bin exemple.asm} \\
   TMS7020 & \id{exl100-asm} & aucune : \fichier{exemple.bin} est fourni (mini-assembleur intégré) \\
+  Z80 (Aquarius) & \id{aquarius-asm} & \texttt{sjasmplus -{}-raw=exemple.bin exemple.asm} (la cassette \fichier{exemple.caq} est fournie) \\
   65816 (IIGS) & \id{gs-asm} & \texttt{ca65 exemple.s \&\&}\newline
     \texttt{ld65 -C exemple.cfg -o exemple.bin exemple.o} \\
   8086 (mode réel) & \id{vga-asm}, \id{cga-asm}, \id{ega-asm}, \id{tandy-asm} & \texttt{vasmx86\_std -Fbin -o exemple.com exemple.s} \\
@@ -1022,6 +1028,14 @@ commandes du tableau.
     main (section~\ref{sec:sauv-exl100}). Vérifié dans MAME 0.264
     (programme placé en mémoire par le script) et dans DCExel 2024.05.12
     (programme déposé par un chargeur ExelBASIC tapé). \\
+  \id{aquarius-}\allowbreak\id{asm} (Mattel Aquarius et Aquarius~II) &
+    \fichier{aquarius\_sprite.asm}, \fichier{<nom>\_exemple.aqf} (première
+    frame), \fichier{exemple.asm} → code relogeable (sjasmplus) et
+    \fichier{exemple.caq} (deux lignes BASIC de lancement puis ces octets) &
+    \texttt{CLOAD"SPRITE"} puis \texttt{RUN} : écran de cellules unies,
+    frame à quatre positions ; ne rend pas la main
+    (section~\ref{sec:sauv-aquarius}). Vérifié dans MAME 0.264 (ROM S2 et
+    S1, PAL, arabe, Aquarius~II ; 4 à 36~Ko). \\
   \id{msx2-rom} (MSX2, MSX2+, turbo~R) & \fichier{<nom>.pat}, \fichier{.col},
     \fichier{.pal}, \fichier{exemple.asm} → \fichier{exemple.rom} &
     Graphic~4 (SCREEN~5), palette du V9938, motifs, couleurs par ligne et
@@ -3021,6 +3035,140 @@ bin/Nouveau_projet.manifest.txt (1980 octets)
     magenta : capture réelle de MAME~0.264 prise par
     \id{sprite-verify exl100} (cas \texttt{bords-13x9}).}
   \label{fig:exl100-bords}
+\end{figure}
+
+\subsection{Mattel Aquarius (\id{aquarius-blocks}, \id{aquarius-asm})}
+\label{sec:sauv-aquarius}
+
+Les deux exports des blocs semi-graphiques de l'Aquarius
+(section~\ref{sec:aquarius}) sont \enquote{validés par émulateur} :
+\id{sprite-verify aquarius} démarre MAME~0.264 sans fenêtre
+\cite{mame-aquarius}, tape \texttt{CLOAD"SPRITE"}, appuie sur
+\texttt{RETURN} à \enquote{Press <PLAY>}, lit la cassette
+\fichier{exemple.caq} produite par l'éditeur, tape \texttt{RUN}, attend la
+boucle finale du programme, puis compare la mémoire relue (programme
+chargé et positions refusées) et l'\textbf{écran entier} (352×232~points,
+bordure comprise) à l'écran attendu : 0~octet et 0~pixel différents dans
+les sept cas (blocs, cellules unies et transparentes ; les 64~motifs avec
+les 16~couleurs ; bords et deux positions refusées ; plus grand exemple
+pour 4~Ko ; programme à la taille maximale admise ; écran entier avec 8,
+20 et 36~Ko), sur l'Aquarius avec la ROM S2 et avec la ROM S1, et pour
+le premier cas sur les versions PAL et arabe, et sur l'\textbf{Aquarius~II}
+(BASIC étendu, programme chargé en \texttt{\$3949}) pour les sept cas,
+le dernier avec 20~Ko. La vérification lit les ROM
+là où elles sont (variable \texttt{AQUARIUS\_ROMPATH} ou répertoire
+\fichier{\textasciitilde/Emulations/Retrobios/retrobios/bios/Mattel/Aquarius}),
+sans les copier ; pour l'Aquarius~II, le jeu complet de l'utilisateur
+(\fichier{.variants/aquarius2.zip.e8ce522e}, ou variable
+\texttt{AQUARIUS2\_ZIP}) est présenté à MAME sous le nom
+\fichier{aquarius2.zip} par un lien symbolique temporaire. Statut :
+\textbf{validé par émulateur} (Aquarius et Aquarius~II).
+
+\paragraph{\ui{Mattel Aquarius : blocs semi-graphiques (caractère et
+couleur par cellule)} (\id{aquarius-blocks}).} Un fichier
+\fichier{<nom>\_<sprite>.aqf} par sprite, ses frames à la suite. Chaque
+frame commence par sa largeur $W$ et sa hauteur $H$ en cellules (un
+octet chacune), puis donne, rangée par rangée, \textbf{2~octets par
+cellule} : le code du caractère semi-graphique, à écrire en
+\texttt{\$3000}~+~$n$, puis l'octet de couleur (encre dans les bits 7
+à~4, papier dans les bits 3 à~0), à écrire en \texttt{\$3400}~+~$n$
+(figure~\ref{fig:aquarius-blocs}). Une cellule transparente vaut
+\texttt{\$00}, \texttt{\$FF} (elle n'est pas écrite). Le bloc en haut à
+gauche est toujours au papier ; une cellule unie est \texttt{\$A0} avec
+encre = papier. Taille : $2 + 2WH$~octets.
+
+\paragraph{\ui{Mattel Aquarius : routine Z80 des blocs semi-graphiques
+(sjasmplus) + cassette .caq d'exemple} (\id{aquarius-asm}).} Cinq
+fichiers :
+\begin{itemize}
+  \item \fichier{aquarius\_sprite.asm} : routine \texttt{aq\_draw}
+    (82~octets, Z80, assembleur sjasmplus). Entrée : HL = frame
+    \fichier{.aqf}, D = colonne (0 à~39), E = rangée des sprites (0
+    à~23, soit les rangées 1 à~24 de l'écran). Sortie : retenue~C à~0 si
+    la frame est dessinée, à~1 et \textbf{rien d'écrit} si elle déborde à
+    droite ou en bas. Détruit AF, BC, DE, HL ; conserve IX et IY ; sans
+    variable ni adresse absolue : \textbf{relogeable} ;
+  \item \fichier{<nom>\_exemple.aqf} : la première frame du premier
+    sprite ;
+  \item \fichier{exemple.asm} (programme d'exemple ; \texttt{sjasmplus
+    --raw=exemple.bin exemple.asm} en donne les octets) et
+    \fichier{exemple.caq}, la cassette : \textbf{deux lignes BASIC} de
+    lancement suivies du code et de la frame. Les lignes, qu'on peut aussi
+    taper, calculent l'adresse du code à partir du début du programme,
+    la rangent dans le vecteur de \texttt{USR} et l'appellent :
+\begin{lstlisting}
+10 A=PEEK(14415)+256*PEEK(14416)+79:B=INT(A/256)
+20 POKE14340,A-256*B:POKE14341,B:X=USR(0)
+\end{lstlisting}
+    Le programme remplit l'écran, bordure comprise, de cellules unies de
+    couleur (colonne + rangée) modulo~16, pose la frame à quatre positions
+    au plus, note les positions refusées et boucle sans rendre la main au
+    BASIC. Une même cassette sert les ROM S1 et S2 et l'Aquarius~II (le
+    programme BASIC n'y commence pas à la même adresse : \texttt{\$38FA},
+    \texttt{\$3901}, \texttt{\$3949}).
+\end{itemize}
+L'option \id{memoire} (4 par défaut, 8, 20 ou 36~Ko) donne la RAM de la
+machine visée ; l'export est refusé, avec une piste, si le programme n'y
+tient pas. La limite est calculée pour l'Aquarius~II, dont le programme
+commence 72~octets plus haut, afin qu'une cassette acceptée se charge sur
+tous les modèles : avec 4~Ko, 1\,541~octets chargés, soit un sprite de
+40×15~cellules au plus en pleine largeur.
+
+\paragraph{Essai dans MAME (tutoriel).}
+\begin{enumerate}
+  \item Créer un projet \ui{Mattel Aquarius et Aquarius II}, mode
+    \id{sw-blocks}, de 16×16, et dessiner : dans chaque cellule de 8×8,
+    deux couleurs au plus, chaque bloc d'une seule couleur (la grille de
+    8×8 de l'éditeur montre les cellules ; en cas d'erreur, la réparation
+    assistée unifie les blocs) ; ou, en ligne de commande :
+\begin{lstlisting}
+sprite-cli new --machine aquarius --mode sw-blocks --size 16x16 aq.rsprite
+\end{lstlisting}
+  \item Exporter avec \id{aquarius-asm} :
+\begin{lstlisting}
+$ sprite-cli export aq.rsprite --format aquarius-asm --out bin
+bin/aquarius_sprite.asm (2629 octets)
+bin/Nouveau_projet_exemple.aqf (10 octets)
+bin/exemple.asm (5257 octets)
+bin/exemple.caq (346 octets)
+bin/Nouveau_projet.manifest.txt (2503 octets)
+\end{lstlisting}
+  \item Lancer MAME avec la cassette (\lstinline{mame aquarius -exp "" -cass bin/exemple.caq}
+    pour un Aquarius de 4~Ko, \texttt{aquarius2} au lieu de
+    \texttt{aquarius} pour un Aquarius~II ; sans \texttt{-exp}, MAME ajoute
+    une extension de 16~Ko), appuyer sur \texttt{RETURN} à l'écran de
+    démarrage, taper \lstinline{CLOAD"SPRITE"}, appuyer sur \texttt{RETURN}
+    à \enquote{Press <PLAY>}, lancer la lecture de la cassette (menu de
+    MAME), attendre \enquote{Found: SPRITE} et \texttt{Ok}, puis taper
+    \lstinline{RUN}. Le résultat attendu est celui de la
+    figure~\ref{fig:aquarius-motifs} ; la
+    figure~\ref{fig:aquarius-bords} montre les bords de l'écran.
+\end{enumerate}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.6\textwidth]{figures/captures/aquarius-motifs.png}
+  \caption[Mattel Aquarius : programme d'exemple \id{aquarius-asm} dans
+    MAME]{Cassette \fichier{exemple.caq} d'un sprite de 64×64 (les 64~motifs
+    de blocs, 16~encres et 16~papiers) chargée par \texttt{CLOAD} puis
+    lancée par \texttt{RUN} sur un Aquarius (ROM~S2, 4~Ko) dans MAME~0.264 :
+    capture réelle de 352×232~points prise par \id{sprite-verify aquarius}
+    (cas \texttt{motifs}) ; frame aux cellules (1,~1), (10,~2), (19,~3) et
+    (28,~4), sur le fond en bandes diagonales de cellules unies et la
+    bordure noire.}
+  \label{fig:aquarius-motifs}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.6\textwidth]{figures/captures/aquarius-bords.png}
+  \caption[Mattel Aquarius : bords de l'écran et positions
+    refusées]{Sprite de 16×16 aux quatre coins de la zone des sprites
+    (rangées 1 à~24) et au centre ; les positions (39,~3) et (5,~23), qui
+    déborderaient d'une colonne ou d'une rangée, sont refusées par la
+    routine sans rien écrire : capture réelle de MAME~0.264 (ROM~S2, cas
+    \texttt{bords} de \id{sprite-verify aquarius}).}
+  \label{fig:aquarius-bords}
 \end{figure}
 
 \subsection{Atari Falcon 030 (\id{falcon-sprite}, \id{falcon-asm})}
@@ -6406,6 +6554,7 @@ Du moins au plus sûr :
   \id{alice-chars}, \id{alice-asm} & validé par émulateur & MAME 0.264 \cite{mame-alice} (pilotes \texttt{alice32} en 8 et 24~Ko et \texttt{alice90}, ROM de l'utilisateur lues sur place, 14 décembre 2026), cassette \fichier{.c10} d'exemple (binaire identique à celui de vasm) chargée par \texttt{CLOADM:EXEC} : bichrome et quadrichrome, cellules à motif, unies et transparentes, bords avec positions refusées, jeux pleins (300 et 400~caractères) ; image entière (336×270) comparée, 0~pixel différent dans les dix exécutions (section~\ref{sec:sauv-alice}) ; MAME tourne à 60~Hz et n'émule pas l'état \texttt{BUSY} de l'EF9345 \\
   \id{vg5000-chars}, \id{vg5000-asm} & validé par émulateur & MAME 0.264 \cite{mame-vg5k} (pilote \texttt{vg5k}, BASIC 1.1 et~1.0, 16, 32 et 48~Ko, ROM de l'utilisateur lues sur place, 14 décembre 2026), cassette \fichier{.k7} d'exemple (binaire identique à celui de sjasmplus) chargée par \texttt{CLOAD} et lancée par \texttt{CALL} : bichrome et quadrichrome, bords avec positions refusées, jeux pleins (300 et 400~caractères), interruptions de la ROM actives ; image entière (336×270) comparée, 0~pixel différent dans les treize exécutions ; recopie de l'écran par la ROM forcée : page détruite, comme attendu (section~\ref{sec:sauv-vg5000}) ; pilote marqué \enquote{ne fonctionne pas} par MAME, ROM~1.0 douteuse, \texttt{BUSY} non émulé \\
   \id{exl100-bitmap}, \id{exl100-asm} & validé par émulateur & MAME 0.264 \cite{mame-exelv} (pilote \texttt{exl100} préliminaire, cartouche ExelBASIC, ROM de l'utilisateur lues sur place, 14 décembre 2026), binaire d'exemple produit par le mini-assembleur intégré, \textbf{écrit en mémoire par le script} (chargement réel non traité) puis lancé par \texttt{CALL EXEC(50432)} tapé au clavier : 8~couleurs et trous, bords avec positions refusées, largeur de 320~points, frame de 388~octets ; désassemblage de MAME identique à la source, page relue en mémoire vidéo identique, image entière (336×252) comparée, 0~pixel différent dans les quatre cas (section~\ref{sec:sauv-exl100}) ; contre-vérifié dans DCExel 2024.05.12 \cite{dcexel} (binaire déposé par un chargeur ExelBASIC tapé, 0~pixel différent dans les quatre cas) : \textbf{validé par émulateur (MAME~0.264 et DCExel~2024.05.12)} ; non essayé sur matériel \\
+  \id{aquarius-blocks}, \id{aquarius-asm} & validé par émulateur & MAME 0.264 \cite{mame-aquarius} (pilotes \texttt{aquarius} avec les ROM S2 et S1, \texttt{aquariusp}, \texttt{aquarius\_ar} et \texttt{aquarius2}, 4 à 36~Ko, ROM de l'utilisateur lues sur place, jeu complet de l'Aquarius~II présenté par un lien temporaire, 14 décembre 2026), cassette \fichier{.caq} chargée par \texttt{CLOAD"SPRITE"} et lancée par \texttt{RUN} : lignes de lancement tapées identiques, programme relu identique, écran entier (352×232) comparé, 0~pixel différent dans les sept cas (24~exécutions ; section~\ref{sec:sauv-aquarius}) ; non essayé sur matériel \\
   \id{dragon-basic} & validé par émulateur & MAME 0.264 \cite{mame-dragon} (pilotes \texttt{dragon32} et \texttt{dragon64}, Extended Color BASIC en ROM, ROM de l'utilisateur lues sur place, 13 décembre 2026) : programme exporté \textbf{tapé au clavier} ou chargé par \texttt{CLOAD} depuis la cassette \fichier{.cas}, relu en mémoire (identique au programme tokenisé par l'éditeur), complété de lignes de test qui relèvent les codes de \texttt{USR0}, puis lancé ; PMODE~0 à~4, avec et sans DragonDOS, mode 64K du Dragon~64, refus en mode 32K, programme à 5~octets de la limite ; 0~pixel différent et codes attendus dans les douze exécutions affichées (chapitre~\ref{chap:basic}) \\
   \id{electron-basic} & validé par émulateur & MAME 0.264 \cite{mame-electron} (pilote \texttt{electron} sans extension, avec Plus~1 et avec Plus~3, BBC BASIC~II en ROM, ROM de l'utilisateur lues sur place, 13 décembre 2026) : programme exporté \textbf{tapé au clavier} ou chargé par \texttt{LOAD} et \texttt{CHAIN} depuis la cassette \fichier{.uef}, relu en mémoire (identique au programme tokenisé par l'éditeur), complété de lignes de test qui relèvent les codes de \texttt{USR}, puis lancé ; modes 0, 1, 2, 4 et~5, refus avec le Plus~3, programme à 2~octets de la limite ; 0~pixel différent et codes attendus dans les huit exécutions affichées (chapitre~\ref{chap:basic}) \\
   \id{alice-basic} & validé par émulateur & MAME 0.264 \cite{mame-alice} (pilotes \texttt{alice32} en 8 et 24~Ko et \texttt{alice90}, Micro Color BASIC~1.0 en ROM, ROM de l'utilisateur lues sur place, 14 décembre 2026) : programme exporté \textbf{tapé au clavier} ou chargé par \texttt{CLOAD} depuis la cassette \fichier{.c10}, relu en mémoire (identique au programme tokenisé par l'éditeur), complété de lignes de test qui relèvent les codes \texttt{R}, puis lancé ; accès aux registres de l'EF9345 comptés (ceux des \texttt{POKE} du programme) ; bichrome et quadrichrome, jeux pleins (300 et 400~caractères), 24~Ko, refus en 8~Ko, programme à 4~octets de la limite ; 0~pixel différent dans les neuf exécutions affichées (section~\ref{sec:basic-alice}) \\

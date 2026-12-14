@@ -1035,6 +1035,12 @@ pub enum BlockProblem {
         /// Nombre de pixels fautifs sur la ligne.
         pixels: u32,
     },
+    /// Cellule semi-graphique (Aquarius) dont des blocs ne sont pas unis :
+    /// aucun caractère de la ROM ne l'affiche.
+    MosaicBlocks {
+        /// Nombre de blocs non unis dans la cellule.
+        blocks: u32,
+    },
 }
 
 /// Violation d'une contrainte de bloc.
@@ -1230,6 +1236,32 @@ impl BlockIssue {
                     "n'utiliser qu'un groupe dans ces points, ou du noir et du blanc ; réparation assistée : le groupe le plus représenté est gardé (violet/vert en cas d'égalité), les autres points prennent la couleur la plus proche parmi noir, blanc et ce groupe",
                 ),
             ),
+            BlockProblem::MosaicBlocks { blocks } => {
+                let rows = match ctx.mode.constraints.iter().find_map(|c| match c {
+                    Constraint::Mosaic(l) => Some(*l),
+                    _ => None,
+                }) {
+                    Some(l) => l
+                        .rows
+                        .iter()
+                        .map(u32::to_string)
+                        .collect::<Vec<_>>()
+                        .join(", "),
+                    None => String::new(),
+                };
+                (
+                    tr!(
+                        "cellule de {}×{} ({}, {}) : {blocks} bloc(s) non uni(s) ; un caractère semi-graphique n'allume que des blocs entiers (2 colonnes de 4 points, rangées de {rows} lignes)",
+                        self.rect.width,
+                        self.rect.height,
+                        self.rect.x,
+                        self.rect.y
+                    ),
+                    t(
+                        "peindre chaque bloc d'une seule couleur (réparation assistée : couleur majoritaire de chaque bloc)",
+                    ),
+                )
+            }
             BlockProblem::HamUnreachable { pixels } => (
                 tr!(
                     "ligne {} : {pixels} pixel(s) Hold-And-Modify inaccessibles à partir de x = {} (ni couleur de base, ni une seule composante R, V ou B changée par rapport au pixel de gauche — en HAM8, seuls ses 6 bits forts changent, les 2 bits faibles restent ceux du pixel de gauche ; après un pixel transparent ou en début de ligne, seule une couleur de base est permise)",
@@ -1357,6 +1389,7 @@ pub fn block_issues(
         // couleurs et masque par cellule : `ColorsPerBlock` et
         // `UniformBlockMask` du même mode.
         Constraint::Ef9345Characters { .. } => return Vec::new(),
+        Constraint::Mosaic(layout) => layout.cell,
     };
     let size = frame.size();
     let mut out = Vec::new();
@@ -1380,6 +1413,27 @@ pub fn block_issues(
             }
             if constraint == Constraint::AppleHgrGroups {
                 out.extend(hgr_row_issues(ctx, frame, transparency, rect.y));
+                continue;
+            }
+            if let Constraint::Mosaic(layout) = constraint {
+                // Blocs unis en couleur matérielle (deux index de même code
+                // donnent le même bloc).
+                let code = |v: Px| ctx.codes.get(v as usize).copied();
+                let broken = crate::mosaic::broken_blocks(
+                    layout,
+                    frame,
+                    Point::new(rect.x, rect.y),
+                    transparency,
+                    |a, b| code(a) == code(b),
+                );
+                if broken > 0 {
+                    out.push(BlockIssue {
+                        code: "mosaic.block",
+                        rect,
+                        problem: BlockProblem::MosaicBlocks { blocks: broken },
+                        usage,
+                    });
+                }
                 continue;
             }
             if constraint == Constraint::Shr640Columns {
@@ -1529,7 +1583,8 @@ pub fn block_issues(
                 | Constraint::LinePalette { .. }
                 | Constraint::FillMode
                 | Constraint::Shr640Columns
-                | Constraint::Ef9345Characters { .. } => {}
+                | Constraint::Ef9345Characters { .. }
+                | Constraint::Mosaic(_) => {}
                 Constraint::BrightHalves { .. } => {
                     // Index distincts (la moitié de la CLUT dépend de l'index).
                     let halves: Vec<Px> = usage.iter().map(|&(i, _)| i / 8).collect();

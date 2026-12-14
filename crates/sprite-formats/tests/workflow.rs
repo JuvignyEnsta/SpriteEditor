@@ -1480,3 +1480,105 @@ fn conversion_non_regression_palette_and_transparency() {
     // Et le résultat est exportable nativement.
     assert!(run_export(&c.project, "zx-linear", &ExportScope::Project).is_ok());
 }
+
+/// Mattel Aquarius (ADR-099) : créer, dessiner deux frames en blocs
+/// semi-graphiques, annuler/refaire, sauvegarder, recharger, exporter
+/// (`aquarius-blocks`, `aquarius-asm`), rendre l'écran par le modèle et
+/// comparer aux pixels édités, convertir vers un autre mode.
+#[test]
+fn aquarius_full_workflow() {
+    use sprite_formats::native::aquarius::{Screen, encoded_len, launcher, read_caq};
+    let (_, mode) = find_mode("aquarius", "sw-blocks").unwrap();
+    let size = Size::new(16, 16);
+    let mut p = new_project("aquarius", "sw-blocks", size);
+    let fr0 = SpriteRef::new(0, 0).anim(0).frame(0);
+    // Bloc (0 à 5) d'un point d'une cellule : rangées de 3, 2, 3 lignes.
+    let block = |x: i32, y: i32| {
+        (if y % 8 < 3 {
+            0
+        } else if y % 8 < 5 {
+            1
+        } else {
+            2
+        }) * 2
+            + x % 8 / 4
+    };
+    {
+        let f = p.frame_mut(fr0).unwrap();
+        for pt in size.rect().points() {
+            let (cx, cy) = (pt.x / 8, pt.y / 8);
+            let ink = if (cx, cy) == (1, 1) {
+                Ink::Erase
+            } else {
+                let n = (cx + 2 * cy) as u32;
+                Ink::Color(if (block(pt.x, pt.y) + cx) % 2 == 0 {
+                    n + 1
+                } else {
+                    15 - n
+                })
+            };
+            f.paint(pt, ink, mode.transparency);
+        }
+    }
+    let copy =
+        sprite_core::tools::transform::shift(p.frame(fr0).unwrap(), 8, 0, true, mode.transparency)
+            .unwrap();
+    let mut h = History::default();
+    h.execute(
+        &mut p,
+        Edit::InsertFrame {
+            anim: fr0.anim,
+            index: 1,
+            frame: Box::new(copy),
+        },
+    )
+    .unwrap();
+    assert!(!validate_project(&p).has_errors());
+    let dir = temp_dir("aquarius");
+    let path = dir.join("aquarius.rsprite");
+    save_project(&path, &p).unwrap();
+    let back = load_project(&path).unwrap();
+    assert_eq!(back, p);
+
+    let files = run_export(&back, "aquarius-blocks", &ExportScope::Project).unwrap();
+    let aqf = files.iter().find(|f| f.name.ends_with(".aqf")).unwrap();
+    let per_frame = encoded_len(size);
+    assert_eq!(aqf.bytes.len(), 2 * per_frame);
+    for k in 0..2 {
+        let bytes = &aqf.bytes[k * per_frame..(k + 1) * per_frame];
+        let f = back.frame(SpriteRef::new(0, 0).anim(0).frame(k)).unwrap();
+        let mut s = Screen::new();
+        s.chars.fill(0xA0);
+        s.colors.fill(0x44);
+        assert!(s.draw(bytes, 20, 10).unwrap());
+        assert!(!s.draw(bytes, 39, 0).unwrap());
+        let img = s.render().unwrap();
+        for pt in size.rect().points() {
+            // Colonne 20, rangée 10 des sprites = rangée 11 de l'écran, plus
+            // 2 cellules de bordure.
+            let (x, y) = (16 + 160 + pt.x as usize, 16 + 88 + pt.y as usize);
+            let want = if f.is_opaque(pt, mode.transparency) {
+                f.pixels.get(pt).unwrap() as u8
+            } else {
+                4
+            };
+            assert_eq!(img[y * 352 + x], want, "frame {k} {pt:?}");
+        }
+    }
+    let files = run_export(&back, "aquarius-asm", &ExportScope::Project).unwrap();
+    assert!(files.iter().any(|f| f.name == "aquarius_sprite.asm"));
+    let tape = files.iter().find(|f| f.name == "exemple.caq").unwrap();
+    let tape = read_caq(&tape.bytes).unwrap();
+    assert_eq!(tape.name, "SPRITE");
+    assert!(tape.data.starts_with(&launcher()));
+    // La frame 0 termine le programme, avant les 10 octets nuls de fin.
+    let program = &tape.data[..tape.data.len() - 10];
+    assert!(program.ends_with(&aqf.bytes[..per_frame]));
+
+    let repair = ConversionOptions {
+        repair_blocks: true,
+    };
+    let c = convert_project(&back, "alice", "sw-bichrome", repair).unwrap();
+    assert!(!c.report.has_errors(), "{:?}", c.report.diagnostics);
+    std::fs::remove_dir_all(&dir).unwrap();
+}

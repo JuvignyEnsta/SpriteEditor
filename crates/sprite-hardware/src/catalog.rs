@@ -5,9 +5,9 @@
 
 use crate::model::{MachineProfile, ModeProfile};
 use crate::profiles::{
-    adam, alice, amiga, apple2, apple2gs, archimedes, atari, atari8, c64, cga, cpc, cpcplus, dai,
-    dragon, ega, electron, enterprise, exl100, hector, lynx, msx1, msx2, msx2plus, next, oric, pc,
-    planned, plus4, ql, rp6502, sam, spectrum, tandy, thomson, ti99, vg5000, vga,
+    adam, alice, amiga, apple2, apple2gs, aquarius, archimedes, atari, atari8, c64, cga, cpc,
+    cpcplus, dai, dragon, ega, electron, enterprise, exl100, hector, lynx, msx1, msx2, msx2plus,
+    next, oric, pc, planned, plus4, ql, rp6502, sam, spectrum, tandy, thomson, ti99, vg5000, vga,
 };
 use sprite_i18n::ts;
 use std::sync::OnceLock;
@@ -351,6 +351,24 @@ const IMPLEMENTED: &[MachineProfile] = &[
         planned: &[],
         notes: ts!(
             "Processeur vidéo TMS3556 : aucun sprite matériel ; sprites logiciels masqués dans le mode graphique (320×250, 8 couleurs par point, trois plans), positionnés par groupe de 8 points ; modes texte, mosaïque et mixte exclus."
+        ),
+    },
+    MachineProfile {
+        id: "aquarius",
+        name: ts!("Mattel Aquarius et Aquarius II"),
+        family: "Mattel",
+        models: &[
+            ts!(
+                "Aquarius (Z80 à 3,58 MHz, 4 Ko de RAM dont 2 Ko pour l'écran, BASIC Microsoft S2 ou S1 ; extensions de 4, 16 ou 32 Ko) ; versions NTSC, PAL et arabe"
+            ),
+            ts!(
+                "Aquarius II (Radofin : même vidéo et même ROM de caractères, ROM S2 et BASIC étendu de 4 Ko en $2000, programme BASIC en $3949)"
+            ),
+        ],
+        modes: aquarius::MODES,
+        planned: &[],
+        notes: ts!(
+            "Écran texte de 40×25 cellules sans caractère redéfinissable ni sprite matériel : sprites logiciels en blocs semi-graphiques de la ROM (2×3 blocs par cellule, 2 couleurs parmi 16), positionnés à la cellule près ; autres glyphes de la ROM exclus."
         ),
     },
     MachineProfile {
