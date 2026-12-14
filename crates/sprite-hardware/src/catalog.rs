@@ -5,9 +5,9 @@
 
 use crate::model::{MachineProfile, ModeProfile};
 use crate::profiles::{
-    adam, amiga, apple2, apple2gs, archimedes, atari, atari8, c64, cga, cpc, cpcplus, dai, dragon,
-    ega, electron, enterprise, hector, lynx, msx1, msx2, msx2plus, next, oric, pc, planned, plus4,
-    ql, rp6502, sam, spectrum, tandy, thomson, ti99, vga,
+    adam, alice, amiga, apple2, apple2gs, archimedes, atari, atari8, c64, cga, cpc, cpcplus, dai,
+    dragon, ega, electron, enterprise, hector, lynx, msx1, msx2, msx2plus, next, oric, pc, planned,
+    plus4, ql, rp6502, sam, spectrum, tandy, thomson, ti99, vga,
 };
 use sprite_i18n::ts;
 use std::sync::OnceLock;
@@ -308,6 +308,20 @@ const IMPLEMENTED: &[MachineProfile] = &[
         planned: &[],
         notes: ts!(
             "ULA de l'Electron : aucun sprite matériel ; sprites logiciels masqués dans les modes 0, 1, 2, 4 et 5 (2, 4 ou 16 couleurs logiques parmi 8, cellules de caractère de 8 lignes) ; modes 3 et 6 exclus."
+        ),
+    },
+    MachineProfile {
+        id: "alice",
+        name: "Matra Alice 32 / Alice 90",
+        family: "Matra-Hachette",
+        models: &[
+            ts!("Alice 32 (MC6803, 8 Ko de RAM, 8 Ko de mémoire vidéo, EF9345)"),
+            ts!("Alice 90 (même ROM, 32 Ko de RAM, 8 Ko de mémoire vidéo)"),
+        ],
+        modes: alice::MODES,
+        planned: &[],
+        notes: ts!(
+            "Processeur vidéo EF9345 sans mode bitmap : sprites logiciels en caractères redéfinis (cellules de 8×10, 2 couleurs, ou 4×10 points doubles, 4 couleurs), positionnés à la cellule près ; 80 colonnes, jeux de la ROM et double taille exclus."
         ),
     },
     MachineProfile {

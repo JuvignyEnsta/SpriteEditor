@@ -57,6 +57,14 @@
 //!   codes de `USR0` relevés, écran comparé au modèle ; PMODE 0 à 4, avec et
 //!   sans DragonDOS, mode 64K du Dragon 64, refus en 32K, programme à la
 //!   limite de la mémoire ; mêmes ROM que `dragon` (voir [`dragon_basic`]) ;
+//! - `alice` : `alice-asm` (Matra Alice 32 et Alice 90, EF9345) : cassette
+//!   `.c10` écrite par l'éditeur (binaire comparé à celui de vasm), chargée
+//!   par `CLOADM:EXEC` ; bichrome et quadrichrome, cellules unies,
+//!   transparentes et à motif, bords et positions refusées, jeux pleins
+//!   (300 et 400 caractères) ; pilotes `alice32` (8 Ko, `-ramsize 24K`) et
+//!   `alice90` ; mémoire chargée et écran entier comparés au modèle de
+//!   l'EF9345 ; MAME (ROM de l'utilisateur lues en place, sans fenêtre ;
+//!   voir [`alice`]) ;
 //! - `electron` : `electron-asm` (Acorn Electron, ULA) : cassette `.uef`
 //!   écrite par l'éditeur (binaire comparé à celui de vasm), chargée par
 //!   `*RUN EXEMPLE` ; modes 0, 1, 2, 4 et 5, palettes modifiées, bords et
@@ -196,7 +204,7 @@
 //!
 //! Tous les émulateurs à fenêtre tournent dans un serveur Xephyr dédié
 //! ([`capture::display`]) : rien n'apparaît ni n'est capturé sur le bureau
-//! de l'utilisateur ; les cibles `dai`, `enterprise`, `adam`, `hector`, `lynx`, `lynx-basic`, `dragon`, `dragon-basic`, `electron`, `electron-basic`, `atari8` et `atari-basic` n'ouvrent aucune fenêtre (MAME
+//! de l'utilisateur ; les cibles `dai`, `enterprise`, `adam`, `hector`, `lynx`, `lynx-basic`, `dragon`, `dragon-basic`, `alice`, `electron`, `electron-basic`, `atari8` et `atari-basic` n'ouvrent aucune fenêtre (MAME
 //! `-video none`, capture par `video:snapshot()`). Prérequis : Xephyr, ImageMagick (`import`),
 //! `xwininfo`, `xkill`, Python 3 (XTest), sjasmplus et les émulateurs des
 //! cibles demandées. Usage : `cargo run -p sprite-verify -- [cible|all]`. Les
@@ -209,6 +217,7 @@ mod adam;
 mod adam_smartbasic;
 mod aga;
 mod aga_composite;
+mod alice;
 mod amiga;
 mod amiga_composite;
 mod amiga_sw;
@@ -388,6 +397,13 @@ fn main() -> ExitCode {
     if what == "atari8" || what == "all" {
         results.push(atari8::run().unwrap_or_else(|e| Outcome {
             name: "atari8",
+            ok: false,
+            details: vec![format!("erreur : {e}")],
+        }));
+    }
+    if what == "alice" || what == "all" {
+        results.push(alice::run().unwrap_or_else(|e| Outcome {
+            name: "alice",
             ok: false,
             details: vec![format!("erreur : {e}")],
         }));
@@ -871,7 +887,7 @@ fn main() -> ExitCode {
     capture::shutdown();
     if results.is_empty() {
         eprintln!(
-            "usage : sprite-verify [spectrum|zx-basic|zx-boriel|c64|c64-composite|c64-basic|c64-basic-composite|plus4|plus4-basic|hector|hector-forth|lynx|lynx-basic|dragon|dragon-basic|electron|electron-basic|atari8|atari-basic|cpc|cpc-basic|cpcplus|cpcplus-composite|cpcplus-basic|adam|adam-smartbasic|colecovision|msx1|msx1-composite|msx-basic|msx-basic-bitmap|msx-basic-composite|msx2|msx2-or|msx2-composite|msx2-sw|msx2plus|turbor|sam|sam-basic|amiga|amiga-composite|aga|aga-composite|amiga-sw|amos|amos-tokens|amospro|amospro-tokens|stos|stos-tokens|apple2|a2-basic|apple2gs|archimedes|dai|dai-basic|enterprise|enterprise-ep64|ep-basic|ep-basic-ep64|rp6502|rp6502-basic|rp6502-composite|atari|next|next-composite|oric|oric-basic|ql|ql-basic|thomson|thomson-basic|cga|ega|gwbasic|tandy|vga|all]"
+            "usage : sprite-verify [spectrum|zx-basic|zx-boriel|c64|c64-composite|c64-basic|c64-basic-composite|plus4|plus4-basic|hector|hector-forth|lynx|lynx-basic|dragon|dragon-basic|alice|electron|electron-basic|atari8|atari-basic|cpc|cpc-basic|cpcplus|cpcplus-composite|cpcplus-basic|adam|adam-smartbasic|colecovision|msx1|msx1-composite|msx-basic|msx-basic-bitmap|msx-basic-composite|msx2|msx2-or|msx2-composite|msx2-sw|msx2plus|turbor|sam|sam-basic|amiga|amiga-composite|aga|aga-composite|amiga-sw|amos|amos-tokens|amospro|amospro-tokens|stos|stos-tokens|apple2|a2-basic|apple2gs|archimedes|dai|dai-basic|enterprise|enterprise-ep64|ep-basic|ep-basic-ep64|rp6502|rp6502-basic|rp6502-composite|atari|next|next-composite|oric|oric-basic|ql|ql-basic|thomson|thomson-basic|cga|ega|gwbasic|tandy|vga|all]"
         );
         return ExitCode::from(2);
     }

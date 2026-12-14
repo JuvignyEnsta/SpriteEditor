@@ -48,6 +48,12 @@
     pas d'opacité partielle. L'éditeur le déduit de la transparence du
     mode : index~0 transparent en mode~5 (convention de l'éditeur), masque
     binaire en mode~4 (section~\ref{sec:rp6502}).
+  \item[Alice~32, Alice~90 (Matra)] ordinateurs de Matra et Hachette
+    (1984 et 1985) dérivés du TRS-80 MC-10 (processeur MC6803,
+    \emph{Micro Color BASIC} de Microsoft) mais dotés d'un processeur
+    vidéo EF9345 à mémoire vidéo séparée de 8~Ko ; 8~Ko de RAM (24 avec
+    l'extension) sur l'Alice~32, 32~Ko sur l'Alice~90, mêmes ROM ;
+    machine \id{alice} (section~\ref{sec:alice}).
   \item[ALLOCATE, CODE (IS-BASIC)] instructions de l'IS-BASIC de
     l'Enterprise : \texttt{ALLOCATE n} réserve $n$~octets pour du code
     machine en page~0 du Z80 (11\,000 au plus constatés dans MAME) ;
@@ -212,6 +218,12 @@
     \texttt{\$BA}) : début de la page graphique affichée (3\,072 avec
     DragonDOS, 1\,536 sans). La routine de \id{dragon-basic} la lit à
     chaque appel (section~\ref{sec:basic-dragon}).
+  \item[Bichrome, quadrichrome (EF9345)] les deux sortes de caractères
+    redéfinis de l'EF9345 en 40~colonnes : bichrome, 8×10~points de
+    2~couleurs (avant-plan et fond donnés par l'octet A de la cellule) ;
+    quadrichrome, 4×10~points doubles de 4~couleurs (l'octet A est le
+    masque des couleurs) ; modes \id{sw-bichrome} et \id{sw-quadrichrome}
+    de l'Alice (figure~\ref{fig:alice-cellules}).
   \item[Bit 7 (Apple~//e)] bit de poids fort d'un octet de la haute
     résolution : il n'est pas affiché, mais retarde les 7 points de l'octet
     d'un demi-point, ce qui fait passer leurs couleurs du groupe
@@ -285,6 +297,12 @@
     Picocomputer 6502, choisie par \texttt{xreg 1, 0, \$00, n} : 1 =
     320×240 (celui de l'éditeur et des exports), 2 = 320×180, 3 = 640×480,
     4 = 640×360, 5 = 320×200, 6 = 640×400.
+  \item[Caractère redéfini] caractère dont le dessin est rangé en
+    mémoire vidéo par le programme au lieu d'être lu dans la ROM du
+    processeur vidéo ; sur l'Alice, seul moyen d'afficher un sprite :
+    une cellule de l'écran = un caractère, 300 (bichrome) ou 400
+    (quadrichrome) pour toutes les frames
+    (section~\ref{sec:contraintes-alice}).
   \item[Carte 80 colonnes étendue] carte de l'Apple~//e qui ajoute
     64~Ko de mémoire auxiliaire et l'affichage 80 colonnes ; nécessaire à la
     double basse et à la double haute résolution
@@ -297,6 +315,13 @@
     cartouche Thomson MEMO5/MEMO7 (\fichier{exemple.rom}) produite par vasm
     à partir de l'\fichier{exemple.s} de \id{thomson-asm}
     (section~\ref{sec:exemples}).
+  \item[Cassette \fichier{.c10} (Alice)] fichier de cassette du TRS-80
+    MC-10 et de l'Alice lu par MAME, de même structure que le
+    \fichier{.cas} du Color Computer (blocs \texttt{\$55 \$3C}, type,
+    longueur, données, somme) ; l'exemple d'\id{alice-asm} y place un
+    fichier de code machine (type~2) chargé par \texttt{CLOADM} en
+    \texttt{\$3400} (section~\ref{sec:sauv-alice}). L'Alice ne commande pas
+    le moteur : la lecture se lance dans MAME.
   \item[Cassette \fichier{.cas} (Dragon)] fichier de cassette des
     Dragon et du Color Computer lu par les émulateurs : suite des octets
     enregistrés (amorce de \texttt{\$55}, puis blocs \texttt{\$55
@@ -342,9 +367,10 @@
     \texttt{*RUN EXEMPLE} (section~\ref{sec:sauv-electron}) ;
     \id{electron-basic}, le programme BBC BASIC tokenisé, chargé et lancé
     par \texttt{CHAIN "NOM"} (section~\ref{sec:basic-electron}).
-  \item[CLOADM] instruction du BASIC des Dragon (et du Color Computer)
-    qui charge un fichier de code machine depuis la cassette à l'adresse
-    enregistrée ; \texttt{EXEC} le lance ensuite à son adresse d'entrée.
+  \item[CLOADM] instruction du BASIC des Dragon (et du Color Computer,
+    du MC-10 et de l'Alice) qui charge un fichier de code machine depuis
+    la cassette à l'adresse enregistrée ; \texttt{EXEC} le lance ensuite
+    à son adresse d'entrée (\texttt{CLOADM:EXEC} sur une ligne).
   \item[Cellule de caractère (Electron)] groupe de 8~octets consécutifs
     de l'écran de l'Acorn Electron : les 8~lignes d'une colonne d'octets
     (8, 4 ou 2~pixels de large) ; les cellules d'une rangée de
@@ -355,6 +381,11 @@
     (\texttt{ca65 exemple.s \&\& ld65 -C exemple.cfg -o exemple.bin
     exemple.o}) et celui de \id{rp6502-asm} (avec \texttt{-{}-cpu 65C02})
     \cite{cc65}.
+  \item[Cellule (Alice)] case de 8~points sur 10~lignes de l'écran de
+    l'EF9345 (40 par rangée, 24 rangées et une rangée de service), décrite
+    par trois octets C (caractère), B (jeu et attributs), A (couleurs) ;
+    un sprite de l'Alice y est posé \textbf{à la cellule près}, chaque
+    cellule entièrement opaque ou transparente (section~\ref{sec:alice}).
   \item[Cellule] sur Oric, octet de l'écran HIRES et les 6 pixels
     horizontaux qu'il couvre ; deux couleurs au plus par cellule. En mode
     ATTRIBUTE de l'Enterprise, groupe de 8×1 points décrit par un octet de
@@ -555,6 +586,11 @@
     16 couleurs ; chaque colonne de la page texte montre un octet de la
     mémoire auxiliaire puis un octet de la mémoire principale
     (section~\ref{sec:a2-lores}, figure~\ref{fig:a2-lores}).
+  \item[DOR (EF9345)] registre indirect de l'EF9345 qui dit dans quels
+    blocs de 1~Ko de la mémoire vidéo se trouvent les jeux de caractères
+    redéfinis : \texttt{\$13} au démarrage du BASIC de l'Alice,
+    \texttt{\$34} pour les sprites bichromes (à remettre à \texttt{\$13}
+    avant de rendre la main au BASIC).
   \item[Dragon BASIC] Extended Color BASIC de Microsoft, en ROM des
     Dragon~32 et~64 (le Dragon~64 en a un second pour son mode 64K,
     lancé par \texttt{EXEC 48000}) ; langage du programme de
@@ -563,6 +599,11 @@
     \texttt{PCLEAR} ; lignes tapées de 249~caractères au plus ; la
     cartouche DragonDOS déplace les pages graphiques de 1\,536 à 3\,072
     (section~\ref{sec:basic-dragon}).
+  \item[EF9345] processeur vidéo de Thomson (Alice~32 et~90, Minitel,
+    VG5000) : écran de caractères en 40 ou 80~colonnes, sans bitmap ni
+    sprite matériel, mémoire vidéo privée accessible seulement par ses
+    registres R0 à R7 (en \texttt{\$BF20} sur l'Alice) ; caractères
+    redéfinissables en 40~colonnes, 8~couleurs \cite{ef9345-ds}.
   \item[EF9369] circuit de palette du Thomson TO8 : 16 registres, chacun
     choisi parmi 4096 couleurs (4 bits par composante, niveaux non
     linéaires).
@@ -1542,6 +1583,9 @@
     (section~\ref{sec:basic-sam}). En AMOS Basic, chaque mot-clé est un
     jeton de 16~bits, et le fichier \fichier{.AMOS} de \id{amiga-amos}
     est la seule forme que charge AMOS (section~\ref{sec:basic-amos}).
+  \item[Tranche (EF9345)] une ligne de 8~points (un octet) d'un
+    caractère de l'EF9345 ; un caractère en a 10. Bichrome : bit~$p$ =
+    point~$p$ depuis la gauche ; quadrichrome : 2~bits par point double.
   \item[Tramage] (\emph{dithering}) alternance de points de couleurs
     différentes que l'œil mélange ; en mode 640 de l'Apple IIGS, seul
     moyen d'obtenir une teinte unie autre que le noir ou le blanc avec la

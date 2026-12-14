@@ -441,6 +441,11 @@ sections~\ref{sec:sauv-vga} à~\ref{sec:sauv-to9}.
     pré-décalé par position dans l'octet (8, 4 ou~2), rangé par colonne
     d'octets comme l'écran (masque puis données) ; pixels entrelacés
     (section~\ref{sec:sauv-electron}). \\
+  \id{alice-chars} & Matra Alice~32 et Alice~90 (bichrome, quadrichrome) &
+    \fichier{<nom>\_car.alc} : caractères redéfinis (R6, R7, 10~tranches
+    chacun), communs aux sprites ; \fichier{<nom>\_<sprite>.alf} : par
+    frame, $W$, $H$ en cellules puis C, B, A par cellule, B = 0
+    transparente (section~\ref{sec:sauv-alice}). \\
   \id{msx2-sprites} & MSX2, MSX2+, MSX turbo~R (sprites matériels) &
     \fichier{<nom>.pat} : motifs au format TMS9918 ; \fichier{<nom>.col} :
     16 octets par frame, un par ligne (bits 3–0 = index de couleur, EC, CC, IC
@@ -850,6 +855,7 @@ L'assembleur dépend du processeur :
   6809 & \id{thomson-asm} & \texttt{vasm6809\_oldstyle -Fbin -o exemple.rom exemple.s} \\
   6502 & \id{oric-asm} & \texttt{vasm6502\_oldstyle -Fbin -o exemple.tap exemple.s} \\
   6502 (Apple~//e) & \id{a2-asm} & \texttt{vasm6502\_oldstyle -Fbin -o exemple.bin exemple.s} \\
+  6803 (Alice) & \id{alice-asm} & \texttt{vasm6800\_oldstyle -m6803 -Fbin -o exemple.bin exemple.s} \\
   65816 (IIGS) & \id{gs-asm} & \texttt{ca65 exemple.s \&\&}\newline
     \texttt{ld65 -C exemple.cfg -o exemple.bin exemple.o} \\
   8086 (mode réel) & \id{vga-asm}, \id{cga-asm}, \id{ega-asm}, \id{tandy-asm} & \texttt{vasmx86\_std -Fbin -o exemple.com exemple.s} \\
@@ -979,6 +985,14 @@ commandes du tableau.
     frame à quatre positions ; ne rend pas la main
     (section~\ref{sec:sauv-electron}). Vérifié dans MAME 0.264 (Electron
     seul, Plus~1, Plus~3). \\
+  \id{alice-asm} (Matra Alice~32 et Alice~90) &
+    \fichier{alice\_sprite.s}, \fichier{<nom>\_exemple.alc} et
+    \fichier{.alf} (première frame), \fichier{exemple.s} → binaire brut
+    (vasm) et \fichier{exemple.c10} (mêmes octets, en \texttt{\$3400}) &
+    \texttt{CLOADM} puis \texttt{EXEC} : écran de cellules unies, frame
+    à quatre positions ; ne rend pas la main
+    (section~\ref{sec:sauv-alice}). Vérifié dans MAME 0.264 (Alice~32 en
+    8 et 24~Ko, Alice~90). \\
   \id{msx2-rom} (MSX2, MSX2+, turbo~R) & \fichier{<nom>.pat}, \fichier{.col},
     \fichier{.pal}, \fichier{exemple.asm} → \fichier{exemple.rom} &
     Graphic~4 (SCREEN~5), palette du V9938, motifs, couleurs par ligne et
@@ -2553,6 +2567,162 @@ mame electron -exp "" -cass uef/exemple.uef
     \texttt{sw-mode2-16-cassette}). Les pixels du mode~2 sont quatre fois
     plus larges que ceux de la capture.}
   \label{fig:electron-mode2}
+\end{figure}
+
+\subsection{Matra Alice (\id{alice-chars}, \id{alice-asm})}
+\label{sec:sauv-alice}
+
+Les deux exports des deux modes de l'Alice (section~\ref{sec:alice}) sont
+\enquote{validés par émulateur} : \id{sprite-verify alice} assemble le
+programme d'exemple avec vasm \cite{vasm}, vérifie que le binaire obtenu
+est identique au contenu de la cassette exportée, fait charger cette
+cassette par \texttt{CLOADM:EXEC} dans MAME~0.264 (pilotes
+\texttt{alice32} en 8~Ko et en 24~Ko, et \texttt{alice90}, ROM d'origine
+\cite{mame-alice,alice-rom}) puis compare l'écran entier (336×270~points,
+marges comprises) à l'écran attendu : 0~pixel différent dans les dix
+exécutions (bichrome et quadrichrome, cellules à motif, unies et
+transparentes, bords de l'écran avec deux positions refusées, jeux de
+caractères pleins de 300 et 400~caractères ;
+section~\ref{sec:verif-emulateur}). Les ROM ne sont pas fournies : la
+vérification lit le jeu \fichier{alice32.zip} de MAME là où il est
+(variable \texttt{ALICE\_ROMPATH} ou répertoire
+\fichier{\textasciitilde/Emulations/Retrobios/retrobios/bios}), sans le
+copier.
+
+\paragraph{\ui{Matra Alice : caractères redéfinis de l'EF9345 et frames
+en cellules (C, B, A)} (\id{alice-chars}).} Deux sortes de fichiers
+(figure~\ref{fig:alice-cellules}) :
+\begin{itemize}
+  \item \fichier{<nom>\_car.alc} : la \textbf{table des caractères},
+    commune à tous les sprites exportés : leur nombre $N$ sur 2~octets
+    (poids fort d'abord, l'ordre du 6803), puis 12~octets par caractère :
+    les registres R6 et R7 de l'EF9345 qui désignent la tranche~0 du
+    caractère dans la mémoire vidéo, puis ses 10~tranches (lignes) ; la
+    tranche~$t$ s'écrit à R7~$+ 4t$. Le caractère~0 est vide.
+  \item \fichier{<nom>\_<sprite>.alf} : par frame, la largeur $W$ et la
+    hauteur $H$ en cellules, puis, rangée par rangée, les trois octets
+    C, B, A de chaque cellule tels que la commande KRF de l'EF9345 les
+    écrit dans l'écran ; B = 0 marque une cellule transparente.
+\end{itemize}
+En bichrome, le bit~$p$ d'une tranche est le point~$p$ \textbf{depuis la
+gauche} (1 = avant-plan) et A vaut \texttt{0}\,$C_1$\,\texttt{0}\,$C_0$
+en hexadécimal ($C_1$ avant-plan, $C_0$ fond) ; en quadrichrome, chaque
+tranche porte 4~points doubles de 2~bits (bits~1--0 pour celui de gauche),
+qui donnent le \emph{rang} de la couleur parmi celles de A (masque des
+couleurs, dans l'ordre des codes). Le manifeste donne le nombre de
+caractères, la valeur à écrire dans le registre \texttt{DOR}
+(\texttt{\$34} en bichrome, \texttt{\$13} en quadrichrome) et les octets B
+des jeux. Exemple réel : une cellule bichrome dont seuls les points 0
+et~7 de la première ligne sont rouges sur fond jaune donne la tranche
+\texttt{7E} puis neuf \texttt{FF} (le point en haut à gauche est pris
+comme fond) et les octets \texttt{01 80 31}.
+
+\paragraph{\ui{Matra Alice : routines 6803 de l'EF9345 (vasm) + cassette
+.c10 d'exemple} (\id{alice-asm}).} Six fichiers :
+\begin{itemize}
+  \item \fichier{alice\_sprite.s} : routines \texttt{alice\_chars} et
+    \texttt{alice\_draw} (MC6803, \lstinline{vasm6800_oldstyle -m6803}
+    \cite{vasm}). \texttt{alice\_chars} reçoit dans X l'adresse d'une
+    table \fichier{.alc} et charge les caractères dans la mémoire vidéo ;
+    \texttt{alice\_draw} reçoit dans X une frame \fichier{.alf}, dans A
+    la colonne (0 à~39) et dans B la rangée (0 à~23) de la cellule en
+    haut à gauche, et écrit les cellules opaques. Sortie : retenue à~0 si
+    dessiné ; à~1 et \textbf{rien d'écrit} si la frame dépasse l'écran.
+    Les deux routines attendent la fin de chaque commande de l'EF9345
+    (bit~7 de R0), masquent les interruptions pendant l'appel, détruisent
+    A, B et X, et gardent leurs variables à la suite de leur code : elles
+    ne sont \textbf{pas relogeables} et s'assemblent à l'adresse du
+    fichier qui les inclut. Elles supposent la page de l'écran du BASIC
+    (blocs 0 à~2, \texttt{ROR} = \texttt{\$08}) ;
+  \item \fichier{<nom>\_exemple.alc}, \fichier{<nom>\_exemple.alf} : la
+    table des caractères et la première frame du premier sprite ;
+  \item \fichier{exemple.s} : programme d'exemple ;
+    \lstinline{vasm6800_oldstyle -m6803 -Fbin -o exemple.bin exemple.s}
+    produit le binaire brut chargé en \texttt{\$3400} ;
+  \item \fichier{exemple.c10} : cassette au format du MC-10 et du Color
+    Computer \cite{mame-alice} qui contient \textbf{les mêmes octets},
+    nom \texttt{EXEMPLE}, à charger par \texttt{CLOADM} et lancer par
+    \texttt{EXEC}. Le programme masque les interruptions, règle
+    \texttt{DOR} et \texttt{ROR}, charge les caractères, remplit les
+    25~rangées de l'écran de cellules unies de couleur (colonne +
+    rangée) modulo~8 et pose la frame à quatre positions au plus, par
+    exemple aux cellules (1,~1), (6,~2), (11,~3) et (16,~4) pour un sprite
+    de 4~cellules de large. Il ne rend pas la main.
+\end{itemize}
+Option (\lstinline{--opt}, ou boîte d'export) : \texttt{memoire=8} (par
+défaut, Alice~32), \texttt{24} (Alice~32 avec extension de 16~Ko) ou
+\texttt{32} (Alice~90). Le programme commence toujours en \texttt{\$3400}
+et doit finir sous la pile du BASIC (\texttt{\$4E00}, \texttt{\$8E00} ou
+\texttt{\$AE00}) : en 8~Ko, il reste 6\,656~octets pour le code, les
+caractères (12~octets chacun) et la frame. Une frame trop grande n'a pas
+d'exemple : le manifeste le dit et propose \texttt{memoire=24} ou
+\texttt{32}.
+
+\paragraph{Essai dans MAME (tutoriel).}
+\begin{enumerate}
+  \item Créer un projet \ui{Matra Alice 32 / Alice 90}, mode
+    \id{sw-bichrome}, de 32×20 (4×2~cellules) ; dessiner en gardant deux
+    couleurs par cellule (la grille montre les cellules ; une troisième
+    couleur encadre la cellule en rouge), gommer des cellules entières
+    pour laisser voir le fond ; ou, en ligne de commande :
+\begin{lstlisting}
+sprite-cli new --machine alice --mode sw-bichrome --size 32x20 alice.rsprite
+\end{lstlisting}
+  \item Exporter avec \id{alice-asm} :
+\begin{lstlisting}
+$ sprite-cli export alice.rsprite --format alice-asm --out c10
+c10/alice_sprite.s (3776 octets)
+c10/Nouveau_projet_exemple.alc (14 octets)
+c10/Nouveau_projet_exemple.alf (26 octets)
+c10/exemple.s (6748 octets)
+c10/exemple.c10 (727 octets)
+c10/Nouveau_projet.manifest.txt (2186 octets)
+\end{lstlisting}
+    (sprite noir tout juste créé : un seul caractère, le vide). Pour
+    retravailler le programme, l'assembler :
+    \lstinline{cd c10 && vasm6800_oldstyle -m6803 -Fbin -o exemple.bin exemple.s}
+    (le binaire obtenu est celui de la cassette).
+  \item Lancer MAME avec la cassette (ROM de l'utilisateur) :
+\begin{lstlisting}
+mame alice32 -cass c10/exemple.c10
+\end{lstlisting}
+    taper \lstinline{CLOADM:EXEC} puis \kbd{Entrée}. L'Alice ne commande
+    pas le moteur du magnétophone : il faut lancer la lecture de la
+    cassette dans MAME (menu de MAME, \ui{Tape Control}, lecture ;
+    \id{sprite-verify} le fait par script). Le chargement dure une
+    trentaine de secondes de temps émulé pour 500~octets, puis le
+    programme démarre. Pour l'Alice~90 (\texttt{mame alice90}) ou une
+    Alice~32 de 24~Ko (\texttt{-ramsize 24K}), exporter avec
+    \texttt{memoire=32} ou \texttt{memoire=24} si la frame est grande.
+    Le résultat attendu est celui des figures~\ref{fig:alice-bichrome}
+    et~\ref{fig:alice-quadrichrome}.
+\end{enumerate}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.6\textwidth]{figures/captures/alice-bichrome.png}
+  \caption[Matra Alice : programme d'exemple \id{alice-asm} en
+    bichrome dans MAME]{Cassette \fichier{exemple.c10} d'un sprite
+    bichrome de 32×20 (4×2~cellules : paires de couleurs, motif et son
+    inverse, cellules unies et une cellule transparente), chargée par
+    \texttt{CLOADM:EXEC} et exécutée par MAME~0.264 sur une Alice~32 de
+    8~Ko : capture réelle de 336×270~points prise par
+    \id{sprite-verify alice} (cas \texttt{bichrome-32}). La frame est
+    posée aux cellules (1,~1), (6,~2), (11,~3) et (16,~4), sur le fond de
+    cellules unies du programme, rangée de service comprise.}
+  \label{fig:alice-bichrome}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.6\textwidth]{figures/captures/alice-quadrichrome.png}
+  \caption[Matra Alice : quadrichrome, 4~couleurs par cellule]{Sprite
+    quadrichrome de 12×20 (3×2~cellules de 4×10~points doubles, quatre
+    couleurs par cellule, une cellule de deux couleurs et une
+    transparente) à quatre positions : capture réelle de MAME~0.264
+    (Alice~90) prise par \id{sprite-verify alice} (cas
+    \texttt{quadrichrome-12}).}
+  \label{fig:alice-quadrichrome}
 \end{figure}
 
 \subsection{Atari Falcon 030 (\id{falcon-sprite}, \id{falcon-asm})}
@@ -5935,6 +6105,7 @@ Du moins au plus sûr :
   \id{atari-basic} & validé par émulateur (paire multicolore : validé par tests) & MAME 0.264 \cite{mame-atari8} (pilotes \texttt{a800xl} et \texttt{a600xl}, BASIC révision~B intégré, ROM de l'utilisateur présentées par des liens temporaires, 13 décembre 2026) : programme exporté \textbf{tapé au clavier}, relu en mémoire (identique au \fichier{.BAS}, comme les octets d'un \texttt{SAVE "C:"}), complété de lignes de test qui relèvent les codes de \texttt{USR}, puis lancé ; GRAPHICS~15, 7 et~8, joueurs en simple et double ligne, cinquième joueur, paires multicolores, 16 et 64~Ko ; 0~pixel différent et codes attendus dans les onze exécutions ; \texttt{LOAD} et \texttt{ENTER} depuis une disquette non essayés (chapitre~\ref{chap:basic}) \\
   \id{dragon-bitmap}, \id{dragon-asm} & validé par émulateur & MAME 0.264 \cite{mame-dragon} (pilotes \texttt{dragon32} et \texttt{dragon64}, ROM de l'utilisateur lues sur place, 13 décembre 2026), cassette \fichier{.cas} d'exemple (binaire identique à celui de vasm) chargée par \texttt{CLOADM}, réglage \ui{Artifacting} à \ui{Off} : dix modes, bords avec positions refusées, frame de 24~Ko en mode 64K ; image entière (bordures comprises) comparée, 0~pixel différent dans les quinze exécutions (section~\ref{sec:sauv-dragon}) \\
   \id{electron-bitmap}, \id{electron-asm} & validé par émulateur & MAME 0.264 \cite{mame-electron} (pilote \texttt{electron} sans extension, avec Plus~1 et avec Plus~3, ROM de l'utilisateur lues sur place, 13 décembre 2026), cassette \fichier{.uef} d'exemple (binaire identique à celui de vasm) chargée par \texttt{*RUN} : cinq modes, palettes modifiées, bords avec positions refusées, frame de 40×64 ; image entière (640×256) comparée, 0~pixel différent dans les quinze exécutions (section~\ref{sec:sauv-electron}) \\
+  \id{alice-chars}, \id{alice-asm} & validé par émulateur & MAME 0.264 \cite{mame-alice} (pilotes \texttt{alice32} en 8 et 24~Ko et \texttt{alice90}, ROM de l'utilisateur lues sur place, 14 décembre 2026), cassette \fichier{.c10} d'exemple (binaire identique à celui de vasm) chargée par \texttt{CLOADM:EXEC} : bichrome et quadrichrome, cellules à motif, unies et transparentes, bords avec positions refusées, jeux pleins (300 et 400~caractères) ; image entière (336×270) comparée, 0~pixel différent dans les dix exécutions (section~\ref{sec:sauv-alice}) ; MAME tourne à 60~Hz et n'émule pas l'état \texttt{BUSY} de l'EF9345 \\
   \id{dragon-basic} & validé par émulateur & MAME 0.264 \cite{mame-dragon} (pilotes \texttt{dragon32} et \texttt{dragon64}, Extended Color BASIC en ROM, ROM de l'utilisateur lues sur place, 13 décembre 2026) : programme exporté \textbf{tapé au clavier} ou chargé par \texttt{CLOAD} depuis la cassette \fichier{.cas}, relu en mémoire (identique au programme tokenisé par l'éditeur), complété de lignes de test qui relèvent les codes de \texttt{USR0}, puis lancé ; PMODE~0 à~4, avec et sans DragonDOS, mode 64K du Dragon~64, refus en mode 32K, programme à 5~octets de la limite ; 0~pixel différent et codes attendus dans les douze exécutions affichées (chapitre~\ref{chap:basic}) \\
   \id{electron-basic} & validé par émulateur & MAME 0.264 \cite{mame-electron} (pilote \texttt{electron} sans extension, avec Plus~1 et avec Plus~3, BBC BASIC~II en ROM, ROM de l'utilisateur lues sur place, 13 décembre 2026) : programme exporté \textbf{tapé au clavier} ou chargé par \texttt{LOAD} et \texttt{CHAIN} depuis la cassette \fichier{.uef}, relu en mémoire (identique au programme tokenisé par l'éditeur), complété de lignes de test qui relèvent les codes de \texttt{USR}, puis lancé ; modes 0, 1, 2, 4 et~5, refus avec le Plus~3, programme à 2~octets de la limite ; 0~pixel différent et codes attendus dans les huit exécutions affichées (chapitre~\ref{chap:basic}) \\
   \id{tms-graphic2}, \id{msx1-g2-rom} (MSX1, Graphic~II) & validé par émulateur & msxec 20241224 \emph{et} openMSX 19.1 (C-BIOS MSX1), 12 décembre 2026 : cartouche d'exemple assemblée, sprite 24×16 et sprite 8×56 à cheval sur deux tiers, chacun deux fois sur un fond rayé ; 0~pixel différent, à une permutation de palette près (les deux émulateurs n'ont pas la palette de MAME) ; TI-99/4A : même format, non émulé, validé par tests \\

@@ -845,6 +845,114 @@ fn electron_full_workflow() {
     std::fs::remove_dir_all(&dir).unwrap();
 }
 
+/// Matra Alice, EF9345 bichrome (ADR-092) : dessin en cellules de 8×10
+/// (deux couleurs, cellule transparente), deuxième frame décalée d'une
+/// cellule, sauvegarde et rechargement sans perte, table des caractères
+/// commune et frames relues par le modèle de l'EF9345, routine et cassette
+/// `.c10` d'exemple, conversion vers le quadrichrome et vers l'Electron.
+#[test]
+fn alice_full_workflow() {
+    use sprite_formats::native::alice::{BLANK_CODE, Screen, encoded_len, plain_attribute};
+    use sprite_formats::native::dragon::read_cas;
+    use sprite_hardware::ef9345::CellKind;
+    let (_, mode) = find_mode("alice", "sw-bichrome").unwrap();
+    let size = Size::new(24, 20);
+    let mut p = new_project("alice", "sw-bichrome", size);
+    let fr0 = SpriteRef::new(0, 0).anim(0).frame(0);
+    {
+        let f = p.frame_mut(fr0).unwrap();
+        for pt in size.rect().points() {
+            let (cx, cy) = (pt.x / 8, pt.y / 10);
+            let ink = if (cx, cy) == (2, 1) {
+                Ink::Erase
+            } else {
+                let n = (cx + 3 * cy) as u32;
+                let bit = (pt.x * 2 + pt.y) % 5 < 2;
+                Ink::Color(if bit { n % 8 } else { (n + 4) % 8 })
+            };
+            f.paint(pt, ink, mode.transparency);
+        }
+    }
+    let copy =
+        sprite_core::tools::transform::shift(p.frame(fr0).unwrap(), 8, 0, true, mode.transparency)
+            .unwrap();
+    let mut h = History::default();
+    h.execute(
+        &mut p,
+        Edit::InsertFrame {
+            anim: fr0.anim,
+            index: 1,
+            frame: Box::new(copy),
+        },
+    )
+    .unwrap();
+    let report = validate_project(&p);
+    assert!(!report.has_errors(), "{:?}", report.diagnostics);
+
+    let dir = temp_dir("alice");
+    let path = dir.join("alice.rsprite");
+    save_project(&path, &p).unwrap();
+    let back = load_project(&path).unwrap();
+    assert_eq!(back, p);
+
+    let files = run_export(&back, "alice-chars", &ExportScope::Project).unwrap();
+    let alc = files.iter().find(|f| f.name.ends_with(".alc")).unwrap();
+    let alf = files.iter().find(|f| f.name.ends_with(".alf")).unwrap();
+    let per_frame = encoded_len(CellKind::Bichrome, size);
+    assert_eq!(alf.bytes.len(), 2 * per_frame);
+    for k in 0..2 {
+        let bytes = &alf.bytes[k * per_frame..(k + 1) * per_frame];
+        let f = back.frame(SpriteRef::new(0, 0).anim(0).frame(k)).unwrap();
+        let mut screen = Screen::new();
+        screen.dor = 0x34;
+        screen.load_chars(&alc.bytes).unwrap();
+        for row in 0..25 {
+            let y = if row == 0 { 0 } else { 7 + row as u8 };
+            for col in 0..40 {
+                screen.krf(
+                    y,
+                    col,
+                    [BLANK_CODE, 0x80, plain_attribute(CellKind::Bichrome, 7)],
+                );
+            }
+        }
+        assert!(screen.draw(bytes, 10, 4).unwrap());
+        // Une colonne de trop : refusée.
+        assert!(!screen.draw(bytes, 38, 0).unwrap());
+        let img = screen.render().unwrap();
+        for pt in size.rect().points() {
+            let (x, y) = (8 + 80 + pt.x as usize, 20 + 40 + pt.y as usize);
+            let want = if f.is_opaque(pt, mode.transparency) {
+                f.pixels.get(pt).unwrap() as u8
+            } else {
+                7
+            };
+            assert_eq!(img[y * 336 + x], want, "frame {k} {pt:?}");
+        }
+    }
+    let files = run_export(&back, "alice-asm", &ExportScope::Project).unwrap();
+    assert!(files.iter().any(|f| f.name == "alice_sprite.s"));
+    assert!(files.iter().any(|f| f.name == "exemple.s"));
+    let tape = files.iter().find(|f| f.name == "exemple.c10").unwrap();
+    let tape = read_cas(&tape.bytes).unwrap();
+    assert!(tape.data.ends_with(&alf.bytes[..per_frame]));
+    assert_eq!(tape.load, 0x3400);
+
+    // Vers le quadrichrome (même machine) et l'Electron : pertes
+    // signalées, résultats conformes et exportables.
+    let repair = ConversionOptions {
+        repair_blocks: true,
+    };
+    let c = convert_project(&back, "alice", "sw-quadrichrome", repair).unwrap();
+    assert!(!c.report.has_errors(), "{:?}", c.report.diagnostics);
+    assert!(!c.losses.is_empty());
+    assert!(run_export(&c.project, "alice-chars", &ExportScope::Project).is_ok());
+    let c = convert_project(&back, "electron", "sw-mode2", repair).unwrap();
+    assert!(!c.report.has_errors(), "{:?}", c.report.diagnostics);
+    assert!(run_export(&c.project, "electron-bitmap", &ExportScope::Project).is_ok());
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
 /// Coleco ADAM, Graphic II : dessin conforme (2 couleurs par segment de
 /// 8×1), deuxième frame, annulation, sauvegarde et rechargement sans perte,
 /// export natif relu par le modèle d'écran du VDP, cartouche d'exemple,

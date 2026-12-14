@@ -235,6 +235,11 @@ pub fn repair_frame(
             actions.push(repair_hgr(&mut out, &issues, ctx, mode));
             continue;
         }
+        if let Constraint::Ef9345Characters { .. } = c {
+            // Budget de caractères : aucune réparation automatique sûre
+            // (choisir les cellules à fusionner est une décision de dessin).
+            continue;
+        }
         if let Constraint::UniformBlockMask { .. } = c {
             actions.push(repair_uniform_mask(&mut out, &issues, mode));
             continue;
@@ -663,7 +668,8 @@ fn choose_kept(c: Constraint, ctx: &ColorContext, usage: &[(Px, usize)]) -> Vec<
         | Constraint::YjkPalette
         | Constraint::LinePalette { .. }
         | Constraint::FillMode
-        | Constraint::Shr640Columns => usize::MAX,
+        | Constraint::Shr640Columns
+        | Constraint::Ef9345Characters { .. } => usize::MAX,
     };
     let mut candidates: Vec<(HwColor, usize, Px)> = by_code
         .into_iter()

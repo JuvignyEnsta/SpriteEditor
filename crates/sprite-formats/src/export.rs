@@ -48,16 +48,18 @@
 //! (MAME 0.264, pilotes `dragon32` et `dragon64`, cassette chargée par
 //! `CLOADM`, 2026-12-13, ADR-088) ; `electron-bitmap` et `electron-asm`
 //! (MAME 0.264, pilote `electron` seul, avec Plus 1 et avec Plus 3, cassette
-//! `.uef` chargée par `*RUN`, 2026-12-13, ADR-090). Relancer
+//! `.uef` chargée par `*RUN`, 2026-12-13, ADR-090) ; `alice-chars` et
+//! `alice-asm` (MAME 0.264, pilotes `alice32` et `alice90`, cassette `.c10`
+//! chargée par `CLOADM`, 2026-12-14, ADR-092). Relancer
 //! `cargo run -p sprite-verify` après toute modification de ces encodeurs.
 
 use crate::atlas::{self, AtlasOptions};
 use crate::error::FormatError;
 use crate::native::{
-    ScopedFrame, amiga, amiga_planar, apple2, apple2gs, archimedes, atari, atari8, c64, cga, cpc,
-    cpcplus, dai, dragon, ega, electron, enterprise, hector, hex, lynx, msx1, msx2, msx2_bitmap,
-    msx2plus, next, oric, pc, plus4, ql, rp6502, sam, sanitize, scoped_frames, spectrum, tandy,
-    thomson, tms_graphic2, vga,
+    ScopedFrame, alice, amiga, amiga_planar, apple2, apple2gs, archimedes, atari, atari8, c64, cga,
+    cpc, cpcplus, dai, dragon, ega, electron, enterprise, hector, hex, lynx, msx1, msx2,
+    msx2_bitmap, msx2plus, next, oric, pc, plus4, ql, rp6502, sam, sanitize, scoped_frames,
+    spectrum, tandy, thomson, tms_graphic2, vga,
 };
 use crate::png_io::encode_png;
 use sprite_core::{HwColor, Project, SpriteRef, Transparency};
@@ -382,6 +384,8 @@ static EXPORTERS: &[&dyn Exporter] = &[
     &DragonAsm,
     &ElectronBitmap,
     &ElectronAsm,
+    &AliceChars,
+    &AliceAsm,
     &DragonBasic,
     &ElectronBasic,
     &LynxBasic,
@@ -9641,6 +9645,294 @@ pub fn electron_example_positions(g: ElectronGraphics, w: u32, h: u32) -> Vec<(u
         }
         out.push((x as u16, y as u8));
         cx = x + w + 4;
+    }
+    if out.is_empty() {
+        out.push((0, 0));
+    }
+    out
+}
+
+// ---------------------------------------------------------------------------
+// Matra Alice 32 et Alice 90 (EF9345)
+// ---------------------------------------------------------------------------
+
+/// Statut des exports Alice : vecteurs de référence, modèle de l'EF9345
+/// (`alice::Screen`), programme assemblé par vasm identique à la cassette,
+/// et `sprite-verify alice` (MAME 0.264, pilotes `alice32` et `alice90`,
+/// cassette `.c10` chargée par `CLOADM` : écran entier identique au
+/// modèle).
+const ALICE_STATUS: ExportStatus = ExportStatus::EmulatorVerified;
+
+/// Option `memoire` de l'export `alice-asm`.
+const ALICE_OPTIONS: &[ExportOption] = &[ExportOption {
+    name: "memoire",
+    description: ts!(
+        "RAM de la machine, pour la place du programme d'exemple chargé en $3400 : 8 (Alice 32), 24 (Alice 32 avec extension de 16 Ko) ou 32 (Alice 90)"
+    ),
+    default: "8",
+}];
+
+/// Organisation mémoire choisie par l'option `memoire`.
+fn alice_memory(ctx: &ExportContext<'_>) -> Result<alice::Memory, FormatError> {
+    match ctx.options.get("memoire").map(str::trim) {
+        None => Ok(alice::Memory::K8),
+        Some(v) => alice::Memory::parse(v).ok_or_else(|| {
+            FormatError::Unsupported(tr!("option memoire : « {v} » (8, 24 ou 32 attendu)"))
+        }),
+    }
+}
+
+/// Jeux redéfinis du mode de l'export.
+fn alice_sets(
+    ctx: &ExportContext<'_>,
+) -> Result<sprite_hardware::profiles::alice::Sets, FormatError> {
+    sprite_hardware::profiles::alice::sets_of(ctx.mode.id).ok_or_else(|| {
+        FormatError::Unsupported(tr!("mode {} : pas un mode de l'Alice", ctx.mode.id))
+    })
+}
+
+/// Caractères redéfinis de l'EF9345 (table commune) et frames en cellules.
+pub struct AliceChars;
+
+impl Exporter for AliceChars {
+    fn id(&self) -> &'static str {
+        "alice-chars"
+    }
+    fn name(&self) -> &'static str {
+        t("Matra Alice : caractères redéfinis de l'EF9345 et frames en cellules (C, B, A)")
+    }
+    fn status(&self) -> ExportStatus {
+        ALICE_STATUS
+    }
+    fn description(&self) -> &'static str {
+        t(
+            "Table des caractères .alc, commune aux sprites exportés : nombre N sur 2 octets (poids fort \
+         d'abord), puis 12 octets par caractère : R6, R7 du pointeur principal pour la tranche 0, puis \
+         10 tranches (tranche t écrite par la commande OCT $30 avec R7 + 4t). Caractère 0 vide ; \
+         caractère j = code j mod 100 (0 à 3, puis 32 à 127) du jeu j / 100 (bichrome : G'0, G'10, \
+         G'11 en blocs 4, 6, 7, DOR = $34 ; quadrichrome : Q4 à Q7 en blocs 4 à 7, DOR = $13). Frame \
+         .alf : largeur W et hauteur H en cellules, puis par rangée et par cellule les octets C, B, A \
+         écrits par la commande KRF ($00) ; B = 0 : cellule transparente. Bichrome : bit p d'une tranche \
+         = point p depuis la gauche (1 = avant-plan, couleurs A = 0 C1 0 C0) ; quadrichrome : point \
+         double p dans les bits 2p + 1, 2p, rang de sa couleur parmi celles de A (masque des couleurs).",
+        )
+    }
+    fn supports(&self, machine: &str, mode: &str) -> bool {
+        machine == "alice" && sprite_hardware::profiles::alice::sets_of(mode).is_some()
+    }
+    fn export(&self, ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatError> {
+        let sets = alice_sets(ctx)?;
+        let t = ctx.mode.transparency;
+        let frames = scoped_frames(ctx.project, &ctx.sprites);
+        let ccs: Vec<ColorContext> = frames
+            .iter()
+            .map(|f| ColorContext::for_sprite(ctx.mode, ctx.project, f.sprite))
+            .collect();
+        let charset =
+            alice::Charset::build(sets, t, ccs.iter().zip(frames.iter().map(|f| f.frame)))?;
+        let table = charset.table();
+        let cname = format!("{}_car.alc", ctx.base);
+        let mut manifest = vec![tr!(
+            "{cname} : {} caractères redéfinis sur {} ({} octets) ; DOR = ${:02X} ; octets B des jeux : {}.",
+            charset.glyphs.len(),
+            sets.capacity(),
+            table.len(),
+            sets.dor,
+            hex(sets.b_bytes)
+        )];
+        let mut files = vec![OutputFile {
+            name: cname,
+            bytes: table,
+        }];
+        let mut records = Vec::new();
+        for &sref in &ctx.sprites {
+            let sprite = ctx.project.sprite(sref)?;
+            let cc = ColorContext::for_sprite(ctx.mode, ctx.project, sprite);
+            let sframes = scoped_frames(ctx.project, &[sref]);
+            let len = alice::encoded_len(sets.kind, sprite.size);
+            let mut bytes = Vec::new();
+            for f in &sframes {
+                bytes.extend(alice::encode_frame(&charset, &cc, f.frame, t)?);
+            }
+            let name = format!("{}_{}.alf", ctx.base, sanitize(&sprite.name));
+            let cell = sets.kind.cell();
+            manifest.push(tr!(
+                "{name} : « {} » {}×{} ({}×{} cellules), {} frame(s) de {len} octets",
+                sprite.name,
+                sprite.size.width,
+                sprite.size.height,
+                sprite.size.width / cell.width,
+                sprite.size.height / cell.height,
+                sframes.len()
+            ));
+            manifest.extend(frame_index_lines(&sframes, |_| len));
+            records.push((name.clone(), offsets(sframes.iter().map(|_| len))));
+            files.push(OutputFile { name, bytes });
+        }
+        Ok(ExportOutput {
+            files,
+            manifest,
+            records,
+        })
+    }
+}
+
+/// Routines 6803 (`alice_chars`, `alice_draw`) + programme d'exemple
+/// (source vasm et cassette `.c10`).
+pub struct AliceAsm;
+
+/// Nom du fichier de la cassette d'exemple Alice (`CLOADM`).
+pub const ALICE_TAPE_NAME: &str = "EXEMPLE";
+
+impl Exporter for AliceAsm {
+    fn id(&self) -> &'static str {
+        "alice-asm"
+    }
+    fn name(&self) -> &'static str {
+        t("Matra Alice : routines 6803 de l'EF9345 (vasm) + cassette .c10 d'exemple")
+    }
+    fn status(&self) -> ExportStatus {
+        ALICE_STATUS
+    }
+    fn description(&self) -> &'static str {
+        t(
+            "alice_sprite.s : routines alice_chars (X = table .alc : charge les caractères par la commande \
+         OCT) et alice_draw (X = frame .alf, A = colonne 0 à 39, B = rangée 0 à 23 : une commande KRF par \
+         cellule opaque, page en bloc 0 avec ROR = $08 comme le BASIC ; C = 1 et rien d'écrit si la frame \
+         déborde) ; CPU MC6803, vasm6800_oldstyle -m6803 ; registres de l'EF9345 en $BF20-$BF28, attente \
+         de la fin de chaque commande (bit 7 de R0) ; détruisent A, B, X ; interruptions masquées pendant \
+         l'appel ; positionnement à la cellule (8 points × 10 lignes). exemple.s : vasm6800_oldstyle -m6803 \
+         -Fbin -o exemple.bin exemple.s produit le binaire chargé en $3400 ; exemple.c10 contient les mêmes \
+         octets pour CLOADM puis EXEC : le programme règle DOR, charge les caractères, remplit l'écran \
+         (rangée de service comprise) de cellules unies de couleur (colonne + rangée) mod 8 et affiche la \
+         première frame à quatre positions au plus. Option memoire : 8, 24 ou 32 Ko.",
+        )
+    }
+    fn supports(&self, machine: &str, mode: &str) -> bool {
+        AliceChars.supports(machine, mode)
+    }
+    fn options(&self) -> &'static [ExportOption] {
+        ALICE_OPTIONS
+    }
+    fn export(&self, ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatError> {
+        let sets = alice_sets(ctx)?;
+        let memory = alice_memory(ctx)?;
+        let t = ctx.mode.transparency;
+        let f = scoped_frames(ctx.project, &ctx.sprites)
+            .into_iter()
+            .next()
+            .ok_or_else(|| FormatError::Unsupported(tr!("aucun sprite")))?;
+        let cc = ColorContext::for_sprite(ctx.mode, ctx.project, f.sprite);
+        let charset = alice::Charset::build(sets, t, [(&cc, f.frame)])?;
+        let chars = charset.table();
+        let data = alice::encode_frame(&charset, &cc, f.frame, t)?;
+        let mut files = vec![OutputFile {
+            name: "alice_sprite.s".into(),
+            bytes: crate::asm::ALICE_SPRITE.to_owned().into_bytes(),
+        }];
+        let mut manifest = vec![tr!(
+            "alice_sprite.s : routines alice_chars et alice_draw (MC6803, vasm6800_oldstyle -m6803 ; {} octets avec leurs variables, non relogeables : assemblées à l'org du fichier qui les inclut).",
+            crate::asm::ALICE_SPRITE_LEN
+        )];
+        let cell = sets.kind.cell();
+        let (w, h) = (
+            f.frame.size().width / cell.width,
+            f.frame.size().height / cell.height,
+        );
+        let positions = alice_example_positions(w, h);
+        let cn = format!("{}_exemple.alc", ctx.base);
+        let dn = format!("{}_exemple.alf", ctx.base);
+        let example = crate::asm::AliceExample {
+            memory,
+            sets,
+            chars: &cn,
+            frame: &dn,
+            chars_len: chars.len(),
+            positions: &positions,
+        };
+        let binary = crate::asm::alice_example_binary(&example, &chars, &data);
+        let org = alice::Memory::ORG;
+        let room = usize::from(memory.end() - org);
+        if binary.len() > room {
+            manifest.push(tr!(
+                "Pas de programme d'exemple : avec son code et ses {} caractères, la première frame occupe {} octets, plus que les {room} disponibles de ${:04X} à ${:04X} (memoire={}) ; essayer memoire=24 ou 32 (Alice 90).",
+                charset.glyphs.len(),
+                binary.len(),
+                org,
+                memory.end() - 1,
+                memory.kib()
+            ));
+            return Ok(ExportOutput {
+                files,
+                manifest,
+                records: Vec::new(),
+            });
+        }
+        let source = crate::asm::alice_example_source(&example);
+        let exec = org + crate::asm::ALICE_EXAMPLE_START;
+        let tape = dragon::cas_file(ALICE_TAPE_NAME, org, exec, &binary)?;
+        let places: Vec<String> = positions
+            .iter()
+            .map(|(c, r)| format!("({c}, {r})"))
+            .collect();
+        manifest.push(tr!(
+            "exemple.s : « {} », frame {}, aux cellules (colonne, rangée) {} ; {} caractères ; memoire={} Ko : {} octets chargés de ${:04X} à ${:04X}, entrée en ${exec:04X} ; DOR = ${:02X}. vasm6800_oldstyle -m6803 -Fbin -o exemple.bin exemple.s",
+            f.sprite.name,
+            f.frame_index,
+            places.join(", "),
+            charset.glyphs.len(),
+            memory.kib(),
+            binary.len(),
+            org,
+            usize::from(org) + binary.len() - 1,
+            sets.dor
+        ));
+        manifest.push(tr!(
+            "exemple.c10 : CLOADM puis EXEC (cassette au format du MC-10 et du Color Computer ; MAME : -cass exemple.c10)."
+        ));
+        files.push(OutputFile {
+            name: cn,
+            bytes: chars,
+        });
+        files.push(OutputFile {
+            name: dn,
+            bytes: data,
+        });
+        files.push(OutputFile {
+            name: "exemple.s".into(),
+            bytes: source.into_bytes(),
+        });
+        files.push(OutputFile {
+            name: "exemple.c10".into(),
+            bytes: tape,
+        });
+        Ok(ExportOutput {
+            files,
+            manifest,
+            records: Vec::new(),
+        })
+    }
+}
+
+/// Positions (colonne, rangée du bulk) de la frame de `w` × `h` cellules
+/// dans le programme d'exemple Alice : jusqu'à quatre copies, de gauche à
+/// droite à partir de (1, 1) avec une colonne d'écart, la copie `i` à la
+/// rangée `haut + i` (rangées différentes), en passant à la rangée de
+/// copies suivante quand la copie dépasse la ligne ; au moins (0, 0).
+pub fn alice_example_positions(w: u32, h: u32) -> Vec<(u8, u8)> {
+    let mut out = Vec::new();
+    let (mut col, mut top) = (1u32, 1u32);
+    for i in 0..4u32 {
+        if col + w > 40 {
+            top += h + 4;
+            col = 1;
+        }
+        let row = top + i;
+        if row + h > 24 || col + w > 40 {
+            break;
+        }
+        out.push((col as u8, row as u8));
+        col += w + 1;
     }
     if out.is_empty() {
         out.push((0, 0));
@@ -25302,5 +25594,246 @@ CONSTANT SN
         let bin = std::fs::read(dir.join("bas.bin")).unwrap();
         assert_eq!(bin, CODE, "electron_bas.s ≠ code des DATA");
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+    // -----------------------------------------------------------------------
+    // Matra Alice 32 et Alice 90 (ADR-092)
+    // -----------------------------------------------------------------------
+
+    fn alice_project(
+        mode_id: &str,
+        w: u32,
+        h: u32,
+        paint: impl Fn(i32, i32) -> Option<u32>,
+    ) -> Project {
+        let (_, m) = find_mode("alice", mode_id).unwrap();
+        let mut p = Project::new(
+            "Démo",
+            "alice",
+            mode_id,
+            default_palette(m),
+            sprite_core::Size::new(w, h),
+            0,
+        )
+        .unwrap();
+        let f = p.frame_mut(SpriteRef::new(0, 0).anim(0).frame(0)).unwrap();
+        for pt in sprite_core::Size::new(w, h).rect().points() {
+            let ink = paint(pt.x, pt.y).map_or(sprite_core::Ink::Erase, sprite_core::Ink::Color);
+            f.paint(pt, ink, Transparency::Mask);
+        }
+        p
+    }
+
+    #[test]
+    fn alice_chars_reference_vector_and_manifest() {
+        // 16×10 bichrome : cellule 0 = ligne 0 points 0 et 7 rouges sur
+        // fond jaune, reste jaune ; cellule 1 transparente.
+        let p = alice_project("sw-bichrome", 16, 10, |x, y| match (x, y) {
+            (8.., _) => None,
+            (0 | 7, 0) => Some(1),
+            _ => Some(3),
+        });
+        let files = run_export(&p, "alice-chars", &ExportScope::Project).unwrap();
+        let table = files.iter().find(|f| f.name.ends_with(".alc")).unwrap();
+        // Caractère vide (bloc 4, code 0), puis le motif : bloc 4, code 1.
+        // Point en haut à gauche rouge = fond : bits des points jaunes à 1.
+        #[rustfmt::skip]
+        let want = vec![
+            0, 2,
+            0x20, 0x00, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+            0x20, 0x01, 0x7E, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
+        ];
+        assert_eq!(table.bytes, want);
+        let frame = files.iter().find(|f| f.name.ends_with(".alf")).unwrap();
+        // W = 2, H = 1 ; C = 1, B = $80 (G'0), A = jaune sur rouge ; puis
+        // cellule transparente.
+        assert_eq!(frame.bytes, vec![2, 1, 1, 0x80, 0x31, 0, 0, 0]);
+        let manifest = files
+            .iter()
+            .find(|f| f.name.ends_with(".manifest.txt"))
+            .unwrap();
+        let text = String::from_utf8_lossy(&manifest.bytes);
+        assert!(text.contains("2 caractères redéfinis sur 300"), "{text}");
+        assert!(text.contains("DOR = $34"), "{text}");
+        let ids: Vec<&str> = exporters_for(&p).iter().map(|e| e.id()).collect();
+        assert!(ids.contains(&"alice-chars") && ids.contains(&"alice-asm"));
+        for id in ["alice-chars", "alice-asm"] {
+            assert_eq!(
+                find_exporter(id).unwrap().status(),
+                ExportStatus::EmulatorVerified
+            );
+        }
+        // Quadrichrome : 4×10 de 4 couleurs, une par ligne de points.
+        let q = alice_project("sw-quadrichrome", 4, 10, |x, _| {
+            Some([0, 2, 5, 7][x as usize])
+        });
+        let files = run_export(&q, "alice-chars", &ExportScope::Project).unwrap();
+        let frame = files.iter().find(|f| f.name.ends_with(".alf")).unwrap();
+        assert_eq!(frame.bytes, vec![1, 1, 1, 0xE0, 0b1010_0101]);
+        let table = files.iter().find(|f| f.name.ends_with(".alc")).unwrap();
+        assert_eq!(&table.bytes[14..17], &[0x20, 0x01, 0b11_10_01_00]);
+    }
+
+    #[test]
+    fn alice_export_refuses_non_compliant_projects() {
+        // Trois couleurs dans une cellule bichrome.
+        let three = alice_project("sw-bichrome", 8, 10, |x, _| Some(x as u32 % 3));
+        // Cellule partiellement transparente.
+        let partial = alice_project("sw-bichrome", 8, 10, |x, _| (x > 0).then_some(1));
+        // Taille hors cellule.
+        let size = alice_project("sw-bichrome", 8, 8, |_, _| Some(1));
+        // Cinq couleurs dans une cellule quadrichrome.
+        let five = alice_project("sw-quadrichrome", 4, 10, |x, y| Some(((x + y) % 5) as u32));
+        for p in [&three, &partial, &size, &five] {
+            for id in ["alice-chars", "alice-asm"] {
+                assert!(
+                    matches!(
+                        run_export(p, id, &ExportScope::Project),
+                        Err(FormatError::NotCompliant { .. })
+                    ),
+                    "{id}"
+                );
+            }
+        }
+        // Budget : 320×240 de cellules toutes différentes.
+        let big = alice_project("sw-bichrome", 320, 240, |x, y| {
+            let n = (x / 8 + 40 * (y / 10)) as u32;
+            let k = (x % 8 + 8 * (y % 10)) as u32;
+            Some(u32::from(k < 10 && (n >> k) & 1 == 1))
+        });
+        let e = run_export(&big, "alice-chars", &ExportScope::Project).unwrap_err();
+        assert!(matches!(e, FormatError::NotCompliant { .. }), "{e}");
+        // Option memoire inconnue.
+        let ok = alice_project("sw-bichrome", 8, 10, |_, _| Some(1));
+        let opts = ExportOptions::parse(["memoire=16"]).unwrap();
+        let e = run_export_with(&ok, "alice-asm", &ExportScope::Project, &opts).unwrap_err();
+        assert!(e.to_string().contains("8, 24 ou 32"), "{e}");
+    }
+
+    #[test]
+    fn alice_example_positions_and_memory() {
+        assert_eq!(
+            alice_example_positions(2, 2),
+            vec![(1, 1), (4, 2), (7, 3), (10, 4)]
+        );
+        assert_eq!(alice_example_positions(15, 3)[..2], [(1, 1), (17, 2)]);
+        assert_eq!(alice_example_positions(15, 3)[2], (1, 1 + 3 + 4 + 2));
+        assert_eq!(alice_example_positions(40, 24), vec![(0, 0)]);
+        // 288 cellules différentes de 12 octets, plus la frame de
+        // 3 × 960 octets : trop pour 8 Ko, assez pour 24 Ko.
+        let big = alice_project("sw-bichrome", 320, 240, |x, y| {
+            let n = (x / 8 + 40 * (y / 10)) as u32 % 288;
+            let k = (x % 8 + 8 * (y % 10)) as u32;
+            Some(u32::from(k < 10 && (n >> k) & 1 == 1))
+        });
+        let files = run_export(&big, "alice-asm", &ExportScope::Project).unwrap();
+        assert!(files.iter().any(|f| f.name == "alice_sprite.s"));
+        assert!(!files.iter().any(|f| f.name == "exemple.c10"));
+        let manifest = files
+            .iter()
+            .find(|f| f.name.ends_with(".manifest.txt"))
+            .unwrap();
+        assert!(String::from_utf8_lossy(&manifest.bytes).contains("memoire=24 ou 32"));
+        let opts = ExportOptions::parse(["memoire=24"]).unwrap();
+        let files = run_export_with(&big, "alice-asm", &ExportScope::Project, &opts).unwrap();
+        let tape = files.iter().find(|f| f.name == "exemple.c10").unwrap();
+        let f = crate::native::dragon::read_cas(&tape.bytes).unwrap();
+        assert_eq!((f.name.as_str(), f.file_type), (ALICE_TAPE_NAME, 2));
+        assert_eq!(f.load, 0x3400);
+        assert_eq!(f.exec, 0x3400 + crate::asm::ALICE_EXAMPLE_START);
+        assert!(0x3400 + f.data.len() <= 0x8E00);
+        assert!(f.data.starts_with(crate::asm::ALICE_EXAMPLE_CODE));
+        let frame = files.iter().find(|f| f.name.ends_with(".alf")).unwrap();
+        assert!(f.data.ends_with(&frame.bytes));
+        // params : DOR, B, 8 octets A, adresses de la table et de la frame.
+        let params = &f.data[crate::asm::ALICE_EXAMPLE_CODE.len()..];
+        assert_eq!(&params[..2], &[0x34, 0x80]);
+        assert_eq!(
+            &params[2..10],
+            &[0x00, 0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77]
+        );
+        let frame_addr = u16::from_be_bytes([params[12], params[13]]);
+        assert_eq!(
+            usize::from(frame_addr - 0x3400),
+            f.data.len() - frame.bytes.len()
+        );
+        // Code relogé : identique en $3400.
+        assert_eq!(
+            crate::asm::alice_example_code(0x3400),
+            crate::asm::ALICE_EXAMPLE_CODE
+        );
+        assert_ne!(
+            crate::asm::alice_example_code(0x5000),
+            crate::asm::ALICE_EXAMPLE_CODE
+        );
+    }
+
+    #[test]
+    fn alice_example_matches_vasm() {
+        let Some(vasm) = find_vasm("VASM6800", "vasm6800_oldstyle") else {
+            eprintln!("vasm6800_oldstyle absent : assemblage non vérifié");
+            return;
+        };
+        for (tag, p, mem) in [
+            (
+                "b",
+                alice_project("sw-bichrome", 16, 20, |x, y| {
+                    Some(((x / 8 + y / 10) % 2 * 5 + i32::from((x + y) % 3 == 0)) as u32)
+                }),
+                "8",
+            ),
+            (
+                "q",
+                alice_project("sw-quadrichrome", 12, 10, |x, y| {
+                    (x / 4 != 1).then_some(((x + y) % 4) as u32 + 2)
+                }),
+                "32",
+            ),
+        ] {
+            let opt = format!("memoire={mem}");
+            let opts = ExportOptions::parse([opt.as_str()]).unwrap();
+            let files = run_export_with(&p, "alice-asm", &ExportScope::Project, &opts).unwrap();
+            let dir = std::env::temp_dir().join(format!("ex-alice-{tag}-{}", std::process::id()));
+            write_outputs(&dir, &files).unwrap();
+            let r = std::process::Command::new(&vasm)
+                .args([
+                    "-m6803",
+                    "-quiet",
+                    "-Fbin",
+                    "-o",
+                    "exemple.bin",
+                    "exemple.s",
+                ])
+                .current_dir(&dir)
+                .output()
+                .unwrap();
+            assert!(
+                r.status.success(),
+                "{tag}: {}",
+                String::from_utf8_lossy(&r.stderr)
+            );
+            let bin = std::fs::read(dir.join("exemple.bin")).unwrap();
+            let tape =
+                crate::native::dragon::read_cas(&std::fs::read(dir.join("exemple.c10")).unwrap())
+                    .unwrap();
+            assert_eq!(bin, tape.data, "{tag} : binaire vasm ≠ cassette");
+            // Relogement : l'exemple assemblé en $5000 donne le code relogé.
+            let src = std::fs::read_to_string(dir.join("exemple.s"))
+                .unwrap()
+                .replace("org     $3400", "org     $5000");
+            std::fs::write(dir.join("relog.s"), src).unwrap();
+            let r = std::process::Command::new(&vasm)
+                .args(["-m6803", "-quiet", "-Fbin", "-o", "relog.bin", "relog.s"])
+                .current_dir(&dir)
+                .output()
+                .unwrap();
+            assert!(r.status.success(), "{}", String::from_utf8_lossy(&r.stderr));
+            let relog = std::fs::read(dir.join("relog.bin")).unwrap();
+            assert_eq!(
+                &relog[..crate::asm::ALICE_EXAMPLE_CODE.len()],
+                &crate::asm::alice_example_code(0x5000)[..],
+                "relogement"
+            );
+            std::fs::remove_dir_all(&dir).unwrap();
+        }
     }
 }

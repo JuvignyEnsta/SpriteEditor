@@ -271,6 +271,14 @@ pub fn fit_size(rule: SizeRule, size: Size) -> Size {
             max_tiles,
             max_per_row,
         } => fit_tiles(tile, large_tile, max, (max_tiles, max_per_row), size),
+        SizeRule::Cells { cell, max } => {
+            let fit = |d: u32, c: u32, m: u32| (d.div_ceil(c) * c).clamp(c, (m / c).max(1) * c);
+            let (cw, ch) = (cell.width.max(1), cell.height.max(1));
+            Size::new(
+                fit(size.width, cw, max.width),
+                fit(size.height, ch, max.height),
+            )
+        }
     }
 }
 

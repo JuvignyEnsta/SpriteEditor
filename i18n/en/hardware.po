@@ -3004,3 +3004,33 @@ msgstr "Mode 4: software, 320×256, 2 colours out of 8"
 
 msgid "Mode 5 : logiciel, 160×256, 4 couleurs parmi 8"
 msgstr "Mode 5: software, 160×256, 4 colours out of 8"
+
+msgid "Alice 32 (MC6803, 8 Ko de RAM, 8 Ko de mémoire vidéo, EF9345)"
+msgstr "Alice 32 (MC6803, 8 KB of RAM, 8 KB of video memory, EF9345)"
+
+msgid "Alice 90 (même ROM, 32 Ko de RAM, 8 Ko de mémoire vidéo)"
+msgstr "Alice 90 (same ROM, 32 KB of RAM, 8 KB of video memory)"
+
+msgid "Processeur vidéo EF9345 sans mode bitmap : sprites logiciels en caractères redéfinis (cellules de 8×10, 2 couleurs, ou 4×10 points doubles, 4 couleurs), positionnés à la cellule près ; 80 colonnes, jeux de la ROM et double taille exclus."
+msgstr "EF9345 video processor without a bitmap mode: software sprites made of redefined characters (8×10 cells with 2 colours, or 4×10 double dots with 4 colours), positioned to the cell; 80 columns, ROM sets and double size excluded."
+
+msgid "{n} caractères redéfinis nécessaires (caractère vide compris) pour les cellules différentes de toutes les frames, {max} disponibles dans la mémoire vidéo"
+msgstr "{n} redefined characters needed (blank character included) for the distinct cells of all frames, {max} available in video memory"
+
+msgid "réduire le nombre de cellules différentes (les cellules identiques partagent un caractère, et en bichrome un motif et son inverse)"
+msgstr "reduce the number of distinct cells (identical cells share a character, and in bichrome so do a pattern and its inverse)"
+
+msgid "multiple de {}×{} (une cellule de caractère), max {}×{}"
+msgstr "multiple of {}×{} (one character cell), max {}×{}"
+
+msgid "EF9345 en 40 colonnes, codes longs (C, B, A) : cellules de 8×10 points, caractères redéfinis (jeux G'0, G'10, G'11 en mémoire vidéo, blocs 4, 6 et 7, DOR = $34), 2 couleurs par cellule parmi 8 (octet A : avant-plan, fond). Cellule entièrement opaque ou transparente ; 300 caractères pour toutes les frames du sprite. Positionnement à la cellule près. Ratio des pixels calculé (point de 125 ns), non mesuré."
+msgstr "EF9345 in 40 columns, long codes (C, B, A): cells of 8×10 dots, redefined characters (sets G'0, G'10, G'11 in video memory, blocks 4, 6 and 7, DOR = $34), 2 colours per cell out of 8 (byte A: foreground, background). Cell entirely opaque or transparent; 300 characters for all frames of the sprite. Positioning to the cell. Pixel aspect ratio computed (125 ns dot), not measured."
+
+msgid "EF9345 en 40 colonnes, codes longs, caractères quadrichromes (jeux Q4 à Q7 en mémoire vidéo, blocs 4 à 7) : cellules de 4×10 points doubles, 4 couleurs par cellule parmi 8 (octet A = masque des couleurs, rang dans l'ordre des codes). Cellule entièrement opaque ou transparente ; 400 caractères pour toutes les frames du sprite. Positionnement à la cellule près. Ratio des pixels calculé, non mesuré."
+msgstr "EF9345 in 40 columns, long codes, quadrichrome characters (sets Q4 to Q7 in video memory, blocks 4 to 7): cells of 4×10 double dots, 4 colours per cell out of 8 (byte A = colour mask, rank in code order). Cell entirely opaque or transparent; 400 characters for all frames of the sprite. Positioning to the cell. Pixel aspect ratio computed, not measured."
+
+msgid "Bichrome : logiciel, 320×240, cellules 8×10 de 2 couleurs parmi 8"
+msgstr "Bichrome: software, 320×240, 8×10 cells of 2 colours out of 8"
+
+msgid "Quadrichrome : logiciel, 160×240, cellules 4×10 de 4 couleurs parmi 8"
+msgstr "Quadrichrome: software, 160×240, 4×10 cells of 4 colours out of 8"

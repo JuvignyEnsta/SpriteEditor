@@ -4205,6 +4205,213 @@ attente entre les lignes ; programme modifié ou complété par
 l'utilisateur ; BBC Micro et Master (même BASIC, autre écran et autre
 `PAGE`).
 
+### [ef9345] Thomson EF9345 — cellules de caractère, jeux redéfinis, mémoire vidéo privée (2026-12-14, ADR-092)
+
+Processeur vidéo de l'Alice 32 et de l'Alice 90 (section `[alice]`
+ci-dessous), aussi employé par le Minitel et le Philips VG5000 (non
+traités ici). Module `sprite_hardware::ef9345`.
+
+**Sources** (lues le 2026-12-14) :
+
+- **Fiche technique** SGS-Thomson *EF9345 — HMOS2 single chip
+  semi-graphic display processor* (mars 1995, 38 pages ; PDF
+  <https://www.goto10.fr/minitel/specifications/ef9345.pdf>, texte
+  extrait par `pdftotext -layout`) : « General description » (formats 40
+  et 80 caractères par rangée, « 3 x 100 user definable character
+  generator in memory », « 8 x 100 semi-graphic quadrichrome
+  characters », jeux redéfinis « available only in 40 characters per row
+  format », points émis à 8 MHz en 40 colonnes, 12 MHz en 80, 50 ou 60 Hz,
+  312 ou 262 lignes selon `TGS0`) ; « Memory organization » (blocs de
+  1 Ko `Z` 0 à 15, lignes `Y` = 0, 1, 8 à 31, colonnes `X` = 0 à 39 ;
+  figure 11 : transcodage logique → physique, `Z` = bits 13–10 de
+  l'adresse physique) ; « 40 char/row character codes » (codes longs C,
+  B, A dans trois blocs successifs, figures 13 à 16 ; « C byte value
+  ranges from 00 to 03 and 20 to 7F » pour un jeu redéfini ; quadrichrome :
+  A = jeu ordonné de 4 couleurs, « higher ranking bits are ignored »,
+  « completed with implicit white value », tranche décalée de 2 bits à la
+  fois ; attribut R : demi-résolution verticale) ; « User defined
+  character generator in memory : DOR register » (cellule de 10 tranches
+  × 8 points, 4 cellules par tampon de 40 octets, figures 21 à 23 ;
+  tranche `NT` du code `C` en `Y = C/4`, `X = 4·NT + C mod 4`) ; registres
+  R0 à R7 (R0 : commande en écriture, état en lecture, bit 7 `BUSY` ; une
+  commande part quand on accède à un registre avec `XQR = 1`, bit 3 de
+  l'adresse ; « While Busy is set … Write COMMAND or any other register
+  access are ineffective » ; « at power on, the busy state is
+  undeterminated ») ; tableau 4 des commandes (KRF `$00`/`$01`, OCT
+  `$30`…, IND `$80 + r`) ; registres indirects TGS (1), MAT (2), PAT (3),
+  DOR (4), ROR (7), figure 37 ; figure 41 : application type avec 8 Ko.
+- **MAME 0.264** (étiquette `mame0264`, sources lues :
+  `src/devices/video/ef9345.cpp` et `.h`) : `indexram` (adresse = `X` +
+  32·`Y`… avec `b0` → bit 11, `b1` → bit 12, `d0` → bit 13, `d1` ignoré :
+  correspondance **identique** à la figure 11 pour les blocs 0 à 7, les
+  seuls qu'occupent 8 Ko) ; `bichrome40` (bit 0 de la tranche = point de
+  gauche), `quadrichrome40` (couleurs = 4 premiers bits de A, sinon 7,
+  bits 1–0 = point double de gauche), `makechar_24x40` (sélection du jeu
+  par B et DOR : G'0 `Z` = DOR3–0, G'10/G'11 `Z`3–1 = DOR6–4 et `Z`0 = B4,
+  quadrichrome `Z`3 = DOR7, `Z`2 = B5, `Z`1 = B3, `Z`0 = B4) ;
+  `ef9345_exec` (KRF écrit `a`, `a + $800`, `a + $1000`, soit les blocs Z,
+  Z+1, Z+2 ; OCT ; IND) ; rangée 0 de l'écran = rangée de service (`Y` =
+  `TGS5`), rangée `r` du bulk en `Y` = `YOR` + `r` − 1 (moins 24 au-delà
+  de 31).
+- **Wikipedia** « Thomson EF9345 »
+  (<https://en.wikipedia.org/wiki/Thomson_EF9345>) : résumé des formats et
+  des machines (confiance secondaire, sans chiffre retenu).
+
+**Décisions** (`ef9345.rs`) : format **40 colonnes en codes longs**
+seulement ; deux sortes de cellules redéfinies : **bichrome** (8×10
+points, 2 couleurs : bit à 1 = avant-plan, bits 6–4 de A ; à 0 = fond,
+bits 2–0) et **quadrichrome** (4×10 points doubles, 4 couleurs = les
+4 premiers bits de A, dans l'ordre des codes) ; un jeu = un bloc de 1 Ko
+= 100 caractères ; le caractère 0 du premier jeu est **vide** (cellules
+unies) ; en bichrome, un motif et son inverse partagent un caractère
+(couleurs échangées dans A ; point en haut à gauche = fond). Budget compté
+sur **toutes les frames** du sprite (diagnostic `ef9345.characters`).
+
+**Exclus (documenté)** : 80 colonnes (aucun jeu redéfini, d'après la
+fiche) ; codes courts et variables (sous-ensembles des codes longs) ;
+quadrichrome en demi-résolution verticale ; double hauteur, double
+largeur, clignotement, négatif, soulignement, masquage, incrustation
+(attributs laissés à 0) ; jeux de la ROM (G0, G10, G11, G20, G21 : voir
+`BAD_DUMP` dans `[alice]`) ; accès à la mémoire vidéo par DMA ou par le
+pointeur auxiliaire (inutile ici).
+
+**Désaccords et réserves** : MAME **n'applique pas** l'état `BUSY` aux
+écritures (toute écriture est prise) alors que la fiche les déclare
+ineffectives pendant une commande : la routine attend la fin de chaque
+commande (bit 7 de R0) comme l'exige la fiche ; un oubli ne se verrait pas
+dans MAME. MAME ignore `d1` (blocs 8 à 15, 16 Ko) : sans effet avec 8 Ko.
+MAME n'applique pas l'attribut d'incrustation (« insert ») aux cellules
+quadrichromes : laissé à 0. Confiance : **haute** (fiche du fabricant et
+MAME concordants pour tout ce qui est retenu).
+
+### [alice] Matra Alice 32 et Alice 90 — sprites en caractères redéfinis de l'EF9345 (demande de l'utilisateur, 2026-12-14, ADR-092)
+
+Machine absente du cahier d'inception : ajout demandé par l'utilisateur.
+Identifiant `alice` (aucun profil n'existait ; l'Alice dérive du TRS-80
+MC-10, mais son MC6847 est remplacé par l'EF9345, section `[ef9345]`).
+Tranche : profil, deux modes de sprites logiciels, exports natifs et
+6803, programme d'exemple sur cassette `.c10`, vérification dans MAME ;
+pas d'export BASIC (technique recommandée : ADR-092).
+
+**Sources** (lues le 2026-12-14) :
+
+- **MAME 0.264** `src/mame/trs/mc10.cpp` : pilotes `alice32` (1984,
+  « Matra & Hachette ») et `alice90` (1985, **clone** d'`alice32`,
+  `#define rom_alice90 rom_alice32` : mêmes ROM) ; MC6803 ; RAM en
+  `$3000` (`install_ram(0x3000, …)`) : 8 Ko par défaut, option 24 Ko
+  (`alice32`), 32 Ko (`alice90`) ; EF9345 en `map(0xbf20, 0xbf29)`
+  (registre = bits 2–0 de l'adresse, `XQR` = bit 3) ; écran
+  `set_refresh_hz(60)`, `set_size(336, 270)` ; `PALETTE(…).set_entries(8)`
+  (palette par défaut de MAME : bit 0 rouge, bit 1 vert, bit 2 bleu,
+  composantes 0 ou 255) ; ROM `alice32.rom` (16 Ko, CRC `c3854ddf`) et
+  `charset.rom` (8 Ko, CRC `b2f49eb3`, **`BAD_DUMP`**, commentaire « from
+  dcvg5k ») ; pilotes marqués `MACHINE_IMPERFECT_GRAPHICS` ; cassette
+  `alice32_cassette_formats` (`.cas`, `.c10`, `.k7`, lecteur de
+  `coco_cas.cpp`).
+- **Wikipedia** « Matra Alice » (<https://en.wikipedia.org/wiki/Matra_Alice>)
+  et **CPCWiki** « Matra Alice » (<https://cpcwiki.eu/index.php/Matra_Alice>) :
+  Alice 32 = 8 Ko de RAM, **8 Ko de mémoire vidéo**, 16 Ko de ROM ;
+  Alice 90 = 32 Ko de RAM, même mémoire vidéo, clavier complet (confiance
+  moyenne, concordant avec MAME).
+- **ROM de l'utilisateur** : `alice32.zip` (jeu de MAME, `alice32.rom`
+  `c3854ddf` et `charset.rom` `b2f49eb3`), lu **en place** par
+  `-rompath`, sans copie ni extraction.
+
+**Mesures** (sondes de `sprite-verify alice` en mode sonde, MAME 0.264,
+2026-12-14) : écran « MICROCOLOR BASIC 1.0 / COPYRIGHT 1982 MICROSOFT » ;
+`PRINT MEM` = 7 238 (8 Ko) ; registres de l'EF9345 après le démarrage du
+BASIC : `TGS` = `$10`, `MAT` = `$28`, `PAT` = `$67`, `DOR` = `$13`,
+`ROR` = `$08` ; page en codes longs dans les blocs 0, 1, 2 (C, B, A) ;
+jeu semi-graphique G'11 redéfini par le BASIC dans le bloc 3 ; blocs 4 à
+7 vides ; début du programme BASIC `$3346` ; pile `S` = `$4F90` (8 Ko),
+`$8F90` (`alice32 -ramsize 24K`), `$AF90` (`alice90`) ; `MEMSIZ` =
+`$4FFE`, `$8FFE`, `$AFFE`. `CLOADM` lit une cassette au format du Color
+Computer (bloc d'en-tête : nom sur 8 octets, type 2, deux octets nuls,
+adresse d'exécution, adresse de chargement, poids fort d'abord) ;
+**l'Alice n'a pas de commande du moteur** : le script de MAME doit lancer
+la lecture (`play()`) ; `CLOADM:EXEC` sur une ligne fonctionne. Capture de
+336×270 (une marge de 8 points et de 10 lignes autour des 25 rangées de
+40 cellules).
+
+**Décisions** (`profiles::alice`) :
+
+- palette fixe de **8 couleurs** (code R + 2V + 4B, RVB 0 ou 255 comme
+  MAME) ; palette du projet de 8 entrées, libres (une couleur par
+  cellule est choisie par l'octet A, sans registre de palette) ;
+- 2 modes : `sw-bichrome` (320×240, cellules 8×10, 2 couleurs par
+  cellule, jeux G'0, G'10, G'11 dans les blocs 4, 6, 7, `DOR` = `$34`,
+  **300 caractères**) et `sw-quadrichrome` (160×240 en points doubles,
+  cellules 4×10, 4 couleurs par cellule, jeux Q4 à Q7 dans les blocs 4 à
+  7, `DOR` = `$13` inchangé, **400 caractères**) ; cellule entièrement
+  opaque ou entièrement transparente (transparence par masque) ; taille
+  en cellules entières jusqu'à l'écran ; positionnement **à la cellule
+  près** ;
+- ratio des pixels **calculé** : point de 125 ns sur une ligne de 52 µs
+  utiles d'un téléviseur 625 lignes non entrelacé, environ 0,92 : retenu
+  carré (bichrome), large 2:1 en quadrichrome ; non mesuré ;
+- `DOR` = `$34` en bichrome **déplace** le jeu G'11 du BASIC (bloc 3 →
+  bloc 7) : les semi-graphiques du BASIC ne s'affichent plus tant que
+  `DOR` n'est pas remis à `$13` ; le quadrichrome garde `$13` ;
+- mémoire de l'exemple : option `memoire` = `8` (Alice 32, défaut),
+  `24` (Alice 32 avec extension de 16 Ko) ou `32` (Alice 90) ; programme
+  chargé en `$3400` (au-dessus du programme BASIC vide) et fini avant
+  `$4E00`, `$8E00` ou `$AE00` (sous la pile du BASIC) ; sinon pas
+  d'exemple, le manifeste le dit.
+
+**Formats** : `alice-chars` (`.alc` : N sur 2 octets puis 12 octets par
+caractère, R6, R7 et 10 tranches ; `.alf` : W, H en cellules, puis C, B, A
+par cellule, B = 0 transparente) ; `alice-asm` : routines `alice_chars` et
+`alice_draw` (MC6803, `vasm6800_oldstyle -m6803` ; attente de `BUSY`
+avant chaque accès ; interruptions masquées ; détruisent A, B, X ; non
+relogeables, variables à la suite du code), programme d'exemple
+`exemple.s` dont le binaire est **identique** aux octets de `exemple.c10`
+construite par l'éditeur à partir du code pré-assemblé (369 octets,
+`ALICE_EXAMPLE_CODE`, 50 octets de poids fort relogés à l'org), d'une
+table de paramètres, de la table des caractères et de la première
+frame ; le programme règle `DOR` et `ROR`, charge les caractères, remplit
+les 25 rangées de cellules unies, pose la frame à quatre positions au plus
+puis boucle.
+
+**Vérification** (`sprite-verify alice`, 2026-12-14, MAME 0.264 sans
+fenêtre ; à 4 s de temps émulé, frappe de `CLOADM:EXEC` et lecture de la
+cassette ; fin quand le 6803 tourne 10 images de suite sur la boucle
+finale ; mémoire chargée relue et comparée au binaire de vasm, hors des
+variables du programme ; capture de 336×270 comparée **entièrement**
+(90 720 pixels) au modèle `native::alice::Screen`, lui-même confronté à
+la peinture directe de l'image éditée) :
+
+| Cas | Contenu | Pilotes | Résultat |
+|---|---|---|---|
+| `bichrome-32` | 32×20, paires de couleurs (0,7) (1,6) (3,4) (2,5), motif et inverse, cellules unies et transparente | `alice32`, `alice90` | **0 pixel différent** |
+| `bichrome-40` | 40×30, diagonales, cellules transparentes | `alice32` | **0 pixel différent** |
+| `quadrichrome-12` | 12×20, 4 couleurs par cellule, cellule de 2 couleurs (complétée de blanc) et transparente | `alice32`, `alice90` | **0 pixel différent** |
+| `bichrome-bords` | 32×20 aux quatre coins et au centre, deux positions refusées (une colonne, une rangée de trop : rien d'écrit) | `alice32` | **0 pixel différent** |
+| `quadrichrome-bords` | 12×20, mêmes bords et refus | `alice90` | **0 pixel différent** |
+| `bichrome-plein` | 320×240, 300 caractères (G'0, G'10, G'11 pleins), trop grand pour `memoire=8`, `memoire=24` | `alice32 -ramsize 24K`, `alice90` | **0 pixel différent** |
+| `quadrichrome-plein` | 160×240, 400 caractères (Q4 à Q7 pleins), `memoire=32` | `alice90` | **0 pixel différent** |
+
+10 exécutions comparées, mémoire chargée identique au binaire dans toutes,
+boucle finale atteinte dans toutes (de 39,2 à 85,1 s de temps émulé,
+surtout la cassette). Aucun processus `mame` restant (`ps`) ; répertoires
+de travail sous `target/verify/alice/` seulement, sans ROM.
+
+**Désaccords et réserves** :
+
+- MAME règle l'écran à **60 Hz** (`set_refresh_hz(60)`) alors que l'Alice
+  est une machine française (SECAM/PÉRITEL, 50 Hz) et que le BASIC écrit
+  `TGS` = `$10` (bit 0 = 0 : 312 lignes, 50 Hz d'après la fiche) : sans
+  effet sur l'image capturée, mais les durées émulées ne sont pas celles
+  du matériel ;
+- `charset.rom` est marqué **`BAD_DUMP`** (copie du jeu du VG5000) :
+  l'éditeur n'affiche **aucun** caractère de la ROM (fond = caractère
+  vide redéfini), la vérification n'en dépend pas ; la rangée de service
+  et le texte du BASIC, eux, peuvent différer du matériel ;
+- MAME n'applique pas l'état `BUSY` (section `[ef9345]`) ;
+- `MACHINE_IMPERFECT_GRAPHICS` ; couleurs du signal réel, ratio des
+  pixels et clavier non mesurés ; rien d'essayé sur matériel ;
+- le premier modèle « Alice » (1983, MC6847, pilote `alice`) n'est
+  **pas** visé : il n'a pas d'EF9345.
+
 ### [atari-st] Atari ST / STE — sprites logiciels en bitplans (jalon 4)
 
 | Point | Valeur retenue | Confiance |
@@ -4518,7 +4725,7 @@ positions de la routine `sam_draw_masked` sont des colonnes d'octets
 
 L'outil `sprite-verify` (`cargo run -p sprite-verify -- <cible>`, cibles
 `spectrum`, `c64`, `c64-composite`, `cpc`, `cpcplus`, `cpcplus-composite`, `cpcplus-basic`, `msx1`, `msx1-composite`, `msx2`, `msx2-or`, `msx2-composite`, `msx2plus`, `turbor`, `sam`,
-`amiga`, `amiga-composite`, `aga`, `aga-composite`, `amiga-sw`, `archimedes`, `atari`, `next`, `next-composite`, `oric`, `rp6502`, `rp6502-basic`, `rp6502-composite`, `thomson`, `cga`, `ega`, `gwbasic`, `tandy`, `vga`, `plus4`, `plus4-basic`, `adam`, `hector` ou `all`) exécute les exports dans de vrais émulateurs et compare
+`amiga`, `amiga-composite`, `aga`, `aga-composite`, `amiga-sw`, `archimedes`, `atari`, `next`, `next-composite`, `oric`, `rp6502`, `rp6502-basic`, `rp6502-composite`, `thomson`, `cga`, `ega`, `gwbasic`, `tandy`, `vga`, `plus4`, `plus4-basic`, `adam`, `hector`, `alice` ou `all`) exécute les exports dans de vrais émulateurs et compare
 l'écran pixel par pixel (ou octet par octet) à un modèle indépendant de
 l'écran attendu. Chaque vérification contrôle aussi que les données
 exportées redonnent le dessin (« dessin ↔ données »). Fichiers, captures et

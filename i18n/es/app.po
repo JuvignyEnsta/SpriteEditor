@@ -1784,3 +1784,6 @@ msgstr "Atari 8 bits: {}."
 
 msgid "Les entrées sont les registres de couleur communs à tout l'écran (Maj+clic pour en choisir la couleur)."
 msgstr "Las entradas son los registros de color comunes a toda la pantalla (Mayús+clic para elegir su color)."
+
+msgid "au plus {max} caractères redéfinis pour les cellules différentes de toutes les frames"
+msgstr "como máximo {max} caracteres redefinidos para las celdas distintas de todos los frames"

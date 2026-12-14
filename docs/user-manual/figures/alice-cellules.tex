@@ -1,0 +1,56 @@
+% Matra Alice (EF9345) : une cellule bichrome de 8×10 et une cellule
+% quadrichrome de 4×10 points doubles, avec leurs octets réels.
+% Règles : crates/sprite-hardware/src/ef9345.rs (bichrome_cell,
+% quadrichrome_cell, slice_pointer) ; fiche de l'EF9345 (figures 13 à 15,
+% 21 à 23) ; MAME 0.264 ef9345.cpp (bichrome40, quadrichrome40) ;
+% références [ef9345] et [alice] de docs/hardware/verification.md.
+% Octets réels du test export::tests::alice_chars_reference_vector_and_manifest :
+% bichrome : tranches 7E FF … FF, C = 01, B = 80, A = 31 ;
+% quadrichrome : tranches E4, C = 01, B = E0, A = A5.
+\definecolor{alrouge}{HTML}{FF0000}
+\definecolor{aljaune}{HTML}{FFFF00}
+\definecolor{alvert}{HTML}{00FF00}
+\definecolor{almagenta}{HTML}{FF00FF}
+\begin{tikzpicture}[font=\footnotesize\sffamily,x=0.42cm,y=0.42cm]
+  % (a) Cellule bichrome 8×10.
+  \node[anchor=west,font=\small\bfseries\sffamily] at (-0.2,11.4)
+    {(a) bichrome : 8×10 points, 2 couleurs};
+  \foreach \y in {0,...,9} {
+    \foreach \x in {0,...,7} {
+      \pgfmathsetmacro{\c}{(\y==0 && (\x==0 || \x==7)) ? 1 : 0}
+      \ifdim\c pt>0.5pt
+        \fill[alrouge] (\x,9-\y) rectangle ++(1,1);
+      \else
+        \fill[aljaune] (\x,9-\y) rectangle ++(1,1);
+      \fi
+    }
+  }
+  \draw[step=1,gray!60] (0,0) grid (8,10);
+  \draw[thick] (0,0) rectangle (8,10);
+  \node[font=\tiny\ttfamily,anchor=west] at (8.3,9.5) {tranche 0 = 7E};
+  \node[font=\tiny\ttfamily,anchor=west] at (8.3,8.5) {tranches 1--9 = FF};
+  \node[font=\tiny,anchor=west,align=left] at (8.3,6.6)
+    {bit $p$ = point $p$\\depuis la gauche\\(1 = avant-plan)};
+  \node[font=\scriptsize,anchor=west,align=left] at (-0.2,-1.6)
+    {cellule de l'écran : C = \texttt{01} (caractère), B = \texttt{80}
+     (jeu G'0),\\ A = \texttt{31} : avant-plan 3 jaune (bits 6--4),
+     fond 1 rouge (bits 2--0)};
+
+  % (b) Cellule quadrichrome 4×10 points doubles.
+  \begin{scope}[shift={(17,0)}]
+    \node[anchor=west,font=\small\bfseries\sffamily] at (-0.2,11.4)
+      {(b) quadrichrome : 4×10 points doubles, 4 couleurs};
+    \foreach \c/\x in {black/0,alvert/1,almagenta/2,white/3} {
+      \fill[\c] (2*\x,0) rectangle ++(2,10);
+    }
+    \draw[step=1,gray!60] (0,0) grid (8,10);
+    \foreach \x in {0,...,3} { \draw[gray] (2*\x,0) -- ++(0,10); }
+    \draw[thick] (0,0) rectangle (8,10);
+    \node[font=\tiny\ttfamily,anchor=west] at (8.3,9.5) {tranches = E4};
+    \node[font=\tiny,anchor=west,align=left] at (8.3,7.6)
+      {point double $p$ :\\bits $2p+1$, $2p$ =\\rang de sa couleur};
+    \node[font=\scriptsize,anchor=west,align=left] at (-0.2,-1.6)
+      {C = \texttt{01}, B = \texttt{E0} (jeu Q4), A = \texttt{A5} =
+       masque des couleurs\\0, 2, 5, 7 (rangs 0 à 3, dans l'ordre des codes)};
+  \end{scope}
+\end{tikzpicture}

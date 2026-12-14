@@ -133,6 +133,12 @@ section~\ref{sec:mat-msx2-yae}).
     \enquote{\texttt{largeur et hauteur de 4 à 64 par pas de 4}} et
     \code{convert::fit\_size} arrondit chaque dimension au multiple
     supérieur, puis la borne : 10×3 → 12×4, 100×70 → 64×64 ;
+    \code{Cells \{cell, max\}} (14~décembre 2026, ADR-092) : largeur et
+    hauteur multiples de la cellule de caractère (8×10 ou 4×10 sur
+    l'Alice), au plus \code{max} ; \code{describe} donne
+    \enquote{\texttt{multiple de 8×10 (une cellule de caractère), max
+    320×240}} et \code{fit\_size} arrondit au multiple supérieur puis
+    borne, comme pour \code{Grid} ;
   \item \code{Constraint::ColorsPerBlock \{block, max\}} : au plus \code{max}
     couleurs matérielles distinctes parmi les pixels \textbf{opaques} de chaque
     bloc ; \code{Constraint::SpectrumAttributes} : par bloc 8×8, au plus deux
@@ -210,6 +216,18 @@ section~\ref{sec:mat-msx2-yae}).
     ATTRIBUTE de l'Enterprise (section~\ref{sec:mat-enterprise}). C'est la règle de masque de
     \code{YjkGroups} séparée de sa règle de couleurs, avec un bloc
     paramétrable ;
+  \item \code{Constraint::Ef9345Characters \{kind, max\}} (14~décembre
+    2026, ADR-092) : budget de caractères redéfinis de l'EF9345
+    (\code{kind} = \code{ef9345::CellKind::Bichrome} ou
+    \code{Quadrichrome} ; \code{max} = 300 ou 400 sur l'Alice). Règle
+    \emph{du sprite} sur \textbf{toutes ses frames} : \code{ef9345::glyphs}
+    compte les cellules différentes (caractère vide compris, cellules
+    identiques et, en bichrome, inverses partagées) ; au-delà,
+    \code{ef9345::sprite\_diagnostics} émet \code{ef9345.characters},
+    localisé sur le sprite. \code{block\_issues} ne la traite pas,
+    \code{screen\_constraint()} l'exclut, \code{attribute\_block()} rend
+    la cellule (grille et damier), la réparation assistée la saute (pas
+    de réparation automatique) ;
   \item \code{Constraint::HoldAndModify(HamMode)} (jalon~5, ADR-036 et
     ADR-037) : Hold-And-Modify de l'Amiga, dans un mode en couleur directe
     (\code{amiga-ocs/sw-ham6}, \code{HamMode::Ham6} ;
@@ -1876,6 +1894,79 @@ vérification : section~\ref{sec:verif-electron}.
     cellules de caractère, ordre des bits d'un octet d'écran et frame
     \code{electron-bitmap} (octets réels du vecteur de référence).}
   \label{fig:electron-ecran}
+\end{figure}
+
+\subsection{Matra Alice~32 et Alice~90 : EF9345 (ajout de l'utilisateur, 2026-12-14)}
+\label{sec:mat-alice}
+
+\fichier{profiles/alice.rs} et \fichier{ef9345.rs} (références
+\code{[alice]} et \code{[ef9345]}
+\cite{ef9345-ds,mame-ef9345,mame-alice,wiki-alice,cpcwiki-alice},
+ADR-092) décrivent la machine \code{alice}, placée avant le Lynx dans
+\code{IMPLEMENTED} : 41~machines et 170~modes au décompte de
+\code{sprite-cli profiles} du 14~décembre 2026. L'EF9345 n'a ni bitmap ni
+sprite matériel : deux modes logiciels en \textbf{caractères redéfinis}
+(tableau~\ref{tab:modes-alice}) ; \code{SpriteKind::Software},
+\code{Transparency::Mask}, \code{SizeRule::Cells}, palette
+\code{PaletteRule::Free} de 8~entrées (les couleurs se choisissent par
+cellule dans l'octet A, sans registre de palette), \code{limits: None}.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Modes de l'Alice (\fichier{profiles/alice.rs}).}
+  \label{tab:modes-alice}
+  \begin{tabularx}{\linewidth}{@{}lllllX@{}}
+    \toprule
+    Mode & Cellule & Écran & Jeux (blocs) & \texttt{DOR} & Contraintes \\
+    \midrule
+    \code{sw-bichrome} & 8×10 & 320×240 & G'0, G'10, G'11 (4, 6, 7) & \texttt{\$34} & \code{ColorsPerBlock\{8×10, 2\}}, \code{UniformBlockMask\{8×10\}}, \code{Ef9345Characters\{Bichrome, 300\}} ; \code{SQUARE} \\
+    \code{sw-quadrichrome} & 4×10 & 160×240 & Q4 à Q7 (4 à 7) & \texttt{\$13} & \code{ColorsPerBlock\{4×10, 4\}}, \code{UniformBlockMask\{4×10\}}, \code{Ef9345Characters\{Quadrichrome, 400\}} ; \code{WIDE} \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\paragraph{Module \code{ef9345}.} Indépendant de l'Alice (réutilisable
+pour un VG5000) : constantes \code{COLUMNS} (40), \code{BULK\_ROWS} (24),
+\code{SLICES} (10), \code{SET\_SIZE} (100), codes des commandes
+(\code{KRF\_WRITE\_INC}, \code{OCT\_WRITE\_MAIN}, \code{IND\_WRITE}) et
+numéros des registres indirects (\code{TGS}, \code{MAT}, \code{PAT},
+\code{DOR}, \code{ROR}) ; \code{CellKind} (\code{cell()},
+\code{colours()}, \code{dot\_width()}) ; \code{set\_code(j)} (0--3 puis
+32--127) ; \code{slice\_pointer(z, code, nt)} → (R6, R7) selon la
+figure~11 de la fiche, \textbf{identique} au calcul d'\code{indexram} de
+MAME pour les blocs 0 à~7 (test
+\code{slice\_pointers\_match\_mame\_indexram}) ; \code{quadrichrome\_b(z)},
+\code{dor(g0, g1, q)} ; \code{bichrome\_cell} (canonique : le point en haut
+à gauche est le fond, si bien qu'un motif et son inverse ont les mêmes
+tranches et seul A change) et \code{quadrichrome\_cell} (A = masque des
+couleurs présentes, rang de chaque point dans l'ordre des codes) rendent
+un \code{CellCode \{slices, attribute\}} ; \code{quadrichrome\_set(a)} et
+\code{dot\_colour} redonnent les couleurs comme \code{quadrichrome40} de
+MAME (4~premiers bits de A, complétés de blanc) ; \code{frame\_cell} code
+une cellule d'une frame (\code{None} : transparente) ; \code{glyphs}
+dresse la liste des caractères de toutes les frames (vide d'abord).
+
+\paragraph{Profil.} \code{PALETTE} : 8~couleurs, code = R + 2V + 4B, RVB
+0 ou 255 (palette par défaut de MAME) ; \code{EF9345\_PORT} =
+\hex{\$BF20} ; module \code{basic} : registres relevés au démarrage du
+BASIC (\code{TGS} = \hex{\$10}, \code{MAT} = \hex{\$28}, \code{PAT} =
+\hex{\$67}, \code{DOR} = \hex{\$13}, \code{ROR} = \hex{\$08}) ;
+\code{Sets \{kind, blocks, b\_bytes, dor\}} (\code{capacity()},
+\code{glyph(j)} → (bloc, octet B, code)) et \code{sets\_of(mode)} ;
+mémoire vidéo et pointeurs : figure~\ref{fig:ef9345}. Exclus et
+documentés (\code{verification.md} \code{[ef9345]}) : 80~colonnes, codes
+courts et variables, demi-résolution, double taille, attributs, jeux de
+la ROM. Exports : section~\ref{sec:exp-alice} ; vérification :
+section~\ref{sec:verif-alice}.
+
+\begin{figure}[htbp]
+  \centering
+  \resizebox{\linewidth}{!}{\input{figures/fig-ef9345.tex}}
+  \caption{EF9345 de l'Alice : (a) mémoire vidéo de 8~Ko, page du BASIC
+    et jeux de l'éditeur ; (b) registres vus du MC6803 ; (c) pointeur
+    principal R6/R7 d'une tranche ; (d) octets C, B, A d'une cellule en
+    bichrome et en quadrichrome.}
+  \label{fig:ef9345}
 \end{figure}
 
 \subsection{Thomson TO9 : mode attributs (jalon~5)}

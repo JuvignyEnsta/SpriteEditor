@@ -588,6 +588,25 @@ pub enum SizeRule {
         /// C64, sans limite inférieure au total).
         max_per_row: u32,
     },
+    /// Largeur multiple de `cell.width` et hauteur multiple de
+    /// `cell.height`, jusqu'à `max` : sprite logiciel fait de **cellules de
+    /// caractère redéfinies** (EF9345 de l'Alice : 8×10, ou 4×10 points
+    /// doubles en quadrichrome). Chaque cellule devient un caractère.
+    ///
+    /// ```
+    /// use sprite_core::Size;
+    /// use sprite_hardware::model::SizeRule;
+    /// let r = SizeRule::Cells { cell: Size::new(8, 10), max: Size::new(320, 240) };
+    /// assert!(r.accepts(Size::new(16, 20)));
+    /// assert!(!r.accepts(Size::new(16, 16)));
+    /// assert!(!r.accepts(Size::new(328, 10)));
+    /// ```
+    Cells {
+        /// Taille d'une cellule.
+        cell: Size,
+        /// Taille maximale (l'écran).
+        max: Size,
+    },
 }
 
 impl SizeRule {
@@ -611,10 +630,13 @@ impl SizeRule {
             SizeRule::Grid { step, min, max } => [size.width, size.height]
                 .iter()
                 .all(|&d| d >= min && d <= max && d.is_multiple_of(step.max(1))),
-            SizeRule::TileMultiple { tile, max, .. } => {
+            SizeRule::TileMultiple {
+                tile: cell, max, ..
+            }
+            | SizeRule::Cells { cell, max } => {
                 size.is_valid()
-                    && size.width.is_multiple_of(tile.width.max(1))
-                    && size.height.is_multiple_of(tile.height.max(1))
+                    && size.width.is_multiple_of(cell.width.max(1))
+                    && size.height.is_multiple_of(cell.height.max(1))
                     && size.width <= max.width
                     && size.height <= max.height
             }
@@ -667,6 +689,13 @@ impl SizeRule {
                 large.height,
                 tile.width,
                 tile.height,
+                max.width,
+                max.height
+            ),
+            SizeRule::Cells { cell, max } => tr!(
+                "multiple de {}×{} (une cellule de caractère), max {}×{}",
+                cell.width,
+                cell.height,
                 max.width,
                 max.height
             ),
@@ -777,6 +806,18 @@ pub enum Constraint {
     /// l'écran appartiennent au même groupe (violet/vert si bit 7 = 0,
     /// bleu/orange si bit 7 = 1) ; noir et blanc vont avec les deux.
     AppleHgrGroups,
+    /// Caractères redéfinis de l'EF9345 (Alice ; voir [`crate::ef9345`]) :
+    /// chaque cellule de `kind.cell()` du sprite, **entièrement opaque ou
+    /// entièrement transparente**, devient un caractère d'au plus
+    /// `kind.colours()` couleurs ; les cellules différentes de **toutes les
+    /// frames** d'un sprite demandent au plus `max` caractères (jeux rangés
+    /// dans la mémoire vidéo).
+    Ef9345Characters {
+        /// Sorte de cellule (bichrome 8×10 ou quadrichrome 4×10).
+        kind: crate::ef9345::CellKind,
+        /// Caractères redéfinis disponibles.
+        max: u16,
+    },
 }
 
 /// Limites de sprites matériels (contexte de scène).
@@ -1423,6 +1464,7 @@ impl ModeProfile {
             | Constraint::SharedColorsPerBlock { block, .. } => Some(*block),
             Constraint::YjkGroups | Constraint::YjkPalette => Some(Size::new(4, 1)),
             Constraint::UniformBlockMask { block } => Some(*block),
+            Constraint::Ef9345Characters { kind, .. } => Some(kind.cell()),
             Constraint::ColorsPerSpriteLine { .. }
             | Constraint::HoldAndModify(_)
             | Constraint::AppleHgrGroups
@@ -1488,6 +1530,7 @@ impl ModeProfile {
                     | Constraint::YjkPalette
                     | Constraint::FillMode
                     | Constraint::Shr640Columns
+                    | Constraint::Ef9345Characters { .. }
             )
         })
     }

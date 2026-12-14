@@ -7394,6 +7394,434 @@ sprite:
     )
 }
 
+// ---------------------------------------------------------------------------
+// Matra Alice 32 et Alice 90 (MC6803, vasm6800_oldstyle -m6803)
+// ---------------------------------------------------------------------------
+
+/// Routines 6803 de l'Alice (`vasm6800_oldstyle -m6803`) pour les formats
+/// de [`crate::native::alice`] : `alice_chars` charge une table des
+/// caractères `.alc` dans la mémoire vidéo de l'EF9345, `alice_draw`
+/// écrit une frame `.alf` dans la page.
+///
+/// - Registres de l'EF9345 : `$BF20`–`$BF27` (R0 à R7), `$BF28` (R0 avec
+///   `XQR` : lance la commande) ; avant toute écriture, attente de la fin
+///   de la commande précédente (bit 7 de R0, *busy* : « register access
+///   is then restricted ») ;
+/// - `alice_chars` : entrée `X` = table (nombre de caractères sur
+///   2 octets, puis 12 octets par caractère : R6, R7, 10 tranches) ; une
+///   commande `OCT` (`$30`) par tranche ;
+/// - `alice_draw` : entrée `X` = frame (`W`, `H` en cellules, puis 3 octets
+///   C, B, A par cellule, B = 0 transparente), `A` = colonne (0 à 39), `B`
+///   = rangée du bulk (0 à 23) ; une commande `KRF` (`$00`) par cellule
+///   opaque, page en bloc 0 avec `YOR` = 8 (`ROR` = `$08`, valeur du
+///   BASIC) : tampon `Y = 8 + rangée` ; sortie `C` = 0 dessiné (ou frame
+///   vide), `C` = 1 et rien d'écrit si `colonne + W > 40` ou `rangée + H >
+///   24` ; positionnement **à la cellule** (8 points, 10 lignes) ; pas de
+///   masque au point près (cellules entières) ;
+/// - détruisent `A`, `B`, `X` ; préservent le reste ; `CC` rendu tel qu'à
+///   l'entrée (sauf `C` de `alice_draw`) ; interruptions masquées pendant
+///   l'appel ; 3 octets de pile avec l'adresse de retour ; variables
+///   (10 octets) à la suite du code : **non relogeable**, assemblé à
+///   l'adresse de l'`org` du fichier qui l'inclut.
+pub const ALICE_SPRITE: &str = r#"; ---------------------------------------------------------------------------
+; alice_chars, alice_draw : sprites en caractères redéfinis de l'EF9345 (formats alice-chars).
+;   CPU MC6803, vasm6800_oldstyle -m6803 ; Matra Alice 32 et Alice 90.
+;   alice_chars : X = table des caractères (N sur 2 octets, puis R6, R7, 10 tranches).
+;   alice_draw : X = frame (W, H, puis C, B, A par cellule ; B = 0 : transparente),
+;   A = colonne (0-39), B = rangée (0-23) ; page en bloc 0, ROR = $08.
+;   Sortie : C = 0 dessiné ; C = 1 et rien d'écrit si colonne + W > 40 ou rangée + H > 24.
+;   Détruisent A, B, X ; interruptions masquées pendant l'appel ; variables à la suite du code.
+; ---------------------------------------------------------------------------
+EF_R0   equ     $BF20           ; R0 : état (bit 7 = occupé)
+EF_R1   equ     $BF21
+EF_R2   equ     $BF22
+EF_R3   equ     $BF23
+EF_R6   equ     $BF26
+EF_R7   equ     $BF27
+EF_EXEC equ     $BF28           ; R0 avec XQR : commande lancée
+ef_wait:
+        tst     EF_R0           ; attente de la fin de la commande en cours
+        bmi     ef_wait
+        rts
+alice_chars:
+        tpa
+        psha
+        sei
+        ldd     0,x             ; nombre de caractères
+        std     >ac_n
+        beq     ac_end
+        inx
+        inx
+ac_char:
+        ldaa    0,x             ; R6 du caractère
+        staa    >ac_r6
+        ldaa    1,x             ; R7 de la tranche 0
+        staa    >ac_r7
+        inx
+        inx
+        ldab    #10             ; 10 tranches
+ac_slice:
+        bsr     ef_wait
+        ldaa    0,x
+        staa    EF_R1
+        ldaa    >ac_r6
+        staa    EF_R6
+        ldaa    >ac_r7
+        staa    EF_R7
+        adda    #4              ; tranche suivante : X + 4
+        staa    >ac_r7
+        ldaa    #$30            ; OCT : R1 -> mémoire (pointeur principal)
+        staa    EF_EXEC
+        inx
+        decb
+        bne     ac_slice
+        ldd     >ac_n
+        subd    #1
+        std     >ac_n
+        bne     ac_char
+ac_end:
+        pula
+        tap
+        rts
+alice_draw:
+        staa    >ad_col
+        stab    >ad_row
+        tpa
+        psha
+        sei
+        ldaa    1,x             ; H
+        beq     ad_ok
+        staa    >ad_h
+        adda    >ad_row
+        bcs     ad_out
+        cmpa    #24
+        bhi     ad_out          ; au-delà de la rangée 23
+        ldab    0,x             ; W
+        beq     ad_ok
+        stab    >ad_w
+        addb    >ad_col
+        bcs     ad_out
+        cmpb    #40
+        bhi     ad_out          ; au-delà de la colonne 39
+        ldaa    >ad_row
+        adda    #8              ; Y = 8 + rangée (YOR = 8)
+        staa    >ad_y
+        inx
+        inx
+ad_line:
+        ldaa    >ad_col
+        staa    >ad_x
+        ldab    >ad_w
+ad_cell:
+        ldaa    1,x             ; octet B ; 0 = cellule transparente
+        beq     ad_skip
+ad_wait:
+        tst     EF_R0           ; attente de la fin de la commande en cours
+        bmi     ad_wait
+        staa    EF_R2
+        ldaa    0,x
+        staa    EF_R1
+        ldaa    2,x
+        staa    EF_R3
+        ldaa    >ad_y
+        staa    EF_R6
+        ldaa    >ad_x
+        staa    EF_R7
+        clra                    ; KRF : R1, R2, R3 -> C, B, A
+        staa    EF_EXEC
+ad_skip:
+        inx
+        inx
+        inx
+        inc     >ad_x
+        decb
+        bne     ad_cell
+        inc     >ad_y
+        dec     >ad_h
+        bne     ad_line
+ad_ok:
+        pula
+        tap
+        clc                     ; C = 0
+        rts
+ad_out:
+        pula
+        tap
+        sec                     ; C = 1 : refusé
+        rts
+ac_n    fdb     0
+ac_r6   fcb     0
+ac_r7   fcb     0
+ad_col  fcb     0
+ad_row  fcb     0
+ad_w    fcb     0
+ad_h    fcb     0
+ad_x    fcb     0
+ad_y    fcb     0
+"#;
+
+/// Programme principal de l'exemple Alice (après [`ALICE_SPRITE`]) : lit
+/// ses paramètres dans la table `params` qui le suit (voir
+/// [`alice_example_params`]).
+const ALICE_DRIVER: &str = r#"start:
+        sei                     ; interruptions masquées
+        jsr     ef_wait
+        ldaa    >params         ; DOR : adresses des jeux redéfinis
+        staa    EF_R1
+        ldaa    #$84            ; IND : R1 -> DOR
+        staa    EF_EXEC
+        jsr     ef_wait
+        ldaa    #$08            ; ROR : page en bloc 0, YOR = 8
+        staa    EF_R1
+        ldaa    #$87            ; IND : R1 -> ROR
+        staa    EF_EXEC
+        ldx     >params+10      ; table des caractères
+        jsr     alice_chars
+        clra
+        staa    >ex_row         ; rangée de l'écran (0 = rangée de service)
+        staa    >ex_y           ; Y du tampon : 0, puis 8 à 31
+ex_line:
+        clrb                    ; colonne
+ex_cell:
+        jsr     ef_wait
+        clra
+        staa    EF_R1           ; C = 0 : caractère vide
+        ldaa    >params+1
+        staa    EF_R2           ; B du premier jeu
+        pshb
+        addb    >ex_row
+        andb    #7
+        ldx     #params+2       ; A : couleur (colonne + rangée) mod 8
+        abx
+        ldaa    0,x
+        staa    EF_R3
+        pulb
+        ldaa    >ex_y
+        staa    EF_R6
+        stab    EF_R7
+        clra                    ; KRF : R1, R2, R3 -> C, B, A
+        staa    EF_EXEC
+        incb
+        cmpb    #40
+        bne     ex_cell
+        ldaa    >ex_y
+        bne     ex_next
+        ldaa    #7              ; après la rangée de service : Y = 8
+ex_next:
+        inca
+        staa    >ex_y
+        inc     >ex_row
+        ldaa    >ex_row
+        cmpa    #25
+        bne     ex_line
+        ldaa    >params+14      ; nombre de positions
+        staa    >ex_n
+        ldx     #params+15
+        stx     >ex_p
+ex_draw:
+        ldaa    >ex_n
+        beq     done
+        ldx     >ex_p
+        ldaa    0,x             ; colonne
+        ldab    1,x             ; rangée
+        inx
+        inx
+        stx     >ex_p
+        ldx     >params+12      ; frame
+        jsr     alice_draw
+        dec     >ex_n
+        bra     ex_draw
+done:
+        bra     done            ; boucle finale
+ex_row  fcb     0
+ex_y    fcb     0
+ex_n    fcb     0
+ex_p    fdb     0
+"#;
+
+/// Octets produits par `vasm6800_oldstyle -m6803` pour [`ALICE_SPRITE`]
+/// suivi du programme principal de l'exemple, assemblés en
+/// [`crate::native::alice::Memory::ORG`] (`$3400`) ; le test
+/// `alice_example_matches_vasm` les compare à l'assemblage de `exemple.s`
+/// quand vasm est présent.
+#[rustfmt::skip]
+pub const ALICE_EXAMPLE_CODE: &[u8] = &[
+    0x7D, 0xBF, 0x20, 0x2B, 0xFB, 0x39, 0x07, 0x36, 0x0F, 0xEC, 0x00, 0xFD,
+    0x34, 0xCA, 0x27, 0x3C, 0x08, 0x08, 0xA6, 0x00, 0xB7, 0x34, 0xCC, 0xA6,
+    0x01, 0xB7, 0x34, 0xCD, 0x08, 0x08, 0xC6, 0x0A, 0x8D, 0xDE, 0xA6, 0x00,
+    0xB7, 0xBF, 0x21, 0xB6, 0x34, 0xCC, 0xB7, 0xBF, 0x26, 0xB6, 0x34, 0xCD,
+    0xB7, 0xBF, 0x27, 0x8B, 0x04, 0xB7, 0x34, 0xCD, 0x86, 0x30, 0xB7, 0xBF,
+    0x28, 0x08, 0x5A, 0x26, 0xDF, 0xFC, 0x34, 0xCA, 0x83, 0x00, 0x01, 0xFD,
+    0x34, 0xCA, 0x26, 0xC6, 0x32, 0x06, 0x39, 0xB7, 0x34, 0xCE, 0xF7, 0x34,
+    0xCF, 0x07, 0x36, 0x0F, 0xA6, 0x01, 0x27, 0x66, 0xB7, 0x34, 0xD1, 0xBB,
+    0x34, 0xCF, 0x25, 0x62, 0x81, 0x18, 0x22, 0x5E, 0xE6, 0x00, 0x27, 0x56,
+    0xF7, 0x34, 0xD0, 0xFB, 0x34, 0xCE, 0x25, 0x52, 0xC1, 0x28, 0x22, 0x4E,
+    0xB6, 0x34, 0xCF, 0x8B, 0x08, 0xB7, 0x34, 0xD3, 0x08, 0x08, 0xB6, 0x34,
+    0xCE, 0xB7, 0x34, 0xD2, 0xF6, 0x34, 0xD0, 0xA6, 0x01, 0x27, 0x22, 0x7D,
+    0xBF, 0x20, 0x2B, 0xFB, 0xB7, 0xBF, 0x22, 0xA6, 0x00, 0xB7, 0xBF, 0x21,
+    0xA6, 0x02, 0xB7, 0xBF, 0x23, 0xB6, 0x34, 0xD3, 0xB7, 0xBF, 0x26, 0xB6,
+    0x34, 0xD2, 0xB7, 0xBF, 0x27, 0x4F, 0xB7, 0xBF, 0x28, 0x08, 0x08, 0x08,
+    0x7C, 0x34, 0xD2, 0x5A, 0x26, 0xD1, 0x7C, 0x34, 0xD3, 0x7A, 0x34, 0xD1,
+    0x26, 0xC0, 0x32, 0x06, 0x0C, 0x39, 0x32, 0x06, 0x0D, 0x39, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x0F, 0xBD, 0x34, 0x00,
+    0xB6, 0x35, 0x71, 0xB7, 0xBF, 0x21, 0x86, 0x84, 0xB7, 0xBF, 0x28, 0xBD,
+    0x34, 0x00, 0x86, 0x08, 0xB7, 0xBF, 0x21, 0x86, 0x87, 0xB7, 0xBF, 0x28,
+    0xFE, 0x35, 0x7B, 0xBD, 0x34, 0x06, 0x4F, 0xB7, 0x35, 0x6C, 0xB7, 0x35,
+    0x6D, 0x5F, 0xBD, 0x34, 0x00, 0x4F, 0xB7, 0xBF, 0x21, 0xB6, 0x35, 0x72,
+    0xB7, 0xBF, 0x22, 0x37, 0xFB, 0x35, 0x6C, 0xC4, 0x07, 0xCE, 0x35, 0x73,
+    0x3A, 0xA6, 0x00, 0xB7, 0xBF, 0x23, 0x33, 0xB6, 0x35, 0x6D, 0xB7, 0xBF,
+    0x26, 0xF7, 0xBF, 0x27, 0x4F, 0xB7, 0xBF, 0x28, 0x5C, 0xC1, 0x28, 0x26,
+    0xD1, 0xB6, 0x35, 0x6D, 0x26, 0x02, 0x86, 0x07, 0x4C, 0xB7, 0x35, 0x6D,
+    0x7C, 0x35, 0x6C, 0xB6, 0x35, 0x6C, 0x81, 0x19, 0x26, 0xBB, 0xB6, 0x35,
+    0x7F, 0xB7, 0x35, 0x6E, 0xCE, 0x35, 0x80, 0xFF, 0x35, 0x6F, 0xB6, 0x35,
+    0x6E, 0x27, 0x17, 0xFE, 0x35, 0x6F, 0xA6, 0x00, 0xE6, 0x01, 0x08, 0x08,
+    0xFF, 0x35, 0x6F, 0xFE, 0x35, 0x7D, 0xBD, 0x34, 0x4F, 0x7A, 0x35, 0x6E,
+    0x20, 0xE4, 0x20, 0xFE, 0x00, 0x00, 0x00, 0x00, 0x00,
+];
+
+/// Positions, dans [`ALICE_EXAMPLE_CODE`], des octets de poids fort des
+/// adresses absolues internes (variables, `params`, sous-programmes) :
+/// assemblé en `org` (multiple de 256), chacun vaut `org >> 8` de plus que
+/// pour `$3400` ; relevées en assemblant en `$3400` et en `$3500`.
+pub const ALICE_RELOCATIONS: &[usize] = &[
+    12, 21, 26, 40, 46, 54, 66, 72, 80, 83, 93, 96, 109, 112, 121, 126, 131, 134, 137, 162, 168,
+    181, 187, 190, 214, 217, 228, 241, 244, 248, 251, 255, 262, 269, 274, 284, 302, 310, 313, 316,
+    323, 326, 329, 332, 335, 340, 349, 352, 355, 358,
+];
+
+/// Position de l'étiquette `start` (point d'entrée) dans
+/// [`ALICE_EXAMPLE_CODE`].
+pub const ALICE_EXAMPLE_START: u16 = 0xD4;
+
+/// Position de la boucle finale (`BRA *`) dans [`ALICE_EXAMPLE_CODE`].
+pub const ALICE_EXAMPLE_LOOP: u16 = 0x16A;
+
+/// Variables des routines (`ac_n` à `ad_y`) et du programme principal
+/// (`ex_row` à `ex_p`) dans [`ALICE_EXAMPLE_CODE`] : octets que le
+/// programme modifie en tournant (à exclure d'une comparaison de la mémoire
+/// après exécution).
+pub const ALICE_VARIABLES: &[std::ops::Range<usize>] = &[0xCA..0xD4, 0x16C..0x171];
+
+/// Taille des routines [`ALICE_SPRITE`] seules (code et variables), au début
+/// de [`ALICE_EXAMPLE_CODE`].
+pub const ALICE_SPRITE_LEN: usize = 0xD4;
+
+/// Code de l'exemple Alice assemblé en `org` (multiple de 256) :
+/// [`ALICE_EXAMPLE_CODE`] relogé.
+pub fn alice_example_code(org: u16) -> Vec<u8> {
+    let mut code = ALICE_EXAMPLE_CODE.to_vec();
+    let delta = ((org >> 8) as u8).wrapping_sub(0x34);
+    for &at in ALICE_RELOCATIONS {
+        code[at] = code[at].wrapping_add(delta);
+    }
+    code
+}
+
+/// Paramètres du programme d'exemple Alice.
+#[derive(Debug, Clone, Copy)]
+pub struct AliceExample<'a> {
+    /// Organisation mémoire (option `memoire`).
+    pub memory: crate::native::alice::Memory,
+    /// Jeux redéfinis du mode.
+    pub sets: sprite_hardware::profiles::alice::Sets,
+    /// Fichier de la table des caractères inclus (`incbin`).
+    pub chars: &'a str,
+    /// Fichier de la frame inclus (`incbin`).
+    pub frame: &'a str,
+    /// Longueur de la table des caractères (octets).
+    pub chars_len: usize,
+    /// Positions (colonne, rangée du bulk) de la frame.
+    pub positions: &'a [(u8, u8)],
+}
+
+/// Octets A du fond de l'exemple : couleur `(colonne + rangée) mod 8`
+/// (rangée 0 = rangée de service), cellule unie.
+pub fn alice_background(e: &AliceExample<'_>) -> [u8; 8] {
+    std::array::from_fn(|c| crate::native::alice::plain_attribute(e.sets.kind, c as u8))
+}
+
+/// Adresses de la table des caractères et de la frame dans l'exemple
+/// (après le code et la table `params` de `15 + 2n` octets).
+pub fn alice_example_addresses(e: &AliceExample<'_>) -> (u16, u16) {
+    let chars = crate::native::alice::Memory::ORG
+        + (ALICE_EXAMPLE_CODE.len() + 15 + 2 * e.positions.len()) as u16;
+    (chars, chars + e.chars_len as u16)
+}
+
+/// Table `params` du programme d'exemple : `DOR`, octet B du premier jeu,
+/// 8 octets A du fond, adresses de la table des caractères et de la frame
+/// (poids fort d'abord), nombre de positions, positions (colonne, rangée).
+pub fn alice_example_params(e: &AliceExample<'_>) -> Vec<u8> {
+    let (chars, frame) = alice_example_addresses(e);
+    let mut out = vec![e.sets.dor, e.sets.b_bytes.first().copied().unwrap_or(0)];
+    out.extend(alice_background(e));
+    out.extend(chars.to_be_bytes());
+    out.extend(frame.to_be_bytes());
+    out.push(e.positions.len() as u8);
+    for &(c, r) in e.positions {
+        out.extend([c, r]);
+    }
+    out
+}
+
+/// Octets chargés en [`crate::native::alice::Memory::ORG`] par le
+/// programme d'exemple : [`ALICE_EXAMPLE_CODE`], table
+/// [`alice_example_params`], table des caractères `chars` (`.alc`), frame
+/// `frame` (`.alf`).
+pub fn alice_example_binary(e: &AliceExample<'_>, chars: &[u8], frame: &[u8]) -> Vec<u8> {
+    let mut out = ALICE_EXAMPLE_CODE.to_vec();
+    out.extend(alice_example_params(e));
+    out.extend_from_slice(chars);
+    out.extend_from_slice(frame);
+    out
+}
+
+/// Source `vasm6800_oldstyle` du programme d'exemple Alice :
+/// `vasm6800_oldstyle -m6803 -Fbin -o exemple.bin exemple.s` produit
+/// exactement les octets de [`alice_example_binary`].
+pub fn alice_example_source(e: &AliceExample<'_>) -> String {
+    use std::fmt::Write as _;
+    let org = crate::native::alice::Memory::ORG;
+    let mut pos = String::new();
+    for &(c, r) in e.positions {
+        // Écriture dans une String : ne peut pas échouer.
+        let _ = writeln!(pos, "        fcb     {c},{r}");
+    }
+    let bg = alice_background(e)
+        .iter()
+        .map(|v| format!("${v:02X}"))
+        .collect::<Vec<_>>()
+        .join(",");
+    format!(
+        r#"; Programme Alice 32 / Alice 90 d'exemple généré par l'éditeur de sprites rétro.
+; CPU MC6803 ; assemblage : vasm6800_oldstyle -m6803 -Fbin -o exemple.bin exemple.s
+; Binaire brut chargé en ${org:04X}, entrée en start ; exemple.c10 contient ces octets (CLOADM puis EXEC).
+; Mémoire : {kib} Ko, programme et données de ${org:04X} à ${end:04X} au plus.
+        org     ${org:04X}
+{draw}{driver}params:
+        fcb     ${dor:02X}             ; DOR : adresses des jeux redéfinis
+        fcb     ${b:02X}             ; B du premier jeu
+        fcb     {bg}  ; A du fond
+        fdb     chars
+        fdb     frame
+        fcb     {n}               ; nombre de positions
+{pos}chars:
+        incbin  "{chars}"
+frame:
+        incbin  "{frame}"
+"#,
+        kib = e.memory.kib(),
+        end = e.memory.end() - 1,
+        draw = ALICE_SPRITE,
+        driver = ALICE_DRIVER,
+        dor = e.sets.dor,
+        b = e.sets.b_bytes.first().copied().unwrap_or(0),
+        n = e.positions.len(),
+        chars = e.chars,
+        frame = e.frame,
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::{fill, match_template};

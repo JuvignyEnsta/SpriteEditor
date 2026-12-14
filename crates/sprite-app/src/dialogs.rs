@@ -1476,6 +1476,9 @@ fn mode_info(app: &EditorApp, ui: &mut egui::Ui) {
                         ham.label(),
                         ham.base_entries()
                     ),
+                    Constraint::Ef9345Characters { max, .. } => tr!(
+                        "au plus {max} caractères redéfinis pour les cellules différentes de toutes les frames"
+                    ),
                 })
                 .collect::<Vec<_>>()
                 .join(", "),

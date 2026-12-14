@@ -15,6 +15,8 @@
 //! - [`clash`] : gestion du color clash comme sur la machine (mode attributs) ;
 //! - [`quantize`] : réduction de couleurs (median cut) ;
 //! - [`convert`] : conversion entre machines/modes avec rapport de pertes ;
+//! - [`ef9345`] : processeur vidéo Thomson EF9345 (Alice) : cellules,
+//!   caractères redéfinis, budget de caractères ;
 //! - [`compose`] : sprites composés (plusieurs sprites matériels
 //!   superposés) : décomposition déterministe, diagnostics, réparation ;
 //! - [`color_wheel`] : géométrie du sélecteur « roue » (anneau de teinte,
@@ -33,6 +35,7 @@ pub mod color_wheel;
 pub mod compose;
 pub mod context;
 pub mod convert;
+pub mod ef9345;
 pub mod fill;
 pub mod ham;
 pub mod line_palette;

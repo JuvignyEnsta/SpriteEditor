@@ -6,7 +6,7 @@
 //! partir de la documentation ; les encodages non triviaux ont en plus un
 //! décodeur inverse testé en aller-retour (Spectrum, C64, MSX1, MSX2, CPC Plus,
 //! Amiga OCS et AGA en sprites et en bitplans, Atari ST, Next, SAM MODE 4,
-//! PC VGA, PC CGA (160×100 et 320×200), PC EGA (modes 0Dh et 10h), Tandy 1000 (Video II 640×200), Commodore Plus/4 (modèle d'écran du TED,
+//! Alice (`alice::Screen`, modèle de l'EF9345), PC VGA, PC CGA (160×100 et 320×200), PC EGA (modes 0Dh et 10h), Tandy 1000 (Video II 640×200), Commodore Plus/4 (modèle d'écran du TED,
 //! `plus4::Screen`), Graphic II du TMS9918A/9928A (`tms_graphic2::Screen`), MSX2 en mode bitmap, Enterprise (mode PIXEL), DAI, Camputers Lynx (`lynx::decode_frame` et
 //! `lynx::Screen`, cassette `lynx_tap`), octet CPC ; Thomson et Oric sont vérifiés par un modèle de l'écran
 //! dans `sprite-verify`). Les octets YJK du MSX2+ se relisent avec
@@ -18,6 +18,7 @@
 
 pub mod adam_dsk;
 pub mod adf;
+pub mod alice;
 pub mod amiga;
 pub mod amiga_planar;
 pub mod apple2;

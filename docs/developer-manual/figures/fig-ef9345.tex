@@ -1,0 +1,93 @@
+% Thomson EF9345 de l'Alice : mémoire vidéo de 8 Ko (blocs Z 0 à 7),
+% registres vus du MC6803, pointeur R6/R7 et codes longs C, B, A.
+% Sources : crates/sprite-hardware/src/ef9345.rs (slice_pointer,
+% quadrichrome_b, dor, bichrome_cell, quadrichrome_cell),
+% crates/sprite-hardware/src/profiles/alice.rs (Sets, BICHROME,
+% QUADRICHROME, basic), crates/sprite-formats/src/asm.rs (ALICE_SPRITE) ;
+% fiche de l'EF9345 (figures 11, 13 à 15, 21 à 23, tableau 4) ; MAME 0.264
+% ef9345.cpp (indexram, makechar_24x40), mc10.cpp (map 0xbf20-0xbf29) ;
+% mesures de sprite-verify alice (DOR = $13, ROR = $08 au démarrage du
+% BASIC, G'11 du BASIC dans le bloc 3).
+\begin{tikzpicture}[
+    blk/.style={draw, minimum width=3.4cm, minimum height=0.55cm, font=\scriptsize, inner sep=1pt, anchor=south west},
+    reg/.style={draw, minimum width=1.25cm, minimum height=0.5cm, font=\scriptsize\ttfamily, inner sep=0pt},
+    bit/.style={draw, minimum width=0.62cm, minimum height=0.48cm, font=\tiny\ttfamily, inner sep=0pt},
+    ttl/.style={font=\footnotesize\bfseries, anchor=west},
+    txt/.style={font=\scriptsize, anchor=west, align=left}]
+  % --- (a) Mémoire vidéo ------------------------------------------------------
+  \node[ttl] at (-0.2,6.1) {(a) mémoire vidéo (8 Ko, blocs $Z$ de 1 Ko)};
+  \foreach \z/\t/\c in {
+      0/{page : octets C}/blue!12,
+      1/{page : octets B}/blue!12,
+      2/{page : octets A}/blue!12,
+      3/{G'11 du BASIC}/gray!15,
+      4/{G'0 \textbar{} Q4}/orange!25,
+      5/{-- \textbar{} Q5}/orange!12,
+      6/{G'10 \textbar{} Q6}/orange!25,
+      7/{G'11 \textbar{} Q7}/orange!25} {
+    \node[blk, fill=\c] at (0.9,5.2-0.6*\z) {\t};
+    \node[font=\tiny\ttfamily, anchor=east] at (0.85,5.47-0.6*\z) {Z\z};
+  }
+  \node[txt, text width=4.6cm] at (-0.2,0.15)
+    {bichrome \textbar{} quadrichrome ; \texttt{DOR} = \texttt{\$34} \textbar{}
+     \texttt{\$13} ; 100 caractères par bloc (codes 0--3, 32--127) ;
+     page : \texttt{ROR} = \texttt{\$08} (blocs 0--2, \texttt{YOR} = 8)};
+
+  % --- (b) Registres vus du 6803 -----------------------------------------------
+  \begin{scope}[shift={(5.6,0)}]
+    \node[ttl] at (-0.2,6.1) {(b) registres (MC6803)};
+    \foreach \regrow/\regadr/\regname in {0/BF20/{R0 état},1/BF21/R1,2/BF22/R2,3/BF23/R3,4/BF26/R6,5/BF27/R7} {
+      \node[reg, minimum width=1.7cm] at (1.0,5.2-0.55*\regrow) {\regname};
+      \node[font=\tiny\ttfamily, anchor=west] at (1.95,5.2-0.55*\regrow) {\$\regadr};
+    }
+    \node[reg, minimum width=1.7cm, fill=red!10] at (1.0,1.7) {R0 + XQR};
+    \node[font=\tiny\ttfamily, anchor=west] at (1.95,1.7) {\$BF28};
+    \node[txt, text width=3.6cm] at (-0.2,0.6)
+      {commande écrite en \texttt{\$BF28} : lancée ;
+       bit~7 de R0 (\texttt{BUSY}) à attendre avant tout accès ;
+       KRF \texttt{\$00}, OCT \texttt{\$30}, IND \texttt{\$80}+$r$};
+  \end{scope}
+
+  % --- (c) Pointeur R6/R7 -----------------------------------------------------
+  \begin{scope}[shift={(10.0,3.6)}]
+    \node[ttl] at (-0.2,2.5) {(c) pointeur principal};
+    \foreach \t/\c [count=\i from 0] in {d1/orange!20,d'1/orange!20,d0/orange!20,Y4/blue!10,Y3/blue!10,Y2/blue!10,Y1/blue!10,Y0/blue!10} {
+      \node[bit, fill=\c] at (0.62*\i+0.3,1.6) {\t};
+    }
+    \node[font=\tiny, anchor=west] at (5.3,1.6) {R6};
+    \foreach \t/\c [count=\i from 0] in {b0/orange!20,b1/orange!20,X5/green!10,X4/green!10,X3/green!10,X2/green!10,X1/green!10,X0/green!10} {
+      \node[bit, fill=\c] at (0.62*\i+0.3,0.9) {\t};
+    }
+    \node[font=\tiny, anchor=west] at (5.3,0.9) {R7};
+    \node[txt, text width=5.6cm] at (-0.2,-0.1)
+      {$Z$ = d1\,d0\,b1\,b0 ; tranche $t$ du code $C$ :
+       $Y = \lfloor C/4 \rfloor$, $X = 4t + (C \bmod 4)$ ;
+       ex. bloc 4, code 1 : R6 = \texttt{\$20}, R7 = \texttt{\$01}};
+  \end{scope}
+
+  % --- (d) Codes longs C, B, A ------------------------------------------------
+  \begin{scope}[shift={(10.0,-0.3)}]
+    \node[ttl] at (-0.2,2.9) {(d) cellule : octets C, B, A};
+    \node[txt] at (-0.2,2.3) {C : code (0--3, 32--127) ; B : jeu};
+    \foreach \t [count=\i from 0] in {1,0,0,U,0,0,0,0} {
+      \node[bit, fill=orange!15] at (0.62*\i+0.3,1.65) {\t};
+    }
+    \node[font=\tiny, anchor=west] at (5.3,1.65) {B G'0};
+    \foreach \t [count=\i from 0] in {1,1,b5,b4,b3,0,0,0} {
+      \node[bit, fill=orange!15] at (0.62*\i+0.3,1.1) {\t};
+    }
+    \node[font=\tiny, anchor=west] at (5.3,1.1) {B Q$n$};
+    \foreach \t [count=\i from 0] in {0,C1,C1,C1,0,C0,C0,C0} {
+      \node[bit, fill=yellow!20] at (0.62*\i+0.3,0.55) {\t};
+    }
+    \node[font=\tiny, anchor=west] at (5.3,0.55) {A bichr.};
+    \foreach \t [count=\i from 0] in {c7,c6,c5,c4,c3,c2,c1,c0} {
+      \node[bit, fill=yellow!20] at (0.62*\i+0.3,0.0) {\t};
+    }
+    \node[font=\tiny, anchor=west] at (5.3,0.0) {A quadri.};
+    \node[txt, text width=5.6cm] at (-0.2,-0.85)
+      {B = 0 : cellule transparente (\texttt{.alf}) ; quadrichrome :
+       couleurs = 4 premiers bits de A, rang dans les tranches
+       (2 bits par point double)};
+  \end{scope}
+\end{tikzpicture}

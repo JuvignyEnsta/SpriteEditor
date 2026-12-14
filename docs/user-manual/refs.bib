@@ -445,7 +445,7 @@
   version = {1.9a},
   url     = {http://sun.hasenbraten.de/vasm/},
   urldate = {2026-11-22},
-  note    = {Modules utilisés : 68000 syntaxe Motorola (vasmm68k\_mot, sorties -Ftos et -Fbin), 6809 et 6502 syntaxe oldstyle (vasm6809\_oldstyle, vasm6502\_oldstyle)}
+  note    = {Modules utilisés : 68000 syntaxe Motorola (vasmm68k\_mot, sorties -Ftos et -Fbin), 6809, 6502 et 6800 syntaxe oldstyle (vasm6809\_oldstyle, vasm6502\_oldstyle, vasm6800\_oldstyle avec -m6803 pour l'Alice)}
 }
 
 @manual{oric-atmos-manual,
@@ -1375,4 +1375,53 @@
   howpublished = {ROM de l'utilisateur (\texttt{electron.zip}, \texttt{electron\_plus1.zip}, \texttt{electron\_plus3.zip}), lues en place par MAME~0.264 ; non diffusées},
   year         = {1983},
   note         = {Système de fichiers cassette (\texttt{*RUN}, \texttt{*TAPE}), \texttt{PAGE} et \texttt{HIMEM} mesurés, utilisé par \texttt{sprite-verify electron} ; référence \texttt{[electron]}}
+}
+
+@manual{ef9345-ds,
+  author       = {{SGS-Thomson Microelectronics}},
+  title        = {EF9345 -- HMOS2 single chip semi-graphic display processor},
+  organization = {SGS-Thomson Microelectronics},
+  year         = {1995},
+  month        = {3},
+  note         = {Fiche technique de 38~pages, PDF \url{https://www.goto10.fr/minitel/specifications/ef9345.pdf} (consulté le 2026-12-14). Organisation de la mémoire (blocs $Z$ de 1~Ko, figure~11), codes longs C, B, A en 40~colonnes (figures 13 à~16), caractères bichromes et quadrichromes, jeux redéfinis de 100~caractères en 40~colonnes seulement (registre DOR, figures 21 à~23), registres R0--R7, état \texttt{BUSY}, commandes KRF, OCT, IND (tableau~4) ; références \texttt{[ef9345]} et \texttt{[alice]}}
+}
+
+@online{mame-ef9345,
+  author  = {{MAMEdev}},
+  title   = {{MAME} 0.264 : processeur vidéo EF9345 (src/devices/video/ef9345.cpp)},
+  url     = {https://github.com/mamedev/mame/blob/mame0264/src/devices/video/ef9345.cpp},
+  urldate = {2026-12-14},
+  note    = {\texttt{indexram} (transcodage des adresses), \texttt{bichrome40}, \texttt{quadrichrome40}, \texttt{makechar\_24x40}, \texttt{ef9345\_exec} ; \texttt{BUSY} non appliqué aux écritures ; référence \texttt{[ef9345]}}
+}
+
+@online{mame-alice,
+  author  = {{MAMEdev}},
+  title   = {{MAME} 0.264 : pilotes MC-10, Alice~32 et Alice~90 (src/mame/trs/mc10.cpp)},
+  url     = {https://github.com/mamedev/mame/blob/mame0264/src/mame/trs/mc10.cpp},
+  urldate = {2026-12-14},
+  note    = {MC6803, RAM en \texttt{\$3000} (8 ou 24~Ko sur l'Alice~32, 32~Ko sur l'Alice~90), EF9345 en \texttt{\$BF20}--\texttt{\$BF29}, écran de 336×270 à 60~Hz, palette de 8~couleurs, \texttt{charset.rom} marqué \texttt{BAD\_DUMP}, \texttt{alice90} clone d'\texttt{alice32} (mêmes ROM), cassettes \texttt{.cas}, \texttt{.c10}, \texttt{.k7} ; pilotes utilisés par \texttt{sprite-verify alice} ; référence \texttt{[alice]}}
+}
+
+@online{wiki-alice,
+  title   = {Matra Alice},
+  organization = {Wikipedia},
+  url     = {https://en.wikipedia.org/wiki/Matra_Alice},
+  urldate = {2026-12-14},
+  note    = {Alice~32 : 8~Ko de RAM, 8~Ko de mémoire vidéo, 16~Ko de ROM ; Alice~90 : 32~Ko de RAM ; référence \texttt{[alice]}}
+}
+
+@online{cpcwiki-alice,
+  title   = {Matra Alice},
+  organization = {CPCWiki},
+  url     = {https://cpcwiki.eu/index.php/Matra_Alice},
+  urldate = {2026-12-14},
+  note    = {Modèles Alice, Alice~32, Alice~90, EF9345 et mémoire vidéo séparée ; référence \texttt{[alice]}}
+}
+
+@misc{alice-rom,
+  author       = {{Matra et Hachette}},
+  title        = {ROM de l'Alice~32 (jeu \texttt{alice32} de MAME : \texttt{alice32.rom}, \texttt{charset.rom})},
+  howpublished = {ROM de l'utilisateur (\texttt{alice32.zip}), lue en place par MAME~0.264 ; non diffusée},
+  year         = {1984},
+  note         = {Micro Color BASIC~1.0 (\texttt{CLOADM}, \texttt{EXEC}), registres de l'EF9345 et pointeurs du BASIC mesurés, utilisée par \texttt{sprite-verify alice} pour les pilotes \texttt{alice32} et \texttt{alice90} ; référence \texttt{[alice]}}
 }

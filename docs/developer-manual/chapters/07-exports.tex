@@ -464,6 +464,8 @@ compatible (section~\ref{sec:codegen}).
   \code{electron-bitmap} & \code{electron}, cinq modes \code{sw-mode\{0,1,2,4,5\}} (13~décembre 2026, ADR-090) & \code{base\_<sprite>.elk} par sprite (en-tête de $3 + 3P$~octets, $P$ blocs pré-décalés rangés par colonne d'octets, masques puis données ; registres de palette au manifeste ; section~\ref{sec:exp-electron}) ; \code{EmulatorVerified} \\
   \code{electron-asm} & idem & \code{electron\_draw.s} (routine 6502 relogeable), \code{base\_exemple.elk} (première frame), \code{exemple.s} (→ binaire brut à \texttt{PAGE} par vasm), \code{exemple.uef} (mêmes octets, écrits par l'export ; \texttt{*RUN EXEMPLE}) ; option \code{memoire} (\code{cassette}, \code{plus3}) ; omis si le programme ne tient pas sous l'écran ; section~\ref{sec:asm-electron} ; \code{EmulatorVerified} \\
   \code{electron-basic} & idem (ADR-091) & \code{base.bas} (BBC BASIC~II, lignes de 238~caractères au plus : contrôle de la place, \texttt{MODE}, \texttt{VDU 19}, \texttt{DIM C\% n}, \texttt{DATA} hexadécimales, \texttt{R\%=USR(C\%) AND 255}), \code{base.uef} (programme tokenisé, \texttt{CHAIN}), \code{electron\_bas.s} ; code machine relogeable en \texttt{C\%} $=$ \texttt{TOP} ; options \code{memoire} (\code{cassette}, \code{plus3}), \code{nom} ; section~\ref{sec:basic-electron-dev} ; \code{EmulatorVerified} \\
+  \code{alice-chars} & \code{alice/sw-bichrome}, \code{sw-quadrichrome} (14~décembre 2026, ADR-092) & \code{base\_car.alc} (table des caractères commune : $N$, puis R6, R7 et 10~tranches par caractère) et \code{base\_<sprite>.alf} par sprite ($W$, $H$ en cellules, puis C, B, A par cellule, B = 0 transparente) ; \code{DOR} et octets B des jeux au manifeste ; section~\ref{sec:exp-alice} ; \code{EmulatorVerified} \\
+  \code{alice-asm} & idem & \code{alice\_sprite.s} (routines MC6803), \code{base\_exemple.alc} et \code{.alf} (première frame), \code{exemple.s} (→ binaire brut en \hex{\$3400} par vasm), \code{exemple.c10} (mêmes octets, écrits par l'export ; \texttt{CLOADM} puis \texttt{EXEC}) ; option \code{memoire} (\code{8}, \code{24}, \code{32}) ; omis si le programme dépasse \code{Memory::end()} ; section~\ref{sec:asm-alice} ; \code{EmulatorVerified} \\
   \code{msx2-sprites} & \code{msx2/hw-sprite-m2}, \code{hw-composite} ; mêmes modes sur \code{msx2plus} et \code{msx-turbo-r} (ADR-045) & \code{base.pat} (motifs), \code{base.col} (16 octets par frame ; mode composé : par plan, bit CC posé, section~\ref{sec:compose-v9938}), \code{base.pal} (2 octets par entrée de la palette du premier sprite, au plus 32), \code{base-scene<k>.col} (table de couleurs d'une scène à OU ou à sprites composés) ; grille × couches : un motif et une table par tuile occupée, case par case (section~\ref{sec:export-v9938-grille}) ; mêmes octets sur les trois machines ; \code{EmulatorVerified} (MSX2, MSX2+ et turbo~R, modes simple et composé) \\
   \code{msx2-rom} & idem & \code{base.pat}, \code{base.col}, \code{base.pal}, \code{exemple.asm} (→ \code{exemple.rom} ; mode composé : plans superposés, 8 par rangée ; grille × couches : tuiles décalées, \code{grid\_rom\_layout} à 8 par ligne, R1 = \hex{40} en tuiles 8×8) ; \code{EmulatorVerified} (jalon~3 ; MSX2+ et turbo~R le 26~novembre 2026 ; mode composé le 4~décembre ; grille le 10~décembre) \\
   \code{msx-basic-}\allowbreak\code{sprites} & \code{msx1/hw-sprite} ; \code{hw-sprite-m2} du MSX2, du MSX2+ et du turbo~R (28~novembre 2026) & \code{base.bas} (MSX-BASIC : \code{SCREEN m,t}, chargeur des \code{DATA} vers \code{SPRITE\$(motif)} et, en mode~2, \code{C\$(motif)} ; palette par \code{COLOR=} ; exemple), \code{base.dsk} (720~Ko FAT12 : \code{AUTOEXEC.BAS}, \code{SPRITES.BAS}) ; options (tableau~\ref{tab:msx-basic-options}) ; \code{EmulatorVerified} (section~\ref{sec:basic-msx-archi}) \\
@@ -2425,6 +2427,69 @@ figure~\ref{fig:electron-ecran}.
     40×64 en mode~1 & pas d'exemple avec \code{memoire=plus3} (6\,088~octets > 4\,864) \\
     code 8 ; troisième couleur en mode~0 ; 160×256 en mode~5 (> 65\,535) ; \code{memoire=64} & refus \\
     CRC de \texttt{123456789} & \hex{31C3} (doc-test de \code{cfs\_crc}) \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\subsection{Matra Alice : caractères redéfinis de l'EF9345, \code{.alc} et \code{.alf} (ajout de l'utilisateur, 2026-12-14)}
+\label{sec:exp-alice}
+
+Références \code{[alice]} et \code{[ef9345]}
+\cite{ef9345-ds,mame-ef9345,mame-alice}. Module \fichier{native/alice.rs},
+exporteur \code{alice-chars} (\code{export::AliceChars} ; machine
+\code{alice}, section~\ref{sec:mat-alice}) ; statut
+\code{EmulatorVerified} pour les deux modes (\code{ALICE\_STATUS}) ; source
+de \code{code-c}, \code{code-rust} et \code{code-python}. Disposition :
+figure~\ref{fig:ef9345}.
+
+\begin{itemize}
+  \item \textbf{table des caractères} (\code{Charset::build(sets, ctx,
+    frames)}, fichier \code{base\_car.alc} commun aux sprites exportés) :
+    \code{ef9345::glyphs} sur toutes les frames, caractère $j$ placé au
+    code \code{set\_code}$(j \bmod 100)$ du jeu $\lfloor j/100 \rfloor$
+    (\code{Sets::glyph}) ; refus (\code{FormatError::Unsupported}) au-delà
+    de \code{Sets::capacity} ; \code{table()} : $N$ sur 2~octets
+    (\textbf{poids fort d'abord}, l'ordre du 6803), puis
+    \code{GLYPH\_ENTRY} = 12~octets par caractère : R6, R7 de la
+    tranche~0 (\code{slice\_pointer}), puis les 10~tranches ;
+  \item \textbf{frame} (\code{encode\_frame(kind, charset, ctx, frame)},
+    fichier \code{base\_<sprite>.alf}, frames à la suite ;
+    \code{encoded\_len} $= 2 + 3 W H$) : $W$, $H$ en cellules (40 × 24 au
+    plus), puis par rangée et par cellule C, B, A ; B = 0 : cellule
+    transparente (C et A nuls). En bichrome, B = octet du jeu, A =
+    $C_1 \ll 4 \mid C_0$ (le canonique de \code{bichrome\_cell} décide qui
+    est le fond) ; en quadrichrome, A = masque des couleurs. Refus
+    (\code{NotCompliant}) : taille hors cellules, cellule partiellement
+    opaque ou de trop de couleurs ;
+  \item \textbf{modèle} : \code{Screen} (\code{new()} : mémoire nulle,
+    registres du BASIC ; \code{oct}, \code{krf} : commandes OCT et KRF ;
+    \code{load\_chars} et \code{draw(frame, colonne, rangée)} reproduisent
+    \code{alice\_chars} et \code{alice\_draw}, refus compris :
+    \code{Ok(false)}, rien d'écrit ; \code{cell\_line} et \code{render()} :
+    image de 336×270~codes comme MAME, marge de 8~points et de
+    10~lignes, rangée de service puis 24~rangées en $Y$ = \code{YOR} +
+    rangée $- 1$) ; erreur pour toute cellule hors du sous-ensemble
+    modélisé (jeux de la ROM, attributs) ; employé par les tests, le
+    parcours complet et \crate{sprite-verify alice} ;
+  \item \textbf{mémoire} : \code{Memory::\{K8, K24, K32\}}
+    (\code{ORG} = \hex{\$3400}, \code{end()} = \hex{\$4E00}, \hex{\$8E00},
+    \hex{\$AE00}, \code{parse("8" | "24" | "32")}) ; cassette : format du
+    Color Computer (\code{native::dragon}, \code{.c10}).
+\end{itemize}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Vecteurs Alice (\code{native::alice::tests} et
+    \code{export::tests::alice\_*}).}
+  \label{tab:vec-alice}
+  \small
+  \begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{4.6cm}X@{}}
+    \toprule
+    Cas & Octets \\
+    \midrule
+    16×10 bichrome : cellule 0 jaune, points 0 et~7 de la ligne~0 rouges ; cellule 1 transparente & \code{.alc} : \hex{00 02} | \hex{20 00} + 10 × \hex{00} | \hex{20 01 7E FF FF FF FF FF FF FF FF FF} ; \code{.alf} : \hex{02 01 01 80 31 00 00 00} ; manifeste \enquote{2 caractères redéfinis sur 300}, \texttt{DOR = \$34} \\
+    4×10 quadrichrome, colonnes 0, 2, 5, 7 & \code{.alf} : \hex{01 01 01 E0 A5} ; tranche \hex{E4} \\
+    trois couleurs dans une cellule bichrome ; cellule à moitié gommée ; 8×8 ; cinq couleurs en quadrichrome ; \code{memoire=16} & refus \\
     \bottomrule
   \end{tabularx}
 \end{table}
@@ -6783,6 +6848,75 @@ chaque cas. Taille : de \texttt{PAGE} au début de l'écran ; au-delà,
 exemple omis avec une note qui propose \code{memoire=cassette}. Tests :
 \code{electron\_asm\_memory\_option\_and\_cassette},
 \code{electron\_example\_positions\_show\_the\_shifts\_and\_cell\_lines}.
+
+\subsection{Matra Alice : \code{alice\_chars} et \code{alice\_draw} (ajout de l'utilisateur, 2026-12-14)}
+\label{sec:asm-alice}
+
+Exporteur \code{alice-asm} (\code{export::AliceAsm}), ADR-092 ;
+\code{asm::ALICE\_SPRITE} (texte des deux routines),
+\code{asm::alice\_example\_source(\&AliceExample \{ memory, sets, chars,
+frame, chars\_len, positions \})} et \code{asm::alice\_example\_binary}.
+Positions : \code{export::alice\_example\_positions(w, h)} (quatre copies
+en diagonale, colonnes $1 + i(W + 1)$, rangées $1 + i$, gardées si elles
+tiennent). Assembleur : \lstinline{vasm6800_oldstyle -m6803}
+\cite{vasm} (sans \code{-m6803}, les instructions du 6801/6803
+\code{abx}, \code{pshb}, \code{ldd} sont refusées).
+
+\begin{table}[htbp]
+  \centering
+  \caption{Contrat d'\code{alice\_chars} et d'\code{alice\_draw}
+    (commentaires d'en-tête de \code{asm::ALICE\_SPRITE}).}
+  \label{tab:asm-alice}
+  \small
+  \begin{tabularx}{\linewidth}{@{}lX@{}}
+    \toprule
+    Élément & Valeur \\
+    \midrule
+    CPU, assembleur & MC6803 (Alice~32 et~90) ; vasm6800\_oldstyle \code{-m6803} ; \textbf{non relogeable} (variables à la suite du code, adressage étendu forcé par \code{>}) ; 212~octets (\code{ALICE\_SPRITE\_LEN}) \\
+    Entrée & \code{alice\_chars} : X = table \code{.alc} ; \code{alice\_draw} : X = frame \code{.alf}, A = colonne (0--39), B = rangée du bulk (0--23) \\
+    Effet & \code{alice\_chars} : par caractère et par tranche, R1 = tranche, R6, R7 + $4t$, commande OCT \hex{\$30} ; \code{alice\_draw} : par cellule opaque, R1--R3 = C, B, A, R6 = 8 + rangée, R7 = colonne, commande KRF \hex{\$00} (page en bloc~0, \code{ROR} = \hex{\$08} comme le BASIC) \\
+    Attente & avant chaque accès, boucle sur le bit~7 de R0 (\hex{\$BF20}) : la fiche déclare ineffectives les écritures pendant \code{BUSY} (MAME ne l'émule pas) \\
+    Sortie & C = 0 dessiné ; C = 1 et rien d'écrit si colonne $+ W > 40$ ou rangée $+ H > 24$ \\
+    Registres & détruisent A, B, X ; interruptions masquées (\code{sei}) pendant l'appel, rétablies ensuite \\
+    Granularité & une cellule (8~points, 10~lignes) ; aucun découpage aux bords \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\fichier{exemple.s} : \code{org} \hex{\$3400}, les routines, puis le
+pilote \code{start} : \code{sei} ; \code{DOR} (\hex{\$34} ou \hex{\$13})
+et \code{ROR} = \hex{\$08} par la commande IND ; \code{alice\_chars} ;
+25~rangées de 40~cellules unies (C = 0, B = octet du premier jeu, A = fond
+de couleur (colonne + rangée) mod~8), rangée de service comprise
+($Y$ = 0 puis 8 à~31) ; un appel d'\code{alice\_draw} par position ;
+boucle finale \code{bra done}, reconnue par \crate{sprite-verify}. Table
+\code{params} (\code{alice\_example\_params}) : \code{DOR}, B du premier
+jeu, 8~octets A du fond, adresses de la table et de la frame (poids fort
+d'abord), nombre et positions ; puis \code{incbin} de la table et de la
+frame.
+
+Le code (routines et pilote) ne dépend pas du mode : il est assemblé une
+fois et rangé dans \code{asm::ALICE\_EXAMPLE\_CODE} (369~octets, entrée
+\code{ALICE\_EXAMPLE\_START} = \hex{\$D4}, boucle finale
+\code{ALICE\_EXAMPLE\_LOOP} = \hex{\$16A}) ; les 50~octets de
+\code{ALICE\_RELOCATIONS} (poids forts des adresses absolues, relevés en
+comparant deux assemblages à \hex{\$3400} et \hex{\$3500}) reçoivent la
+page de chargement (\code{alice\_example\_code(org)}) ;
+\code{ALICE\_VARIABLES} désigne les octets que le programme modifie
+(variables des routines et du pilote), exclus de la comparaison de la
+mémoire par \crate{sprite-verify}. \code{alice\_example\_binary} y ajoute
+la table, les caractères et la frame, et l'export écrit
+\fichier{exemple.c10} (fichier \code{ALICE\_TAPE\_NAME} =
+\texttt{EXEMPLE}, type~2, chargement \hex{\$3400}, entrée \hex{\$34D4})
+\textbf{sans assembleur}. Le test \code{alice\_example\_matches\_vasm}
+assemble \fichier{exemple.s} (bichrome et quadrichrome) et vérifie que le
+binaire est identique aux octets de la cassette, puis relève le code
+assemblé à \hex{\$5000} pour contrôler la table de relocation ;
+\crate{sprite-verify alice} refait la comparaison sur chaque cas. Taille :
+de \hex{\$3400} à \code{Memory::end()} ; au-delà, exemple omis avec une
+note qui propose \code{memoire=24} ou \code{32}. Tests :
+\code{alice\_example\_positions\_and\_memory},
+\code{alice\_export\_refuses\_non\_compliant\_projects}.
 
 \subsection{Atari Falcon : \code{falcon\_draw\_masked} et \code{falcon\_tc\_draw} (jalon~5)}
 \label{sec:asm-falcon}

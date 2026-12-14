@@ -8390,3 +8390,186 @@ msgstr "Acorn Electron: programa BBC BASIC (código máquina en DATA, DIM y USR)
 
 msgid "Programme BBC BASIC II de l'Electron en texte (.bas, à taper ou à lire) et tokenisé sur cassette (.uef, CHAIN \"NOM\" ; *TAPE d'abord avec le Plus 3). Le programme vérifie la place entre TOP et l'écran du mode, ouvre l'écran (MODE), coupe le curseur (VDU 23,1,0;0;0;0;), règle la palette (VDU 19), réserve le bloc de code machine par DIM C% puis le lit depuis des DATA hexadécimales (READ, EVAL, somme de contrôle) et affiche : S%=sprite, F%=frame, X%=colonne, Y%=ligne, R%=USR(C%) AND 255. La routine electron_draw de electron-asm écrit écran = (écran AND masque) OR données dans l'écran au début câblé du mode (&3000 ou &5800, sans défilement). R% = 0 affiché, 1 hors de l'écran (rien d'écrit), 2 sprite ou frame inexistant, 3 argument refusé (X% hors de 0-65535 ou Y% hors de 0-255). Refus si le programme ne tient pas avec le PAGE visé (option memoire). Vérifié dans MAME : sprite-verify electron-basic."
 msgstr "Programa BBC BASIC II del Electron en texto (.bas, para teclear o leer) y tokenizado en cinta (.uef, CHAIN \"NOMBRE\"; *TAPE antes con el Plus 3). El programa comprueba el espacio entre TOP y la pantalla del modo, abre la pantalla (MODE), apaga el cursor (VDU 23,1,0;0;0;0;), fija la paleta (VDU 19), reserva el bloque de código máquina con DIM C% y lo lee de DATA hexadecimales (READ, EVAL, suma de control), y dibuja: S%=sprite, F%=frame, X%=columna, Y%=línea, R%=USR(C%) AND 255. La rutina electron_draw de electron-asm escribe pantalla = (pantalla AND máscara) OR datos en la pantalla al inicio fijo del modo (&3000 o &5800, sin desplazamiento). R% = 0 dibujado, 1 fuera de la pantalla (nada escrito), 2 sprite o frame inexistente, 3 argumento rechazado (X% fuera de 0-65535 o Y% fuera de 0-255). Rechazado si el programa no cabe con el PAGE previsto (opción memoire). Verificado en MAME: sprite-verify electron-basic."
+
+msgid "alice_chars, alice_draw : sprites en caractères redéfinis de l'EF9345 (formats alice-chars)."
+msgstr "alice_chars, alice_draw: sprites hechos de caracteres redefinidos del EF9345 (formatos alice-chars)."
+
+msgid "CPU MC6803, vasm6800_oldstyle -m6803 ; Matra Alice 32 et Alice 90."
+msgstr "CPU MC6803, vasm6800_oldstyle -m6803; Matra Alice 32 y Alice 90."
+
+msgid "alice_chars : X = table des caractères (N sur 2 octets, puis R6, R7, 10 tranches)."
+msgstr "alice_chars: X = tabla de caracteres (N en 2 bytes, luego R6, R7, 10 franjas)."
+
+msgid "alice_draw : X = frame (W, H, puis C, B, A par cellule ; B = 0 : transparente),"
+msgstr "alice_draw: X = frame (W, H, luego C, B, A por celda; B = 0: transparente),"
+
+msgid "A = colonne (0-39), B = rangée (0-23) ; page en bloc 0, ROR = $08."
+msgstr "A = columna (0-39), B = fila (0-23); página en el bloque 0, ROR = $08."
+
+msgid "Sortie : C = 0 dessiné ; C = 1 et rien d'écrit si colonne + W > 40 ou rangée + H > 24."
+msgstr "Salida: C = 0 dibujado; C = 1 y nada escrito si columna + W > 40 o fila + H > 24."
+
+msgid "Détruisent A, B, X ; interruptions masquées pendant l'appel ; variables à la suite du code."
+msgstr "Destruyen A, B, X; interrupciones enmascaradas durante la llamada; variables a continuación del código."
+
+msgid "R0 : état (bit 7 = occupé)"
+msgstr "R0: estado (bit 7 = ocupado)"
+
+msgid "R0 avec XQR : commande lancée"
+msgstr "R0 con XQR: orden lanzada"
+
+msgid "attente de la fin de la commande en cours"
+msgstr "espera del fin de la orden en curso"
+
+msgid "nombre de caractères"
+msgstr "número de caracteres"
+
+msgid "R6 du caractère"
+msgstr "R6 del carácter"
+
+msgid "R7 de la tranche 0"
+msgstr "R7 de la franja 0"
+
+msgid "10 tranches"
+msgstr "10 franjas"
+
+msgid "tranche suivante : X + 4"
+msgstr "franja siguiente: X + 4"
+
+msgid "OCT : R1 -> mémoire (pointeur principal)"
+msgstr "OCT: R1 -> memoria (puntero principal)"
+
+msgid "H"
+msgstr "H"
+
+msgid "au-delà de la rangée 23"
+msgstr "más allá de la fila 23"
+
+msgid "W"
+msgstr "W"
+
+msgid "au-delà de la colonne 39"
+msgstr "más allá de la columna 39"
+
+msgid "Y = 8 + rangée (YOR = 8)"
+msgstr "Y = 8 + fila (YOR = 8)"
+
+msgid "octet B ; 0 = cellule transparente"
+msgstr "byte B; 0 = celda transparente"
+
+msgid "KRF : R1, R2, R3 -> C, B, A"
+msgstr "KRF: R1, R2, R3 -> C, B, A"
+
+msgid "DOR : adresses des jeux redéfinis"
+msgstr "DOR: direcciones de los juegos redefinidos"
+
+msgid "IND : R1 -> DOR"
+msgstr "IND: R1 -> DOR"
+
+msgid "ROR : page en bloc 0, YOR = 8"
+msgstr "ROR: página en el bloque 0, YOR = 8"
+
+msgid "IND : R1 -> ROR"
+msgstr "IND: R1 -> ROR"
+
+msgid "table des caractères"
+msgstr "tabla de caracteres"
+
+msgid "rangée de l'écran (0 = rangée de service)"
+msgstr "fila de la pantalla (0 = fila de servicio)"
+
+msgid "Y du tampon : 0, puis 8 à 31"
+msgstr "Y del búfer: 0, luego 8 a 31"
+
+msgid "C = 0 : caractère vide"
+msgstr "C = 0: carácter vacío"
+
+msgid "B du premier jeu"
+msgstr "B del primer juego"
+
+msgid "A : couleur (colonne + rangée) mod 8"
+msgstr "A: color (columna + fila) mod 8"
+
+msgid "après la rangée de service : Y = 8"
+msgstr "tras la fila de servicio: Y = 8"
+
+msgid "rangée"
+msgstr "fila"
+
+msgid "Programme Alice 32 / Alice 90 d'exemple généré par l'éditeur de sprites rétro."
+msgstr "Programa de ejemplo para Alice 32 / Alice 90 generado por el editor de sprites retro."
+
+msgid "CPU MC6803 ; assemblage : vasm6800_oldstyle -m6803 -Fbin -o exemple.bin exemple.s"
+msgstr "CPU MC6803; ensamblado: vasm6800_oldstyle -m6803 -Fbin -o exemple.bin exemple.s"
+
+msgid "Binaire brut chargé en ${org}, entrée en start ; exemple.c10 contient ces octets (CLOADM puis EXEC)."
+msgstr "Binario en bruto cargado en ${org}, entrada en start; exemple.c10 contiene estos bytes (CLOADM y luego EXEC)."
+
+msgid "Mémoire : {kib} Ko, programme et données de ${org} à ${end} au plus."
+msgstr "Memoria: {kib} KB, programa y datos de ${org} a ${end} como máximo."
+
+msgid "A du fond"
+msgstr "A del fondo"
+
+msgid "option memoire : « {v} » (8, 24 ou 32 attendu)"
+msgstr "opción memoire: «{v}» (se espera 8, 24 o 32)"
+
+msgid "mode {} : pas un mode de l'Alice"
+msgstr "modo {}: no es un modo de la Alice"
+
+msgid "{cname} : {} caractères redéfinis sur {} ({} octets) ; DOR = ${:02X} ; octets B des jeux : {}."
+msgstr "{cname}: {} caracteres redefinidos de {} ({} bytes); DOR = ${:02X}; bytes B de los juegos: {}."
+
+msgid "{name} : « {} » {}×{} ({}×{} cellules), {} frame(s) de {len} octets"
+msgstr "{name}: «{}» {}×{} ({}×{} celdas), {} frame(s) de {len} bytes"
+
+msgid "alice_sprite.s : routines alice_chars et alice_draw (MC6803, vasm6800_oldstyle -m6803 ; {} octets avec leurs variables, non relogeables : assemblées à l'org du fichier qui les inclut)."
+msgstr "alice_sprite.s: rutinas alice_chars y alice_draw (MC6803, vasm6800_oldstyle -m6803; {} bytes con sus variables, no reubicables: ensambladas en el org del archivo que las incluye)."
+
+msgid "Pas de programme d'exemple : avec son code et ses {} caractères, la première frame occupe {} octets, plus que les {room} disponibles de ${:04X} à ${:04X} (memoire={}) ; essayer memoire=24 ou 32 (Alice 90)."
+msgstr "Sin programa de ejemplo: con su código y sus {} caracteres, el primer frame ocupa {} bytes, más que los {room} disponibles de ${:04X} a ${:04X} (memoire={}); probar memoire=24 o 32 (Alice 90)."
+
+msgid "exemple.s : « {} », frame {}, aux cellules (colonne, rangée) {} ; {} caractères ; memoire={} Ko : {} octets chargés de ${:04X} à ${:04X}, entrée en ${exec:04X} ; DOR = ${:02X}. vasm6800_oldstyle -m6803 -Fbin -o exemple.bin exemple.s"
+msgstr "exemple.s: «{}», frame {}, en las celdas (columna, fila) {}; {} caracteres; memoire={} KB: {} bytes cargados de ${:04X} a ${:04X}, entrada en ${exec:04X}; DOR = ${:02X}. vasm6800_oldstyle -m6803 -Fbin -o exemple.bin exemple.s"
+
+msgid "exemple.c10 : CLOADM puis EXEC (cassette au format du MC-10 et du Color Computer ; MAME : -cass exemple.c10)."
+msgstr "exemple.c10: CLOADM y luego EXEC (casete en el formato del MC-10 y del Color Computer; MAME: -cass exemple.c10)."
+
+msgid "RAM de la machine, pour la place du programme d'exemple chargé en $3400 : 8 (Alice 32), 24 (Alice 32 avec extension de 16 Ko) ou 32 (Alice 90)"
+msgstr "RAM de la máquina, para el espacio del programa de ejemplo cargado en $3400: 8 (Alice 32), 24 (Alice 32 con ampliación de 16 KB) o 32 (Alice 90)"
+
+msgid "Matra Alice : caractères redéfinis de l'EF9345 et frames en cellules (C, B, A)"
+msgstr "Matra Alice: caracteres redefinidos del EF9345 y frames en celdas (C, B, A)"
+
+msgid "Table des caractères .alc, commune aux sprites exportés : nombre N sur 2 octets (poids fort d'abord), puis 12 octets par caractère : R6, R7 du pointeur principal pour la tranche 0, puis 10 tranches (tranche t écrite par la commande OCT $30 avec R7 + 4t). Caractère 0 vide ; caractère j = code j mod 100 (0 à 3, puis 32 à 127) du jeu j / 100 (bichrome : G'0, G'10, G'11 en blocs 4, 6, 7, DOR = $34 ; quadrichrome : Q4 à Q7 en blocs 4 à 7, DOR = $13). Frame .alf : largeur W et hauteur H en cellules, puis par rangée et par cellule les octets C, B, A écrits par la commande KRF ($00) ; B = 0 : cellule transparente. Bichrome : bit p d'une tranche = point p depuis la gauche (1 = avant-plan, couleurs A = 0 C1 0 C0) ; quadrichrome : point double p dans les bits 2p + 1, 2p, rang de sa couleur parmi celles de A (masque des couleurs)."
+msgstr "Tabla de caracteres .alc, común a los sprites exportados: número N en 2 bytes (byte alto primero), luego 12 bytes por carácter: R6, R7 del puntero principal para la franja 0, luego 10 franjas (franja t escrita por la orden OCT $30 con R7 + 4t). Carácter 0 vacío; carácter j = código j mod 100 (0 a 3, luego 32 a 127) del juego j / 100 (bicromo: G'0, G'10, G'11 en los bloques 4, 6, 7, DOR = $34; cuatricromo: Q4 a Q7 en los bloques 4 a 7, DOR = $13). Frame .alf: anchura W y altura H en celdas, luego por fila y por celda los bytes C, B, A escritos por la orden KRF ($00); B = 0: celda transparente. Bicromo: bit p de una franja = punto p desde la izquierda (1 = primer plano, colores A = 0 C1 0 C0); cuatricromo: punto doble p en los bits 2p + 1, 2p, rango de su color entre los de A (máscara de colores)."
+
+msgid "Matra Alice : routines 6803 de l'EF9345 (vasm) + cassette .c10 d'exemple"
+msgstr "Matra Alice: rutinas 6803 del EF9345 (vasm) + casete .c10 de ejemplo"
+
+msgid "alice_sprite.s : routines alice_chars (X = table .alc : charge les caractères par la commande OCT) et alice_draw (X = frame .alf, A = colonne 0 à 39, B = rangée 0 à 23 : une commande KRF par cellule opaque, page en bloc 0 avec ROR = $08 comme le BASIC ; C = 1 et rien d'écrit si la frame déborde) ; CPU MC6803, vasm6800_oldstyle -m6803 ; registres de l'EF9345 en $BF20-$BF28, attente de la fin de chaque commande (bit 7 de R0) ; détruisent A, B, X ; interruptions masquées pendant l'appel ; positionnement à la cellule (8 points × 10 lignes). exemple.s : vasm6800_oldstyle -m6803 -Fbin -o exemple.bin exemple.s produit le binaire chargé en $3400 ; exemple.c10 contient les mêmes octets pour CLOADM puis EXEC : le programme règle DOR, charge les caractères, remplit l'écran (rangée de service comprise) de cellules unies de couleur (colonne + rangée) mod 8 et affiche la première frame à quatre positions au plus. Option memoire : 8, 24 ou 32 Ko."
+msgstr "alice_sprite.s: rutinas alice_chars (X = tabla .alc: carga los caracteres con la orden OCT) y alice_draw (X = frame .alf, A = columna 0 a 39, B = fila 0 a 23: una orden KRF por celda opaca, página en el bloque 0 con ROR = $08 como el BASIC; C = 1 y nada escrito si el frame se desborda); CPU MC6803, vasm6800_oldstyle -m6803; registros del EF9345 en $BF20-$BF28, espera del fin de cada orden (bit 7 de R0); destruyen A, B, X; interrupciones enmascaradas durante la llamada; posicionamiento a la celda (8 puntos × 10 líneas). exemple.s: vasm6800_oldstyle -m6803 -Fbin -o exemple.bin exemple.s produce el binario cargado en $3400; exemple.c10 contiene los mismos bytes para CLOADM y luego EXEC: el programa ajusta DOR, carga los caracteres, llena la pantalla (fila de servicio incluida) de celdas lisas de color (columna + fila) mod 8 y muestra el primer frame en cuatro posiciones como máximo. Opción memoire: 8, 24 o 32 KB."
+
+msgid "{max} caractères redéfinis par sprite"
+msgstr "{max} caracteres redefinidos por sprite"
+
+msgid "données Alice : {what}"
+msgstr "datos de la Alice: {what}"
+
+msgid "{} caractères redéfinis nécessaires (caractère vide compris), {} disponibles dans la mémoire vidéo de l'Alice"
+msgstr "{} caracteres redefinidos necesarios (carácter vacío incluido), {} disponibles en la memoria de vídeo de la Alice"
+
+msgid "taille {}×{} : multiple de {}×{} attendu, 40 × 24 cellules au plus"
+msgstr "tamaño {}×{}: se espera un múltiplo de {}×{}, 40 × 24 celdas como máximo"
+
+msgid "cellule ({cx}, {cy}) : partiellement transparente ou plus de {} couleurs"
+msgstr "celda ({cx}, {cy}): parcialmente transparente o más de {} colores"
+
+msgid "cellule ({cx}, {cy}) : caractère absent du jeu"
+msgstr "celda ({cx}, {cy}): carácter ausente del juego"
+
+msgid "cellule C={c:02X} B={b:02X} A={a:02X} non modélisée"
+msgstr "celda C={c:02X} B={b:02X} A={a:02X} no modelada"
+
+msgid "page de l'EF9345 hors du bloc 0 (ROR = {:02X})"
+msgstr "página del EF9345 fuera del bloque 0 (ROR = {:02X})"

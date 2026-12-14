@@ -107,6 +107,9 @@ fn constraints(m: &ModeProfile) -> String {
                 ham.label(),
                 ham.base_entries()
             ),
+            Constraint::Ef9345Characters { max, .. } => {
+                tr!("{max} caractères redéfinis par sprite")
+            }
         })
         .collect::<Vec<_>>()
         .join(", ")

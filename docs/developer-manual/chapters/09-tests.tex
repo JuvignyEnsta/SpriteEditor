@@ -1668,6 +1668,7 @@ cargo run -p sprite-verify -- lynx       # MAME (lynx48k, lynx96k, lynx128k), ca
 cargo run -p sprite-verify -- lynx-basic # MAME (lynx48k, 48K réel simulé, lynx96k, lynx128k), Lynx BASIC : LOAD ou clavier, RUN (ADR-085)
 cargo run -p sprite-verify -- dragon     # MAME (dragon32, dragon64), cassette .cas de dragon-asm, CLOADM (ADR-088)
 cargo run -p sprite-verify -- dragon-basic # MAME (dragon32, dragon64), Dragon BASIC : clavier ou CLOAD, RUN, avec et sans DragonDOS (ADR-089)
+cargo run -p sprite-verify -- alice      # MAME (alice32 8 et 24 Ko, alice90), cassette .c10 de alice-asm, CLOADM:EXEC (ADR-092)
 cargo run -p sprite-verify -- electron   # MAME (electron seul, Plus 1, Plus 3), cassette .uef de electron-asm, *RUN (ADR-090)
 cargo run -p sprite-verify -- electron-basic # MAME (electron seul, Plus 1, Plus 3), BBC BASIC : clavier, LOAD ou CHAIN, RUN (ADR-091)
 cargo run -p sprite-verify -- atari8     # MAME (a800xl, a600xl), programmes .xex de atari-pmg-asm et atari-bitmap-asm (ADR-086)
@@ -1728,11 +1729,12 @@ quarante cibles et \code{all}, \code{msx2-sw}, \code{dai},
 \code{a2-basic}, \code{oric-basic}, \code{sam-basic},
 \code{thomson-basic}, \code{dai-basic}, \code{ep-basic},
 \code{rp6502}, \code{rp6502-basic}, \code{cpcplus-basic}, \code{amos},
-\code{amos-tokens}, \code{gwbasic}, \code{tandy}, \code{plus4}, \code{plus4-basic}, \code{adam-smartbasic}, \code{hector}, \code{hector-forth}, \code{lynx}, \code{lynx-basic}, \code{dragon}, \code{atari8}, \code{electron}, \code{electron-basic} et \code{atari-basic} compris ; \code{adam-smartbasic}, ajoutée le 12~décembre 2026, s'exécute juste après \code{adam}, avant \code{colecovision} ; \code{hector}, ajoutée le même jour, juste avant \code{adam}, suivie de \code{hector-forth} ; \code{lynx}, ajoutée le 13~décembre 2026, entre \code{hector-forth} et \code{adam}, suivie de \code{lynx-basic}, ajoutée le même jour ; \code{atari8} puis \code{atari-basic}, ajoutées le même jour, entre \code{lynx-basic} et \code{adam} ; \code{dragon}, ajoutée le même jour, entre \code{lynx-basic} et \code{atari8} ; \code{electron}, ajoutée le même jour, entre \code{atari8} et \code{dragon-basic}, suivie de \code{electron-basic}, ajoutée le même jour).
+\code{amos-tokens}, \code{gwbasic}, \code{tandy}, \code{plus4}, \code{plus4-basic}, \code{adam-smartbasic}, \code{hector}, \code{hector-forth}, \code{lynx}, \code{lynx-basic}, \code{dragon}, \code{atari8}, \code{alice}, \code{electron}, \code{electron-basic} et \code{atari-basic} compris ; \code{adam-smartbasic}, ajoutée le 12~décembre 2026, s'exécute juste après \code{adam}, avant \code{colecovision} ; \code{hector}, ajoutée le même jour, juste avant \code{adam}, suivie de \code{hector-forth} ; \code{lynx}, ajoutée le 13~décembre 2026, entre \code{hector-forth} et \code{adam}, suivie de \code{lynx-basic}, ajoutée le même jour ; \code{atari8} puis \code{atari-basic}, ajoutées le même jour, entre \code{lynx-basic} et \code{adam} ; \code{dragon}, ajoutée le même jour, entre \code{lynx-basic} et \code{atari8} ; \code{electron}, ajoutée le même jour, entre \code{atari8} et \code{dragon-basic}, suivie de \code{electron-basic}, ajoutée le même jour).
 La cible \code{hector} exige \code{mame} (0.264), \code{sjasmplus} et \fichier{hec2hrp.zip} de l'utilisateur (section~\ref{sec:verif-hector}). La cible \code{hector-forth} exige \code{mame} et \fichier{hec2hrp.zip}, sans assembleur (section~\ref{sec:verif-hector-forth}).
 La cible \code{lynx} exige \code{mame} (0.264), \code{sjasmplus} et \fichier{lynx48k.zip}, \fichier{lynx96k.zip}, \fichier{lynx128k.zip} de l'utilisateur (section~\ref{sec:verif-lynx}).
 La cible \code{lynx-basic} exige \code{mame} (0.264) et les mêmes ROM, sans assembleur (section~\ref{sec:basic-lynx-verif-dev}).
 La cible \code{dragon} exige \code{mame} (0.264), \code{vasm6809\_oldstyle} et \fichier{dragon32.zip}, \fichier{dragon64.zip} de l'utilisateur, lus en place (\code{DRAGON\_ROMPATH} ; section~\ref{sec:verif-dragon}).
+La cible \code{alice} exige \code{mame} (0.264), \code{vasm6800\_oldstyle} (module 6800 de vasm, option \code{-m6803}) et \fichier{alice32.zip} de l'utilisateur, lu en place (\code{ALICE\_ROMPATH} ; section~\ref{sec:verif-alice}).
 La cible \code{electron} exige \code{mame} (0.264), \code{vasm6502\_oldstyle} et \fichier{electron.zip}, \fichier{electron\_plus1.zip}, \fichier{electron\_plus3.zip} de l'utilisateur, lus en place (\code{ELECTRON\_ROMPATH} ; section~\ref{sec:verif-electron}).
 La cible \code{electron-basic} exige \code{mame} (0.264) et les mêmes ROM, sans assembleur (section~\ref{sec:basic-electron-verif-dev}).
 La cible \code{atari8} exige \code{mame} (0.264), \code{vasm6502\_oldstyle} et trois ROM de l'utilisateur (\code{ATARI8\_ROMS}, CRC contrôlé ; section~\ref{sec:verif-atari8}).
@@ -4286,6 +4288,88 @@ section~\ref{sec:basic-dragon-verif-dev}. Tests sans émulateur :
 \code{dragon\_basic::tests} de \crate{sprite-verify} (simulation, cas 64K
 refusé en 32~Ko, cas limite), \code{dragon\_full\_workflow} et
 \fichier{sprite-cli/tests/dragon.rs}.
+
+\subsection{Matra Alice~32 et Alice~90 dans MAME (14~décembre 2026)}
+\label{sec:verif-alice}
+
+\fichier{alice.rs} (cible \code{alice}, ADR-092) vérifie \code{alice-asm},
+donc \code{alice-chars}, \code{alice\_chars}, \code{alice\_draw} et la
+cassette \code{.c10}, dans MAME~0.264 \cite{mame-alice,mame-ef9345}, sans
+fenêtre (\code{dragon::launch} : \code{crate::headless}, \code{-video
+none}, \code{-sound none}, sans limitation de vitesse), pilotes
+\code{alice32} (8~Ko, et \code{-ramsize 24K}) et \code{alice90}
+(clone d'\code{alice32}, mêmes ROM, 32~Ko).
+
+\paragraph{ROM.} Le jeu complet de MAME \fichier{alice32.zip} de
+l'utilisateur (\fichier{alice32.rom}, \fichier{charset.rom}) est lu
+\textbf{en place} par \code{-rompath} (variable \code{ALICE\_ROMPATH} ou
+\fichier{\textasciitilde/Emulations/Retrobios/retrobios/bios}) : ni copie,
+ni extraction, ni lien ; \code{alice90} y trouve son parent.
+\fichier{charset.rom} est marqué \code{BAD\_DUMP} par MAME : aucune
+cellule comparée n'affiche un caractère de la ROM.
+
+\paragraph{Construction.} Pour chaque cas, le projet est exporté par
+\code{run\_export\_with(\dots, "alice-asm", \dots, memoire=…)} (positions
+de l'export) ou, pour les cas des bords, construit par les mêmes
+générateurs (\code{Charset::build}, \code{encode\_frame},
+\code{alice\_example\_source}, \code{alice\_example\_binary},
+\code{cas\_file}) avec des positions imposées ; \fichier{exemple.s} est
+assemblé par \code{vasm6800\_oldstyle -m6803 -Fbin} (\code{VASM6800} ou
+le chemin), et le binaire doit être identique aux octets de
+\fichier{exemple.c10} relus par \code{read\_cas} (nom \texttt{EXEMPLE},
+type~2, chargement \hex{\$3400}, entrée \hex{\$34D4}, sommes).
+
+\paragraph{Exécution.} Script Lua \code{RUN\_LUA} : à 4~s de temps
+émulé, le pointeur de pile S est relevé (\hex{\$4F90}, \hex{\$8F90} ou
+\hex{\$AF90} : RAM vue par le BASIC), \code{CLOADM:EXEC} est tapé
+(\code{natkeyboard}) et la cassette lancée par \code{play()} --- l'Alice
+n'a pas de commande du moteur et, sans cet appel, rien ne se charge
+(mesuré). Fin : 10~images de suite avec PC sur la boucle finale
+(\hex{\$3400} + \code{ALICE\_EXAMPLE\_LOOP}) ; la mémoire chargée est
+écrite dans un fichier et comparée au binaire, les octets de
+\code{ALICE\_VARIABLES} (variables que le programme modifie) mis à zéro
+des deux côtés ; capture ; sortie. Délai de garde : 500~s émulées ; un
+échec du script Lua arrête MAME (\code{pcall}). Mode sonde
+(\code{ALICE\_PROBE}, \code{ALICE\_DRIVER}, \code{ALICE\_CASS},
+\code{ALICE\_RAM}) : script libre, qui a servi à relever les registres de
+l'EF9345 (commande IND en lecture), la mémoire vidéo, les pointeurs du
+BASIC et le format de \code{CLOADM} ; \code{ALICE\_CASE} restreint les
+cas.
+
+\paragraph{Comparaison.} Capture de 336×270 (rangée de service, 24~rangées
+et une marge d'une cellule), comparée \textbf{entièrement}
+(90\,720~pixels) : code de couleur du modèle (\code{Screen} rempli comme
+le programme, caractères chargés, \code{draw} à chaque position), lui-même
+comparé à la peinture directe de l'image éditée sur le fond
+(colonne + rangée) mod~8, avec la règle de refus de la routine ; couleur
+attendue = RVB de MAME. Succès : boucle finale atteinte, mémoire
+identique, 0~pixel différent.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Cas de \code{sprite-verify alice} (2026-12-14, MAME 0.264).}
+  \label{tab:verif-alice}
+  \small
+  \begin{tabularx}{\linewidth}{@{}lXll@{}}
+    \toprule
+    Cas & Contenu & Pilotes & Résultat \\
+    \midrule
+    \code{bichrome-32} & 32×20, paires de couleurs, motif et inverse, cellules unies et transparente & \code{alice32}, \code{alice90} & 0 pixel \\
+    \code{bichrome-40} & 40×30, diagonales, cellules transparentes & \code{alice32} & 0 pixel \\
+    \code{quadrichrome-12} & 12×20, 4 couleurs par cellule, cellule de 2 couleurs, cellule transparente & \code{alice32}, \code{alice90} & 0 pixel \\
+    \code{bichrome-bords} & 32×20 aux coins et au centre, deux positions refusées & \code{alice32} & 0 pixel \\
+    \code{quadrichrome-bords} & 12×20, idem & \code{alice90} & 0 pixel \\
+    \code{bichrome-plein} & 320×240, 300 caractères, \code{memoire=24} (6\,870~octets) & \code{alice32 -ramsize 24K}, \code{alice90} & 0 pixel \\
+    \code{quadrichrome-plein} & 160×240, 400 caractères, \code{memoire=32} (8\,070~octets) & \code{alice90} & 0 pixel \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+Dix exécutions, boucle finale atteinte de 39,2 à 85,1~s émulées (surtout
+la cassette). Tests sans émulateur : \code{alice::tests} (projets
+conformes, modèle et peinture directe concordants, positions des bords
+dont les deux dernières refusées). Après chaque exécution, aucun processus
+\code{mame} ne reste (\code{ps}).
 
 \subsection{Acorn Electron dans MAME (13~décembre 2026)}
 \label{sec:verif-electron}

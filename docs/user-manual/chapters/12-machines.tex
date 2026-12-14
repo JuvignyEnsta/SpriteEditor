@@ -947,6 +947,89 @@ mémoire de l'écran (sprites \textbf{logiciels}). L'Archimedes
   \label{fig:electron-cellules}
 \end{figure}
 
+\subsection{Matra Alice~32 et Alice~90 (\id{alice}) --- EF9345}
+\label{sec:alice}
+
+Ajoutés à la demande de l'utilisateur (14~décembre 2026) ; machines
+absentes du cahier d'inception. L'\textbf{Alice~32} (Matra et Hachette,
+1984) reprend le TRS-80 MC-10 de Tandy (processeur MC6803,
+\emph{Micro Color BASIC} de Microsoft), mais son image vient d'un
+processeur vidéo Thomson \textbf{EF9345} doté de sa propre mémoire de
+8~Ko, que le programme ne voit qu'à travers les registres du circuit.
+L'\textbf{Alice~90} a les mêmes ROM et 32~Ko de RAM
+\cite{ef9345-ds,mame-alice,wiki-alice,cpcwiki-alice}.
+
+L'EF9345 n'a \textbf{ni mode bitmap ni sprite matériel} : l'écran est
+une grille de 40~cellules sur 24~rangées (plus une rangée de service en
+haut), chaque cellule de 8~points sur 10~lignes affichant un
+\textbf{caractère}. Un sprite est donc fait de \textbf{caractères
+redéfinis} : l'éditeur calcule, pour chaque cellule du sprite, le dessin
+d'un caractère et ses couleurs, range ces caractères dans la mémoire
+vidéo et écrit leurs codes dans les cellules de l'écran.
+\begin{itemize}
+  \item \textbf{Deux modes} (figure~\ref{fig:alice-cellules}) :
+
+    \begin{center}\small
+    \begin{tabular}{lllll}
+      \toprule
+      Mode & Écran & Cellule & Couleurs par cellule & Caractères \\
+      \midrule
+      \id{sw-bichrome} & 320×240 & 8×10 points & 2 parmi 8 & 300 \\
+      \id{sw-quadrichrome} & 160×240 & 4×10 points doubles & 4 parmi 8 & 400 \\
+      \bottomrule
+    \end{tabular}
+    \end{center}
+  \item \textbf{8 couleurs fixes} : noir, rouge, vert, jaune, bleu,
+    magenta, cyan, blanc. Chaque cellule choisit les siennes : 2 en
+    bichrome (avant-plan et fond), 4 en quadrichrome. Trois couleurs dans
+    une cellule bichrome, ou cinq dans une cellule quadrichrome, sont
+    signalées (comme le \emph{color clash} du Spectrum) et refusent
+    l'export ; la réparation assistée garde les couleurs majoritaires.
+  \item \textbf{Transparence par cellule} : une cellule est entièrement
+    opaque (elle remplace la cellule de l'écran) ou entièrement
+    transparente (l'écran reste visible) ; une cellule à moitié gommée
+    est refusée. Le sprite se place \textbf{à la cellule près}
+    (8~points, 10~lignes) : sa taille est un multiple de la cellule.
+  \item \textbf{Nombre de caractères} : la mémoire vidéo libre (blocs 4
+    à~7) contient 300 caractères bichromes ou 400 quadrichromes. Ce
+    nombre vaut pour \textbf{toutes les frames} du sprite ensemble : les
+    cellules identiques partagent un caractère (en bichrome, un motif et
+    son inverse aussi), et une cellule unie utilise le caractère vide. Un
+    dépassement est signalé (section~\ref{sec:contraintes-alice}).
+  \item En bichrome, le programme règle le registre \texttt{DOR} de
+    l'EF9345 à \texttt{\$34}, ce qui \textbf{déplace} le jeu semi-graphique
+    du BASIC : il faut le remettre à \texttt{\$13} avant de revenir au
+    BASIC. Le quadrichrome ne le change pas.
+  \item Points carrés (environ 0,92 de large pour 1 de haut, calcul non
+    mesuré) en bichrome, deux fois plus larges en quadrichrome. La grille
+    de l'éditeur montre les cellules.
+  \item Non retenus : le format 80~colonnes (pas de caractère redéfini),
+    les codes courts et variables, la double hauteur ou largeur, le
+    clignotement, l'inversion, le soulignement ; les caractères de la ROM
+    (la copie de MAME est douteuse, et un sprite ne s'en sert pas) ; le
+    premier modèle \enquote{Alice} (1983), qui n'a pas d'EF9345.
+  \item Exports : \id{alice-chars} (table des caractères et frames en
+    cellules) et \id{alice-asm} (routines 6803 et cassette \fichier{.c10}
+    d'exemple chargée par \texttt{CLOADM}), \textbf{validés par
+    émulateur} (MAME 0.264 : Alice~32 en 8 et 24~Ko, Alice~90, ROM de
+    l'utilisateur ; section~\ref{sec:sauv-alice}) ; \id{png-atlas} et
+    générateurs de code.
+  \item Non fait (prochaines versions) : export BASIC ; positionnement au
+    point près ; essai sur matériel.
+\end{itemize}
+
+\begin{figure}[htbp]
+  \centering
+  \resizebox{\linewidth}{!}{\input{figures/alice-cellules}}
+  \caption[Matra Alice : cellules bichrome et quadrichrome de l'EF9345]{Matra
+    Alice : (a) une cellule bichrome de 8×10~points, deux couleurs données
+    par l'octet A de la cellule ; (b) une cellule quadrichrome de
+    4×10~points doubles, dont l'octet A est le \emph{masque} des quatre
+    couleurs. Chaque cellule de l'écran tient en trois octets C (caractère),
+    B (jeu), A (couleurs). Octets réels de l'export \id{alice-chars}.}
+  \label{fig:alice-cellules}
+\end{figure}
+
 \subsection{MSX2 (\id{msx2}) --- VDP V9938}
 \label{sec:msx2}
 

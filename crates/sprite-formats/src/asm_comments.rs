@@ -1326,4 +1326,52 @@ pub(crate) static COMMENTS: &[&str] = &[
         "Bloc de code machine du programme BBC BASIC, lu par READ et EVAL en C% = {base} (&{hex})."
     ),
     ts!("CPU 6502, assembleur vasm6502_oldstyle ; Acorn Electron ; code relogeable."),
+    // Alice 32 / Alice 90 (`asm.rs` : `ALICE_SPRITE`, `ALICE_DRIVER`,
+    // `alice_example_source`).
+    ts!(
+        "alice_chars, alice_draw : sprites en caractères redéfinis de l'EF9345 (formats alice-chars)."
+    ),
+    ts!("CPU MC6803, vasm6800_oldstyle -m6803 ; Matra Alice 32 et Alice 90."),
+    ts!("alice_chars : X = table des caractères (N sur 2 octets, puis R6, R7, 10 tranches)."),
+    ts!("alice_draw : X = frame (W, H, puis C, B, A par cellule ; B = 0 : transparente),"),
+    ts!("A = colonne (0-39), B = rangée (0-23) ; page en bloc 0, ROR = $08."),
+    ts!("Sortie : C = 0 dessiné ; C = 1 et rien d'écrit si colonne + W > 40 ou rangée + H > 24."),
+    ts!(
+        "Détruisent A, B, X ; interruptions masquées pendant l'appel ; variables à la suite du code."
+    ),
+    ts!("R0 : état (bit 7 = occupé)"),
+    ts!("R0 avec XQR : commande lancée"),
+    ts!("attente de la fin de la commande en cours"),
+    ts!("nombre de caractères"),
+    ts!("R6 du caractère"),
+    ts!("R7 de la tranche 0"),
+    ts!("10 tranches"),
+    ts!("tranche suivante : X + 4"),
+    ts!("OCT : R1 -> mémoire (pointeur principal)"),
+    ts!("H"),
+    ts!("au-delà de la rangée 23"),
+    ts!("W"),
+    ts!("au-delà de la colonne 39"),
+    ts!("Y = 8 + rangée (YOR = 8)"),
+    ts!("octet B ; 0 = cellule transparente"),
+    ts!("KRF : R1, R2, R3 -> C, B, A"),
+    ts!("DOR : adresses des jeux redéfinis"),
+    ts!("IND : R1 -> DOR"),
+    ts!("ROR : page en bloc 0, YOR = 8"),
+    ts!("IND : R1 -> ROR"),
+    ts!("table des caractères"),
+    ts!("rangée de l'écran (0 = rangée de service)"),
+    ts!("Y du tampon : 0, puis 8 à 31"),
+    ts!("C = 0 : caractère vide"),
+    ts!("B du premier jeu"),
+    ts!("A : couleur (colonne + rangée) mod 8"),
+    ts!("après la rangée de service : Y = 8"),
+    ts!("rangée"),
+    ts!("Programme Alice 32 / Alice 90 d'exemple généré par l'éditeur de sprites rétro."),
+    ts!("CPU MC6803 ; assemblage : vasm6800_oldstyle -m6803 -Fbin -o exemple.bin exemple.s"),
+    ts!(
+        "Binaire brut chargé en ${org}, entrée en start ; exemple.c10 contient ces octets (CLOADM puis EXEC)."
+    ),
+    ts!("Mémoire : {kib} Ko, programme et données de ${org} à ${end} au plus."),
+    ts!("A du fond"),
 ];

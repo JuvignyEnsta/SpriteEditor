@@ -855,6 +855,8 @@ pub fn validate_sprite(
     }
     // Sprites composés : pile de couches et pixels non représentables.
     out.extend(crate::compose::sprite_diagnostics(mode, project, sref));
+    // Caractères redéfinis de l'EF9345 : budget pour toutes les frames.
+    out.extend(crate::ef9345::sprite_diagnostics(mode, project, sref));
     out
 }
 
@@ -1351,6 +1353,10 @@ pub fn block_issues(
         | Constraint::LinePalette { .. }
         | Constraint::FillMode
         | Constraint::Shr640Columns => Size::new(frame.size().width, 1),
+        // Budget de caractères vérifié par sprite (`ef9345::sprite_diagnostics`) ;
+        // couleurs et masque par cellule : `ColorsPerBlock` et
+        // `UniformBlockMask` du même mode.
+        Constraint::Ef9345Characters { .. } => return Vec::new(),
     };
     let size = frame.size();
     let mut out = Vec::new();
@@ -1522,7 +1528,8 @@ pub fn block_issues(
                 | Constraint::YjkPalette
                 | Constraint::LinePalette { .. }
                 | Constraint::FillMode
-                | Constraint::Shr640Columns => {}
+                | Constraint::Shr640Columns
+                | Constraint::Ef9345Characters { .. } => {}
                 Constraint::BrightHalves { .. } => {
                     // Index distincts (la moitié de la CLUT dépend de l'index).
                     let halves: Vec<Px> = usage.iter().map(|&(i, _)| i / 8).collect();
