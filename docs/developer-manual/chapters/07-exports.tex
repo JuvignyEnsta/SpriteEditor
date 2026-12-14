@@ -469,6 +469,7 @@ compatible (section~\ref{sec:codegen}).
   \code{alice-basic} & idem (ADR-093) & \code{base.bas} (Micro Color BASIC~1.0, lignes de 127~caractères au plus : contrôle de \texttt{MEMSIZ} pour \code{memoire=24}/\code{32}, \texttt{CLEAR 100,B-1}, \code{DOR}/\code{ROR} par \texttt{POKE}, caractères et bloc en \texttt{DATA} décimales, \texttt{S=s:F=f:X=x:Y=y:GOSUB d}), \code{base.c10} (programme tokenisé, type~0, \texttt{CLOAD} puis \texttt{RUN}) ; \textbf{sans code machine} ; options \code{memoire} (\code{8}, \code{24}, \code{32}), \code{nom} ; section~\ref{sec:basic-alice-dev} ; \code{EmulatorVerified} \\
   \code{vg5000-chars} & \code{vg5000/sw-bichrome}, \code{sw-quadrichrome} (14~décembre 2026, ADR-094) & \code{base\_car.vgc} et \code{base\_<sprite>.vgf} : mêmes octets que \code{alice-chars} (fonction commune \code{ef9345\_chars\_export}) ; section~\ref{sec:exp-vg5000} ; \code{EmulatorVerified} \\
   \code{vg5000-asm} & idem & \code{vg5000\_sprite.asm} (routines Z80 relogeables), \code{base\_exemple.vgc} et \code{.vgf} (première frame), \code{exemple.asm} (→ binaire brut en \hex{\$5000} par \code{sjasmplus -{}-raw}), \code{exemple.k7} (mêmes octets, écrits par l'export ; \texttt{CLOAD"SPRITE"} puis \texttt{CALL 20672}) ; pas d'option ; section~\ref{sec:asm-vg5000} ; \code{EmulatorVerified} \\
+  \code{vg5000-basic} & idem (ADR-095) & \code{base.bas} (BASIC du VG~5000, lignes de 129~caractères au plus : contrôle de \texttt{MEMSIZ} pour \code{memoire=32}/\code{48}, \texttt{CLEAR 50,B-1}, bloc (code Z80 indépendant de son adresse, caractères, table, frames) en \texttt{DATA} décimales, \texttt{POKE B+9,c:CALL B}, \texttt{S=s:F=f:X=x:Y=y:GOSUB d} avec \texttt{CALL B+2}), \code{base.k7} (programme tokenisé, type \texttt{' '}, \texttt{CLOAD} puis \texttt{RUN}), \code{base\_bloc.asm} (source sjasmplus du code) ; options \code{memoire} (\code{16}, \code{32}, \code{48}), \code{nom} ; section~\ref{sec:basic-vg5000-dev} ; \code{EmulatorVerified} \\
   \code{msx2-sprites} & \code{msx2/hw-sprite-m2}, \code{hw-composite} ; mêmes modes sur \code{msx2plus} et \code{msx-turbo-r} (ADR-045) & \code{base.pat} (motifs), \code{base.col} (16 octets par frame ; mode composé : par plan, bit CC posé, section~\ref{sec:compose-v9938}), \code{base.pal} (2 octets par entrée de la palette du premier sprite, au plus 32), \code{base-scene<k>.col} (table de couleurs d'une scène à OU ou à sprites composés) ; grille × couches : un motif et une table par tuile occupée, case par case (section~\ref{sec:export-v9938-grille}) ; mêmes octets sur les trois machines ; \code{EmulatorVerified} (MSX2, MSX2+ et turbo~R, modes simple et composé) \\
   \code{msx2-rom} & idem & \code{base.pat}, \code{base.col}, \code{base.pal}, \code{exemple.asm} (→ \code{exemple.rom} ; mode composé : plans superposés, 8 par rangée ; grille × couches : tuiles décalées, \code{grid\_rom\_layout} à 8 par ligne, R1 = \hex{40} en tuiles 8×8) ; \code{EmulatorVerified} (jalon~3 ; MSX2+ et turbo~R le 26~novembre 2026 ; mode composé le 4~décembre ; grille le 10~décembre) \\
   \code{msx-basic-}\allowbreak\code{sprites} & \code{msx1/hw-sprite} ; \code{hw-sprite-m2} du MSX2, du MSX2+ et du turbo~R (28~novembre 2026) & \code{base.bas} (MSX-BASIC : \code{SCREEN m,t}, chargeur des \code{DATA} vers \code{SPRITE\$(motif)} et, en mode~2, \code{C\$(motif)} ; palette par \code{COLOR=} ; exemple), \code{base.dsk} (720~Ko FAT12 : \code{AUTOEXEC.BAS}, \code{SPRITES.BAS}) ; options (tableau~\ref{tab:msx-basic-options}) ; \code{EmulatorVerified} (section~\ref{sec:basic-msx-archi}) \\
@@ -2551,6 +2552,16 @@ cassette \code{.k7} (\code{k7\_file(nom, adresse, données)},
 \noindent Vecteur (\code{k7\_header\_matches\_the\_csave\_layout}) : 256~octets
 0 à~255 en \hex{\$5000}, nom \texttt{SPRITE} → en-tête
 \hex{4D 53 50 52 49 54 45} + 9 × \hex{00} + \hex{00 50 00 01 80 7F}.
+Pour \code{vg5000-basic}, \code{k7\_basic(nom, programme)} écrit la
+cassette d'un programme BASIC tokenisé (type \hex{20}, espace, chargé en
+\code{TXTTAB} $=$ \hex{\$49FC}, longueur du programme, comme
+\texttt{CSAVE"NOM"} relevé dans MAME) ; vecteur
+(\code{basic\_k7\_header\_matches\_csave}) : programme de 8~octets,
+nom \texttt{TESTB} → \hex{20 54 45 53 54 42} + 10 × \hex{00} +
+\hex{FC 49 08 00 D7 00}. \code{Memory::\{K16, K32, K48\}}
+(\code{memsize()} $=$ \hex{\$7FFC}, \hex{\$BFFC}, \hex{\$FFFC} ;
+\code{parse("16" | "32" | "48")}) donne le haut de la mémoire du BASIC
+au démarrage (section~\ref{sec:basic-vg5000-dev}).
 
 \subsection{Coleco ADAM : Graphic~II, \code{.g2s} (ajout de l'utilisateur, 2026-12-12)}
 \label{sec:exp-adam}

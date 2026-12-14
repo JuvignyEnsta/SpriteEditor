@@ -1671,6 +1671,7 @@ cargo run -p sprite-verify -- dragon-basic # MAME (dragon32, dragon64), Dragon B
 cargo run -p sprite-verify -- alice      # MAME (alice32 8 et 24 Ko, alice90), cassette .c10 de alice-asm, CLOADM:EXEC (ADR-092)
 cargo run -p sprite-verify -- alice-basic # MAME (alice32 8 et 24 Ko, alice90), Micro Color BASIC : clavier ou CLOAD, RUN (ADR-093)
 cargo run -p sprite-verify -- vg5000     # MAME (vg5k, BASIC 1.1 et 1.0, 16/32/48 Ko), cassette .k7 de vg5000-asm, CLOAD puis CALL (ADR-094)
+cargo run -p sprite-verify -- vg5000-basic # MAME (vg5k, BASIC 1.1 et 1.0, 16/32/48 Ko), BASIC du VG 5000 : clavier ou CLOAD, RUN (ADR-095)
 cargo run -p sprite-verify -- electron   # MAME (electron seul, Plus 1, Plus 3), cassette .uef de electron-asm, *RUN (ADR-090)
 cargo run -p sprite-verify -- electron-basic # MAME (electron seul, Plus 1, Plus 3), BBC BASIC : clavier, LOAD ou CHAIN, RUN (ADR-091)
 cargo run -p sprite-verify -- atari8     # MAME (a800xl, a600xl), programmes .xex de atari-pmg-asm et atari-bitmap-asm (ADR-086)
@@ -1731,7 +1732,7 @@ quarante cibles et \code{all}, \code{msx2-sw}, \code{dai},
 \code{a2-basic}, \code{oric-basic}, \code{sam-basic},
 \code{thomson-basic}, \code{dai-basic}, \code{ep-basic},
 \code{rp6502}, \code{rp6502-basic}, \code{cpcplus-basic}, \code{amos},
-\code{amos-tokens}, \code{gwbasic}, \code{tandy}, \code{plus4}, \code{plus4-basic}, \code{adam-smartbasic}, \code{hector}, \code{hector-forth}, \code{lynx}, \code{lynx-basic}, \code{dragon}, \code{atari8}, \code{alice}, \code{alice-basic}, \code{vg5000}, \code{electron}, \code{electron-basic} et \code{atari-basic} compris ; \code{adam-smartbasic}, ajoutée le 12~décembre 2026, s'exécute juste après \code{adam}, avant \code{colecovision} ; \code{hector}, ajoutée le même jour, juste avant \code{adam}, suivie de \code{hector-forth} ; \code{lynx}, ajoutée le 13~décembre 2026, entre \code{hector-forth} et \code{adam}, suivie de \code{lynx-basic}, ajoutée le même jour ; \code{atari8} puis \code{atari-basic}, ajoutées le même jour, entre \code{lynx-basic} et \code{adam} ; \code{dragon}, ajoutée le même jour, entre \code{lynx-basic} et \code{atari8} ; \code{electron}, ajoutée le même jour, entre \code{atari8} et \code{dragon-basic}, suivie de \code{electron-basic}, ajoutée le même jour ; \code{alice}, ajoutée le 14~décembre 2026, entre \code{atari8} et \code{electron}, suivie de \code{alice-basic}, ajoutée le même jour).
+\code{amos-tokens}, \code{gwbasic}, \code{tandy}, \code{plus4}, \code{plus4-basic}, \code{adam-smartbasic}, \code{hector}, \code{hector-forth}, \code{lynx}, \code{lynx-basic}, \code{dragon}, \code{atari8}, \code{alice}, \code{alice-basic}, \code{vg5000}, \code{vg5000-basic}, \code{electron}, \code{electron-basic} et \code{atari-basic} compris ; \code{adam-smartbasic}, ajoutée le 12~décembre 2026, s'exécute juste après \code{adam}, avant \code{colecovision} ; \code{hector}, ajoutée le même jour, juste avant \code{adam}, suivie de \code{hector-forth} ; \code{lynx}, ajoutée le 13~décembre 2026, entre \code{hector-forth} et \code{adam}, suivie de \code{lynx-basic}, ajoutée le même jour ; \code{atari8} puis \code{atari-basic}, ajoutées le même jour, entre \code{lynx-basic} et \code{adam} ; \code{dragon}, ajoutée le même jour, entre \code{lynx-basic} et \code{atari8} ; \code{electron}, ajoutée le même jour, entre \code{atari8} et \code{dragon-basic}, suivie de \code{electron-basic}, ajoutée le même jour ; \code{alice}, ajoutée le 14~décembre 2026, entre \code{atari8} et \code{electron}, suivie de \code{alice-basic}, ajoutée le même jour ; \code{vg5000} puis \code{vg5000-basic}, ajoutées le même jour, entre \code{alice-basic} et \code{electron}).
 La cible \code{hector} exige \code{mame} (0.264), \code{sjasmplus} et \fichier{hec2hrp.zip} de l'utilisateur (section~\ref{sec:verif-hector}). La cible \code{hector-forth} exige \code{mame} et \fichier{hec2hrp.zip}, sans assembleur (section~\ref{sec:verif-hector-forth}).
 La cible \code{lynx} exige \code{mame} (0.264), \code{sjasmplus} et \fichier{lynx48k.zip}, \fichier{lynx96k.zip}, \fichier{lynx128k.zip} de l'utilisateur (section~\ref{sec:verif-lynx}).
 La cible \code{lynx-basic} exige \code{mame} (0.264) et les mêmes ROM, sans assembleur (section~\ref{sec:basic-lynx-verif-dev}).
@@ -1741,6 +1742,7 @@ La cible \code{electron} exige \code{mame} (0.264), \code{vasm6502\_oldstyle} et
 La cible \code{electron-basic} exige \code{mame} (0.264) et les mêmes ROM, sans assembleur (section~\ref{sec:basic-electron-verif-dev}).
 La cible \code{alice-basic} exige \code{mame} (0.264) et \fichier{alice32.zip}, lu en place comme pour \code{alice}, sans assembleur (section~\ref{sec:basic-alice-verif-dev}).
 La cible \code{vg5000} exige \code{mame} (0.264), \code{sjasmplus} et \fichier{vg5k.zip} de l'utilisateur, lu en place (\code{VG5000\_ROMPATH} ; section~\ref{sec:verif-vg5000}).
+La cible \code{vg5000-basic} exige \code{mame} (0.264) et \fichier{vg5k.zip}, lu en place comme pour \code{vg5000}, sans assembleur (section~\ref{sec:basic-vg5000-verif-dev}).
 La cible \code{atari8} exige \code{mame} (0.264), \code{vasm6502\_oldstyle} et trois ROM de l'utilisateur (\code{ATARI8\_ROMS}, CRC contrôlé ; section~\ref{sec:verif-atari8}).
 La cible \code{atari-basic} exige \code{mame} (0.264) et les mêmes ROM, sans assembleur (section~\ref{sec:basic-atari-verif-dev}).
 La cible \code{plus4} exige \code{xplus4} (VICE), \code{vasm6502\_oldstyle}, \code{unzip} pour une archive, et les ROM de l'utilisateur (section~\ref{sec:verif-plus4}) ; \code{plus4-basic} les mêmes, sans vasm (section~\ref{sec:verif-plus4-basic}).
@@ -4476,6 +4478,28 @@ par image). Test sans émulateur :
 Après chaque exécution, aucun processus \code{mame} ne reste (\code{ps}).
 La cible \code{alice} a été relancée après la factorisation de l'EF9345 :
 dix exécutions, 0~pixel différent.
+Les mesures de l'export BASIC (mots-clés en \hex{\$209E}, variables du
+BASIC, \code{CALL}, \code{CLEAR}, longueur des lignes tapées, en-tête de
+\code{CSAVE}, taille des variables) ont été faites par des sondes Lua
+dans les mêmes conditions (\code{verification.md},
+\code{[vg5000-basic]}).
+
+\subsection{BASIC du VG~5000 dans MAME (14~décembre 2026)}
+\label{sec:verif-vg5000-basic}
+
+\fichier{vg5000\_basic.rs} (cible \code{vg5000-basic}, ADR-095) vérifie
+\code{vg5000-basic} dans les mêmes conditions que la cible \code{vg5000}
+(ROM lues en place, sans fenêtre) : programme tapé au clavier ou chargé
+par \code{CLOAD} depuis la cassette exportée, mémoire du programme
+comparée au texte tokenisé, codes \code{R} relevés par des lignes de
+test, boucle finale observée 100~images (aucune écriture dans l'EF9345,
+aucune demande de recopie, interruptions actives), capture comparée au
+modèle. Huit cas, 12~exécutions, 0~pixel différent, 22~codes conformes ;
+détail dans la section~\ref{sec:basic-vg5000-verif-dev}. Tests sans
+émulateur : \code{basic::vg5000::tests} (lignes relevées dans MAME, code
+identique à sjasmplus), \code{vg5000\_basic::tests} de
+\crate{sprite-verify} (simulation, cas de mémoire),
+\code{vg5000\_full\_workflow} et \fichier{sprite-cli/tests/vg5000.rs}.
 
 \subsection{Acorn Electron dans MAME (13~décembre 2026)}
 \label{sec:verif-electron}

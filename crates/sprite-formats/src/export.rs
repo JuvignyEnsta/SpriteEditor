@@ -393,6 +393,7 @@ static EXPORTERS: &[&dyn Exporter] = &[
     &DragonBasic,
     &ElectronBasic,
     &AliceBasic,
+    &Vg5000Basic,
     &LynxBasic,
     &AtariPmg,
     &AtariPmgAsm,
@@ -10368,6 +10369,297 @@ impl Exporter for AliceBasic {
                 OutputFile {
                     name: format!("{}.c10", ctx.base),
                     bytes: tape,
+                },
+            ],
+            manifest,
+            records: Vec::new(),
+        })
+    }
+}
+
+/// Options de l'export BASIC du VG 5000.
+const VG5000_BASIC_OPTIONS: &[ExportOption] = &[
+    ExportOption {
+        name: "ligne",
+        description: ts!("premier numéro de ligne"),
+        default: "10",
+    },
+    ExportOption {
+        name: "pas",
+        description: ts!("pas de numérotation"),
+        default: "10",
+    },
+    ExportOption {
+        name: "exemple",
+        description: ts!("ajouter le programme d'exemple (oui/non)"),
+        default: ts!("oui"),
+    },
+    ExportOption {
+        name: "frames",
+        description: ts!("frames exportées de chaque sprite, « a-b » (numéros à partir de 0)"),
+        default: ts!("toutes"),
+    },
+    ExportOption {
+        name: "memoire",
+        description: ts!(
+            "RAM de la machine : 16 (VG 5000 de base ; bloc sous $7FFC), 32 (extension de 16 Ko ; sous $BFFC) ou 48 (extension de 32 Ko ; sous $FFFC)"
+        ),
+        default: "16",
+    },
+    ExportOption {
+        name: "nom",
+        description: ts!("nom du programme sur la cassette (1 à 6 lettres majuscules ou chiffres)"),
+        default: VG5000_TAPE_NAME,
+    },
+];
+
+/// Statut de `vg5000-basic` : programme tokenisé comparé à la mémoire de
+/// l'émulateur après la frappe du texte et après `CLOAD` de la cassette,
+/// et `sprite-verify vg5000-basic` (MAME 0.264, pilote `vg5k`, ROM 1.1 et
+/// 1.0, 16, 32 et 48 Ko : codes rendus et écran entier comparés au
+/// modèle).
+const VG5000_BASIC_STATUS: ExportStatus = ExportStatus::EmulatorVerified;
+
+/// RAM visée par l'export BASIC du VG 5000 (option `memoire`).
+fn vg5000_memory(ctx: &ExportContext<'_>) -> Result<vg5000::Memory, FormatError> {
+    match ctx.options.get("memoire").map(str::trim) {
+        None => Ok(vg5000::Memory::K16),
+        Some(v) => vg5000::Memory::parse(v).ok_or_else(|| {
+            FormatError::Unsupported(tr!("option memoire : « {v} » (16, 32 ou 48 attendu)"))
+        }),
+    }
+}
+
+/// Texte d'un `REM` ou d'un message du VG 5000 : ASCII, majuscules, sans
+/// guillemet et sans les caractères que le clavier ne tape pas (relevé dans
+/// MAME : `!#$%&'()*+,-./:;<=>?@[]^_|` passent, `\`, les accolades, `~` et
+/// l'accent grave non).
+fn vg5000_basic_text(s: &str, max: usize) -> String {
+    crate::basic::basic_ascii(s)
+        .to_uppercase()
+        .chars()
+        .map(|c| match c {
+            '"' => '\'',
+            c if c.is_ascii_alphanumeric() || " !#$%&'()*+,-./:;<=>?@[]^_|".contains(c) => c,
+            _ => '?',
+        })
+        .collect::<String>()
+        .trim()
+        .chars()
+        .take(max)
+        .collect()
+}
+
+/// Philips VG 5000 : programme BASIC qui dépose un bloc de code machine Z80
+/// (routines de `vg5000-asm`, caractères, frames) par `READ`/`POKE` et
+/// affiche les sprites par `CALL` (ADR-095).
+pub struct Vg5000Basic;
+
+impl Exporter for Vg5000Basic {
+    fn is_basic_program(&self) -> bool {
+        true
+    }
+    fn id(&self) -> &'static str {
+        "vg5000-basic"
+    }
+    fn name(&self) -> &'static str {
+        t(
+            "Philips VG 5000 : programme BASIC (bloc de code machine déposé par POKE, appelé par CALL)",
+        )
+    }
+    fn status(&self) -> ExportStatus {
+        VG5000_BASIC_STATUS
+    }
+    fn description(&self) -> &'static str {
+        t(
+            "Programme BASIC du VG 5000 (ROM 1.0 et 1.1) en texte (.bas, à taper ou à lire) et tokenisé \
+         sur cassette (.k7, CLOAD puis RUN). Le BASIC n'ayant ni OUT ni INP, le programme abaisse le haut \
+         de la mémoire (CLEAR 50,B-1), dépose depuis des DATA décimales un bloc B sous $7FFC, $BFFC ou \
+         $FFFC (memoire=16, 32 ou 48 ; adresses de $8000 à $FFFF écrites négatives) : code Z80 relogeable \
+         (routines vg5000_chars et vg5000_draw de vg5000-asm), caractères redéfinis, table des sprites \
+         et frames ; il contrôle la somme des DATA, puis CALL B coupe la recopie de l'écran par la ROM, \
+         passe l'EF9345 en codes longs et remplit l'écran de cellules unies (fond en B+9). Affichage : \
+         S=sprite, F=frame, X=colonne (0 à 39), Y=rangée (0 à 23), GOSUB d ; le sous-programme dépose S, \
+         F, X, Y en B+5 à B+8, appelle CALL B+2 et rend R = 0 affiché, 1 hors de l'écran (rien d'écrit), \
+         2 sprite ou frame inexistant, 3 argument refusé (négatif, non entier ou au-delà de 255). \
+         Positionnement à la cellule (8 points × 10 lignes). Le programme finit par une boucle sans \
+         retour au BASIC (le retour à Ok! ferait recopier la page du BASIC). Refus si le programme ne \
+         tient pas. Vérifié dans MAME : sprite-verify vg5000-basic.",
+        )
+    }
+    fn supports(&self, machine: &str, mode: &str) -> bool {
+        Vg5000Chars.supports(machine, mode)
+    }
+    fn options(&self) -> &'static [ExportOption] {
+        VG5000_BASIC_OPTIONS
+    }
+    fn export(&self, ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatError> {
+        use crate::basic::vg5000::{
+            BACKGROUND_OFFSET, MAX_LINE, MAX_TEXT_LINE, Params, SpriteFrames, TXTTAB, placements,
+            program, signed,
+        };
+        let sets = vg5000_sets(ctx)?;
+        let memory = vg5000_memory(ctx)?;
+        let tr_mode = ctx.mode.transparency;
+        let (start, step) = crate::basic::numbering(ctx.options, MAX_LINE)?;
+        let name = ctx
+            .options
+            .get("nom")
+            .unwrap_or(VG5000_TAPE_NAME)
+            .trim()
+            .to_owned();
+        if name.is_empty()
+            || name.len() > 6
+            || !name
+                .bytes()
+                .all(|b| b.is_ascii_uppercase() || b.is_ascii_digit())
+        {
+            return Err(FormatError::Unsupported(tr!(
+                "option nom : « {name} » (1 à 6 lettres majuscules ou chiffres)"
+            )));
+        }
+        let range = frame_range(ctx.options)?;
+        // Frames retenues de chaque sprite, puis jeu de caractères commun.
+        let mut chosen = Vec::new();
+        for &sref in &ctx.sprites {
+            let sprite = ctx.project.sprite(sref)?;
+            let cc = ColorContext::for_sprite(ctx.mode, ctx.project, sprite);
+            chosen.push((sprite, cc, basic_frames(ctx, sref, sprite, range)?));
+        }
+        let charset = vg5000::Charset::build(
+            sets,
+            tr_mode,
+            chosen
+                .iter()
+                .flat_map(|(_, cc, fs)| fs.iter().map(move |f| (cc, f.frame))),
+        )?;
+        let chars = charset.table();
+        let cell = sets.kind.cell();
+        let mut sprites = Vec::new();
+        let mut sizes = Vec::new();
+        for (sprite, cc, frames) in &chosen {
+            let frames = frames
+                .iter()
+                .map(|f| vg5000::encode_frame(&charset, cc, f.frame, tr_mode))
+                .collect::<Result<Vec<_>, _>>()?;
+            sizes.push((
+                sprite.size.width / cell.width,
+                sprite.size.height / cell.height,
+                frames.len(),
+            ));
+            sprites.push(SpriteFrames {
+                name: crate::basic::ascii_text(&sprite.name),
+                frames,
+            });
+        }
+        let shows = placements(&sizes);
+        let example = ctx.options.flag("exemple", true)?.then_some(&shows[..]);
+        let rem = |s: String| vg5000_basic_text(&s, MAX_TEXT_LINE - 10);
+        let title = rem(format!(
+            "{} - {}",
+            crate::basic::ascii_text(&ctx.project.name),
+            t(ctx.machine.name)
+        ));
+        let codes_help = rem(tr!(
+            "R : 0 AFFICHE, 1 HORS ECRAN, 2 INCONNU, 3 ARGUMENT REFUSE"
+        ));
+        let loop_help = rem(tr!("PAS DE RETOUR AU BASIC : BOUCLE FINALE EN LIGNE"));
+        let data_message = vg5000_basic_text(&tr!("ERREUR DANS LES DATA"), 60);
+        let memory_message = vg5000_basic_text(
+            &tr!("MEMOIRE INSUFFISANTE ({} KO REQUIS)", memory.kib()),
+            60,
+        );
+        let res = program(&Params {
+            sets,
+            memory,
+            chars: &chars,
+            sprites: &sprites,
+            start,
+            step,
+            example,
+            title: &title,
+            codes_help: &codes_help,
+            loop_help: &loop_help,
+            memory_message: &memory_message,
+            data_message: &data_message,
+        })?;
+        let tape = vg5000::k7_basic(&name, &res.program)?;
+        let top = memory.memsize();
+        let mut manifest = vec![
+            tr!(
+                "{}.bas : programme BASIC du VG 5000 ({} lignes de {} caractères au plus), à taper ou à lire ; {}.k7 : programme tokenisé ({} octets) sur cassette, CLOAD\"{name}\" puis RUN.",
+                ctx.base,
+                res.line_count,
+                MAX_TEXT_LINE,
+                ctx.base,
+                res.program.len()
+            ),
+            tr!(
+                "Mémoire (memoire={}) : programme en {} ; CLEAR 50,{} ; bloc de {} octets en {} (B = {}) jusqu'au MEMSIZ de départ {} : code Z80 ({} octets), {} caractères redéfinis (DOR = ${:02X}), table des sprites et frames, lus depuis les DATA à partir de la ligne {} (somme {}) ; {} octet(s) libre(s).",
+                memory.kib(),
+                TXTTAB,
+                signed(res.base - 1),
+                res.block.len(),
+                res.base,
+                signed(res.base),
+                top,
+                crate::basic::vg5000::CODE.len(),
+                res.glyphs,
+                sets.dor,
+                res.data_line,
+                res.checksum,
+                res.spare
+            ),
+            tr!(
+                "afficher : S=sprite ; F=frame ; X=colonne (0–39) ; Y=rangée (0–23) ; GOSUB {} ; R = 0 affiché, 1 hors de l'écran (rien d'écrit), 2 sprite ou frame inexistant, 3 argument refusé (négatif, non entier ou au-delà de 255) ; variable modifiée : R.",
+                res.draw_line
+            ),
+            tr!(
+                "CALL B (POKE B+{BACKGROUND_OFFSET},c avant : fond de couleur c, 0 à 7, ou 8 pour la diagonale de l'exemple) coupe la recopie de l'écran par la ROM (bit 0 de $47FB), passe l'EF9345 en codes longs et charge les caractères. Le programme ne doit plus rien afficher par PRINT ni revenir au BASIC : il finit par la boucle {} GOTO {} ; insérer vos lignes avant elle.",
+                res.end_line,
+                res.end_line
+            ),
+        ];
+        manifest.push(tr!(
+            "{}_bloc.asm : source sjasmplus du code du bloc (référence ; ses octets sont dans les DATA).",
+            ctx.base
+        ));
+        if memory != vg5000::Memory::K16 {
+            manifest.push(tr!(
+                "memoire={} : le programme refuse de tourner (message à l'écran) si le MEMSIZ fixé par la ROM au démarrage est plus bas que {} (RAM plus petite).",
+                memory.kib(),
+                res.base - 1
+            ));
+        }
+        for (n, s) in sprites.iter().enumerate() {
+            manifest.push(tr!(
+                "sprite {n} : « {} », {} frame(s) de {} octets.",
+                s.name,
+                s.frames.len(),
+                s.frames.first().map_or(0, Vec::len)
+            ));
+        }
+        if example.is_some() {
+            let total: usize = sizes.iter().map(|s| s.2).sum();
+            manifest.push(tr!(
+                "exemple : écran rempli de cellules unies de couleur (colonne + rangée) mod 8, puis {} affichage(s) sur {total} frame(s) ; boucle finale {}.",
+                shows.len(),
+                res.end_line
+            ));
+        }
+        Ok(ExportOutput {
+            files: vec![
+                OutputFile {
+                    name: format!("{}.bas", ctx.base),
+                    bytes: res.text.into_bytes(),
+                },
+                OutputFile {
+                    name: format!("{}.k7", ctx.base),
+                    bytes: tape,
+                },
+                OutputFile {
+                    name: format!("{}_bloc.asm", ctx.base),
+                    bytes: crate::basic::vg5000::block_source(res.base).into_bytes(),
                 },
             ],
             manifest,
@@ -26621,5 +26913,193 @@ CONSTANT SN
             "{e}"
         );
         assert!(alice_basic(&big, &["memoire=24"]).is_ok());
+    }
+
+    // -----------------------------------------------------------------------
+    // Philips VG 5000 : programme BASIC (ADR-095)
+    // -----------------------------------------------------------------------
+
+    fn vg5000_basic(p: &Project, opts: &[&str]) -> Result<Vec<OutputFile>, FormatError> {
+        let o = ExportOptions::parse(opts.iter().copied())?;
+        run_export_with(p, "vg5000-basic", &ExportScope::Project, &o)
+    }
+
+    #[test]
+    fn vg5000_basic_reference_program_and_cassette() {
+        use crate::basic::vg5000::{CODE, tokenize};
+        // Même projet que alice_basic_reference_program_and_cassette.
+        let p = vg5000_project("sw-bichrome", 16, 10, |x, y| match (x, y) {
+            (8.., _) => None,
+            (0 | 7, 0) => Some(1),
+            _ => Some(3),
+        });
+        let files = vg5000_basic(&p, &[]).unwrap();
+        let names: Vec<&str> = files.iter().map(|f| f.name.as_str()).collect();
+        assert_eq!(
+            names,
+            ["Demo.bas", "Demo.k7", "Demo_bloc.asm", "Demo.manifest.txt"]
+        );
+        let bas = file_text(&files, ".bas");
+        let lines: Vec<&str> = bas.lines().collect();
+        // Bloc : code (508 octets), caractères (2 + 2 × 12), table (5),
+        // frame (8) : 547 octets sous $7FFC.
+        let len = CODE.len() + 26 + 5 + 8;
+        let base = 0x7FFD - len;
+        assert_eq!(
+            lines[..9],
+            [
+                "10 REM DEMO - PHILIPS VG 5000".to_owned(),
+                "20 REM S=SPRITE F=FRAME X=0-39 Y=0-23 GOSUB 120".to_owned(),
+                "30 REM R : 0 AFFICHE, 1 HORS ECRAN, 2 INCONNU, 3 ARGUMENT REFUSE".to_owned(),
+                "40 REM PAS DE RETOUR AU BASIC : BOUCLE FINALE EN LIGNE 110".to_owned(),
+                format!("50 CLEAR 50,{}", base - 1),
+                format!("60 B={base}:C=0"),
+                format!("70 FOR I=0 TO {}:READ V:POKE B+I,V:C=C+V:NEXT I", len - 1),
+                lines[7].to_owned(),
+                "90 POKE B+9,8:CALL B".to_owned(),
+            ]
+        );
+        assert!(
+            bas.contains("\n100 S=0:F=0:X=1:Y=1:GOSUB 120\n110 GOTO 110\n120 R=3:"),
+            "{bas}"
+        );
+        let data: Vec<u8> = bas
+            .lines()
+            .filter_map(|l| l.split_once(" DATA "))
+            .flat_map(|(_, d)| {
+                d.split(',')
+                    .map(|v| v.parse::<u8>().unwrap())
+                    .collect::<Vec<_>>()
+            })
+            .collect();
+        assert_eq!(data.len(), len);
+        assert_eq!(&data[..5], &CODE[..5]);
+        // Caractères (vecteur de vg5000_chars_match_alice...), puis la
+        // table (N = 1, 1 frame, rang 0, position 539) et la frame.
+        #[rustfmt::skip]
+        let tail = [
+            0, 2,
+            0x20, 0x00, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+            0x20, 0x01, 0x7E, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
+            1, 1, 0, 0x1B, 0x02, 2, 1, 1, 0x80, 0x31, 0, 0, 0,
+        ];
+        assert_eq!(&data[CODE.len()..], &tail);
+        assert_eq!(
+            lines[7],
+            format!(
+                "80 IF C<>{} THEN PRINT \"ERREUR DANS LES DATA\":END",
+                data.iter().map(|&b| u32::from(b)).sum::<u32>()
+            )
+        );
+        assert!(bas.lines().all(|l| l.len() <= 129));
+        // Cassette : programme tokenisé, type ' ', adresse TXTTAB.
+        let tape = files.iter().find(|f| f.name.ends_with(".k7")).unwrap();
+        let f = crate::native::vg5000::read_k7(&tape.bytes).unwrap();
+        assert_eq!(
+            (f.name.as_str(), f.file_type, f.load),
+            ("SPRITE", b' ', 0x49FC)
+        );
+        assert_eq!(f.data, tokenize(&bas).unwrap());
+        let manifest = file_text(&files, ".manifest.txt");
+        assert!(manifest.contains("CLOAD\"SPRITE\" puis RUN"), "{manifest}");
+        assert!(manifest.contains("GOSUB 120"), "{manifest}");
+        assert!(manifest.contains("validé par émulateur"), "{manifest}");
+        let e = find_exporter("vg5000-basic").unwrap();
+        assert!(e.is_basic_program());
+        assert_eq!(e.status(), ExportStatus::EmulatorVerified);
+        // Sans exemple, autre numérotation, autre nom, 48 Ko : contrôle de
+        // MEMSIZ et adresses négatives.
+        let files = vg5000_basic(
+            &p,
+            &["exemple=non", "ligne=1000", "pas=5", "nom=A1", "memoire=48"],
+        )
+        .unwrap();
+        let bas = file_text(&files, ".bas");
+        let b48 = 0xFFFD - len;
+        assert!(bas.starts_with("1000 REM DEMO"), "{bas}");
+        assert!(
+            bas.contains(&format!(
+                "\n1020 IF PEEK(18719)+256*PEEK(18720)<{} THEN PRINT \"MEMOIRE INSUFFISANTE (48 KO REQUIS)\":END\n1025 CLEAR 50,{}\n1030 B={}:C=0\n",
+                b48 - 1,
+                b48 as i32 - 1 - 65536,
+                b48 as i32 - 65536
+            )),
+            "{bas}"
+        );
+        assert!(
+            bas.contains("\n1045 POKE B+9,0:CALL B\n1050 GOTO 1050\n1055 R=3:"),
+            "{bas}"
+        );
+        let tape = files.iter().find(|f| f.name.ends_with(".k7")).unwrap();
+        assert_eq!(
+            crate::native::vg5000::read_k7(&tape.bytes).unwrap().name,
+            "A1"
+        );
+        let manifest = file_text(&files, ".manifest.txt");
+        assert!(
+            manifest.contains(&format!("plus bas que {}", b48 - 1)),
+            "{manifest}"
+        );
+        // Quadrichrome : DOR = $13 et fonds 2^c dans le descripteur.
+        let q = vg5000_project("sw-quadrichrome", 4, 10, |x, _| {
+            Some([0, 2, 5, 7][x as usize])
+        });
+        let bas = file_text(&vg5000_basic(&q, &[]).unwrap(), ".bas");
+        let data: Vec<u8> = bas
+            .lines()
+            .filter_map(|l| l.split_once(" DATA "))
+            .flat_map(|(_, d)| {
+                d.split(',')
+                    .map(|v| v.parse::<u8>().unwrap())
+                    .collect::<Vec<_>>()
+            })
+            .collect();
+        assert_eq!(data[15], 0x13);
+        assert_eq!(&data[20..28], &[1, 2, 4, 8, 16, 32, 64, 128]);
+    }
+
+    #[test]
+    fn vg5000_basic_refusals() {
+        let p = vg5000_project("sw-bichrome", 8, 10, |x, _| Some((x % 2) as u32));
+        for opt in [
+            "memoire=8",
+            "memoire=24",
+            "nom=",
+            "nom=TROPLONG",
+            "nom=minus",
+            "ligne=65530",
+            "frames=3-4",
+        ] {
+            assert!(vg5000_basic(&p, &[opt]).is_err(), "{opt}");
+        }
+        assert!(
+            !find_exporter("vg5000-basic")
+                .unwrap()
+                .supports("alice", "sw-bichrome")
+        );
+        let three = vg5000_project("sw-bichrome", 8, 10, |x, _| Some(x as u32 % 3));
+        assert!(matches!(
+            vg5000_basic(&three, &[]),
+            Err(FormatError::NotCompliant { .. })
+        ));
+        // 320×240 de 300 motifs : trop pour 16 et 32 Ko (pistes), assez
+        // pour 48 (DATA décimales : environ 3,4 octets de programme par
+        // octet du bloc).
+        let big = vg5000_project("sw-bichrome", 320, 240, |x, y| {
+            let n = (x / 8 + 40 * (y / 10)) as u32 % 300;
+            let k = (x % 8 + 8 * (y % 10)) as u32;
+            Some(u32::from(k < 10 && (n >> k) & 1 == 1))
+        });
+        let e = vg5000_basic(&big, &[]).unwrap_err().to_string();
+        assert!(
+            e.contains("octets de trop") && e.contains("memoire=32"),
+            "{e}"
+        );
+        let e = vg5000_basic(&big, &["memoire=32"]).unwrap_err().to_string();
+        assert!(
+            e.contains("octets de trop") && e.contains("memoire=48"),
+            "{e}"
+        );
+        assert!(vg5000_basic(&big, &["memoire=48"]).is_ok());
     }
 }

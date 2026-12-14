@@ -289,7 +289,11 @@
     routine en code machine à l'adresse donnée en décimal ; \texttt{CALL
     20672} lance le programme d'exemple de \id{vg5000-asm}. Le BASIC du
     VG~5000 a \texttt{POKE}, \texttt{PEEK} et \texttt{CALL}, mais pas
-    \texttt{OUT} (section~\ref{sec:vg5000}).
+    \texttt{OUT} (section~\ref{sec:vg5000}). L'adresse doit aller de
+    $-32\,768$ à $32\,767$ : au-delà de 32\,767, elle s'écrit négative.
+    \id{vg5000-basic} appelle \texttt{CALL B} (préparation de l'écran) et
+    \texttt{CALL B+2} (affichage), les paramètres étant écrits par
+    \texttt{POKE} dans le bloc (section~\ref{sec:basic-vg5000}).
   \item[CALLM (DAI)] instruction du BASIC~V1.1 du DAI qui exécute une
     routine en langage machine à l'adresse donnée ;
     \texttt{CALLM adresse,variable} passe en outre l'adresse d'une
@@ -347,7 +351,11 @@
     adresse, longueur, somme), 10~octets \texttt{\$D6}, données ;
     l'exemple de \id{vg5000-asm} y place un fichier de code machine
     (type~\texttt{M}) chargé en \texttt{\$5000} par \texttt{CLOAD"SPRITE"},
-    lancé par \texttt{CALL~20672} (section~\ref{sec:sauv-vg5000}).
+    lancé par \texttt{CALL~20672} (section~\ref{sec:sauv-vg5000}) ;
+    \id{vg5000-basic} y place le programme BASIC tokenisé (type
+    \enquote{espace}, chargé au début du programme, 18\,940), chargé par
+    \texttt{CLOAD"SPRITE"} puis lancé par \texttt{RUN}
+    (section~\ref{sec:basic-vg5000}).
   \item[Cassette \fichier{.k7}] fichier de cassette de l'Hector (format
     lu par MAME) : suite de blocs, chacun précédé de sa longueur (0 =
     256~octets) ; un en-tête de 5~octets donne l'adresse, la longueur et le
@@ -445,6 +453,10 @@
     BASIC, \texttt{CLEAR 200,h} garde 200~octets pour les chaînes et
     interdit au BASIC la mémoire à partir de \texttt{h+1} ;
     \id{dragon-basic} y place son bloc (section~\ref{sec:basic-dragon}).
+    Dans le BASIC du VG~5000, \texttt{CLEAR 50,h} garde 50~octets pour les
+    chaînes et fixe le haut de la mémoire du BASIC à \texttt{h} (négatif
+    au-delà de 32\,767) ; \id{vg5000-basic} y protège son bloc
+    (section~\ref{sec:basic-vg5000}).
   \item[CLUT] (\emph{Colour Look-Up Table}) table de 16 registres de couleur
     du SAM Coupé ; chaque registre contient une valeur de 7 bits choisie
     parmi 128 couleurs. Un pixel du MODE~4 désigne un registre, un pixel du

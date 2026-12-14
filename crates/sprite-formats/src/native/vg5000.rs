@@ -27,6 +27,13 @@
 //! `CLOADM` : le type vient de l'en-tête ; `CLOADM` est refusé, « Opérande
 //! mal adapté », relevé dans MAME) à l'adresse de l'en-tête, **sans
 //! lancement** : `CALL adresse` ensuite.
+//!
+//! Un programme BASIC (type `' '`, [`k7_basic`]) porte l'adresse `TXTTAB`
+//! (`$49FC`) et la longueur `VARTAB − TXTTAB` (lignes et deux octets nuls
+//! de fin) : `CSAVE` les écrit ainsi (relevé dans MAME 0.264 avec les ROM
+//! 1.0 et 1.1) ; `CLOAD"NOM"` range le programme au `TXTTAB` courant, refait
+//! les liens des lignes (`$2328`) et affiche « Trouvé:NOM » ; `RUN` le lance
+//! (section `[vg5000-basic]` de `docs/hardware/verification.md`).
 
 use crate::error::FormatError;
 use sprite_hardware::ef9345::Sets;
@@ -49,6 +56,57 @@ pub const END: u16 = 0x7E00;
 
 /// Type `'M'` de l'en-tête : code machine.
 pub const K7_MACHINE: u8 = b'M';
+
+/// Type `' '` de l'en-tête : programme BASIC.
+pub const K7_BASIC: u8 = b' ';
+
+/// Adresse du programme BASIC (`TXTTAB`, `$49FC`), la même avec toutes les
+/// RAM (relevé dans MAME, ROM 1.0 et 1.1).
+pub const TXTTAB: u16 = 0x49FC;
+
+/// RAM visée par les programmes BASIC (option `memoire` de
+/// `vg5000-basic`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Memory {
+    /// VG 5000 de base : 16 Ko, `$4000`–`$7FFF`.
+    K16,
+    /// Extension de 16 Ko (option `-ramsize 32K` de MAME) : jusqu'à `$BFFF`.
+    K32,
+    /// Extension de 32 Ko (option `-ramsize 48K` de MAME) : jusqu'à `$FFFF`.
+    K48,
+}
+
+impl Memory {
+    /// Option `memoire` : `16`, `32` ou `48` (Ko).
+    pub fn parse(value: &str) -> Option<Self> {
+        match value {
+            "16" => Some(Self::K16),
+            "32" => Some(Self::K32),
+            "48" => Some(Self::K48),
+            _ => None,
+        }
+    }
+
+    /// Taille de la RAM en Ko.
+    pub fn kib(self) -> u32 {
+        match self {
+            Self::K16 => 16,
+            Self::K32 => 32,
+            Self::K48 => 48,
+        }
+    }
+
+    /// `MEMSIZ` (`$491F`) au démarrage : pile initiale − 2 (`$7FFC` relevé
+    /// dans MAME avec 16 Ko ; `$BFFC` et `$FFFC` avec 32 et 48 Ko), dernier
+    /// octet que le BASIC laisse aux chaînes.
+    pub fn memsize(self) -> u16 {
+        match self {
+            Self::K16 => 0x7FFC,
+            Self::K32 => 0xBFFC,
+            Self::K48 => 0xFFFC,
+        }
+    }
+}
 
 /// Nombre d'octets de synchronisation avant l'en-tête, avant et après les
 /// données.
@@ -90,6 +148,29 @@ fn checksum(data: &[u8]) -> u16 {
 /// Nom vide, de plus de 6 caractères ou hors des majuscules et chiffres
 /// ASCII ; données de plus de 65 535 octets.
 pub fn k7_file(name: &str, load: u16, data: &[u8]) -> Result<Vec<u8>, FormatError> {
+    k7(K7_MACHINE, name, load, data)
+}
+
+/// Cassette `.k7` d'un programme BASIC tokenisé (type `' '`, adresse
+/// [`TXTTAB`]) : `CLOAD"NOM"` puis `RUN`. `program` = mémoire de `TXTTAB`
+/// à `VARTAB − 1` (lignes, puis les deux octets nuls de fin), comme
+/// `CSAVE` l'écrit.
+///
+/// ```
+/// use sprite_formats::native::vg5000::{K7_BASIC, TXTTAB, k7_basic, read_k7};
+/// let p = [0x03, 0x4A, 10, 0, 0x80, 0, 0, 0];
+/// let f = read_k7(&k7_basic("DEMO", &p).unwrap()).unwrap();
+/// assert_eq!((f.file_type, f.load, f.data.len()), (K7_BASIC, TXTTAB, 8));
+/// ```
+///
+/// # Erreurs
+/// Comme [`k7_file`].
+pub fn k7_basic(name: &str, program: &[u8]) -> Result<Vec<u8>, FormatError> {
+    k7(K7_BASIC, name, TXTTAB, program)
+}
+
+/// Cassette d'un fichier de type `file_type`.
+fn k7(file_type: u8, name: &str, load: u16, data: &[u8]) -> Result<Vec<u8>, FormatError> {
     if name.is_empty()
         || name.len() > 6
         || !name
@@ -108,7 +189,7 @@ pub fn k7_file(name: &str, load: u16, data: &[u8]) -> Result<Vec<u8>, FormatErro
     })?;
     let mut out = vec![0xD3; SYNC];
     let mut header = [0u8; HEADER];
-    header[0] = K7_MACHINE;
+    header[0] = file_type;
     header[1..1 + name.len()].copy_from_slice(name.as_bytes());
     header[16..18].copy_from_slice(&load.to_le_bytes());
     header[18..20].copy_from_slice(&len.to_le_bytes());
@@ -202,6 +283,25 @@ mod tests {
         assert!(k7_file("sprite", 0x5000, &data).is_err());
         assert!(k7_file("TROPLONG", 0x5000, &data).is_err());
         assert!(k7_file("", 0x5000, &data).is_err());
+    }
+
+    #[test]
+    fn basic_k7_header_matches_csave() {
+        // CSAVE"TESTB" relevé dans MAME : type ' ', adresse $49FC, longueur
+        // VARTAB − TXTTAB (deux octets nuls de fin compris).
+        let p = [0x03, 0x4A, 10, 0, 0x80, 0, 0, 0];
+        let k7 = k7_basic("TESTB", &p).unwrap();
+        assert_eq!(&k7[10..16], b" TESTB");
+        assert!(k7[17..26].iter().all(|&b| b == 0));
+        assert_eq!(&k7[26..32], &[0xFC, 0x49, 8, 0, 0xD7, 0x00]);
+        assert_eq!(read_k7(&k7).unwrap().data, p);
+        assert!(k7_basic("NOMTROPLONG", &p).is_err());
+        assert_eq!(
+            [Memory::K16, Memory::K32, Memory::K48].map(Memory::memsize),
+            [0x7FFC, 0xBFFC, 0xFFFC]
+        );
+        assert_eq!(Memory::parse("32"), Some(Memory::K32));
+        assert_eq!(Memory::parse("24"), None);
     }
 
     #[test]

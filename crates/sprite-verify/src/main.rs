@@ -81,6 +81,14 @@
 //!   forcée (la page doit alors être détruite) ; mémoire chargée et écran
 //!   entier comparés au modèle de l'EF9345 ; MAME (ROM de l'utilisateur
 //!   lues en place, sans fenêtre ; voir [`vg5000`]) ;
+//! - `vg5000-basic` : programmes `vg5000-basic` (bloc de code machine
+//!   déposé par `POKE`, appelé par `CALL`) tapés au clavier ou chargés par
+//!   `CLOAD`, puis lancés ; programme en mémoire comparé au programme
+//!   tokenisé par l'éditeur, codes rendus relevés, boucle finale observée
+//!   (ni écriture dans l'EF9345 ni recopie de l'écran), écran entier
+//!   comparé au modèle de l'EF9345 ; bichrome et quadrichrome, BASIC 1.1 et
+//!   1.0, 16, 32 et 48 Ko, jeux pleins, refus faute de RAM, programme à la
+//!   limite de la mémoire ; mêmes ROM que `vg5000` (voir [`vg5000_basic`]) ;
 //! - `electron` : `electron-asm` (Acorn Electron, ULA) : cassette `.uef`
 //!   écrite par l'éditeur (binaire comparé à celui de vasm), chargée par
 //!   `*RUN EXEMPLE` ; modes 0, 1, 2, 4 et 5, palettes modifiées, bords et
@@ -220,7 +228,7 @@
 //!
 //! Tous les émulateurs à fenêtre tournent dans un serveur Xephyr dédié
 //! ([`capture::display`]) : rien n'apparaît ni n'est capturé sur le bureau
-//! de l'utilisateur ; les cibles `dai`, `enterprise`, `adam`, `hector`, `lynx`, `lynx-basic`, `dragon`, `dragon-basic`, `alice`, `alice-basic`, `vg5000`, `electron`, `electron-basic`, `atari8` et `atari-basic` n'ouvrent aucune fenêtre (MAME
+//! de l'utilisateur ; les cibles `dai`, `enterprise`, `adam`, `hector`, `lynx`, `lynx-basic`, `dragon`, `dragon-basic`, `alice`, `alice-basic`, `vg5000`, `vg5000-basic`, `electron`, `electron-basic`, `atari8` et `atari-basic` n'ouvrent aucune fenêtre (MAME
 //! `-video none`, capture par `video:snapshot()`). Prérequis : Xephyr, ImageMagick (`import`),
 //! `xwininfo`, `xkill`, Python 3 (XTest), sjasmplus et les émulateurs des
 //! cibles demandées. Usage : `cargo run -p sprite-verify -- [cible|all]`. Les
@@ -300,6 +308,7 @@ mod tandy;
 mod thomson;
 mod thomson_basic;
 mod vg5000;
+mod vg5000_basic;
 mod vga;
 mod zx_basic;
 
@@ -436,6 +445,13 @@ fn main() -> ExitCode {
     if what == "vg5000" || what == "all" {
         results.push(vg5000::run().unwrap_or_else(|e| Outcome {
             name: "vg5000",
+            ok: false,
+            details: vec![format!("erreur : {e}")],
+        }));
+    }
+    if what == "vg5000-basic" || what == "all" {
+        results.push(vg5000_basic::run_target().unwrap_or_else(|e| Outcome {
+            name: "vg5000-basic",
             ok: false,
             details: vec![format!("erreur : {e}")],
         }));
@@ -919,7 +935,7 @@ fn main() -> ExitCode {
     capture::shutdown();
     if results.is_empty() {
         eprintln!(
-            "usage : sprite-verify [spectrum|zx-basic|zx-boriel|c64|c64-composite|c64-basic|c64-basic-composite|plus4|plus4-basic|hector|hector-forth|lynx|lynx-basic|dragon|dragon-basic|alice|alice-basic|vg5000|electron|electron-basic|atari8|atari-basic|cpc|cpc-basic|cpcplus|cpcplus-composite|cpcplus-basic|adam|adam-smartbasic|colecovision|msx1|msx1-composite|msx-basic|msx-basic-bitmap|msx-basic-composite|msx2|msx2-or|msx2-composite|msx2-sw|msx2plus|turbor|sam|sam-basic|amiga|amiga-composite|aga|aga-composite|amiga-sw|amos|amos-tokens|amospro|amospro-tokens|stos|stos-tokens|apple2|a2-basic|apple2gs|archimedes|dai|dai-basic|enterprise|enterprise-ep64|ep-basic|ep-basic-ep64|rp6502|rp6502-basic|rp6502-composite|atari|next|next-composite|oric|oric-basic|ql|ql-basic|thomson|thomson-basic|cga|ega|gwbasic|tandy|vga|all]"
+            "usage : sprite-verify [spectrum|zx-basic|zx-boriel|c64|c64-composite|c64-basic|c64-basic-composite|plus4|plus4-basic|hector|hector-forth|lynx|lynx-basic|dragon|dragon-basic|alice|alice-basic|vg5000|vg5000-basic|electron|electron-basic|atari8|atari-basic|cpc|cpc-basic|cpcplus|cpcplus-composite|cpcplus-basic|adam|adam-smartbasic|colecovision|msx1|msx1-composite|msx-basic|msx-basic-bitmap|msx-basic-composite|msx2|msx2-or|msx2-composite|msx2-sw|msx2plus|turbor|sam|sam-basic|amiga|amiga-composite|aga|aga-composite|amiga-sw|amos|amos-tokens|amospro|amospro-tokens|stos|stos-tokens|apple2|a2-basic|apple2gs|archimedes|dai|dai-basic|enterprise|enterprise-ep64|ep-basic|ep-basic-ep64|rp6502|rp6502-basic|rp6502-composite|atari|next|next-composite|oric|oric-basic|ql|ql-basic|thomson|thomson-basic|cga|ega|gwbasic|tandy|vga|all]"
         );
         return ExitCode::from(2);
     }

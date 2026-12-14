@@ -176,7 +176,15 @@ sur le TO7/70 ; section~\ref{sec:basic-verif}) :
     cellules du sprite dans l'EF9345 par \texttt{POKE} (famille~D) ;
     texte \fichier{.bas} et cassette \fichier{.c10} du programme
     tokenisé ; MAME, Alice~32 en 8 et 24~Ko et Alice~90, programme tapé
-    au clavier ou chargé par \texttt{CLOAD} ; section~\ref{sec:basic-alice}.
+    au clavier ou chargé par \texttt{CLOAD} ; section~\ref{sec:basic-alice} ;
+  \item le \textbf{Philips VG~5000} (bichrome et quadrichrome de
+    l'EF9345), dans le \textbf{BASIC} de sa ROM (1.0 et 1.1,
+    14~décembre 2026) : \id{vg5000-basic}, programme qui dépose sous le
+    haut de la mémoire un bloc de code Z80 lu dans des \texttt{DATA}
+    décimales et l'appelle par \texttt{CALL} (famille~A) ; texte
+    \fichier{.bas} et cassette \fichier{.k7} du programme tokenisé ;
+    MAME, 16, 32 et 48~Ko, programme tapé au clavier ou chargé par
+    \texttt{CLOAD} ; section~\ref{sec:basic-vg5000}.
 \end{itemize}
 Depuis la \textbf{seconde tranche} (même date), les exporteurs de sprites
 logiciels (CPC, Spectrum, modes bitmap du MSX, QL, Apple~//e)
@@ -219,6 +227,7 @@ de quatre façons, appelées \emph{familles} dans la suite
       Atari 600XL et 800XL : \id{atari-basic} (\texttt{USR}) ;
       Dragon~32 et~64 : \id{dragon-basic} (\texttt{USR0}) ;
       Electron : \id{electron-basic} (\texttt{USR}) ;
+      VG~5000 : \id{vg5000-basic} (\texttt{CALL}) ;
       validés par émulateur
       (\id{thomson-basic} expérimental sur TO7/70) \\
     \textbf{B.} Extension du BASIC & même chargeur, mais la routine
@@ -270,6 +279,8 @@ pas de mécanisme d'extension documenté ; section~\ref{sec:basic-dragon}),
 et l'Acorn Electron (famille~A seulement dans cette version : le
 BBC BASIC accepterait des procédures \texttt{PROC}, mais l'appel direct
 par \texttt{USR} suffit ; section~\ref{sec:basic-electron}),
+et le Philips VG~5000 (son BASIC n'a aucun mécanisme d'extension connu ;
+section~\ref{sec:basic-vg5000}),
 pour l'instant,
 le Picocomputer 6502 en
 famille~D seulement (son Microsoft BASIC n'a ni \texttt{USR} ni
@@ -283,9 +294,10 @@ du C16 (section~\ref{sec:basic-plus4}), le Forth de l'Hector
 et~90, qui pose les cellules du sprite par \texttt{POKE} dans les
 registres de l'EF9345 (section~\ref{sec:basic-alice}). Les autres machines de l'éditeur sont
 envisagées plus tard ; rien de cela n'est disponible dans cette
-version. Le Philips VG~5000, qui a le même EF9345, n'a pas d'export BASIC :
-son BASIC n'a pas d'instruction \texttt{OUT} pour atteindre les registres
-du circuit (section~\ref{sec:vg5000}).
+version. Le Philips VG~5000, qui a le même EF9345, ne peut pas suivre
+l'Alice en famille~D : son BASIC n'a pas d'instruction \texttt{OUT} pour
+atteindre les registres du circuit ; son export BASIC est en famille~A
+(section~\ref{sec:basic-vg5000}).
 
 Tous les exports BASIC suivent les mêmes principes :
 \begin{itemize}
@@ -7710,8 +7722,8 @@ caractère redéfini, poser une cellule) en quelques microsecondes, bien
 moins que le temps qui sépare deux \texttt{POKE} du BASIC. Le programme
 est ainsi entièrement lisible et modifiable ; il est bien plus lent
 qu'une routine en langage machine (le pas à pas ci-dessous met environ
-27~secondes de 	exttt{RUN} à sa boucle finale, lecture des
-	exttt{DATA} et remplissage des 1\,000~cellules de l'écran compris), ce
+27~secondes de \texttt{RUN} à sa boucle finale, lecture des
+\texttt{DATA} et remplissage des 1\,000~cellules de l'écran compris), ce
 qui suffit pour poser des sprites, pas pour une animation rapide (prendre alors \id{alice-asm}, section~\ref{sec:sauv-alice}).
 
 \paragraph{Ce que la machine impose.} Les faits suivants ont été mesurés
@@ -7998,6 +8010,307 @@ pas (figure~\ref{fig:basic-alice-capture}), les deux modes, les jeux de
 caractères pleins (300 et 400~caractères), l'extension de 24~Ko et un
 programme à 4~octets de la limite de 8~Ko ; dans les deux autres, le
 refus de la figure~\ref{fig:basic-alice-refus}. Statut : \textbf{validé par
+émulateur} ; non essayé sur matériel.
+
+\section{Philips VG~5000 : BASIC, \id{vg5000-basic}}
+\label{sec:basic-vg5000}
+
+Le Philips VG~5000 (section~\ref{sec:vg5000}) démarre dans le BASIC de
+sa ROM (version~1.0 ou~1.1). Il a le même processeur vidéo EF9345 que
+l'Alice, mais son BASIC n'a \textbf{ni \texttt{OUT} ni \texttt{INP}} :
+il ne peut pas écrire dans les registres du circuit, qui sont des ports
+d'entrée-sortie du Z80. L'exporteur \id{vg5000-basic} (14~décembre 2026)
+produit donc un programme de la \textbf{famille~A}
+(section~\ref{sec:basic-familles}) : il dépose sous le haut de la
+mémoire un bloc de code machine Z80, les caractères redéfinis et les
+frames, lus dans des lignes \texttt{DATA} décimales, et l'appelle par
+\texttt{CALL}. Le code est celui de \id{vg5000-asm}
+(section~\ref{sec:sauv-vg5000}), précédé d'une petite entrée qui lit ses
+paramètres dans le bloc. Les deux modes (bichrome et quadrichrome) sont
+pris en charge, avec 16~Ko (machine de base), 32 ou 48~Ko (extensions).
+Un projet non conforme est refusé, comme un projet d'une autre machine.
+
+\paragraph{Ce que la machine impose.} Les faits suivants ont été mesurés
+dans MAME~0.264 avec les ROM d'origine (\texttt{verification.md},
+section \texttt{[vg5000-basic]}) :
+\begin{itemize}
+  \item \texttt{POKE}, \texttt{PEEK}, \texttt{CALL} et \texttt{CLEAR}
+    n'acceptent que les nombres de $-32\,768$ à $32\,767$ : une adresse
+    de 32\,768 à 65\,535 (extensions de mémoire) s'écrit
+    \textbf{négative} ($-1$ pour 65\,535, $-32\,768$ pour 32\,768) ;
+  \item \texttt{CLEAR 50,h} abaisse le haut de la mémoire du BASIC à
+    \texttt{h} et garde 50~octets de chaînes ; au démarrage, ce haut vaut
+    32\,764, 49\,148 ou 65\,532 selon la RAM (16, 32 ou 48~Ko) ; le
+    programme commence en 18\,940 ;
+  \item une ligne tapée garde ses \textbf{129}~premiers caractères ; les
+    numéros vont de 0 à \textbf{65\,529} ;
+  \item la ROM garde une copie de l'écran en mémoire et la
+    \textbf{recopie} dans l'EF9345 après chaque sortie à l'écran
+    (\texttt{PRINT}, retour à \texttt{Ok!}, message d'erreur) ; les
+    sprites ne vivent donc que tant que le programme n'affiche plus
+    rien.
+\end{itemize}
+
+\subsection{Pas à pas}
+\label{sec:basic-vg5000-pas}
+
+L'exemple part du personnage du tutoriel du Spectrum,
+\fichier{examples/spectrum-perso.rsprite}, converti en mode bichrome avec
+réparation (chapitre~\ref{chap:conversion}) ; toutes les sorties sont
+réelles.
+
+\paragraph{1. Convertir le projet.} La hauteur passe de 32 à 40~lignes
+(multiple de 10, la hauteur d'une cellule) :
+\begin{lstlisting}
+$ sprite-cli convert spectrum-perso.rsprite perso-vg.rsprite --machine vg5000 --mode sw-bichrome --repair
+perte : sprite « perso » : taille 32×32 → 32×40
+perte : 236 pixel(s) ont changé de couleur (couleur cible la plus proche)
+projet converti : perso-vg.rsprite
+$ sprite-cli validate perso-vg.rsprite
+0 erreur(s), 0 avertissement(s)
+\end{lstlisting}
+
+\paragraph{2. Choisir l'exporteur.}
+\begin{lstlisting}
+$ sprite-cli exporters perso-vg.rsprite
+png-atlas      Planche PNG + métadonnées TXT/JSON                           générique
+vg5000-chars   Philips VG 5000 : caractères redéfinis de l'EF9345 et frames en cellules (C, B, A) validé par émulateur
+vg5000-asm     Philips VG 5000 : routines Z80 de l'EF9345 (sjasmplus) + cassette .k7 d'exemple validé par émulateur
+vg5000-basic   Philips VG 5000 : programme BASIC (bloc de code machine déposé par POKE, appelé par CALL) validé par émulateur
+code-c         Code C/C++ : données natives + fonction d'accès (en-tête .h) validé par tests (vecteurs)
+code-rust      Code Rust : données natives + fonction d'accès (module .rs)  validé par tests (vecteurs)
+code-python    Code Python : données natives + fonction d'accès (module .py) validé par tests (vecteurs)
+\end{lstlisting}
+
+\paragraph{3. Exporter.}
+\begin{lstlisting}
+$ sprite-cli export perso-vg.rsprite --format vg5000-basic --out bas
+bas/perso.bas (2881 octets)
+bas/perso.k7 (2782 octets)
+bas/perso_bloc.asm (12275 octets)
+bas/perso.manifest.txt (3298 octets)
+\end{lstlisting}
+\begin{description}
+  \item[\fichier{perso.bas}] le programme en texte, à lire, à imprimer ou
+    à taper ;
+  \item[\fichier{perso.k7}] le même programme \textbf{tokenisé} sur une
+    cassette, tel que l'écrirait \texttt{CSAVE"SPRITE"} ;
+  \item[\fichier{perso\_bloc.asm}] le source sjasmplus du code machine
+    du bloc, pour référence (ses octets sont déjà dans les
+    \texttt{DATA}) ;
+  \item[\fichier{perso.manifest.txt}] le manifeste
+    (section~\ref{sec:basic-vg5000-manifeste}).
+\end{description}
+
+\paragraph{4. Lancer.} Dans un émulateur ou sur la machine, la cassette se
+charge par \texttt{CLOAD"SPRITE"} (le VG~5000 répond
+\texttt{Trouvé:SPRITE}) et se lance par \texttt{RUN} ; le programme se
+tape aussi au clavier tel quel, puis \texttt{RUN}. Au lancement, il
+protège le bloc, le lit dans les \texttt{DATA}, prépare l'écran (fond de
+cellules unies de couleur) et pose le personnage en colonne~1,
+rangée~1 (figure~\ref{fig:basic-vg5000-capture}) en 8~secondes environ
+(mesurées dans l'émulateur), puis tourne sur sa ligne
+\texttt{110 GOTO 110}.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.6\textwidth]{figures/captures/vg5000-basic.png}
+  \caption[VG~5000 : programme \id{vg5000-basic} dans MAME]{Le programme
+    \fichier{perso.bas} de l'étape~3 tapé au clavier puis lancé par
+    \texttt{RUN} dans MAME~0.264 (pilote \texttt{vg5k}, BASIC~1.1,
+    16~Ko, ROM d'origine) : capture réelle de 336×270~points (bordure
+    comprise), prise par \id{sprite-verify vg5000-basic} (cas
+    \texttt{manuel}) une fois le programme sur sa boucle finale ; elle
+    est identique, point pour point, au modèle de l'éditeur. Les
+    cellules transparentes du personnage laissent le fond en place.}
+  \label{fig:basic-vg5000-capture}
+\end{figure}
+
+\subsection{Le programme produit}
+\label{sec:basic-vg5000-programme}
+
+\fichier{perso.bas} a 33~lignes (les \texttt{DATA} sont abrégées) :
+\begin{lstlisting}
+10 REM PERSO - PHILIPS VG 5000
+20 REM S=SPRITE F=FRAME X=0-39 Y=0-23 GOSUB 120
+30 REM R : 0 AFFICHE, 1 HORS ECRAN, 2 INCONNU, 3 ARGUMENT REFUSE
+40 REM PAS DE RETOUR AU BASIC : BOUCLE FINALE EN LIGNE 110
+50 CLEAR 50,32127
+60 B=32128:C=0
+70 FOR I=0 TO 636:READ V:POKE B+I,V:C=C+V:NEXT I
+80 IF C<>69325 THEN PRINT "ERREUR DANS LES DATA":END
+90 POKE B+9,8:CALL B
+100 S=0:F=0:X=1:Y=1:GOSUB 120
+110 GOTO 110
+120 R=3:IF S<0 OR F<0 OR X<0 OR Y<0 OR S>255 OR F>255 OR X>255 OR Y>255 THEN RETURN
+130 IF S<>INT(S) OR F<>INT(F) OR X<>INT(X) OR Y<>INT(Y) THEN RETURN
+140 POKE B+5,S:POKE B+6,F:POKE B+7,X:POKE B+8,Y
+150 CALL B+2:R=PEEK(B+10):RETURN
+160 DATA 183,62,55,24,27,0,0,0,0,8,0,119,131,46,130,52,132,8,135,...
+...
+330 DATA 33,128,64,33,128,64,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+\end{lstlisting}
+Il se lit ainsi :
+\begin{description}
+  \item[Lignes 10 à 40] titre, forme d'un affichage, codes de retour et
+    numéro de la boucle finale.
+  \item[Lignes 50 et 60] \texttt{CLEAR 50,32127} abaisse le haut de la
+    mémoire du BASIC juste sous le bloc~\texttt{B} (637~octets ici), qui
+    finit au haut de la mémoire du démarrage (32\,764 sur un VG~5000 de
+    16~Ko) ; \texttt{C} reçoit la somme de contrôle.
+  \item[Lignes 70 et 80] lecture du bloc (code machine de 508~octets,
+    caractères redéfinis, table des sprites, frames) et contrôle de la
+    somme de toutes les \texttt{DATA}.
+  \item[Ligne 90] \texttt{POKE B+9,8} choisit le fond (0 à~7 : une
+    couleur unie ; 8 : la diagonale de l'exemple, couleur (colonne +
+    rangée) modulo~8) ; \texttt{CALL B} coupe la recopie de l'écran par
+    la ROM, passe l'EF9345 en \emph{codes longs} (ceux des caractères
+    redéfinis), charge les caractères et remplit l'écran.
+  \item[Lignes 100 et 110] l'exemple : un affichage par frame (posées
+    côte à côte), puis la boucle finale.
+  \item[Lignes 120 à 150] le sous-programme d'affichage.
+  \item[Lignes 160 et suivantes] les \texttt{DATA}.
+\end{description}
+
+\subsection{Afficher : \texttt{GOSUB}}
+\label{sec:basic-vg5000-appel}
+
+Pour afficher la frame \texttt{F} du sprite \texttt{S}, coin supérieur
+gauche en colonne \texttt{X} (0 à 39) et rangée \texttt{Y} (0 à 23, de
+haut en bas ; la position se donne \textbf{à la cellule près}, 8~points
+sur 10~lignes) :
+\begin{lstlisting}
+1000 S=0:F=1:X=12:Y=5:GOSUB 120
+\end{lstlisting}
+Le numéro de la ligne du sous-programme est dans la ligne~20 et dans le
+manifeste. Le sous-programme dépose les quatre nombres dans le bloc
+(\texttt{B+5} à \texttt{B+8}) et appelle \texttt{CALL B+2}. Les cellules
+transparentes ne sont pas écrites : le fond y reste. Le sprite doit tenir
+\textbf{entier} à l'écran.
+
+\paragraph{Code de retour.} \texttt{R} vaut 0 si la frame est affichée,
+1 si elle dépasse l'écran, 2 si le sprite ou la frame n'existe pas, 3 si
+l'un des quatre nombres est négatif, non entier ou plus grand que 255 ;
+dans ces trois derniers cas, rien n'est écrit. Les quatre valeurs ont
+été relevées dans l'émulateur (section~\ref{sec:basic-verif}). Rien
+n'est sauvé sous le sprite : pour animer, reposez le fond vous-même
+(\texttt{POKE B+9,c:CALL B} refait tout l'écran).
+
+\subsection{Ajouter son propre programme}
+\label{sec:basic-vg5000-ajout}
+
+Insérez vos lignes \textbf{avant} la boucle finale (avec
+\texttt{exemple=non}, elle suit directement \texttt{CALL B}). Attention :
+\begin{itemize}
+  \item \textbf{n'affichez plus rien} après \texttt{CALL B} : ni
+    \texttt{PRINT}, ni \texttt{INPUT}, ni message d'erreur, et ne revenez
+    pas au BASIC (\texttt{END}, \texttt{STOP}, touche d'arrêt) : la ROM
+    recopierait sa propre page par-dessus les sprites (vérifié avec
+    \id{vg5000-asm}, section~\ref{sec:sauv-vg5000}) ;
+  \item ne changez pas \texttt{B} et n'écrivez rien de \texttt{B} jusqu'au
+    haut de la mémoire du démarrage ; un nouveau \texttt{CLEAR} doit
+    garder un haut au plus égal à \texttt{B-1} ;
+  \item le sous-programme ne modifie que \texttt{R} ; le programme
+    emploie aussi \texttt{B}, \texttt{C}, \texttt{I}, \texttt{V} (lecture
+    des \texttt{DATA}) et \texttt{S}, \texttt{F}, \texttt{X},
+    \texttt{Y}.
+\end{itemize}
+
+\paragraph{Mémoire et refus.} Le programme, ses variables, 256~octets de
+pile et 50~octets de chaînes doivent tenir sous le bloc. L'export fait ce
+calcul pour la RAM visée (option \id{memoire} : \texttt{16}, par défaut,
+\texttt{32} avec l'extension de 16~Ko, \texttt{48} avec celle de 32~Ko)
+et refuse ce qui ne tient pas, en donnant le dépassement en octets et une
+piste. Les \texttt{DATA} décimales prennent environ 3,4~octets de
+programme par octet du bloc (moins pour des octets nuls) : sur 16~Ko, le
+bloc ne dépasse guère 2,9~Ko, code compris. Avec \texttt{memoire=32} ou
+\texttt{48}, le programme vérifie au lancement que la machine a bien
+cette RAM, et s'arrête sinon avec le message \texttt{MEMOIRE
+INSUFFISANTE} (figure~\ref{fig:basic-vg5000-refus}). Exemple réel avec un
+écran entier de 299~motifs différents (\fichier{plein.rsprite}, importé
+d'un PNG) :
+\begin{lstlisting}
+$ sprite-cli export plein.rsprite --format vg5000-basic --out p
+erreur : export non pris en charge : mémoire insuffisante : programme BASIC de 22415 octets en 18940, variables, 256 octets de pile et 50 de chaînes sous le bloc de 6997 octets en 25768 : 15948 octets de trop (memoire=16) ; réduire les frames (option frames) ou viser une extension de mémoire (memoire=32 ou memoire=48)
+$ sprite-cli export plein.rsprite --format vg5000-basic --opt memoire=32 --out p
+p/plein.bas (23225 octets)
+p/plein.k7 (22547 octets)
+p/plein_bloc.asm (12275 octets)
+p/plein.manifest.txt (3483 octets)
+$ sprite-cli export perso-vg.rsprite --format vg5000-basic --opt nom=PERSONNAGE --out x
+erreur : export non pris en charge : option nom : « PERSONNAGE » (1 à 6 lettres majuscules ou chiffres)
+$ sprite-cli export perso-vg.rsprite --format vg5000-basic --opt memoire=64 --out x
+erreur : export non pris en charge : option memoire : « 64 » (16, 32 ou 48 attendu)
+\end{lstlisting}
+Les écrans pleins aux caractères plus chargés vérifiés dans l'émulateur
+(300 et 400~caractères) demandent \texttt{memoire=48} et s'affichent en
+une minute environ (mesure dans l'émulateur). La taille du programme dépend de la langue choisie
+(les \texttt{REM} et les messages sont traduits) : la limite est
+recalculée à chaque export.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.6\textwidth]{figures/captures/vg5000-basic-refus.png}
+  \caption[VG~5000 : programme \texttt{memoire=48} sur un VG~5000 de
+    16~Ko]{Cas \texttt{refus-16k} de \id{sprite-verify vg5000-basic}
+    (MAME~0.264, pilote \texttt{vg5k} de 16~Ko, BASIC~1.1, capture
+    réelle) : un programme exporté avec \texttt{memoire=48}, tapé puis
+    lancé par \texttt{RUN}, s'arrête avec le message \texttt{MEMOIRE
+    INSUFFISANTE (48 KO REQUIS)} avant de toucher à la mémoire ou à
+    l'EF9345.}
+  \label{fig:basic-vg5000-refus}
+\end{figure}
+
+\subsection{Options de \id{vg5000-basic}}
+\label{sec:basic-vg5000-options}
+
+\begin{center}
+\begin{tabular}{@{}lp{0.62\linewidth}l@{}}
+  \toprule
+  Option & Rôle & Défaut \\
+  \midrule
+  \id{ligne} & premier numéro de ligne & 10 \\
+  \id{pas} & pas de numérotation (numéros jusqu'à 65\,529) & 10 \\
+  \id{exemple} & ajouter le programme d'exemple (\texttt{oui}/\texttt{non}) & oui \\
+  \id{frames} & frames exportées de chaque sprite, \enquote{a-b} & toutes \\
+  \id{memoire} & RAM de la machine : \texttt{16} (VG~5000 de base), \texttt{32} (extension de 16~Ko) ou \texttt{48} (extension de 32~Ko) & 16 \\
+  \id{nom} & nom du programme sur la cassette (1 à 6 lettres majuscules ou chiffres) & SPRITE \\
+  \bottomrule
+\end{tabular}
+\end{center}
+
+\subsection{Le manifeste}
+\label{sec:basic-vg5000-manifeste}
+
+Partie \texttt{Contenu} du manifeste de l'étape~3 (sortie réelle) :
+\begin{lstlisting}
+## Contenu
+perso.bas : programme BASIC du VG 5000 (33 lignes de 129 caractères au plus), à taper ou à lire ; perso.k7 : programme tokenisé (2730 octets) sur cassette, CLOAD"SPRITE" puis RUN.
+Mémoire (memoire=16) : programme en 18940 ; CLEAR 50,32127 ; bloc de 637 octets en 32128 (B = 32128) jusqu'au MEMSIZ de départ 32764 : code Z80 (508 octets), 6 caractères redéfinis (DOR = $34), table des sprites et frames, lus depuis les DATA à partir de la ligne 160 (somme 69325) ; 10097 octet(s) libre(s).
+afficher : S=sprite ; F=frame ; X=colonne (0–39) ; Y=rangée (0–23) ; GOSUB 120 ; R = 0 affiché, 1 hors de l'écran (rien d'écrit), 2 sprite ou frame inexistant, 3 argument refusé (négatif, non entier ou au-delà de 255) ; variable modifiée : R.
+CALL B (POKE B+9,c avant : fond de couleur c, 0 à 7, ou 8 pour la diagonale de l'exemple) coupe la recopie de l'écran par la ROM (bit 0 de $47FB), passe l'EF9345 en codes longs et charge les caractères. Le programme ne doit plus rien afficher par PRINT ni revenir au BASIC : il finit par la boucle 110 GOTO 110 ; insérer vos lignes avant elle.
+perso_bloc.asm : source sjasmplus du code du bloc (référence ; ses octets sont dans les DATA).
+sprite 0 : « perso », 1 frame(s) de 50 octets.
+exemple : écran rempli de cellules unies de couleur (colonne + rangée) mod 8, puis 1 affichage(s) sur 1 frame(s) ; boucle finale 110.
+\end{lstlisting}
+
+\paragraph{Vérification.} \id{sprite-verify vg5000-basic} lance
+MAME~0.264 avec les ROM d'origine du VG~5000 (pilote \texttt{vg5k},
+BASIC~1.1 et~1.0, 16, 32 et 48~Ko), \textbf{tape le programme au
+clavier} ou le \textbf{charge depuis la cassette} exportée
+(\texttt{CLOAD}), relit le programme en mémoire (identique, octet pour
+octet, au programme tokenisé par l'éditeur), tape des lignes de test qui
+rangent les codes \texttt{R} en mémoire, lance le programme, attend la
+boucle finale, l'observe 100~images (aucune écriture dans l'EF9345,
+aucune demande de recopie de la ROM, interruptions actives) et compare
+l'écran entier au modèle de l'éditeur : \textbf{0~point différent} et
+codes conformes dans les neuf exécutions affichées
+(section~\ref{sec:basic-verif}), dont le programme de ce pas à pas
+(figure~\ref{fig:basic-vg5000-capture}), les deux modes, les deux ROM,
+les jeux de caractères pleins (300 et 400~caractères en 48~Ko), le bloc
+au-delà de 32\,768 (32~Ko) et un programme à 9~octets de la limite de
+16~Ko ; dans les trois autres, le refus de la
+figure~\ref{fig:basic-vg5000-refus}. Statut : \textbf{validé par
 émulateur} ; non essayé sur matériel.
 
 \section{Sinclair QL : \id{ql-basic} et \id{ql-basic-ext}}
@@ -14025,6 +14338,32 @@ commande selon la fiche technique (quelques microsecondes, 108 au pire).
 Non essayé sur matériel.
 \end{verif}
 
+\begin{verif}
+\id{vg5000-basic} est \textbf{validé par émulateur} (14~décembre 2026,
+MAME~0.264, pilote \texttt{vg5k} avec les BASIC~1.1 et~1.0, en 16, 32 et
+48~Ko ; ROM de l'utilisateur lues en place). La commande
+\lstinline{cargo run -p sprite-verify -- vg5000-basic} \textbf{tape le
+programme au clavier} ou le \textbf{charge depuis la cassette} exportée
+(\texttt{CLOAD"SPRITE"}), relit le programme en mémoire (identique, octet
+pour octet, au programme tokenisé par l'éditeur), tape des lignes de test
+qui rangent les codes \texttt{R} en mémoire, lance le programme, attend
+la boucle finale et l'observe 100~images : aucune écriture dans l'EF9345,
+aucune demande de recopie de la ROM, interruptions actives, variables et
+haut de la mémoire conformes au calcul de l'export. La capture entière
+(336×270~points) est comparée au modèle de l'éditeur : \textbf{0~point
+différent} et codes attendus (0, 1, 2 et~3, 22~relevés) dans les neuf
+exécutions affichées : programme de la section~\ref{sec:basic-vg5000}
+tapé (BASIC~1.1), bichrome à deux sprites avec treize codes (tapé avec le
+BASIC~1.1, chargé avec le~1.0), quadrichrome numéroté de 5 en~5 avec neuf
+codes et sans exemple (tapé avec le~1.0, chargé avec le~1.1), 320×80 en
+32~Ko (bloc au-delà de 32\,768), écrans pleins de 300 (bichrome) et 400
+(quadrichrome) caractères en 48~Ko, et un programme à 9~octets de la
+limite de 16~Ko. Dans les trois dernières, un programme
+\texttt{memoire=48} lancé sur un VG~5000 de 16~Ko (tapé, puis chargé avec
+l'autre ROM) et de 32~Ko affiche son message et s'arrête
+(figure~\ref{fig:basic-vg5000-refus}). Non essayé sur matériel.
+\end{verif}
+
 \section{Limites}
 \label{sec:basic-limites}
 
@@ -14127,6 +14466,16 @@ Non essayé sur matériel.
     limité à environ 5,7~Ko sur l'Alice~32 de 8~Ko ; en bichrome, le jeu
     semi-graphique du BASIC est remplacé ; pas de sauvegarde du fond ;
     non essayé sur matériel (section~\ref{sec:basic-alice}).
+  \item \textbf{BASIC du VG~5000} (\id{vg5000-basic}) : le programme ne
+    doit plus rien afficher après \texttt{CALL B} et ne revient pas au
+    BASIC (boucle finale), sinon la ROM recopie sa page par-dessus les
+    sprites ; \texttt{DATA} décimales : environ 3,4~octets de programme
+    par octet du bloc, bloc limité à environ 2,9~Ko en 16~Ko ; écran plein
+    de caractères seulement avec une extension de mémoire ; position à la
+    cellule près ; pas de sauvegarde du fond ; mode du BASIC en codes
+    courts (\texttt{SETET}, \texttt{SETEG}) non pris en charge ; ROM~1.0
+    marquée \enquote{mauvais vidage} dans MAME ; non essayé sur matériel
+    (section~\ref{sec:basic-vg5000}).
   \item \textbf{Pas de découpage} aux bords de l'écran : un sprite qui
     dépasserait n'est pas dessiné du tout (sauf les sprites matériels du
     Picocomputer 6502, que le VGA découpe lui-même).

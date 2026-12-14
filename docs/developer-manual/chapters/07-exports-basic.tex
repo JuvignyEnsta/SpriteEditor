@@ -19033,6 +19033,278 @@ matériel, l'état \code{BUSY} réel.
   \end{tabularx}
 \end{table}
 
+\subsection{Philips VG~5000 : BASIC, \code{READ}/\code{POKE} et \code{CALL} (famille~A)}
+\label{sec:basic-vg5000-dev}
+% Sources : ADR-095, [vg5000-basic] de verification.md,
+% crates/sprite-formats/src/basic/vg5000.rs, native/vg5000.rs (k7_basic,
+% Memory), export.rs (Vg5000Basic), sprite-verify/src/vg5000_basic.rs ;
+% rapport de sprite-verify vg5000-basic du 14 décembre 2026 ; sortie
+% réelle de sprite-cli.
+
+L'export \code{vg5000-basic} (14~décembre 2026, ADR-095, F79, section
+\code{[vg5000-basic]} de \fichier{verification.md}) produit un programme
+pour le BASIC~1.0 et~1.1 du Philips VG~5000, dans les deux modes de
+\code{vg5000} (section~\ref{sec:exp-vg5000} ; formats communs à
+l'Alice). Le BASIC n'a \textbf{ni \code{OUT} ni \code{INP}} : il ne peut
+pas atteindre les registres de l'EF9345 (ports \hex{\$8F} et \hex{\$CF}),
+et la famille~D de l'Alice (section~\ref{sec:basic-alice-dev}) est
+impossible. Le programme dépose donc, par \code{READ}/\code{POKE}, un bloc
+de code Z80 et de données sous le haut de la mémoire, puis l'appelle par
+\code{CALL} (famille~A). Sorties : texte (\fichier{.bas}, LF), cassette du
+programme \textbf{tokenisé par l'export} (\fichier{.k7}, type
+\texttt{' '}, \code{native::vg5000::k7\_basic}), source sjasmplus du code
+du bloc (\fichier{\_bloc.asm}, référence) et manifeste.
+
+\paragraph{Faits relevés avant d'écrire le générateur.} Sondes Lua dans
+MAME~0.264 \cite{mame-vg5k}, pilote \code{vg5k}, ROM~1.1 et~1.0 de
+l'utilisateur (désassemblées dans l'émulateur, jamais copiées dans le
+dépôt) :
+\begin{itemize}
+  \item \textbf{Mots-clés} : table en \hex{\$209E}, mêmes octets dans les
+    deux ROM, 96~mots, jetons \hex{\$80} (\code{END}) à \hex{\$DF}
+    (\code{MID\$}) (\code{KEYWORDS}) ; \texttt{?} $\to$ \hex{\$94} ;
+    caractères \hex{\$30}--\hex{\$3B} recopiés sans recherche ; numéro de
+    ligne après \code{GOTO}, \code{GOSUB}, \code{RESTORE}, \code{THEN}
+    (et \code{GO TO}, \code{GO SUB}, listes de \code{ON}) rangé en
+    \hex{\$0E} + 2~octets (\code{LINE\_NUMBER}, \code{line\_ref}), sauf~0.
+  \item \textbf{Nombres} : \code{POKE}, \code{PEEK}, \code{CALL} et
+    \code{CLEAR} n'acceptent que $-32\,768$ à $32\,767$ (conversion de la
+    ROM en \hex{\$2552}) : \code{signed} écrit les adresses de
+    \hex{\$8000} à \hex{\$FFFF} en négatif ; \texttt{\&"hhhh"} existe mais
+    n'est pas employé.
+  \item \textbf{\code{CALL a}} : \code{JP a} écrit en \hex{\$47D3} ; à
+    l'entrée, \code{DE}~$=a$, \code{HL} $=$ pointeur du texte (à rendre).
+  \item \textbf{Variables} : \code{TXTTAB} $=$ \hex{\$49FC}, \code{VARTAB}
+    \hex{\$49D8}, \code{ARYTAB} \hex{\$49DA}, \code{MEMSIZ} \hex{\$491F}
+    (\hex{\$7FFC}, \hex{\$BFFC}, \hex{\$FFFC} : \code{Memory::memsize}),
+    pile et chaînes sous \hex{\$4895} $=$ \code{MEMSIZ}$-50$,
+    \code{CURLIN} \hex{\$488C} ; \code{CLEAR n,h} : \code{MEMSIZ}~$=h$ ;
+    variable simple : 6~octets (\code{VARIABLE\_SIZE}, 54 mesurés pour
+    9).
+  \item \textbf{Programme} : liens et numéros \textbf{poids faible
+    d'abord} ; \code{CSAVE} : en-tête de type \texttt{' '}, adresse
+    \code{TXTTAB}, longueur \code{VARTAB}$-$\code{TXTTAB} ; frappe :
+    129~caractères (\code{MAX\_TEXT\_LINE}), numéros $\le 65\,529$
+    (\code{MAX\_LINE}).
+  \item \textbf{Recopie} : la ROM n'écrit dans l'EF9345 que pour recopier
+    sa page (bit~0 de \hex{\$47FB}, mis à~1 par toute sortie du BASIC à
+    l'écran ; section~\ref{sec:verif-vg5000}).
+\end{itemize}
+
+\paragraph{Technique retenue.} \code{CLEAR 50,B-1} protège un bloc~B
+collé sous le \code{MEMSIZ} de départ de la RAM visée
+(figure~\ref{fig:vg5000-basic-memoire}) ; le programme le remplit depuis
+des \code{DATA} décimales (\code{FOR I=0 TO L-1:READ V:POKE B+I,V:C=C+V})
+et contrôle la somme. Le bloc (\code{block}) est formé du code
+(\code{CODE}, 508~octets pré-assemblés par sjasmplus : entrée de
+316~octets, \code{ENTRY\_SOURCE}, puis \code{vg5000\_chars} et
+\code{vg5000\_draw} de \code{asm::VG5000\_SPRITE}, inchangées), d'un
+descripteur écrit par l'éditeur dans le code (valeurs \code{IND} de
+\code{PAT} $=$ \hex{\$77}, \code{MAT} $=$ \hex{\$2E}, \code{DOR},
+\code{ROR} $=$ \hex{\$08} en \code{B+11}, octet~B du caractère vide en
+\code{B+19}, attributs des 8~cellules unies en \code{B+20}, positions de
+la table des caractères et de la table des sprites \emph{depuis~B} en
+\code{B+28} et \code{B+30}), de la table des caractères \fichier{.vgc},
+de la table des sprites (N, nombres de frames, rangs des premières
+frames, positions des frames depuis~B sur 2~octets, poids faible
+d'abord) et des frames \fichier{.vgf}. Rien n'y est absolu : le code
+retrouve~B dans \code{DE}, adresse ses variables par \code{IY} et appelle
+les routines par \code{JP (IX)} après avoir empilé une adresse de retour
+calculée ; c'est pourquoi un même \code{CODE} sert à toute adresse
+(\code{code\_matches\_sjasmplus} l'assemble à deux origines).
+
+\paragraph{Entrées.} \code{B} : \code{OR A} (retenue à~0), \code{B+1} :
+\code{DB \$3E} (\code{LD A,n} qui absorbe l'octet suivant), \code{B+2} :
+\code{SCF} ; un \code{JR} commun distingue ensuite les deux appels par la
+retenue. \code{CALL B} (préparation, fond en \code{B+9}) masque les
+interruptions, met à~0 le bit~0 de \hex{\$47FB}, envoie les quatre
+\code{IND}, charge les caractères (\code{vg5000\_chars}) et remplit la
+page de cellules unies ; \code{CALL B+2} (affichage, \code{DRAW\_ENTRY})
+lit S, F, X, Y en \code{B+5} à \code{B+8} (\code{SPRITE\_OFFSET} \ldots
+\code{ROW\_OFFSET}), écrit le code en \code{B+10}
+(\code{RESULT\_OFFSET}) : 2 si le sprite ou la frame n'existe pas, sinon
+la retenue de \code{vg5000\_draw} (0 affiché, 1 hors de l'écran). Sortie :
+\code{IY}, \code{IX} et \code{HL} rendus, \code{EI} (le BASIC tourne
+toujours interruptions autorisées), \code{RET}.
+
+\begin{figure}[htbp]
+  \centering
+  \begin{tikzpicture}[
+      font=\footnotesize,
+      zone/.style={draw, minimum height=8mm, inner sep=2pt, anchor=west, align=center},
+      >=Stealth]
+    \node[zone, minimum width=16mm, fill=gray!8] (sys) at (0,0) {écran, ROM\\\hex{\$4000}--};
+    \node[zone, minimum width=22mm, fill=blue!10] (prog) at (sys.east) {programme\\tokenisé};
+    \node[zone, minimum width=16mm, fill=orange!15] (vars) at (prog.east) {variables\\$9\times6$};
+    \node[zone, minimum width=14mm, fill=yellow!20] (free) at (vars.east) {libre\\(\code{spare})};
+    \node[zone, minimum width=12mm, fill=gray!8] (stack) at (free.east) {pile\\256~o};
+    \node[zone, minimum width=12mm, fill=orange!20] (str) at (stack.east) {chaînes\\50~o};
+    \node[zone, minimum width=34mm, fill=green!12] (block) at (str.east) {B : code, descripteur,\\caractères, table, frames};
+    \node[below=1mm of prog.south west, anchor=north] {\hex{\$49FC}};
+    \node[below=1mm of block.south west, anchor=north] {B};
+    \node[below=1mm of block.south east, anchor=north] {\code{memsize()}};
+    \draw[->] (prog.north) to[bend left=14] node[above, font=\scriptsize] {\code{CLEAR 50,B-1} ; \code{READ V:POKE B+I,V} ; \code{POKE B+9,c:CALL B} ; \code{GOSUB d} : \code{CALL B+2}, \code{PEEK(B+10)}} (block.north);
+  \end{tikzpicture}
+  \caption[VG~5000 : mémoire d'un programme \code{vg5000-basic}]{Mémoire
+    d'un programme \code{vg5000-basic} : le programme commence en
+    \hex{\$49FC}, les neuf variables simples (6~octets chacune) suivent,
+    puis la place libre ; \code{CLEAR 50,B-1} met la pile et les
+    50~octets de chaînes sous~B, et B finit au \code{MEMSIZ} de départ
+    (\hex{\$7FFC}, \hex{\$BFFC} ou \hex{\$FFFC} pour \code{memoire=16}, 32
+    ou~48 ; B négatif dans le programme au-delà de \hex{\$7FFF}). Les
+    caractères sont aussi copiés dans la mémoire vidéo de l'EF9345 par
+    \code{CALL B}. \code{program} refuse l'export quand le tout déborde,
+    ou quand le bloc chevauche \hex{\$8000} (impossible en pratique).}
+  \label{fig:vg5000-basic-memoire}
+\end{figure}
+
+\paragraph{Programme engendré.} \code{basic::vg5000::program} prend des
+\code{Params} (\code{Sets}, \code{Memory}, table des caractères, sprites,
+numérotation, placements de l'exemple, titre, aides, messages de mémoire
+et de \code{DATA}) et rend un \code{Generated} (texte, nombre de lignes,
+programme tokenisé, \code{base}~$=$~B, bloc, nombre de caractères, somme,
+lignes du sous-programme, de fin et des \code{DATA}, octets libres).
+Ordre des lignes : titre, aide de l'appel, aide des codes, aide de la
+boucle finale, contrôle de \code{MEMSIZ} (\code{memoire=32} ou~48
+seulement, avant \code{CLEAR}, seuil B$-1$ ;
+\code{IF PEEK(18719)+256*PEEK(18720)<\ldots}), \code{CLEAR},
+\code{B=\ldots:C=0}, lecture et somme, \code{POKE B+9,c:CALL B} (fond~8
+avec l'exemple, 0 sans), appels de l'exemple (\code{placements} de
+\code{basic::alice}), \code{N GOTO N}, sous-programme (\code{R=3} si un
+argument est négatif, au-delà de 255 ou non entier, sinon \code{POKE} en
+\code{B+5}--\code{B+8}, \code{CALL B+2}, \code{R=PEEK(B+10)}),
+\code{DATA}. Mémoire : \code{TXTTAB} $+$ programme $+ 9\times6 + 256 +
+50 \le B - 1$ ; sinon \code{FormatError} avec l'excédent et une piste.
+
+\begin{lstlisting}[language=Rust, caption={Doc-test de \code{basic::vg5000::program}.}, label={lst:basic-vg5000-doctest}]
+use sprite_formats::basic::vg5000::{Params, SpriteFrames, program};
+use sprite_formats::native::vg5000::Memory;
+use sprite_hardware::profiles::vg5000::sets_of;
+let chars = [0, 0];
+let sprites = [SpriteFrames { name: "A".into(), frames: vec![vec![1, 1, 0, 0x80, 0x11]] }];
+let g = program(&Params {
+    sets: sets_of("sw-bichrome").unwrap(),
+    memory: Memory::K16,
+    chars: &chars,
+    sprites: &sprites,
+    start: 10,
+    step: 10,
+    example: None,
+    title: "DEMO",
+    codes_help: "R",
+    loop_help: "BOUCLE",
+    memory_message: "RAM",
+    data_message: "DATA",
+})?;
+assert_eq!(usize::from(g.base) + g.block.len() - 1, usize::from(Memory::K16.memsize()));
+assert!(g.text.contains(&format!("CLEAR 50,{}\n", g.base - 1)));
+assert!(g.text.contains("POKE B+9,0:CALL B\n"));
+\end{lstlisting}
+
+\paragraph{Exporteur.} \code{export::Vg5000Basic} (\code{vg5000-basic},
+statut \code{EmulatorVerified}) accepte ce qu'accepte \code{vg5000-chars} ;
+un seul jeu de caractères pour toutes les frames choisies de tous les
+sprites. Options : \code{ligne}, \code{pas} (numéros jusqu'à 65\,529),
+\code{exemple}, \code{frames}, \code{memoire} (\code{16} par défaut,
+\code{32}, \code{48}), \code{nom} (1 à 6~caractères, \code{SPRITE}). Les
+\code{REM} et messages sont traduits puis réduits par
+\code{vg5000\_basic\_text} aux majuscules, chiffres et
+\texttt{!\#\$\%\&'()*+,-./:;<=>?@[]\^{}\_|} ; les commentaires du
+\fichier{\_bloc.asm} sont traduits par \code{asm\_comments}.
+
+\subsection{Vérification du BASIC du VG~5000 dans MAME}
+\label{sec:basic-vg5000-verif-dev}
+
+La cible \code{vg5000-basic} (\fichier{vg5000\_basic.rs}) reprend les ROM
+(\code{vg5000::rom\_dir}), les machines (\code{vg5000::Machine} : ROM~1.1
+ou~1.0, 16, 32 ou 48~Ko) et le lancement sans fenêtre de la cible
+\code{vg5000}, ainsi que la lecture du listing et la comparaison d'écran
+de la cible \code{alice-basic}. Le script Lua (\code{RUN\_LUA}) :
+\begin{enumerate}
+  \item à 4~s émulées, tape le \fichier{.bas} ligne par ligne (attente que
+    \code{VARTAB} change, puis 0,5~s) ou tape \code{CLOAD"SPRITE"}, lance
+    la lecture et attend que \code{VARTAB}$-$\code{TXTTAB} atteigne la
+    taille du programme ;
+  \item copie \code{TXTTAB}--\code{VARTAB}$-1$, comparé à \code{tokenize} ;
+  \item tape les lignes de test (\code{POKE B-40+k,R} : codes rangés dans
+    l'espace des chaînes, rempli de \hex{\$FF} au moment du \code{RUN})
+    juste avant la boucle finale, puis \code{RUN} ;
+  \item quand \code{CURLIN} reste 30~images sur la boucle finale, observe
+    100~images : écritures sur les ports \hex{\$8F}/\hex{\$CF} (aucune
+    admise), mises à~1 du bit~0 de \hex{\$47FB} (aucune admise),
+    compteur d'interruptions \hex{\$4800} (doit avancer) ; relève
+    \code{VARTAB}, \code{ARYTAB}, \code{MEMSIZ}, la pile et \code{SP} ;
+    copie les codes, capture et sort ; s'arrête plus tôt si le BASIC
+    revient au mode direct (texte de l'écran lu dans la copie de la ROM en
+    \hex{\$4000}), ou, pour un cas de refus, quand le message attendu
+    paraît.
+\end{enumerate}
+L'attendu vient d'une simulation du texte (\code{POKE B+9,c:CALL B},
+affectations de \code{S}, \code{F}, \code{X}, \code{Y}, appels), du modèle
+\code{native::vg5000::screen} (validé par la cible \code{vg5000}) avec
+les caractères et frames encodés par \code{vg5000-chars}, et des codes
+calculés par la règle du sous-programme. Contrôles en plus : variables
+de 54~octets, \code{MEMSIZ} $=$ B$-1$. Comparaison des 336×270~points de
+la capture.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Cas de la cible \code{vg5000-basic} et résultat (14~décembre
+    2026, MAME~0.264).}
+  \label{tab:basic-vg5000-verif}
+  \begin{tabularx}{\linewidth}{@{}p{3cm}Xr@{}}
+    \toprule
+    Cas & Contenu & Écarts \\
+    \midrule
+    \code{manuel} & programme du manuel utilisateur (\fichier{spectrum-perso} converti en bichrome, 33~lignes, 2\,730~octets), tapé ; ROM~1.1, 16~Ko & 0 \\
+    \code{bichrome} & 32×20 (2~frames) et 16×10, treize codes (0 à~3, X ou Y à 255 et 256) ; tapé (1.1), \code{CLOAD} (1.0) & 0 \\
+    \code{quadrichrome} & 12×20 (2~frames) et 8×10, neuf codes, \code{ligne=100}, \code{pas=5}, sans exemple ; tapé (1.0), \code{CLOAD} (1.1) & 0 \\
+    \code{memoire32} & 320×80 (2~frames), \code{memoire=32}, B $=$ \hex{\$B374} ; \code{CLOAD} (1.1, 32~Ko) & 0 \\
+    \code{refus-16k} & programme \code{memoire=48} ; tapé (1.1, 16~Ko), \code{CLOAD} (1.0, 16~Ko ; 1.1, 32~Ko) & message \\
+    \code{bichrome-plein} & 320×240, 300~caractères, \code{memoire=48} ; \code{CLOAD} (1.1, 48~Ko) & 0 \\
+    \code{quadrichrome-plein} & 160×240, 400~caractères, \code{memoire=48} ; \code{CLOAD} (1.0, 48~Ko) & 0 \\
+    \code{limite} & bichrome, 9~octets libres annoncés ; \code{CLOAD} (1.1, 16~Ko) & 0 \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\noindent Chaque exécution compte aussi le programme relu (identique au
+texte tokenisé) et les codes (22~relevés, tous attendus) ; dans les neuf
+exécutions affichées, la boucle finale ne provoque aucune écriture dans
+l'EF9345 ni demande de recopie, et 298 à 300~interruptions passent en
+100~images. \code{VG5000\_BASIC\_CASE=limite} limite les cas. Durée
+mesurée : 42~s pour les 12~exécutions de MAME (sans limitation de
+vitesse) ; aucun \code{mame} ne reste (contrôle par \code{ps}). Non
+vérifiés : le matériel, l'état \code{BUSY} réel.
+
+\subsection{Tests de la tranche BASIC du VG~5000}
+\label{sec:basic-vg5000-tests}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Tests ajoutés avec l'export BASIC du VG~5000.}
+  \label{tab:basic-vg5000-tests}
+  \begin{tabularx}{\linewidth}{@{}p{5.6cm}X@{}}
+    \toprule
+    Test (fichier) & Vérifie \\
+    \midrule
+    \code{basic::vg5000::}\allowbreak\code{tests::}\allowbreak\code{crunch\_matches\_the\_rom}, \code{keyword\_table\_}\allowbreak\code{is\_complete\_and\_ordered} & lignes tapées dans MAME et relues dans sa mémoire (numéros \hex{\$0E}, \code{GO TO}, \texttt{?}), table des 96~mots-clés \\
+    \code{\dots::}\allowbreak\code{crunch\_and\_tokenize\_}\allowbreak\code{refuse\_bad\_lines}, \code{tokenize\_links\_}\allowbreak\code{lines\_from\_txttab} & refus (minuscules, ligne de 130~caractères, numéro 65\,530, ordre), liens depuis \hex{\$49FC} \\
+    \code{\dots::}\allowbreak\code{block\_descriptor\_}\allowbreak\code{and\_table} & descripteur (\code{IND}, attributs, positions), table des sprites, frames \\
+    \code{\dots::}\allowbreak\code{code\_matches\_sjasmplus} & \code{CODE} identique à sjasmplus à deux origines, routines de \code{vg5000-asm} en fin \\
+    \code{\dots::}\allowbreak\code{program\_lines\_and\_memory}, \code{program\_refuses\_}\allowbreak\code{what\_does\_not\_fit} & ordre des lignes, contrôle de \code{MEMSIZ}, B négatif en 48~Ko, refus et pistes (\code{memoire=32}, \code{48}) \\
+    \code{native::vg5000::}\allowbreak\code{tests::}\allowbreak\code{basic\_k7\_header\_}\allowbreak\code{matches\_csave} & en-tête \fichier{.k7} de type \texttt{' '} en \hex{\$49FC}, somme \\
+    doc-tests de \code{basic::vg5000} & listing~\ref{lst:basic-vg5000-doctest}, tokenisation, bloc \\
+    \code{export::tests::}\allowbreak\code{vg5000\_basic\_reference\_}\allowbreak\code{program\_and\_cassette} & texte de référence, \code{DATA} = bloc octet pour octet, cassette = texte tokenisé, manifeste \\
+    \code{\dots::}\allowbreak\code{vg5000\_basic\_refusals} & options, projet trop grand pour 16 puis 32~Ko (pistes \code{memoire=32}, \code{memoire=48}) \\
+    \code{workflow.rs} \code{vg5000\_full\_workflow} & code, caractères et frames dans les \code{DATA}, cassette tokenisée \\
+    \code{sprite-cli/tests/vg5000.rs} & export par la CLI, options \code{nom} et \code{memoire}, refus \\
+    \fichier{tests/i18n\_exports.rs} & programme (129~caractères) et cassette dans les quatre langues \\
+    \code{sprite-verify} \code{vg5000\_basic::tests::*} & simulation du texte, codes attendus, cas de mémoire (refus, limite, 32~Ko) \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
 \subsection{Suite}
 \label{sec:basic-next}
 

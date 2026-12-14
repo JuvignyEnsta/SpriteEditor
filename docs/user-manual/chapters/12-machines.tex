@@ -1082,10 +1082,16 @@ machine :
     \texttt{CALL~20672}), \textbf{validés par émulateur} (MAME 0.264,
     BASIC 1.1 et 1.0, 16, 32 et 48~Ko, ROM de l'utilisateur ;
     section~\ref{sec:sauv-vg5000}) ; \id{png-atlas} et générateurs de
-    code. Pas d'export BASIC : le BASIC du VG~5000 n'a pas
-    d'instruction \texttt{OUT} pour écrire dans l'EF9345.
-  \item Non fait (prochaines versions) : export BASIC, positionnement au
-    point près, essai sur matériel.
+    code ; \id{vg5000-basic} (programme BASIC qui dépose ces routines
+    sous le haut de la mémoire par \texttt{READ}/\texttt{POKE} et les
+    appelle par \texttt{CALL}, le BASIC n'ayant pas d'instruction
+    \texttt{OUT} pour écrire lui-même dans l'EF9345 ; texte \fichier{.bas}
+    et cassette \fichier{.k7} chargée par \texttt{CLOAD}), \textbf{validé
+    par émulateur} dans les mêmes conditions
+    (section~\ref{sec:basic-vg5000}).
+  \item Non fait (prochaines versions) : mode en codes courts du BASIC
+    (\texttt{SETET}, \texttt{SETEG}), positionnement au point près, essai
+    sur matériel.
 \end{itemize}
 
 \subsection{MSX2 (\id{msx2}) --- VDP V9938}

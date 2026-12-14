@@ -984,7 +984,8 @@ fn alice_full_workflow() {
 /// rechargement, mêmes octets de caractères et de frames que l'Alice
 /// (même circuit), frames relues par le modèle de l'EF9345 réglé comme le
 /// programme d'exemple, cassette `.k7` (en-tête de la ROM, somme) chargée
-/// en `$5000`, conversion vers le quadrichrome.
+/// en `$5000`, programme `vg5000-basic` (bloc en `DATA` : code, caractères,
+/// frames ; cassette tokenisée), conversion vers le quadrichrome.
 #[test]
 fn vg5000_full_workflow() {
     use sprite_formats::native::ef9345::{BLANK_CODE, encoded_len, plain_attribute};
@@ -1087,6 +1088,36 @@ fn vg5000_full_workflow() {
     assert!(
         tape.data
             .starts_with(sprite_formats::asm::VG5000_EXAMPLE_CODE)
+    );
+    // Programme BASIC (ADR-095) : bloc en DATA décimales = code, table des
+    // caractères, table des sprites, puis les deux frames ; cassette = texte
+    // tokenisé, de type ' ' en TXTTAB.
+    let files = run_export(&back, "vg5000-basic", &ExportScope::Project).unwrap();
+    let bas = files.iter().find(|f| f.name.ends_with(".bas")).unwrap();
+    let text = String::from_utf8_lossy(&bas.bytes).into_owned();
+    let data: Vec<u8> = text
+        .lines()
+        .filter_map(|l| l.split_once(" DATA "))
+        .flat_map(|(_, d)| {
+            d.split(',')
+                .map(|v| v.parse::<u8>().unwrap())
+                .collect::<Vec<_>>()
+        })
+        .collect();
+    let code = &sprite_formats::basic::vg5000::CODE;
+    assert_eq!(&data[..5], &code[..5]);
+    assert_eq!(
+        &data[code.len()..code.len() + vgc.bytes.len()],
+        &vgc.bytes[..]
+    );
+    assert!(data.ends_with(&vgf.bytes), "frames à la fin du bloc");
+    assert!(text.contains(":CALL B\n"), "{text}");
+    let k7 = files.iter().find(|f| f.name.ends_with(".k7")).unwrap();
+    let k7 = read_k7(&k7.bytes).unwrap();
+    assert_eq!((k7.file_type, k7.load), (b' ', 0x49FC));
+    assert_eq!(
+        k7.data,
+        sprite_formats::basic::vg5000::tokenize(&text).unwrap()
     );
 
     let repair = ConversionOptions {

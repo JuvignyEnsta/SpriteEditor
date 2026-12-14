@@ -1,7 +1,7 @@
 //! `sprite-cli` sur le Philips VG 5000 (ADR-094) : profil listé, création,
 //! validation (taille en cellules), exports `vg5000-chars` et `vg5000-asm`
-//! (cassette `.k7` relue), refus d'un projet non conforme, conversion
-//! depuis l'Alice.
+//! (cassette `.k7` relue), refus d'un projet non conforme, programme
+//! `vg5000-basic` (ADR-095), conversion depuis l'Alice.
 //!
 //! Le binaire est lancé avec `--lang fr` et un `XDG_CONFIG_HOME` propre au
 //! test (la configuration de l'utilisateur n'est jamais lue).
@@ -189,4 +189,90 @@ fn alice_projects_convert_to_the_vg5000_without_loss() {
         ],
     );
     assert!(o.status.success(), "{o:?}");
+}
+
+/// `vg5000-basic` (ADR-095) : programme `.bas` et cassette `.k7` du
+/// programme tokenisé ; options `memoire` et `nom` ; refus d'un nom
+/// invalide et d'un projet trop grand pour 16 Ko (piste `memoire=32`).
+#[test]
+fn vg5000_basic_program_and_cassette() {
+    let dir = work("basic");
+    let p = project("vg5000", "sw-quadrichrome", Size::new(8, 20), |x, y| {
+        Some(((x + y) % 4) as u32)
+    });
+    save_project(&dir.join("q.rsprite"), &p).unwrap();
+    let o = run(&dir, &["exporters", "q.rsprite"]);
+    assert!(stdout(&o).contains("vg5000-basic"), "{o:?}");
+    let o = run(
+        &dir,
+        &[
+            "export",
+            "q.rsprite",
+            "--format",
+            "vg5000-basic",
+            "--out",
+            "bas",
+            "--opt",
+            "nom=DEMO4",
+            "--opt",
+            "memoire=32",
+        ],
+    );
+    assert!(o.status.success(), "{o:?}");
+    let bas = std::fs::read_to_string(dir.join("bas/v.bas")).unwrap();
+    assert!(bas.contains("IF PEEK(18719)+256*PEEK(18720)<"), "{bas}");
+    assert!(bas.contains("CLEAR 50,-"), "{bas}");
+    assert!(bas.lines().all(|l| l.len() <= 129));
+    let tape = read_k7(&std::fs::read(dir.join("bas/v.k7")).unwrap()).unwrap();
+    assert_eq!((tape.name.as_str(), tape.file_type), ("DEMO4", b' '));
+    assert_eq!(
+        tape.data,
+        sprite_formats::basic::vg5000::tokenize(&bas).unwrap()
+    );
+    assert!(dir.join("bas/v_bloc.asm").exists());
+    let manifest = std::fs::read_to_string(dir.join("bas/v.manifest.txt")).unwrap();
+    assert!(manifest.contains("CLOAD\"DEMO4\""), "{manifest}");
+    assert!(manifest.contains("validé par émulateur"), "{manifest}");
+    // Nom invalide : refus.
+    let o = run(
+        &dir,
+        &[
+            "export",
+            "q.rsprite",
+            "--format",
+            "vg5000-basic",
+            "--out",
+            "x",
+            "--opt",
+            "nom=SPRITES",
+        ],
+    );
+    assert!(!o.status.success(), "{o:?}");
+    // 320×80 de 60 motifs, deux frames : trop grand pour 16 Ko.
+    let mut big = project("vg5000", "sw-bichrome", Size::new(320, 80), |x, y| {
+        let n = (x / 8 + 40 * (y / 10)) as u32 % 60;
+        let k = (x % 8 + 8 * (y % 10)) as u32;
+        Some(u32::from(k < 10 && (n >> k) & 1 == 1))
+    });
+    big.sheets[0].sprites[0].animations[0]
+        .duplicate_frame(0)
+        .unwrap();
+    save_project(&dir.join("grand.rsprite"), &big).unwrap();
+    let o = run(
+        &dir,
+        &[
+            "export",
+            "grand.rsprite",
+            "--format",
+            "vg5000-basic",
+            "--out",
+            "y",
+        ],
+    );
+    assert!(!o.status.success(), "{o:?}");
+    let err = String::from_utf8_lossy(&o.stderr);
+    assert!(
+        err.contains("mémoire insuffisante") && err.contains("memoire=32"),
+        "{err}"
+    );
 }

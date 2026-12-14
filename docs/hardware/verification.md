@@ -4534,8 +4534,8 @@ Identifiant `vg5000`. Même processeur vidéo que l'Alice (section
 `[ef9345]`) : ni bitmap ni sprite matériel, sprites en caractères
 redéfinis ; processeur Z80. Tranche : profil, deux modes (ceux de
 l'Alice), exports natifs et Z80, programme d'exemple sur cassette `.k7`,
-vérification dans MAME ; pas d'export BASIC (recommandation dans
-l'ADR-094).
+vérification dans MAME ; export BASIC dans la tranche suivante
+(`[vg5000-basic]`, ADR-095, qui suit la recommandation de l'ADR-094).
 
 **Sources** (lues le 2026-12-14) :
 
@@ -4684,6 +4684,109 @@ Aucun processus `mame` restant (`ps`) ; répertoires de travail sous
   drapeau à 1 : la page de sprites est alors réécrite en codes courts
   (cas `recopie`) ; couleurs du signal, ratio des pixels non mesurés ;
   rien d'essayé sur matériel.
+
+### [vg5000-basic] Philips VG 5000 — programme BASIC qui dépose un bloc de code Z80 et l'appelle par `CALL` (`vg5000-basic`, demande de l'utilisateur, 2026-12-14, ADR-095)
+
+**Sources** : ROM 1.1 et 1.0 de l'utilisateur (jeu `vg5k.zip` de MAME,
+lu en place par `-rompath`, jamais copié ni extrait dans le dépôt ; voir
+`[vg5000]`) ; MAME 0.264 (pilote `vg5k`, `-ramsize 16K`, `32K`, `48K`) ;
+**mesures** par des sondes Lua lancées par `sprite-verify` : texte tapé
+par `natkeyboard`, variables du BASIC, mémoire du programme relue dans
+l'émulateur, ROM désassemblées dans l'émulateur (jamais écrites dans le
+dépôt ; les copies temporaires sous `target/verify/` ont été effacées),
+sondes d'écriture sur les ports `$8F`/`$CF` et sur `$47FB`. Aucun autre
+fichier de ROM n'a été ouvert.
+
+**BASIC et mémoire** (mesurés, ROM 1.1 et 1.0 identiques sauf mention) :
+
+| Fait | Mesure | Conséquence |
+|---|---|---|
+| Accès à l'EF9345 | la table des mots-clés n'a **ni `OUT` ni `INP`** ; `POKE`, `PEEK`, `CALL`, `USR` présents | famille A du manuel : bloc de code machine en `DATA`, appelé par `CALL` (famille D de l'Alice impossible) |
+| Mots-clés | table en `$209E`, mêmes octets dans les deux ROM : **96** mots, jetons `$80` (`END`) à `$DF` (`MID$`) ; `?` → `$94` (`PRINT`) ; caractères `$30`–`$3B` recopiés sans recherche de mot-clé | tokeniseur de l'éditeur (`basic::vg5000::KEYWORDS`, `crunch`) |
+| Numéros de ligne | après `GOTO`, `GOSUB`, `RESTORE`, `THEN` (et `GO TO`, `GO SUB`, listes de `ON … GOTO`) : `$0E` + 2 octets poids faible d'abord, espaces supprimés ; `GOTO 0` reste en ASCII | `basic::vg5000::line_ref` |
+| Nombres | `&"hhhh"` lu (0 à 65 535) ; `POKE 40000,1` et `CALL 40000` refusés (« Appel de fonction incorrecte ») ; `POKE -25536,1` écrit en `$9C40` ; même borne pour `PEEK` et `CLEAR` | `DATA` décimales ; adresses ≥ `$8000` écrites négatives (`signed`) |
+| `CALL a` | `JP a` écrit en `$47D3` ; à l'entrée `DE` = a (mesuré `DE` = 28672 pour `CALL 28672`), `HL` = pointeur du texte (`$0FAD` dans les deux ROM) | le code retrouve B dans `DE`, rend `HL` |
+| Variables | `TXTTAB` `$488E` (= `$49FC`), `CURLIN` `$488C` (`$FFFF` en mode direct), `$4895` = début de la pile et des chaînes (`MEMSIZ` − 50 au démarrage), `MEMSIZ` `$491F` = `$7FFC`, `$BFFC`, `$FFFC` (16, 32, 48 Ko), `VARTAB` `$49D8`, `ARYTAB` `$49DA` | contrôle de la RAM par `PEEK(18719)+256*PEEK(18720)` ; fin de la vérification par `CURLIN` |
+| `CLEAR n,h` | `CLEAR 50,28671` : `MEMSIZ` = `$6FFF`, `$4895` = `$6FCD` | `CLEAR 50,B−1` protège le bloc |
+| Ligne tapée | **129** premiers caractères gardés (tampon `$4898`–`$4918` ; la ROM 1.0 valide la ligne au 130ᵉ) ; `65529 END` rangé, pas `65530` | lignes ≤ 129 caractères, numéros ≤ 65 529 |
+| Taille d'une variable simple | `ARYTAB` − `VARTAB` = **54** octets pour 9 variables (6 chacune) | `VARIABLE_SIZE` = 6 |
+| Cassette | `CSAVE"NOM"` : en-tête de type `' '`, adresse `TXTTAB`, longueur `VARTAB` − `TXTTAB` ; `CLOAD"NOM"` range le programme au `TXTTAB` courant, refait les liens, affiche « Trouvé:NOM » | `native::vg5000::k7_basic` |
+| ROM et EF9345 | après `CALL` et retour au BASIC, une boucle qui n'affiche rien : 0 écriture dans l'EF9345 et 0 mise à 1 du bit 0 de `$47FB` en 10 s ; tout `PRINT` ou retour à « Ok! » met le bit à 1 | programme fini par `N GOTO N`, aucun `PRINT` après `CALL B` |
+
+**Programme en mémoire** : pour chaque ligne, adresse de la suivante (2
+octets, **poids faible d'abord**), numéro (2 octets, poids faible
+d'abord), texte tokenisé, `$00` ; fin = deux octets nuls (lignes tapées par
+les sondes, toutes reproduites par
+`basic::vg5000::tests::crunch_matches_the_rom`).
+
+**Décisions** (`basic::vg5000`, `export::Vg5000Basic`) : voir ADR-095 ;
+`CLEAR 50,B−1` ; bloc B collé sous le `MEMSIZ` de départ de la RAM visée
+(`memoire`) : code Z80 indépendant de son adresse (316 octets d'entrée +
+192 octets de `vg5000_chars`/`vg5000_draw` inchangés), descripteur,
+caractères `.vgc`, table des sprites, frames `.vgf`, lu depuis des `DATA`
+décimales avec somme de contrôle ; `POKE B+9,fond:CALL B` (préparation) ;
+sous-programme `GOSUB` : code 3 si un argument est négatif, non entier
+ou au-delà de 255, sinon `CALL B+2` et `R=PEEK(B+10)` (0 affiché, 1 hors
+de l'écran, 2 sprite ou frame inexistant) ; place : `TXTTAB` + programme
++ 9 × 6 octets de variables + 256 de pile + 50 de chaînes ≤ B − 1,
+contrôlée à l'export pour `memoire` et, pour 32 et 48, au lancement
+(`MEMSIZ` du démarrage).
+
+**Vérification** (`sprite-verify vg5000-basic`, 2026-12-14, MAME 0.264
+sans fenêtre) : programme `.bas` tapé (ligne par ligne) ou `.k7` chargé
+par `CLOAD"SPRITE"` ; mémoire `TXTTAB`–`VARTAB` comparée au texte
+tokenisé par l'éditeur ; lignes de test (codes rangés par `POKE B-40+k,R`
+dans l'espace des chaînes, rempli de `$FF` avant `RUN`) tapées avant la
+boucle finale ; attente que `CURLIN` reste 30 images sur la boucle
+finale, puis 100 images observées : écritures sur les ports de l'EF9345,
+écritures de `$47FB`, interruptions (compteur `$4800`) ; `VARTAB`,
+`ARYTAB`, `MEMSIZ`, pile relevés ; codes et capture (336×270, 90 720
+pixels) comparés au modèle (`native::ef9345::Screen` : caractères et
+frames encodés par `vg5000-chars`, `DOR`, fond, appels simulés d'après le
+texte). Refus : message relevé dans la copie de l'écran en `$4000`,
+retour au mode direct.
+
+| Cas | Contenu | Exécutions | Résultat |
+|---|---|---|---|
+| `manuel` | `examples/spectrum-perso.rsprite` converti en bichrome (réparé), options par défaut : 33 lignes, 2 730 octets, bloc de 637 octets | 1.1, 16 Ko, tapé | programme identique, **0 pixel différent** (`RUN` → boucle : 8 s) |
+| `bichrome` | 32×20 (2 frames) et 16×10 ; 13 codes (2, 2 : S = 9, F = 9 ; 3, 3, 3 : X = −1, X = 0,5, S = 0,5 ; 1, 1 : bord droit, bas ; 0 : coin bas droit ; 3 : X = 256 ; 0, 2 : second sprite, frame absente ; 1, 1 : X = 255, Y = 255) | 1.1 tapé, 1.0 `CLOAD` (2 803 octets) | identique, codes conformes, **0 pixel différent** |
+| `quadrichrome` | 12×20 (2 frames) et 8×10, `ligne=100`, `pas=5`, sans exemple (fond noir) ; les 9 premiers codes | 1.0 tapé, 1.1 `CLOAD` (2 951 octets) | identique, codes conformes, **0 pixel différent** |
+| `memoire32` | bichrome 320×80 (2 frames, trop grand pour 16 Ko), `memoire=32` : bloc au-delà de `$8000` (adresses négatives) | 1.1, 32 Ko, `CLOAD` (11 090 octets) | identique, `MEMSIZ` = `$B373` = B − 1, **0 pixel différent** |
+| `refus-16k` | programme `memoire=48` | 1.1 16 Ko tapé, 1.0 16 Ko `CLOAD`, 1.1 32 Ko `CLOAD` (2 558 octets) | `MEMOIRE INSUFFISANTE (48 KO REQUIS)` affiché, retour au mode direct, `MEMSIZ` resté `$7FFC` ou `$BFFC` (`CLEAR` jamais exécuté) |
+| `bichrome-plein` | 320×240, 300 caractères (G'0, G'10, G'11 pleins), `memoire=48` | 1.1, 48 Ko, `CLOAD` (24 340 octets) | identique, **0 pixel différent** (`RUN` → boucle : 54 s) |
+| `quadrichrome-plein` | 160×240, 400 caractères (Q4 à Q7 pleins), `memoire=48` | 1.0, 48 Ko, `CLOAD` (25 897 octets) | identique, **0 pixel différent** (60 s) |
+| `limite` | bichrome, `memoire=16`, projet qui laisse le moins de place : **9 octets** libres annoncés | 1.1, 16 Ko, `CLOAD` (10 532 octets) | identique, **0 pixel différent** ; `MEMSIZ` = B − 1, pile intacte |
+
+12 exécutions (4 programmes tapés, 8 chargés par `CLOAD`), tous les
+programmes identiques au texte tokenisé, 22 codes conformes (dans les deux
+exécutions de chaque cas) ; dans les 9 exécutions affichées : boucle
+finale avec **0 écriture** dans l'EF9345 et **0 demande de recopie**
+(`$47FB` = 0) pendant 100 images, 298 à 300 interruptions comptées,
+variables 54 octets comme prévu, `MEMSIZ` = B − 1, **0 pixel différent**
+sur 90 720 ; message de refus dans les 3 autres. Durée totale : 42 s.
+Aucun processus `mame` restant (`ps`) ; répertoires de travail sous
+`target/verify/vg5000-basic/` seulement, sans ROM.
+
+**Non-régression** (contre a9e55c3, arbre de travail temporaire sous
+`target/`, supprimé ensuite) : 688 projets (172 modes × 4 tailles
+importées d'un PNG), 2 073 commandes `validate`, `info`, `exporters` et
+4 671 exports comparés, plus les projets d'exemple : 11 différences, toutes
+dues à `vg5000-basic` (8 sorties `exporters` des projets VG 5000, listes
+globales `exporters` avec et sans `--options`, 2 lignes de la matrice).
+
+**Désaccords et réserves** :
+
+- ROM 1.0 et `charset.rom` marquées `BAD_DUMP`, pilote
+  `MACHINE_NOT_WORKING` (`[vg5000]`) : résultats identiques avec les deux
+  ROM ; rien d'essayé sur matériel ;
+- les durées (8 s, 54 s, 60 s de `RUN` à la boucle) sont celles de
+  l'émulateur ;
+- `DATA` décimales : environ 3,4 octets de programme par octet du bloc
+  (moins pour des octets nuls) ; un écran plein de caractères exige une
+  extension : 48 Ko pour les deux écrans pleins vérifiés ;
+- un `PRINT` après `CALL B` ou un retour au BASIC relance la recopie de
+  la ROM et efface les sprites (vérifié pour `vg5000-asm`, cas `recopie`
+  de `[vg5000]`) : documenté, non testé ici.
 
 ### [atari-st] Atari ST / STE — sprites logiciels en bitplans (jalon 4)
 

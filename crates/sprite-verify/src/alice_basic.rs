@@ -200,7 +200,7 @@ const DATA_MESSAGE: &str = "ERREUR DANS LES DATA";
 
 /// Peinture d'une frame : code de couleur en `(x, y)`, `None` =
 /// transparent.
-type Paint = Box<dyn Fn(i32, i32) -> Option<u32>>;
+pub(crate) type Paint = Box<dyn Fn(i32, i32) -> Option<u32>>;
 
 /// Chargement du programme dans l'émulateur.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -334,7 +334,7 @@ fn encoded(p: &Project) -> Result<(Vec<u8>, Frames), String> {
 
 /// Lignes numérotées d'un texte BASIC (une ligne retapée remplace
 /// l'ancienne).
-fn parse_listing(text: &str, out: &mut BTreeMap<u32, String>) -> Result<(), String> {
+pub(crate) fn parse_listing(text: &str, out: &mut BTreeMap<u32, String>) -> Result<(), String> {
     for l in text.lines().filter(|l| !l.trim().is_empty()) {
         let (n, rest) = l.split_once(' ').ok_or_else(|| format!("ligne « {l} »"))?;
         let n: u32 = n.parse().map_err(|_| format!("numéro « {n} »"))?;
@@ -344,7 +344,7 @@ fn parse_listing(text: &str, out: &mut BTreeMap<u32, String>) -> Result<(), Stri
 }
 
 /// Numéro de la boucle finale `N GOTO N` (0 sans exemple).
-fn end_line(listing: &BTreeMap<u32, String>) -> u32 {
+pub(crate) fn end_line(listing: &BTreeMap<u32, String>) -> u32 {
     listing
         .iter()
         .find(|(n, l)| **l == format!("GOTO {n}"))
@@ -362,7 +362,7 @@ fn draw_line(listing: &BTreeMap<u32, String>) -> Result<u32, String> {
 
 /// Lignes de test numérotées juste avant la boucle finale `end`, `@`
 /// remplacé par la ligne du sous-programme `d`.
-fn test_lines(tests: &[String], end: u32, d: u32) -> String {
+pub(crate) fn test_lines(tests: &[String], end: u32, d: u32) -> String {
     let first = end - tests.len() as u32;
     tests
         .iter()
@@ -373,7 +373,7 @@ fn test_lines(tests: &[String], end: u32, d: u32) -> String {
 
 /// Valeur d'un nombre des lignes produites ou de test (signe, décimales,
 /// exposant `E`).
-fn number(s: &str) -> Result<f64, String> {
+pub(crate) fn number(s: &str) -> Result<f64, String> {
     s.trim().parse().map_err(|_| format!("nombre « {s} »"))
 }
 
@@ -502,7 +502,7 @@ fn expected(p: &Project, sim: &Simulated) -> Result<Expected, String> {
 }
 
 /// Fichier exporté de suffixe `suffix`.
-fn file<'a>(files: &'a [OutputFile], suffix: &str) -> Result<&'a OutputFile, String> {
+pub(crate) fn file<'a>(files: &'a [OutputFile], suffix: &str) -> Result<&'a OutputFile, String> {
     files
         .iter()
         .find(|f| f.name.ends_with(suffix))
@@ -727,7 +727,7 @@ fn run_case(
 }
 
 /// Chemin du fichier exporté de suffixe `suffix` dans `dir`.
-fn file_path(dir: &Path, suffix: &str) -> Result<std::path::PathBuf, String> {
+pub(crate) fn file_path(dir: &Path, suffix: &str) -> Result<std::path::PathBuf, String> {
     std::fs::read_dir(dir)
         .map_err(|e| e.to_string())?
         .filter_map(Result::ok)
@@ -738,7 +738,7 @@ fn file_path(dir: &Path, suffix: &str) -> Result<std::path::PathBuf, String> {
 
 /// Bichrome : cellules de deux couleurs (paire selon la cellule et la
 /// graine), motif diagonal, une cellule sur cinq transparente.
-fn bichrome(seed: i32) -> Paint {
+pub(crate) fn bichrome(seed: i32) -> Paint {
     Box::new(move |x, y| {
         let (cx, cy) = (x / 8, y / 10);
         let n = cx + 3 * cy + seed;
@@ -757,7 +757,7 @@ fn bichrome(seed: i32) -> Paint {
 
 /// Quadrichrome : quatre couleurs par cellule, une cellule sur quatre
 /// transparente.
-fn quadrichrome(seed: i32) -> Paint {
+pub(crate) fn quadrichrome(seed: i32) -> Paint {
     Box::new(move |x, y| {
         let (cx, cy) = (x / 4, y / 10);
         let n = (cx + 3 * cy + seed) as u32;
@@ -770,7 +770,7 @@ fn quadrichrome(seed: i32) -> Paint {
 }
 
 /// Plein écran bichrome : `n` cellules différentes (et le caractère vide).
-fn full_bichrome(glyphs: u32) -> Paint {
+pub(crate) fn full_bichrome(glyphs: u32) -> Paint {
     Box::new(move |x, y| {
         let n = (x / 8 + 40 * (y / 10)) as u32;
         let g = n % glyphs + 1;
@@ -783,7 +783,7 @@ fn full_bichrome(glyphs: u32) -> Paint {
 
 /// Plein écran quadrichrome : 399 cellules différentes (et le caractère
 /// vide).
-fn full_quadrichrome(x: i32, y: i32) -> Option<u32> {
+pub(crate) fn full_quadrichrome(x: i32, y: i32) -> Option<u32> {
     let n = (x / 4 + 40 * (y / 10)) as u32;
     let g = n % 399 + 1;
     let mut set = [n % 8, (n + 1) % 8, (n + 3) % 8, (n + 6) % 8];

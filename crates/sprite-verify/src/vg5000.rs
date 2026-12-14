@@ -148,7 +148,7 @@ pub(crate) fn rom_dir() -> Result<PathBuf, String> {
 /// Projet VG 5000 (`mode_id`) d'un sprite `size` (palette du mode : index =
 /// code), pixels `paint(x, y)` (`None` = transparent) ; erreur s'il n'est
 /// pas conforme.
-fn project(
+pub(crate) fn project(
     mode_id: &str,
     size: Size,
     paint: impl Fn(i32, i32) -> Option<u32>,
@@ -338,7 +338,7 @@ fn build_custom(dir: &Path, p: &Project, positions: &[(u8, u8)]) -> Result<Vec<u
 
 /// Machine émulée : ROM et RAM.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Machine {
+pub(crate) enum Machine {
     /// BASIC 1.1, 16 Ko.
     V11,
     /// BASIC 1.0 (`BAD_DUMP`), 16 Ko.
@@ -352,7 +352,7 @@ enum Machine {
 }
 
 impl Machine {
-    fn args(self) -> &'static [&'static str] {
+    pub(crate) fn args(self) -> &'static [&'static str] {
         match self {
             Self::V11 => &["-bios", "v11"],
             Self::V10 => &["-bios", "v10"],
@@ -362,7 +362,7 @@ impl Machine {
         }
     }
 
-    fn label(self) -> &'static str {
+    pub(crate) fn label(self) -> &'static str {
         match self {
             Self::V11 => "vg5k BASIC 1.1, 16 Ko",
             Self::V10 => "vg5k BASIC 1.0, 16 Ko",

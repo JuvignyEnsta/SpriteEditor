@@ -40,6 +40,7 @@ pub mod rp6502;
 pub mod sam;
 pub mod stos;
 pub mod thomson;
+pub mod vg5000;
 pub mod zx;
 pub mod zx_boriel;
 

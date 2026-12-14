@@ -4,6 +4,7 @@
 //! `basic/atari8.rs` (`COMMON_SOURCE`, `BITMAP_ENTRY`, `PM_ENTRY`,
 //! `block_source`), `basic/dragon.rs` (`ENTRY_SOURCE`,
 //! `block_source`), `basic/electron.rs` (`ENTRY_SOURCE`, `block_source`),
+//! `basic/vg5000.rs` (`ENTRY_SOURCE`, `block_source`),
 //! `native/rp6502.rs` (`RB_SOURCE`) et les fragments
 //! insérés par les exporteurs (`export.rs`).
 //!
@@ -1445,4 +1446,73 @@ pub(crate) static COMMENTS: &[&str] = &[
     ts!("R1 <- (HL), puis commande E ; HL avancé"),
     ts!("PAT : codes longs (bit 7 à 0)"),
     ts!("MAT : curseur éteint, marge cyan"),
+    // Programme BASIC du VG 5000 (`basic/vg5000.rs` : `ENTRY_SOURCE`,
+    // `block_source`).
+    ts!("vg5000_bas : points d'entrée CALL des sprites (BASIC du VG 5000), en tête du bloc B."),
+    ts!("CPU Z80, sjasmplus ; code sans adresse absolue (le bloc marche à toute adresse)."),
+    ts!(
+        "CALL B : recopie de l'écran par la ROM coupée, EF9345 en codes longs, caractères chargés,"
+    ),
+    ts!(
+        "page remplie de cellules unies (fond en B+9 : couleur 0 à 7, ou 8 : (colonne + rangée) mod 8)."
+    ),
+    ts!("CALL B+2 : frame F (B+6) du sprite S (B+5) en colonne X (B+7), rangée Y (B+8) ;"),
+    ts!(
+        "code en B+10 : 0 affiché, 1 hors de l'écran (rien d'écrit), 2 sprite ou frame inexistant."
+    ),
+    ts!(
+        "Entrée : DE = adresse appelée (CALL des ROM 1.0 et 1.1), HL = pointeur du texte du BASIC."
+    ),
+    ts!(
+        "HL, IX et IY rendus intacts ; interruptions masquées pendant l'appel, rétablies au retour."
+    ),
+    ts!("B+0 : CALL B : C = 0 (préparation)"),
+    ts!("B+1 : LD A,n, qui absorbe l'octet suivant"),
+    ts!("B+2 : CALL B+2 : C = 1 (affichage)"),
+    ts!("B+5 : sprite S"),
+    ts!("B+6 : frame F"),
+    ts!("B+7 : colonne X (0-39)"),
+    ts!("B+8 : rangée Y (0-23)"),
+    ts!("B+9 : fond (0-7, ou 8)"),
+    ts!("B+10 : code rendu"),
+    ts!("B+11 : valeurs et commandes IND (écrites par l'éditeur)"),
+    ts!("DOR (B+15) : adresses des jeux redéfinis"),
+    ts!("B+19 : octet B du caractère vide (premier jeu)"),
+    ts!("B+20 : octets A d'une cellule unie de couleur 0 à 7"),
+    ts!("B+28 : position de la table des caractères (depuis B)"),
+    ts!("B+30 : position de la table des sprites (depuis B)"),
+    ts!("pointeur du texte du BASIC"),
+    ts!("IY = adresse appelée (DE)"),
+    ts!("CALL B+2 : IY = B"),
+    ts!("interruptions masquées pendant l'appel (C intact)"),
+    ts!("recopie de l'écran par la ROM coupée"),
+    ts!("code 2 : sprite ou frame inexistant"),
+    ts!("DE = B"),
+    ts!("HL = table : N, nombres de frames, premières frames, positions"),
+    ts!("C = N"),
+    ts!("S >= N"),
+    ts!("HL = nombres de frames"),
+    ts!("DE = S"),
+    ts!("F >= nombre de frames du sprite S"),
+    ts!("HL = rangs des premières frames"),
+    ts!("A = rang de la frame (255 frames au plus : sans retenue)"),
+    ts!("HL = positions des frames (2 octets, poids faible d'abord)"),
+    ts!("DE = position de la frame depuis B"),
+    ts!("HL = frame"),
+    ts!("adresse de retour : bd_back ; HL = frame"),
+    ts!("E = rangée"),
+    ts!("vg5000_draw : C = 1 si la frame déborde"),
+    ts!("A = C : 0 affiché, 1 hors de l'écran"),
+    ts!("le BASIC tourne interruptions autorisées"),
+    ts!("PAT, MAT, DOR, ROR"),
+    ts!("R0 avec XQR : commande IND"),
+    ts!("adresse de retour : bi_chars"),
+    ts!("HL = table des caractères"),
+    ts!("vg5000_chars (interruptions masquées : le restent)"),
+    ts!("R2 = B du caractère vide"),
+    ts!("couleur : fond, ou (colonne + rangée) mod 8 si fond > 7"),
+    ts!("code 0"),
+    ts!("Bloc de code machine du programme BASIC du VG 5000, lu par READ/POKE en {base} (${hex})."),
+    ts!("CPU Z80, assembleur sjasmplus ; ROM 1.0 et 1.1."),
+    ts!("table des caractères, table des sprites et frames (voir le manifeste)"),
 ];

@@ -8823,3 +8823,240 @@ msgstr "{} bytes: more than the 65,535 the Z80 can address"
 
 msgid "cassette VG 5000 : {what}"
 msgstr "VG 5000 tape: {what}"
+
+msgid "vg5000_bas : points d'entrée CALL des sprites (BASIC du VG 5000), en tête du bloc B."
+msgstr "vg5000_bas: CALL entry points of the sprites (VG 5000 BASIC), at the start of block B."
+
+msgid "CPU Z80, sjasmplus ; code sans adresse absolue (le bloc marche à toute adresse)."
+msgstr "CPU Z80, sjasmplus; code without absolute addresses (the block works at any address)."
+
+msgid "CALL B : recopie de l'écran par la ROM coupée, EF9345 en codes longs, caractères chargés,"
+msgstr "CALL B: screen copy by the ROM switched off, EF9345 in long codes, characters loaded,"
+
+msgid "page remplie de cellules unies (fond en B+9 : couleur 0 à 7, ou 8 : (colonne + rangée) mod 8)."
+msgstr "page filled with plain cells (background at B+9: colour 0 to 7, or 8: (column + row) mod 8)."
+
+msgid "CALL B+2 : frame F (B+6) du sprite S (B+5) en colonne X (B+7), rangée Y (B+8) ;"
+msgstr "CALL B+2: frame F (B+6) of sprite S (B+5) at column X (B+7), row Y (B+8);"
+
+msgid "code en B+10 : 0 affiché, 1 hors de l'écran (rien d'écrit), 2 sprite ou frame inexistant."
+msgstr "code at B+10: 0 shown, 1 off screen (nothing written), 2 no such sprite or frame."
+
+msgid "Entrée : DE = adresse appelée (CALL des ROM 1.0 et 1.1), HL = pointeur du texte du BASIC."
+msgstr "Input: DE = called address (CALL of ROMs 1.0 and 1.1), HL = BASIC text pointer."
+
+msgid "HL, IX et IY rendus intacts ; interruptions masquées pendant l'appel, rétablies au retour."
+msgstr "HL, IX and IY returned intact; interrupts masked during the call, restored on return."
+
+msgid "B+0 : CALL B : C = 0 (préparation)"
+msgstr "B+0: CALL B: C = 0 (set-up)"
+
+msgid "B+1 : LD A,n, qui absorbe l'octet suivant"
+msgstr "B+1: LD A,n, which swallows the next byte"
+
+msgid "B+2 : CALL B+2 : C = 1 (affichage)"
+msgstr "B+2: CALL B+2: C = 1 (drawing)"
+
+msgid "B+5 : sprite S"
+msgstr "B+5: sprite S"
+
+msgid "B+6 : frame F"
+msgstr "B+6: frame F"
+
+msgid "B+7 : colonne X (0-39)"
+msgstr "B+7: column X (0-39)"
+
+msgid "B+8 : rangée Y (0-23)"
+msgstr "B+8: row Y (0-23)"
+
+msgid "B+9 : fond (0-7, ou 8)"
+msgstr "B+9: background (0-7, or 8)"
+
+msgid "B+10 : code rendu"
+msgstr "B+10: returned code"
+
+msgid "B+11 : valeurs et commandes IND (écrites par l'éditeur)"
+msgstr "B+11: IND values and commands (written by the editor)"
+
+msgid "DOR (B+15) : adresses des jeux redéfinis"
+msgstr "DOR (B+15): addresses of the redefined sets"
+
+msgid "B+19 : octet B du caractère vide (premier jeu)"
+msgstr "B+19: B byte of the blank character (first set)"
+
+msgid "B+20 : octets A d'une cellule unie de couleur 0 à 7"
+msgstr "B+20: A bytes of a plain cell of colour 0 to 7"
+
+msgid "B+28 : position de la table des caractères (depuis B)"
+msgstr "B+28: position of the character table (from B)"
+
+msgid "B+30 : position de la table des sprites (depuis B)"
+msgstr "B+30: position of the sprite table (from B)"
+
+msgid "pointeur du texte du BASIC"
+msgstr "BASIC text pointer"
+
+msgid "IY = adresse appelée (DE)"
+msgstr "IY = called address (DE)"
+
+msgid "CALL B+2 : IY = B"
+msgstr "CALL B+2: IY = B"
+
+msgid "interruptions masquées pendant l'appel (C intact)"
+msgstr "interrupts masked during the call (C intact)"
+
+msgid "recopie de l'écran par la ROM coupée"
+msgstr "screen copy by the ROM switched off"
+
+msgid "code 2 : sprite ou frame inexistant"
+msgstr "code 2: no such sprite or frame"
+
+msgid "DE = B"
+msgstr "DE = B"
+
+msgid "HL = table : N, nombres de frames, premières frames, positions"
+msgstr "HL = table: N, frame counts, first frames, positions"
+
+msgid "C = N"
+msgstr "C = N"
+
+msgid "S >= N"
+msgstr "S >= N"
+
+msgid "HL = nombres de frames"
+msgstr "HL = frame counts"
+
+msgid "DE = S"
+msgstr "DE = S"
+
+msgid "F >= nombre de frames du sprite S"
+msgstr "F >= frame count of sprite S"
+
+msgid "HL = rangs des premières frames"
+msgstr "HL = ranks of the first frames"
+
+msgid "A = rang de la frame (255 frames au plus : sans retenue)"
+msgstr "A = frame rank (255 frames at most: no carry)"
+
+msgid "HL = positions des frames (2 octets, poids faible d'abord)"
+msgstr "HL = frame positions (2 bytes, low byte first)"
+
+msgid "DE = position de la frame depuis B"
+msgstr "DE = frame position from B"
+
+msgid "HL = frame"
+msgstr "HL = frame"
+
+msgid "adresse de retour : bd_back ; HL = frame"
+msgstr "return address: bd_back; HL = frame"
+
+msgid "E = rangée"
+msgstr "E = row"
+
+msgid "vg5000_draw : C = 1 si la frame déborde"
+msgstr "vg5000_draw: C = 1 if the frame overflows"
+
+msgid "A = C : 0 affiché, 1 hors de l'écran"
+msgstr "A = C: 0 shown, 1 off screen"
+
+msgid "le BASIC tourne interruptions autorisées"
+msgstr "the BASIC runs with interrupts enabled"
+
+msgid "PAT, MAT, DOR, ROR"
+msgstr "PAT, MAT, DOR, ROR"
+
+msgid "R0 avec XQR : commande IND"
+msgstr "R0 with XQR: IND command"
+
+msgid "adresse de retour : bi_chars"
+msgstr "return address: bi_chars"
+
+msgid "HL = table des caractères"
+msgstr "HL = character table"
+
+msgid "vg5000_chars (interruptions masquées : le restent)"
+msgstr "vg5000_chars (interrupts masked: they stay so)"
+
+msgid "R2 = B du caractère vide"
+msgstr "R2 = B of the blank character"
+
+msgid "couleur : fond, ou (colonne + rangée) mod 8 si fond > 7"
+msgstr "colour: background, or (column + row) mod 8 if background > 7"
+
+msgid "code 0"
+msgstr "code 0"
+
+msgid "Bloc de code machine du programme BASIC du VG 5000, lu par READ/POKE en {base} (${hex})."
+msgstr "Machine-code block of the VG 5000 BASIC program, read by READ/POKE at {base} (${hex})."
+
+msgid "CPU Z80, assembleur sjasmplus ; ROM 1.0 et 1.1."
+msgstr "CPU Z80, sjasmplus assembler; ROMs 1.0 and 1.1."
+
+msgid "table des caractères, table des sprites et frames (voir le manifeste)"
+msgstr "character table, sprite table and frames (see the manifest)"
+
+msgid "numéro de ligne {text} : 0 à {MAX_LINE} attendu"
+msgstr "line number {text}: 0 to {MAX_LINE} expected"
+
+msgid "table des caractères VG 5000 tronquée"
+msgstr "truncated VG 5000 character table"
+
+msgid "fond {background} : couleur 0 à 7, ou 8 (diagonale) attendu"
+msgstr "background {background}: colour 0 to 7, or 8 (diagonal) expected"
+
+msgid "bloc de {len} octets : plus que les 65 535 adressables par le Z80"
+msgstr "block of {len} bytes: more than the 65,535 the Z80 can address"
+
+msgid "réduire les frames (option frames) ou viser une extension de mémoire (memoire=32 ou memoire=48)"
+msgstr "reduce the frames (frames option) or target a memory expansion (memoire=32 or memoire=48)"
+
+msgid "réduire les frames (option frames) ou viser 48 Ko (memoire=48)"
+msgstr "reduce the frames (frames option) or target 48 KB (memoire=48)"
+
+msgid "bloc de {len} octets : ne tient pas sous {top} ; {}"
+msgstr "block of {len} bytes: does not fit below {top}; {}"
+
+msgid "bloc de {len} octets en {base} : à cheval sur 32 768 ; {}"
+msgstr "block of {len} bytes at {base}: straddles 32,768; {}"
+
+msgid "mémoire insuffisante : programme BASIC de {} octets en {}, variables, {STACK_MARGIN} octets de pile et {STRING_SPACE} de chaînes sous le bloc de {} octets en {base} : {} octets de trop (memoire={}) ; {}"
+msgstr "not enough memory: BASIC program of {} bytes at {}, variables, {STACK_MARGIN} bytes of stack and {STRING_SPACE} of strings below the block of {} bytes at {base}: {} bytes too many (memoire={}); {}"
+
+msgid "option memoire : « {v} » (16, 32 ou 48 attendu)"
+msgstr "memoire option: “{v}” (16, 32 or 48 expected)"
+
+msgid "option nom : « {name} » (1 à 6 lettres majuscules ou chiffres)"
+msgstr "nom option: “{name}” (1 to 6 capital letters or digits)"
+
+msgid "PAS DE RETOUR AU BASIC : BOUCLE FINALE EN LIGNE"
+msgstr "NO RETURN TO BASIC: FINAL LOOP AT LINE"
+
+msgid "{}.bas : programme BASIC du VG 5000 ({} lignes de {} caractères au plus), à taper ou à lire ; {}.k7 : programme tokenisé ({} octets) sur cassette, CLOAD\"{name}\" puis RUN."
+msgstr "{}.bas: VG 5000 BASIC program ({} lines of at most {} characters), to type in or read; {}.k7: tokenized program ({} bytes) on tape, CLOAD\"{name}\" then RUN."
+
+msgid "Mémoire (memoire={}) : programme en {} ; CLEAR 50,{} ; bloc de {} octets en {} (B = {}) jusqu'au MEMSIZ de départ {} : code Z80 ({} octets), {} caractères redéfinis (DOR = ${:02X}), table des sprites et frames, lus depuis les DATA à partir de la ligne {} (somme {}) ; {} octet(s) libre(s)."
+msgstr "Memory (memoire={}): program at {}; CLEAR 50,{}; block of {} bytes at {} (B = {}) up to the initial MEMSIZ {}: Z80 code ({} bytes), {} redefined characters (DOR = ${:02X}), sprite table and frames, read from the DATA from line {} on (sum {}); {} byte(s) free."
+
+msgid "afficher : S=sprite ; F=frame ; X=colonne (0–39) ; Y=rangée (0–23) ; GOSUB {} ; R = 0 affiché, 1 hors de l'écran (rien d'écrit), 2 sprite ou frame inexistant, 3 argument refusé (négatif, non entier ou au-delà de 255) ; variable modifiée : R."
+msgstr "to draw: S=sprite; F=frame; X=column (0–39); Y=row (0–23); GOSUB {}; R = 0 shown, 1 off screen (nothing written), 2 no such sprite or frame, 3 argument refused (negative, not an integer or above 255); variable changed: R."
+
+msgid "CALL B (POKE B+{BACKGROUND_OFFSET},c avant : fond de couleur c, 0 à 7, ou 8 pour la diagonale de l'exemple) coupe la recopie de l'écran par la ROM (bit 0 de $47FB), passe l'EF9345 en codes longs et charge les caractères. Le programme ne doit plus rien afficher par PRINT ni revenir au BASIC : il finit par la boucle {} GOTO {} ; insérer vos lignes avant elle."
+msgstr "CALL B (POKE B+{BACKGROUND_OFFSET},c before it: background of colour c, 0 to 7, or 8 for the diagonal of the example) switches off the screen copy by the ROM (bit 0 of $47FB), puts the EF9345 in long codes and loads the characters. The program must then print nothing with PRINT and never return to BASIC: it ends with the loop {} GOTO {}; insert your lines before it."
+
+msgid "{}_bloc.asm : source sjasmplus du code du bloc (référence ; ses octets sont dans les DATA)."
+msgstr "{}_bloc.asm: sjasmplus source of the block code (reference; its bytes are in the DATA)."
+
+msgid "memoire={} : le programme refuse de tourner (message à l'écran) si le MEMSIZ fixé par la ROM au démarrage est plus bas que {} (RAM plus petite)."
+msgstr "memoire={}: the program refuses to run (message on screen) if the MEMSIZ set by the ROM at start-up is lower than {} (smaller RAM)."
+
+msgid "RAM de la machine : 16 (VG 5000 de base ; bloc sous $7FFC), 32 (extension de 16 Ko ; sous $BFFC) ou 48 (extension de 32 Ko ; sous $FFFC)"
+msgstr "machine RAM: 16 (basic VG 5000; block below $7FFC), 32 (16 KB expansion; below $BFFC) or 48 (32 KB expansion; below $FFFC)"
+
+msgid "nom du programme sur la cassette (1 à 6 lettres majuscules ou chiffres)"
+msgstr "name of the program on the tape (1 to 6 capital letters or digits)"
+
+msgid "Philips VG 5000 : programme BASIC (bloc de code machine déposé par POKE, appelé par CALL)"
+msgstr "Philips VG 5000: BASIC program (machine-code block stored by POKE, called by CALL)"
+
+msgid "Programme BASIC du VG 5000 (ROM 1.0 et 1.1) en texte (.bas, à taper ou à lire) et tokenisé sur cassette (.k7, CLOAD puis RUN). Le BASIC n'ayant ni OUT ni INP, le programme abaisse le haut de la mémoire (CLEAR 50,B-1), dépose depuis des DATA décimales un bloc B sous $7FFC, $BFFC ou $FFFC (memoire=16, 32 ou 48 ; adresses de $8000 à $FFFF écrites négatives) : code Z80 relogeable (routines vg5000_chars et vg5000_draw de vg5000-asm), caractères redéfinis, table des sprites et frames ; il contrôle la somme des DATA, puis CALL B coupe la recopie de l'écran par la ROM, passe l'EF9345 en codes longs et remplit l'écran de cellules unies (fond en B+9). Affichage : S=sprite, F=frame, X=colonne (0 à 39), Y=rangée (0 à 23), GOSUB d ; le sous-programme dépose S, F, X, Y en B+5 à B+8, appelle CALL B+2 et rend R = 0 affiché, 1 hors de l'écran (rien d'écrit), 2 sprite ou frame inexistant, 3 argument refusé (négatif, non entier ou au-delà de 255). Positionnement à la cellule (8 points × 10 lignes). Le programme finit par une boucle sans retour au BASIC (le retour à Ok! ferait recopier la page du BASIC). Refus si le programme ne tient pas. Vérifié dans MAME : sprite-verify vg5000-basic."
+msgstr "VG 5000 BASIC program (ROMs 1.0 and 1.1) as text (.bas, to type in or read) and tokenized on tape (.k7, CLOAD then RUN). As the BASIC has neither OUT nor INP, the program lowers the top of memory (CLEAR 50,B-1) and stores from decimal DATA a block B below $7FFC, $BFFC or $FFFC (memoire=16, 32 or 48; addresses from $8000 to $FFFF written as negative numbers): relocatable Z80 code (routines vg5000_chars and vg5000_draw of vg5000-asm), redefined characters, sprite table and frames; it checks the sum of the DATA, then CALL B switches off the screen copy by the ROM, puts the EF9345 in long codes and fills the screen with plain cells (background at B+9). Drawing: S=sprite, F=frame, X=column (0 to 39), Y=row (0 to 23), GOSUB d; the subroutine stores S, F, X, Y at B+5 to B+8, calls CALL B+2 and returns R = 0 shown, 1 off screen (nothing written), 2 no such sprite or frame, 3 argument refused (negative, not an integer or above 255). Cell positioning (8 dots × 10 lines). The program ends with a loop without returning to BASIC (returning to Ok! would make the ROM copy the BASIC page back). Refused if the program does not fit. Checked in MAME: sprite-verify vg5000-basic."
