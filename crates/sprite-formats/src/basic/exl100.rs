@@ -82,12 +82,28 @@
 //! `N GOTO N` (sa page de texte n'est plus affichée ; un message d'erreur
 //! n'y serait pas visible).
 //!
+//! Une ligne ne peut dépasser [`Dialect::max_tokens`] octets tokenisés :
+//! au-delà, le BASIC la refuse à la frappe (`Err 27`, mesuré dans DCExel et
+//! MAME) ; les `CALL POKE` générés sont coupés en conséquence (une suite de
+//! petits nombres atteint cette limite avant les 80 caractères).
+//!
 //! ## Dialectes
 //!
 //! [`Dialect`] regroupe ce qui dépend de la cartouche (adresses, jetons,
-//! limites). Seul ExelBASIC est mesuré ; ExelBASIC+ (`EXLBASPL.ROM`) ne
-//! démarre pas dans MAME 0.264 et n'est pas pris en charge (voir
-//! `verification.md`, section `[exl100-basic]`).
+//! limites). ExelBASIC est mesuré dans MAME 0.264 et DCExel 2024.05.12 ;
+//! **ExelBASIC+** (`EXLBASPL.ROM`), qui ne démarre pas dans MAME 0.264,
+//! est mesuré dans DCExel 2024.05.12 (état sauvé par l'émulateur, relu ;
+//! section `[exl100-dcexel]` de `verification.md`) : mêmes jetons, même
+//! format des lignes, des nombres, de la table des noms et des variables,
+//! mêmes limites et même page de texte (`>77FE`) ; seul le programme
+//! commence plus haut, en **`>0FDD`** (ExelBASIC+ garde en `>0F00` à
+//! `>0FDC` sa ligne en cours de frappe, sa ligne tokenisée et quelques
+//! dessins de caractères). ExelBASIC+ range aussi en RAM, de `>C2E0` à
+//! `>C5F7`, une table de dessins de caractères (de `0` à `DEL`, lignes de
+//! bas en haut) ; le bloc de code en `>C500` en recouvre la fin (`f` à
+//! `DEL`) : sans effet sur le texte du mode texte (mesuré), l'usage de
+//! cette table n'a pas été établi. `>C5F8` à `>C7FF` restent libres (mesuré
+//! après un programme à `FOR` et `GOSUB` imbriqués).
 
 use crate::asm::exl100::draw_routine;
 use crate::error::FormatError;
@@ -99,44 +115,75 @@ use sprite_i18n::tr;
 /// méthode (constantes mesurées) ; le générateur n'en dépend que par elles.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Dialect {
-    /// ExelBASIC (cartouche `EXELBAS.ROM`, mesurée dans MAME 0.264).
+    /// ExelBASIC (cartouche `EXELBAS.ROM`, mesurée dans MAME 0.264 et
+    /// DCExel 2024.05.12).
     ExelBasic,
+    /// ExelBASIC+ (cartouche `EXLBASPL.ROM`, mesurée dans DCExel
+    /// 2024.05.12 seulement : elle ne démarre pas dans MAME 0.264).
+    ExelBasicPlus,
 }
 
 impl Dialect {
-    /// Adresse VRAM de l'en-tête du programme (`>0F00`).
-    pub fn program_start(self) -> u16 {
+    /// Nom de la cartouche (`ExelBASIC`, `ExelBASIC+`).
+    pub fn name(self) -> &'static str {
         match self {
-            Dialect::ExelBasic => 0x0F00,
+            Dialect::ExelBasic => "ExelBASIC",
+            Dialect::ExelBasicPlus => "ExelBASIC+",
         }
     }
 
-    /// Adresse VRAM de la page de texte du BASIC (`>77FE`) : la table des
-    /// noms des variables est rangée juste en dessous.
+    /// Adresse VRAM de l'en-tête du programme (`>0F00` ; `>0FDD` sous
+    /// ExelBASIC+).
+    pub fn program_start(self) -> u16 {
+        match self {
+            Dialect::ExelBasic => 0x0F00,
+            Dialect::ExelBasicPlus => 0x0FDD,
+        }
+    }
+
+    /// Adresse VRAM de la page de texte du BASIC (`>77FE` pour les deux
+    /// cartouches, VRAM de 32 Ko) : la table des noms des variables est
+    /// rangée juste en dessous.
     pub fn text_page(self) -> u16 {
         match self {
-            Dialect::ExelBasic => 0x77FE,
+            Dialect::ExelBasic | Dialect::ExelBasicPlus => 0x77FE,
         }
     }
 
     /// Plus grand numéro de ligne accepté (32 766).
     pub fn max_line(self) -> u32 {
         match self {
-            Dialect::ExelBasic => 32_766,
+            Dialect::ExelBasic | Dialect::ExelBasicPlus => 32_766,
         }
     }
 
     /// Longueur maximale d'une ligne tapée, numéro compris (80).
     pub fn max_text_line(self) -> usize {
         match self {
-            Dialect::ExelBasic => 80,
+            Dialect::ExelBasic | Dialect::ExelBasicPlus => 80,
+        }
+    }
+
+    /// Plus grand nombre d'octets tokenisés d'une ligne, `>00` final
+    /// compris (sans le numéro ni l'octet de longueur) : 117. Au-delà,
+    /// ExelBASIC refuse la ligne à la frappe par `Err 27` (mesuré dans
+    /// DCExel 2024.05.12 et MAME 0.264 : 117 octets acceptés, 118 refusés,
+    /// que la ligne soit un `CALL POKE` ou une affectation ; même limite
+    /// sous ExelBASIC+, mesurée dans DCExel).
+    pub fn max_tokens(self) -> usize {
+        match self {
+            Dialect::ExelBasic | Dialect::ExelBasicPlus => 117,
         }
     }
 
     /// Jeton d'un mot-clé (voir [`KEYWORDS`]).
     pub fn keyword(self, word: &str) -> Option<u8> {
         match self {
-            Dialect::ExelBasic => KEYWORDS.iter().find(|(k, _)| *k == word).map(|k| k.1),
+            // Mêmes jetons (ExelBASIC+ : relevés dans l'état sauvé par
+            // DCExel ; il ajoute des mots, dont FRE, sans déplacer ceux-ci).
+            Dialect::ExelBasic | Dialect::ExelBasicPlus => {
+                KEYWORDS.iter().find(|(k, _)| *k == word).map(|k| k.1)
+            }
         }
     }
 }
@@ -403,7 +450,8 @@ pub fn crunch(dialect: Dialect, body: &str, names: &mut Names) -> Result<Vec<u8>
 ///
 /// # Erreurs
 /// Ligne sans numéro, numéros non croissants ou hors de 1 à
-/// [`Dialect::max_line`], ligne de plus de 255 octets, voir [`crunch`].
+/// [`Dialect::max_line`], ligne de plus de [`Dialect::max_tokens`] octets
+/// tokenisés (refusée par le BASIC), voir [`crunch`].
 pub fn tokenize(dialect: Dialect, listing: &str) -> Result<(Vec<u8>, Names), FormatError> {
     let mut last = 0u32;
     for line in listing.lines().filter(|l| !l.trim().is_empty()) {
@@ -447,6 +495,13 @@ pub fn tokenize_typed(dialect: Dialect, listing: &str) -> Result<(Vec<u8>, Names
         let n = line_number(dialect, line)?;
         let text = line.split_once(' ').map_or("", |(_, t)| t);
         let tokens = crunch(dialect, text, &mut names)?;
+        if tokens.len() > dialect.max_tokens() {
+            return Err(FormatError::Unsupported(tr!(
+                "ligne {n} : {} octets tokenisés, {} au plus (le BASIC la refuserait : Err 27)",
+                tokens.len(),
+                dialect.max_tokens()
+            )));
+        }
         let len = u8::try_from(tokens.len() + 1).map_err(|_| {
             FormatError::Unsupported(tr!("ligne {n} : plus de 255 octets tokenisés"))
         })?;
@@ -955,17 +1010,29 @@ pub struct Generated {
     pub largest_frame: usize,
 }
 
+/// Octets tokenisés d'une instruction générée (`>00` final compris) ;
+/// `usize::MAX` si elle ne se tokenise pas (elle ne tient alors nulle part).
+fn statement_tokens(dialect: Dialect, statement: &str) -> usize {
+    crunch(dialect, statement, &mut Names::default()).map_or(usize::MAX, |t| t.len())
+}
+
 /// Lignes `CALL POKE(adresse,…)` de `bytes` déposés à partir de `at`, d'au
-/// plus `max` caractères numéro compris (numéro de 5 chiffres supposé) ;
-/// chaque élément est une instruction.
-fn poke_statements(at: u16, bytes: &[u8], max: usize) -> Vec<String> {
+/// plus [`Dialect::max_text_line`] caractères numéro compris (numéro de 5
+/// chiffres supposé) et d'au plus [`Dialect::max_tokens`] octets
+/// tokenisés ; chaque élément est une instruction.
+fn poke_statements(dialect: Dialect, at: u16, bytes: &[u8]) -> Vec<String> {
+    let max = dialect.max_text_line();
     let mut out = Vec::new();
     let mut i = 0;
     while i < bytes.len() {
         let mut s = format!("CALL POKE({}", u32::from(at) + i as u32);
         while i < bytes.len() {
             let v = format!(",{}", bytes[i]);
-            if 6 + s.len() + v.len() + 1 > max {
+            // Une suite de petits nombres (3 octets chacun) dépasse la
+            // limite des jetons avant celle des 80 caractères.
+            if 6 + s.len() + v.len() + 1 > max
+                || statement_tokens(dialect, &format!("{s}{v})")) > dialect.max_tokens()
+            {
                 break;
             }
             s.push_str(&v);
@@ -1025,7 +1092,7 @@ fn build(p: &Params<'_>, rows: u32, end: u16) -> Result<Option<Generated>, Forma
         step: p.step,
         lines: Vec::new(),
     };
-    let code_lines = poke_statements(ORG, &code_bytes, max);
+    let code_lines = poke_statements(p.dialect, ORG, &code_bytes);
     let head = 4 + code_lines.len() + 1;
     let end_line = n.start + n.step * (head + shows.len()) as u32;
     let d = end_line + n.step;
@@ -1076,9 +1143,12 @@ fn build(p: &Params<'_>, rows: u32, end: u16) -> Result<Option<Generated>, Forma
         .iter()
         .flat_map(|s| s.frames.iter())
         .map(|f| {
-            let mut v = poke_statements(e.buffer, f, max);
+            let mut v = poke_statements(p.dialect, e.buffer, f);
             let last = v.len() - 1;
-            if 6 + v[last].len() + 7 <= max {
+            if 6 + v[last].len() + 7 <= max
+                && statement_tokens(p.dialect, &format!("{}:RETURN", v[last]))
+                    <= p.dialect.max_tokens()
+            {
                 v[last].push_str(":RETURN");
             } else {
                 v.push("RETURN".into());
@@ -1332,6 +1402,67 @@ mod tests {
         );
     }
 
+    /// Programme tapé sous ExelBASIC+ dans DCExel 2024.05.12 (lignes
+    /// `170`, 118 octets, et `32767` refusées), relu dans l'état sauvé par
+    /// l'émulateur : en `>0FDD`, octet pour octet.
+    #[test]
+    fn tokenize_matches_the_vram_of_exelbasic_plus() {
+        let abc = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+        let listing = format!(
+            "10 REM HELLO WORLD
+20 ON K GOSUB 100,200,300
+30 IF S<0 OR F>255 THEN R=3
+40 IF X<>INT(X) THEN 50
+50 FOR I=0 TO 10 STEP 2:NEXT I
+60 CALL EXEC(50432):CALL PEEK(50433,R)
+70 GOTO 70
+80 RETURN
+90 END
+100 STOP
+120 IF A>=1 AND B<=2 THEN 10 ELSE 20
+130 PRINT A+B-C*D/E;
+140 A=0:B=100:C=255:D=50432
+150 REM {abc}{abc}{}Z
+160 CALL POKE(1,{})
+32766 END
+",
+            &abc[..19],
+            vec!["0"; 26].join(",")
+        );
+        let (t, names) = tokenize(Dialect::ExelBasicPlus, &listing).unwrap();
+        let mut want = h("80 03 01 B0
+            0A 00 10 82 CA 0B 48 45 4C 4C 4F 20 57 4F 52 4C 44 00
+            14 00 10 91 20 93 CB 64 00 AD CB C8 00 AD CB 2C 01 00
+            1E 00 15 9D 21 B7 C2 00 00 B0 22 B8 C3 41 02 55 AA 23 B6 C2 40 03 00
+            28 00 0D 9D 24 B3 DF C0 24 AF AA CB 32 00 00
+            32 00 13 9B 25 B6 C2 00 00 AB C2 40 10 AC C2 40 02 00 9C 25 00
+            3C 00 21 95 CA 04 45 58 45 43 C0 C4 42 05 04 32 AF 00 95 CA 04 50 45 45 4B C0 C4 42 05 04 33 AD 23 AF 00
+            46 00 06 92 CB 46 00 00
+            50 00 03 94 00
+            5A 00 03 86 00
+            64 00 03 85 00
+            78 00 17 9D 26 B5 C2 40 01 B1 27 B4 C2 40 02 AA CB 0A 00 00 9E CB 14 00 00
+            82 00 0D 8A 26 BA 27 BB 28 BC 29 BD 2A AE 00
+            8C 00 1C 26 B6 C2 00 00 00 27 B6 C2 41 01 00 28 B6 C3 41 02 55 00 29 B6 C4 42 05 04 32 00
+            96 00 4D 82 CA 48");
+        want.extend(abc.bytes().chain(abc.bytes()).chain(abc[..19].bytes()));
+        want.extend(h("5A 00 A0 00 76 95 CA 04 50 4F 4B 45 C0 C2 40 01"));
+        for _ in 0..26 {
+            want.extend(h("AD C2 00 00"));
+        }
+        want.extend(h("AF 00 FE 7F 03 86 00 FF 7F 03 86 00"));
+        assert_eq!(t, want);
+        // Table des noms relue sous >77FE : 2B, puis E, D, C, B, A, I, X,
+        // R, F, S, K (longueur 1, lettre | >80, de bas en haut), 00.
+        assert_eq!(
+            names.0,
+            ["K", "S", "F", "R", "X", "I", "A", "B", "C", "D", "E"]
+        );
+        assert_eq!(names.table_len(), 24);
+        assert_eq!(Dialect::ExelBasicPlus.program_start(), 0x0FDD);
+        assert_eq!(Dialect::ExelBasicPlus.text_page(), 0x77FE);
+    }
+
     #[test]
     fn numbers_match_the_rom() {
         for (n, want) in [
@@ -1357,6 +1488,45 @@ mod tests {
         }
         assert!(tokenize(Dialect::ExelBasic, "20 END\n10 END\n").is_err());
         assert!(tokenize(Dialect::ExelBasic, "32767 END\n").is_err());
+    }
+
+    /// `Err 27` (DCExel 2024.05.12 et MAME 0.264) : 117 octets tokenisés
+    /// acceptés, 118 refusés, pour un `CALL POKE` comme pour une
+    /// affectation ; les `CALL POKE` générés restent en deçà.
+    #[test]
+    fn lines_respect_the_err_27_limit() {
+        let zeros = |n: usize| vec!["0"; n].join(",");
+        let len = |body: &str| {
+            crunch(Dialect::ExelBasic, body, &mut Names::default())
+                .unwrap()
+                .len()
+        };
+        assert_eq!(len(&format!("CALL POKE(1,{})", zeros(26))), 117);
+        assert_eq!(len(&format!("CALL POKE(1,111,{})", zeros(25))), 118);
+        let ones =
+            |k: usize, j: usize| format!("A={}", [vec!["1"; k], vec!["111"; j]].concat().join("+"));
+        assert_eq!(len(&ones(25, 3)), 117);
+        assert_eq!(len(&ones(29, 0)), 118);
+        assert!(tokenize(Dialect::ExelBasic, &format!("3 CALL POKE(1,{})", zeros(26))).is_ok());
+        let err = tokenize(
+            Dialect::ExelBasic,
+            &format!("4 CALL POKE(1,111,{})", zeros(25)),
+        )
+        .unwrap_err()
+        .to_string();
+        assert!(err.contains("118") && err.contains("Err 27"), "{err}");
+        // Une frame noire opaque : que des zéros (29 tiendraient dans
+        // 80 caractères, 25 seulement dans les jetons à cette adresse).
+        let lines = poke_statements(Dialect::ExelBasic, 0xC5F9, &[0; 300]);
+        assert!(
+            lines.iter().all(|l| len(l) <= 117 && 6 + l.len() <= 80),
+            "{lines:?}"
+        );
+        assert_eq!(
+            lines.iter().map(|l| l.matches(',').count()).sum::<usize>(),
+            300
+        );
+        assert_eq!(lines[0].matches(',').count(), 25);
     }
 
     #[test]

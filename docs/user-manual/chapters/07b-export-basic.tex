@@ -8337,20 +8337,25 @@ et redépose chaque frame par \texttt{CALL POKE} au moment de l'afficher.
 La routine de dessin est \texttt{EXLDRW}, celle de \id{exl100-asm}
 (section~\ref{sec:sauv-exl100}), inchangée. Seul le mode \id{sw-graphic}
 existe sur cette machine ; un projet non conforme est refusé, comme un
-projet d'une autre machine. La cartouche \textbf{ExelBASIC+} n'est pas
-prise en charge : elle ne démarre pas dans l'émulateur de référence, rien
-n'a donc pu y être vérifié.
+projet d'une autre machine. La cartouche \textbf{ExelBASIC+} est visée
+par l'option \id{cartouche} (section~\ref{sec:basic-exl100-plus}) ;
+elle ne démarre pas dans MAME et n'a été vérifiée que dans DCExel.
 
 \paragraph{Ce que la machine impose.} Les faits suivants ont été mesurés
-dans MAME~0.264 avec les ROM et la cartouche d'origine
-(\texttt{verification.md}, section \texttt{[exl100-basic]}) :
+dans MAME~0.264 avec les ROM et la cartouche d'origine, puis
+contre-vérifiés dans DCExel~2024.05.12 (\texttt{verification.md},
+sections \texttt{[exl100-basic]} et \texttt{[exl100-dcexel]}) :
 \begin{itemize}
   \item ExelBASIC range le programme, ses variables et ses tables
     \textbf{dans la mémoire vidéo} (32~Ko, à partir de \texttt{>0F00}),
     pas dans la RAM du processeur ; la RAM libre du processeur ne fait que
     768~octets (\texttt{>C500} à \texttt{>C7FF}) ;
   \item une ligne tapée a \textbf{80}~caractères au plus ; les numéros
-    de ligne vont jusqu'à \textbf{32\,766} ;
+    de ligne vont jusqu'à \textbf{32\,766} ; une fois tokenisée, elle
+    ne doit pas dépasser \textbf{117~octets} : au-delà, le BASIC la
+    refuse (\texttt{Err 27}) ; une ligne de petits nombres atteint cette
+    limite avant 80~caractères, l'export coupe ses \texttt{CALL POKE} en
+    conséquence ;
   \item \texttt{CALL POKE(a,o1,o2,\ldots)} écrit plusieurs octets à la
     suite, \texttt{CALL PEEK(a,V)} en lit un, \texttt{CALL EXEC(a)}
     appelle un code machine \textbf{sans paramètre} ;
@@ -8427,7 +8432,9 @@ bas/perso.manifest.txt (3372 octets)
     (section~\ref{sec:basic-exl100-manifeste}).
 \end{description}
 Aucune image de cassette n'est produite : MAME n'émule pas le lecteur de
-cassette de l'EXL~100, le format n'a donc pas pu être vérifié.
+cassette de l'EXL~100, et si DCExel lit des cassettes, le format
+d'enregistrement d'ExelBASIC n'a pas été établi : il n'a donc pas pu être
+vérifié.
 
 \paragraph{4. Taper et lancer.} Insérez la cartouche ExelBASIC, tapez le
 programme tel quel (chaque ligne finie par \texttt{RETURN}), puis
@@ -8590,6 +8597,7 @@ recalculée à chaque export.
   \id{exemple} & ajouter le programme d'exemple (\texttt{oui}/\texttt{non}) & oui \\
   \id{frames} & frames exportées de chaque sprite, \enquote{a-b} & toutes \\
   \id{reserve} & octets de mémoire vidéo laissés libres pour vos lignes BASIC (0 à 8\,000) & 256 \\
+  \id{cartouche} & cartouche visée : \texttt{basic} (ExelBASIC) ou \texttt{basicplus} (ExelBASIC+, section~\ref{sec:basic-exl100-plus}) & basic \\
   \bottomrule
 \end{tabular}
 \end{center}
@@ -8620,16 +8628,61 @@ programme, fait désassembler par MAME le bloc déposé (identique au
 listage), attend les codes, observe 100~images, puis compare la page
 mixte relue en mémoire vidéo (identique octet pour octet) et l'écran
 entier au modèle de l'éditeur : \textbf{0~point différent} dans les
-quatre exécutions (section~\ref{sec:basic-verif}). Statut :
-\textbf{validé par émulateur} ; non essayé sur matériel.
+quatre exécutions, puis dans celle du cas \texttt{noir} (frame faite de
+zéros, ajouté après la découverte de la limite de 117~octets ;
+section~\ref{sec:basic-verif}). \id{sprite-verify exl100-dcexel} rejoue
+ensuite ces programmes dans un second émulateur, DCExel
+(section~\ref{sec:basic-exl100-plus}). Statut : \textbf{validé par
+émulateur (MAME~0.264 et DCExel~2024.05.12)} ; non essayé sur matériel.
 
-\paragraph{ExelBASIC+.} La cartouche ExelBASIC+ (\fichier{EXLBASPL.ROM})
-reste bloquée au démarrage dans MAME~0.264 : rien n'a pu y être mesuré.
-Sa table des instructions \texttt{CALL} est la même que celle
-d'ExelBASIC ; le générateur prévoit un second dialecte (numérotation,
-mots-clés, adresses du programme et de la table des noms), qui ne sera
-proposé qu'une fois ces adresses relevées et le programme vérifié dans un
-émulateur.
+\subsection{Cartouche ExelBASIC+ et contre-vérification dans DCExel}
+\label{sec:basic-exl100-plus}
+
+La cartouche \textbf{ExelBASIC+} (\fichier{EXLBASPL.ROM}) reste bloquée
+au démarrage dans MAME~0.264. Elle démarre dans \textbf{DCExel}, un
+émulateur de Daniel Coulom pour Windows~\cite{dcexel} (version
+2024.05.12, utilisée sous wine). Ses mesures
+(\texttt{verification.md}, section \texttt{[exl100-dcexel]}) montrent un
+BASIC très proche d'ExelBASIC : mêmes mots-clés et même codage des lignes,
+mêmes limites (80~caractères, 117~octets tokenisés, numéros jusqu'à
+32\,766), même table des noms ; seul le programme commence plus haut dans
+la mémoire vidéo (\texttt{>0FDD} au lieu de \texttt{>0F00}).
+L'option \id{cartouche=basicplus} en tient compte :
+\begin{lstlisting}
+$ sprite-cli export perso-exl.rsprite --format exl100-basic --opt cartouche=basicplus --out basplus
+basplus/perso.bas (4461 octets)
+basplus/perso_code.asm (6962 octets)
+basplus/perso.manifest.txt (3757 octets)
+\end{lstlisting}
+Pour ce personnage, le programme est le même que pour ExelBASIC (la page
+mixte tient au même endroit) ; le manifeste donne l'adresse du programme
+(\texttt{>0FDD}), la place restante (642~octets au lieu de 863) et cette
+mise en garde : ExelBASIC+ range en mémoire, de \texttt{>C2E0} à
+\texttt{>C5F7}, une table de dessins de caractères dont le bloc de code en
+\texttt{>C500} recouvre la fin. Le texte du mode texte n'en est pas
+affecté (mesuré) ; l'usage de cette table n'est pas connu :
+réinitialisez la machine après le programme. Les mots propres à
+ExelBASIC+ (\texttt{FRE}, etc.) ne sont pas employés.
+
+\paragraph{Vérification dans DCExel.} \id{sprite-verify exl100-dcexel}
+pilote DCExel dans un serveur X isolé : il charge la cartouche par ses
+menus, lui fait taper le programme (fonction \enquote{Simuler le clavier}),
+capture l'écran et le compare au modèle de l'éditeur, puis fait sauver
+l'état de l'émulateur pour relire la mémoire vidéo et la RAM. Résultats
+(2026-12-14) : les quatre programmes d'exemple de \id{exl100-asm} et les
+quatre cas de \id{exl100-basic} sous ExelBASIC, et les mêmes quatre cas
+sous ExelBASIC+, donnent \textbf{0~point différent} ; programmes relus
+identiques, page mixte identique octet pour octet. Les images de DCExel
+n'ont pas le décalage d'un point que MAME~0.264 donne aux 168~premiers
+points de chaque ligne (la capture de la
+figure~\ref{fig:basic-exl100-capture} en porte la trace ; la vérification
+dans MAME en tient compte) : ce défaut est propre à MAME. Statut de \id{cartouche=basicplus} :
+\textbf{validé par émulateur (DCExel~2024.05.12)}, un seul émulateur ;
+non essayé sur matériel.
+
+La licence de DCExel réserve à l'usage privé les fichiers et captures
+qu'il produit : ce manuel n'en reproduit aucun ; la capture de la
+figure~\ref{fig:basic-exl100-capture} est celle de MAME.
 
 \section{Sinclair QL : \id{ql-basic} et \id{ql-basic-ext}}
 \label{sec:basic-ql}

@@ -255,6 +255,55 @@ fn exl100_basic_program_and_refusals() {
         ],
     );
     assert!(!o.status.success(), "{o:?}");
+    // ExelBASIC+ (ADR-098) : programme en >0FDD, manifeste propre ;
+    // cartouche inconnue refusée.
+    let o = run(
+        &dir,
+        &[
+            "export",
+            "p.rsprite",
+            "--format",
+            "exl100-basic",
+            "--out",
+            "plus",
+            "--opt",
+            "cartouche=basicplus",
+        ],
+    );
+    assert!(o.status.success(), "{o:?}");
+    let plus = std::fs::read_to_string(dir.join("plus/Nouveau_projet.bas")).unwrap();
+    assert!(
+        sprite_formats::basic::exl100::tokenize(
+            sprite_formats::basic::exl100::Dialect::ExelBasicPlus,
+            &plus
+        )
+        .is_ok()
+    );
+    let manifest = std::fs::read_to_string(dir.join("plus/Nouveau_projet.manifest.txt")).unwrap();
+    assert!(
+        manifest.contains("ExelBASIC+")
+            && manifest.contains(">0FDD")
+            && manifest.contains("DCExel"),
+        "{manifest}"
+    );
+    let o = run(
+        &dir,
+        &[
+            "export",
+            "p.rsprite",
+            "--format",
+            "exl100-basic",
+            "--out",
+            "y",
+            "--opt",
+            "cartouche=exeldos",
+        ],
+    );
+    assert!(!o.status.success(), "{o:?}");
+    assert!(
+        String::from_utf8_lossy(&o.stderr).contains("basicplus"),
+        "{o:?}"
+    );
     // 8×129 : 520 octets, tampon de 519.
     let o = run(
         &dir,

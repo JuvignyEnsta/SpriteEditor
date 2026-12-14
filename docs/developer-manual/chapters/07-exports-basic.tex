@@ -19447,16 +19447,41 @@ jusqu'à 32\,766), \code{exemple}, \code{frames}, \code{reserve} (0 à
 \code{exl100\_basic\_text} aux caractères que le générateur sait
 tokeniser.
 
+\paragraph{Limite des lignes (\texttt{Err 27}).} Une ligne de plus de
+117~octets tokenisés (fin \hex{00} comprise, sans numéro ni octet de
+longueur) est refusée à la frappe par \texttt{Err 27} : mesuré dans
+DCExel puis dans MAME, sous ExelBASIC et ExelBASIC+, pour un
+\code{CALL POKE} comme pour une affectation (à nombre d'arguments égal,
+c'est la taille des nombres qui décide). \code{Dialect::max\_tokens}
+porte la limite ; \code{poke\_statements} coupe ses lignes sur les
+80~caractères \emph{et} sur les jetons (\code{statement\_tokens} passe
+par \code{crunch}), l'ajout de \code{:RETURN} aussi ; \code{tokenize}
+refuse une ligne trop longue. Une suite de zéros (noir opaque : masque et
+plans nuls) atteignait 131~octets dans la première version ; seules ces
+lignes, jusque-là refusées par le BASIC, ont changé (test
+\code{lines\_respect\_the\_err\_27\_limit}, cas \code{noir} des deux
+cibles).
+
 \paragraph{Variante ExelBASIC+.} \code{Dialect} regroupe tout ce qui
-dépend de la cartouche (\code{program\_start}, \code{text\_page},
-\code{max\_line}, \code{max\_text\_line}, \code{keyword}) : une variante
-s'ajoute par une valeur de plus et ses constantes, sans toucher au
-générateur. ExelBASIC+ (\fichier{EXLBASPL.ROM}) reste bloqué au démarrage
-dans MAME~0.264 ; une lecture statique de l'image montre la même table
-des 16~noms de \code{CALL} (à un autre emplacement), mais ni ses jetons,
-ni l'adresse de son programme, ni sa table des noms n'ont été relevés :
-il faudrait un émulateur qui le démarre (ou la machine), puis refaire les
-sondes de \code{tokenize\_matches\_the\_vram\_of\_mame}.
+dépend de la cartouche (\code{name}, \code{program\_start},
+\code{text\_page}, \code{max\_line}, \code{max\_text\_line},
+\code{max\_tokens}, \code{keyword}) : \code{Dialect::ExelBasicPlus}
+ne diffère que par \code{program\_start} = \hex{0FDD} (ExelBASIC+ garde
+en \hex{0F00}--\hex{0FDC} sa ligne en cours de frappe, sa ligne
+tokenisée et quelques dessins de caractères). Valeurs relevées dans
+DCExel~2024.05.12 (ExelBASIC+ ne démarre pas dans MAME~0.264), dans
+l'état sauvé par l'émulateur (touche F11) : programme tapé relu octet
+pour octet (test \code{tokenize\_matches\_the\_vram\_of\_exelbasic\_plus},
+436~octets), table des noms sous \hex{77FE}, variables en
+$12n+1$~octets après le programme, \texttt{FRE(0)} égal à l'écart entre
+la fin du programme et la table des noms. L'exporteur prend l'option
+\code{cartouche=basic|basicplus} (\code{exl100\_dialect}, défaut
+\code{basic} : sorties inchangées) ; le manifeste d'ExelBASIC+ donne
+l'adresse du programme et signale que le bloc en \hex{C500} recouvre la
+fin (\hex{C500}--\hex{C5F7}) d'une table de dessins de caractères
+qu'ExelBASIC+ range en RAM à partir de \hex{C2E0} ; \hex{C5F8}--\hex{C7FF}
+restent libres (mesuré). Déplacer le bloc dans ces 520~octets ne
+laisserait plus de place aux frames.
 
 \subsection{Vérification d'ExelBASIC dans MAME}
 \label{sec:basic-exl100-verif-dev}
@@ -19518,7 +19543,9 @@ s'affichait juste, mais la page de texte du BASIC se remplissait de
 rien ne suive \code{RUN} dans cette page. \code{EXL100\_BASIC\_CASE=manuel}
 limite les cas. Durée : 43 à 70~s par exécution (sans limitation de
 vitesse, la frappe représente l'essentiel) ; aucun \code{mame} ne reste
-(\code{ps}). Non vérifiés : le matériel, ExelBASIC+.
+(\code{ps}). Non vérifié : le matériel. Cas \code{noir} ajouté avec la
+limite de 117~octets (16×24 presque entièrement noir opaque, frame faite
+de zéros) : programme relu identique, page identique, 0~écart.
 
 \begin{table}[htbp]
   \centering
@@ -19534,14 +19561,87 @@ vitesse, la frappe représente l'essentiel) ; aucun \code{mame} ne reste
     \code{\dots::}\allowbreak\code{code\_assembles\_and\_fits} & \code{DRAW} en \code{ORG}, tampon en \code{INIT}, taille, \code{STA @} dans le listage \\
     \code{\dots::}\allowbreak\code{program\_lines\_and\_memory}, \code{program\_refuses\_}\allowbreak\code{what\_does\_not\_fit} & ordre des lignes, 80~caractères, mémoire ; refus et pistes \\
     doc-tests de \code{basic::exl100} & listing~\ref{lst:basic-exl100-doctest}, \code{number}, \code{crunch}, \code{placements} \\
+    \code{\dots::}\allowbreak\code{lines\_respect\_}\allowbreak\code{the\_err\_27\_limit} & 117~octets acceptés, 118 refusés ; \code{CALL POKE} de zéros coupés à 25~valeurs \\
+    \code{\dots::}\allowbreak\code{tokenize\_matches\_the\_}\allowbreak\code{vram\_of\_exelbasic\_plus} & programme tapé sous ExelBASIC+ dans DCExel, relu en \hex{0FDD} \\
     \code{tms7000::tests::}\allowbreak\code{encodings\_match\_}\allowbreak\code{the\_reference\_table} & \code{STA @>C5F3} $=$ \hex{8B C5 F3} (table du désassembleur de MAME) \\
     \code{workflow.rs} \code{exl100\_full\_workflow} & frames dans les \code{CALL POKE}, tokenisation \\
-    \code{sprite-cli/tests/exl100.rs} \code{exl100\_basic\_}\allowbreak\code{program\_and\_refusals} & export par la CLI, réserve, refus (réserve, tampon) \\
+    \code{sprite-cli/tests/exl100.rs} \code{exl100\_basic\_}\allowbreak\code{program\_and\_refusals} & export par la CLI, réserve, refus (réserve, tampon), \code{cartouche=basicplus} (\hex{0FDD}, manifeste), cartouche inconnue \\
     \fichier{tests/i18n\_exports.rs} & programme (80~caractères) dans les quatre langues \\
     \code{sprite-verify} \code{exl100\_basic::tests::*}, \code{exl100::tests::}\allowbreak\code{dasm\_lines\_are\_parsed} & frappe, cas et refus, codes attendus ; colonne étroite du \code{dasm} \\
+    \code{sprite-verify} \code{exl100\_dcexel::tests::*} & version de DCExel, chargeur (80~caractères, 117~octets), lignes de test et marque \\
     \bottomrule
   \end{tabularx}
 \end{table}
+
+\subsection{Contre-vérification dans DCExel (\code{exl100-dcexel})}
+\label{sec:basic-exl100-dcexel-dev}
+
+La cible \code{exl100-dcexel} (\fichier{exl100\_dcexel.rs}, ADR-098)
+rejoue les cas de \code{exl100} et de \code{exl100-basic} dans
+DCExel~2024.05.12~\cite{dcexel} (Windows, sous wine~9.0), et ceux de
+\code{exl100-basic} une seconde fois avec \code{cartouche=basicplus} sous
+ExelBASIC+. \textbf{Licence} : DCExel réserve à l'usage privé les
+fichiers et captures qu'il produit ; l'exécutable est extrait de
+l'archive de l'utilisateur sous \fichier{target/verify-cache/}, les
+cartouches y sont copiées le temps d'une exécution, captures et états
+restent sous \fichier{target/verify/} : rien n'entre dans le dépôt ni
+dans les manuels, les rapports sont textuels.
+
+\paragraph{Pilotage.} \code{thomson::Env} (serveur Xephyr \texttt{:70},
+préfixe wine jetable, \code{wineserver -k} à l'arrêt) est repris tel
+quel ; le pilote Python \code{DRIVER\_PY} (ctypes, XTest) lit un fichier
+de commandes (\code{wait}, \code{click}, \code{key}, \code{shot},
+\code{tree}\ldots). \code{Session::start} ferme la boîte de licence,
+décoche \enquote{Accélération matérielle} (Outils → Paramètres :
+DirectDraw lisse sinon l'image verticalement), charge la cartouche
+(Outils → Périphériques → Charger, Hardreset) ; \code{type\_text} écrit
+un fichier texte CR LF (une ligne vide en tête : le premier caractère est
+perdu) et le fait taper par Fichier → Simuler le clavier ;
+\code{capture} prend l'écran racine et l'origine de la fenêtre ;
+\code{save\_state} envoie F11 et relit \fichier{dcexel01.mrx}. Échap,
+touche de réinitialisation de DCExel, n'est jamais envoyée.
+
+\paragraph{Comparaison.} L'image de DCExel fait 336×270~points (10~lignes
+de marge en haut et en bas), doublée à partir du point (2,~21) de la
+fenêtre ; \code{measure} exige des carrés 2×2 uniformes et la couleur
+exacte de chaque point (\code{from\_model} : modèle de 336×252 sans le
+décalage de MAME, marges de la couleur de la ligne~0) ; \code{poll}
+capture toutes les 5 ou 10~s et s'arrête au premier écart nul. La même
+capture est mesurée contre \code{from\_model\_mame\_shift} (modèle décalé
+comme MAME) : 5\,263 à 5\,487~écarts, ce qui confirme que le décalage est
+propre à MAME.
+
+\paragraph{Cas.} \code{exl100-asm} : le binaire (\code{example\_binary},
+identique à celui de l'export pour \code{export-16x16}) est déposé par
+\code{loader} : lignes \code{n CALL POKE(adresse,\ldots)} de 80~caractères
+et 117~octets au plus, puis \code{CALL EXEC(50432)} et \code{RUN} (en
+mode direct, la limite est plus basse : 16~valeurs acceptées, 19 refusées). \code{exl100-basic} :
+programme exporté, lignes de test et \code{RUN} tapés d'un bloc ;
+\code{dcexel\_tests} réécrit les lignes de test (\code{CALL POKE(PRES,R)}
+de la cible MAME) en \code{IF R<>c THEN GOSUB m}, où \code{m} affiche la
+frame~0 du sprite~0 à une position (\code{marker}) où elle change au
+moins 16~points de l'écran attendu : un code faux se voit sur la capture.
+Puis \code{check\_state} relit l'état sauvé (format non documenté : RAM
+\hex{C000} à l'octet \hex{7E4}, VRAM à \hex{1AFE4}, cartouche à
+\hex{2AFE4}, qui sert de témoin) : programme et lignes de test
+(\code{tokenize\_typed}), page mixte, absence d'écriture entre les
+variables et la page et entre la page et la table des noms, bloc et
+tampon en RAM, page de texte sans \texttt{Err}.
+
+\paragraph{Résultats (2026-12-14).} 4~cas \code{exl100-asm}, 4~cas
+\code{exl100-basic} (\code{manuel}, \code{bords}, \code{limite},
+\code{noir} ; \code{retour} reste propre à MAME) sous ExelBASIC, les
+mêmes sous ExelBASIC+ : \textbf{0~point différent}, programmes et pages
+identiques, bloc intact. Le premier passage a trouvé la limite de
+117~octets (ligne de 122~octets du chargeur de \code{largeur-320} refusée,
+sprite absent). Modes sonde : \code{DCEXEL\_PROBE} (fichier de commandes),
+\code{DCEXEL\_CART} et \code{DCEXEL\_TYPE} (cartouche, texte tapé, ligne
+à ligne avec \code{DCEXEL\_LINEWISE}, commandes \code{DCEXEL\_AFTER},
+fichiers écrits par DCExel gardés dans \fichier{sorties-dcexel/}) ;
+\code{DCEXEL\_PART} (\code{asm}, \code{basic}, \code{plus}) et
+\code{DCEXEL\_CASE} (liste) limitent les cas. Après chaque exécution,
+aucun \code{wine}, \code{wineserver} ni \code{Xephyr} ne reste
+(\code{ps}).
 
 \subsection{Suite}
 \label{sec:basic-next}

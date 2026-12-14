@@ -9531,3 +9531,18 @@ msgstr "Attribut"
 
 msgid "espace"
 msgstr "Leerzeichen"
+
+msgid "ligne {n} : {} octets tokenisés, {} au plus (le BASIC la refuserait : Err 27)"
+msgstr "Zeile {n}: {} tokenisierte Bytes, höchstens {} (BASIC würde sie ablehnen: Err 27)"
+
+msgid "option cartouche : « {v} » ; valeurs possibles : basic, basicplus"
+msgstr "Option cartouche: „{v}“; mögliche Werte: basic, basicplus"
+
+msgid "{}.bas : programme ExelBASIC+ ({} lignes de {} caractères au plus), à taper sous la cartouche ExelBASIC+ puis RUN ; rangé tokenisé dans la VRAM ({} octets à partir de >{:04X})."
+msgstr "{}.bas: ExelBASIC+-Programm ({} Zeilen mit höchstens {} Zeichen), unter dem Steckmodul ExelBASIC+ einzutippen, dann RUN; tokenisiert im Videospeicher abgelegt ({} Bytes ab >{:04X})."
+
+msgid "ExelBASIC+ : vérifié dans DCExel 2024.05.12 seulement (MAME 0.264 ne démarre pas cette cartouche) ; le code en >C500 recouvre la fin (>C500 à >C5F7) d'une table de dessins de caractères qu'ExelBASIC+ range en RAM : sans effet mesuré sur le texte du mode texte, mais son usage n'est pas établi ; réinitialiser la machine après le programme."
+msgstr "ExelBASIC+: nur in DCExel 2024.05.12 geprüft (MAME 0.264 startet dieses Steckmodul nicht); der Code bei >C500 überschreibt das Ende (>C500 bis >C5F7) einer Tabelle von Zeichenmustern, die ExelBASIC+ im RAM hält: kein gemessener Einfluss auf den Text im Textmodus, ihre Verwendung ist aber nicht geklärt; die Maschine nach dem Programm zurücksetzen."
+
+msgid "cartouche visée : basic (ExelBASIC) ou basicplus (ExelBASIC+, vérifiée dans DCExel seulement)"
+msgstr "Ziel-Steckmodul: basic (ExelBASIC) oder basicplus (ExelBASIC+, nur in DCExel geprüft)"

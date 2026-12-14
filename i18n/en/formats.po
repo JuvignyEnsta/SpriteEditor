@@ -9531,3 +9531,18 @@ msgstr "attribute"
 
 msgid "espace"
 msgstr "space"
+
+msgid "ligne {n} : {} octets tokenisés, {} au plus (le BASIC la refuserait : Err 27)"
+msgstr "line {n}: {} tokenised bytes, at most {} (BASIC would reject it: Err 27)"
+
+msgid "option cartouche : « {v} » ; valeurs possibles : basic, basicplus"
+msgstr "cartouche option: “{v}”; possible values: basic, basicplus"
+
+msgid "{}.bas : programme ExelBASIC+ ({} lignes de {} caractères au plus), à taper sous la cartouche ExelBASIC+ puis RUN ; rangé tokenisé dans la VRAM ({} octets à partir de >{:04X})."
+msgstr "{}.bas: ExelBASIC+ program ({} lines of at most {} characters), to be typed under the ExelBASIC+ cartridge then RUN; stored tokenised in video memory ({} bytes from >{:04X})."
+
+msgid "ExelBASIC+ : vérifié dans DCExel 2024.05.12 seulement (MAME 0.264 ne démarre pas cette cartouche) ; le code en >C500 recouvre la fin (>C500 à >C5F7) d'une table de dessins de caractères qu'ExelBASIC+ range en RAM : sans effet mesuré sur le texte du mode texte, mais son usage n'est pas établi ; réinitialiser la machine après le programme."
+msgstr "ExelBASIC+: verified in DCExel 2024.05.12 only (MAME 0.264 does not start this cartridge); the code at >C500 overwrites the end (>C500 to >C5F7) of a table of character shapes that ExelBASIC+ keeps in RAM: no measured effect on text-mode text, but its use is not established; reset the machine after the program."
+
+msgid "cartouche visée : basic (ExelBASIC) ou basicplus (ExelBASIC+, vérifiée dans DCExel seulement)"
+msgstr "target cartridge: basic (ExelBASIC) or basicplus (ExelBASIC+, verified in DCExel only)"

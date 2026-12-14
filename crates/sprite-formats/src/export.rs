@@ -9020,7 +9020,27 @@ const EXL100_BASIC_OPTIONS: &[ExportOption] = &[
         description: ts!("octets de mémoire vidéo laissés libres pour vos lignes BASIC (0 à 8000)"),
         default: "256",
     },
+    ExportOption {
+        name: "cartouche",
+        description: ts!(
+            "cartouche visée : basic (ExelBASIC) ou basicplus (ExelBASIC+, vérifiée dans DCExel seulement)"
+        ),
+        default: "basic",
+    },
 ];
+
+/// Cartouche de l'option `cartouche` de `exl100-basic` (`basic` par
+/// défaut, `basicplus`).
+fn exl100_dialect(options: &ExportOptions) -> Result<crate::basic::exl100::Dialect, FormatError> {
+    use crate::basic::exl100::Dialect;
+    match options.get("cartouche") {
+        None | Some("basic") => Ok(Dialect::ExelBasic),
+        Some("basicplus") => Ok(Dialect::ExelBasicPlus),
+        Some(v) => Err(FormatError::Unsupported(tr!(
+            "option cartouche : « {v} » ; valeurs possibles : basic, basicplus"
+        ))),
+    }
+}
 
 /// Statut de `exl100-basic` : programme tokenisé comparé à la VRAM de
 /// l'émulateur après la frappe, et `sprite-verify exl100-basic` (MAME
@@ -9098,6 +9118,7 @@ impl Exporter for Exl100Basic {
             Dialect, MARGIN, MAX_LINE, MAX_TEXT_LINE, Params, SpriteFrames, program,
         };
         let (start, step) = crate::basic::numbering(ctx.options, MAX_LINE)?;
+        let dialect = exl100_dialect(ctx.options)?;
         let range = frame_range(ctx.options)?;
         let mut sprites = Vec::new();
         for &sref in &ctx.sprites {
@@ -9137,7 +9158,7 @@ impl Exporter for Exl100Basic {
         ));
         let loop_help = rem(tr!("PAS DE RETOUR AU BASIC, BOUCLE FINALE EN LIGNE"));
         let g = program(&Params {
-            dialect: Dialect::ExelBasic,
+            dialect,
             sprites: &sprites,
             start,
             step,
@@ -9150,14 +9171,25 @@ impl Exporter for Exl100Basic {
         })?;
         let e = g.entries;
         let l = g.layout;
-        let mut manifest = vec![
-            tr!(
+        let first = match dialect {
+            Dialect::ExelBasic => tr!(
                 "{}.bas : programme ExelBASIC ({} lignes de {} caractères au plus), à taper sous la cartouche ExelBASIC puis RUN ; rangé tokenisé dans la VRAM ({} octets à partir de >0F00).",
                 ctx.base,
                 g.line_count,
                 MAX_TEXT_LINE,
                 g.program.len()
             ),
+            Dialect::ExelBasicPlus => tr!(
+                "{}.bas : programme ExelBASIC+ ({} lignes de {} caractères au plus), à taper sous la cartouche ExelBASIC+ puis RUN ; rangé tokenisé dans la VRAM ({} octets à partir de >{:04X}).",
+                ctx.base,
+                g.line_count,
+                MAX_TEXT_LINE,
+                g.program.len(),
+                dialect.program_start()
+            ),
+        };
+        let mut manifest = vec![
+            first,
             tr!(
                 "Code TMS7020 déposé par CALL POKE de >{:04X} à >{:04X} ({} octets) : DRAW en {} (>{:04X}), INIT en {} (>{:04X}), paramètres PX, PY, PRES, PF en {} à {} ; tampon de la frame de {} à >C7FF ({} octets, la plus grande frame en fait {}), qui recouvre INIT après la préparation.",
                 ORG_EXL100,
@@ -9205,6 +9237,11 @@ impl Exporter for Exl100Basic {
                 ctx.base
             ),
         ];
+        if dialect == Dialect::ExelBasicPlus {
+            manifest.push(tr!(
+                "ExelBASIC+ : vérifié dans DCExel 2024.05.12 seulement (MAME 0.264 ne démarre pas cette cartouche) ; le code en >C500 recouvre la fin (>C500 à >C5F7) d'une table de dessins de caractères qu'ExelBASIC+ range en RAM : sans effet mesuré sur le texte du mode texte, mais son usage n'est pas établi ; réinitialiser la machine après le programme."
+            ));
+        }
         for (n, s) in sprites.iter().enumerate() {
             manifest.push(tr!(
                 "sprite {n} : « {} », {} frame(s) de {} octets.",

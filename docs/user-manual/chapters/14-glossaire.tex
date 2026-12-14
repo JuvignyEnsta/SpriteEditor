@@ -641,7 +641,8 @@
     (Fuse pour le Spectrum, VICE pour le C64, cpcec pour le CPC et le CPC
     Plus, msxec et openMSX pour le MSX, openMSX pour le MSX2+ et le turbo~R, SimCoupe pour
     le SAM Coupé, FS-UAE pour l'Amiga, Hatari pour l'Atari et le Falcon,
-    CSpect pour le Spectrum Next, dcmoto pour les Thomson, Oricutron pour
+    CSpect pour le Spectrum Next, dcmoto pour les Thomson, DCExel pour
+    la contre-vérification de l'Exelvision EXL~100 et pour ExelBASIC+, Oricutron pour
     l'Oric, DOSBox pour le CGA, l'EGA et le VGA, DOSBox-X pour le contrôle du Tandy 1000, sQLux pour le Sinclair QL, MAME pour
     l'Archimedes, l'Enterprise, le DAI, l'Apple~//e et l'Apple IIGS). Un export \enquote{validé par émulateur} y a été exécuté
     et l'écran obtenu comparé pixel par pixel, ou octet par octet
@@ -666,12 +667,21 @@
     \texttt{CALL EXEC} n'a pas de paramètre : \id{exl100-basic} écrit les
     siens par \texttt{CALL POKE} et lit le code de retour par
     \texttt{CALL PEEK} (section~\ref{sec:basic-exl100}).
+  \item[Err~27 (ExelBASIC)] message d'ExelBASIC et d'ExelBASIC+ quand une
+    ligne tapée, une fois tokenisée, dépasse 117~octets : la ligne est
+    refusée. Une ligne de petits nombres (\texttt{CALL POKE} de zéros)
+    l'atteint avant ses 80~caractères ; \id{exl100-basic} coupe ses lignes
+    en conséquence (section~\ref{sec:basic-exl100-plus}).
   \item[EXEC (Thomson)] instruction du BASIC~1.0 des Thomson qui exécute
     une routine en langage machine à l'adresse donnée, \textbf{sans
     paramètre} : \id{thomson-basic} fait écrire les paramètres par
     \texttt{POKE} dans le bloc (\texttt{B+4} à \texttt{B+9}), puis
     appelle \texttt{EXEC B} (affichage) ou \texttt{EXEC B+2}
     (restauration du fond) (section~\ref{sec:basic-thomson-appel}).
+  \item[ExelBASIC+] seconde cartouche BASIC de l'EXL~100 ; même codage des
+    programmes qu'ExelBASIC, rangés un peu plus haut dans la mémoire
+    vidéo ; visée par \id{exl100-basic} avec \texttt{cartouche=basicplus}
+    (section~\ref{sec:basic-exl100-plus}).
   \item[EXL~100 (Exelvision)] ordinateur français (1984) : TMS7020,
     processeur vidéo TMS3556 à 32~Ko de mémoire vidéo séparée, BASIC sur
     cartouche (ExelBASIC, ExelBASIC+) ; machine \id{exl100}

@@ -4905,7 +4905,11 @@ ultérieure (recommandation : ADR-096).
   capture sont décalés d'une colonne vers la droite. `sprite-verify`
   applique exactement cette transformation à l'image du modèle, et
   compare en plus la page relue en VRAM octet à octet (le point 168 perdu
-  dans la capture y est vérifié).
+  dans la capture y est vérifié). **Confirmé** par DCExel 2024.05.12
+  (section `[exl100-dcexel]`) : ses captures des mêmes programmes sont
+  identiques au modèle **sans** cette transformation (0 pixel différent),
+  et diffèrent de 5 263 à 5 487 pixels du modèle qui l'applique ; le
+  décalage est bien propre à MAME.
 
 **Décisions** :
 
@@ -4940,7 +4944,12 @@ identique au binaire, résultats des appels conformes, page de 30 500
 octets relue en VRAM **identique** au modèle, **0 pixel différent** sur
 84 672 dans chaque capture. Statut : **validé par émulateur** pour
 `exl100-bitmap` et `exl100-asm` ; rien sur matériel ; pilote MAME
-préliminaire.
+préliminaire. Contre-vérification (2026-12-14) dans **DCExel 2024.05.12**
+(`sprite-verify exl100-dcexel`, section `[exl100-dcexel]`) : les 4 mêmes
+programmes, déposés cette fois par un chargeur ExelBASIC **tapé**
+(`CALL POKE` puis `CALL EXEC(50432)`), donnent **0 pixel différent** sur
+l'image entière de DCExel (336 × 270) ; statut précisé : **validé par
+émulateur (MAME 0.264 et DCExel 2024.05.12)**.
 
 ### [exl100-basic] Exelvision EXL 100 — programme ExelBASIC (demande de l'utilisateur, 2026-12-14, ADR-097)
 
@@ -4949,7 +4958,8 @@ Exporteur `exl100-basic` (exigence F81) : programme **ExelBASIC**
 `EXLDRW` de `exl100-asm` (inchangée) et deux entrées TMS7020, construit
 une **page mixte** du TMS3556 dans la VRAM libre et affiche par `CALL
 EXEC`. ExelBASIC+ (`EXLBASPL.ROM`) ne démarre pas dans MAME 0.264 : hors
-périmètre (voir la fin de la section).
+périmètre de cette tranche, mesuré et pris en charge ensuite dans DCExel
+(section `[exl100-dcexel]`, ADR-098).
 
 **Sources** : faits **mesurés** dans MAME 0.264 (pilote `exl100`,
 `MACHINE_NOT_WORKING`, ROM et cartouche de l'utilisateur lues en place
@@ -5070,9 +5080,18 @@ exporteur), et n'ont pas été recomparés.
 
 **Désaccords et réserves** :
 
-- pilote MAME `MACHINE_NOT_WORKING`, seule référence ; rien sur matériel ;
-  aucune documentation d'ExelBASIC consultée : jetons et dispositions
-  relevés par sondes (une contre-vérification sur DCExel serait utile) ;
+- pilote MAME `MACHINE_NOT_WORKING` ; rien sur matériel ; aucune
+  documentation d'ExelBASIC consultée : jetons et dispositions relevés par
+  sondes, **contre-vérifiés dans DCExel 2024.05.12** (section
+  `[exl100-dcexel]` : mêmes programmes tapés, état sauvé relu, 0 pixel
+  différent) ;
+- **limite de 117 octets tokenisés par ligne** (`Err 27` à la frappe
+  au-delà ; trouvée dans DCExel, confirmée dans MAME) : la première
+  version de l'exporteur ne la connaissait pas ; une frame riche en zéros
+  (noir opaque) pouvait donner des `CALL POKE` de 29 petits nombres
+  (131 octets), refusés à la frappe : programme incomplet. Corrigé
+  (section `[exl100-dcexel]`) ; les 4 cas ci-dessus n'avaient aucune
+  ligne au-delà (programmes relus identiques) ;
 - le programme est **tapé** : aucune image de cassette (`.wav`) n'est
   produite, MAME ne gérant ni moteur ni `.k7` pour ce pilote (ADR-096) :
   format non vérifiable ici ;
@@ -5087,14 +5106,147 @@ exporteur), et n'ont pas été recomparés.
 - retour au BASIC (`END`, erreur) : la page des sprites reste affichée,
   le BASIC travaille « en aveugle » ; le programme finit donc par une
   boucle ;
-- **ExelBASIC+** (`EXLBASPL.ROM`) : ne démarre pas dans MAME 0.264. Seul
-  fait relevé (lecture de la ROM en place) : la même table des 16
-  sous-programmes `CALL` (`PEEK`, `POKE`, `EXEC`, `CHAR`, …), à un autre
-  endroit (octet `>7592` du fichier au lieu de `>41CC`) et avec d'autres
-  adresses de traitement. Adresse du programme, jetons, format des
-  nombres, longueur des lignes, page de texte et RAM libre restent à
-  mesurer : le générateur les lit dans `basic::exl100::Dialect`, où une
-  variante `ExelBasicPlus` s'ajoutera avec ses valeurs mesurées.
+- **ExelBASIC+** (`EXLBASPL.ROM`) : ne démarre pas dans MAME 0.264 ;
+  mesuré depuis dans **DCExel 2024.05.12** et pris en charge par l'option
+  `cartouche=basicplus` (section `[exl100-dcexel]`, ADR-098).
+
+### [exl100-dcexel] Exelvision EXL 100 — contre-vérification dans DCExel, ExelBASIC+ (demande de l'utilisateur, 2026-12-14, ADR-098)
+
+Cible `sprite-verify exl100-dcexel` (exigence F82) : les cas de
+`exl100` (`exl100-asm`) et de `exl100-basic` rejoués dans un second
+émulateur, **DCExel 2024.05.12** (Daniel Coulom, <http://dcexel.free.fr>,
+Windows, sous wine 9.0) ; mesure et prise en charge d'**ExelBASIC+**
+(`EXLBASPL.ROM`), qui ne démarre pas dans MAME 0.264.
+
+**Licence de DCExel** (notice de l'archive) : usage privé ; les fichiers
+et captures produits par DCExel sont exclusivement à usage privé ;
+rediffusion de l'émulateur seulement par lien vers son site. Donc :
+l'exécutable est extrait de l'archive de l'utilisateur
+(`~/Emulations/Exelvision/dcexel_20240512.zip`, lue en place) dans
+`target/verify-cache/exl100-dcexel/dcexel/` (recréé à chaque exécution,
+jamais dans le dépôt ni les archives) ; cartouches copiées dans ce dossier
+le temps d'une exécution puis effacées ; captures et états sauvés gardés
+sous `target/verify/exl100-dcexel/` ; **aucune capture ni aucun fichier de
+DCExel dans le dépôt ou les manuels** : les résultats ne sont rapportés
+qu'en texte.
+
+**Pilotage** (comme dcmoto, `[thomson-video]`) : serveur Xephyr isolé
+(`:70`, 1280 × 1024), préfixe wine jetable, souris et clavier par XTest
+(pilote Python `dcx.py`). Démarrage : boîte « A propos » (licence) fermée
+par OK ; **Outils → Paramètres** : « Accélération matérielle » décochée
+(cochée, DirectDraw lisse l'image verticalement : 11 041 pixels de
+couleurs intermédiaires au premier essai) ; taille 100 %, VRAM de 32 Ko
+(« Ram VDP 64K » décochée, réglage par défaut), processeur à 2 455 kHz
+(défaut) ; **Outils → Périphériques** : cartouche chargée (« Charger »,
+boîte de fichiers), « Hardreset », OK. Frappe : **Fichier → Simuler le
+clavier** → fichier texte (fins de ligne CR LF ; le premier caractère du
+fichier est perdu, d'où une ligne vide en tête) ; la touche Échap
+(réinitialisation de DCExel) n'est jamais envoyée. Capture :
+`import -window root` du serveur Xephyr. État : touche **F11**
+(« Sauver état ») : fichier `dcexel01.mrx` relu (format non documenté :
+RAM `>C000`–`>C7FF` à l'octet `>7E4`, VRAM de 32 Ko à `>1AFE4`, image de
+la cartouche à `>2AFE4`, relevés en déposant des octets connus ; la
+cartouche sert de témoin).
+
+**Image** : 336 × 270 points (8 + 320 + 8 colonnes, 10 + 250 + 10
+lignes : DCExel montre 10 lignes de marge en haut et en bas, MAME une
+seule), doublée exactement (carrés 2 × 2 uniformes, vérifiés un à un) à
+partir du point (2, 21) de la fenêtre ; 8 couleurs RVB tout ou rien
+(`RGB_3BIT`), comme le profil. **Pas de décalage** des 168 premiers points
+de chaque ligne : les captures sont comparées au modèle brut (0 pixel
+différent) ; le même modèle décalé comme MAME en diffère de 5 263 à
+5 487 pixels : le défaut est propre à MAME (`[exl100]`).
+
+**Limite de 117 octets tokenisés** (`Err 27`) : un chargeur dont une ligne
+`CALL POKE` de 27 petits nombres (122 octets) a été refusée à la frappe
+(cas `largeur-320` : sprite absent, 688 pixels différents) a fait mesurer
+la limite : 117 octets tokenisés (fin `>00` comprise, sans numéro ni
+octet de longueur) acceptés, 118 refusés par `Err 27`, pour un
+`CALL POKE` comme pour une affectation `A=1+1+…` (même nombre d'arguments
+accepté ou refusé selon la taille des nombres : c'est bien la taille qui
+compte), sous ExelBASIC dans DCExel **et dans MAME 0.264** (même frappe),
+et sous ExelBASIC+. En mode direct, la limite est plus basse (`Err 27`
+dès 19 valeurs). **Correction de `exl100-basic`** : les `CALL POKE` sont
+coupés aussi à 117 octets (`Dialect::max_tokens`), `tokenize` refuse une
+ligne plus longue ; seules changent les lignes qui étaient refusées
+(programmes jusque-là incomplets : frames riches en zéros, noir opaque) ;
+cas `noir` ajouté à `exl100-basic` (MAME : programme relu identique,
+page identique, 0 pixel différent) et à cette cible.
+
+**ExelBASIC+** (mesures dans DCExel ; état sauvé relu) :
+
+| Fait | Mesure | Conséquence |
+|---|---|---|
+| Démarrage | « exelbasic + » dans la bande d'état, curseur rouge ; MAME 0.264 reste bloqué | DCExel seul référence |
+| Programme | même format qu'ExelBASIC (en-tête `80 03`, longueur, lignes, sentinelle), mais en **`>0FDD`** : `>0F00`–`>0F4F` = ligne en cours de frappe, `>0F50`–… = ligne tokenisée en cours, puis quelques dessins de caractères et le tampon d'affichage des nombres | `Dialect::ExelBasicPlus::program_start` |
+| Jetons | identiques pour tous les mots employés (`REM`, `END`, `STOP`, `PRINT`, `ON`, `GOTO`, `GOSUB`, `RETURN`, `CALL`, `FOR`, `NEXT`, `IF`, `ELSE`, `THEN`, `TO`, `STEP`, `OR`, `AND`, `INT`, opérateurs) ; `FRE` ajouté (`>E7`) | même table ; test `tokenize_matches_the_vram_of_exelbasic_plus` (436 octets identiques) |
+| Nombres, numéros de ligne, variables | même codage ; table des noms sous `>77FE`, `2 + Σ (1 + longueur)` octets ; au `RUN`, `12 n + 1` octets après le programme | idem ExelBASIC |
+| Limites | 80 caractères (le 81ᵉ remplace le 80ᵉ) ; numéros jusqu'à 32 766 (`32767` : `Err 1`) ; 117 octets tokenisés | idem |
+| Page de texte | `>77FE` (adresse lue dans la RAM, `>C1DB`–`>C1DC`, et non plus constante dans la ROM ; VRAM de 32 Ko) | idem |
+| Mémoire libre | `PRINT FRE(0)` = 26 518 pour un programme de 129 octets : exactement l'écart entre la fin du programme et le bas de la table des noms | calcul de la page inchangé |
+| RAM du TMS7020 | ExelBASIC+ range en `>C2E0`–`>C5F7` une table de dessins de caractères (`0` à `DEL`, 10 octets chacun, de bas en haut) ; `>C5F8`–`>C7FF` restent libres (remplis de `>A5`, intacts après un programme à `FOR` et `GOSUB` imbriqués) | le bloc en `>C500` recouvre les dessins de `f` à `DEL` : sans effet sur le texte du mode texte (minuscules `a` à `h` affichées juste après écrasement de `>C500`–`>C509`, dessins de `f` et `g`) ; usage de la table non établi (probablement le texte en mode graphique) : signalé dans le manifeste |
+| `CALL POKE`, `CALL PEEK`, `CALL EXEC` | mêmes noms (table des 16 sous-programmes à `>7592` de la ROM) ; comportement vérifié par les programmes complets | générateur inchangé |
+| Registres, TMS3556 | avec `R3:R4` et `R5:R6` rendus par `DRAW`, les lignes de test qui suivent les affichages s'exécutent normalement ; la page mixte reste affichée jusqu'à la boucle finale (0 pixel différent) : rien n'indique une réécriture de `CM3`, `CM4` ou `BAPA` | idem |
+
+Mots propres à ExelBASIC+ (`FRE`, graphisme, etc.) : non employés (le
+programme n'en a pas besoin ; leur sémantique n'est pas documentée ici).
+
+**Vérification** : `sprite-verify exl100-dcexel` (2026-12-14) :
+
+- `exl100` : 4 cas (`export-16x16` 501 octets, `bords-13x9` 448,
+  `largeur-320` 536, `grand-48x16` 751) déposés par un chargeur ExelBASIC
+  tapé (lignes de `CALL POKE` ≤ 80 caractères et ≤ 117 octets
+  tokenisés, puis `CALL EXEC(50432)` et `RUN`) : **0 pixel différent**
+  sur 336 × 270, 15 à 20 s après le début de la frappe ;
+- `exl100-basic`, cartouche ExelBASIC : cas `manuel`, `bords`, `limite`,
+  `noir` (le cas `retour` reste propre à MAME) : programme, lignes de test
+  et `RUN` tapés ; codes `R` contrôlés par le programme lui-même (une
+  ligne de test dont le code diffère affiche une marque à un endroit où
+  elle change l'écran) ; **0 pixel différent** ; état sauvé relu :
+  programme tokenisé identique, page mixte identique octet à octet, rien
+  d'écrit hors des variables, `DRAW` et `EXLDRW` intacts, tampon = dernière
+  frame ;
+- `exl100-basic`, **`cartouche=basicplus`**, cartouche ExelBASIC+ : mêmes
+  4 cas, mêmes contrôles : programme relu en `>0FDD` identique, page
+  identique, **0 pixel différent**.
+
+Durée : 12 exécutions de 57 à 87 s (exécution complète du 2026-12-14 : 0 pixel différent dans les 12). Après chaque exécution, aucun
+processus `wine`, `wineserver`, `dcexel` ni `Xephyr` restant (`ps`).
+
+**Non-régression contre 601f242** (2026-12-14, CLI de 601f242 construite
+dans un worktree temporaire sous `target/`, supprimé après) : 5 projets
+EXL 100 (personnage du manuel, scène MSX1 et planche C64 converties,
+16 × 16 et 32 × 32 vides), 4 langues, `exl100-basic` (défaut et
+`exemple=non`, `reserve=0`), `exl100-asm`, `exl100-bitmap`, `code-c` :
+sorties **identiques** pour 3 projets sur 5 ; seules diffèrent celles
+des deux projets vides (frames de zéros), dont chaque ancien `.bas`
+contient une ligne de 127 octets tokenisés (ligne 400 ou 410), refusée
+par le BASIC (`Err 27`) : le programme d'avant ne pouvait pas être
+tapé ; le nouveau a des lignes plus courtes, donc plus de lignes, une
+bande un peu plus basse et les constantes du bloc qui en découlent.
+`exporters --options` : une seule ligne nouvelle (`cartouche`) dans
+chaque langue. Cibles MAME relancées après les modifications :
+`sprite-verify exl100` (4 cas) et `sprite-verify exl100-basic` (5 cas
+dont `noir`, plus les refus) : **RÉUSSI**, 0 pixel différent partout,
+programmes relus identiques, 201/201 instructions désassemblées.
+
+**Cassette** : non traitée. DCExel lit et écrit des cassettes (Outils →
+Périphériques, « Cassette ») dans son propre conteneur ; le format
+d'enregistrement d'ExelBASIC (`SAVE`) n'est pas établi depuis la ROM et
+aucune documentation n'est disponible ; le déduire de fichiers écrits par
+DCExel ne donnerait que le conteneur de DCExel, non diffusable et sans
+référence matérielle. Les programmes restent à taper.
+
+**Statuts** : `exl100-bitmap`, `exl100-asm`, `exl100-basic` (ExelBASIC) :
+**validé par émulateur (MAME 0.264 et DCExel 2024.05.12)** ;
+`exl100-basic` avec `cartouche=basicplus` : **validé par émulateur
+(DCExel 2024.05.12)** ; rien sur matériel.
+
+**Réserves** : DCExel est fermé (Windows, sans source) : son exactitude
+n'est pas connue ; MAME et DCExel s'accordent sur ExelBASIC, ExelBASIC+
+ne repose que sur DCExel ; format de l'état sauvé relevé, non documenté ;
+usage de la table de caractères d'ExelBASIC+ en `>C2E0`–`>C5F7` non
+établi.
 
 ### [atari-st] Atari ST / STE — sprites logiciels en bitplans (jalon 4)
 

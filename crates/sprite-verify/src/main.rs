@@ -106,6 +106,13 @@
 //!   entier comparés au modèle ; deux sprites et trois frames avec codes
 //!   aux bords, frame proche de la limite du tampon, refus de l'export ;
 //!   MAME (mêmes ROM que `exl100` ; voir [`exl100_basic`]) ;
+//! - `exl100-dcexel` : contre-vérification des cas de `exl100` et
+//!   `exl100-basic` dans DCExel (Windows, sous wine, dans Xephyr ; usage
+//!   privé : captures gardées sous `target/verify`, résultats rapportés
+//!   en texte seulement) ; programmes tapés par la simulation de clavier de
+//!   DCExel (fichier texte), cartouche ExelBASIC ou ExelBASIC+ chargée par
+//!   les menus ; écran 336 × 270 capturé à l'échelle 2 et comparé au modèle
+//!   sans le décalage de MAME (voir [`exl100_dcexel`]) ;
 //! - `electron` : `electron-asm` (Acorn Electron, ULA) : cassette `.uef`
 //!   écrite par l'éditeur (binaire comparé à celui de vasm), chargée par
 //!   `*RUN EXEMPLE` ; modes 0, 1, 2, 4 et 5, palettes modifiées, bords et
@@ -292,6 +299,7 @@ mod enterprise;
 mod ep_basic;
 mod exl100;
 mod exl100_basic;
+mod exl100_dcexel;
 mod gwbasic;
 mod hector;
 mod hector_forth;
@@ -471,6 +479,13 @@ fn main() -> ExitCode {
     if what == "exl100-basic" || what == "all" {
         results.push(exl100_basic::run_target().unwrap_or_else(|e| Outcome {
             name: "exl100-basic",
+            ok: false,
+            details: vec![format!("erreur : {e}")],
+        }));
+    }
+    if what == "exl100-dcexel" || what == "all" {
+        results.push(exl100_dcexel::run_target().unwrap_or_else(|e| Outcome {
+            name: "exl100-dcexel",
             ok: false,
             details: vec![format!("erreur : {e}")],
         }));
@@ -968,7 +983,7 @@ fn main() -> ExitCode {
     capture::shutdown();
     if results.is_empty() {
         eprintln!(
-            "usage : sprite-verify [spectrum|zx-basic|zx-boriel|c64|c64-composite|c64-basic|c64-basic-composite|plus4|plus4-basic|hector|hector-forth|lynx|lynx-basic|dragon|dragon-basic|alice|alice-basic|vg5000|vg5000-basic|exl100|exl100-basic|electron|electron-basic|atari8|atari-basic|cpc|cpc-basic|cpcplus|cpcplus-composite|cpcplus-basic|adam|adam-smartbasic|colecovision|msx1|msx1-composite|msx-basic|msx-basic-bitmap|msx-basic-composite|msx2|msx2-or|msx2-composite|msx2-sw|msx2plus|turbor|sam|sam-basic|amiga|amiga-composite|aga|aga-composite|amiga-sw|amos|amos-tokens|amospro|amospro-tokens|stos|stos-tokens|apple2|a2-basic|apple2gs|archimedes|dai|dai-basic|enterprise|enterprise-ep64|ep-basic|ep-basic-ep64|rp6502|rp6502-basic|rp6502-composite|atari|next|next-composite|oric|oric-basic|ql|ql-basic|thomson|thomson-basic|cga|ega|gwbasic|tandy|vga|all]"
+            "usage : sprite-verify [spectrum|zx-basic|zx-boriel|c64|c64-composite|c64-basic|c64-basic-composite|plus4|plus4-basic|hector|hector-forth|lynx|lynx-basic|dragon|dragon-basic|alice|alice-basic|vg5000|vg5000-basic|exl100|exl100-basic|exl100-dcexel|electron|electron-basic|atari8|atari-basic|cpc|cpc-basic|cpcplus|cpcplus-composite|cpcplus-basic|adam|adam-smartbasic|colecovision|msx1|msx1-composite|msx-basic|msx-basic-bitmap|msx-basic-composite|msx2|msx2-or|msx2-composite|msx2-sw|msx2plus|turbor|sam|sam-basic|amiga|amiga-composite|aga|aga-composite|amiga-sw|amos|amos-tokens|amospro|amospro-tokens|stos|stos-tokens|apple2|a2-basic|apple2gs|archimedes|dai|dai-basic|enterprise|enterprise-ep64|ep-basic|ep-basic-ep64|rp6502|rp6502-basic|rp6502-composite|atari|next|next-composite|oric|oric-basic|ql|ql-basic|thomson|thomson-basic|cga|ega|gwbasic|tandy|vga|all]"
         );
         return ExitCode::from(2);
     }

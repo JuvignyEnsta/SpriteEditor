@@ -265,17 +265,17 @@ fn value(e: &str) -> Result<f64, String> {
 }
 
 /// Un cas.
-struct Case {
-    tag: &'static str,
-    title: String,
-    project: Project,
-    options: Vec<&'static str>,
+pub(crate) struct Case {
+    pub(crate) tag: &'static str,
+    pub(crate) title: String,
+    pub(crate) project: Project,
+    pub(crate) options: Vec<&'static str>,
     tests: Vec<Call>,
     /// Boucle finale remplacée par `END` (ligne retapée) : mesure de ce que
     /// la ROM fait de l'écran au retour au BASIC ; la capture n'est alors
     /// pas un critère, mais la page de texte du BASIC ne doit rien montrer
     /// après `RUN` (registres du BASIC rendus intacts).
-    end_basic: bool,
+    pub(crate) end_basic: bool,
 }
 
 /// Sprite 16×16 : cadre blanc, bandes des 8 couleurs (décalées de `k`),
@@ -337,7 +337,7 @@ fn two_sprites_project() -> Result<Project, String> {
     Ok(p)
 }
 
-fn cases() -> Result<Vec<Case>, String> {
+pub(crate) fn cases() -> Result<Vec<Case>, String> {
     Ok(vec![
         Case {
             tag: "manuel",
@@ -385,6 +385,20 @@ fn cases() -> Result<Vec<Case>, String> {
             end_basic: false,
         },
         Case {
+            tag: "noir",
+            title: "16×24 presque entièrement noir opaque (frame faite de zéros) : CALL POKE coupés à 117 octets tokenisés (Err 27 au-delà)".into(),
+            project: project(Size::new(16, 24), |x, y| {
+                if (x + 2 * y) % 13 == 0 {
+                    Some(((x + y) % 7 + 1) as u32)
+                } else {
+                    Some(0)
+                }
+            })?,
+            options: vec![],
+            tests: vec![Call("0", "0", "39", "0")],
+            end_basic: false,
+        },
+        Case {
             tag: "retour",
             title: "13×9, exemple, boucle finale remplacée par END : retour au BASIC (mesure)"
                 .into(),
@@ -397,25 +411,27 @@ fn cases() -> Result<Vec<Case>, String> {
 }
 
 /// Préparation d'un cas.
-struct Prepared {
+pub(crate) struct Prepared {
     /// Programme exporté.
-    text: String,
+    pub(crate) text: String,
     /// Lignes de test (sans `RUN`).
-    tests: String,
+    pub(crate) tests: String,
     /// Programme régénéré (mêmes paramètres que l'exporteur).
-    g: sprite_formats::basic::exl100::Generated,
+    pub(crate) g: sprite_formats::basic::exl100::Generated,
     /// Frames encodées de chaque sprite.
-    frames: Vec<Vec<Vec<u8>>>,
+    pub(crate) frames: Vec<Vec<Vec<u8>>>,
     /// Écritures attendues à `PRES`.
-    writes: Vec<u8>,
+    pub(crate) writes: Vec<u8>,
+    /// Code `R` attendu de chaque ligne de test.
+    pub(crate) codes: Vec<u8>,
     /// Page attendue en VRAM.
-    page: Vec<u8>,
+    pub(crate) page: Vec<u8>,
     /// Écran attendu (250 lignes : rangées de texte comprises).
-    screen: Screen,
+    pub(crate) screen: Screen,
     /// Dernière frame déposée dans le tampon.
-    last_frame: Option<Vec<u8>>,
+    pub(crate) last_frame: Option<Vec<u8>>,
     /// Voir [`Case::end_basic`].
-    end_basic: bool,
+    pub(crate) end_basic: bool,
 }
 
 /// Frames encodées (indépendamment de l'exporteur).
@@ -467,7 +483,10 @@ fn outcome(frames: &[Vec<Vec<u8>>], lines: u32, v: [f64; 4]) -> (u8, Option<Show
     (0, Some((s as usize, f as usize, x, y)), Some(0))
 }
 
-fn prepare(c: &Case, files: &[sprite_formats::export::OutputFile]) -> Result<Prepared, String> {
+pub(crate) fn prepare(
+    c: &Case,
+    files: &[sprite_formats::export::OutputFile],
+) -> Result<Prepared, String> {
     let text = files
         .iter()
         .find(|f| f.name.ends_with(".bas"))
@@ -493,8 +512,12 @@ fn prepare(c: &Case, files: &[sprite_formats::export::OutputFile]) -> Result<Pre
         .map(|(a, _)| a.to_owned())
         .ok_or("REM de la boucle")?;
     let (title, codes) = (rem(&text, 0)?, rem(&text, 2)?);
+    let dialect = match opts.get("cartouche") {
+        Some("basicplus") => Dialect::ExelBasicPlus,
+        _ => Dialect::ExelBasic,
+    };
     let g = program(&Params {
-        dialect: Dialect::ExelBasic,
+        dialect,
         sprites: &sprites,
         start: 10,
         step: 10,
@@ -520,6 +543,7 @@ fn prepare(c: &Case, files: &[sprite_formats::export::OutputFile]) -> Result<Pre
     });
     // Première écriture : l'octet PRES du bloc (0) déposé par CALL POKE.
     let mut writes = vec![0];
+    let mut test_codes = Vec::new();
     let mut last_frame = None;
     let draw = |sc: &mut Screen, at: Option<Shown>| -> Result<(), String> {
         if let Some((s, f, x, y)) = at
@@ -558,6 +582,7 @@ fn prepare(c: &Case, files: &[sprite_formats::export::OutputFile]) -> Result<Pre
         draw(&mut screen, at)?;
         writes.extend(code);
         writes.push(r);
+        test_codes.push(r);
         if code.is_some() {
             let (s, f) = (v[0] as usize, v[1] as usize);
             last_frame = Some(frames[s][f].clone());
@@ -591,6 +616,7 @@ fn prepare(c: &Case, files: &[sprite_formats::export::OutputFile]) -> Result<Pre
         g,
         frames,
         writes,
+        codes: test_codes,
         page,
         screen,
         last_frame,

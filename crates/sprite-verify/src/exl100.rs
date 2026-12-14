@@ -164,7 +164,7 @@ pub(crate) fn project(
     Ok(p)
 }
 
-fn frame_bytes(p: &Project) -> Result<Vec<u8>, String> {
+pub(crate) fn frame_bytes(p: &Project) -> Result<Vec<u8>, String> {
     let (_, mode) = find_mode("exl100", "sw-graphic").ok_or("profil exl100 absent")?;
     let sprite = &p.sheets[0].sprites[0];
     let cc = ColorContext::for_sprite(mode, p, sprite);
@@ -181,7 +181,7 @@ fn background(e: &Example<'_>) -> Screen {
 /// Page attendue et résultats attendus des appels, calculés deux fois
 /// (modèle de la mémoire de page et peinture directe) ; erreur si les deux
 /// diffèrent.
-fn expected(p: &Project, e: &Example<'_>) -> Result<(Screen, Vec<u8>), String> {
+pub(crate) fn expected(p: &Project, e: &Example<'_>) -> Result<(Screen, Vec<u8>), String> {
     let bytes = frame_bytes(p)?;
     let frame = &p.sheets[0].sprites[0].animations[0].frames[0];
     let size = frame.size();
@@ -469,16 +469,16 @@ fn case_large(x: i32, y: i32) -> Option<u32> {
 
 /// Un cas : étiquette, titre, projet, positions choisies (`None` : export),
 /// marge et décalage du motif.
-struct Case {
-    tag: &'static str,
-    title: String,
-    project: Project,
-    custom: Option<Vec<(u8, u8)>>,
-    border: u8,
-    pattern: u8,
+pub(crate) struct Case {
+    pub(crate) tag: &'static str,
+    pub(crate) title: String,
+    pub(crate) project: Project,
+    pub(crate) custom: Option<Vec<(u8, u8)>>,
+    pub(crate) border: u8,
+    pub(crate) pattern: u8,
 }
 
-fn cases() -> Result<Vec<Case>, String> {
+pub(crate) fn cases() -> Result<Vec<Case>, String> {
     Ok(vec![
         Case {
             tag: "export-16x16",
@@ -516,7 +516,7 @@ fn cases() -> Result<Vec<Case>, String> {
 }
 
 /// Programme de l'export `exl100-asm` (fichiers écrits dans `dir`).
-fn build_export(dir: &Path, p: &Project) -> Result<Vec<u8>, String> {
+pub(crate) fn build_export(dir: &Path, p: &Project) -> Result<Vec<u8>, String> {
     let files = run_export(p, "exl100-asm", &ExportScope::Project).map_err(|e| e.to_string())?;
     for f in &files {
         std::fs::write(dir.join(&f.name), &f.bytes).map_err(|e| e.to_string())?;
